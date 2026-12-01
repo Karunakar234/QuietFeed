@@ -40,7 +40,8 @@ struct PlaybackDiagnostics: Sendable {
     func summary(bundle: Bundle = .main, operatingSystem: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion) -> String {
         let version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
         let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
-        let filters = enabledFilterNames.isEmpty ? "None" : enabledFilterNames.sorted().joined(separator: ", ")
+        let uniqueFilters = Array(Set(enabledFilterNames)).sorted()
+        let filters = uniqueFilters.isEmpty ? "None" : uniqueFilters.joined(separator: ", ")
         let events = entries.isEmpty ? "None" : entries.map { entry in
             entry.elapsedMilliseconds.map { "\(entry.outcome.rawValue) (\($0) ms)" } ?? entry.outcome.rawValue
         }.joined(separator: "\n- ")

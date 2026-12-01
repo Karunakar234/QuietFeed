@@ -455,6 +455,7 @@ struct PlatformScreen: View {
 private struct PlaybackDiagnosticsSheet: View {
     let summary: String
     @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
 
     var body: some View {
         NavigationStack {
@@ -463,10 +464,11 @@ private struct PlaybackDiagnosticsSheet: View {
                     Text(summary).font(.footnote.monospaced()).textSelection(.enabled)
                 }
                 Section {
-                    Button("Copy playback diagnostics", systemImage: "doc.on.doc") {
+                    Button(copied ? "Copied" : "Copy playback diagnostics", systemImage: copied ? "checkmark" : "doc.on.doc") {
                         #if canImport(UIKit)
                         UIPasteboard.general.string = summary
                         #endif
+                        copied = true
                     }
                     ShareLink(item: summary, subject: Text("QuietFeed playback diagnostics")) {
                         Label("Share playback diagnostics", systemImage: "square.and.arrow.up")
@@ -474,6 +476,7 @@ private struct PlaybackDiagnosticsSheet: View {
                 }
             }
             .navigationTitle("Playback Diagnostics")
+            .sensoryFeedback(.success, trigger: copied)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }

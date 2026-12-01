@@ -44,7 +44,7 @@ private func makeDefaults() -> (UserDefaults, String) {
         var diagnostics = PlaybackDiagnostics(
             platformName: "YouTube",
             isOnline: false,
-            enabledFilterNames: ["Hide Shorts", "Skip distractions"]
+            enabledFilterNames: ["Hide Shorts", "Hide Shorts", "Skip distractions"]
         )
         for _ in 0..<20 { diagnostics.record(.retryScheduled) }
         diagnostics.record(.loadFinished, elapsed: .milliseconds(240))
@@ -52,6 +52,7 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(summary.contains("Platform: YouTube"))
         #expect(summary.contains("Connection: offline"))
         #expect(summary.contains("240 ms"))
+        #expect(summary.components(separatedBy: "Hide Shorts").count == 2)
         #expect(diagnostics.entries.count == 12)
         #expect(!summary.contains("https://"))
         #expect(!summary.contains("watch?v="))
