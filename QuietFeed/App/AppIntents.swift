@@ -9,6 +9,7 @@ final class IntentRouter {
     /// Set by an intent; RootView opens it and clears it.
     var pendingPlatformID: String?
     var pendingLauncherDestination: LauncherDestination?
+    var pendingWatchLaterURL: URL?
 }
 
 /// A platform, as Siri and Shortcuts see it. `id` is the platform's id from rules.json,
@@ -49,12 +50,14 @@ enum QuietFeedIntentError: Error, CustomLocalizedStringResourceConvertible {
     case focusDisabled
     case focusBlocksPlatforms
     case unknownPlatform
+    case unsupportedLink
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .focusDisabled: "Focus Mode is turned off in QuietFeed's Settings."
         case .focusBlocksPlatforms: "A focus session is active, so platforms can't be opened in QuietFeed right now."
         case .unknownPlatform: "QuietFeed doesn't know that platform."
+        case .unsupportedLink: "This link isn't from a supported QuietFeed platform."
         }
     }
 }
@@ -119,6 +122,31 @@ struct OpenPlatformIntent: AppIntent {
     }
 }
 
+struct SaveToQuietFeedIntent: AppIntent {
+    static let title: LocalizedStringResource = "Save to QuietFeed"
+    static let description = IntentDescription("Adds a supported entertainment link to Watch Later without starting playback.")
+    static var supportedModes: IntentModes { .foreground }
+
+    @Parameter(title: "Link")
+    var url: URL
+
+    @Dependency private var router: IntentRouter
+
+    static var parameterSummary: some ParameterSummary { Summary("Save \(\.$url) to Watch Later") }
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let validated = await MainActor.run {
+            WatchLaterLinkValidator.validate(url, platforms: BundledRuleProvider.loadNow().platforms)
+        }
+        guard let validated else { throw QuietFeedIntentError.unsupportedLink }
+        await MainActor.run {
+            WatchLaterInbox.enqueue(validated.url)
+            router.pendingWatchLaterURL = validated.url
+        }
+        return .result(dialog: "Saved to Watch Later.")
+    }
+}
+
 struct QuietFeedShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -129,6 +157,12 @@ struct QuietFeedShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Start Focus",
             systemImageName: "leaf.fill"
+        )
+        AppShortcut(
+            intent: SaveToQuietFeedIntent(),
+            phrases: ["Save a link to \(.applicationName)"],
+            shortTitle: "Save to QuietFeed",
+            systemImageName: "bookmark"
         )
         AppShortcut(
             intent: EndFocusSessionIntent(),

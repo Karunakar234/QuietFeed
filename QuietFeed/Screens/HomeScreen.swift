@@ -11,6 +11,8 @@ struct HomeScreen: View {
     @Environment(IntentRouter.self) private var intentRouter
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
+    @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var watchLaterItems: [WatchLaterItem]
+    @Environment(\.modelContext) private var context
     @State private var search = ""
     @State private var isSearchPresented = false
     @FocusState private var isSearchFocused: Bool
@@ -117,6 +119,7 @@ struct HomeScreen: View {
                         }
                         if !search.isEmpty { SearchExtras(search: search) }
                         if search.isEmpty && !recents.isEmpty { recentRow }
+                        if search.isEmpty && !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
                         InsightsCard()
@@ -256,6 +259,34 @@ struct HomeScreen: View {
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
         }
+    }
+
+    private var watchLaterSection: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Label("Watch Later", systemImage: "bookmark.fill")
+                .font(TypeRole.headline)
+                .foregroundStyle(Theme.color.text)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(watchLaterItems) { item in
+                HStack {
+                    Button {
+                        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+                        open(platform, at: url)
+                    } label: {
+                        Label(item.title, systemImage: ruleStore.platform(id: item.platformID)?.symbol ?? "bookmark")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Button("Remove", systemImage: "trash", role: .destructive) {
+                        context.delete(item)
+                        try? context.save()
+                    }
+                    .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .padding(Space.s16)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
     }
 
     private var emptyState: some View {

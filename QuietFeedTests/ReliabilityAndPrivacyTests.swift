@@ -267,3 +267,25 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(LauncherSnapshot.platformID(from: URL(string: link)!) == nil)
     }
 }
+
+@Suite struct WatchLaterLinkTests {
+    private let platforms = BundledRuleProvider.loadNow().platforms
+
+    @Test func validatesSupportedLinksAndRejectsUnsafeOnes() throws {
+        let link = try #require(WatchLaterLinkValidator.validate(
+            URL(string: "https://m.youtube.com/watch?v=abc123&utm_source=test")!, platforms: platforms))
+        #expect(link.platformID == "youtube")
+        #expect(link.canonicalKey == "youtube:video:abc123")
+        #expect(link.url.absoluteString.contains("utm_source") == false)
+        #expect(WatchLaterLinkValidator.validate(URL(string: "http://m.youtube.com/watch?v=abc")!, platforms: platforms) == nil)
+        #expect(WatchLaterLinkValidator.validate(URL(string: "https://youtube.example/watch?v=abc")!, platforms: platforms) == nil)
+    }
+
+    @Test func equivalentProviderLinksDeduplicateByContentID() throws {
+        let mobile = try #require(WatchLaterLinkValidator.validate(
+            URL(string: "https://m.youtube.com/watch?v=same&si=one")!, platforms: platforms))
+        let short = try #require(WatchLaterLinkValidator.validate(
+            URL(string: "https://youtu.be/same?si=two")!, platforms: platforms))
+        #expect(mobile.canonicalKey == short.canonicalKey)
+    }
+}

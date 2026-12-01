@@ -16,6 +16,7 @@ struct RootView: View {
     @Environment(IntentRouter.self) private var intentRouter
     @Environment(FocusSessionStore.self) private var focus
     @Query private var settings: [PlatformSetting]
+    @Query private var watchLaterItems: [WatchLaterItem]
     @AppStorage("didOnboard") private var didOnboard = false
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @State private var session = PlayerSession()
@@ -82,6 +83,7 @@ struct RootView: View {
             publishLauncher()
             takeWidgetRequest()
             openRequestedPlatform()
+            importWatchLaterInbox()
             await appLock.promptIfNeeded()
         }
         #if canImport(UIKit)
@@ -92,6 +94,7 @@ struct RootView: View {
         }
         #endif
         .onChange(of: intentRouter.pendingPlatformID) { _, _ in openRequestedPlatform() }
+        .onChange(of: intentRouter.pendingWatchLaterURL) { _, _ in importWatchLaterInbox() }
         .onChange(of: didOnboard) { _, _ in openRequestedPlatform() }
         .onChange(of: launcherSignature) { _, _ in publishLauncher() }
         // quietfeed://open/<platform> from a widget; any other QuietFeed link just opens the app.
@@ -151,6 +154,24 @@ struct RootView: View {
 
     private func publishLauncher() {
         LauncherSnapshot.publish(settings: settings, platforms: ruleStore.platforms)
+    }
+
+    private func importWatchLaterInbox() {
+        var urls = WatchLaterInbox.takeAll()
+        if let direct = intentRouter.pendingWatchLaterURL {
+            urls.append(direct)
+            intentRouter.pendingWatchLaterURL = nil
+        }
+        let existing = Set(watchLaterItems.map(\.canonicalKey))
+        var inserted = Set<String>()
+        for url in urls {
+            guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
+                  !existing.contains(link.canonicalKey), inserted.insert(link.canonicalKey).inserted,
+                  let platform = ruleStore.platform(id: link.platformID) else { continue }
+            context.insert(WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
+                                          url: link.url, title: platform.name))
+        }
+        if !inserted.isEmpty { try? context.save() }
     }
 
     /// Makes sure every platform has a settings row, so screens never meet a missing one.

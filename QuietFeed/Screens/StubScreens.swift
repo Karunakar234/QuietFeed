@@ -357,6 +357,7 @@ struct SettingsScreen: View {
     @Environment(AppLock.self) private var appLock
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
+    @Query private var watchLaterItems: [WatchLaterItem]
     @AppStorage("didOnboard") private var didOnboard = false
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -549,6 +550,7 @@ struct SettingsScreen: View {
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
 
         for account in accounts { context.delete(account) }
+        for item in watchLaterItems { context.delete(item) }
         for setting in settings {
             setting.isEnabled = false
             setting.ruleToggles = [:]

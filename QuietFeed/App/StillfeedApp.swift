@@ -38,12 +38,12 @@ struct StillfeedApp: App {
         // The app supplies its own compact 14pt header and window controls on Mac.
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 760)
-        .modelContainer(for: [PlatformSetting.self, Account.self])
+        .modelContainer(for: [PlatformSetting.self, Account.self, WatchLaterItem.self])
         #else
         WindowGroup {
             appRoot
         }
-        .modelContainer(for: [PlatformSetting.self, Account.self])
+        .modelContainer(for: [PlatformSetting.self, Account.self, WatchLaterItem.self])
         #endif
     }
 
