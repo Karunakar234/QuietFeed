@@ -7,6 +7,11 @@ const { JSDOM } = require('jsdom');
 const ROOT = path.join(__dirname, '..', '..', 'QuietFeed', 'Filtering');
 const ENGINE = fs.readFileSync(path.join(ROOT, 'FilterEngine.js'), 'utf8');
 const RULESET = JSON.parse(fs.readFileSync(path.join(ROOT, 'rules.json'), 'utf8'));
+const FIXTURES = path.join(__dirname, 'fixtures');
+
+function fixture(name) {
+  return fs.readFileSync(path.join(FIXTURES, name), 'utf8');
+}
 
 /** The rules RuleStore.enabledRules returns with every switch left at its default. */
 function defaultRules(platformId, overrides = {}) {
@@ -38,4 +43,4 @@ function load({ url, html = '', rules, beforeBoot }) {
 
 const tick = (ms = 60) => new Promise(r => setTimeout(r, ms));
 
-module.exports = { load, defaultRules, tick, RULESET };
+module.exports = { load, defaultRules, fixture, tick, RULESET };

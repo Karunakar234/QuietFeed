@@ -66,6 +66,41 @@ struct RuleSet: Codable {
     let rules: [FilterRule]
 
     static let empty = RuleSet(version: 0, platforms: [], rules: [])
+
+    /// Structural release checks. DOM selectors are exercised by the JavaScript fixture suite.
+    var validationIssues: [String] {
+        let actions: Set<String> = [FilterRule.Action.hide, FilterRule.Action.remove,
+            FilterRule.Action.redirect, FilterRule.Action.blockNavigation,
+            FilterRule.Action.disableScroll, FilterRule.Action.skipAds,
+            FilterRule.Action.autoHideTop, FilterRule.Action.autoHideBottom,
+            FilterRule.Action.click]
+        let platformIDs = Set(platforms.map(\.id))
+        var issues: [String] = []
+        var groups: [String: FilterRule] = [:]
+        for rule in rules {
+            let label = "\(rule.platformId)/\(rule.key)"
+            if !platformIDs.contains(rule.platformId) { issues.append("\(label): unknown platform") }
+            if !actions.contains(rule.action) { issues.append("\(label): unknown action") }
+            if [FilterRule.Action.hide, FilterRule.Action.remove, FilterRule.Action.click].contains(rule.action), rule.selectors?.isEmpty != false {
+                issues.append("\(label): action requires selectors")
+            }
+            if [FilterRule.Action.redirect, FilterRule.Action.blockNavigation].contains(rule.action), rule.urlPatterns?.isEmpty != false {
+                issues.append("\(label): action requires URL patterns")
+            }
+            if rule.action == FilterRule.Action.redirect, rule.redirectTo?.isEmpty != false {
+                issues.append("\(label): redirect requires a destination")
+            }
+            for pattern in (rule.urlPatterns ?? []) + (rule.textMatches ?? []) where (try? NSRegularExpression(pattern: pattern)) == nil {
+                issues.append("\(label): invalid regular expression")
+            }
+            if let first = groups[label] {
+                if first.title != rule.title || first.isPro != rule.isPro || first.defaultOn != rule.defaultOn {
+                    issues.append("\(label): inconsistent switch metadata")
+                }
+            } else { groups[label] = rule }
+        }
+        return issues
+    }
 }
 
 /// What the Filters screen shows: one switch per rule key (a key can cover several rules).

@@ -330,13 +330,22 @@ struct WebTopBar: View {
             .accessibilityHint("Account and posting options")
             .layoutPriority(1)
 
+            if filtersPaused {
+                Button(action: onToggleFilters) {
+                    Label("Filters paused", systemImage: "pause.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.orange)
+                }
+                .accessibilityHint("Resumes saved filters and reloads this page")
+            }
+
             Spacer(minLength: 0)
 
             Button("Refresh", systemImage: "arrow.clockwise", action: onReload)
                 .labelStyle(.iconOnly)
             Menu {
                 Button(action: onToggleFilters) {
-                    Label(filtersPaused ? "Resume filters" : "Pause filters for this page",
+                    Label(filtersPaused ? "Resume filters and reload this page" : "Pause filters and reload this page",
                           systemImage: filtersPaused ? "line.3.horizontal.decrease.circle.fill" : "pause.circle")
                 }
                 Button("Reload", systemImage: "arrow.clockwise", action: onReload)

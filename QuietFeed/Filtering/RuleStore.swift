@@ -21,6 +21,10 @@ struct BundledRuleProvider: RuleProviding {
             assertionFailure("rules.json missing or invalid")
             return .empty
         }
+        guard set.validationIssues.isEmpty else {
+            assertionFailure("rules.json validation failed: \(set.validationIssues.joined(separator: "; "))")
+            return .empty
+        }
         return set
     }
 }
@@ -68,5 +72,10 @@ final class RuleStore {
     /// The rules to run, given the person's switches. Core rules are never locked.
     func enabledRules(for platformID: String, toggles: [String: Bool]) -> [FilterRule] {
         rules(for: platformID).filter { toggles[$0.key] ?? $0.defaultOn }
+    }
+
+    /// Clears only this platform's overrides; every other platform keeps its choices.
+    func restoreDefaults(for setting: PlatformSetting) {
+        setting.ruleToggles = [:]
     }
 }

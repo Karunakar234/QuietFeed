@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { RULESET } = require('./harness');
+const { JSDOM } = require('jsdom');
 
 const ACTIONS = new Set(['hide', 'remove', 'redirect', 'block_navigation', 'disable_scroll', 'skip_ads', 'autohide_top', 'autohide_bottom', 'click']);
 
@@ -26,6 +27,27 @@ test('every pattern compiles', () => {
   for (const r of RULESET.rules) {
     for (const p of [...(r.url_patterns || []), ...(r.text_matches || [])]) {
       assert.doesNotThrow(() => new RegExp(p), `${r.key}: ${p}`);
+    }
+  }
+});
+
+test('selector actions have selectors and navigation actions have patterns', () => {
+  for (const r of RULESET.rules) {
+    if (['hide', 'remove', 'click'].includes(r.action)) {
+      assert.ok(Array.isArray(r.selectors) && r.selectors.length > 0, `${r.platform_id}/${r.key}: selectors`);
+    }
+    if (['redirect', 'block_navigation'].includes(r.action)) {
+      assert.ok(Array.isArray(r.url_patterns) && r.url_patterns.length > 0, `${r.platform_id}/${r.key}: patterns`);
+    }
+    if (r.action === 'redirect') assert.ok(r.redirect_to, `${r.platform_id}/${r.key}: redirect target`);
+  }
+});
+
+test('every bundled selector parses before release', () => {
+  const document = new JSDOM('<!doctype html><body></body>').window.document;
+  for (const r of RULESET.rules) {
+    for (const selector of r.selectors || []) {
+      assert.doesNotThrow(() => document.querySelectorAll(selector), `${r.platform_id}/${r.key}: ${selector}`);
     }
   }
 });

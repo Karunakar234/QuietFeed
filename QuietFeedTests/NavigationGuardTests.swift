@@ -126,6 +126,22 @@ import Testing
         }
     }
 
+    @Test func bundledRulesPassReleaseValidation() async {
+        let store = RuleStore(provider: BundledRuleProvider())
+        await store.load()
+        #expect(store.ruleSet?.validationIssues == [])
+    }
+
+    @Test func restoreDefaultsOnlyChangesRequestedPlatform() async {
+        let store = RuleStore(provider: BundledRuleProvider())
+        await store.load()
+        let youtube = PlatformSetting(platformID: "youtube", ruleToggles: ["hide_header": false])
+        let music = PlatformSetting(platformID: "youtube_music", ruleToggles: ["hide_header": false])
+        store.restoreDefaults(for: youtube)
+        #expect(youtube.ruleToggles.isEmpty)
+        #expect(music.ruleToggles == ["hide_header": false])
+    }
+
     /// YouTube Music's "open the app" pop-up must be dismissed, never hidden: a hidden modal
     /// leaves the page inert and every tap on a song is ignored.
     @Test func youtubeMusicPopUpsAreNotHiddenWithCSS() async {

@@ -65,6 +65,10 @@ private struct FilterPlatformSection: View {
                     }
                 }
             }
+            Button("Restore defaults", systemImage: "arrow.counterclockwise") {
+                ruleStore.restoreDefaults(for: setting)
+            }
+            .disabled(setting.ruleToggles.isEmpty)
         }
     }
 }
