@@ -40,6 +40,17 @@
                ReferencedContainer = "container:QuietFeed.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "B86903AF30BF6A0300CD3337"
+               BuildableName = "QuietFeedUITests.xctest"
+               BlueprintName = "QuietFeedUITests"
+               ReferencedContainer = "container:QuietFeed.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

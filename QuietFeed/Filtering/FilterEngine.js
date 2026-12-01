@@ -21,8 +21,10 @@
     locked: false,
     lastPath: null,
     timer: null,
+    scanRoots: [],
     observer: null,
     adTimer: null,
+    adCheckTimer: null,
     adMedia: null,
     adSanitizerInstalled: false
   };
@@ -148,8 +150,25 @@
   }
 
   // Rules that hide a container only when its text matches (e.g. a "suggested" label).
+  function hasScanRules() {
+    return state.rules.some(function (r) {
+      return r.selectors.length && (r.action === 'hide' || r.action === 'remove' || r.action === 'click');
+    });
+  }
+  function candidates(selector, roots) {
+    if (!roots || !roots.length) return document.querySelectorAll(selector);
+    var found = [];
+    roots.forEach(function (root) {
+      if (!root || root.nodeType !== 1) return;
+      try { if (root.matches(selector)) found.push(root); } catch (e) {}
+      try { found.push.apply(found, root.querySelectorAll(selector)); } catch (e) {}
+    });
+    return found;
+  }
   function scan() {
     state.timer = null;
+    var roots = state.scanRoots;
+    state.scanRoots = [];
     var hidden = 0;
     state.rules.forEach(function (r) {
       if (!r.selectors.length) return;
@@ -158,6 +177,8 @@
         // Pressing lets the site close its pop-up itself; hiding a modal with CSS instead leaves
         // the rest of the page blocked from taps. Sites reuse the same pop-up, so a button is
         // pressed again whenever it's showing, at most once a second.
+        // A reusable dialog can become visible without replacing its button, so click rules
+        // intentionally inspect the document. Hide/remove rules stay scoped to added subtrees.
         var buttons = document.querySelectorAll(r.selectors.join(','));
         var now = Date.now();
         for (var b = 0; b < buttons.length; b++) {
@@ -171,7 +192,7 @@
         return;
       }
       if (r.action !== 'hide' && r.action !== 'remove') return;
-      var nodes = document.querySelectorAll(r.selectors.join(','));
+      var nodes = candidates(r.selectors.join(','), roots);
       if (!r.text.length) {
         // Plain CSS already hides these (writeStyle); count each one once for weekly insights.
         // Results come in document order, so an outer match is marked before anything inside it,
@@ -199,8 +220,10 @@
     });
     if (hidden) post({ type: 'hidden', count: hidden });
   }
-  function scheduleScan() {
-    if (state.timer === null) state.timer = setTimeout(scan, 30);
+  function scheduleScan(roots) {
+    if (!hasScanRules()) return;
+    if (roots && roots.length) state.scanRoots.push.apply(state.scanRoots, roots);
+    if (state.timer === null) state.timer = setTimeout(scan, 50);
   }
   function unhideAll() {
     var nodes = document.querySelectorAll('[' + HIDDEN + ']');
@@ -381,15 +404,45 @@
     if (media.paused) media.play().catch(function () {});
   }
 
+  // Ads only play through a media element, so with none on the page there is nothing to check.
+  // Spotify is the exception: its player audio is not in the DOM, and its ads are found by
+  // their labels. Both lookups are live collections, so this costs almost nothing.
+  function mightBePlayingAd() {
+    if (/(^|\.)spotify\.com$/.test(location.hostname)) return true;
+    return document.getElementsByTagName('video').length > 0 || document.getElementsByTagName('audio').length > 0;
+  }
+  var AD_CHECK_INTERVAL = 500;
+  var lastAdCheck = 0;
+  function checkForAd() {
+    state.adCheckTimer = null;
+    lastAdCheck = Date.now();
+    if (!mightBePlayingAd()) { restoreMedia(); return; }
+    skipPlaybackAd();
+  }
+  // Page changes ask for a check, at most once per AD_CHECK_INTERVAL. YouTube changes its DOM
+  // many times a second while scrolling or playing, and each check queries the whole player.
+  function scheduleAdCheck() {
+    if (state.adCheckTimer !== null) return;
+    var wait = Math.max(100, AD_CHECK_INTERVAL - (Date.now() - lastAdCheck));
+    state.adCheckTimer = setTimeout(checkForAd, wait);
+  }
+
   function updateAdSkipping() {
     var enabled = state.rules.some(function (r) { return r.action === 'skip_ads'; });
     if (enabled && state.adTimer === null) {
       installPlayerResponseSanitizer();
-      skipPlaybackAd();
-      state.adTimer = setInterval(skipPlaybackAd, 200);
+      checkForAd();
+      // One quick follow-up catches players initialized just after document start. Thereafter,
+      // mutations drive checks and this low-frequency timer is only a safety net.
+      state.adCheckTimer = setTimeout(checkForAd, 200);
+      state.adTimer = setInterval(function () {
+        if (state.adCheckTimer === null && Date.now() - lastAdCheck >= 900) checkForAd();
+      }, 1000);
     } else if (!enabled && state.adTimer !== null) {
       clearInterval(state.adTimer);
       state.adTimer = null;
+      if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
+      state.adCheckTimer = null;
       restoreMedia();
     }
   }
@@ -521,7 +574,9 @@
       };
     });
     window.addEventListener('popstate', checkLocation);
-    setInterval(function () { if (currentPath() !== state.lastPath) checkLocation(); }, 500);
+    // History hooks handle normal SPA navigation. This is only a fallback for sites that mutate
+    // location without using those hooks, so it need not wake the page twice a second.
+    setInterval(function () { if (currentPath() !== state.lastPath) checkLocation(); }, 2000);
   }
 
   function apply(raw) {
@@ -545,7 +600,14 @@
       // Scroll does not bubble, so capture on document to see the nested scrollers used by
       // YouTube, YouTube Music, Instagram, and Prime Video.
       document.addEventListener('scroll', chromeScrolled, { capture: true, passive: true });
-      state.observer = new MutationObserver(scheduleScan);
+      state.observer = new MutationObserver(function (records) {
+        var roots = [];
+        records.forEach(function (record) {
+          record.addedNodes.forEach(function (node) { if (node.nodeType === 1) roots.push(node); });
+        });
+        scheduleScan(state.rules.some(function (r) { return r.action === 'click'; }) ? null : roots);
+        if (state.adTimer !== null) scheduleAdCheck();
+      });
       state.observer.observe(document.documentElement, { childList: true, subtree: true });
       document.addEventListener('DOMContentLoaded', function () { writeStyle(); scheduleScan(); });
     },

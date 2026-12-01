@@ -85,6 +85,35 @@ test('Updating rules does not recount an already-hidden post', async () => {
   page.close();
 });
 
+test('DOM mutations scope hide-rule scans to newly added subtrees', async () => {
+  let documentScans = 0;
+  const page = load({
+    url: 'https://www.instagram.com/',
+    html: '<main><article>Existing post</article></main>',
+    rules: [{
+      platform_id: 'instagram', key: 'suggested', title: 'Suggested', action: 'hide',
+      selectors: ['article'], url_patterns: [], text_matches: ['Suggested'],
+      is_pro: false, default_on: true
+    }],
+    beforeBoot: window => {
+      const original = window.Document.prototype.querySelectorAll;
+      window.Document.prototype.querySelectorAll = function (selector) {
+        if (selector === 'article') documentScans++;
+        return original.call(this, selector);
+      };
+    }
+  });
+  await tick();
+  documentScans = 0;
+  const wrapper = page.document.createElement('section');
+  wrapper.innerHTML = '<article>Suggested for you</article>';
+  page.document.querySelector('main').appendChild(wrapper);
+  await tick();
+  assert.equal(documentScans, 0, 'a subtree mutation should not rescan the whole document');
+  assert.ok(wrapper.querySelector('article').hasAttribute('data-stillfeed-hidden'));
+  page.close();
+});
+
 test('YouTube: ad skip advances and mutes playback when enabled', async () => {
   const page = load({
     url: 'https://m.youtube.com/watch?v=test',
@@ -180,5 +209,53 @@ test('YouTube Music: an invisible button is not pressed', async () => {
   page.document.getElementById('no').addEventListener('click', () => { pressed++; });
   await tick();
   assert.equal(pressed, 0);
+  page.close();
+});
+
+// Counts how often the engine looks for YouTube's player: once per ad check.
+function countPlayerLookups(window) {
+  const counter = { n: 0 };
+  const original = window.Document.prototype.querySelector;
+  window.Document.prototype.querySelector = function (selector) {
+    if (typeof selector === 'string' && selector.includes('#movie_player')) counter.n++;
+    return original.call(this, selector);
+  };
+  return counter;
+}
+
+test('YouTube: with no video on the page, ad checks never query the player', async () => {
+  let lookups;
+  const page = load({
+    url: 'https://m.youtube.com/',
+    html: '<ytm-browse><ytm-rich-item-renderer>Video</ytm-rich-item-renderer></ytm-browse>',
+    rules: defaultRules('youtube', { skip_ads: true }),
+    beforeBoot: window => { lookups = countPlayerLookups(window); }
+  });
+  for (let i = 0; i < 20; i++) {
+    page.document.querySelector('ytm-browse').appendChild(page.document.createElement('ytm-rich-item-renderer'));
+    await tick(20);
+  }
+  await tick(1200);
+  assert.equal(lookups.n, 0, 'the feed has no media, so there is no ad to look for');
+  page.close();
+});
+
+test('YouTube: a burst of page changes runs at most two ad checks per second', async () => {
+  let lookups;
+  const page = load({
+    url: 'https://m.youtube.com/watch?v=test',
+    html: '<div id="movie_player"><video></video></div><div id="list"></div>',
+    rules: defaultRules('youtube', { skip_ads: true }),
+    beforeBoot: window => { lookups = countPlayerLookups(window); }
+  });
+  await tick(300);
+  lookups.n = 0;
+  // About 50 DOM changes over one second, like a playing video's progress UI.
+  for (let i = 0; i < 50; i++) {
+    page.document.getElementById('list').appendChild(page.document.createElement('span'));
+    await tick(20);
+  }
+  assert.ok(lookups.n <= 3, `expected at most ~2 checks per second, got ${lookups.n}`);
+  assert.ok(lookups.n >= 1, 'changes on a page with a player still trigger a check');
   page.close();
 });

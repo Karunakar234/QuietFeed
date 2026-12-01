@@ -313,7 +313,9 @@ struct HomeScreen: View {
     /// account yet; opening it creates one).
     private func preload(_ platform: Platform?) async {
         guard let platform, session.preloadedPlatformID != platform.id else { return }
-        try? await Task.sleep(for: .seconds(1))
+        // Give launch and a just-closed player time to settle before asking WebKit for another
+        // process. Reopening the parked platform remains instant through PlayerSession.
+        try? await Task.sleep(for: .seconds(3))
         guard !Task.isCancelled, session.platform == nil,
               let account = accounts.first(where: { $0.platformID == platform.id && $0.isActive }) else { return }
         let toggles = setting(for: platform)?.ruleToggles ?? [:]

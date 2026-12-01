@@ -46,7 +46,7 @@ final class WebModel: NSObject {
     /// WebKit can occasionally leave a navigation pending without calling a success or failure
     /// delegate. Bound that state so the browser remains recoverable instead of appearing frozen.
     @ObservationIgnored private var loadWatchdogTask: Task<Void, Never>?
-    private static let loadTimeout: Duration = .seconds(45)
+    private static let loadTimeout: Duration = .seconds(25)
     /// Page loads as signpost intervals, so Instruments (os_signpost / Points of Interest)
     /// shows how long each platform takes from navigation start to finish or failure.
     private static let signposter = OSSignposter(subsystem: "com.kanna.quietfeed", category: .pointsOfInterest)
@@ -183,7 +183,7 @@ final class WebModel: NSObject {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    /// Platforms whose pages play video: full screen, Picture in Picture and every-frame scripts.
+    /// Platforms whose pages play video: full screen and Picture in Picture.
     static let videoPlatformIDs: Set<String> = [
         "youtube", "youtube_music", "netflix", "amazon_prime", "hbo_max",
         "disney_plus", "hulu", "paramount_plus", "peacock"
@@ -416,9 +416,9 @@ final class WebModel: NSObject {
 
     private func installScripts(_ rules: [FilterRule], into controller: WKUserContentController) {
         let source = Self.engineSource + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
-        // Streaming players commonly live in child frames. Install the engine in every frame
-        // for video services so playback-ad controls are visible to the skipper.
-        let mainFrameOnly = !Self.videoPlatformIDs.contains(platform.id)
+        // Most rules only need the main document. Child-frame injection is reserved for the
+        // playback rule because some streaming players host their media controls in a frame.
+        let mainFrameOnly = !rules.contains { $0.action == FilterRule.Action.skipAds }
         controller.addUserScript(WKUserScript(
             source: source,
             injectionTime: .atDocumentStart,
@@ -1004,10 +1004,12 @@ final class WebModel: NSObject {
             guard let count = body["count"] as? NSNumber else { return }
             insights.recordHidden(min(max(count.intValue, 0), Self.maxHiddenPerMessage))
         case "videoFullscreen":
-            isVideoFullscreen = (body["active"] as? Bool) ?? false
+            let active = (body["active"] as? Bool) ?? false
+            if active != isVideoFullscreen { isVideoFullscreen = active }
         case "navAnchor":
             guard SiteBarSlot.forPlatform(platform.id) != nil else { return }
-            siteNavAnchor = SiteNavAnchor(message: body)
+            let anchor = SiteNavAnchor(message: body)
+            if anchor != siteNavAnchor { siteNavAnchor = anchor }
         #if DEBUG
         case "debug":
             print("[QF-TAP]", body["message"] as? String ?? "")
