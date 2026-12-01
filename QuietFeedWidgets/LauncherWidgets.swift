@@ -8,19 +8,13 @@ struct LauncherEntry: TimelineEntry {
     /// Switched-on platforms, favourites first, in the person's order.
     let platforms: [LauncherPlatform]
 
-    /// Favourites first, then the rest, as on QuietFeed's Home.
-    var favorites: [LauncherPlatform] { platforms }
+    var favorites: [LauncherPlatform] { platforms.filter(\.isFavorite) }
 
-    /// Most recently opened first; never-opened platforms follow in Home order.
+    /// Most recently opened first. Platforms the person never opened are not "recent".
     var recents: [LauncherPlatform] {
-        platforms.enumerated().sorted { lhs, rhs in
-            switch (lhs.element.lastOpenedAt, rhs.element.lastOpenedAt) {
-            case let (l?, r?): l > r
-            case (_?, nil): true
-            case (nil, _?): false
-            case (nil, nil): lhs.offset < rhs.offset
-            }
-        }.map(\.element)
+        platforms.filter { $0.lastOpenedAt != nil }.sorted {
+            ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast)
+        }
     }
 
     var favoriteCount: Int { platforms.filter(\.isFavorite).count }
@@ -101,7 +95,7 @@ struct FavoritesWidgetView: View {
         LauncherContainer {
             VStack(alignment: .leading, spacing: 10) {
                 LauncherHeader(title: "Favorite Apps", symbol: "star.fill", showsChevron: family != .systemSmall)
-                if entry.platforms.isEmpty {
+                if entry.favorites.isEmpty {
                     LauncherEmptyView()
                 } else if family == .systemSmall {
                     IconGrid(platforms: entry.favorites)
@@ -149,7 +143,7 @@ struct QuickAppsWidgetView: View {
         LauncherContainer {
             VStack(alignment: .leading, spacing: 10) {
                 LauncherHeader(title: "Quick Apps", symbol: "bolt.fill", showsChevron: true)
-                if entry.platforms.isEmpty { LauncherEmptyView() } else { IconGrid(platforms: entry.recents) }
+                if entry.recents.isEmpty { LauncherEmptyView() } else { IconGrid(platforms: entry.recents) }
             }
         }
     }
@@ -293,13 +287,13 @@ struct LauncherWidgetView: View {
                 Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                     GridRow {
                         shortcut("Open QuietFeed", symbol: "play.fill", url: LauncherShared.homeURL)
-                        shortcut("Favorites", symbol: "star.fill", url: LauncherShared.homeURL)
+                        shortcut("Favorites", symbol: "star.fill", url: LauncherShared.favoritesURL)
                     }
                     GridRow {
                         // Reopens the platform used last, the way Home's "Jump back in" does.
                         shortcut("Recently Opened", symbol: "clock.arrow.circlepath",
-                                 url: entry.recents.first.map { LauncherShared.openURL($0.id) } ?? LauncherShared.homeURL)
-                        shortcut("All Apps", symbol: "square.grid.2x2.fill", url: LauncherShared.homeURL)
+                                 url: LauncherShared.recentsURL)
+                        shortcut("All Apps", symbol: "square.grid.2x2.fill", url: LauncherShared.allAppsURL)
                     }
                 }
             }

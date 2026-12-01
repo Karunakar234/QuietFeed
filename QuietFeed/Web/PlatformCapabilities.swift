@@ -86,3 +86,28 @@ enum WebsiteDataCleaner {
         return failed
     }
 }
+
+/// Persists incomplete website-store deletions so a later reset retries them after relaunch.
+struct CleanupRetryLedger {
+    private static let key = "pendingWebsiteDataStoreCleanup"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    var pending: Set<UUID> {
+        Set((defaults.stringArray(forKey: Self.key) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    func record(_ identifiers: some Sequence<UUID>) {
+        let values = Set(identifiers).map(\.uuidString).sorted()
+        if values.isEmpty { defaults.removeObject(forKey: Self.key) } else { defaults.set(values, forKey: Self.key) }
+    }
+
+    func add(_ identifiers: some Sequence<UUID>) {
+        record(pending.union(identifiers))
+    }
+
+    func resolve(_ identifiers: some Sequence<UUID>) {
+        record(pending.subtracting(identifiers))
+    }
+}

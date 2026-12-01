@@ -209,6 +209,8 @@ struct AccountsScreen: View {
     @Environment(PlayerSession.self) private var session
     @Environment(RuleStore.self) private var ruleStore
     @State private var confirmSignOut = false
+    @State private var isSigningOut = false
+    @State private var cleanupError: String?
 
     private var platformAccounts: [Account] {
         accounts.filter { $0.platformID == platform.id }
@@ -221,18 +223,33 @@ struct AccountsScreen: View {
     /// Signs out of this platform only: its page is closed, its website data (cookies, storage)
     /// deleted, and its account record removed. The next open starts a fresh, signed-out session.
     private func signOut() async {
+        guard !isSigningOut else { return }
+        isSigningOut = true
+        defer { isSigningOut = false }
         // Captured first: closing the page dismisses this sheet, and its queries with it.
         let signedIn = platformAccounts
         let ids = Set(signedIn.map(\.id))
         let context = context
-        if session.platform?.id == platform.id { session.close() }
-        session.discardPreloaded(platformID: platform.id)
-        dismiss()
+        let cleanupPlatforms: Set<String> = [platform.id]
+        session.beginCleanup(platformIDs: cleanupPlatforms)
+        defer { session.endCleanup(platformIDs: cleanupPlatforms) }
         // Give WebKit a moment to release the closed page's data store.
         try? await Task.sleep(for: .milliseconds(300))
-        await WebsiteDataCleaner.remove(ids)
+        let failed = await WebsiteDataCleaner.remove(ids)
+        guard failed.isEmpty else {
+            CleanupRetryLedger().add(failed)
+            cleanupError = "Some website data is still in use. Close other QuietFeed windows and try signing out again."
+            return
+        }
         for account in signedIn { context.delete(account) }
-        try? context.save()
+        do {
+            try context.save()
+            CleanupRetryLedger().resolve(ids)
+            dismiss()
+        } catch {
+            context.rollback()
+            cleanupError = "QuietFeed removed the website session but could not save the account change. Please try again."
+        }
     }
 
     var body: some View {
@@ -319,6 +336,14 @@ struct AccountsScreen: View {
         } message: {
             Text("This closes \(platform.name) and deletes its cookies and website data from QuietFeed. Your \(platform.name) account itself isn't touched.")
         }
+        .alert("Sign-out incomplete", isPresented: Binding(
+            get: { cleanupError != nil },
+            set: { if !$0 { cleanupError = nil } }
+        )) {
+            Button("OK", role: .cancel) { cleanupError = nil }
+        } message: {
+            Text(cleanupError ?? "Please try again.")
+        }
     }
 }
 
@@ -341,6 +366,7 @@ struct SettingsScreen: View {
     @State private var showOfflineAudio = false
     @State private var showPlatforms = false
     @State private var showData = false
+    @State private var deletionMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -476,6 +502,14 @@ struct SettingsScreen: View {
                 deleteAction: { Task { await deleteEverything() } }
             )
         }
+        .alert("Data deletion incomplete", isPresented: Binding(
+            get: { deletionMessage != nil },
+            set: { if !$0 { deletionMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { deletionMessage = nil }
+        } message: {
+            Text(deletionMessage ?? "Please try again.")
+        }
     }
 
     private var lightModeBinding: Binding<Bool> {
@@ -496,13 +530,21 @@ struct SettingsScreen: View {
         // An open or mini-player page keeps its website data in use, and WebKit won't delete data
         // that's in use (the old version failed silently here), so close it first and give
         // WebKit a moment to release it.
-        session.close()
+        let platformIDs = Set(settings.map(\.platformID))
+        session.beginCleanup(platformIDs: platformIDs)
+        defer { session.endCleanup(platformIDs: platformIDs) }
         try? await Task.sleep(for: .milliseconds(300))
 
         // Every account's data store, including any left behind without an account record.
         var stores = Set(accounts.map(\.id))
+        stores.formUnion(CleanupRetryLedger().pending)
         stores.formUnion(await WKWebsiteDataStore.allDataStoreIdentifiers)
-        await WebsiteDataCleaner.remove(stores)
+        let failed = await WebsiteDataCleaner.remove(stores)
+        CleanupRetryLedger().record(failed)
+        guard failed.isEmpty else {
+            deletionMessage = "Some website sessions could not be removed. QuietFeed saved them for retry; close other windows and choose Delete my data again."
+            return
+        }
         await WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
 
@@ -511,7 +553,13 @@ struct SettingsScreen: View {
             setting.isEnabled = false
             setting.ruleToggles = [:]
         }
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            deletionMessage = "Website sessions were removed, but QuietFeed could not save the local reset. Please try again."
+            return
+        }
         insights.reset()
         usage.reset()
         focus.stop()

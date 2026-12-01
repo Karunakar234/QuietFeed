@@ -36,6 +36,9 @@ enum LauncherShared {
 
     static func openURL(_ platformID: String) -> URL { URL(string: "quietfeed://open/\(platformID)")! }
     static let homeURL = URL(string: "quietfeed://home")!
+    static let favoritesURL = URL(string: "quietfeed://library/favorites")!
+    static let recentsURL = URL(string: "quietfeed://library/recents")!
+    static let allAppsURL = URL(string: "quietfeed://library/all")!
 }
 
 /// The app icon button in a launcher widget. The app declares the same intent and runs it

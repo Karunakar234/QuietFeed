@@ -22,6 +22,7 @@ final class PlayerSession {
     /// One platform's home, loaded in the background before it's opened (the one the person
     /// opened last), so opening it shows the page straight away instead of a loading screen.
     @ObservationIgnored private var preloaded: WebModel?
+    private(set) var cleanupPlatformIDs: Set<String> = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -41,6 +42,10 @@ final class PlayerSession {
 
     /// Keeps `model` loading in the background, replacing any earlier one.
     func preload(_ model: WebModel) {
+        guard !cleanupPlatformIDs.contains(model.platform.id) else {
+            model.shutdown()
+            return
+        }
         if preloaded !== model { preloaded?.shutdown() }
         preloaded = model
     }
@@ -65,6 +70,7 @@ final class PlayerSession {
 
     /// The preloaded page, if it's this platform's home in this account. Handed over once.
     func takePreloaded(platformID: String, startURL: URL?, dataStoreID: UUID) -> WebModel? {
+        guard !cleanupPlatformIDs.contains(platformID) else { return nil }
         guard startURL == nil, let model = preloaded, model.platform.id == platformID,
               model.dataStoreID == dataStoreID else { return nil }
         preloaded = nil
@@ -75,6 +81,7 @@ final class PlayerSession {
     /// Opens a platform full screen, at its home or at `url`. Opening the platform that's
     /// already in the mini-player, without a new page, expands it instead of reloading.
     func open(_ platform: Platform, at url: URL? = nil) {
+        guard !cleanupPlatformIDs.contains(platform.id) else { return }
         if self.platform?.id == platform.id && url == nil {
             isMinimized = false
             return
@@ -118,5 +125,20 @@ final class PlayerSession {
         recoveryPlatformID = nil
         defaults.removeObject(forKey: RecoveryKey.platformID)
         defaults.removeObject(forKey: RecoveryKey.savedAt)
+    }
+
+    /// Prevents a page from reopening or being speculatively preloaded while its data store is
+    /// being removed. The caller must balance this with `endCleanup` after every outcome.
+    func beginCleanup(platformIDs: Set<String>) {
+        cleanupPlatformIDs.formUnion(platformIDs)
+        if let activeID = platform?.id, platformIDs.contains(activeID) { close() }
+        if let preloadedID = preloaded?.platform.id, platformIDs.contains(preloadedID) {
+            preloaded?.shutdown()
+            preloaded = nil
+        }
+    }
+
+    func endCleanup(platformIDs: Set<String>) {
+        cleanupPlatformIDs.subtract(platformIDs)
     }
 }

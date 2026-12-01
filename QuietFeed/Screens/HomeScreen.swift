@@ -8,6 +8,7 @@ struct HomeScreen: View {
     @Environment(PlayerSession.self) private var session
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(FocusSessionStore.self) private var focus
+    @Environment(IntentRouter.self) private var intentRouter
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @State private var search = ""
@@ -15,6 +16,7 @@ struct HomeScreen: View {
     @FocusState private var isSearchFocused: Bool
     @State private var showFocusControls = false
     @State private var showBlockedMessage = false
+    @State private var launcherDestination: LauncherDestination?
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -55,8 +57,18 @@ struct HomeScreen: View {
     }
 
     private var shownPlatforms: [Platform] {
-        guard !search.isEmpty else { return enabled }
-        return enabled.filter { $0.name.localizedStandardContains(search) }
+        let routed: [Platform]
+        switch launcherDestination {
+        case .favorites:
+            let favoriteIDs = Set(settings.filter { $0.isEnabled && $0.isFavorite }.map(\.platformID))
+            routed = enabled.filter { favoriteIDs.contains($0.id) }
+        case .recents:
+            routed = recents
+        case .all, nil:
+            routed = enabled
+        }
+        guard !search.isEmpty else { return routed }
+        return routed.filter { $0.name.localizedStandardContains(search) }
     }
 
     /// Picks for platforms that are switched on, narrowed by the search text.
@@ -94,6 +106,15 @@ struct HomeScreen: View {
                     if enabled.isEmpty {
                         emptyState
                     } else {
+                        if launcherDestination == .favorites && shownPlatforms.isEmpty {
+                            ContentUnavailableView(
+                                "No Favorite Apps",
+                                systemImage: "star",
+                                description: Text("Star an app in All Apps to add it here.")
+                            )
+                            Button("Manage favorites") { launcherDestination = .all }
+                                .buttonStyle(.app(.secondary, .md))
+                        }
                         if !search.isEmpty { SearchExtras(search: search) }
                         if search.isEmpty && !recents.isEmpty { recentRow }
                         platformGrid
@@ -143,6 +164,8 @@ struct HomeScreen: View {
             }
             .task(id: platformToPreload?.id) { await preload(platformToPreload) }
             .animation(Motion.gentle, value: showFocusModeCard)
+            .onAppear { takeLauncherDestination() }
+            .onChange(of: intentRouter.pendingLauncherDestination) { _, _ in takeLauncherDestination() }
         }
         .sheet(isPresented: $showFocusControls) {
             FocusQuickStartSheet()
@@ -278,6 +301,12 @@ struct HomeScreen: View {
         }
         setting(for: platform)?.lastOpenedAt = .now
         withAnimation(Motion.gentle) { session.open(platform, at: url) }
+    }
+
+    private func takeLauncherDestination() {
+        guard let destination = intentRouter.pendingLauncherDestination else { return }
+        launcherDestination = destination
+        intentRouter.pendingLauncherDestination = nil
     }
 }
 

@@ -15,6 +15,10 @@ struct LauncherPlatform: Codable, Hashable {
     let lastOpenedAt: Date?
 }
 
+enum LauncherDestination: String, Hashable {
+    case favorites, recents, all
+}
+
 enum LauncherSnapshot {
     static let platformsKey = "launcherPlatforms"
     static let pendingIDKey = "launcherPendingPlatformID"
@@ -58,6 +62,11 @@ enum LauncherSnapshot {
         guard url.scheme == "quietfeed", url.host() == "open" else { return nil }
         let id = url.lastPathComponent
         return id.isEmpty || id == "/" ? nil : id
+    }
+
+    static func destination(from url: URL) -> LauncherDestination? {
+        guard url.scheme == "quietfeed", url.host() == "library" else { return nil }
+        return LauncherDestination(rawValue: url.lastPathComponent)
     }
 }
 

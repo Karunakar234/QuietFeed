@@ -8,6 +8,7 @@ import Observation
 final class IntentRouter {
     /// Set by an intent; RootView opens it and clears it.
     var pendingPlatformID: String?
+    var pendingLauncherDestination: LauncherDestination?
 }
 
 /// A platform, as Siri and Shortcuts see it. `id` is the platform's id from rules.json,

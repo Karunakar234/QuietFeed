@@ -96,7 +96,11 @@ struct RootView: View {
         .onChange(of: launcherSignature) { _, _ in publishLauncher() }
         // quietfeed://open/<platform> from a widget; any other QuietFeed link just opens the app.
         .onOpenURL { url in
-            if let id = LauncherSnapshot.platformID(from: url) { intentRouter.pendingPlatformID = id }
+            if let id = LauncherSnapshot.platformID(from: url) {
+                intentRouter.pendingPlatformID = id
+            } else if let destination = LauncherSnapshot.destination(from: url) {
+                intentRouter.pendingLauncherDestination = destination
+            }
         }
         .alert("Focus session active", isPresented: $showFocusBlocked) {
             Button("OK", role: .cancel) {}
@@ -244,6 +248,7 @@ enum AppTab: Hashable {
 }
 
 struct MainTabs: View {
+    @Environment(IntentRouter.self) private var intentRouter
     @State private var selection: AppTab = .home
 
     var body: some View {
@@ -266,5 +271,8 @@ struct MainTabs: View {
         }
         .tint(Theme.color.accent)
         .sensoryFeedback(.selection, trigger: selection)
+        .onChange(of: intentRouter.pendingLauncherDestination) { _, destination in
+            if destination != nil { selection = .home }
+        }
     }
 }

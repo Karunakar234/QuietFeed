@@ -1,5 +1,9 @@
 import SwiftData
 import SwiftUI
+import WebKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The mini-player's window. YouTube asks embedded players to stay at least 200×200 points.
 private enum MiniPlayer {
@@ -34,6 +38,7 @@ struct PlatformScreen: View {
     @State private var showAccounts = false
     @State private var miniCorner = MiniCorner()
     @State private var miniDrag: CGSize = .zero
+    @State private var filtersPaused = false
 
     /// Which corner of the screen the mini-player rests in.
     private struct MiniCorner: Equatable {
@@ -89,7 +94,10 @@ struct PlatformScreen: View {
                         onMinimize: { minimize() },
                         onBack: { model?.goBack() },
                         onAccount: { showAccounts = true },
-                        onReload: { model?.reload() }
+                        onReload: { model?.reload() },
+                        filtersPaused: filtersPaused,
+                        onToggleFilters: { toggleFilters() },
+                        onOpenInSafari: openInSafari
                     )
                     .gesture(swipeDownToMinimize)
                     .transition(.move(edge: .top).combined(with: .opacity))
@@ -196,6 +204,7 @@ struct PlatformScreen: View {
             if let model, !session.isPreloaded(model) { model.shutdown() }
         }
         .onChange(of: toggles) { _, new in
+            guard !filtersPaused else { return }
             model?.updateRules(ruleStore.enabledRules(for: platform.id, toggles: new))
         }
         .onChange(of: connectivity.isOnline) { _, online in
@@ -250,6 +259,26 @@ struct PlatformScreen: View {
         }
         session.setVideoFullscreen(false)
         withAnimation(Motion.gentle) { session.close() }
+    }
+
+    private func toggleFilters() {
+        filtersPaused.toggle()
+        let rules = filtersPaused ? [] : ruleStore.enabledRules(for: platform.id, toggles: toggles)
+        model?.updateRules(rules)
+        // Document-start scripts only change on the next navigation. Reloading preserves the
+        // current URL and applies the temporary state without changing saved preferences.
+        model?.reload()
+    }
+
+    private var openInSafari: (() -> Void)? {
+        #if canImport(UIKit)
+        return {
+            guard let url = model?.webView.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+            UIApplication.shared.open(url)
+        }
+        #else
+        return nil
+        #endif
     }
 
     /// Pulling the top bar down shrinks the page, the way a video app's player does.

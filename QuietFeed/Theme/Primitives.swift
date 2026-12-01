@@ -270,6 +270,9 @@ struct WebTopBar: View {
     var onBack: () -> Void = {}
     var onAccount: () -> Void = {}
     var onReload: () -> Void = {}
+    var filtersPaused = false
+    var onToggleFilters: () -> Void = {}
+    var onOpenInSafari: (() -> Void)? = nil
 
     /// A minimal header kept apart from the page, so it never sits over the site's own controls:
     /// Back and the platform's name on the leading side, Refresh, Mini Player and Close on the
@@ -307,6 +310,19 @@ struct WebTopBar: View {
 
             Button("Refresh", systemImage: "arrow.clockwise", action: onReload)
                 .labelStyle(.iconOnly)
+            Menu {
+                Button(action: onToggleFilters) {
+                    Label(filtersPaused ? "Resume filters" : "Pause filters for this page",
+                          systemImage: filtersPaused ? "line.3.horizontal.decrease.circle.fill" : "pause.circle")
+                }
+                Button("Reload", systemImage: "arrow.clockwise", action: onReload)
+                if let onOpenInSafari {
+                    Button("Open in Safari", systemImage: "safari", action: onOpenInSafari)
+                }
+            } label: {
+                Label("Page recovery", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+            }
             if let onMinimize {
                 Button("Shrink to mini player", systemImage: "pip.enter", action: onMinimize)
                     .labelStyle(.iconOnly)

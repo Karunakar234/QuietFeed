@@ -71,6 +71,39 @@ private func makeDefaults() -> (UserDefaults, String) {
         defaults.set(Date.now.addingTimeInterval(-2 * 24 * 60 * 60), forKey: "recoverablePlatformSavedAt")
         #expect(PlayerSession(defaults: defaults).recoveryPlatformID == nil)
     }
+
+    @Test func cleanupBlocksOnlyRequestedPlatformUntilFinished() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        session.beginCleanup(platformIDs: ["youtube"])
+        session.open(platform("youtube"))
+        #expect(session.platform == nil)
+        session.open(platform("spotify"))
+        #expect(session.platform?.id == "spotify")
+        session.endCleanup(platformIDs: ["youtube"])
+        session.open(platform("youtube"))
+        #expect(session.platform?.id == "youtube")
+    }
+}
+
+@Suite struct CleanupRetryLedgerTests {
+    @Test func partialCleanupSurvivesRelaunchAndCanBeCleared() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = UUID()
+        let second = UUID()
+        CleanupRetryLedger(defaults: defaults).record([first, second])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [first, second])
+        CleanupRetryLedger(defaults: defaults).record([second])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [second])
+        CleanupRetryLedger(defaults: defaults).add([first])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [first, second])
+        CleanupRetryLedger(defaults: defaults).resolve([first])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [second])
+        CleanupRetryLedger(defaults: defaults).record([UUID]())
+        #expect(CleanupRetryLedger(defaults: defaults).pending.isEmpty)
+    }
 }
 
 @MainActor
@@ -220,6 +253,13 @@ private func makeDefaults() -> (UserDefaults, String) {
     @Test func openLinksNameThePlatform() {
         #expect(LauncherSnapshot.platformID(from: URL(string: "quietfeed://open/youtube")!) == "youtube")
         #expect(LauncherSnapshot.platformID(from: URL(string: "quietfeed://open/amazon_prime")!) == "amazon_prime")
+    }
+
+    @Test func libraryLinksRouteToTheirLabeledDestination() {
+        #expect(LauncherSnapshot.destination(from: URL(string: "quietfeed://library/favorites")!) == .favorites)
+        #expect(LauncherSnapshot.destination(from: URL(string: "quietfeed://library/recents")!) == .recents)
+        #expect(LauncherSnapshot.destination(from: URL(string: "quietfeed://library/all")!) == .all)
+        #expect(LauncherSnapshot.destination(from: URL(string: "quietfeed://library/unknown")!) == nil)
     }
 
     @Test(arguments: ["quietfeed://home", "quietfeed://open", "quietfeed://open/", "https://open/youtube", "other://open/youtube"])
