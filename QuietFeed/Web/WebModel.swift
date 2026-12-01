@@ -43,6 +43,10 @@ final class WebModel: NSObject {
     /// Automatic retries used since the last successful load (see `LoadFailurePolicy`).
     @ObservationIgnored private var failedAttempts = 0
     @ObservationIgnored private var retryTask: Task<Void, Never>?
+    /// WebKit can occasionally leave a navigation pending without calling a success or failure
+    /// delegate. Bound that state so the browser remains recoverable instead of appearing frozen.
+    @ObservationIgnored private var loadWatchdogTask: Task<Void, Never>?
+    private static let loadTimeout: Duration = .seconds(45)
     /// Page loads as signpost intervals, so Instruments (os_signpost / Points of Interest)
     /// shows how long each platform takes from navigation start to finish or failure.
     private static let signposter = OSSignposter(subsystem: "com.kanna.quietfeed", category: .pointsOfInterest)
@@ -181,7 +185,8 @@ final class WebModel: NSObject {
 
     /// Platforms whose pages play video: full screen, Picture in Picture and every-frame scripts.
     static let videoPlatformIDs: Set<String> = [
-        "youtube", "youtube_music", "netflix", "amazon_prime"
+        "youtube", "youtube_music", "netflix", "amazon_prime", "hbo_max",
+        "disney_plus", "hulu", "paramount_plus", "peacock"
     ]
 
     func loadHome() {
@@ -191,12 +196,37 @@ final class WebModel: NSObject {
     private func load(_ url: URL) {
         state = .loading(progress: 0)
         webView.load(URLRequest(url: url))
+        armLoadWatchdog()
     }
 
     func reload() {
         state = .loading(progress: 0)
         isImmersive = false
-        if webView.url == nil { loadHome() } else { webView.reload() }
+        if webView.url == nil {
+            loadHome()
+        } else {
+            webView.reload()
+            armLoadWatchdog()
+        }
+    }
+
+    private func armLoadWatchdog() {
+        loadWatchdogTask?.cancel()
+        loadWatchdogTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.loadTimeout)
+            guard !Task.isCancelled, let self, case .loading = self.state else { return }
+            self.webView.stopLoading()
+            self.endLoadInterval("timed out")
+            #if canImport(UIKit)
+            self.refreshControl?.endRefreshing()
+            #endif
+            self.state = .error("This page stopped responding. Reload to try again.")
+        }
+    }
+
+    private func cancelLoadWatchdog() {
+        loadWatchdogTask?.cancel()
+        loadWatchdogTask = nil
     }
 
     /// Immediately silences the page before its SwiftUI container disappears. WebKit processes
@@ -205,6 +235,7 @@ final class WebModel: NSObject {
         isVideoFullscreen = false
         retryTask?.cancel()
         retryTask = nil
+        cancelLoadWatchdog()
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
           media.pause();
@@ -987,6 +1018,7 @@ final class WebModel: NSObject {
     }
 
     private func fail(_ error: Error) {
+        cancelLoadWatchdog()
         #if canImport(UIKit)
         refreshControl?.endRefreshing()
         #endif
@@ -1059,11 +1091,13 @@ extension WebModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         state = .loading(progress: webView.estimatedProgress)
+        armLoadWatchdog()
         endLoadInterval("superseded")
         loadInterval = Self.signposter.beginInterval("Page load", id: Self.signposter.makeSignpostID(), "\(self.platform.id, privacy: .public)")
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        cancelLoadWatchdog()
         state = .loaded
         endLoadInterval("finished")
         failedAttempts = 0
@@ -1083,6 +1117,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        cancelLoadWatchdog()
         isVideoFullscreen = false
         // Reload after a crash, but not forever: a page that keeps taking its process down
         // (out of memory, say) would otherwise reload, crash and drain the battery in a loop.
