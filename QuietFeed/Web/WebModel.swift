@@ -30,6 +30,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private let startURL: URL?
     @ObservationIgnored private let insights: WeeklyInsightsStore
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
+    @ObservationIgnored private var notificationObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var lastScrollY: CGFloat = 0
     /// How far the current scroll has gone in one direction (positive = down the page).
     @ObservationIgnored private var scrollRun: CGFloat = 0
@@ -43,6 +44,13 @@ final class WebModel: NSObject {
     /// Automatic retries used since the last successful load (see `LoadFailurePolicy`).
     @ObservationIgnored private var failedAttempts = 0
     @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
+    @ObservationIgnored private var playbackPosition: Double?
+    @ObservationIgnored private var playbackWasPlaying = false
+    @ObservationIgnored private var restorePlaybackAfterLoad = false
+    @ObservationIgnored private var wasPlayingBeforeAudioInterruption = false
+    @ObservationIgnored private var loadStartedAt: ContinuousClock.Instant?
+    @ObservationIgnored private var diagnostics: PlaybackDiagnostics
     /// WebKit can occasionally leave a navigation pending without calling a success or failure
     /// delegate. Bound that state so the browser remains recoverable instead of appearing frozen.
     @ObservationIgnored private var loadWatchdogTask: Task<Void, Never>?
@@ -81,6 +89,11 @@ final class WebModel: NSObject {
         self.startURL = startURL
         self.insights = insights
         self.navGuard = NavigationGuard(platform: platform, rules: rules)
+        self.diagnostics = PlaybackDiagnostics(
+            platformName: platform.name,
+            isOnline: true,
+            enabledFilterNames: rules.map(\.title)
+        )
         super.init()
 
         let config = WKWebViewConfiguration()
@@ -162,6 +175,34 @@ final class WebModel: NSObject {
         })
         #endif
         observations = obs
+        #if canImport(UIKit)
+        let center = NotificationCenter.default
+        notificationObservers.append(center.addObserver(
+            forName: AVAudioSession.didBecomeInactiveNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
+                self.diagnostics.record(.audioInterrupted)
+            }
+        })
+        notificationObservers.append(center.addObserver(
+            forName: AVAudioSession.resumptionRecommendationNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            MainActor.assumeIsolated { self?.handleAudioResumption(notification) }
+        })
+        notificationObservers.append(center.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.diagnostics.record(.audioRouteChanged) }
+        })
+        #endif
         load(startURL ?? platform.baseUrl)
     }
 
@@ -194,12 +235,14 @@ final class WebModel: NSObject {
     }
 
     private func load(_ url: URL) {
+        recoveryGeneration.invalidate()
         state = .loading(progress: 0)
         webView.load(URLRequest(url: url))
         armLoadWatchdog()
     }
 
     func reload() {
+        recoveryGeneration.invalidate()
         state = .loading(progress: 0)
         isImmersive = false
         if webView.url == nil {
@@ -216,6 +259,7 @@ final class WebModel: NSObject {
             try? await Task.sleep(for: Self.loadTimeout)
             guard !Task.isCancelled, let self, case .loading = self.state else { return }
             self.webView.stopLoading()
+            self.diagnostics.record(.loadTimedOut)
             self.endLoadInterval("timed out")
             #if canImport(UIKit)
             self.refreshControl?.endRefreshing()
@@ -235,6 +279,8 @@ final class WebModel: NSObject {
         isVideoFullscreen = false
         retryTask?.cancel()
         retryTask = nil
+        recoveryGeneration.invalidate()
+        diagnostics.record(.retryStopped)
         cancelLoadWatchdog()
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
@@ -249,7 +295,20 @@ final class WebModel: NSObject {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "stillfeed")
         observations.forEach { $0.invalidate() }
         observations.removeAll()
+        notificationObservers.forEach(NotificationCenter.default.removeObserver)
+        notificationObservers.removeAll()
     }
+
+    #if canImport(UIKit)
+    private func handleAudioResumption(_ notification: Notification) {
+        diagnostics.record(.audioInterruptionEnded)
+        guard let context = notification.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext,
+              context.recommendation == .shouldResume,
+              wasPlayingBeforeAudioInterruption else { return }
+        wasPlayingBeforeAudioInterruption = false
+        webView.evaluateJavaScript("document.querySelector('video, audio')?.play().catch(function () {});")
+    }
+    #endif
 
     /// Closing keeps the page for an instant reopen: playback stops as it would on close, but
     /// the page stays loaded in the background.
@@ -347,6 +406,36 @@ final class WebModel: NSObject {
     })();
     """
 
+    /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
+    /// account, or media metadata to the native app.
+    private static let playbackStatusSource = """
+    (function () {
+      if (window.__quietfeedPlaybackStatus) return;
+      window.__quietfeedPlaybackStatus = true;
+      var lastTime = 0;
+      function send(status, media) {
+        try {
+          window.webkit.messageHandlers.stillfeed.postMessage({
+            type: 'playbackStatus', status: status,
+            position: media && isFinite(media.currentTime) ? media.currentTime : 0,
+            paused: media ? media.paused : true
+          });
+        } catch (e) {}
+      }
+      document.addEventListener('waiting', function (e) { send('buffering', e.target); }, true);
+      document.addEventListener('stalled', function (e) { send('buffering', e.target); }, true);
+      document.addEventListener('playing', function (e) { send('playing', e.target); }, true);
+      document.addEventListener('pause', function (e) { send('paused', e.target); }, true);
+      document.addEventListener('error', function (e) {
+        if (e.target && /^(VIDEO|AUDIO)$/.test(e.target.tagName || '')) send('error', e.target);
+      }, true);
+      document.addEventListener('timeupdate', function (e) {
+        var now = Date.now();
+        if (now - lastTime >= 5000) { lastTime = now; send(e.target.paused ? 'paused' : 'playing', e.target); }
+      }, true);
+    })();
+    """
+
     /// Back in QuietFeed, the video returns from the floating window to the page and keeps playing.
     func exitPictureInPicture() {
         webView.evaluateJavaScript("""
@@ -359,6 +448,14 @@ final class WebModel: NSObject {
           }
         })();
         """)
+    }
+
+    func startPictureInPicture() {
+        enterPictureInPictureIfPlaying()
+    }
+
+    func playbackDiagnosticsSummary() -> String {
+        diagnostics.summary()
     }
 
     private var playsInBackground: Bool { platform.id == "youtube" || platform.id == "youtube_music" }
@@ -402,6 +499,7 @@ final class WebModel: NSObject {
     /// Called when a switch changes on the Filters screen. Applies to the open page at once.
     func updateRules(_ rules: [FilterRule]) {
         navGuard = NavigationGuard(platform: platform, rules: rules)
+        diagnostics.enabledFilterNames = rules.map(\.title)
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         installScripts(rules, into: controller)
@@ -423,6 +521,11 @@ final class WebModel: NSObject {
             source: source,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: mainFrameOnly
+        ))
+        controller.addUserScript(WKUserScript(
+            source: Self.playbackStatusSource,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
         ))
         // iPhone and iPad must keep WebKit's native video full-screen controller. The
         // in-window override exists only for Mac, where the app intentionally keeps video
@@ -1010,6 +1113,28 @@ final class WebModel: NSObject {
             guard SiteBarSlot.forPlatform(platform.id) != nil else { return }
             let anchor = SiteNavAnchor(message: body)
             if anchor != siteNavAnchor { siteNavAnchor = anchor }
+        case "playbackStatus":
+            guard message.frameInfo.isMainFrame, let status = body["status"] as? String else { return }
+            if let position = body["position"] as? NSNumber, position.doubleValue.isFinite {
+                playbackPosition = max(0, position.doubleValue)
+            }
+            playbackWasPlaying = !((body["paused"] as? Bool) ?? true)
+            switch status {
+            case "buffering":
+                diagnostics.record(.buffering)
+                if state == .loaded { state = .buffering }
+            case "playing":
+                diagnostics.record(.playbackResumed)
+                if state == .buffering || state == .playbackError { state = .loaded }
+            case "paused":
+                diagnostics.record(.playbackPaused)
+                if state == .buffering { state = .loaded }
+            case "error":
+                diagnostics.record(.playbackFailed)
+                state = .playbackError
+            default:
+                break
+            }
         #if DEBUG
         case "debug":
             print("[QF-TAP]", body["message"] as? String ?? "")
@@ -1030,13 +1155,17 @@ final class WebModel: NSObject {
         case .ignore:
             return
         case .offline:
+            diagnostics.isOnline = false
+            diagnostics.record(.offline)
             state = .offline
         case .retry(let delay):
             failedAttempts += 1
             retryTask?.cancel()
+            diagnostics.record(.retryScheduled)
+            let generation = recoveryGeneration.current
             retryTask = Task { [weak self] in
                 try? await Task.sleep(for: delay)
-                guard !Task.isCancelled, let self else { return }
+                guard !Task.isCancelled, let self, self.recoveryGeneration.isCurrent(generation) else { return }
                 self.reload()
             }
         case .fail:
@@ -1046,6 +1175,7 @@ final class WebModel: NSObject {
 
     /// Reloads a page that couldn't load because the device was offline, once it's back online.
     func connectivityChanged(isOnline: Bool) {
+        diagnostics.isOnline = isOnline
         guard isOnline, state == .offline else { return }
         failedAttempts = 0
         reload()
@@ -1094,6 +1224,8 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         state = .loading(progress: webView.estimatedProgress)
         armLoadWatchdog()
+        loadStartedAt = .now
+        diagnostics.record(.loadStarted)
         endLoadInterval("superseded")
         loadInterval = Self.signposter.beginInterval("Page load", id: Self.signposter.makeSignpostID(), "\(self.platform.id, privacy: .public)")
     }
@@ -1105,6 +1237,27 @@ extension WebModel: WKNavigationDelegate {
         failedAttempts = 0
         retryTask?.cancel()
         retryTask = nil
+        if let loadStartedAt {
+            diagnostics.record(.loadFinished, elapsed: loadStartedAt.duration(to: .now))
+            self.loadStartedAt = nil
+        } else {
+            diagnostics.record(.loadFinished)
+        }
+        if restorePlaybackAfterLoad {
+            restorePlaybackAfterLoad = false
+            let position = playbackPosition ?? 0
+            let shouldPlay = playbackWasPlaying
+            webView.evaluateJavaScript("""
+            (function () {
+              var media = document.querySelector('video, audio');
+              if (!media) return;
+              if (Number.isFinite(\(position)) && \(position) > 0) {
+                try { media.currentTime = \(position); } catch (e) {}
+              }
+              if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
+            })();
+            """)
+        }
         #if canImport(UIKit)
         refreshControl?.endRefreshing()
         #endif
@@ -1121,6 +1274,7 @@ extension WebModel: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         cancelLoadWatchdog()
         isVideoFullscreen = false
+        diagnostics.record(.processTerminated)
         // Reload after a crash, but not forever: a page that keeps taking its process down
         // (out of memory, say) would otherwise reload, crash and drain the battery in a loop.
         let now = Date.now
@@ -1129,6 +1283,7 @@ extension WebModel: WKNavigationDelegate {
             state = .error("This page keeps stopping. Reload to try again.")
             return
         }
+        restorePlaybackAfterLoad = true
         reload()
     }
 }

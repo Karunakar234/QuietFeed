@@ -39,6 +39,7 @@ struct PlatformScreen: View {
     @State private var miniCorner = MiniCorner()
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
+    @State private var showDiagnostics = false
 
     /// Which corner of the screen the mini-player rests in.
     private struct MiniCorner: Equatable {
@@ -84,21 +85,7 @@ struct PlatformScreen: View {
             let barHidden = !minimized && videoFullscreen
             VStack(spacing: 0) {
                 if !minimized && !barHidden {
-                    WebTopBar(
-                        title: platform.name,
-                        accountLabel: accountLabel,
-                        showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
-                        backReturnsToChat: model?.isSingleItem ?? false,
-                        onClose: { close() },
-                        onPost: { showQuickPost = true },
-                        onMinimize: { minimize() },
-                        onBack: { model?.goBack() },
-                        onAccount: { showAccounts = true },
-                        onReload: { model?.reload() },
-                        filtersPaused: filtersPaused,
-                        onToggleFilters: { toggleFilters() },
-                        onOpenInSafari: openInSafari
-                    )
+                    browserTopBar
                     .gesture(swipeDownToMinimize)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -237,8 +224,42 @@ struct PlatformScreen: View {
                 #endif
             }
         }
-        .sheet(isPresented: $showQuickPost) { QuickPostSheet(platformName: platform.name) }
-        .sheet(isPresented: $showAccounts) { AccountsScreen(platform: platform) }
+        .background(PlatformSheetsPresenter(
+            showQuickPost: $showQuickPost,
+            showAccounts: $showAccounts,
+            showDiagnostics: $showDiagnostics,
+            platform: platform,
+            diagnosticsSummary: diagnosticsSummary
+        ))
+    }
+
+    private var browserTopBar: some View {
+        WebTopBar(
+            title: platform.name,
+            accountLabel: accountLabel,
+            showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
+            backReturnsToChat: model?.isSingleItem ?? false,
+            onClose: { close() },
+            onPost: { showQuickPost = true },
+            onMinimize: { minimize() },
+            onPictureInPicture: pictureInPictureAction,
+            onDiagnostics: { showDiagnostics = true },
+            onBack: { model?.goBack() },
+            onAccount: { showAccounts = true },
+            onReload: { model?.reload() },
+            filtersPaused: filtersPaused,
+            onToggleFilters: { toggleFilters() },
+            onOpenInSafari: openInSafari
+        )
+    }
+
+    private var pictureInPictureAction: (() -> Void)? {
+        guard WebModel.videoPlatformIDs.contains(platform.id) else { return nil }
+        return { model?.startPictureInPicture() }
+    }
+
+    private var diagnosticsSummary: String {
+        model?.playbackDiagnosticsSummary() ?? "No active playback diagnostics."
     }
 
     // MARK: - Mini-player
@@ -374,9 +395,23 @@ struct PlatformScreen: View {
     private func overlay(for model: WebModel) -> some View {
         switch model.state {
         case .offline, .error:
-            WebStateOverlay(state: model.state, retry: { model.reload() })
+            WebStateOverlay(
+                state: model.state,
+                retry: { model.reload() },
+                openInSafari: openInSafari,
+                copyDiagnostics: { showDiagnostics = true }
+            )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.color.bg)
+        case .playbackError:
+            WebStateOverlay(
+                state: model.state,
+                retry: { model.reload() },
+                openInSafari: openInSafari,
+                copyDiagnostics: { showDiagnostics = true }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.color.bg)
         default:
             WebStateOverlay(state: model.state, retry: { model.reload() })
                 .allowsHitTesting(false)
@@ -414,6 +449,51 @@ struct PlatformScreen: View {
         // after the app relaunches. Credentials remain managed by the website.
         try? context.save()
         return created
+    }
+}
+
+private struct PlaybackDiagnosticsSheet: View {
+    let summary: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Privacy-safe summary") {
+                    Text(summary).font(.footnote.monospaced()).textSelection(.enabled)
+                }
+                Section {
+                    Button("Copy playback diagnostics", systemImage: "doc.on.doc") {
+                        #if canImport(UIKit)
+                        UIPasteboard.general.string = summary
+                        #endif
+                    }
+                    ShareLink(item: summary, subject: Text("QuietFeed playback diagnostics")) {
+                        Label("Share playback diagnostics", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+            .navigationTitle("Playback Diagnostics")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
+private struct PlatformSheetsPresenter: View {
+    @Binding var showQuickPost: Bool
+    @Binding var showAccounts: Bool
+    @Binding var showDiagnostics: Bool
+    let platform: Platform
+    let diagnosticsSummary: String
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: $showQuickPost) { QuickPostSheet(platformName: platform.name) }
+            .sheet(isPresented: $showAccounts) { AccountsScreen(platform: platform) }
+            .sheet(isPresented: $showDiagnostics) {
+                PlaybackDiagnosticsSheet(summary: diagnosticsSummary)
+            }
     }
 }
 

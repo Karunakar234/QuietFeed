@@ -221,6 +221,8 @@ enum WebState: Equatable {
     case loading(progress: Double)
     case loaded
     case offline
+    case buffering
+    case playbackError
     case error(String)
     case filtersUpdating      // remote rules being applied
     case filterProblem        // engine detected a rule miss
@@ -229,6 +231,8 @@ enum WebState: Equatable {
 struct WebStateOverlay: View {
     let state: WebState
     var retry: () -> Void = {}
+    var openInSafari: (() -> Void)? = nil
+    var copyDiagnostics: (() -> Void)? = nil
     var report: () -> Void = {}
 
     var body: some View {
@@ -242,9 +246,27 @@ struct WebStateOverlay: View {
             EmptyState(symbol: "wifi.slash", title: "You're offline",
                        message: "The page reloads by itself when you're back online. Your filters stay on.",
                        actionTitle: "Try again", action: retry)
+        case .buffering:
+            VStack {
+                Banner(kind: .info, text: "The provider is buffering. Back and Close remain available.")
+                Spacer()
+            }
+            .allowsHitTesting(false)
+        case .playbackError:
+            VStack(spacing: Space.s12) {
+                EmptyState(symbol: "play.slash", title: "Playback stopped",
+                           message: "The provider could not continue this video.",
+                           actionTitle: "Retry", action: retry)
+                if let openInSafari { Button("Open in Safari", systemImage: "safari", action: openInSafari) }
+                if let copyDiagnostics { Button("Copy playback diagnostics", systemImage: "doc.on.doc", action: copyDiagnostics) }
+            }
         case .error(let msg):
-            EmptyState(symbol: "exclamationmark.triangle", title: "Page didn't load",
-                       message: msg, actionTitle: "Reload", action: retry)
+            VStack(spacing: Space.s12) {
+                EmptyState(symbol: "exclamationmark.triangle", title: "Page didn't load",
+                           message: msg, actionTitle: "Reload", action: retry)
+                if let openInSafari { Button("Open in Safari", systemImage: "safari", action: openInSafari) }
+                if let copyDiagnostics { Button("Playback diagnostics", systemImage: "doc.text", action: copyDiagnostics) }
+            }
         case .filtersUpdating:
             VStack { Banner(kind: .info, text: "Updating filters…"); Spacer() }
         case .filterProblem:
@@ -267,6 +289,8 @@ struct WebTopBar: View {
     var onClose: (() -> Void)? = nil
     var onPost: (() -> Void)? = nil
     var onMinimize: (() -> Void)? = nil
+    var onPictureInPicture: (() -> Void)? = nil
+    var onDiagnostics: (() -> Void)? = nil
     var onBack: () -> Void = {}
     var onAccount: () -> Void = {}
     var onReload: () -> Void = {}
@@ -319,12 +343,19 @@ struct WebTopBar: View {
                 if let onOpenInSafari {
                     Button("Open in Safari", systemImage: "safari", action: onOpenInSafari)
                 }
+                if let onDiagnostics {
+                    Button("Playback diagnostics", systemImage: "doc.text", action: onDiagnostics)
+                }
             } label: {
                 Label("Page recovery", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
             }
             if let onMinimize {
                 Button("Shrink to mini player", systemImage: "pip.enter", action: onMinimize)
+                    .labelStyle(.iconOnly)
+            }
+            if let onPictureInPicture {
+                Button("Start Picture in Picture", systemImage: "pip", action: onPictureInPicture)
                     .labelStyle(.iconOnly)
             }
             if let onClose {

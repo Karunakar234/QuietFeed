@@ -31,6 +31,35 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlaybackRecoveryDiagnosticsTests {
+    @Test func invalidatingRecoveryCancelsCapturedWork() {
+        var generation = RecoveryGeneration()
+        let scheduled = generation.current
+        #expect(generation.isCurrent(scheduled))
+        generation.invalidate()
+        #expect(!generation.isCurrent(scheduled))
+    }
+
+    @Test func diagnosticsAreBoundedAndExcludeSensitiveBrowsingData() {
+        var diagnostics = PlaybackDiagnostics(
+            platformName: "YouTube",
+            isOnline: false,
+            enabledFilterNames: ["Hide Shorts", "Skip distractions"]
+        )
+        for _ in 0..<20 { diagnostics.record(.retryScheduled) }
+        diagnostics.record(.loadFinished, elapsed: .milliseconds(240))
+        let summary = diagnostics.summary(operatingSystem: .init(majorVersion: 27, minorVersion: 2, patchVersion: 0))
+        #expect(summary.contains("Platform: YouTube"))
+        #expect(summary.contains("Connection: offline"))
+        #expect(summary.contains("240 ms"))
+        #expect(diagnostics.entries.count == 12)
+        #expect(!summary.contains("https://"))
+        #expect(!summary.contains("watch?v="))
+        #expect(!summary.localizedCaseInsensitiveContains("video title:"))
+        #expect(!summary.localizedCaseInsensitiveContains("account details:"))
+    }
+}
+
 @MainActor
 @Suite struct PlayerSessionRecoveryTests {
     private func platform(_ id: String) -> Platform {
