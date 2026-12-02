@@ -202,6 +202,7 @@ private struct FocusStatusCard: View {
 
 struct AccountsScreen: View {
     let platform: Platform
+    var releaseAccountStore: (UUID) -> Void = { _ in }
 
     @Query private var accounts: [Account]
     @Environment(\.dismiss) private var dismiss
@@ -211,10 +212,19 @@ struct AccountsScreen: View {
     @State private var confirmSignOut = false
     @State private var isSigningOut = false
     @State private var cleanupError: String?
+    @State private var accountToSwitch: Account?
+    @State private var accountToRemove: Account?
+    @State private var accountToRetry: Account?
+    @State private var accountToRename: Account?
+    @State private var newAccountName = ""
+    @State private var renamedAccountName = ""
+    @State private var showAddAccount = false
 
     private var platformAccounts: [Account] {
-        accounts.filter { $0.platformID == platform.id }
+        accounts.filter { $0.platformID == platform.id }.sorted { $0.createdAt < $1.createdAt }
     }
+
+    private var supportsMultipleAccounts: Bool { platform.id == "youtube" }
 
     private var capabilities: PlatformCapabilities {
         PlatformCapabilities(platform: platform, filterCount: ruleStore.toggles(for: platform.id).count)
@@ -252,6 +262,92 @@ struct AccountsScreen: View {
         }
     }
 
+    private func addAccount() {
+        let label = newAccountName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !label.isEmpty else { return }
+        context.insert(Account(platformID: platform.id, label: label, isActive: false))
+        do {
+            try context.save()
+            newAccountName = ""
+        } catch {
+            context.rollback()
+            cleanupError = "QuietFeed could not save the new account. Please try again."
+        }
+    }
+
+    private func renameAccount() {
+        guard let account = accountToRename else { return }
+        let label = renamedAccountName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !label.isEmpty else { return }
+        account.label = label
+        do {
+            try context.save()
+            accountToRename = nil
+        } catch {
+            context.rollback()
+            cleanupError = "QuietFeed could not rename this account. Please try again."
+        }
+    }
+
+    private func requestSwitch(to account: Account) {
+        if session.platform?.id == platform.id {
+            accountToSwitch = account
+        } else {
+            switchAccount(to: account)
+        }
+    }
+
+    private func switchAccount(to account: Account) {
+        AccountSelection.select(account, in: accounts)
+        do {
+            try context.save()
+            accountToSwitch = nil
+            session.accountDidChange(platformID: platform.id)
+        } catch {
+            context.rollback()
+            cleanupError = "QuietFeed could not switch accounts. The current session was left unchanged."
+        }
+    }
+
+    private func removeAccount(_ account: Account) async {
+        guard !isSigningOut else { return }
+        isSigningOut = true
+        defer {
+            isSigningOut = false
+            session.endAccountCleanup(dataStoreID: account.id)
+        }
+        releaseAccountStore(account.id)
+        session.beginAccountCleanup(platformID: platform.id, dataStoreID: account.id)
+        try? await Task.sleep(for: .milliseconds(300))
+        let failed = await WebsiteDataCleaner.remove(Set([account.id]))
+        guard failed.isEmpty else {
+            CleanupRetryLedger().add(failed)
+            accountToRetry = account
+            cleanupError = "This account’s website data is still in use. Close other QuietFeed windows, then choose Retry."
+            return
+        }
+
+        let wasActive = account.isActive
+        let replacement = platformAccounts.first(where: { $0.id != account.id })
+        context.delete(account)
+        if wasActive, let replacement {
+            AccountSelection.select(replacement, in: accounts)
+        }
+        do {
+            try context.save()
+            CleanupRetryLedger().resolve([account.id])
+            accountToRemove = nil
+            accountToRetry = nil
+            if wasActive {
+                if replacement == nil { session.close() }
+                else { session.accountDidChange(platformID: platform.id) }
+            }
+        } catch {
+            context.rollback()
+            cleanupError = "The website session was removed, but QuietFeed could not save the account change. Please retry."
+        }
+    }
+
     var body: some View {
         GlassScreen(
             title: "Accounts",
@@ -265,31 +361,39 @@ struct AccountsScreen: View {
                     .accessibilityAddTraits(.isHeader)
 
                 ForEach(platformAccounts) { account in
-                    Label(
-                        account.label,
-                        systemImage: account.isActive ? "checkmark.circle.fill" : "circle"
-                    )
-                    .foregroundStyle(account.isActive ? Neon.glow : Theme.color.textMuted)
-                    .padding(.vertical, Space.s8)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(account.label), \(account.isActive ? "Active" : "Inactive")")
+                    HStack(spacing: Space.s8) {
+                        Label(account.label, systemImage: account.isActive ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(account.isActive ? Neon.glow : Theme.color.textMuted)
+                        Spacer()
+                        if supportsMultipleAccounts, !account.isActive {
+                            Button("Switch") { requestSwitch(to: account) }
+                                .buttonStyle(.bordered)
+                        }
+                        Menu("Manage", systemImage: "ellipsis.circle") {
+                            Button("Rename", systemImage: "pencil") {
+                                renamedAccountName = account.label
+                                accountToRename = account
+                            }
+                            Button("Remove account", systemImage: "trash", role: .destructive) {
+                                accountToRemove = account
+                            }
+                        }
+                        .labelStyle(.iconOnly)
+                    }
+                    .padding(.vertical, Space.s4)
+                    .accessibilityElement(children: .contain)
                 }
 
-                Divider()
-
-                HStack {
-                    Text("Add another account")
+                if supportsMultipleAccounts {
+                    Divider()
+                    Button("Add account", systemImage: "person.badge.plus") {
+                        newAccountName = ""
+                        showAddAccount = true
+                    }
+                    Text("Each account has separate website cookies. Sign-in happens only on YouTube’s website.")
+                        .font(TypeRole.footnote)
                         .foregroundStyle(Theme.color.textMuted)
-                    Spacer()
-                    ProBadge()
-                }
-                .padding(.vertical, Space.s8)
-
-                Text("More than one account per platform isn't available yet.")
-                    .font(TypeRole.footnote)
-                    .foregroundStyle(Theme.color.textMuted)
-
-                if !platformAccounts.isEmpty {
+                } else if !platformAccounts.isEmpty {
                     Button("Sign out of \(platform.name)", role: .destructive) { confirmSignOut = true }
                         .buttonStyle(.app(.danger, .md))
                 }
@@ -336,10 +440,51 @@ struct AccountsScreen: View {
         } message: {
             Text("This closes \(platform.name) and deletes its cookies and website data from QuietFeed. Your \(platform.name) account itself isn't touched.")
         }
+        .confirmationDialog(
+            "Switch YouTube accounts?",
+            isPresented: Binding(get: { accountToSwitch != nil }, set: { if !$0 { accountToSwitch = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let accountToSwitch {
+                Button("Switch to \(accountToSwitch.label)") { switchAccount(to: accountToSwitch) }
+            }
+            Button("Cancel", role: .cancel) { accountToSwitch = nil }
+        } message: {
+            Text("Switching closes the current YouTube page and stops any active video. Your platform filter choices stay unchanged.")
+        }
+        .confirmationDialog(
+            "Remove this account?",
+            isPresented: Binding(get: { accountToRemove != nil }, set: { if !$0 { accountToRemove = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let accountToRemove {
+                Button("Remove \(accountToRemove.label)", role: .destructive) {
+                    Task { await removeAccount(accountToRemove) }
+                }
+            }
+            Button("Cancel", role: .cancel) { accountToRemove = nil }
+        } message: {
+            Text("QuietFeed deletes only this account’s local cookies and website data. Other accounts remain signed in.")
+        }
+        .alert("Add YouTube account", isPresented: $showAddAccount) {
+            TextField("Account name", text: $newAccountName)
+            Button("Add") { addAccount() }.disabled(newAccountName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) { newAccountName = "" }
+        } message: {
+            Text("Use a name you recognize. You’ll enter credentials only on YouTube’s website after switching to it.")
+        }
+        .alert("Rename account", isPresented: Binding(get: { accountToRename != nil }, set: { if !$0 { accountToRename = nil } })) {
+            TextField("Account name", text: $renamedAccountName)
+            Button("Save") { renameAccount() }.disabled(renamedAccountName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) { accountToRename = nil }
+        }
         .alert("Sign-out incomplete", isPresented: Binding(
             get: { cleanupError != nil },
             set: { if !$0 { cleanupError = nil } }
         )) {
+            if let accountToRetry {
+                Button("Retry") { Task { await removeAccount(accountToRetry) } }
+            }
             Button("OK", role: .cancel) { cleanupError = nil }
         } message: {
             Text(cleanupError ?? "Please try again.")

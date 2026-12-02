@@ -229,7 +229,8 @@ struct PlatformScreen: View {
             showAccounts: $showAccounts,
             showDiagnostics: $showDiagnostics,
             platform: platform,
-            diagnosticsSummary: diagnosticsSummary
+            diagnosticsSummary: diagnosticsSummary,
+            releaseAccountStore: releaseAccountStore
         ))
     }
 
@@ -260,6 +261,13 @@ struct PlatformScreen: View {
 
     private var diagnosticsSummary: String {
         model?.playbackDiagnosticsSummary() ?? "No active playback diagnostics."
+    }
+
+    private func releaseAccountStore(_ id: UUID) {
+        guard model?.dataStoreID == id else { return }
+        model?.shutdown()
+        model = nil
+        session.releaseActiveDataStore(id)
     }
 
     // MARK: - Mini-player
@@ -427,6 +435,7 @@ struct PlatformScreen: View {
         if let ready = session.takePreloaded(platformID: platform.id, startURL: startURL, dataStoreID: account.id) {
             ready.updateRules(rules)
             model = ready
+            session.registerActiveDataStore(account.id, platformID: platform.id)
             return
         }
         model = WebModel(
@@ -436,11 +445,13 @@ struct PlatformScreen: View {
             startURL: startURL,
             insights: insights
         )
+        session.registerActiveDataStore(account.id, platformID: platform.id)
     }
 
     /// The signed-in session for this platform; the first visit creates one.
     private func activeAccount() -> Account {
-        if let existing = accounts.first(where: { $0.platformID == platform.id && $0.isActive }) {
+        if let existing = AccountSelection.ensureActiveAccount(for: platform.id, in: accounts) {
+            try? context.save()
             return existing
         }
         let created = Account(platformID: platform.id, label: "Main")
@@ -488,12 +499,15 @@ private struct PlatformSheetsPresenter: View {
     @Binding var showDiagnostics: Bool
     let platform: Platform
     let diagnosticsSummary: String
+    let releaseAccountStore: (UUID) -> Void
 
     var body: some View {
         Color.clear
             .allowsHitTesting(false)
             .sheet(isPresented: $showQuickPost) { QuickPostSheet(platformName: platform.name) }
-            .sheet(isPresented: $showAccounts) { AccountsScreen(platform: platform) }
+            .sheet(isPresented: $showAccounts) {
+                AccountsScreen(platform: platform, releaseAccountStore: releaseAccountStore)
+            }
             .sheet(isPresented: $showDiagnostics) {
                 PlaybackDiagnosticsSheet(summary: diagnosticsSummary)
             }
