@@ -122,9 +122,11 @@ final class PlayerSession {
         }
     }
 
-    func minimize() {
-        guard platform != nil else { return }
+    @discardableResult
+    func minimize(ifVideoEligible isEligible: Bool = true) -> Bool {
+        guard platform != nil, isEligible else { return false }
         isMinimized = true
+        return true
     }
 
     func expand() {

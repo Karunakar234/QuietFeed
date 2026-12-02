@@ -139,6 +139,48 @@ private func makeDefaults() -> (UserDefaults, String) {
 
         #expect(session.focusReturnRequest == 0)
     }
+
+    @Test func tappingMiniPlayerExpandsWithoutChangingTheVideoRoute() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        let video = URL(string: "https://youtube.example/watch?v=one")!
+
+        session.open(platform("youtube"), at: video)
+        #expect(session.minimize(ifVideoEligible: true))
+        session.expand()
+
+        #expect(!session.isMinimized)
+        #expect(session.startURL == video)
+        #expect(session.platform?.id == "youtube")
+    }
+
+    @Test func reopeningTheSamePlatformExpandsTheExistingVideo() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        let youtube = platform("youtube")
+        let video = URL(string: "https://youtube.example/watch?v=keep")!
+
+        session.open(youtube, at: video)
+        session.minimize(ifVideoEligible: true)
+        session.open(youtube)
+
+        #expect(!session.isMinimized)
+        #expect(session.startURL == video)
+        #expect(session.platform?.id == "youtube")
+    }
+
+    @Test func minimizingWithoutEligibleVideoKeepsTheFullPageOpen() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        session.open(platform("youtube"))
+
+        #expect(!session.minimize(ifVideoEligible: false))
+        #expect(!session.isMinimized)
+        #expect(session.platform?.id == "youtube")
+    }
 }
 
 @Suite struct AccountSelectionTests {

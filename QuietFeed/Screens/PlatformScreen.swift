@@ -43,6 +43,7 @@ struct PlatformScreen: View {
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
     @State private var pictureInPictureExplanation: String?
+    @State private var miniPlayerExplanation: String?
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -210,6 +211,11 @@ struct PlatformScreen: View {
         .onChange(of: model?.isVideoFullscreen ?? false) { _, active in
             session.setVideoFullscreen(active)
         }
+        .onChange(of: session.isMinimized) { _, minimized in
+            // Reopening the active platform from Home expands through PlayerSession rather than
+            // this view's tap handler. Always restore the page on every expansion path.
+            if !minimized { model?.setMiniPlayerMode(false) }
+        }
         .onChange(of: scenePhase) { previous, phase in
             #if DEBUG
             print("[QF-PIP] scene \(previous) -> \(phase)")
@@ -245,6 +251,14 @@ struct PlatformScreen: View {
             Button("OK", role: .cancel) { pictureInPictureExplanation = nil }
         } message: {
             Text(pictureInPictureExplanation ?? "This video cannot enter Picture in Picture.")
+        }
+        .alert("Mini-player unavailable", isPresented: Binding(
+            get: { miniPlayerExplanation != nil },
+            set: { if !$0 { miniPlayerExplanation = nil } }
+        )) {
+            Button("OK", role: .cancel) { miniPlayerExplanation = nil }
+        } message: {
+            Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
         }
     }
 
@@ -293,9 +307,15 @@ struct PlatformScreen: View {
     // MARK: - Mini-player
 
     private func minimize() {
-        model?.setMiniPlayerMode(true)
-        updatePlayerPresentation { session.minimize() }
-        accessibilityFocus = .miniPlayer
+        guard let model else { return }
+        model.setMiniPlayerMode(true) { succeeded in
+            if succeeded {
+                updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
+                accessibilityFocus = .miniPlayer
+            } else {
+                miniPlayerExplanation = "Start an eligible video before minimizing. The current page has stayed open."
+            }
+        }
     }
 
     private func expand() {

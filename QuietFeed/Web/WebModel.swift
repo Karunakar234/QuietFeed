@@ -362,9 +362,19 @@ final class WebModel: NSObject {
     /// Shows only the active video inside this same WebView while the in-app mini-player is
     /// visible. Removing the class restores the page and scroll position without navigating,
     /// reloading, or creating another media element.
-    func setMiniPlayerMode(_ enabled: Bool) {
+    func setMiniPlayerMode(_ enabled: Bool, completion: ((Bool) -> Void)? = nil) {
         webView.evaluateJavaScript("""
         (function () {
+          var selectedVideo = null;
+          if (\(enabled ? "true" : "false")) {
+            var videos = Array.from(document.querySelectorAll('video'));
+            selectedVideo = videos.find(function (candidate) {
+              var bounds = candidate.getBoundingClientRect();
+              return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0 &&
+                bounds.width > 0 && bounds.height > 0;
+            });
+            if (!selectedVideo) return false;
+          }
           var styleID = 'quietfeed-mini-player-style';
           var style = document.getElementById(styleID);
           if (!style) {
@@ -405,18 +415,16 @@ final class WebModel: NSObject {
             element.classList.remove('quietfeed-mini-player-path');
           });
           if (\(enabled ? "true" : "false")) {
-            var videos = Array.from(document.querySelectorAll('video'));
-            var video = videos.find(function (candidate) {
-              var bounds = candidate.getBoundingClientRect();
-              return !candidate.ended && candidate.videoWidth > 0 && bounds.width > 0 && bounds.height > 0;
-            });
-            for (var element = video && video.parentElement; element && element !== document.body; element = element.parentElement) {
+            for (var element = selectedVideo.parentElement; element && element !== document.body; element = element.parentElement) {
               element.classList.add('quietfeed-mini-player-path');
             }
           }
           document.documentElement.classList.toggle('quietfeed-mini-player', \(enabled ? "true" : "false"));
+          return true;
         })();
-        """)
+        """) { result, _ in
+            Task { @MainActor in completion?(result as? Bool == true) }
+        }
     }
 
     /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
@@ -517,6 +525,7 @@ final class WebModel: NSObject {
         isApplicationActive = true
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = nil
+        setMiniPlayerMode(false)
         exitPictureInPicture()
     }
 
