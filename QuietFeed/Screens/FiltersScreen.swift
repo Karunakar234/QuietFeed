@@ -43,7 +43,12 @@ struct FilterPlatformSection: View {
     }
 
     private var toggles: [RuleToggle] {
-        ruleStore.toggles(for: setting.platformID)
+        let priority = ["hide_shorts", "clean_player_controls", "skip_ads", "stay_in_quietfeed", "hide_open_app_prompt"]
+        return ruleStore.toggles(for: setting.platformID).sorted { lhs, rhs in
+            let left = priority.firstIndex(of: lhs.key) ?? priority.count
+            let right = priority.firstIndex(of: rhs.key) ?? priority.count
+            return left == right ? lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending : left < right
+        }
     }
 
     var body: some View {

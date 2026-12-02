@@ -49,6 +49,13 @@ struct HomeScreen: View {
             .compactMap { ruleStore.platform(id: $0.platformID) }
     }
 
+    private var favorites: [Platform] {
+        settings
+            .filter { $0.isEnabled && $0.isFavorite }
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .compactMap { ruleStore.platform(id: $0.platformID) }
+    }
+
     /// The platform that was still open when QuietFeed last quit or was stopped by the system.
     /// Offered, not reopened automatically, so a page that crashed the app can't do it again.
     private var platformToResume: Platform? {
@@ -96,6 +103,7 @@ struct HomeScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s24) {
+                    if search.isEmpty && !playbackHistory.isEmpty { continueWatchingSection }
                     if showFocusModeCard && focus.isEnabled {
                         FocusModeHero { showFocusControls = true }
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -121,9 +129,9 @@ struct HomeScreen: View {
                                 .buttonStyle(.app(.secondary, .md))
                         }
                         if !search.isEmpty { SearchExtras(search: search) }
-                        if search.isEmpty && !recents.isEmpty { recentRow }
+                        if search.isEmpty && !favorites.isEmpty { favoritesRow }
                         if search.isEmpty { savedLibraryLink }
-                        if search.isEmpty && !playbackHistory.isEmpty { continueWatchingSection }
+                        if search.isEmpty && !recents.isEmpty { recentRow }
                         if search.isEmpty && !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
@@ -136,6 +144,11 @@ struct HomeScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .background {
+                AuroraBackground()
+                    .opacity(0.42)
+                    .accessibilityHidden(true)
+            }
             .navigationTitle("QuietFeed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -194,6 +207,42 @@ struct HomeScreen: View {
     }
 
     // MARK: - Sections
+
+    private var favoritesRow: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Text("Favorites")
+                .font(TypeRole.headline)
+                .foregroundStyle(Theme.color.text)
+                .accessibilityAddTraits(.isHeader)
+
+            ScrollView(.horizontal) {
+                HStack(spacing: Space.s8) {
+                    ForEach(favorites) { platform in
+                        FavoritePlatformButton(
+                            platform: platform,
+                            open: { open(platform) },
+                            moveEarlier: { moveFavorite(platform, by: -1) },
+                            moveLater: { moveFavorite(platform, by: 1) },
+                            remove: { setting(for: platform)?.isFavorite = false },
+                            canMoveEarlier: favorites.first?.id != platform.id,
+                            canMoveLater: favorites.last?.id != platform.id
+                        )
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private func moveFavorite(_ platform: Platform, by offset: Int) {
+        guard let source = favorites.firstIndex(where: { $0.id == platform.id }) else { return }
+        let destination = source + offset
+        guard favorites.indices.contains(destination),
+              let current = setting(for: platform),
+              let other = setting(for: favorites[destination]) else { return }
+        (current.sortOrder, other.sortOrder) = (other.sortOrder, current.sortOrder)
+        try? context.save()
+    }
 
     @ViewBuilder
     private var platformGrid: some View {
@@ -305,7 +354,7 @@ struct HomeScreen: View {
             }
         }
         .padding(Space.s16)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 
     private var continueWatchingSection: some View {
@@ -337,7 +386,7 @@ struct HomeScreen: View {
             }
         }
         .padding(Space.s16)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 
     private func openHistory(_ item: PlaybackHistoryItem) {
@@ -362,6 +411,7 @@ struct HomeScreen: View {
             cardLayout {
                 Image(systemName: "books.vertical.fill")
                     .foregroundStyle(Neon.glow)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Saved Library").font(TypeRole.headline)
                     Text("Watch Later, Continue Watching, and your collections")
@@ -381,7 +431,7 @@ struct HomeScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 
     private var emptyState: some View {
@@ -442,6 +492,48 @@ struct HomeScreen: View {
         guard let destination = intentRouter.pendingLauncherDestination else { return }
         launcherDestination = destination
         intentRouter.pendingLauncherDestination = nil
+    }
+}
+
+private struct FavoritePlatformButton: View {
+    let platform: Platform
+    let open: () -> Void
+    let moveEarlier: () -> Void
+    let moveLater: () -> Void
+    let remove: () -> Void
+    let canMoveEarlier: Bool
+    let canMoveLater: Bool
+
+    var body: some View {
+        Button(action: open) {
+            VStack(spacing: Space.s4) {
+                Image(systemName: platform.symbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(PlatformArt.forPlatform(platform.id).iconColor)
+                    .accessibilityHidden(true)
+                Text(platform.name)
+                    .font(TypeRole.footnote.weight(.semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(width: 82)
+            .frame(minHeight: 68)
+            .padding(.vertical, Space.s8)
+            .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Move Earlier", systemImage: "arrow.left", action: moveEarlier)
+                .disabled(!canMoveEarlier)
+            Button("Move Later", systemImage: "arrow.right", action: moveLater)
+                .disabled(!canMoveLater)
+            Divider()
+            Button("Remove from Favorites", systemImage: "star.slash", role: .destructive, action: remove)
+        }
+        .accessibilityLabel(platform.name)
+        .accessibilityValue("Favorite")
+        .accessibilityHint("Opens the platform. More actions are available.")
     }
 }
 

@@ -339,18 +339,17 @@ struct WebTopBar: View {
             if filtersPaused {
                 Button(action: onToggleFilters) {
                     Label("Filters paused", systemImage: "pause.circle.fill")
-                        .labelStyle(.iconOnly)
+                        .font(TypeRole.caption)
                         .foregroundStyle(.orange)
+                        .padding(.horizontal, Space.s8)
+                        .frame(minHeight: 32)
+                        .background(.orange.opacity(0.12), in: Capsule())
                 }
                 .accessibilityHint("Resumes saved filters and reloads this page")
-                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
 
             Spacer(minLength: 0)
 
-            Button("Refresh", systemImage: "arrow.clockwise", action: onReload)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             Menu {
                 if let onFilters {
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle", action: onFilters)

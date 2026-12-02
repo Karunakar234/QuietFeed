@@ -248,6 +248,7 @@ struct PlatformScreen: View {
             showAccounts: $showAccounts,
             showDiagnostics: $showDiagnostics,
             showFilters: $showFilters,
+            filtersPaused: filtersPaused,
             platform: platform,
             setting: settings.first { $0.platformID == platform.id },
             diagnosticsSummary: diagnosticsSummary,
@@ -597,6 +598,7 @@ private struct PlatformSheetsPresenter: View {
     @Binding var showAccounts: Bool
     @Binding var showDiagnostics: Bool
     @Binding var showFilters: Bool
+    let filtersPaused: Bool
     let platform: Platform
     let setting: PlatformSetting?
     let diagnosticsSummary: String
@@ -615,6 +617,14 @@ private struct PlatformSheetsPresenter: View {
             .sheet(isPresented: $showFilters) {
                 NavigationStack {
                     Form {
+                        if filtersPaused {
+                            Section {
+                                Label("Filters are paused for this page", systemImage: "pause.circle.fill")
+                                    .foregroundStyle(.orange)
+                            } footer: {
+                                Text("Your saved filter choices are unchanged and will return when filters resume.")
+                            }
+                        }
                         if let setting { FilterPlatformSection(setting: setting) }
                     }
                     .navigationTitle("\(platform.name) Filters")

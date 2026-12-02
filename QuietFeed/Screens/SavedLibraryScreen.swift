@@ -253,14 +253,39 @@ private struct SavedVideoRow: View {
     let remove: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private var thumbnailURL: URL? {
+        guard item.platformID == "youtube",
+              let videoID = item.canonicalKey.split(separator: ":").last,
+              !videoID.isEmpty else { return nil }
+        return URL(string: "https://i.ytimg.com/vi/\(videoID)/mqdefault.jpg")
+    }
+
     var body: some View {
         let rowLayout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 8))
         rowLayout {
+            Group {
+                if let thumbnailURL {
+                    AsyncImage(url: thumbnailURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        platformPlaceholder
+                    }
+                } else {
+                    platformPlaceholder
+                }
+            }
+            .frame(width: dynamicTypeSize.isAccessibilitySize ? 120 : 72,
+                   height: dynamicTypeSize.isAccessibilitySize ? 68 : 42)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
+            .accessibilityHidden(true)
+
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(item.title, systemImage: platformSymbol)
+                    Text(item.title)
+                        .font(TypeRole.body.weight(.medium))
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     Text(platformName).font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -288,6 +313,36 @@ private struct SavedVideoRow: View {
                     .labelStyle(.iconOnly)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
+            }
+        }
+        .contextMenu {
+            collectionActions
+            Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
+        }
+    }
+
+    private var platformPlaceholder: some View {
+        ZStack {
+            Theme.color.surface
+            Image(systemName: platformSymbol)
+                .foregroundStyle(Theme.color.accent)
+        }
+    }
+
+    @ViewBuilder
+    private var collectionActions: some View {
+        if !collections.isEmpty {
+            Section("Collections") {
+                ForEach(collections) { collection in
+                    let included = SavedLibraryLogic.contains(itemKey: item.canonicalKey,
+                                                               in: collection.id,
+                                                               memberships: memberships)
+                    Button {
+                        toggleCollection(collection)
+                    } label: {
+                        Label(collection.name, systemImage: included ? "checkmark.circle.fill" : "circle")
+                    }
+                }
             }
         }
     }
