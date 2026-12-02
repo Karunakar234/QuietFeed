@@ -516,6 +516,7 @@ struct SettingsScreen: View {
     @Query private var watchLaterItems: [WatchLaterItem]
     @Query private var savedCollections: [SavedCollection]
     @Query private var savedMemberships: [SavedCollectionMembership]
+    @Query private var playbackHistory: [PlaybackHistoryItem]
     @AppStorage("didOnboard") private var didOnboard = false
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -711,9 +712,11 @@ struct SettingsScreen: View {
         for membership in savedMemberships { context.delete(membership) }
         for collection in savedCollections { context.delete(collection) }
         for item in watchLaterItems { context.delete(item) }
+        for item in playbackHistory { context.delete(item) }
         for setting in settings {
             setting.isEnabled = false
             setting.ruleToggles = [:]
+            setting.startPage = .home
         }
         do {
             try context.save()
@@ -872,6 +875,20 @@ private struct SettingsPlatformsCard: View {
                         }
                         .frame(minHeight: Layout.minTap)
                         .padding(.vertical, Space.s8)
+
+                        if platform.id == "youtube" {
+                            Picker("Start on", selection: Binding(
+                                get: { setting.startPage },
+                                set: { setting.startPage = $0 }
+                            )) {
+                                ForEach(PlatformStartPage.allCases) { page in
+                                    Text(page.title).tag(page)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityLabel("YouTube start page")
+                            .padding(.bottom, Space.s8)
+                        }
 
                         if setting.id != orderedSettings.last?.id {
                             Divider()

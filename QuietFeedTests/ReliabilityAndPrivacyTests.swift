@@ -376,6 +376,32 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformStartPageTests {
+    private let youtube = Platform(
+        id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+        allowedHosts: ["youtube.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+    )
+
+    @Test func youtubeLaunchPreferenceMapsToSupportedPages() {
+        let setting = PlatformSetting(platformID: "youtube")
+        #expect(setting.preferredStartURL(for: youtube) == nil)
+        setting.startPage = .search
+        #expect(setting.preferredStartURL(for: youtube)?.path == "/results")
+        setting.startPage = .subscriptions
+        #expect(setting.preferredStartURL(for: youtube)?.path == "/feed/subscriptions")
+    }
+
+    @Test func unsupportedPlatformsAlwaysUseTheirHomePage() {
+        let spotify = Platform(
+            id: "spotify", name: "Spotify", baseUrl: URL(string: "https://open.spotify.com/")!,
+            allowedHosts: ["spotify.com"], symbol: "music.note", tagline: nil, isPro: false
+        )
+        let setting = PlatformSetting(platformID: "spotify")
+        setting.startPage = .subscriptions
+        #expect(setting.preferredStartURL(for: spotify) == nil)
+    }
+}
+
 @Suite struct LauncherLinkTests {
     @Test func bundledRegistryIsSafeAndComplete() {
         let platforms = BundledRuleProvider.loadNow().platforms
@@ -503,5 +529,39 @@ private func makeDefaults() -> (UserDefaults, String) {
                                        collections: [collection], memberships: [membership]).count == 1)
         #expect(LocalSearch.savedVideos(matching: "weekend", items: [item], platforms: platforms,
                                        collections: [collection], memberships: [membership]).count == 1)
+    }
+}
+
+@MainActor
+@Suite struct PlaybackHistoryTests {
+    @Test func historyKeepsExactLinkLatestPositionAndPlaybackState() {
+        let first = URL(string: "https://m.youtube.com/watch?v=exact")!
+        let item = PlaybackHistoryItem(
+            canonicalKey: "youtube:video:exact", platformID: "youtube", url: first,
+            title: "YouTube", position: 12, wasPlaying: true, accountID: UUID()
+        )
+        let account = UUID()
+        item.update(url: first, position: 93.5, wasPlaying: false, accountID: account)
+
+        #expect(item.url == first)
+        #expect(item.position == 93.5)
+        #expect(!item.wasPlaying)
+        #expect(item.accountID == account)
+    }
+
+    @Test func restoringHistoryRoutesTheExactVideoAndPosition() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let session = PlayerSession(defaults: defaults)
+        let youtube = Platform(
+            id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+            allowedHosts: ["youtube.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+        )
+        let video = URL(string: "https://m.youtube.com/watch?v=restore")!
+
+        session.open(youtube, at: video, resumePosition: 48, resumeShouldPlay: false)
+
+        #expect(session.startURL == video)
+        #expect(session.resumePosition == 48)
+        #expect(!session.resumeShouldPlay)
     }
 }

@@ -39,13 +39,13 @@ struct StillfeedApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1100, height: 760)
         .modelContainer(for: [PlatformSetting.self, Account.self, WatchLaterItem.self,
-                              SavedCollection.self, SavedCollectionMembership.self])
+                              SavedCollection.self, SavedCollectionMembership.self, PlaybackHistoryItem.self])
         #else
         WindowGroup {
             appRoot
         }
         .modelContainer(for: [PlatformSetting.self, Account.self, WatchLaterItem.self,
-                              SavedCollection.self, SavedCollectionMembership.self])
+                              SavedCollection.self, SavedCollectionMembership.self, PlaybackHistoryItem.self])
         #endif
     }
 

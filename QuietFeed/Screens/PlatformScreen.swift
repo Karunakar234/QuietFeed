@@ -22,6 +22,8 @@ struct PlatformScreen: View {
     let platform: Platform
     /// A page to open instead of the platform's home, such as a recommended search.
     var startURL: URL? = nil
+    var resumePosition: Double? = nil
+    var resumeShouldPlay = false
 
     @Environment(RuleStore.self) private var ruleStore
     @Environment(PlayerSession.self) private var session
@@ -34,6 +36,7 @@ struct PlatformScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
+    @Query private var watchLaterItems: [WatchLaterItem]
     @State private var model: WebModel?
     @State private var accountLabel: String?
     @State private var showQuickPost = false
@@ -42,6 +45,8 @@ struct PlatformScreen: View {
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
+    @State private var showFilters = false
+    @State private var saveMessage: String?
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
@@ -240,7 +245,9 @@ struct PlatformScreen: View {
             showQuickPost: $showQuickPost,
             showAccounts: $showAccounts,
             showDiagnostics: $showDiagnostics,
+            showFilters: $showFilters,
             platform: platform,
+            setting: settings.first { $0.platformID == platform.id },
             diagnosticsSummary: diagnosticsSummary,
             releaseAccountStore: releaseAccountStore
         ))
@@ -260,6 +267,14 @@ struct PlatformScreen: View {
         } message: {
             Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
         }
+        .alert("Saved Library", isPresented: Binding(
+            get: { saveMessage != nil },
+            set: { if !$0 { saveMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { saveMessage = nil }
+        } message: {
+            Text(saveMessage ?? "")
+        }
     }
 
     private var browserTopBar: some View {
@@ -272,6 +287,8 @@ struct PlatformScreen: View {
             onPost: { showQuickPost = true },
             onMinimize: { minimize() },
             onPictureInPicture: pictureInPictureAction,
+            onFilters: { showFilters = true },
+            onSave: saveCurrentPage,
             onDiagnostics: { showDiagnostics = true },
             onBack: { model?.goBack() },
             onAccount: { showAccounts = true },
@@ -295,6 +312,27 @@ struct PlatformScreen: View {
 
     private var diagnosticsSummary: String {
         model?.playbackDiagnosticsSummary() ?? "No active playback diagnostics."
+    }
+
+    private func saveCurrentPage() {
+        guard let url = model?.webView.url,
+              let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms) else {
+            saveMessage = "This page is not a supported video link."
+            return
+        }
+        guard !watchLaterItems.contains(where: { $0.canonicalKey == link.canonicalKey }) else {
+            saveMessage = "This video is already in your Saved Library."
+            return
+        }
+        context.insert(WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
+                                      url: link.url, title: platform.name))
+        do {
+            try context.save()
+            saveMessage = "Saved to QuietFeed."
+        } catch {
+            context.rollback()
+            saveMessage = "QuietFeed could not save this video. Please try again."
+        }
     }
 
     private func releaseAccountStore(_ id: UUID) {
@@ -472,6 +510,7 @@ struct PlatformScreen: View {
         if let ready = session.takePreloaded(platformID: platform.id, startURL: startURL, dataStoreID: account.id) {
             ready.updateRules(rules)
             model = ready
+            configurePlaybackHistory(on: ready, accountID: account.id)
             session.registerActiveDataStore(account.id, platformID: platform.id)
             return
         }
@@ -480,9 +519,29 @@ struct PlatformScreen: View {
             dataStoreID: account.id,
             rules: rules,
             startURL: startURL,
+            initialPlaybackPosition: resumePosition,
+            initialPlaybackShouldPlay: resumeShouldPlay,
             insights: insights
         )
+        configurePlaybackHistory(on: model, accountID: account.id)
         session.registerActiveDataStore(account.id, platformID: platform.id)
+    }
+
+    private func configurePlaybackHistory(on model: WebModel?, accountID: UUID) {
+        model?.setPlaybackProgressHandler { url, position, wasPlaying in
+            guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms) else { return }
+            let key = link.canonicalKey
+            let descriptor = FetchDescriptor<PlaybackHistoryItem>(predicate: #Predicate { $0.canonicalKey == key })
+            if let existing = try? context.fetch(descriptor).first {
+                existing.update(url: link.url, position: position, wasPlaying: wasPlaying, accountID: accountID)
+            } else {
+                context.insert(PlaybackHistoryItem(
+                    canonicalKey: link.canonicalKey, platformID: link.platformID, url: link.url,
+                    title: platform.name, position: position, wasPlaying: wasPlaying, accountID: accountID
+                ))
+            }
+            try? context.save()
+        }
     }
 
     /// The signed-in session for this platform; the first visit creates one.
@@ -534,7 +593,9 @@ private struct PlatformSheetsPresenter: View {
     @Binding var showQuickPost: Bool
     @Binding var showAccounts: Bool
     @Binding var showDiagnostics: Bool
+    @Binding var showFilters: Bool
     let platform: Platform
+    let setting: PlatformSetting?
     let diagnosticsSummary: String
     let releaseAccountStore: (UUID) -> Void
 
@@ -547,6 +608,20 @@ private struct PlatformSheetsPresenter: View {
             }
             .sheet(isPresented: $showDiagnostics) {
                 PlaybackDiagnosticsSheet(summary: diagnosticsSummary)
+            }
+            .sheet(isPresented: $showFilters) {
+                NavigationStack {
+                    Form {
+                        if let setting { FilterPlatformSection(setting: setting) }
+                    }
+                    .navigationTitle("\(platform.name) Filters")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showFilters = false }
+                        }
+                    }
+                }
+                .presentationDetents([.medium, .large])
             }
     }
 }

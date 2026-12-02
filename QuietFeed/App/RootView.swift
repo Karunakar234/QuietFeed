@@ -57,7 +57,9 @@ struct RootView: View {
                         // It lives here rather than in a cover so shrinking it keeps the same web view playing.
                         .overlay {
                             if let platform = session.platform {
-                                PlatformScreen(platform: platform, startURL: session.startURL).id(session.openID)
+                                PlatformScreen(platform: platform, startURL: session.startURL,
+                                               resumePosition: session.resumePosition,
+                                               resumeShouldPlay: session.resumeShouldPlay).id(session.openID)
                             }
                         }
                         .environment(session)
@@ -136,7 +138,9 @@ struct RootView: View {
             return
         }
         settings.first { $0.platformID == id }?.lastOpenedAt = .now
-        withAnimation(Motion.gentle) { session.open(platform) }
+        let setting = settings.first { $0.platformID == id }
+        let destination = session.platform?.id == id ? nil : setting?.preferredStartURL(for: platform)
+        withAnimation(Motion.gentle) { session.open(platform, at: destination) }
     }
 
     /// A widget icon tapped while QuietFeed wasn't running hands its platform over through the

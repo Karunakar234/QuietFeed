@@ -12,6 +12,7 @@ struct HomeScreen: View {
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var watchLaterItems: [WatchLaterItem]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
     @Environment(\.modelContext) private var context
     @State private var search = ""
     @State private var isSearchPresented = false
@@ -122,6 +123,7 @@ struct HomeScreen: View {
                         if !search.isEmpty { SearchExtras(search: search) }
                         if search.isEmpty && !recents.isEmpty { recentRow }
                         if search.isEmpty { savedLibraryLink }
+                        if search.isEmpty && !playbackHistory.isEmpty { continueWatchingSection }
                         if search.isEmpty && !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
@@ -306,6 +308,50 @@ struct HomeScreen: View {
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
     }
 
+    private var continueWatchingSection: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Label("Continue Watching", systemImage: "play.circle.fill")
+                .font(TypeRole.headline)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(playbackHistory.prefix(3)) { item in
+                HStack(spacing: Space.s8) {
+                    Button {
+                        openHistory(item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title)
+                            Text(Duration.seconds(item.position).formatted(.time(pattern: .minuteSecond)))
+                                .font(TypeRole.footnote)
+                                .foregroundStyle(Theme.color.textMuted)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Button("Remove from history", systemImage: "trash", role: .destructive) {
+                        context.delete(item)
+                        try? context.save()
+                    }
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .padding(Space.s16)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+    }
+
+    private func openHistory(_ item: PlaybackHistoryItem) {
+        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { showBlockedMessage = true; return }
+        if let accountID = item.accountID,
+           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
+            AccountSelection.select(account, in: accounts)
+        }
+        setting(for: platform)?.lastOpenedAt = .now
+        session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying,
+                     returnFocusToPlatformID: platform.id)
+    }
+
     private var savedLibraryLink: some View {
         Button {
             showSavedLibrary = true
@@ -368,10 +414,12 @@ struct HomeScreen: View {
         guard !Task.isCancelled, session.platform == nil,
               let account = accounts.first(where: { $0.platformID == platform.id && $0.isActive }) else { return }
         let toggles = setting(for: platform)?.ruleToggles ?? [:]
+        let startURL = setting(for: platform)?.preferredStartURL(for: platform)
         session.preload(WebModel(
             platform: platform,
             dataStoreID: account.id,
             rules: ruleStore.enabledRules(for: platform.id, toggles: toggles),
+            startURL: startURL,
             insights: insights
         ))
     }
@@ -382,8 +430,11 @@ struct HomeScreen: View {
             return
         }
         setting(for: platform)?.lastOpenedAt = .now
+        let destination = url ?? (session.platform?.id == platform.id
+            ? nil
+            : setting(for: platform)?.preferredStartURL(for: platform))
         withAnimation(Motion.gentle) {
-            session.open(platform, at: url, returnFocusToPlatformID: platform.id)
+            session.open(platform, at: destination, returnFocusToPlatformID: platform.id)
         }
     }
 

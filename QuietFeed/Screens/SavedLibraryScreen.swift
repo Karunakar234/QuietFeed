@@ -16,6 +16,8 @@ struct SavedLibraryScreen: View {
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var items: [WatchLaterItem]
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
     @Query private var memberships: [SavedCollectionMembership]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
+    @Query private var accounts: [Account]
     @State private var selectedPlatformID = "all"
     @AppStorage("savedLibrarySort") private var sortValue = LibrarySort.recent.rawValue
     @State private var newCollectionName = ""
@@ -45,13 +47,27 @@ struct SavedLibraryScreen: View {
 
     var body: some View {
         List {
-            if let recoveryID = session.recoveryPlatformID,
-               let platform = ruleStore.platform(id: recoveryID) {
+            if !playbackHistory.isEmpty {
                 Section("Continue Watching") {
-                    Button {
-                        open(platform: platform, url: nil)
-                    } label: {
-                        Label("Continue in \(platform.name)", systemImage: "play.circle")
+                    ForEach(playbackHistory) { item in
+                        HStack {
+                            Button {
+                                openHistory(item)
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(item.title)
+                                    Text(Duration.seconds(item.position).formatted(.time(pattern: .minuteSecond)))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button("Remove from history", systemImage: "trash", role: .destructive) {
+                                context.delete(item)
+                                try? context.save()
+                            }
+                            .labelStyle(.iconOnly)
+                            .frame(width: 44, height: 44)
+                        }
                     }
                 }
             }
@@ -212,6 +228,17 @@ struct SavedLibraryScreen: View {
         guard connectivity.isOnline else { showOfflineMessage = true; return }
         guard !(focus.isActive && focus.blocksPlatforms) else { showFocusMessage = true; return }
         session.open(platform, at: url)
+    }
+
+    private func openHistory(_ item: PlaybackHistoryItem) {
+        guard connectivity.isOnline else { showOfflineMessage = true; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { showFocusMessage = true; return }
+        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+        if let accountID = item.accountID,
+           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
+            AccountSelection.select(account, in: accounts)
+        }
+        session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying)
     }
 }
 

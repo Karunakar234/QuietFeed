@@ -34,7 +34,7 @@ struct FiltersScreen: View {
     }
 }
 
-private struct FilterPlatformSection: View {
+struct FilterPlatformSection: View {
     let setting: PlatformSetting
     @Environment(RuleStore.self) private var ruleStore
 

@@ -2,6 +2,40 @@ import Foundation
 import SwiftData
 
 @Model
+final class PlaybackHistoryItem {
+    @Attribute(.unique) var canonicalKey: String
+    var platformID: String
+    var urlString: String
+    var title: String
+    var position: Double
+    var wasPlaying: Bool
+    var accountID: UUID?
+    var updatedAt: Date
+
+    init(canonicalKey: String, platformID: String, url: URL, title: String,
+         position: Double, wasPlaying: Bool, accountID: UUID?, updatedAt: Date = .now) {
+        self.canonicalKey = canonicalKey
+        self.platformID = platformID
+        self.urlString = url.absoluteString
+        self.title = title
+        self.position = max(0, position)
+        self.wasPlaying = wasPlaying
+        self.accountID = accountID
+        self.updatedAt = updatedAt
+    }
+
+    var url: URL? { URL(string: urlString) }
+
+    func update(url: URL, position: Double, wasPlaying: Bool, accountID: UUID?, at date: Date = .now) {
+        urlString = url.absoluteString
+        self.position = max(0, position)
+        self.wasPlaying = wasPlaying
+        self.accountID = accountID
+        updatedAt = date
+    }
+}
+
+@Model
 final class SavedCollection {
     @Attribute(.unique) var id: UUID
     var name: String

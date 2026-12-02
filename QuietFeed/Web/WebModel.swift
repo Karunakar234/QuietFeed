@@ -29,6 +29,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var navGuard: NavigationGuard
     /// The first page to load, when it isn't the platform's home.
     @ObservationIgnored private let startURL: URL?
+    var requestedStartURL: URL? { startURL }
     @ObservationIgnored private let insights: WeeklyInsightsStore
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var notificationObservers: [NSObjectProtocol] = []
@@ -48,6 +49,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
     @ObservationIgnored private var playbackPosition: Double?
     @ObservationIgnored private var playbackWasPlaying = false
+    @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool) -> Void)?
     @ObservationIgnored private var isApplicationActive = true
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
@@ -86,10 +88,15 @@ final class WebModel: NSObject {
         dataStoreID: UUID,
         rules: [FilterRule],
         startURL: URL? = nil,
+        initialPlaybackPosition: Double? = nil,
+        initialPlaybackShouldPlay: Bool = false,
         insights: WeeklyInsightsStore
     ) {
         self.platform = platform
         self.startURL = startURL
+        self.playbackPosition = initialPlaybackPosition
+        self.playbackWasPlaying = initialPlaybackShouldPlay
+        self.restorePlaybackAfterLoad = initialPlaybackPosition != nil
         self.insights = insights
         self.navGuard = NavigationGuard(platform: platform, rules: rules)
         self.diagnostics = PlaybackDiagnostics(
@@ -425,6 +432,10 @@ final class WebModel: NSObject {
         """) { result, _ in
             Task { @MainActor in completion?(result as? Bool == true) }
         }
+    }
+
+    func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool) -> Void) {
+        playbackProgressHandler = handler
     }
 
     /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
@@ -1199,6 +1210,9 @@ final class WebModel: NSObject {
                 playbackPosition = max(0, position.doubleValue)
             }
             playbackWasPlaying = !((body["paused"] as? Bool) ?? true)
+            if let url = webView.url, let position = playbackPosition {
+                playbackProgressHandler?(url, position, playbackWasPlaying)
+            }
             switch status {
             case "buffering":
                 diagnostics.record(.buffering)
@@ -1334,12 +1348,19 @@ extension WebModel: WKNavigationDelegate {
             let shouldPlay = playbackWasPlaying
             webView.evaluateJavaScript("""
             (function () {
-              var media = document.querySelector('video, audio');
-              if (!media) return;
-              if (Number.isFinite(\(position)) && \(position) > 0) {
-                try { media.currentTime = \(position); } catch (e) {}
+              var attempts = 0;
+              function restore() {
+                var media = document.querySelector('video, audio');
+                if (!media || media.readyState < 1) {
+                  if (++attempts < 20) setTimeout(restore, 250);
+                  return;
+                }
+                if (Number.isFinite(\(position)) && \(position) > 0) {
+                  try { media.currentTime = \(position); } catch (e) {}
+                }
+                if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
               }
-              if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
+              restore();
             })();
             """)
         }
