@@ -19,6 +19,7 @@ struct HomeScreen: View {
     @FocusState private var isSearchFocused: Bool
     @State private var showFocusControls = false
     @State private var showSavedLibrary = false
+    @State private var searchCollection: SavedCollection?
     @State private var showPlatforms = false
     @State private var showFavoritePicker = false
     @State private var showEditHome = false
@@ -121,7 +122,17 @@ struct HomeScreen: View {
                         )
                         .transition(.opacity)
                     }
-                    if enabled.isEmpty {
+                    if !search.isEmpty {
+                        SearchResults(
+                            search: search,
+                            openPlatform: { open($0) },
+                            openVideo: { open($0, at: $1) },
+                            openCollection: {
+                                searchCollection = $0
+                                showSavedLibrary = true
+                            }
+                        )
+                    } else if enabled.isEmpty {
                         emptyState
                     } else {
                         if launcherDestination == .favorites && shownPlatforms.isEmpty {
@@ -133,11 +144,10 @@ struct HomeScreen: View {
                             Button("Manage favorites") { launcherDestination = .all }
                                 .buttonStyle(.app(.secondary, .md))
                         }
-                        if !search.isEmpty { SearchExtras(search: search) }
-                        if search.isEmpty { favoritesRow }
-                        if search.isEmpty { savedLibraryLink }
-                        if search.isEmpty && showHomeRecents && !recents.isEmpty { recentRow }
-                        if search.isEmpty && !watchLaterItems.isEmpty { watchLaterSection }
+                        favoritesRow
+                        savedLibraryLink
+                        if showHomeRecents && !recents.isEmpty { recentRow }
+                        if !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
                         if showHomeInsights { InsightsCard() }
@@ -191,6 +201,7 @@ struct HomeScreen: View {
                             showEditHome = true
                         }
                         Button("Saved Library", systemImage: "books.vertical") {
+                            searchCollection = nil
                             showSavedLibrary = true
                         }
                     } label: {
@@ -213,7 +224,13 @@ struct HomeScreen: View {
             FocusQuickStartSheet()
         }
         .sheet(isPresented: $showSavedLibrary) {
-            NavigationStack { SavedLibraryScreen() }
+            NavigationStack {
+                if let searchCollection {
+                    SavedCollectionScreen(collection: searchCollection)
+                } else {
+                    SavedLibraryScreen()
+                }
+            }
         }
         .sheet(isPresented: $showPlatforms) {
             PlatformsSettingsSheet(settings: settings)
@@ -451,6 +468,7 @@ struct HomeScreen: View {
 
     private var savedLibraryLink: some View {
         Button {
+            searchCollection = nil
             showSavedLibrary = true
         } label: {
             let cardLayout = dynamicTypeSize.isAccessibilitySize

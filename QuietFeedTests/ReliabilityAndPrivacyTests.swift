@@ -352,6 +352,35 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(LocalSearch.tracks(matching: "cafe", in: [track]) == [track])
         #expect(LocalSearch.tracks(matching: "evening", in: [track]).isEmpty)
     }
+
+    @Test func platformAliasesFindTheExpectedProvider() throws {
+        let youtube = try #require(platforms.first { $0.id == "youtube" })
+        let music = try #require(platforms.first { $0.id == "youtube_music" })
+
+        #expect(LocalSearch.platforms(matching: "yt", in: platforms).first == youtube)
+        #expect(LocalSearch.platforms(matching: "yt music", in: platforms).first == music)
+    }
+
+    @Test func exactSavedTitleRanksBeforePartialMatches() throws {
+        let youtube = try #require(platforms.first { $0.id == "youtube" })
+        let exact = WatchLaterItem(canonicalKey: "exact", platformID: youtube.id,
+                                   url: try #require(URL(string: "https://m.youtube.com/watch?v=exact")),
+                                   title: "Morning Focus")
+        let partial = WatchLaterItem(canonicalKey: "partial", platformID: youtube.id,
+                                     url: try #require(URL(string: "https://m.youtube.com/watch?v=partial")),
+                                     title: "A Morning Focus Playlist")
+
+        let results = LocalSearch.savedVideos(matching: "Morning Focus", items: [partial, exact],
+                                              platforms: platforms, collections: [], memberships: [])
+        #expect(results.first === exact)
+    }
+
+    @Test func youtubeSearchRoutingKeepsTheQueryLocalUntilRequested() throws {
+        let url = try #require(LocalSearch.youtubeSearchURL(for: "quiet travel"))
+        #expect(url.host == "m.youtube.com")
+        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "quiet travel")
+        #expect(LocalSearch.youtubeSearchURL(for: "  ") == nil)
+    }
 }
 
 @MainActor

@@ -394,7 +394,7 @@ private struct SavedVideoRow: View {
     }
 }
 
-private struct SavedCollectionScreen: View {
+struct SavedCollectionScreen: View {
     let collection: SavedCollection
     @Environment(\.modelContext) private var context
     @Environment(RuleStore.self) private var ruleStore
