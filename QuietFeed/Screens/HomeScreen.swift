@@ -17,6 +17,7 @@ struct HomeScreen: View {
     @State private var isSearchPresented = false
     @FocusState private var isSearchFocused: Bool
     @State private var showFocusControls = false
+    @State private var showSavedLibrary = false
     @State private var showBlockedMessage = false
     @State private var launcherDestination: LauncherDestination?
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
@@ -174,6 +175,9 @@ struct HomeScreen: View {
         .sheet(isPresented: $showFocusControls) {
             FocusQuickStartSheet()
         }
+        .sheet(isPresented: $showSavedLibrary) {
+            NavigationStack { SavedLibraryScreen() }
+        }
         .alert("Focus session active", isPresented: $showBlockedMessage) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -291,8 +295,8 @@ struct HomeScreen: View {
     }
 
     private var savedLibraryLink: some View {
-        NavigationLink {
-            SavedLibraryScreen()
+        Button {
+            showSavedLibrary = true
         } label: {
             HStack(spacing: Space.s12) {
                 Image(systemName: "books.vertical.fill")

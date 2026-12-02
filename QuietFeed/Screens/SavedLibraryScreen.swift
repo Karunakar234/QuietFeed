@@ -17,11 +17,17 @@ struct SavedLibraryScreen: View {
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
     @Query private var memberships: [SavedCollectionMembership]
     @State private var selectedPlatformID = "all"
-    @State private var sort = LibrarySort.recent
+    @AppStorage("savedLibrarySort") private var sortValue = LibrarySort.recent.rawValue
     @State private var newCollectionName = ""
     @State private var showNewCollection = false
     @State private var showOfflineMessage = false
     @State private var showFocusMessage = false
+    @State private var collectionToDelete: SavedCollection?
+
+    private var sort: LibrarySort {
+        get { LibrarySort(rawValue: sortValue) ?? .recent }
+        nonmutating set { sortValue = newValue.rawValue }
+    }
 
     private var displayedItems: [WatchLaterItem] {
         let filtered = selectedPlatformID == "all" ? items : items.filter { $0.platformID == selectedPlatformID }
@@ -56,19 +62,29 @@ struct SavedLibraryScreen: View {
                                            description: Text("Create a collection, then add any saved video to it."))
                 } else {
                     ForEach(collections) { collection in
-                        NavigationLink {
-                            SavedCollectionScreen(collection: collection)
-                        } label: {
-                            Label {
-                                Text(collection.name)
-                            } icon: {
-                                Image(systemName: "rectangle.stack")
+                        HStack {
+                            NavigationLink {
+                                SavedCollectionScreen(collection: collection)
+                            } label: {
+                                Label {
+                                    Text(collection.name)
+                                } icon: {
+                                    Image(systemName: "rectangle.stack")
+                                }
+                                .badge(memberships.count { $0.collectionID == collection.id })
                             }
-                            .badge(memberships.count { $0.collectionID == collection.id })
+                            Menu("Collection actions", systemImage: "ellipsis.circle") {
+                                Button("Delete Collection", systemImage: "trash", role: .destructive) {
+                                    collectionToDelete = collection
+                                }
+                            }
+                            .labelStyle(.iconOnly)
+                        }
+                        .swipeActions {
+                            Button("Delete", role: .destructive) { collectionToDelete = collection }
                         }
                     }
                     .onMove(perform: moveCollections)
-                    .onDelete(perform: deleteCollections)
                 }
                 Button("New Collection", systemImage: "plus") { showNewCollection = true }
             }
@@ -80,7 +96,7 @@ struct SavedLibraryScreen: View {
                         Text(ruleStore.platform(id: id)?.name ?? id).tag(id)
                     }
                 }
-                Picker("Sort", selection: $sort) {
+                Picker("Sort", selection: Binding(get: { sort }, set: { sort = $0 })) {
                     ForEach(LibrarySort.allCases) { option in Text(option.rawValue).tag(option) }
                 }
             } header: {
@@ -125,6 +141,21 @@ struct SavedLibraryScreen: View {
         } message: {
             Text("Platform opening is blocked inside QuietFeed until the focus session ends.")
         }
+        .confirmationDialog(
+            "Delete collection?",
+            isPresented: Binding(get: { collectionToDelete != nil },
+                                 set: { if !$0 { collectionToDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let collectionToDelete {
+                Button("Delete \(collectionToDelete.name)", role: .destructive) {
+                    deleteCollection(collectionToDelete)
+                }
+            }
+            Button("Cancel", role: .cancel) { collectionToDelete = nil }
+        } message: {
+            Text("The collection is deleted, but its videos stay in your Saved Library and in any other collections.")
+        }
     }
 
     private func createCollection() {
@@ -142,15 +173,13 @@ struct SavedLibraryScreen: View {
         try? context.save()
     }
 
-    private func deleteCollections(at offsets: IndexSet) {
-        for index in offsets {
-            let collection = collections[index]
-            for membership in SavedLibraryLogic.membershipsToDelete(withCollectionID: collection.id, memberships: memberships) {
-                context.delete(membership)
-            }
-            context.delete(collection)
+    private func deleteCollection(_ collection: SavedCollection) {
+        for membership in SavedLibraryLogic.membershipsToDelete(withCollectionID: collection.id, memberships: memberships) {
+            context.delete(membership)
         }
+        context.delete(collection)
         try? context.save()
+        collectionToDelete = nil
     }
 
     private func toggle(_ item: WatchLaterItem, in collection: SavedCollection) {
