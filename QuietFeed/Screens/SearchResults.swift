@@ -151,6 +151,8 @@ struct SearchResults: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.app(.secondary, .md))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Search YouTube for \(search.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
             if !hasLocalResults {
                 ContentUnavailableView(
