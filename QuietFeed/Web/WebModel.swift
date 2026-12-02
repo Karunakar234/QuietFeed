@@ -20,7 +20,6 @@ final class WebModel: NSObject {
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false
-    private(set) var isPictureInPictureEligible = false
     private(set) var isPictureInPictureActive = false
     /// True while the person is scrolling down through the page: the screen hides its own bar
     /// and margins so the site gets the whole screen, leaving just a Close button.
@@ -360,44 +359,6 @@ final class WebModel: NSObject {
         """)
     }
 
-    /// Eligible videos opt into WebKit's automatic PiP handoff. WebKit and iOS still decide
-    /// whether it occurs, honoring the provider and the user's system automatic-PiP setting.
-    private static let allowPictureInPictureSource = """
-    (function () {
-      if (window.__quietfeedPictureInPicture) return;
-      window.__quietfeedPictureInPicture = true;
-      function report(video, active) {
-        var eligible = !!video && !video.ended && video.readyState >= 2 && video.videoWidth > 0 &&
-          !video.disablePictureInPicture;
-        window.webkit.messageHandlers.stillfeed.postMessage({
-          type: 'pictureInPictureStatus', active: !!active, eligible: eligible
-        });
-      }
-      document.addEventListener('play', function (event) {
-        var video = event.target;
-        if (!video || video.tagName !== 'VIDEO') return;
-        if (!video.disablePictureInPicture) {
-          video.setAttribute('autopictureinpicture', '');
-          try { video.autoPictureInPicture = true; } catch (e) { /* WebKit decides support */ }
-        }
-        report(video, video.webkitPresentationMode === 'picture-in-picture');
-      }, true);
-      document.addEventListener('pause', function (event) {
-        if (event.target && event.target.tagName === 'VIDEO') {
-          report(event.target, event.target.webkitPresentationMode === 'picture-in-picture');
-        }
-      }, true);
-      document.addEventListener('enterpictureinpicture', function (event) { report(event.target, true); }, true);
-      document.addEventListener('leavepictureinpicture', function (event) { report(event.target, false); }, true);
-      document.addEventListener('webkitpresentationmodechanged', function (event) {
-        var video = event.target;
-        if (video && video.tagName === 'VIDEO') {
-          report(video, video.webkitPresentationMode === 'picture-in-picture');
-        }
-      }, true);
-    })();
-    """
-
     /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
     /// account, or media metadata to the native app.
     private static let playbackStatusSource = """
@@ -443,7 +404,7 @@ final class WebModel: NSObject {
     }
 
     func startPictureInPicture(completion: @escaping (Bool) -> Void) {
-        guard platform.id == "youtube", isPictureInPictureEligible else {
+        guard platform.id == "youtube" else {
             completion(false)
             return
         }
@@ -452,13 +413,27 @@ final class WebModel: NSObject {
             let value = try? await self.webView.callAsyncJavaScript("""
             var videos = Array.from(document.querySelectorAll('video'));
             var video = videos.find(function (candidate) {
-              return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0;
+              return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0 &&
+                candidate.getBoundingClientRect().width > 0;
             });
             if (!video || video.disablePictureInPicture) return false;
+            if (!video.__quietfeedPictureInPictureObserver) {
+              video.__quietfeedPictureInPictureObserver = true;
+              var report = function () {
+                var active = video.webkitPresentationMode === 'picture-in-picture' ||
+                  document.pictureInPictureElement === video;
+                window.webkit.messageHandlers.stillfeed.postMessage({
+                  type: 'pictureInPictureStatus', active: active
+                });
+              };
+              video.addEventListener('enterpictureinpicture', report);
+              video.addEventListener('leavepictureinpicture', report);
+              video.addEventListener('webkitpresentationmodechanged', report);
+            }
             try {
               if (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
                 video.webkitSetPresentationMode('picture-in-picture');
-                return video.webkitPresentationMode === 'picture-in-picture';
+                return true;
               }
               if (video.requestPictureInPicture) {
                 await video.requestPictureInPicture();
@@ -594,15 +569,6 @@ final class WebModel: NSObject {
                 forMainFrameOnly: true
             ))
         }
-        #if os(iOS)
-        if platform.id == "youtube" {
-            controller.addUserScript(WKUserScript(
-                source: Self.allowPictureInPictureSource,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true
-            ))
-        }
-        #endif
         if let buttons = TrackButtons.forPlatform(platform.id) {
             controller.addUserScript(WKUserScript(
                 source: Self.trackControlsSource(buttons),
@@ -1183,7 +1149,6 @@ final class WebModel: NSObject {
         case "pictureInPictureStatus":
             guard platform.id == "youtube", message.frameInfo.isMainFrame else { return }
             let wasActive = isPictureInPictureActive
-            isPictureInPictureEligible = (body["eligible"] as? Bool) ?? false
             isPictureInPictureActive = (body["active"] as? Bool) ?? false
             if wasActive && !isPictureInPictureActive { pictureInPictureDidStop() }
         #if DEBUG
