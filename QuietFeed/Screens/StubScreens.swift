@@ -209,6 +209,7 @@ struct AccountsScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(PlayerSession.self) private var session
     @Environment(RuleStore.self) private var ruleStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmSignOut = false
     @State private var isSigningOut = false
     @State private var cleanupError: String?
@@ -225,6 +226,12 @@ struct AccountsScreen: View {
     }
 
     private var supportsMultipleAccounts: Bool { platform.id == "youtube" }
+
+    private var accountRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s8))
+            : AnyLayout(HStackLayout(spacing: Space.s8))
+    }
 
     private var capabilities: PlatformCapabilities {
         PlatformCapabilities(platform: platform, filterCount: ruleStore.toggles(for: platform.id).count)
@@ -361,15 +368,15 @@ struct AccountsScreen: View {
                     .accessibilityAddTraits(.isHeader)
 
                 ForEach(platformAccounts) { account in
-                    HStack(spacing: Space.s8) {
+                    accountRowLayout {
                         Label(account.label, systemImage: account.isActive ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(account.isActive ? Neon.glow : Theme.color.textMuted)
-                        Spacer()
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         if supportsMultipleAccounts, !account.isActive {
                             Button("Switch") { requestSwitch(to: account) }
                                 .buttonStyle(.bordered)
                         }
-                        Menu("Manage", systemImage: "ellipsis.circle") {
+                        Menu {
                             Button("Rename", systemImage: "pencil") {
                                 renamedAccountName = account.label
                                 accountToRename = account
@@ -377,8 +384,12 @@ struct AccountsScreen: View {
                             Button("Remove account", systemImage: "trash", role: .destructive) {
                                 accountToRemove = account
                             }
+                        } label: {
+                            Label("Manage \(account.label)", systemImage: "ellipsis.circle")
+                                .labelStyle(.iconOnly)
+                                .frame(width: Layout.minTap, height: Layout.minTap)
+                                .contentShape(Rectangle())
                         }
-                        .labelStyle(.iconOnly)
                     }
                     .padding(.vertical, Space.s4)
                     .accessibilityElement(children: .contain)

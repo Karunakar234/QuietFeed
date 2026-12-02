@@ -73,13 +73,16 @@ struct SavedLibraryScreen: View {
                                 }
                                 .badge(memberships.count { $0.collectionID == collection.id })
                             }
-                            Menu("Collection actions", systemImage: "ellipsis.circle") {
+                            Menu {
                                 Button("Delete Collection", systemImage: "trash", role: .destructive) {
                                     collectionToDelete = collection
                                 }
+                            } label: {
+                                Label("Collection actions", systemImage: "ellipsis.circle")
+                                    .labelStyle(.iconOnly)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
                             }
-                            .labelStyle(.iconOnly)
-                            .frame(minWidth: 44, minHeight: 44)
                         }
                         .swipeActions {
                             Button("Delete", role: .destructive) { collectionToDelete = collection }
@@ -221,9 +224,13 @@ private struct SavedVideoRow: View {
     let open: () -> Void
     let toggleCollection: (SavedCollection) -> Void
     let remove: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack {
+        let rowLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        rowLayout {
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 2) {
                     Label(item.title, systemImage: platformSymbol)
@@ -232,7 +239,8 @@ private struct SavedVideoRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
-            Menu("Video actions", systemImage: "ellipsis.circle") {
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            Menu {
                 if !collections.isEmpty {
                     Section("Collections") {
                         ForEach(collections) { collection in
@@ -248,9 +256,12 @@ private struct SavedVideoRow: View {
                     }
                 }
                 Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
+            } label: {
+                Label("Video actions", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .labelStyle(.iconOnly)
-            .frame(minWidth: 44, minHeight: 44)
         }
     }
 }

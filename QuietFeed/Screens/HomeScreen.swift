@@ -22,6 +22,7 @@ struct HomeScreen: View {
     @State private var launcherDestination: LauncherDestination?
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AccessibilityFocusState private var accessibilityFocusedPlatformID: String?
 
     /// The platform most likely opened next, the last one opened (else the first card), loaded
     /// in the background while nothing is open so it opens without a loading screen.
@@ -171,6 +172,11 @@ struct HomeScreen: View {
             .animation(Motion.gentle, value: showFocusModeCard)
             .onAppear { takeLauncherDestination() }
             .onChange(of: intentRouter.pendingLauncherDestination) { _, _ in takeLauncherDestination() }
+            .onChange(of: session.focusReturnRequest) { _, _ in
+                guard let platformID = session.focusReturnPlatformID,
+                      shownPlatforms.contains(where: { $0.id == platformID }) else { return }
+                accessibilityFocusedPlatformID = platformID
+            }
         }
         .sheet(isPresented: $showFocusControls) {
             FocusQuickStartSheet()
@@ -206,6 +212,7 @@ struct HomeScreen: View {
                                 withAnimation(Motion.gentle) { setting?.isFavorite.toggle() }
                             }
                         )
+                        .accessibilityFocused($accessibilityFocusedPlatformID, equals: platform.id)
                     }
                 }
             }
@@ -364,7 +371,9 @@ struct HomeScreen: View {
             return
         }
         setting(for: platform)?.lastOpenedAt = .now
-        withAnimation(Motion.gentle) { session.open(platform, at: url) }
+        withAnimation(Motion.gentle) {
+            session.open(platform, at: url, returnFocusToPlatformID: platform.id)
+        }
     }
 
     private func takeLauncherDestination() {

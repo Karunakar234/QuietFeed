@@ -30,6 +30,7 @@ struct PlatformScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @State private var model: WebModel?
@@ -40,6 +41,12 @@ struct PlatformScreen: View {
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
+    @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
+
+    private enum BrowserAccessibilityFocus: Hashable {
+        case browserControls
+        case miniPlayer
+    }
 
     /// Which corner of the screen the mini-player rests in.
     private struct MiniCorner: Equatable {
@@ -86,6 +93,7 @@ struct PlatformScreen: View {
             VStack(spacing: 0) {
                 if !minimized && !barHidden {
                     browserTopBar
+                    .accessibilityFocused($accessibilityFocus, equals: .browserControls)
                     .gesture(swipeDownToMinimize)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -272,8 +280,25 @@ struct PlatformScreen: View {
 
     // MARK: - Mini-player
 
-    private func minimize() { withAnimation(Motion.gentle) { session.minimize() } }
-    private func expand() { withAnimation(Motion.gentle) { session.expand() } }
+    private func minimize() {
+        updatePlayerPresentation { session.minimize() }
+        accessibilityFocus = .miniPlayer
+    }
+
+    private func expand() {
+        updatePlayerPresentation { session.expand() }
+        accessibilityFocus = .browserControls
+    }
+
+    private func updatePlayerPresentation(_ update: () -> Void) {
+        if reduceMotion {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction, update)
+        } else {
+            withAnimation(Motion.gentle, update)
+        }
+    }
     private func close() {
         if let model {
             // A working page is paused and kept, so opening this platform again is instant.
@@ -287,7 +312,7 @@ struct PlatformScreen: View {
             }
         }
         session.setVideoFullscreen(false)
-        withAnimation(Motion.gentle) { session.close() }
+        updatePlayerPresentation { session.close() }
     }
 
     private func toggleFilters() {
@@ -321,14 +346,15 @@ struct PlatformScreen: View {
     /// Covers the shrunken page: tap to expand, plus play/pause and close.
     private var miniControls: some View {
         ZStack(alignment: .topTrailing) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture { expand() }
-                .accessibilityElement()
-                .accessibilityLabel("\(platform.name) mini player")
-                .accessibilityHint("Opens it full screen")
-                .accessibilityAddTraits(.isButton)
+            Button(action: expand) {
+                Color.clear.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            // The visible Restore button below is the single VoiceOver action. This full-area
+            // button preserves the familiar tap-anywhere gesture without announcing a duplicate.
+            .accessibilityHidden(true)
             HStack(spacing: Space.s4) {
+                miniButton("arrow.up.left.and.arrow.down.right", label: "Restore \(platform.name)") { expand() }
                 // Music players get the song controls, as on the lock screen.
                 if model?.hasTrackControls ?? false {
                     miniButton("backward.end.fill", label: "Previous song") { model?.previousTrack() }
@@ -348,6 +374,9 @@ struct PlatformScreen: View {
                     .allowsHitTesting(false)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(platform.name) mini player")
+        .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
     }
 
     private func miniButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -389,7 +418,7 @@ struct PlatformScreen: View {
             .onChanged { miniDrag = $0.translation }
             .onEnded { value in
                 let landing = miniCenter(in: bounds, dragging: value.predictedEndTranslation)
-                withAnimation(Motion.gentle) {
+                updatePlayerPresentation {
                     miniCorner = MiniCorner(isTop: landing.y < bounds.height / 2,
                                             isLeading: landing.x < bounds.width / 2)
                     miniDrag = .zero

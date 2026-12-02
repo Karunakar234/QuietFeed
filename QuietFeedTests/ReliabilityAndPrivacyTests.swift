@@ -115,6 +115,30 @@ private func makeDefaults() -> (UserDefaults, String) {
         session.open(platform("youtube"))
         #expect(session.platform?.id == "youtube")
     }
+
+    @Test func closingRequestsFocusForTheVisibleHomeLauncher() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+
+        session.open(platform("youtube"), returnFocusToPlatformID: "youtube")
+        session.close()
+
+        #expect(session.focusReturnPlatformID == "youtube")
+        #expect(session.focusReturnRequest == 1)
+    }
+
+    @Test func nonHomeLaunchDoesNotRequestAStaleFocusReturn() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+
+        session.open(platform("youtube"), returnFocusToPlatformID: "youtube")
+        session.open(platform("spotify"))
+        session.close()
+
+        #expect(session.focusReturnRequest == 0)
+    }
 }
 
 @Suite struct AccountSelectionTests {

@@ -325,12 +325,16 @@ struct ServiceCard: View {
     let action: () -> Void
     var toggleFavorite: () -> Void = {}
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var art: PlatformArt { .forPlatform(platform.id) }
     /// The platform colour wash behind the card. Light mode uses a fainter one: at full strength
     /// the dark navy end (Netflix, Spotify) greys the card and its subtitle drops below 4.5:1.
     private var washOpacity: Double { colorScheme == .dark ? 0.35 : 0.12 }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.lg, style: .continuous) }
+    private var cardTextLineLimit: Int { dynamicTypeSize.isAccessibilitySize ? 2 : 1 }
+    private var cardTextScale: CGFloat { dynamicTypeSize.isAccessibilitySize ? 1 : 0.75 }
+    private var detailTextScale: CGFloat { dynamicTypeSize.isAccessibilitySize ? 1 : 0.8 }
 
     var body: some View {
         Button(action: action) {
@@ -345,13 +349,13 @@ struct ServiceCard: View {
                 Text(platform.name)
                     .font(TypeRole.footnote.weight(.semibold))
                     .foregroundStyle(Theme.color.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .lineLimit(cardTextLineLimit)
+                    .minimumScaleFactor(cardTextScale)
                 Text(art.highlights)
                     .font(TypeRole.caption)
                     .foregroundStyle(Theme.color.textMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(cardTextLineLimit)
+                    .minimumScaleFactor(detailTextScale)
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, Space.s8)

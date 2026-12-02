@@ -18,6 +18,11 @@ final class PlayerSession {
     private(set) var isVideoFullscreen = false
     private(set) var recoveryPlatformID: String?
     private(set) var activeDataStoreID: UUID?
+    /// Changes after closing a page that was opened from a visible Home platform control.
+    /// Home uses this to return VoiceOver focus without coupling the browser to its view tree.
+    private(set) var focusReturnRequest = 0
+    private(set) var focusReturnPlatformID: String?
+    private var pendingFocusReturnPlatformID: String?
     private var accountRevision = 0
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -96,7 +101,7 @@ final class PlayerSession {
 
     /// Opens a platform full screen, at its home or at `url`. Opening the platform that's
     /// already in the mini-player, without a new page, expands it instead of reloading.
-    func open(_ platform: Platform, at url: URL? = nil) {
+    func open(_ platform: Platform, at url: URL? = nil, returnFocusToPlatformID: String? = nil) {
         guard !cleanupPlatformIDs.contains(platform.id) else { return }
         if self.platform?.id == platform.id && url == nil {
             isMinimized = false
@@ -105,6 +110,7 @@ final class PlayerSession {
         if self.platform?.id != platform.id { activeDataStoreID = nil }
         self.platform = platform
         startURL = url
+        pendingFocusReturnPlatformID = returnFocusToPlatformID
         isMinimized = false
         recoveryPlatformID = nil
         defaults.set(platform.id, forKey: RecoveryKey.platformID)
@@ -131,11 +137,17 @@ final class PlayerSession {
 
     /// Closes the platform. Its web view is released, so playback stops.
     func close() {
+        let returnPlatformID = pendingFocusReturnPlatformID
         platform = nil
         startURL = nil
         isMinimized = false
         isVideoFullscreen = false
         activeDataStoreID = nil
+        pendingFocusReturnPlatformID = nil
+        if let returnPlatformID {
+            focusReturnPlatformID = returnPlatformID
+            focusReturnRequest += 1
+        }
         discardRecovery()
     }
 

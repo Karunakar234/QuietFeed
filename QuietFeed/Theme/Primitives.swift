@@ -308,6 +308,7 @@ struct WebTopBar: View {
                 Label(backReturnsToChat ? "Back to chat" : "Back", systemImage: "chevron.backward")
                     .labelStyle(.iconOnly)
             }
+            .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             .disabled(!showsBack)
             .opacity(showsBack ? 1 : 0.35)
 
@@ -325,9 +326,12 @@ struct WebTopBar: View {
                     titleLabel(showingAccount: true)
                     titleLabel(showingAccount: false)
                 }
+                .frame(minHeight: Layout.minTap)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel(accountLabel.map { "\(title), \($0)" } ?? title)
             .accessibilityHint("Account and posting options")
+            .frame(minHeight: Layout.minTap)
             .layoutPriority(1)
 
             if filtersPaused {
@@ -337,12 +341,14 @@ struct WebTopBar: View {
                         .foregroundStyle(.orange)
                 }
                 .accessibilityHint("Resumes saved filters and reloads this page")
+                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
 
             Spacer(minLength: 0)
 
             Button("Refresh", systemImage: "arrow.clockwise", action: onReload)
                 .labelStyle(.iconOnly)
+                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             Menu {
                 Button(action: onToggleFilters) {
                     Label(filtersPaused ? "Resume filters and reload this page" : "Pause filters and reload this page",
@@ -355,21 +361,25 @@ struct WebTopBar: View {
                 if let onDiagnostics {
                     Button("Playback diagnostics", systemImage: "doc.text", action: onDiagnostics)
                 }
+                if let onPictureInPicture {
+                    Button("Start Picture in Picture", systemImage: "pip", action: onPictureInPicture)
+                }
             } label: {
                 Label("Page recovery", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Rectangle())
             }
+            .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             if let onMinimize {
                 Button("Shrink to mini player", systemImage: "pip.enter", action: onMinimize)
                     .labelStyle(.iconOnly)
-            }
-            if let onPictureInPicture {
-                Button("Start Picture in Picture", systemImage: "pip", action: onPictureInPicture)
-                    .labelStyle(.iconOnly)
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
             if let onClose {
                 Button("Close \(title)", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
         }
         .foregroundStyle(Theme.color.text)

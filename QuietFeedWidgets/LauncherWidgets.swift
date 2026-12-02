@@ -219,7 +219,7 @@ struct LibraryWidgetView: View {
         }
     }
 
-    private func row(_ title: LocalizedStringKey, symbol: String, value: Int) -> some View {
+    private func row(_ title: String, symbol: String, value: Int) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.caption)
@@ -236,7 +236,8 @@ struct LibraryWidgetView: View {
         .padding(.horizontal, 8)
         .frame(maxHeight: .infinity)
         .background(WidgetTheme.tile, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(value)")
     }
 }
 
@@ -300,7 +301,7 @@ struct LauncherWidgetView: View {
         }
     }
 
-    private func shortcut(_ title: LocalizedStringKey, symbol: String, url: URL) -> some View {
+    private func shortcut(_ title: String, symbol: String, url: URL) -> some View {
         Link(destination: url) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
@@ -322,6 +323,8 @@ struct LauncherWidgetView: View {
             .frame(maxWidth: .infinity, minHeight: 36)
             .background(WidgetTheme.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
+        .accessibilityLabel(title)
+        .accessibilityHint("Opens this section in QuietFeed")
     }
 }
 
