@@ -117,6 +117,59 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct AccountSelectionTests {
+    @Test func selectingAnAccountDeactivatesOnlySiblingsOnTheSamePlatform() {
+        let youtubeMain = Account(platformID: "youtube", label: "Main")
+        let youtubeWork = Account(platformID: "youtube", label: "Work", isActive: false)
+        let music = Account(platformID: "youtube_music", label: "Music")
+
+        AccountSelection.select(youtubeWork, in: [youtubeMain, youtubeWork, music])
+
+        #expect(!youtubeMain.isActive)
+        #expect(youtubeWork.isActive)
+        #expect(music.isActive)
+    }
+
+    @Test func legacyMainAccountKeepsItsIdentifierAndBecomesActive() {
+        let identifier = UUID()
+        let existingMain = Account(id: identifier, platformID: "youtube", label: "Main", isActive: false)
+
+        let selected = AccountSelection.ensureActiveAccount(for: "youtube", in: [existingMain])
+
+        #expect(selected?.id == identifier)
+        #expect(existingMain.isActive)
+    }
+
+    @Test func accountChangeRebuildsAnOpenPlatformWithoutChangingItsRoute() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let session = PlayerSession(defaults: defaults)
+        let youtube = Platform(id: "youtube", name: "YouTube", baseUrl: URL(string: "https://youtube.example")!,
+                               allowedHosts: ["youtube.example"], symbol: "play", tagline: nil, isPro: false)
+        session.open(youtube)
+        let originalIdentity = session.openID
+
+        session.accountDidChange(platformID: "youtube")
+
+        #expect(session.platform?.id == "youtube")
+        #expect(session.openID != originalIdentity)
+        #expect(!session.isMinimized)
+    }
+
+    @Test func failedAccountCleanupRemainsAvailableForRetry() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let ledger = CleanupRetryLedger(defaults: defaults)
+        let failedAccount = UUID()
+        let otherAccount = UUID()
+
+        ledger.add([failedAccount])
+        #expect(ledger.pending == [failedAccount])
+        ledger.resolve([otherAccount])
+        #expect(ledger.pending == [failedAccount])
+        ledger.resolve([failedAccount])
+        #expect(ledger.pending.isEmpty)
+    }
+}
+
 @Suite struct CleanupRetryLedgerTests {
     @Test func partialCleanupSurvivesRelaunchAndCanBeCleared() {
         let (defaults, suite) = makeDefaults()

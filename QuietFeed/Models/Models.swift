@@ -39,3 +39,27 @@ final class Account {
         self.createdAt = createdAt
     }
 }
+
+/// Keeps the per-platform active-account invariant in one place. Existing installations
+/// retain their active Main account and its UUID-backed WebKit store.
+enum AccountSelection {
+    static func activeAccount(for platformID: String, in accounts: [Account]) -> Account? {
+        let platformAccounts = accounts.filter { $0.platformID == platformID }
+        return platformAccounts.first(where: \.isActive)
+            ?? platformAccounts.sorted { $0.createdAt < $1.createdAt }.first
+    }
+
+    static func select(_ selected: Account, in accounts: [Account]) {
+        for account in accounts where account.platformID == selected.platformID {
+            account.isActive = account.id == selected.id
+        }
+    }
+
+    /// Repairs legacy data only when necessary; it never replaces an existing account UUID.
+    @discardableResult
+    static func ensureActiveAccount(for platformID: String, in accounts: [Account]) -> Account? {
+        guard let selected = activeAccount(for: platformID, in: accounts) else { return nil }
+        select(selected, in: accounts)
+        return selected
+    }
+}

@@ -17,12 +17,15 @@ final class PlayerSession {
     private(set) var isMinimized = false
     private(set) var isVideoFullscreen = false
     private(set) var recoveryPlatformID: String?
+    private(set) var activeDataStoreID: UUID?
+    private var accountRevision = 0
     @ObservationIgnored private let defaults: UserDefaults
 
     /// One platform's home, loaded in the background before it's opened (the one the person
     /// opened last), so opening it shows the page straight away instead of a loading screen.
     @ObservationIgnored private var preloaded: WebModel?
     private(set) var cleanupPlatformIDs: Set<String> = []
+    @ObservationIgnored private var cleanupDataStoreIDs: Set<UUID> = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -36,7 +39,7 @@ final class PlayerSession {
     }
 
     /// Changes whenever a different page is opened, so the screen builds a fresh web view for it.
-    var openID: String { "\(platform?.id ?? "")|\(startURL?.absoluteString ?? "")" }
+    var openID: String { "\(platform?.id ?? "")|\(startURL?.absoluteString ?? "")|\(accountRevision)" }
 
     var preloadedPlatformID: String? { preloaded?.platform.id }
 
@@ -46,8 +49,21 @@ final class PlayerSession {
             model.shutdown()
             return
         }
+        if let dataStoreID = model.dataStoreID, cleanupDataStoreIDs.contains(dataStoreID) {
+            model.shutdown()
+            return
+        }
         if preloaded !== model { preloaded?.shutdown() }
         preloaded = model
+    }
+
+    func registerActiveDataStore(_ id: UUID, platformID: String) {
+        guard platform?.id == platformID else { return }
+        activeDataStoreID = id
+    }
+
+    func releaseActiveDataStore(_ id: UUID) {
+        if activeDataStoreID == id { activeDataStoreID = nil }
     }
 
     /// Releases the background page if it belongs to `platformID`, so its website data is no
@@ -70,7 +86,7 @@ final class PlayerSession {
 
     /// The preloaded page, if it's this platform's home in this account. Handed over once.
     func takePreloaded(platformID: String, startURL: URL?, dataStoreID: UUID) -> WebModel? {
-        guard !cleanupPlatformIDs.contains(platformID) else { return nil }
+        guard !cleanupPlatformIDs.contains(platformID), !cleanupDataStoreIDs.contains(dataStoreID) else { return nil }
         guard startURL == nil, let model = preloaded, model.platform.id == platformID,
               model.dataStoreID == dataStoreID else { return nil }
         preloaded = nil
@@ -86,6 +102,7 @@ final class PlayerSession {
             isMinimized = false
             return
         }
+        if self.platform?.id != platform.id { activeDataStoreID = nil }
         self.platform = platform
         startURL = url
         isMinimized = false
@@ -118,7 +135,36 @@ final class PlayerSession {
         startURL = nil
         isMinimized = false
         isVideoFullscreen = false
+        activeDataStoreID = nil
         discardRecovery()
+    }
+
+    /// Rebuilds an open platform with another account after its selection is persisted.
+    /// Changing the identity releases the old PlatformScreen and its WebModel first.
+    func accountDidChange(platformID: String) {
+        discardPreloaded(platformID: platformID)
+        guard platform?.id == platformID else { return }
+        activeDataStoreID = nil
+        accountRevision += 1
+        isMinimized = false
+        isVideoFullscreen = false
+    }
+
+    /// Releases only pages using the account being deleted. Another account on the same
+    /// platform remains open and signed in.
+    func beginAccountCleanup(platformID: String, dataStoreID: UUID) {
+        cleanupDataStoreIDs.insert(dataStoreID)
+        if preloaded?.dataStoreID == dataStoreID {
+            preloaded?.shutdown()
+            preloaded = nil
+        }
+        if platform?.id == platformID, activeDataStoreID == dataStoreID {
+            close()
+        }
+    }
+
+    func endAccountCleanup(dataStoreID: UUID) {
+        cleanupDataStoreIDs.remove(dataStoreID)
     }
 
     func discardRecovery() {
