@@ -359,6 +359,66 @@ final class WebModel: NSObject {
         """)
     }
 
+    /// Shows only the active video inside this same WebView while the in-app mini-player is
+    /// visible. Removing the class restores the page and scroll position without navigating,
+    /// reloading, or creating another media element.
+    func setMiniPlayerMode(_ enabled: Bool) {
+        webView.evaluateJavaScript("""
+        (function () {
+          var styleID = 'quietfeed-mini-player-style';
+          var style = document.getElementById(styleID);
+          if (!style) {
+            style = document.createElement('style');
+            style.id = styleID;
+            style.textContent = `
+              html.quietfeed-mini-player,
+              html.quietfeed-mini-player body {
+                overflow: hidden !important;
+                background: #000 !important;
+              }
+              html.quietfeed-mini-player body > * {
+                visibility: hidden !important;
+              }
+              html.quietfeed-mini-player .quietfeed-mini-player-path {
+                visibility: visible !important;
+                overflow: visible !important;
+                clip: auto !important;
+                clip-path: none !important;
+                transform: none !important;
+              }
+              html.quietfeed-mini-player video {
+                visibility: visible !important;
+                position: fixed !important;
+                inset: 0 !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                max-width: none !important;
+                max-height: none !important;
+                object-fit: contain !important;
+                background: #000 !important;
+                z-index: 2147483647 !important;
+              }
+            `;
+            (document.head || document.documentElement).appendChild(style);
+          }
+          document.querySelectorAll('.quietfeed-mini-player-path').forEach(function (element) {
+            element.classList.remove('quietfeed-mini-player-path');
+          });
+          if (\(enabled ? "true" : "false")) {
+            var videos = Array.from(document.querySelectorAll('video'));
+            var video = videos.find(function (candidate) {
+              var bounds = candidate.getBoundingClientRect();
+              return !candidate.ended && candidate.videoWidth > 0 && bounds.width > 0 && bounds.height > 0;
+            });
+            for (var element = video && video.parentElement; element && element !== document.body; element = element.parentElement) {
+              element.classList.add('quietfeed-mini-player-path');
+            }
+          }
+          document.documentElement.classList.toggle('quietfeed-mini-player', \(enabled ? "true" : "false"));
+        })();
+        """)
+    }
+
     /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
     /// account, or media metadata to the native app.
     private static let playbackStatusSource = """

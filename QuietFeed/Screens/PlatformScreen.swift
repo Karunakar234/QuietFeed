@@ -5,9 +5,10 @@ import WebKit
 import UIKit
 #endif
 
-/// The mini-player's window. YouTube asks embedded players to stay at least 200×200 points.
+/// The compact in-app video surface, separate from native iOS Picture in Picture.
 private enum MiniPlayer {
-    static let size = CGSize(width: 240, height: 216)
+    /// A compact 16:9 card that shows the active video without webpage chrome.
+    static let size = CGSize(width: 240, height: 135)
     static let margin: CGFloat = 12
     /// Keeps the bottom corners clear of the tab bar.
     static let tabBarClearance: CGFloat = 60
@@ -292,11 +293,13 @@ struct PlatformScreen: View {
     // MARK: - Mini-player
 
     private func minimize() {
+        model?.setMiniPlayerMode(true)
         updatePlayerPresentation { session.minimize() }
         accessibilityFocus = .miniPlayer
     }
 
     private func expand() {
+        model?.setMiniPlayerMode(false)
         updatePlayerPresentation { session.expand() }
         accessibilityFocus = .browserControls
     }
@@ -312,6 +315,7 @@ struct PlatformScreen: View {
     }
     private func close() {
         if let model {
+            model.setMiniPlayerMode(false)
             // A working page is paused and kept, so opening this platform again is instant.
             // A page showing an error is released, so the next open starts afresh.
             switch model.state {
@@ -354,52 +358,19 @@ struct PlatformScreen: View {
         }
     }
 
-    /// Covers the shrunken page: tap to expand, plus play/pause and close.
+    /// The minimized player is deliberately just the video. Tap restores it; VoiceOver exposes
+    /// Expand and Close without placing controls or metadata over the picture.
     private var miniControls: some View {
-        ZStack(alignment: .topTrailing) {
-            Button(action: expand) {
-                Color.clear.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            // The visible Restore button below is the single VoiceOver action. This full-area
-            // button preserves the familiar tap-anywhere gesture without announcing a duplicate.
-            .accessibilityHidden(true)
-            HStack(spacing: Space.s4) {
-                miniButton("arrow.up.left.and.arrow.down.right", label: "Restore \(platform.name)") { expand() }
-                // Music players get the song controls, as on the lock screen.
-                if model?.hasTrackControls ?? false {
-                    miniButton("backward.end.fill", label: "Previous song") { model?.previousTrack() }
-                }
-                miniButton("playpause.fill", label: "Play or pause") { model?.togglePlayback() }
-                if model?.hasTrackControls ?? false {
-                    miniButton("forward.end.fill", label: "Next song") { model?.nextTrack() }
-                }
-                miniButton("xmark", label: "Close \(platform.name)") { close() }
-            }
-            .padding(Space.s4)
-            // A soft shade behind the buttons, so a bright part of the shrunken page (Spotify's
-            // white "Open App" pill) can't wash them out.
-            .background {
-                LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(width: MiniPlayer.size.width)
-                    .allowsHitTesting(false)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(platform.name) mini player")
-        .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
-    }
-
-    private func miniButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(TypeRole.footnote.weight(.semibold))
-                .frame(width: Layout.minTap, height: Layout.minTap)
-                .glassEffect(.regular.interactive(), in: .circle)
+        Button(action: expand) {
+            Color.clear.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Theme.color.text)
-        .accessibilityLabel(label)
+        .accessibilityElement()
+        .accessibilityLabel("\(platform.name) video mini player")
+        .accessibilityHint("Double-tap to expand. Drag to reposition.")
+        .accessibilityAction(named: "Expand") { expand() }
+        .accessibilityAction(named: "Close") { close() }
+        .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
     }
 
     /// The light rim Liquid Glass panels have, drawn around the page and the mini-player.
@@ -420,7 +391,13 @@ struct PlatformScreen: View {
         let halfHeight = MiniPlayer.size.height / 2
         let x = corner.isLeading ? MiniPlayer.margin + halfWidth : bounds.width - MiniPlayer.margin - halfWidth
         let y = corner.isTop ? MiniPlayer.margin + halfHeight : bounds.height - MiniPlayer.tabBarClearance - halfHeight
-        return CGPoint(x: x + offset.width, y: y + offset.height)
+        let proposedX = x + offset.width
+        let proposedY = y + offset.height
+        return CGPoint(
+            x: min(max(proposedX, halfWidth + MiniPlayer.margin), bounds.width - halfWidth - MiniPlayer.margin),
+            y: min(max(proposedY, halfHeight + MiniPlayer.margin),
+                   bounds.height - halfHeight - MiniPlayer.tabBarClearance)
+        )
     }
 
     /// Drag the mini-player anywhere; when let go it settles in the nearest corner.
