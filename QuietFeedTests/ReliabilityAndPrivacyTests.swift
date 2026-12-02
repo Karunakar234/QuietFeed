@@ -554,6 +554,62 @@ private func makeDefaults() -> (UserDefaults, String) {
 }
 
 @MainActor
+@Suite struct HomeLayoutDraftTests {
+    private func draft() -> HomeLayoutDraft {
+        HomeLayoutDraft(platforms: [
+            HomePlatformLayout(id: "youtube", name: "YouTube", symbol: "play.rectangle",
+                               isEnabled: true, isFavorite: true, sortOrder: 0),
+            HomePlatformLayout(id: "netflix", name: "Netflix", symbol: "play.tv",
+                               isEnabled: true, isFavorite: true, sortOrder: 1),
+            HomePlatformLayout(id: "spotify", name: "Spotify", symbol: "music.note",
+                               isEnabled: true, isFavorite: true, sortOrder: 2),
+            HomePlatformLayout(id: "instagram", name: "Instagram", symbol: "camera",
+                               isEnabled: true, isFavorite: false, sortOrder: 3)
+        ], showsRecents: true, showsInsights: true)
+    }
+
+    @Test func reordersThreeFavoritesForHomeAndWidgetSnapshotOrder() {
+        var draft = draft()
+        draft.moveFavorites(from: IndexSet(integer: 2), to: 0)
+        #expect(draft.favorites.map(\.id) == ["spotify", "youtube", "netflix"])
+    }
+
+    @Test func editingADraftDoesNotChangeSettingsUntilApplied() {
+        let youtube = PlatformSetting(platformID: "youtube", isEnabled: true, sortOrder: 0)
+        youtube.isFavorite = true
+        var draft = draft()
+        draft.platforms[0].isEnabled = false
+        draft.showsInsights = false
+
+        #expect(youtube.isEnabled)
+        #expect(youtube.isFavorite)
+
+        draft.apply(to: [youtube])
+        #expect(!youtube.isEnabled)
+    }
+
+    @Test func hidingPlatformExcludesItFromVisiblePreview() {
+        var draft = draft()
+        draft.platforms[1].isEnabled = false
+        #expect(draft.visiblePlatforms.map(\.id).contains("netflix") == false)
+        #expect(draft.favorites.map(\.id).contains("netflix") == false)
+    }
+
+    @Test func widgetEntriesMatchFavoriteOrderAndExcludeHiddenPlatforms() {
+        let platforms = BundledRuleProvider.loadNow().platforms
+        let youtube = PlatformSetting(platformID: "youtube", isEnabled: true, sortOrder: 1)
+        let netflix = PlatformSetting(platformID: "netflix", isEnabled: false, sortOrder: 0)
+        let spotify = PlatformSetting(platformID: "spotify", isEnabled: true, sortOrder: 0)
+        youtube.isFavorite = true
+        netflix.isFavorite = true
+        spotify.isFavorite = true
+
+        let entries = LauncherSnapshot.entries(settings: [youtube, netflix, spotify], platforms: platforms)
+        #expect(entries.map(\.id) == ["spotify", "youtube"])
+    }
+}
+
+@MainActor
 @Suite struct PlaybackHistoryTests {
     @Test func historyKeepsExactLinkLatestPositionAndPlaybackState() {
         let first = URL(string: "https://m.youtube.com/watch?v=exact")!

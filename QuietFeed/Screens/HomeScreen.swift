@@ -21,9 +21,12 @@ struct HomeScreen: View {
     @State private var showSavedLibrary = false
     @State private var showPlatforms = false
     @State private var showFavoritePicker = false
+    @State private var showEditHome = false
     @State private var showBlockedMessage = false
     @State private var launcherDestination: LauncherDestination?
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
+    @AppStorage("showHomeRecents") private var showHomeRecents = true
+    @AppStorage("showHomeInsights") private var showHomeInsights = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var accessibilityFocusedPlatformID: String?
 
@@ -133,11 +136,11 @@ struct HomeScreen: View {
                         if !search.isEmpty { SearchExtras(search: search) }
                         if search.isEmpty { favoritesRow }
                         if search.isEmpty { savedLibraryLink }
-                        if search.isEmpty && !recents.isEmpty { recentRow }
+                        if search.isEmpty && showHomeRecents && !recents.isEmpty { recentRow }
                         if search.isEmpty && !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
-                        InsightsCard()
+                        if showHomeInsights { InsightsCard() }
                     }
                 }
                 .padding(.horizontal, Layout.screenPadding)
@@ -167,7 +170,7 @@ struct HomeScreen: View {
                             .font(TypeRole.headline)
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     if isSearchPresented {
                         Button("Cancel") {
                             search = ""
@@ -182,6 +185,17 @@ struct HomeScreen: View {
                             Image(systemName: "magnifyingglass")
                         }
                         .accessibilityLabel("Search QuietFeed")
+                    }
+                    Menu {
+                        Button("Edit Home", systemImage: "slider.horizontal.3") {
+                            showEditHome = true
+                        }
+                        Button("Saved Library", systemImage: "books.vertical") {
+                            showSavedLibrary = true
+                        }
+                    } label: {
+                        Label("Home actions", systemImage: "ellipsis.circle")
+                            .labelStyle(.iconOnly)
                     }
                 }
             }
@@ -206,6 +220,14 @@ struct HomeScreen: View {
         }
         .sheet(isPresented: $showFavoritePicker) {
             FavoritePickerSheet(settings: settings)
+        }
+        .sheet(isPresented: $showEditHome) {
+            EditHomeScreen(
+                settings: settings,
+                platforms: ruleStore.platforms,
+                showsRecents: showHomeRecents,
+                showsInsights: showHomeInsights
+            )
         }
         .alert("Focus session active", isPresented: $showBlockedMessage) {
             Button("OK", role: .cancel) {}
