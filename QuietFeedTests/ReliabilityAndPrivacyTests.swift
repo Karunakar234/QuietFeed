@@ -139,6 +139,48 @@ private func makeDefaults() -> (UserDefaults, String) {
 
         #expect(session.focusReturnRequest == 0)
     }
+
+    @Test func tappingMiniPlayerExpandsWithoutChangingTheVideoRoute() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        let video = URL(string: "https://youtube.example/watch?v=one")!
+
+        session.open(platform("youtube"), at: video)
+        #expect(session.minimize(ifVideoEligible: true))
+        session.expand()
+
+        #expect(!session.isMinimized)
+        #expect(session.startURL == video)
+        #expect(session.platform?.id == "youtube")
+    }
+
+    @Test func reopeningTheSamePlatformExpandsTheExistingVideo() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        let youtube = platform("youtube")
+        let video = URL(string: "https://youtube.example/watch?v=keep")!
+
+        session.open(youtube, at: video)
+        session.minimize(ifVideoEligible: true)
+        session.open(youtube)
+
+        #expect(!session.isMinimized)
+        #expect(session.startURL == video)
+        #expect(session.platform?.id == "youtube")
+    }
+
+    @Test func minimizingWithoutEligibleVideoKeepsTheFullPageOpen() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        session.open(platform("youtube"))
+
+        #expect(!session.minimize(ifVideoEligible: false))
+        #expect(!session.isMinimized)
+        #expect(session.platform?.id == "youtube")
+    }
 }
 
 @Suite struct AccountSelectionTests {
@@ -310,6 +352,35 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(LocalSearch.tracks(matching: "cafe", in: [track]) == [track])
         #expect(LocalSearch.tracks(matching: "evening", in: [track]).isEmpty)
     }
+
+    @Test func platformAliasesFindTheExpectedProvider() throws {
+        let youtube = try #require(platforms.first { $0.id == "youtube" })
+        let music = try #require(platforms.first { $0.id == "youtube_music" })
+
+        #expect(LocalSearch.platforms(matching: "yt", in: platforms).first == youtube)
+        #expect(LocalSearch.platforms(matching: "yt music", in: platforms).first == music)
+    }
+
+    @Test func exactSavedTitleRanksBeforePartialMatches() throws {
+        let youtube = try #require(platforms.first { $0.id == "youtube" })
+        let exact = WatchLaterItem(canonicalKey: "exact", platformID: youtube.id,
+                                   url: try #require(URL(string: "https://m.youtube.com/watch?v=exact")),
+                                   title: "Morning Focus")
+        let partial = WatchLaterItem(canonicalKey: "partial", platformID: youtube.id,
+                                     url: try #require(URL(string: "https://m.youtube.com/watch?v=partial")),
+                                     title: "A Morning Focus Playlist")
+
+        let results = LocalSearch.savedVideos(matching: "Morning Focus", items: [partial, exact],
+                                              platforms: platforms, collections: [], memberships: [])
+        #expect(results.first === exact)
+    }
+
+    @Test func youtubeSearchRoutingKeepsTheQueryLocalUntilRequested() throws {
+        let url = try #require(LocalSearch.youtubeSearchURL(for: "quiet travel"))
+        #expect(url.host == "m.youtube.com")
+        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "quiet travel")
+        #expect(LocalSearch.youtubeSearchURL(for: "  ") == nil)
+    }
 }
 
 @MainActor
@@ -331,6 +402,32 @@ private func makeDefaults() -> (UserDefaults, String) {
         }
         #expect(fullScreen(youtube) == .available)
         #expect(fullScreen(instagram) == .unavailable)
+    }
+}
+
+@Suite struct PlatformStartPageTests {
+    private let youtube = Platform(
+        id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+        allowedHosts: ["youtube.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+    )
+
+    @Test func youtubeLaunchPreferenceMapsToSupportedPages() {
+        let setting = PlatformSetting(platformID: "youtube")
+        #expect(setting.preferredStartURL(for: youtube) == nil)
+        setting.startPage = .search
+        #expect(setting.preferredStartURL(for: youtube)?.path == "/results")
+        setting.startPage = .subscriptions
+        #expect(setting.preferredStartURL(for: youtube)?.path == "/feed/subscriptions")
+    }
+
+    @Test func unsupportedPlatformsAlwaysUseTheirHomePage() {
+        let spotify = Platform(
+            id: "spotify", name: "Spotify", baseUrl: URL(string: "https://open.spotify.com/")!,
+            allowedHosts: ["spotify.com"], symbol: "music.note", tagline: nil, isPro: false
+        )
+        let setting = PlatformSetting(platformID: "spotify")
+        setting.startPage = .subscriptions
+        #expect(setting.preferredStartURL(for: spotify) == nil)
     }
 }
 
@@ -383,9 +480,11 @@ private func makeDefaults() -> (UserDefaults, String) {
             URL(string: "https://m.youtube.com/watch?v=abc123&utm_source=test")!, platforms: platforms))
         #expect(link.platformID == "youtube")
         #expect(link.canonicalKey == "youtube:video:abc123")
+        #expect(link.hasStableContentID)
         #expect(link.url.absoluteString.contains("utm_source") == false)
         #expect(WatchLaterLinkValidator.validate(URL(string: "http://m.youtube.com/watch?v=abc")!, platforms: platforms) == nil)
         #expect(WatchLaterLinkValidator.validate(URL(string: "https://youtube.example/watch?v=abc")!, platforms: platforms) == nil)
+        #expect(WatchLaterLinkValidator.validate(URL(string: "https://m.youtube.com/")!, platforms: platforms)?.hasStableContentID == false)
     }
 
     @Test func equivalentProviderLinksDeduplicateByContentID() throws {
@@ -442,6 +541,25 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(SavedLibraryLogic.membershipsToDelete(withItemKey: key, memberships: memberships).count == 2)
     }
 
+    @Test func removedItemCanBeRestoredWithItsCollectionMemberships() throws {
+        let savedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let item = WatchLaterItem(canonicalKey: "youtube:video:undo", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=undo")!,
+                                  title: "Undo video", savedAt: savedAt)
+        let collectionIDs = [UUID(), UUID()]
+        let memberships = collectionIDs.map {
+            SavedCollectionMembership(collectionID: $0, itemKey: item.canonicalKey)
+        }
+        let snapshot = try #require(SavedItemRemovalSnapshot(item: item, memberships: memberships))
+        let restored = snapshot.restoredItem()
+
+        #expect(restored.canonicalKey == item.canonicalKey)
+        #expect(restored.url == item.url)
+        #expect(restored.savedAt == savedAt)
+        #expect(Set(snapshot.restoredMemberships().map(\.collectionID)) == Set(collectionIDs))
+        #expect(snapshot.restoredMemberships().allSatisfy { $0.itemKey == item.canonicalKey })
+    }
+
     @Test func existingWatchLaterItemsNeedNoCollectionMigrationAndRemainSearchable() {
         let legacy = WatchLaterItem(canonicalKey: "youtube:video:legacy", platformID: "youtube",
                                     url: URL(string: "https://m.youtube.com/watch?v=legacy")!,
@@ -461,5 +579,95 @@ private func makeDefaults() -> (UserDefaults, String) {
                                        collections: [collection], memberships: [membership]).count == 1)
         #expect(LocalSearch.savedVideos(matching: "weekend", items: [item], platforms: platforms,
                                        collections: [collection], memberships: [membership]).count == 1)
+    }
+}
+
+@MainActor
+@Suite struct HomeLayoutDraftTests {
+    private func draft() -> HomeLayoutDraft {
+        HomeLayoutDraft(platforms: [
+            HomePlatformLayout(id: "youtube", name: "YouTube", symbol: "play.rectangle",
+                               isEnabled: true, isFavorite: true, sortOrder: 0),
+            HomePlatformLayout(id: "netflix", name: "Netflix", symbol: "play.tv",
+                               isEnabled: true, isFavorite: true, sortOrder: 1),
+            HomePlatformLayout(id: "spotify", name: "Spotify", symbol: "music.note",
+                               isEnabled: true, isFavorite: true, sortOrder: 2),
+            HomePlatformLayout(id: "instagram", name: "Instagram", symbol: "camera",
+                               isEnabled: true, isFavorite: false, sortOrder: 3)
+        ], showsRecents: true, showsInsights: true)
+    }
+
+    @Test func reordersThreeFavoritesForHomeAndWidgetSnapshotOrder() {
+        var draft = draft()
+        draft.moveFavorites(from: IndexSet(integer: 2), to: 0)
+        #expect(draft.favorites.map(\.id) == ["spotify", "youtube", "netflix"])
+    }
+
+    @Test func editingADraftDoesNotChangeSettingsUntilApplied() {
+        let youtube = PlatformSetting(platformID: "youtube", isEnabled: true, sortOrder: 0)
+        youtube.isFavorite = true
+        var draft = draft()
+        draft.platforms[0].isEnabled = false
+        draft.showsInsights = false
+
+        #expect(youtube.isEnabled)
+        #expect(youtube.isFavorite)
+
+        draft.apply(to: [youtube])
+        #expect(!youtube.isEnabled)
+    }
+
+    @Test func hidingPlatformExcludesItFromVisiblePreview() {
+        var draft = draft()
+        draft.platforms[1].isEnabled = false
+        #expect(draft.visiblePlatforms.map(\.id).contains("netflix") == false)
+        #expect(draft.favorites.map(\.id).contains("netflix") == false)
+    }
+
+    @Test func widgetEntriesMatchFavoriteOrderAndExcludeHiddenPlatforms() {
+        let platforms = BundledRuleProvider.loadNow().platforms
+        let youtube = PlatformSetting(platformID: "youtube", isEnabled: true, sortOrder: 1)
+        let netflix = PlatformSetting(platformID: "netflix", isEnabled: false, sortOrder: 0)
+        let spotify = PlatformSetting(platformID: "spotify", isEnabled: true, sortOrder: 0)
+        youtube.isFavorite = true
+        netflix.isFavorite = true
+        spotify.isFavorite = true
+
+        let entries = LauncherSnapshot.entries(settings: [youtube, netflix, spotify], platforms: platforms)
+        #expect(entries.map(\.id) == ["spotify", "youtube"])
+    }
+}
+
+@MainActor
+@Suite struct PlaybackHistoryTests {
+    @Test func historyKeepsExactLinkLatestPositionAndPlaybackState() {
+        let first = URL(string: "https://m.youtube.com/watch?v=exact")!
+        let item = PlaybackHistoryItem(
+            canonicalKey: "youtube:video:exact", platformID: "youtube", url: first,
+            title: "YouTube", position: 12, wasPlaying: true, accountID: UUID()
+        )
+        let account = UUID()
+        item.update(url: first, position: 93.5, wasPlaying: false, accountID: account)
+
+        #expect(item.url == first)
+        #expect(item.position == 93.5)
+        #expect(!item.wasPlaying)
+        #expect(item.accountID == account)
+    }
+
+    @Test func restoringHistoryRoutesTheExactVideoAndPosition() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let session = PlayerSession(defaults: defaults)
+        let youtube = Platform(
+            id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+            allowedHosts: ["youtube.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+        )
+        let video = URL(string: "https://m.youtube.com/watch?v=restore")!
+
+        session.open(youtube, at: video, resumePosition: 48, resumeShouldPlay: false)
+
+        #expect(session.startURL == video)
+        #expect(session.resumePosition == 48)
+        #expect(!session.resumeShouldPlay)
     }
 }

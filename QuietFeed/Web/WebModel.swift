@@ -29,6 +29,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var navGuard: NavigationGuard
     /// The first page to load, when it isn't the platform's home.
     @ObservationIgnored private let startURL: URL?
+    var requestedStartURL: URL? { startURL }
     @ObservationIgnored private let insights: WeeklyInsightsStore
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var notificationObservers: [NSObjectProtocol] = []
@@ -48,6 +49,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
     @ObservationIgnored private var playbackPosition: Double?
     @ObservationIgnored private var playbackWasPlaying = false
+    @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool) -> Void)?
     @ObservationIgnored private var isApplicationActive = true
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
@@ -86,10 +88,15 @@ final class WebModel: NSObject {
         dataStoreID: UUID,
         rules: [FilterRule],
         startURL: URL? = nil,
+        initialPlaybackPosition: Double? = nil,
+        initialPlaybackShouldPlay: Bool = false,
         insights: WeeklyInsightsStore
     ) {
         self.platform = platform
         self.startURL = startURL
+        self.playbackPosition = initialPlaybackPosition
+        self.playbackWasPlaying = initialPlaybackShouldPlay
+        self.restorePlaybackAfterLoad = initialPlaybackPosition != nil
         self.insights = insights
         self.navGuard = NavigationGuard(platform: platform, rules: rules)
         self.diagnostics = PlaybackDiagnostics(
@@ -362,9 +369,28 @@ final class WebModel: NSObject {
     /// Shows only the active video inside this same WebView while the in-app mini-player is
     /// visible. Removing the class restores the page and scroll position without navigating,
     /// reloading, or creating another media element.
-    func setMiniPlayerMode(_ enabled: Bool) {
+    func setMiniPlayerMode(_ enabled: Bool, completion: ((Bool) -> Void)? = nil) {
+        if enabled {
+            guard let url = webView.url,
+                  let link = WatchLaterLinkValidator.validate(
+                    url, platforms: [platform]
+                  ), link.hasStableContentID else {
+                completion?(false)
+                return
+            }
+        }
         webView.evaluateJavaScript("""
         (function () {
+          var selectedVideo = null;
+          if (\(enabled ? "true" : "false")) {
+            var videos = Array.from(document.querySelectorAll('video'));
+            selectedVideo = videos.find(function (candidate) {
+              var bounds = candidate.getBoundingClientRect();
+              return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0 &&
+                bounds.width > 0 && bounds.height > 0;
+            });
+            if (!selectedVideo) return false;
+          }
           var styleID = 'quietfeed-mini-player-style';
           var style = document.getElementById(styleID);
           if (!style) {
@@ -405,18 +431,20 @@ final class WebModel: NSObject {
             element.classList.remove('quietfeed-mini-player-path');
           });
           if (\(enabled ? "true" : "false")) {
-            var videos = Array.from(document.querySelectorAll('video'));
-            var video = videos.find(function (candidate) {
-              var bounds = candidate.getBoundingClientRect();
-              return !candidate.ended && candidate.videoWidth > 0 && bounds.width > 0 && bounds.height > 0;
-            });
-            for (var element = video && video.parentElement; element && element !== document.body; element = element.parentElement) {
+            for (var element = selectedVideo.parentElement; element && element !== document.body; element = element.parentElement) {
               element.classList.add('quietfeed-mini-player-path');
             }
           }
           document.documentElement.classList.toggle('quietfeed-mini-player', \(enabled ? "true" : "false"));
+          return true;
         })();
-        """)
+        """) { result, _ in
+            Task { @MainActor in completion?(result as? Bool == true) }
+        }
+    }
+
+    func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool) -> Void) {
+        playbackProgressHandler = handler
     }
 
     /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
@@ -517,6 +545,7 @@ final class WebModel: NSObject {
         isApplicationActive = true
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = nil
+        setMiniPlayerMode(false)
         exitPictureInPicture()
     }
 
@@ -1190,6 +1219,9 @@ final class WebModel: NSObject {
                 playbackPosition = max(0, position.doubleValue)
             }
             playbackWasPlaying = !((body["paused"] as? Bool) ?? true)
+            if let url = webView.url, let position = playbackPosition {
+                playbackProgressHandler?(url, position, playbackWasPlaying)
+            }
             switch status {
             case "buffering":
                 diagnostics.record(.buffering)
@@ -1325,12 +1357,19 @@ extension WebModel: WKNavigationDelegate {
             let shouldPlay = playbackWasPlaying
             webView.evaluateJavaScript("""
             (function () {
-              var media = document.querySelector('video, audio');
-              if (!media) return;
-              if (Number.isFinite(\(position)) && \(position) > 0) {
-                try { media.currentTime = \(position); } catch (e) {}
+              var attempts = 0;
+              function restore() {
+                var media = document.querySelector('video, audio');
+                if (!media || media.readyState < 1) {
+                  if (++attempts < 20) setTimeout(restore, 250);
+                  return;
+                }
+                if (Number.isFinite(\(position)) && \(position) > 0) {
+                  try { media.currentTime = \(position); } catch (e) {}
+                }
+                if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
               }
-              if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
+              restore();
             })();
             """)
         }

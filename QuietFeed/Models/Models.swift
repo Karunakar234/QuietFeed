@@ -1,6 +1,21 @@
 import Foundation
 import SwiftData
 
+enum PlatformStartPage: String, CaseIterable, Identifiable {
+    case home
+    case search
+    case subscriptions
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .search: "Search"
+        case .subscriptions: "Subscriptions"
+        }
+    }
+}
+
 /// One per platform: whether it's on the home screen and which filters are on.
 @Model
 final class PlatformSetting {
@@ -12,6 +27,22 @@ final class PlatformSetting {
     var isFavorite: Bool = false
     /// When the platform was last opened, for Home's "Jump back in" row.
     var lastOpenedAt: Date? = nil
+    /// Where a normal launcher opens this platform. Direct links always take precedence.
+    var startPageRawValue: String = PlatformStartPage.home.rawValue
+
+    var startPage: PlatformStartPage {
+        get { PlatformStartPage(rawValue: startPageRawValue) ?? .home }
+        set { startPageRawValue = newValue.rawValue }
+    }
+
+    func preferredStartURL(for platform: Platform) -> URL? {
+        guard platform.id == "youtube" else { return nil }
+        switch startPage {
+        case .home: return nil
+        case .search: return URL(string: "https://m.youtube.com/results")
+        case .subscriptions: return URL(string: "https://m.youtube.com/feed/subscriptions")
+        }
+    }
 
     init(platformID: String, isEnabled: Bool = false, ruleToggles: [String: Bool] = [:], sortOrder: Int = 0) {
         self.platformID = platformID

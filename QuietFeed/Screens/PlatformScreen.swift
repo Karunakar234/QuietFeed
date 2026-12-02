@@ -10,6 +10,8 @@ private enum MiniPlayer {
     /// A compact 16:9 card that shows the active video without webpage chrome.
     static let size = CGSize(width: 240, height: 135)
     static let margin: CGFloat = 12
+    /// Keeps a top-corner card below QuietFeed's navigation title and search controls.
+    static let topClearance: CGFloat = 110
     /// Keeps the bottom corners clear of the tab bar.
     static let tabBarClearance: CGFloat = 60
 }
@@ -22,6 +24,8 @@ struct PlatformScreen: View {
     let platform: Platform
     /// A page to open instead of the platform's home, such as a recommended search.
     var startURL: URL? = nil
+    var resumePosition: Double? = nil
+    var resumeShouldPlay = false
 
     @Environment(RuleStore.self) private var ruleStore
     @Environment(PlayerSession.self) private var session
@@ -34,6 +38,7 @@ struct PlatformScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
+    @Query private var watchLaterItems: [WatchLaterItem]
     @State private var model: WebModel?
     @State private var accountLabel: String?
     @State private var showQuickPost = false
@@ -42,12 +47,21 @@ struct PlatformScreen: View {
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
+    @State private var showFilters = false
+    @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
+    @State private var miniPlayerExplanation: String?
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
         case browserControls
         case miniPlayer
+    }
+
+    private struct SaveFeedback {
+        let kind: BannerKind
+        let text: String
+        var canRetry = false
     }
 
     /// Which corner of the screen the mini-player rests in.
@@ -210,6 +224,11 @@ struct PlatformScreen: View {
         .onChange(of: model?.isVideoFullscreen ?? false) { _, active in
             session.setVideoFullscreen(active)
         }
+        .onChange(of: session.isMinimized) { _, minimized in
+            // Reopening the active platform from Home expands through PlayerSession rather than
+            // this view's tap handler. Always restore the page on every expansion path.
+            if !minimized { model?.setMiniPlayerMode(false) }
+        }
         .onChange(of: scenePhase) { previous, phase in
             #if DEBUG
             print("[QF-PIP] scene \(previous) -> \(phase)")
@@ -234,10 +253,25 @@ struct PlatformScreen: View {
             showQuickPost: $showQuickPost,
             showAccounts: $showAccounts,
             showDiagnostics: $showDiagnostics,
+            showFilters: $showFilters,
+            filtersPaused: filtersPaused,
             platform: platform,
+            setting: settings.first { $0.platformID == platform.id },
             diagnosticsSummary: diagnosticsSummary,
             releaseAccountStore: releaseAccountStore
         ))
+        .overlay(alignment: .bottom) {
+            if !session.isMinimized, let saveFeedback {
+                Banner(
+                    kind: saveFeedback.kind,
+                    text: saveFeedback.text,
+                    actionTitle: saveFeedback.canRetry ? "Retry" : nil,
+                    action: saveCurrentPage
+                )
+                .padding(.bottom, Space.s8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .alert("Picture in Picture unavailable", isPresented: Binding(
             get: { pictureInPictureExplanation != nil },
             set: { if !$0 { pictureInPictureExplanation = nil } }
@@ -245,6 +279,14 @@ struct PlatformScreen: View {
             Button("OK", role: .cancel) { pictureInPictureExplanation = nil }
         } message: {
             Text(pictureInPictureExplanation ?? "This video cannot enter Picture in Picture.")
+        }
+        .alert("Mini-player unavailable", isPresented: Binding(
+            get: { miniPlayerExplanation != nil },
+            set: { if !$0 { miniPlayerExplanation = nil } }
+        )) {
+            Button("OK", role: .cancel) { miniPlayerExplanation = nil }
+        } message: {
+            Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
         }
     }
 
@@ -258,6 +300,8 @@ struct PlatformScreen: View {
             onPost: { showQuickPost = true },
             onMinimize: { minimize() },
             onPictureInPicture: pictureInPictureAction,
+            onFilters: { showFilters = true },
+            onSave: saveCurrentPage,
             onDiagnostics: { showDiagnostics = true },
             onBack: { model?.goBack() },
             onAccount: { showAccounts = true },
@@ -283,6 +327,36 @@ struct PlatformScreen: View {
         model?.playbackDiagnosticsSummary() ?? "No active playback diagnostics."
     }
 
+    private func saveCurrentPage() {
+        guard let url = model?.webView.url,
+              let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms) else {
+            presentSaveFeedback(.init(kind: .warning, text: "This page isn’t a supported video link."))
+            return
+        }
+        guard !watchLaterItems.contains(where: { $0.canonicalKey == link.canonicalKey }) else {
+            presentSaveFeedback(.init(kind: .info, text: "Already in your Saved Library."))
+            return
+        }
+        context.insert(WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
+                                      url: link.url, title: platform.name))
+        do {
+            try context.save()
+            presentSaveFeedback(.init(kind: .success, text: "Saved to QuietFeed."))
+        } catch {
+            context.rollback()
+            presentSaveFeedback(.init(kind: .error, text: "Couldn’t save this video.", canRetry: true))
+        }
+    }
+
+    private func presentSaveFeedback(_ feedback: SaveFeedback) {
+        saveFeedback = feedback
+        guard !feedback.canRetry else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            if saveFeedback?.text == feedback.text { saveFeedback = nil }
+        }
+    }
+
     private func releaseAccountStore(_ id: UUID) {
         guard model?.dataStoreID == id else { return }
         model?.shutdown()
@@ -293,9 +367,15 @@ struct PlatformScreen: View {
     // MARK: - Mini-player
 
     private func minimize() {
-        model?.setMiniPlayerMode(true)
-        updatePlayerPresentation { session.minimize() }
-        accessibilityFocus = .miniPlayer
+        guard let model else { return }
+        model.setMiniPlayerMode(true) { succeeded in
+            if succeeded {
+                updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
+                accessibilityFocus = .miniPlayer
+            } else {
+                miniPlayerExplanation = "Start an eligible video before minimizing. The current page has stayed open."
+            }
+        }
     }
 
     private func expand() {
@@ -395,7 +475,7 @@ struct PlatformScreen: View {
         let proposedY = y + offset.height
         return CGPoint(
             x: min(max(proposedX, halfWidth + MiniPlayer.margin), bounds.width - halfWidth - MiniPlayer.margin),
-            y: min(max(proposedY, halfHeight + MiniPlayer.margin),
+            y: min(max(proposedY, halfHeight + MiniPlayer.topClearance),
                    bounds.height - halfHeight - MiniPlayer.tabBarClearance)
         )
     }
@@ -452,6 +532,7 @@ struct PlatformScreen: View {
         if let ready = session.takePreloaded(platformID: platform.id, startURL: startURL, dataStoreID: account.id) {
             ready.updateRules(rules)
             model = ready
+            configurePlaybackHistory(on: ready, accountID: account.id)
             session.registerActiveDataStore(account.id, platformID: platform.id)
             return
         }
@@ -460,9 +541,30 @@ struct PlatformScreen: View {
             dataStoreID: account.id,
             rules: rules,
             startURL: startURL,
+            initialPlaybackPosition: resumePosition,
+            initialPlaybackShouldPlay: resumeShouldPlay,
             insights: insights
         )
+        configurePlaybackHistory(on: model, accountID: account.id)
         session.registerActiveDataStore(account.id, platformID: platform.id)
+    }
+
+    private func configurePlaybackHistory(on model: WebModel?, accountID: UUID) {
+        model?.setPlaybackProgressHandler { url, position, wasPlaying in
+            guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
+                  link.hasStableContentID else { return }
+            let key = link.canonicalKey
+            let descriptor = FetchDescriptor<PlaybackHistoryItem>(predicate: #Predicate { $0.canonicalKey == key })
+            if let existing = try? context.fetch(descriptor).first {
+                existing.update(url: link.url, position: position, wasPlaying: wasPlaying, accountID: accountID)
+            } else {
+                context.insert(PlaybackHistoryItem(
+                    canonicalKey: link.canonicalKey, platformID: link.platformID, url: link.url,
+                    title: platform.name, position: position, wasPlaying: wasPlaying, accountID: accountID
+                ))
+            }
+            try? context.save()
+        }
     }
 
     /// The signed-in session for this platform; the first visit creates one.
@@ -514,7 +616,10 @@ private struct PlatformSheetsPresenter: View {
     @Binding var showQuickPost: Bool
     @Binding var showAccounts: Bool
     @Binding var showDiagnostics: Bool
+    @Binding var showFilters: Bool
+    let filtersPaused: Bool
     let platform: Platform
+    let setting: PlatformSetting?
     let diagnosticsSummary: String
     let releaseAccountStore: (UUID) -> Void
 
@@ -527,6 +632,28 @@ private struct PlatformSheetsPresenter: View {
             }
             .sheet(isPresented: $showDiagnostics) {
                 PlaybackDiagnosticsSheet(summary: diagnosticsSummary)
+            }
+            .sheet(isPresented: $showFilters) {
+                NavigationStack {
+                    Form {
+                        if filtersPaused {
+                            Section {
+                                Label("Filters are paused for this page", systemImage: "pause.circle.fill")
+                                    .foregroundStyle(.orange)
+                            } footer: {
+                                Text("Your saved filter choices are unchanged and will return when filters resume.")
+                            }
+                        }
+                        if let setting { FilterPlatformSection(setting: setting) }
+                    }
+                    .navigationTitle("\(platform.name) Filters")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showFilters = false }
+                        }
+                    }
+                }
+                .presentationDetents([.medium, .large])
             }
     }
 }

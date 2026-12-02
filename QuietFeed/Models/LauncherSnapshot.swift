@@ -33,7 +33,17 @@ enum LauncherSnapshot {
     /// last-opened time are shared; accounts and browsing stay in the app's own container.
     @MainActor
     static func publish(settings: [PlatformSetting], platforms: [Platform]) {
-        let entries = settings
+        let entries = entries(settings: settings, platforms: platforms)
+        guard let data = try? JSONEncoder().encode(entries), let shared else { return }
+        // Skip the write and reload when nothing changed (settings change often while browsing).
+        if shared.data(forKey: platformsKey) == data { return }
+        shared.set(data, forKey: platformsKey)
+        for kind in widgetKinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+    }
+
+    @MainActor
+    static func entries(settings: [PlatformSetting], platforms: [Platform]) -> [LauncherPlatform] {
+        settings
             .filter(\.isEnabled)
             .sorted { ($0.isFavorite ? 0 : 1, $0.sortOrder) < ($1.isFavorite ? 0 : 1, $1.sortOrder) }
             .compactMap { setting -> LauncherPlatform? in
@@ -41,11 +51,6 @@ enum LauncherSnapshot {
                 return LauncherPlatform(id: platform.id, name: platform.name, symbol: platform.symbol,
                                         isFavorite: setting.isFavorite, lastOpenedAt: setting.lastOpenedAt)
             }
-        guard let data = try? JSONEncoder().encode(entries), let shared else { return }
-        // Skip the write and reload when nothing changed (settings change often while browsing).
-        if shared.data(forKey: platformsKey) == data { return }
-        shared.set(data, forKey: platformsKey)
-        for kind in widgetKinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 
     /// A platform a widget asked for, if the request is recent. Taken once.

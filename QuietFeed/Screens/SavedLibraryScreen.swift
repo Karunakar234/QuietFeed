@@ -16,6 +16,8 @@ struct SavedLibraryScreen: View {
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var items: [WatchLaterItem]
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
     @Query private var memberships: [SavedCollectionMembership]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
+    @Query private var accounts: [Account]
     @State private var selectedPlatformID = "all"
     @AppStorage("savedLibrarySort") private var sortValue = LibrarySort.recent.rawValue
     @State private var newCollectionName = ""
@@ -23,6 +25,9 @@ struct SavedLibraryScreen: View {
     @State private var showOfflineMessage = false
     @State private var showFocusMessage = false
     @State private var collectionToDelete: SavedCollection?
+    @State private var removedItem: SavedItemRemovalSnapshot?
+    @State private var failedRemoval: WatchLaterItem?
+    @State private var showSaveHelp = false
 
     private var sort: LibrarySort {
         get { LibrarySort(rawValue: sortValue) ?? .recent }
@@ -45,13 +50,27 @@ struct SavedLibraryScreen: View {
 
     var body: some View {
         List {
-            if let recoveryID = session.recoveryPlatformID,
-               let platform = ruleStore.platform(id: recoveryID) {
+            if !playbackHistory.isEmpty {
                 Section("Continue Watching") {
-                    Button {
-                        open(platform: platform, url: nil)
-                    } label: {
-                        Label("Continue in \(platform.name)", systemImage: "play.circle")
+                    ForEach(playbackHistory) { item in
+                        HStack {
+                            Button {
+                                openHistory(item)
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(item.title)
+                                    Text(Duration.seconds(item.position).formatted(.time(pattern: .minuteSecond)))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Button("Remove from history", systemImage: "trash", role: .destructive) {
+                                context.delete(item)
+                                try? context.save()
+                            }
+                            .labelStyle(.iconOnly)
+                            .frame(width: 44, height: 44)
+                        }
                     }
                 }
             }
@@ -109,8 +128,13 @@ struct SavedLibraryScreen: View {
 
             Section("Watch Later") {
                 if displayedItems.isEmpty {
-                    ContentUnavailableView("No Saved Videos", systemImage: "bookmark",
-                                           description: Text("Saved links remain available here while you’re offline."))
+                    ContentUnavailableView {
+                        Label("No Saved Videos", systemImage: "bookmark")
+                    } description: {
+                        Text("Save a supported video from the player menu. Its title and collections stay available offline.")
+                    } actions: {
+                        Button("How to Save a Video") { showSaveHelp = true }
+                    }
                 } else {
                     ForEach(displayedItems) { item in
                         SavedVideoRow(
@@ -129,6 +153,15 @@ struct SavedLibraryScreen: View {
         }
         .navigationTitle("Saved Library")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
+        .safeAreaInset(edge: .bottom) {
+            if removedItem != nil {
+                Banner(kind: .success, text: "Removed from Saved Library", actionTitle: "Undo", action: undoRemoval)
+            } else if let failedRemoval {
+                Banner(kind: .error, text: "Couldn’t remove this video", actionTitle: "Retry") {
+                    remove(failedRemoval)
+                }
+            }
+        }
         .alert("New Collection", isPresented: $showNewCollection) {
             TextField("Collection name", text: $newCollectionName)
             Button("Create") { createCollection() }
@@ -144,6 +177,11 @@ struct SavedLibraryScreen: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Platform opening is blocked inside QuietFeed until the focus session ends.")
+        }
+        .alert("Save a Video", isPresented: $showSaveHelp) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Open a supported video, choose Page Actions, then choose Save to QuietFeed.")
         }
         .confirmationDialog(
             "Delete collection?",
@@ -196,11 +234,35 @@ struct SavedLibraryScreen: View {
     }
 
     private func remove(_ item: WatchLaterItem) {
-        for membership in SavedLibraryLogic.membershipsToDelete(withItemKey: item.canonicalKey, memberships: memberships) {
+        guard let snapshot = SavedItemRemovalSnapshot(item: item, memberships: memberships) else { return }
+        let relatedMemberships = SavedLibraryLogic.membershipsToDelete(
+            withItemKey: item.canonicalKey,
+            memberships: memberships
+        )
+        for membership in relatedMemberships {
             context.delete(membership)
         }
         context.delete(item)
-        try? context.save()
+        do {
+            try context.save()
+            removedItem = snapshot
+            failedRemoval = nil
+        } catch {
+            context.rollback()
+            failedRemoval = item
+        }
+    }
+
+    private func undoRemoval() {
+        guard let removedItem else { return }
+        context.insert(removedItem.restoredItem())
+        for membership in removedItem.restoredMemberships() { context.insert(membership) }
+        do {
+            try context.save()
+            self.removedItem = nil
+        } catch {
+            context.rollback()
+        }
     }
 
     private func open(_ item: WatchLaterItem) {
@@ -212,6 +274,17 @@ struct SavedLibraryScreen: View {
         guard connectivity.isOnline else { showOfflineMessage = true; return }
         guard !(focus.isActive && focus.blocksPlatforms) else { showFocusMessage = true; return }
         session.open(platform, at: url)
+    }
+
+    private func openHistory(_ item: PlaybackHistoryItem) {
+        guard connectivity.isOnline else { showOfflineMessage = true; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { showFocusMessage = true; return }
+        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+        if let accountID = item.accountID,
+           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
+            AccountSelection.select(account, in: accounts)
+        }
+        session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying)
     }
 }
 
@@ -226,14 +299,39 @@ private struct SavedVideoRow: View {
     let remove: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private var thumbnailURL: URL? {
+        guard item.platformID == "youtube",
+              let videoID = item.canonicalKey.split(separator: ":").last,
+              !videoID.isEmpty else { return nil }
+        return URL(string: "https://i.ytimg.com/vi/\(videoID)/mqdefault.jpg")
+    }
+
     var body: some View {
         let rowLayout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 8))
         rowLayout {
+            Group {
+                if let thumbnailURL {
+                    AsyncImage(url: thumbnailURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        platformPlaceholder
+                    }
+                } else {
+                    platformPlaceholder
+                }
+            }
+            .frame(width: dynamicTypeSize.isAccessibilitySize ? 120 : 72,
+                   height: dynamicTypeSize.isAccessibilitySize ? 68 : 42)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
+            .accessibilityHidden(true)
+
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(item.title, systemImage: platformSymbol)
+                    Text(item.title)
+                        .font(TypeRole.body.weight(.medium))
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     Text(platformName).font(.footnote).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,10 +361,40 @@ private struct SavedVideoRow: View {
                     .contentShape(Rectangle())
             }
         }
+        .contextMenu {
+            collectionActions
+            Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
+        }
+    }
+
+    private var platformPlaceholder: some View {
+        ZStack {
+            Theme.color.surface
+            Image(systemName: platformSymbol)
+                .foregroundStyle(Theme.color.accent)
+        }
+    }
+
+    @ViewBuilder
+    private var collectionActions: some View {
+        if !collections.isEmpty {
+            Section("Collections") {
+                ForEach(collections) { collection in
+                    let included = SavedLibraryLogic.contains(itemKey: item.canonicalKey,
+                                                               in: collection.id,
+                                                               memberships: memberships)
+                    Button {
+                        toggleCollection(collection)
+                    } label: {
+                        Label(collection.name, systemImage: included ? "checkmark.circle.fill" : "circle")
+                    }
+                }
+            }
+        }
     }
 }
 
-private struct SavedCollectionScreen: View {
+struct SavedCollectionScreen: View {
     let collection: SavedCollection
     @Environment(\.modelContext) private var context
     @Environment(RuleStore.self) private var ruleStore

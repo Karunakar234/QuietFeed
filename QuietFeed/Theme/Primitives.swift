@@ -290,6 +290,8 @@ struct WebTopBar: View {
     var onPost: (() -> Void)? = nil
     var onMinimize: (() -> Void)? = nil
     var onPictureInPicture: (() -> Void)? = nil
+    var onFilters: (() -> Void)? = nil
+    var onSave: (() -> Void)? = nil
     var onDiagnostics: (() -> Void)? = nil
     var onBack: () -> Void = {}
     var onAccount: () -> Void = {}
@@ -337,19 +339,27 @@ struct WebTopBar: View {
             if filtersPaused {
                 Button(action: onToggleFilters) {
                     Label("Filters paused", systemImage: "pause.circle.fill")
-                        .labelStyle(.iconOnly)
+                        .font(TypeRole.caption)
                         .foregroundStyle(.orange)
+                        .padding(.horizontal, Space.s8)
+                        .frame(minHeight: 32)
+                        .background(.orange.opacity(0.12), in: Capsule())
                 }
                 .accessibilityHint("Resumes saved filters and reloads this page")
-                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
 
             Spacer(minLength: 0)
 
-            Button("Refresh", systemImage: "arrow.clockwise", action: onReload)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             Menu {
+                if let onFilters {
+                    Button("Filters", systemImage: "line.3.horizontal.decrease.circle", action: onFilters)
+                }
+                if let onPictureInPicture {
+                    Button("Picture in Picture", systemImage: "pip", action: onPictureInPicture)
+                }
+                if let onSave {
+                    Button("Save to QuietFeed", systemImage: "bookmark", action: onSave)
+                }
                 Button(action: onToggleFilters) {
                     Label(filtersPaused ? "Resume filters and reload this page" : "Pause filters and reload this page",
                           systemImage: filtersPaused ? "line.3.horizontal.decrease.circle.fill" : "pause.circle")
@@ -362,7 +372,7 @@ struct WebTopBar: View {
                     Button("Playback diagnostics", systemImage: "doc.text", action: onDiagnostics)
                 }
             } label: {
-                Label("Page recovery", systemImage: "ellipsis.circle")
+                Label("Page actions", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
                     .frame(width: Layout.minTap, height: Layout.minTap)
                     .contentShape(Rectangle())
@@ -370,11 +380,6 @@ struct WebTopBar: View {
             .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             if let onMinimize {
                 Button("Shrink to mini player", systemImage: "arrow.down.right.and.arrow.up.left", action: onMinimize)
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-            }
-            if let onPictureInPicture {
-                Button("Start Picture in Picture", systemImage: "pip", action: onPictureInPicture)
                     .labelStyle(.iconOnly)
                     .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }

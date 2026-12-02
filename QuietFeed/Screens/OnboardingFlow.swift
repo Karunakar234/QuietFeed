@@ -81,6 +81,7 @@ private struct WelcomeScreen: View {
 private struct PickPlatformsScreen: View {
     let onFinish: () -> Void
     @Environment(RuleStore.self) private var ruleStore
+    @Environment(\.modelContext) private var context
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
 
     private var anySelected: Bool { settings.contains { $0.isEnabled } }
@@ -130,13 +131,18 @@ private struct PickPlatformsScreen: View {
             .scrollBounceBehavior(.basedOnSize)
 
             VStack(spacing: Space.s12) {
-                Button("Continue", action: onFinish)
+                Button("Continue", action: finish)
                     .buttonStyle(.app())
                     .disabled(!anySelected)
-                Button("Not now", action: onFinish)
+                Button("Not now", action: finish)
                     .buttonStyle(.app(.ghost, .md))
             }
         }
+    }
+
+    private func finish() {
+        try? context.save()
+        onFinish()
     }
 }
 // The previews use the bundled rules and a settings row per platform (as the app seeds them at

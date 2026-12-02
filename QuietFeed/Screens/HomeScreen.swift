@@ -12,15 +12,22 @@ struct HomeScreen: View {
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var watchLaterItems: [WatchLaterItem]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
     @Environment(\.modelContext) private var context
     @State private var search = ""
     @State private var isSearchPresented = false
     @FocusState private var isSearchFocused: Bool
     @State private var showFocusControls = false
     @State private var showSavedLibrary = false
+    @State private var searchCollection: SavedCollection?
+    @State private var showPlatforms = false
+    @State private var showFavoritePicker = false
+    @State private var showEditHome = false
     @State private var showBlockedMessage = false
     @State private var launcherDestination: LauncherDestination?
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
+    @AppStorage("showHomeRecents") private var showHomeRecents = true
+    @AppStorage("showHomeInsights") private var showHomeInsights = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var accessibilityFocusedPlatformID: String?
 
@@ -45,6 +52,13 @@ struct HomeScreen: View {
             .filter { $0.isEnabled && $0.lastOpenedAt != nil }
             .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
             .prefix(4)
+            .compactMap { ruleStore.platform(id: $0.platformID) }
+    }
+
+    private var favorites: [Platform] {
+        settings
+            .filter { $0.isEnabled && $0.isFavorite }
+            .sorted { $0.sortOrder < $1.sortOrder }
             .compactMap { ruleStore.platform(id: $0.platformID) }
     }
 
@@ -95,6 +109,7 @@ struct HomeScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s24) {
+                    if search.isEmpty { continueWatchingSection }
                     if showFocusModeCard && focus.isEnabled {
                         FocusModeHero { showFocusControls = true }
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -107,7 +122,17 @@ struct HomeScreen: View {
                         )
                         .transition(.opacity)
                     }
-                    if enabled.isEmpty {
+                    if !search.isEmpty {
+                        SearchResults(
+                            search: search,
+                            openPlatform: { open($0) },
+                            openVideo: { open($0, at: $1) },
+                            openCollection: {
+                                searchCollection = $0
+                                showSavedLibrary = true
+                            }
+                        )
+                    } else if enabled.isEmpty {
                         emptyState
                     } else {
                         if launcherDestination == .favorites && shownPlatforms.isEmpty {
@@ -119,13 +144,13 @@ struct HomeScreen: View {
                             Button("Manage favorites") { launcherDestination = .all }
                                 .buttonStyle(.app(.secondary, .md))
                         }
-                        if !search.isEmpty { SearchExtras(search: search) }
-                        if search.isEmpty && !recents.isEmpty { recentRow }
-                        if search.isEmpty { savedLibraryLink }
-                        if search.isEmpty && !watchLaterItems.isEmpty { watchLaterSection }
+                        favoritesRow
+                        savedLibraryLink
+                        if showHomeRecents && !recents.isEmpty { recentRow }
+                        if !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
-                        InsightsCard()
+                        if showHomeInsights { InsightsCard() }
                     }
                 }
                 .padding(.horizontal, Layout.screenPadding)
@@ -134,6 +159,11 @@ struct HomeScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .background {
+                AuroraBackground()
+                    .opacity(0.42)
+                    .accessibilityHidden(true)
+            }
             .navigationTitle("QuietFeed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -150,7 +180,7 @@ struct HomeScreen: View {
                             .font(TypeRole.headline)
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     if isSearchPresented {
                         Button("Cancel") {
                             search = ""
@@ -165,6 +195,18 @@ struct HomeScreen: View {
                             Image(systemName: "magnifyingglass")
                         }
                         .accessibilityLabel("Search QuietFeed")
+                    }
+                    Menu {
+                        Button("Edit Home", systemImage: "slider.horizontal.3") {
+                            showEditHome = true
+                        }
+                        Button("Saved Library", systemImage: "books.vertical") {
+                            searchCollection = nil
+                            showSavedLibrary = true
+                        }
+                    } label: {
+                        Label("Home actions", systemImage: "ellipsis.circle")
+                            .labelStyle(.iconOnly)
                     }
                 }
             }
@@ -182,7 +224,27 @@ struct HomeScreen: View {
             FocusQuickStartSheet()
         }
         .sheet(isPresented: $showSavedLibrary) {
-            NavigationStack { SavedLibraryScreen() }
+            NavigationStack {
+                if let searchCollection {
+                    SavedCollectionScreen(collection: searchCollection)
+                } else {
+                    SavedLibraryScreen()
+                }
+            }
+        }
+        .sheet(isPresented: $showPlatforms) {
+            PlatformsSettingsSheet(settings: settings)
+        }
+        .sheet(isPresented: $showFavoritePicker) {
+            FavoritePickerSheet(settings: settings)
+        }
+        .sheet(isPresented: $showEditHome) {
+            EditHomeScreen(
+                settings: settings,
+                platforms: ruleStore.platforms,
+                showsRecents: showHomeRecents,
+                showsInsights: showHomeInsights
+            )
         }
         .alert("Focus session active", isPresented: $showBlockedMessage) {
             Button("OK", role: .cancel) {}
@@ -192,6 +254,52 @@ struct HomeScreen: View {
     }
 
     // MARK: - Sections
+
+    private var favoritesRow: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Text("Favorites")
+                .font(TypeRole.headline)
+                .foregroundStyle(Theme.color.text)
+                .accessibilityAddTraits(.isHeader)
+
+            if favorites.isEmpty {
+                CompactEmptyState(
+                    symbol: "star",
+                    title: "No favorites yet",
+                    message: "Keep the platforms you open most within easy reach.",
+                    actionTitle: "Add a favorite",
+                    action: { showFavoritePicker = true }
+                )
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: Space.s8) {
+                        ForEach(favorites) { platform in
+                            FavoritePlatformButton(
+                                platform: platform,
+                                open: { open(platform) },
+                                moveEarlier: { moveFavorite(platform, by: -1) },
+                                moveLater: { moveFavorite(platform, by: 1) },
+                                remove: { setting(for: platform)?.isFavorite = false },
+                                canMoveEarlier: favorites.first?.id != platform.id,
+                                canMoveLater: favorites.last?.id != platform.id
+                            )
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    private func moveFavorite(_ platform: Platform, by offset: Int) {
+        guard let source = favorites.firstIndex(where: { $0.id == platform.id }) else { return }
+        let destination = source + offset
+        guard favorites.indices.contains(destination),
+              let current = setting(for: platform),
+              let other = setting(for: favorites[destination]) else { return }
+        (current.sortOrder, other.sortOrder) = (other.sortOrder, current.sortOrder)
+        try? context.save()
+    }
 
     @ViewBuilder
     private var platformGrid: some View {
@@ -303,11 +411,64 @@ struct HomeScreen: View {
             }
         }
         .padding(Space.s16)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+    }
+
+    private var continueWatchingSection: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Label("Continue Watching", systemImage: "play.circle.fill")
+                .font(TypeRole.headline)
+                .accessibilityAddTraits(.isHeader)
+            if playbackHistory.isEmpty {
+                CompactEmptyState(
+                    symbol: "play.circle",
+                    title: "Nothing to resume",
+                    message: "Videos you start in QuietFeed will appear here."
+                )
+            } else {
+                ForEach(playbackHistory.prefix(3)) { item in
+                    HStack(spacing: Space.s8) {
+                        Button {
+                            openHistory(item)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title)
+                                Text(Duration.seconds(item.position).formatted(.time(pattern: .minuteSecond)))
+                                    .font(TypeRole.footnote)
+                                    .foregroundStyle(Theme.color.textMuted)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        Button("Remove from history", systemImage: "trash", role: .destructive) {
+                            context.delete(item)
+                            try? context.save()
+                        }
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+        }
+        .padding(Space.s16)
+        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+    }
+
+    private func openHistory(_ item: PlaybackHistoryItem) {
+        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { showBlockedMessage = true; return }
+        if let accountID = item.accountID,
+           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
+            AccountSelection.select(account, in: accounts)
+        }
+        setting(for: platform)?.lastOpenedAt = .now
+        session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying,
+                     returnFocusToPlatformID: platform.id)
     }
 
     private var savedLibraryLink: some View {
         Button {
+            searchCollection = nil
             showSavedLibrary = true
         } label: {
             let cardLayout = dynamicTypeSize.isAccessibilitySize
@@ -316,9 +477,12 @@ struct HomeScreen: View {
             cardLayout {
                 Image(systemName: "books.vertical.fill")
                     .foregroundStyle(Neon.glow)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Saved Library").font(TypeRole.headline)
-                    Text("Watch Later, Continue Watching, and your collections")
+                    Text(watchLaterItems.isEmpty
+                         ? "No saved videos yet. Save one from the player menu."
+                         : "Watch Later, Continue Watching, and your collections")
                         .font(TypeRole.footnote)
                         .foregroundStyle(Theme.color.textMuted)
                 }
@@ -335,26 +499,17 @@ struct HomeScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 
     private var emptyState: some View {
         VStack(spacing: Space.s16) {
             EmptyState(symbol: "square.grid.2x2", title: "Nothing here yet",
-                       message: "Pick a platform to begin. You can add more later.")
-            VStack(spacing: Space.s8) {
-                ForEach(settings) { setting in
-                    if let platform = ruleStore.platform(id: setting.platformID) {
-                        ToggleRow(title: platform.name, subtitle: platform.tagline, isOn: Binding(
-                            get: { setting.isEnabled },
-                            set: { setting.isEnabled = $0 }
-                        ))
-                    }
-                }
-            }
+                       message: "Choose the platforms you want to open from QuietFeed.",
+                       actionTitle: "Add platforms", action: { showPlatforms = true })
         }
         .padding(Space.s16)
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 
     /// Starts loading `platform`'s home in the background, in its signed-in account. Waits a
@@ -368,10 +523,12 @@ struct HomeScreen: View {
         guard !Task.isCancelled, session.platform == nil,
               let account = accounts.first(where: { $0.platformID == platform.id && $0.isActive }) else { return }
         let toggles = setting(for: platform)?.ruleToggles ?? [:]
+        let startURL = setting(for: platform)?.preferredStartURL(for: platform)
         session.preload(WebModel(
             platform: platform,
             dataStoreID: account.id,
             rules: ruleStore.enabledRules(for: platform.id, toggles: toggles),
+            startURL: startURL,
             insights: insights
         ))
     }
@@ -382,8 +539,11 @@ struct HomeScreen: View {
             return
         }
         setting(for: platform)?.lastOpenedAt = .now
+        let destination = url ?? (session.platform?.id == platform.id
+            ? nil
+            : setting(for: platform)?.preferredStartURL(for: platform))
         withAnimation(Motion.gentle) {
-            session.open(platform, at: url, returnFocusToPlatformID: platform.id)
+            session.open(platform, at: destination, returnFocusToPlatformID: platform.id)
         }
     }
 
@@ -391,6 +551,125 @@ struct HomeScreen: View {
         guard let destination = intentRouter.pendingLauncherDestination else { return }
         launcherDestination = destination
         intentRouter.pendingLauncherDestination = nil
+    }
+}
+
+private struct FavoritePlatformButton: View {
+    let platform: Platform
+    let open: () -> Void
+    let moveEarlier: () -> Void
+    let moveLater: () -> Void
+    let remove: () -> Void
+    let canMoveEarlier: Bool
+    let canMoveLater: Bool
+
+    var body: some View {
+        Button(action: open) {
+            VStack(spacing: Space.s4) {
+                Image(systemName: platform.symbol)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(PlatformArt.forPlatform(platform.id).iconColor)
+                    .accessibilityHidden(true)
+                Text(platform.name)
+                    .font(TypeRole.footnote.weight(.semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(width: 82)
+            .frame(minHeight: 68)
+            .padding(.vertical, Space.s8)
+            .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Move Earlier", systemImage: "arrow.left", action: moveEarlier)
+                .disabled(!canMoveEarlier)
+            Button("Move Later", systemImage: "arrow.right", action: moveLater)
+                .disabled(!canMoveLater)
+            Divider()
+            Button("Remove from Favorites", systemImage: "star.slash", role: .destructive, action: remove)
+        }
+        .accessibilityLabel(platform.name)
+        .accessibilityValue("Favorite")
+        .accessibilityHint("Opens the platform. More actions are available.")
+    }
+}
+
+private struct CompactEmptyState: View {
+    let symbol: String
+    let title: String
+    let message: String
+    var actionTitle: String? = nil
+    var action: () -> Void = {}
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Space.s12) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(Theme.color.accent)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.s4) {
+                Text(title).font(TypeRole.body.weight(.semibold))
+                Text(message)
+                    .font(TypeRole.footnote)
+                    .foregroundStyle(Theme.color.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let actionTitle {
+                    Button(actionTitle, action: action)
+                        .font(TypeRole.footnote.weight(.semibold))
+                        .padding(.top, Space.s4)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Space.s12)
+        .background(Theme.color.surface, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+    }
+}
+
+private struct FavoritePickerSheet: View {
+    let settings: [PlatformSetting]
+    @Environment(RuleStore.self) private var ruleStore
+    @Environment(\.dismiss) private var dismiss
+
+    private var enabledSettings: [PlatformSetting] {
+        settings.filter(\.isEnabled).sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if enabledSettings.isEmpty {
+                    ContentUnavailableView(
+                        "No Platforms Enabled",
+                        systemImage: "square.grid.2x2",
+                        description: Text("Add platforms first, then choose your favorites.")
+                    )
+                } else {
+                    Section("Shown on Home") {
+                        ForEach(enabledSettings) { setting in
+                            if let platform = ruleStore.platform(id: setting.platformID) {
+                                Toggle(isOn: Binding(
+                                    get: { setting.isFavorite },
+                                    set: { setting.isFavorite = $0 }
+                                )) {
+                                    Label(platform.name, systemImage: platform.symbol)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Favorites")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

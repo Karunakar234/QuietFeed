@@ -18,7 +18,7 @@ enum PreviewSupport {
         let container: ModelContainer
         do {
             container = try ModelContainer(
-                for: PlatformSetting.self, Account.self,
+                for: PlatformSetting.self, Account.self, PlaybackHistoryItem.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
         } catch {

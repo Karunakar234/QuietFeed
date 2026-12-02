@@ -14,6 +14,8 @@ final class PlayerSession {
     private(set) var platform: Platform?
     /// The page to open instead of the platform's home, such as a recommended search.
     private(set) var startURL: URL?
+    private(set) var resumePosition: Double?
+    private(set) var resumeShouldPlay = false
     private(set) var isMinimized = false
     private(set) var isVideoFullscreen = false
     private(set) var recoveryPlatformID: String?
@@ -44,7 +46,9 @@ final class PlayerSession {
     }
 
     /// Changes whenever a different page is opened, so the screen builds a fresh web view for it.
-    var openID: String { "\(platform?.id ?? "")|\(startURL?.absoluteString ?? "")|\(accountRevision)" }
+    var openID: String {
+        "\(platform?.id ?? "")|\(startURL?.absoluteString ?? "")|\(resumePosition ?? -1)|\(resumeShouldPlay)|\(accountRevision)"
+    }
 
     var preloadedPlatformID: String? { preloaded?.platform.id }
 
@@ -92,8 +96,9 @@ final class PlayerSession {
     /// The preloaded page, if it's this platform's home in this account. Handed over once.
     func takePreloaded(platformID: String, startURL: URL?, dataStoreID: UUID) -> WebModel? {
         guard !cleanupPlatformIDs.contains(platformID), !cleanupDataStoreIDs.contains(dataStoreID) else { return nil }
-        guard startURL == nil, let model = preloaded, model.platform.id == platformID,
-              model.dataStoreID == dataStoreID else { return nil }
+        guard let model = preloaded, model.platform.id == platformID,
+              model.dataStoreID == dataStoreID,
+              model.requestedStartURL == startURL else { return nil }
         preloaded = nil
         model.unpark()
         return model
@@ -101,7 +106,8 @@ final class PlayerSession {
 
     /// Opens a platform full screen, at its home or at `url`. Opening the platform that's
     /// already in the mini-player, without a new page, expands it instead of reloading.
-    func open(_ platform: Platform, at url: URL? = nil, returnFocusToPlatformID: String? = nil) {
+    func open(_ platform: Platform, at url: URL? = nil, resumePosition: Double? = nil,
+              resumeShouldPlay: Bool = false, returnFocusToPlatformID: String? = nil) {
         guard !cleanupPlatformIDs.contains(platform.id) else { return }
         if self.platform?.id == platform.id && url == nil {
             isMinimized = false
@@ -110,6 +116,8 @@ final class PlayerSession {
         if self.platform?.id != platform.id { activeDataStoreID = nil }
         self.platform = platform
         startURL = url
+        self.resumePosition = resumePosition
+        self.resumeShouldPlay = resumeShouldPlay
         pendingFocusReturnPlatformID = returnFocusToPlatformID
         isMinimized = false
         recoveryPlatformID = nil
@@ -122,9 +130,11 @@ final class PlayerSession {
         }
     }
 
-    func minimize() {
-        guard platform != nil else { return }
+    @discardableResult
+    func minimize(ifVideoEligible isEligible: Bool = true) -> Bool {
+        guard platform != nil, isEligible else { return false }
         isMinimized = true
+        return true
     }
 
     func expand() {
@@ -140,6 +150,8 @@ final class PlayerSession {
         let returnPlatformID = pendingFocusReturnPlatformID
         platform = nil
         startURL = nil
+        resumePosition = nil
+        resumeShouldPlay = false
         isMinimized = false
         isVideoFullscreen = false
         activeDataStoreID = nil
