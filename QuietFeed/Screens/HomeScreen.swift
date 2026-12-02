@@ -280,7 +280,10 @@ struct HomeScreen: View {
                 .foregroundStyle(Theme.color.text)
                 .accessibilityAddTraits(.isHeader)
             ForEach(watchLaterItems) { item in
-                HStack {
+                let rowLayout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s8))
+                    : AnyLayout(HStackLayout(spacing: Space.s8))
+                rowLayout {
                     Button {
                         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
                         open(platform, at: url)
@@ -288,11 +291,13 @@ struct HomeScreen: View {
                         Label(item.title, systemImage: ruleStore.platform(id: item.platformID)?.symbol ?? "bookmark")
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
                     Button("Remove", systemImage: "trash", role: .destructive) {
                         context.delete(item)
                         try? context.save()
                     }
                     .labelStyle(.iconOnly)
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                 }
                 .buttonStyle(.borderless)
             }
@@ -305,7 +310,10 @@ struct HomeScreen: View {
         Button {
             showSavedLibrary = true
         } label: {
-            HStack(spacing: Space.s12) {
+            let cardLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s8))
+                : AnyLayout(HStackLayout(spacing: Space.s12))
+            cardLayout {
                 Image(systemName: "books.vertical.fill")
                     .foregroundStyle(Neon.glow)
                 VStack(alignment: .leading, spacing: 2) {
@@ -315,10 +323,13 @@ struct HomeScreen: View {
                         .foregroundStyle(Theme.color.textMuted)
                 }
                 Spacer()
-                Text("\(watchLaterItems.count)")
-                    .foregroundStyle(Theme.color.textMuted)
-                Image(systemName: "chevron.forward")
-                    .foregroundStyle(Theme.color.textMuted)
+                HStack(spacing: Space.s8) {
+                    Text("\(watchLaterItems.count) saved")
+                        .foregroundStyle(Theme.color.textMuted)
+                    Image(systemName: "chevron.forward")
+                        .foregroundStyle(Theme.color.textMuted)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(Space.s16)
             .contentShape(Rectangle())

@@ -465,6 +465,7 @@ struct RecommendationCard: View {
     let pick: Recommendation
     let platformName: String
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.md, style: .continuous) }
 
@@ -494,11 +495,11 @@ struct RecommendationCard: View {
                             .font(TypeRole.caption)
                             .foregroundStyle(Theme.color.textMuted)
                     }
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 }
                 .padding(Space.s8)
             }
-            .frame(width: 156)
+            .frame(width: dynamicTypeSize.isAccessibilitySize ? 220 : 156)
             .clipShape(shape)
             .contentShape(shape)
             .glassEffect(.regular.interactive(), in: shape)
