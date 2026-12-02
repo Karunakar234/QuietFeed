@@ -181,6 +181,20 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(!session.isMinimized)
         #expect(session.platform?.id == "youtube")
     }
+
+    @Test func foregroundPresentationTracksMiniPlayerState() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        session.open(platform("youtube"))
+        #expect(session.webViewPresentation == .fullPage)
+
+        session.minimize(ifVideoEligible: true)
+        #expect(session.webViewPresentation == .miniPlayer)
+
+        session.expand()
+        #expect(session.webViewPresentation == .fullPage)
+    }
 }
 
 @Suite struct AccountSelectionTests {

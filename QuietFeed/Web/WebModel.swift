@@ -541,11 +541,13 @@ final class WebModel: NSObject {
         notePlaybackBeforeBackground()
     }
 
-    func applicationBecameActive() {
+    func applicationBecameActive(miniPlayerMode: Bool) {
         isApplicationActive = true
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = nil
-        setMiniPlayerMode(false)
+        // Foregrounding must mirror SwiftUI's player state. This only toggles page styling;
+        // it does not navigate, replace the media element, or disturb playback state.
+        setMiniPlayerMode(miniPlayerMode)
         exitPictureInPicture()
     }
 

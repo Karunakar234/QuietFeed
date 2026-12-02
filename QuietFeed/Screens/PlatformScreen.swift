@@ -245,7 +245,9 @@ struct PlatformScreen: View {
                 // Also covers a glance at Control Center (inactive and straight back), which
                 // would otherwise leave the video floating over QuietFeed itself.
                 #if os(iOS)
-                model?.applicationBecameActive()
+                model?.applicationBecameActive(
+                    miniPlayerMode: session.webViewPresentation == .miniPlayer
+                )
                 #endif
             }
         }

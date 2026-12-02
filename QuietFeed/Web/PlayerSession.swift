@@ -6,6 +6,11 @@ import Observation
 @MainActor
 @Observable
 final class PlayerSession {
+    enum WebViewPresentation: Equatable {
+        case fullPage
+        case miniPlayer
+    }
+
     private enum RecoveryKey {
         static let platformID = "recoverablePlatformID"
         static let savedAt = "recoverablePlatformSavedAt"
@@ -51,6 +56,7 @@ final class PlayerSession {
     }
 
     var preloadedPlatformID: String? { preloaded?.platform.id }
+    var webViewPresentation: WebViewPresentation { isMinimized ? .miniPlayer : .fullPage }
 
     /// Keeps `model` loading in the background, replacing any earlier one.
     func preload(_ model: WebModel) {
