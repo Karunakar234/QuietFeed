@@ -140,10 +140,10 @@ struct SaveToQuietFeedIntent: AppIntent {
         }
         guard let validated else { throw QuietFeedIntentError.unsupportedLink }
         await MainActor.run {
-            WatchLaterInbox.enqueue(validated.url)
+            _ = WatchLaterInbox.enqueue(validated.url)
             router.pendingWatchLaterURL = validated.url
         }
-        return .result(dialog: "Saved to Watch Later.")
+        return .result(dialog: "Queued for Watch Later in QuietFeed.")
     }
 }
 

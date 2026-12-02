@@ -161,21 +161,39 @@ struct RootView: View {
     }
 
     private func importWatchLaterInbox() {
-        var urls = WatchLaterInbox.takeAll()
         if let direct = intentRouter.pendingWatchLaterURL {
-            urls.append(direct)
+            _ = WatchLaterInbox.enqueue(direct)
             intentRouter.pendingWatchLaterURL = nil
         }
-        let existing = Set(watchLaterItems.map(\.canonicalKey))
-        var inserted = Set<String>()
-        for url in urls {
-            guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
-                  !existing.contains(link.canonicalKey), inserted.insert(link.canonicalKey).inserted,
-                  let platform = ruleStore.platform(id: link.platformID) else { continue }
+        for item in watchLaterItems { WatchLaterInbox.markSaved(item.canonicalKey) }
+        var knownKeys = Set(watchLaterItems.map(\.canonicalKey))
+        for entry in WatchLaterInbox.pending() {
+            guard let url = entry.url,
+                  let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
+                  let platform = ruleStore.platform(id: link.platformID) else {
+                // Confirmed unsupported entries cannot succeed on retry with the same app rules.
+                WatchLaterInbox.acknowledge(entry.id)
+                continue
+            }
+            if knownKeys.contains(link.canonicalKey) {
+                WatchLaterInbox.markSaved(link.canonicalKey)
+                WatchLaterInbox.acknowledge(entry.id)
+                continue
+            }
+            let title = SavedVideoTitle.pageTitle(entry.suggestedTitle, platformName: platform.name)
+                ?? SavedVideoTitle.fallback(platformName: platform.name)
             context.insert(WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
-                                          url: link.url, title: platform.name))
+                                          url: link.url, title: title))
+            do {
+                try context.save()
+                knownKeys.insert(link.canonicalKey)
+                WatchLaterInbox.markSaved(link.canonicalKey)
+                WatchLaterInbox.acknowledge(entry.id)
+            } catch {
+                // Roll back the failed model insertion but leave the inbox entry for next launch.
+                context.rollback()
+            }
         }
-        if !inserted.isEmpty { try? context.save() }
     }
 
     /// Makes sure every platform has a settings row, so screens never meet a missing one.

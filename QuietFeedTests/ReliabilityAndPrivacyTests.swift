@@ -520,6 +520,22 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(item.title == "My saved title")
         #expect(item.isTitleUserEdited)
     }
+
+    @Test func failedInboxImportRemainsPendingAndRetryDoesNotDuplicate() throws {
+        let suite = "WatchLaterInboxTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=retry"))
+
+        #expect(WatchLaterInbox.enqueue(url, defaults: defaults) == .queued)
+        let firstAttempt = try #require(WatchLaterInbox.pending(defaults: defaults).first)
+        // A failed SwiftData save does not acknowledge the entry.
+        #expect(WatchLaterInbox.pending(defaults: defaults) == [firstAttempt])
+        #expect(WatchLaterInbox.enqueue(url, defaults: defaults) == .duplicate)
+
+        #expect(WatchLaterInbox.acknowledge(firstAttempt.id, defaults: defaults))
+        #expect(WatchLaterInbox.pending(defaults: defaults).isEmpty)
+    }
 }
 
 @Suite struct SavedLibraryTests {

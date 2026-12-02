@@ -45,7 +45,22 @@
       ],
     },
     { "kind": "folder", "path": "QuietFeedUITests", "target-membership": [ "QuietFeedUITests" ] },
+    { "kind": "folder", "path": "QuietFeedShared", "target-membership": [ "QuietFeed", "QuietFeedShare" ] },
     {
+      "kind": "folder",
+      "path": "QuietFeedShare",
+      "target-membership": [
+        "QuietFeedShare",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "QuietFeedShare",
+          "exclusions": [
+            "Info.plist",
+          ],
+        },
+      ],
+    }, {
       "kind": "group",
       "name": "Frameworks",
       "children": [
@@ -61,6 +76,7 @@
         { "path": "<PRODUCTS>/QuietFeedTests.xctest", "id": "B88102EA30B15D2000B4D1AB", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/QuietFeedWidgetsExtension.appex", "id": "B881040F30B4909100B4D1AB", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "QuietFeed/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/QuietFeedUITests.xctest", "id": "B86903B030BF6A0300CD3337", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/QuietFeedShare.appex", "id": "B86904A830C0B80D00CD3337", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "QuietFeed/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -72,6 +88,7 @@
       "product-type": "application",
       "dependencies": [
         "QuietFeedWidgetsExtension",
+        "QuietFeedShare",
       ],
       "build-phases": [
         "compile-sources",
@@ -286,6 +303,49 @@
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1,2,7",
         "XROS_DEPLOYMENT_TARGET": "27.2",
+      },
+    }, {
+      "name": "QuietFeedShare",
+      "id": "B86904A730C0B80D00CD3337",
+      "product": "Products/QuietFeedShare.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "CODE_SIGN_ENTITLEMENTS": "QuietFeedShare/QuietFeedShare.entitlements",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "ENABLE_APP_SANDBOX": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "QuietFeedShare/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "QuietFeedShare",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.2",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+          "@executable_path/../../../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.kanna.quietfeed.C9FZNLX6D3.share",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SDKROOT": "auto",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
       },
     },
   ],
