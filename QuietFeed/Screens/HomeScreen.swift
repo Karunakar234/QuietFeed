@@ -119,6 +119,7 @@ struct HomeScreen: View {
                         }
                         if !search.isEmpty { SearchExtras(search: search) }
                         if search.isEmpty && !recents.isEmpty { recentRow }
+                        if search.isEmpty { savedLibraryLink }
                         if search.isEmpty && !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
@@ -286,6 +287,32 @@ struct HomeScreen: View {
             }
         }
         .padding(Space.s16)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+    }
+
+    private var savedLibraryLink: some View {
+        NavigationLink {
+            SavedLibraryScreen()
+        } label: {
+            HStack(spacing: Space.s12) {
+                Image(systemName: "books.vertical.fill")
+                    .foregroundStyle(Neon.glow)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Saved Library").font(TypeRole.headline)
+                    Text("Watch Later, Continue Watching, and your collections")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(Theme.color.textMuted)
+                }
+                Spacer()
+                Text("\(watchLaterItems.count)")
+                    .foregroundStyle(Theme.color.textMuted)
+                Image(systemName: "chevron.forward")
+                    .foregroundStyle(Theme.color.textMuted)
+            }
+            .padding(Space.s16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
     }
 

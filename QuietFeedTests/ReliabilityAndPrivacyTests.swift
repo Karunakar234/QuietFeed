@@ -319,3 +319,70 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(mobile.canonicalKey == short.canonicalKey)
     }
 }
+
+@Suite struct SavedLibraryTests {
+    private let platforms = BundledRuleProvider.loadNow().platforms
+
+    @Test func oneVideoCanBelongToTwoCollectionsWithoutDuplicatingTheSavedItem() {
+        let item = WatchLaterItem(canonicalKey: "youtube:video:one", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=one")!, title: "One")
+        let first = UUID()
+        let second = UUID()
+        let memberships = [
+            SavedCollectionMembership(collectionID: first, itemKey: item.canonicalKey),
+            SavedCollectionMembership(collectionID: second, itemKey: item.canonicalKey)
+        ]
+
+        #expect(SavedLibraryLogic.contains(itemKey: item.canonicalKey, in: first, memberships: memberships))
+        #expect(SavedLibraryLogic.contains(itemKey: item.canonicalKey, in: second, memberships: memberships))
+        #expect(Set(memberships.map(\.itemKey)) == [item.canonicalKey])
+    }
+
+    @Test func deletingACollectionDeletesOnlyItsMemberships() {
+        let item = WatchLaterItem(canonicalKey: "youtube:video:keep", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=keep")!, title: "Keep")
+        let deletedCollection = UUID()
+        let remainingCollection = UUID()
+        let deletedMembership = SavedCollectionMembership(collectionID: deletedCollection, itemKey: item.canonicalKey)
+        let remainingMembership = SavedCollectionMembership(collectionID: remainingCollection, itemKey: item.canonicalKey)
+        let toDelete = SavedLibraryLogic.membershipsToDelete(
+            withCollectionID: deletedCollection,
+            memberships: [deletedMembership, remainingMembership]
+        )
+
+        #expect(toDelete.map(\.id) == [deletedMembership.id])
+        #expect(item.canonicalKey == "youtube:video:keep")
+        #expect(remainingMembership.itemKey == item.canonicalKey)
+    }
+
+    @Test func removingAnItemRemovesEveryCollectionMembership() {
+        let key = "youtube:video:remove"
+        let memberships = [
+            SavedCollectionMembership(collectionID: UUID(), itemKey: key),
+            SavedCollectionMembership(collectionID: UUID(), itemKey: key),
+            SavedCollectionMembership(collectionID: UUID(), itemKey: "youtube:video:other")
+        ]
+        #expect(SavedLibraryLogic.membershipsToDelete(withItemKey: key, memberships: memberships).count == 2)
+    }
+
+    @Test func existingWatchLaterItemsNeedNoCollectionMigrationAndRemainSearchable() {
+        let legacy = WatchLaterItem(canonicalKey: "youtube:video:legacy", platformID: "youtube",
+                                    url: URL(string: "https://m.youtube.com/watch?v=legacy")!,
+                                    title: "Legacy favorite")
+        let matches = LocalSearch.savedVideos(matching: "legacy", items: [legacy], platforms: platforms,
+                                               collections: [], memberships: [])
+        #expect(matches.map(\.canonicalKey) == [legacy.canonicalKey])
+    }
+
+    @Test func savedSearchMatchesPlatformAndCollectionName() {
+        let item = WatchLaterItem(canonicalKey: "youtube:video:trip", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=trip")!, title: "Mountain walk")
+        let collection = SavedCollection(name: "Weekend Plans", sortOrder: 0)
+        let membership = SavedCollectionMembership(collectionID: collection.id, itemKey: item.canonicalKey)
+
+        #expect(LocalSearch.savedVideos(matching: "YouTube", items: [item], platforms: platforms,
+                                       collections: [collection], memberships: [membership]).count == 1)
+        #expect(LocalSearch.savedVideos(matching: "weekend", items: [item], platforms: platforms,
+                                       collections: [collection], memberships: [membership]).count == 1)
+    }
+}

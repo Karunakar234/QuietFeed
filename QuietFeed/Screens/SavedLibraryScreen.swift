@@ -1,0 +1,298 @@
+import SwiftData
+import SwiftUI
+
+struct SavedLibraryScreen: View {
+    private enum LibrarySort: String, CaseIterable, Identifiable {
+        case recent = "Recently Saved"
+        case title = "Title"
+        var id: Self { self }
+    }
+
+    @Environment(\.modelContext) private var context
+    @Environment(RuleStore.self) private var ruleStore
+    @Environment(PlayerSession.self) private var session
+    @Environment(FocusSessionStore.self) private var focus
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var items: [WatchLaterItem]
+    @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
+    @Query private var memberships: [SavedCollectionMembership]
+    @State private var selectedPlatformID = "all"
+    @State private var sort = LibrarySort.recent
+    @State private var newCollectionName = ""
+    @State private var showNewCollection = false
+    @State private var showOfflineMessage = false
+    @State private var showFocusMessage = false
+
+    private var displayedItems: [WatchLaterItem] {
+        let filtered = selectedPlatformID == "all" ? items : items.filter { $0.platformID == selectedPlatformID }
+        switch sort {
+        case .recent: return filtered.sorted { $0.savedAt > $1.savedAt }
+        case .title: return filtered.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        }
+    }
+
+    private var platformIDs: [String] {
+        Array(Set(items.map(\.platformID))).sorted {
+            (ruleStore.platform(id: $0)?.name ?? $0) < (ruleStore.platform(id: $1)?.name ?? $1)
+        }
+    }
+
+    var body: some View {
+        List {
+            if let recoveryID = session.recoveryPlatformID,
+               let platform = ruleStore.platform(id: recoveryID) {
+                Section("Continue Watching") {
+                    Button {
+                        open(platform: platform, url: nil)
+                    } label: {
+                        Label("Continue in \(platform.name)", systemImage: "play.circle")
+                    }
+                }
+            }
+
+            Section("Collections") {
+                if collections.isEmpty {
+                    ContentUnavailableView("No Collections", systemImage: "rectangle.stack.badge.plus",
+                                           description: Text("Create a collection, then add any saved video to it."))
+                } else {
+                    ForEach(collections) { collection in
+                        NavigationLink {
+                            SavedCollectionScreen(collection: collection)
+                        } label: {
+                            Label {
+                                Text(collection.name)
+                            } icon: {
+                                Image(systemName: "rectangle.stack")
+                            }
+                            .badge(memberships.count { $0.collectionID == collection.id })
+                        }
+                    }
+                    .onMove(perform: moveCollections)
+                    .onDelete(perform: deleteCollections)
+                }
+                Button("New Collection", systemImage: "plus") { showNewCollection = true }
+            }
+
+            Section {
+                Picker("Platform", selection: $selectedPlatformID) {
+                    Text("All Platforms").tag("all")
+                    ForEach(platformIDs, id: \.self) { id in
+                        Text(ruleStore.platform(id: id)?.name ?? id).tag(id)
+                    }
+                }
+                Picker("Sort", selection: $sort) {
+                    ForEach(LibrarySort.allCases) { option in Text(option.rawValue).tag(option) }
+                }
+            } header: {
+                Text("Library View")
+            }
+
+            Section("Watch Later") {
+                if displayedItems.isEmpty {
+                    ContentUnavailableView("No Saved Videos", systemImage: "bookmark",
+                                           description: Text("Saved links remain available here while you’re offline."))
+                } else {
+                    ForEach(displayedItems) { item in
+                        SavedVideoRow(
+                            item: item,
+                            platformName: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
+                            platformSymbol: ruleStore.platform(id: item.platformID)?.symbol ?? "bookmark",
+                            collections: collections,
+                            memberships: memberships,
+                            open: { open(item) },
+                            toggleCollection: { toggle(item, in: $0) },
+                            remove: { remove(item) }
+                        )
+                    }
+                }
+            }
+        }
+        .navigationTitle("Saved Library")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
+        .alert("New Collection", isPresented: $showNewCollection) {
+            TextField("Collection name", text: $newCollectionName)
+            Button("Create") { createCollection() }
+                .disabled(newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) { newCollectionName = "" }
+        }
+        .alert("Connection Required", isPresented: $showOfflineMessage) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your saved titles and collections are available offline. Connect to the internet to start playback.")
+        }
+        .alert("Focus session active", isPresented: $showFocusMessage) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Platform opening is blocked inside QuietFeed until the focus session ends.")
+        }
+    }
+
+    private func createCollection() {
+        let name = newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        context.insert(SavedCollection(name: name, sortOrder: (collections.map(\.sortOrder).max() ?? -1) + 1))
+        try? context.save()
+        newCollectionName = ""
+    }
+
+    private func moveCollections(from source: IndexSet, to destination: Int) {
+        var ordered = collections
+        ordered.move(fromOffsets: source, toOffset: destination)
+        for (index, collection) in ordered.enumerated() { collection.sortOrder = index }
+        try? context.save()
+    }
+
+    private func deleteCollections(at offsets: IndexSet) {
+        for index in offsets {
+            let collection = collections[index]
+            for membership in SavedLibraryLogic.membershipsToDelete(withCollectionID: collection.id, memberships: memberships) {
+                context.delete(membership)
+            }
+            context.delete(collection)
+        }
+        try? context.save()
+    }
+
+    private func toggle(_ item: WatchLaterItem, in collection: SavedCollection) {
+        if let existing = memberships.first(where: { $0.collectionID == collection.id && $0.itemKey == item.canonicalKey }) {
+            context.delete(existing)
+        } else {
+            context.insert(SavedCollectionMembership(collectionID: collection.id, itemKey: item.canonicalKey))
+        }
+        try? context.save()
+    }
+
+    private func remove(_ item: WatchLaterItem) {
+        for membership in SavedLibraryLogic.membershipsToDelete(withItemKey: item.canonicalKey, memberships: memberships) {
+            context.delete(membership)
+        }
+        context.delete(item)
+        try? context.save()
+    }
+
+    private func open(_ item: WatchLaterItem) {
+        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+        open(platform: platform, url: url)
+    }
+
+    private func open(platform: Platform, url: URL?) {
+        guard connectivity.isOnline else { showOfflineMessage = true; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { showFocusMessage = true; return }
+        session.open(platform, at: url)
+    }
+}
+
+private struct SavedVideoRow: View {
+    let item: WatchLaterItem
+    let platformName: String
+    let platformSymbol: String
+    let collections: [SavedCollection]
+    let memberships: [SavedCollectionMembership]
+    let open: () -> Void
+    let toggleCollection: (SavedCollection) -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        HStack {
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(item.title, systemImage: platformSymbol)
+                    Text(platformName).font(.footnote).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            Menu("Video actions", systemImage: "ellipsis.circle") {
+                if !collections.isEmpty {
+                    Section("Collections") {
+                        ForEach(collections) { collection in
+                            let included = SavedLibraryLogic.contains(itemKey: item.canonicalKey,
+                                                                      in: collection.id,
+                                                                      memberships: memberships)
+                            Button {
+                                toggleCollection(collection)
+                            } label: {
+                                Label(collection.name, systemImage: included ? "checkmark.circle.fill" : "circle")
+                            }
+                        }
+                    }
+                }
+                Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
+            }
+            .labelStyle(.iconOnly)
+        }
+    }
+}
+
+private struct SavedCollectionScreen: View {
+    let collection: SavedCollection
+    @Environment(\.modelContext) private var context
+    @Environment(RuleStore.self) private var ruleStore
+    @Environment(PlayerSession.self) private var session
+    @Environment(FocusSessionStore.self) private var focus
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Query private var items: [WatchLaterItem]
+    @Query private var memberships: [SavedCollectionMembership]
+    @State private var renamedValue = ""
+    @State private var showRename = false
+    @State private var showOffline = false
+    @State private var showFocusBlocked = false
+
+    private var collectionItems: [WatchLaterItem] {
+        let keys = Set(memberships.filter { $0.collectionID == collection.id }.map(\.itemKey))
+        return items.filter { keys.contains($0.canonicalKey) }.sorted { $0.savedAt > $1.savedAt }
+    }
+
+    var body: some View {
+        List {
+            if collectionItems.isEmpty {
+                ContentUnavailableView("Empty Collection", systemImage: "rectangle.stack",
+                                       description: Text("Add saved videos from the Saved Library."))
+            } else {
+                ForEach(collectionItems) { item in
+                    Button {
+                        guard connectivity.isOnline else { showOffline = true; return }
+                        guard !(focus.isActive && focus.blocksPlatforms) else { showFocusBlocked = true; return }
+                        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+                        session.open(platform, at: url)
+                    } label: {
+                        Label(item.title, systemImage: ruleStore.platform(id: item.platformID)?.symbol ?? "bookmark")
+                    }
+                    .swipeActions {
+                        Button("Remove", role: .destructive) { removeMembership(for: item) }
+                    }
+                }
+            }
+        }
+        .navigationTitle(collection.name)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Rename", systemImage: "pencil") {
+                    renamedValue = collection.name
+                    showRename = true
+                }
+            }
+        }
+        .alert("Rename Collection", isPresented: $showRename) {
+            TextField("Collection name", text: $renamedValue)
+            Button("Save") {
+                let name = renamedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !name.isEmpty { collection.name = name; try? context.save() }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Connection Required", isPresented: $showOffline) { Button("OK", role: .cancel) {} } message: {
+            Text("Connect to the internet to start playback.")
+        }
+        .alert("Focus session active", isPresented: $showFocusBlocked) { Button("OK", role: .cancel) {} } message: {
+            Text("Platform opening is blocked inside QuietFeed until the focus session ends.")
+        }
+    }
+
+    private func removeMembership(for item: WatchLaterItem) {
+        if let membership = memberships.first(where: { $0.collectionID == collection.id && $0.itemKey == item.canonicalKey }) {
+            context.delete(membership)
+            try? context.save()
+        }
+    }
+}
