@@ -18,8 +18,15 @@ final class LaunchBenchmarks: XCTestCase {
     /// Cold launch to the first frame, five runs (XCTest's standard launch metric).
     @MainActor
     func testColdLaunch() throws {
+        let app = makeApp()
+        // XCTApplicationLaunchMetric records nothing when launch() merely activates an app that
+        // survived the previous iteration. Give every iteration the same terminated starting
+        // state so all five iterations emit exactly one launch metric.
+        app.terminate()
         measure(metrics: [XCTApplicationLaunchMetric()]) {
-            makeApp().launch()
+            app.launch()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+            app.terminate()
         }
     }
 
