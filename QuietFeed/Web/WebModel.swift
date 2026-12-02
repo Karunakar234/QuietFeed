@@ -20,6 +20,8 @@ final class WebModel: NSObject {
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false
+    private(set) var isPictureInPictureEligible = false
+    private(set) var isPictureInPictureActive = false
     /// True while the person is scrolling down through the page: the screen hides its own bar
     /// and margins so the site gets the whole screen, leaving just a Close button.
     private(set) var isImmersive = false
@@ -47,6 +49,8 @@ final class WebModel: NSObject {
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
     @ObservationIgnored private var playbackPosition: Double?
     @ObservationIgnored private var playbackWasPlaying = false
+    @ObservationIgnored private var isApplicationActive = true
+    @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
     @ObservationIgnored private var wasPlayingBeforeAudioInterruption = false
     @ObservationIgnored private var loadStartedAt: ContinuousClock.Instant?
@@ -282,6 +286,8 @@ final class WebModel: NSObject {
         recoveryGeneration.invalidate()
         diagnostics.record(.retryStopped)
         cancelLoadWatchdog()
+        pictureInPictureCloseTask?.cancel()
+        pictureInPictureCloseTask = nil
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
           media.pause();
@@ -354,54 +360,40 @@ final class WebModel: NSObject {
         """)
     }
 
-    /// Leaving QuietFeed with a video playing moves it into the system's floating Picture in
-    /// Picture window, so only the video carries on over other apps, on every platform. It has
-    /// to start while the app is still active (iOS refuses once it's in the background), and
-    /// scripts the app runs count as a user gesture, which the request needs. Music without a
-    /// picture (a YouTube Music song, Spotify) has no video track and keeps playing as audio.
-    /// Sites that turn Picture in Picture off are allowed it again for this video.
-    func enterPictureInPictureIfPlaying() {
-        webView.evaluateJavaScript("""
-        (function () {
-          var videos = document.querySelectorAll('video');
-          var seen = [];
-          for (var i = 0; i < videos.length; i++) {
-            var video = videos[i];
-            seen.push([video.paused, video.ended, video.readyState, video.videoWidth].join('/'));
-            if (video.paused || video.ended || video.readyState < 2 || !video.videoWidth) continue;
-            video.removeAttribute('disablepictureinpicture');
-            video.disablePictureInPicture = false;
-            var supports = !!(video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture'));
-            if (supports) {
-              video.webkitSetPresentationMode('picture-in-picture');
-            } else if (video.requestPictureInPicture) {
-              video.requestPictureInPicture().catch(function (e) {
-                window.webkit.messageHandlers.stillfeed.postMessage({ type: 'debug', message: 'pip rejected ' + e });
-              });
-            }
-            return 'requested supports=' + supports + ' mode=' + video.webkitPresentationMode;
-          }
-          return 'no playing video: ' + seen.join(' ');
-        })();
-        """) { result, error in
-            #if DEBUG
-            print("[QF-PIP]", result ?? "nil", error.map { "\($0)" } ?? "")
-            #endif
-        }
-    }
-
-    /// The second route into Picture in Picture: each video that starts playing is marked as
-    /// allowed to float on its own when the app leaves the screen (WebKit's auto Picture in
-    /// Picture), and any site switch that turns Picture in Picture off is undone.
+    /// Eligible videos opt into WebKit's automatic PiP handoff. WebKit and iOS still decide
+    /// whether it occurs, honoring the provider and the user's system automatic-PiP setting.
     private static let allowPictureInPictureSource = """
     (function () {
+      if (window.__quietfeedPictureInPicture) return;
+      window.__quietfeedPictureInPicture = true;
+      function report(video, active) {
+        var eligible = !!video && !video.ended && video.readyState >= 2 && video.videoWidth > 0 &&
+          !video.disablePictureInPicture;
+        window.webkit.messageHandlers.stillfeed.postMessage({
+          type: 'pictureInPictureStatus', active: !!active, eligible: eligible
+        });
+      }
       document.addEventListener('play', function (event) {
         var video = event.target;
         if (!video || video.tagName !== 'VIDEO') return;
-        video.removeAttribute('disablepictureinpicture');
-        video.disablePictureInPicture = false;
-        video.setAttribute('autopictureinpicture', '');
-        try { video.autoPictureInPicture = true; } catch (e) { /* not supported here */ }
+        if (!video.disablePictureInPicture) {
+          video.setAttribute('autopictureinpicture', '');
+          try { video.autoPictureInPicture = true; } catch (e) { /* WebKit decides support */ }
+        }
+        report(video, video.webkitPresentationMode === 'picture-in-picture');
+      }, true);
+      document.addEventListener('pause', function (event) {
+        if (event.target && event.target.tagName === 'VIDEO') {
+          report(event.target, event.target.webkitPresentationMode === 'picture-in-picture');
+        }
+      }, true);
+      document.addEventListener('enterpictureinpicture', function (event) { report(event.target, true); }, true);
+      document.addEventListener('leavepictureinpicture', function (event) { report(event.target, false); }, true);
+      document.addEventListener('webkitpresentationmodechanged', function (event) {
+        var video = event.target;
+        if (video && video.tagName === 'VIDEO') {
+          report(video, video.webkitPresentationMode === 'picture-in-picture');
+        }
       }, true);
     })();
     """
@@ -450,8 +442,59 @@ final class WebModel: NSObject {
         """)
     }
 
-    func startPictureInPicture() {
-        enterPictureInPictureIfPlaying()
+    func startPictureInPicture(completion: @escaping (Bool) -> Void) {
+        guard platform.id == "youtube", isPictureInPictureEligible else {
+            completion(false)
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let self else { completion(false); return }
+            let value = try? await self.webView.callAsyncJavaScript("""
+            var videos = Array.from(document.querySelectorAll('video'));
+            var video = videos.find(function (candidate) {
+              return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0;
+            });
+            if (!video || video.disablePictureInPicture) return false;
+            try {
+              if (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
+                video.webkitSetPresentationMode('picture-in-picture');
+                return video.webkitPresentationMode === 'picture-in-picture';
+              }
+              if (video.requestPictureInPicture) {
+                await video.requestPictureInPicture();
+                return true;
+              }
+            } catch (error) { return false; }
+            return false;
+            """, arguments: [:], in: nil, contentWorld: .page)
+            let succeeded = value as? Bool == true
+            if succeeded { self.isPictureInPictureActive = true }
+            completion(succeeded)
+        }
+    }
+
+    func applicationWillResignActive() {
+        isApplicationActive = false
+        notePlaybackBeforeBackground()
+    }
+
+    func applicationBecameActive() {
+        isApplicationActive = true
+        pictureInPictureCloseTask?.cancel()
+        pictureInPictureCloseTask = nil
+        exitPictureInPicture()
+    }
+
+    private func pictureInPictureDidStop() {
+        guard !isApplicationActive else { return }
+        pictureInPictureCloseTask?.cancel()
+        pictureInPictureCloseTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self, !self.isApplicationActive else { return }
+            _ = try? await self.webView.evaluateJavaScript(
+                "document.querySelectorAll('video').forEach(function (video) { video.pause(); });"
+            )
+        }
     }
 
     func playbackDiagnosticsSummary() -> String {
@@ -552,11 +595,13 @@ final class WebModel: NSObject {
             ))
         }
         #if os(iOS)
-        controller.addUserScript(WKUserScript(
-            source: Self.allowPictureInPictureSource,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: !Self.videoPlatformIDs.contains(platform.id)
-        ))
+        if platform.id == "youtube" {
+            controller.addUserScript(WKUserScript(
+                source: Self.allowPictureInPictureSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
         #endif
         if let buttons = TrackButtons.forPlatform(platform.id) {
             controller.addUserScript(WKUserScript(
@@ -1135,6 +1180,12 @@ final class WebModel: NSObject {
             default:
                 break
             }
+        case "pictureInPictureStatus":
+            guard platform.id == "youtube", message.frameInfo.isMainFrame else { return }
+            let wasActive = isPictureInPictureActive
+            isPictureInPictureEligible = (body["eligible"] as? Bool) ?? false
+            isPictureInPictureActive = (body["active"] as? Bool) ?? false
+            if wasActive && !isPictureInPictureActive { pictureInPictureDidStop() }
         #if DEBUG
         case "debug":
             print("[QF-TAP]", body["message"] as? String ?? "")

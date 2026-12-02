@@ -361,9 +361,6 @@ struct WebTopBar: View {
                 if let onDiagnostics {
                     Button("Playback diagnostics", systemImage: "doc.text", action: onDiagnostics)
                 }
-                if let onPictureInPicture {
-                    Button("Start Picture in Picture", systemImage: "pip", action: onPictureInPicture)
-                }
             } label: {
                 Label("Page recovery", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
@@ -372,7 +369,12 @@ struct WebTopBar: View {
             }
             .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             if let onMinimize {
-                Button("Shrink to mini player", systemImage: "pip.enter", action: onMinimize)
+                Button("Shrink to mini player", systemImage: "arrow.down.right.and.arrow.up.left", action: onMinimize)
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+            }
+            if let onPictureInPicture {
+                Button("Start Picture in Picture", systemImage: "pip", action: onPictureInPicture)
                     .labelStyle(.iconOnly)
                     .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }

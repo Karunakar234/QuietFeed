@@ -41,6 +41,7 @@ struct PlatformScreen: View {
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
+    @State private var pictureInPictureExplanation: String?
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -215,11 +216,7 @@ struct PlatformScreen: View {
             // Leaving goes active → inactive → background. Note what's playing while still
             // inactive (nothing is paused yet), then resume only that once in the background.
             if previous == .active && phase == .inactive {
-                model?.notePlaybackBeforeBackground()
-                #if os(iOS)
-                // Picture in Picture can only start while the app is still on screen.
-                model?.enterPictureInPictureIfPlaying()
-                #endif
+                model?.applicationWillResignActive()
             } else if phase == .background {
                 usage.end()
                 model?.continuePlaybackInBackground()
@@ -228,7 +225,7 @@ struct PlatformScreen: View {
                 // Also covers a glance at Control Center (inactive and straight back), which
                 // would otherwise leave the video floating over QuietFeed itself.
                 #if os(iOS)
-                model?.exitPictureInPicture()
+                model?.applicationBecameActive()
                 #endif
             }
         }
@@ -240,6 +237,14 @@ struct PlatformScreen: View {
             diagnosticsSummary: diagnosticsSummary,
             releaseAccountStore: releaseAccountStore
         ))
+        .alert("Picture in Picture unavailable", isPresented: Binding(
+            get: { pictureInPictureExplanation != nil },
+            set: { if !$0 { pictureInPictureExplanation = nil } }
+        )) {
+            Button("OK", role: .cancel) { pictureInPictureExplanation = nil }
+        } message: {
+            Text(pictureInPictureExplanation ?? "This video cannot enter Picture in Picture.")
+        }
     }
 
     private var browserTopBar: some View {
@@ -263,8 +268,14 @@ struct PlatformScreen: View {
     }
 
     private var pictureInPictureAction: (() -> Void)? {
-        guard WebModel.videoPlatformIDs.contains(platform.id) else { return nil }
-        return { model?.startPictureInPicture() }
+        guard platform.id == "youtube" else { return nil }
+        return {
+            model?.startPictureInPicture { succeeded in
+                if !succeeded {
+                    pictureInPictureExplanation = "Start an eligible YouTube video first. Picture in Picture also depends on the video, provider, and your iOS settings."
+                }
+            }
+        }
     }
 
     private var diagnosticsSummary: String {
