@@ -79,6 +79,7 @@ struct SavedLibraryScreen: View {
                                 }
                             }
                             .labelStyle(.iconOnly)
+                            .frame(minWidth: 44, minHeight: 44)
                         }
                         .swipeActions {
                             Button("Delete", role: .destructive) { collectionToDelete = collection }
@@ -249,6 +250,7 @@ private struct SavedVideoRow: View {
                 Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
             }
             .labelStyle(.iconOnly)
+            .frame(minWidth: 44, minHeight: 44)
         }
     }
 }
