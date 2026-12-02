@@ -84,3 +84,30 @@ enum SavedLibraryLogic {
         memberships.filter { $0.itemKey == itemKey }
     }
 }
+
+struct SavedItemRemovalSnapshot {
+    let canonicalKey: String
+    let platformID: String
+    let url: URL
+    let title: String
+    let savedAt: Date
+    let collectionIDs: [UUID]
+
+    init?(item: WatchLaterItem, memberships: [SavedCollectionMembership]) {
+        guard let url = item.url else { return nil }
+        canonicalKey = item.canonicalKey
+        platformID = item.platformID
+        self.url = url
+        title = item.title
+        savedAt = item.savedAt
+        collectionIDs = memberships.filter { $0.itemKey == item.canonicalKey }.map(\.collectionID)
+    }
+
+    func restoredItem() -> WatchLaterItem {
+        WatchLaterItem(canonicalKey: canonicalKey, platformID: platformID, url: url, title: title, savedAt: savedAt)
+    }
+
+    func restoredMemberships() -> [SavedCollectionMembership] {
+        collectionIDs.map { SavedCollectionMembership(collectionID: $0, itemKey: canonicalKey) }
+    }
+}

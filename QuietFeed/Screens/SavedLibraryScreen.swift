@@ -25,6 +25,9 @@ struct SavedLibraryScreen: View {
     @State private var showOfflineMessage = false
     @State private var showFocusMessage = false
     @State private var collectionToDelete: SavedCollection?
+    @State private var removedItem: SavedItemRemovalSnapshot?
+    @State private var failedRemoval: WatchLaterItem?
+    @State private var showSaveHelp = false
 
     private var sort: LibrarySort {
         get { LibrarySort(rawValue: sortValue) ?? .recent }
@@ -125,8 +128,13 @@ struct SavedLibraryScreen: View {
 
             Section("Watch Later") {
                 if displayedItems.isEmpty {
-                    ContentUnavailableView("No Saved Videos", systemImage: "bookmark",
-                                           description: Text("Saved links remain available here while you’re offline."))
+                    ContentUnavailableView {
+                        Label("No Saved Videos", systemImage: "bookmark")
+                    } description: {
+                        Text("Save a supported video from the player menu. Its title and collections stay available offline.")
+                    } actions: {
+                        Button("How to Save a Video") { showSaveHelp = true }
+                    }
                 } else {
                     ForEach(displayedItems) { item in
                         SavedVideoRow(
@@ -145,6 +153,15 @@ struct SavedLibraryScreen: View {
         }
         .navigationTitle("Saved Library")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
+        .safeAreaInset(edge: .bottom) {
+            if removedItem != nil {
+                Banner(kind: .success, text: "Removed from Saved Library", actionTitle: "Undo", action: undoRemoval)
+            } else if let failedRemoval {
+                Banner(kind: .error, text: "Couldn’t remove this video", actionTitle: "Retry") {
+                    remove(failedRemoval)
+                }
+            }
+        }
         .alert("New Collection", isPresented: $showNewCollection) {
             TextField("Collection name", text: $newCollectionName)
             Button("Create") { createCollection() }
@@ -160,6 +177,11 @@ struct SavedLibraryScreen: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Platform opening is blocked inside QuietFeed until the focus session ends.")
+        }
+        .alert("Save a Video", isPresented: $showSaveHelp) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Open a supported video, choose Page Actions, then choose Save to QuietFeed.")
         }
         .confirmationDialog(
             "Delete collection?",
@@ -212,11 +234,35 @@ struct SavedLibraryScreen: View {
     }
 
     private func remove(_ item: WatchLaterItem) {
-        for membership in SavedLibraryLogic.membershipsToDelete(withItemKey: item.canonicalKey, memberships: memberships) {
+        guard let snapshot = SavedItemRemovalSnapshot(item: item, memberships: memberships) else { return }
+        let relatedMemberships = SavedLibraryLogic.membershipsToDelete(
+            withItemKey: item.canonicalKey,
+            memberships: memberships
+        )
+        for membership in relatedMemberships {
             context.delete(membership)
         }
         context.delete(item)
-        try? context.save()
+        do {
+            try context.save()
+            removedItem = snapshot
+            failedRemoval = nil
+        } catch {
+            context.rollback()
+            failedRemoval = item
+        }
+    }
+
+    private func undoRemoval() {
+        guard let removedItem else { return }
+        context.insert(removedItem.restoredItem())
+        for membership in removedItem.restoredMemberships() { context.insert(membership) }
+        do {
+            try context.save()
+            self.removedItem = nil
+        } catch {
+            context.rollback()
+        }
     }
 
     private func open(_ item: WatchLaterItem) {

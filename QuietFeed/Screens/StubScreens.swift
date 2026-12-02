@@ -526,6 +526,7 @@ struct SettingsScreen: View {
     @State private var showOfflineAudio = false
     @State private var showPlatforms = false
     @State private var showData = false
+    @State private var showWidgetGuide = false
     @State private var deletionMessage: String?
 
     var body: some View {
@@ -561,6 +562,17 @@ struct SettingsScreen: View {
                     } label: {
                         Label("Platforms", systemImage: "square.grid.2x2")
                     }
+                }
+
+                ThemedSection("Widgets") {
+                    Button {
+                        showWidgetGuide = true
+                    } label: {
+                        Label("Set Up QuietFeed Widgets", systemImage: "rectangle.stack.badge.plus")
+                    }
+                    Text("Add Favorites, Quick Apps, Library, or Focus to your Home Screen when you want faster access.")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(Theme.color.textMuted)
                 }
 
                 ThemedSection("Focus") {
@@ -662,6 +674,9 @@ struct SettingsScreen: View {
                 deleteAction: { Task { await deleteEverything() } }
             )
         }
+        .sheet(isPresented: $showWidgetGuide) {
+            WidgetSetupGuide()
+        }
         .alert("Data deletion incomplete", isPresented: Binding(
             get: { deletionMessage != nil },
             set: { if !$0 { deletionMessage = nil } }
@@ -734,7 +749,7 @@ struct SettingsScreen: View {
     }
 }
 
-private struct PlatformsSettingsSheet: View {
+struct PlatformsSettingsSheet: View {
     let settings: [PlatformSetting]
     @Environment(\.dismiss) private var dismiss
 
@@ -748,6 +763,34 @@ private struct PlatformsSettingsSheet: View {
             Button("Done") { dismiss() }
                 .buttonStyle(.app(.primary, .md))
         }
+    }
+}
+
+private struct WidgetSetupGuide: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Add a widget") {
+                    Label("Touch and hold an empty area on the Home Screen.", systemImage: "hand.tap")
+                    Label("Tap Edit, then Add Widget.", systemImage: "plus.app")
+                    Label("Search for QuietFeed and choose a widget.", systemImage: "magnifyingglass")
+                }
+                Section("Available widgets") {
+                    Label("Favorites and Quick Apps", systemImage: "star")
+                    Label("Saved Library", systemImage: "books.vertical")
+                    Label("Focus Mode", systemImage: "leaf")
+                }
+            }
+            .navigationTitle("QuietFeed Widgets")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

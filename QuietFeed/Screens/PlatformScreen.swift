@@ -48,7 +48,7 @@ struct PlatformScreen: View {
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
     @State private var showFilters = false
-    @State private var saveMessage: String?
+    @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
@@ -56,6 +56,12 @@ struct PlatformScreen: View {
     private enum BrowserAccessibilityFocus: Hashable {
         case browserControls
         case miniPlayer
+    }
+
+    private struct SaveFeedback {
+        let kind: BannerKind
+        let text: String
+        var canRetry = false
     }
 
     /// Which corner of the screen the mini-player rests in.
@@ -254,6 +260,18 @@ struct PlatformScreen: View {
             diagnosticsSummary: diagnosticsSummary,
             releaseAccountStore: releaseAccountStore
         ))
+        .overlay(alignment: .bottom) {
+            if !session.isMinimized, let saveFeedback {
+                Banner(
+                    kind: saveFeedback.kind,
+                    text: saveFeedback.text,
+                    actionTitle: saveFeedback.canRetry ? "Retry" : nil,
+                    action: saveCurrentPage
+                )
+                .padding(.bottom, Space.s8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .alert("Picture in Picture unavailable", isPresented: Binding(
             get: { pictureInPictureExplanation != nil },
             set: { if !$0 { pictureInPictureExplanation = nil } }
@@ -269,14 +287,6 @@ struct PlatformScreen: View {
             Button("OK", role: .cancel) { miniPlayerExplanation = nil }
         } message: {
             Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
-        }
-        .alert("Saved Library", isPresented: Binding(
-            get: { saveMessage != nil },
-            set: { if !$0 { saveMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { saveMessage = nil }
-        } message: {
-            Text(saveMessage ?? "")
         }
     }
 
@@ -320,21 +330,30 @@ struct PlatformScreen: View {
     private func saveCurrentPage() {
         guard let url = model?.webView.url,
               let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms) else {
-            saveMessage = "This page is not a supported video link."
+            presentSaveFeedback(.init(kind: .warning, text: "This page isn’t a supported video link."))
             return
         }
         guard !watchLaterItems.contains(where: { $0.canonicalKey == link.canonicalKey }) else {
-            saveMessage = "This video is already in your Saved Library."
+            presentSaveFeedback(.init(kind: .info, text: "Already in your Saved Library."))
             return
         }
         context.insert(WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
                                       url: link.url, title: platform.name))
         do {
             try context.save()
-            saveMessage = "Saved to QuietFeed."
+            presentSaveFeedback(.init(kind: .success, text: "Saved to QuietFeed."))
         } catch {
             context.rollback()
-            saveMessage = "QuietFeed could not save this video. Please try again."
+            presentSaveFeedback(.init(kind: .error, text: "Couldn’t save this video.", canRetry: true))
+        }
+    }
+
+    private func presentSaveFeedback(_ feedback: SaveFeedback) {
+        saveFeedback = feedback
+        guard !feedback.canRetry else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            if saveFeedback?.text == feedback.text { saveFeedback = nil }
         }
     }
 

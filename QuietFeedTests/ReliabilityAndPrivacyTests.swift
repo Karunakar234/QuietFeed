@@ -512,6 +512,25 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(SavedLibraryLogic.membershipsToDelete(withItemKey: key, memberships: memberships).count == 2)
     }
 
+    @Test func removedItemCanBeRestoredWithItsCollectionMemberships() throws {
+        let savedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let item = WatchLaterItem(canonicalKey: "youtube:video:undo", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=undo")!,
+                                  title: "Undo video", savedAt: savedAt)
+        let collectionIDs = [UUID(), UUID()]
+        let memberships = collectionIDs.map {
+            SavedCollectionMembership(collectionID: $0, itemKey: item.canonicalKey)
+        }
+        let snapshot = try #require(SavedItemRemovalSnapshot(item: item, memberships: memberships))
+        let restored = snapshot.restoredItem()
+
+        #expect(restored.canonicalKey == item.canonicalKey)
+        #expect(restored.url == item.url)
+        #expect(restored.savedAt == savedAt)
+        #expect(Set(snapshot.restoredMemberships().map(\.collectionID)) == Set(collectionIDs))
+        #expect(snapshot.restoredMemberships().allSatisfy { $0.itemKey == item.canonicalKey })
+    }
+
     @Test func existingWatchLaterItemsNeedNoCollectionMigrationAndRemainSearchable() {
         let legacy = WatchLaterItem(canonicalKey: "youtube:video:legacy", platformID: "youtube",
                                     url: URL(string: "https://m.youtube.com/watch?v=legacy")!,
