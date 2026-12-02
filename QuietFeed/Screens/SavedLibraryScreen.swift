@@ -28,6 +28,8 @@ struct SavedLibraryScreen: View {
     @State private var removedItem: SavedItemRemovalSnapshot?
     @State private var failedRemoval: WatchLaterItem?
     @State private var showSaveHelp = false
+    @State private var itemToRename: WatchLaterItem?
+    @State private var renamedItemTitle = ""
 
     private var sort: LibrarySort {
         get { LibrarySort(rawValue: sortValue) ?? .recent }
@@ -145,6 +147,10 @@ struct SavedLibraryScreen: View {
                             memberships: memberships,
                             open: { open(item) },
                             toggleCollection: { toggle(item, in: $0) },
+                            rename: {
+                                renamedItemTitle = item.title
+                                itemToRename = item
+                            },
                             remove: { remove(item) }
                         )
                     }
@@ -183,6 +189,17 @@ struct SavedLibraryScreen: View {
         } message: {
             Text("Open a supported video, choose Page Actions, then choose Save to QuietFeed.")
         }
+        .alert("Rename Saved Video", isPresented: Binding(
+            get: { itemToRename != nil },
+            set: { if !$0 { itemToRename = nil } }
+        )) {
+            TextField("Video title", text: $renamedItemTitle)
+            Button("Save") { renameSelectedItem() }
+                .disabled(renamedItemTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) { itemToRename = nil }
+        } message: {
+            Text("This title is stored only in QuietFeed.")
+        }
         .confirmationDialog(
             "Delete collection?",
             isPresented: Binding(get: { collectionToDelete != nil },
@@ -206,6 +223,17 @@ struct SavedLibraryScreen: View {
         context.insert(SavedCollection(name: name, sortOrder: (collections.map(\.sortOrder).max() ?? -1) + 1))
         try? context.save()
         newCollectionName = ""
+    }
+
+    private func renameSelectedItem() {
+        guard let itemToRename else { return }
+        itemToRename.rename(to: renamedItemTitle)
+        do {
+            try context.save()
+            self.itemToRename = nil
+        } catch {
+            context.rollback()
+        }
     }
 
     private func moveCollections(from source: IndexSet, to destination: Int) {
@@ -296,6 +324,7 @@ private struct SavedVideoRow: View {
     let memberships: [SavedCollectionMembership]
     let open: () -> Void
     let toggleCollection: (SavedCollection) -> Void
+    let rename: () -> Void
     let remove: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -353,6 +382,7 @@ private struct SavedVideoRow: View {
                         }
                     }
                 }
+                Button("Rename", systemImage: "pencil", action: rename)
                 Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
             } label: {
                 Label("Video actions", systemImage: "ellipsis.circle")
@@ -363,6 +393,7 @@ private struct SavedVideoRow: View {
         }
         .contextMenu {
             collectionActions
+            Button("Rename", systemImage: "pencil", action: rename)
             Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
         }
     }

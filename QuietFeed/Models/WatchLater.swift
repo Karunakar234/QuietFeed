@@ -8,6 +8,8 @@ final class WatchLaterItem {
     var urlString: String
     var title: String
     var savedAt: Date
+    /// Prevents a later import of the same canonical link from replacing a person's title.
+    var isTitleUserEdited: Bool = false
 
     init(canonicalKey: String, platformID: String, url: URL, title: String, savedAt: Date = .now) {
         self.canonicalKey = canonicalKey
@@ -18,6 +20,27 @@ final class WatchLaterItem {
     }
 
     var url: URL? { URL(string: urlString) }
+
+    func rename(to value: String) {
+        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        title = value
+        isTitleUserEdited = true
+    }
+}
+
+enum SavedVideoTitle {
+    static func pageTitle(_ rawValue: String?, platformName: String) -> String? {
+        guard var title = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        for suffix in [" - YouTube", " | YouTube", " - YouTube Music"] where title.hasSuffix(suffix) {
+            title.removeLast(suffix.count)
+        }
+        title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title.caseInsensitiveCompare(platformName) != .orderedSame else { return nil }
+        return String(title.prefix(180))
+    }
+
+    static func fallback(platformName: String) -> String { "\(platformName) video" }
 }
 
 struct ValidatedWatchLaterLink: Equatable {

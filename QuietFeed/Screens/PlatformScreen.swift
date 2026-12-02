@@ -268,7 +268,7 @@ struct PlatformScreen: View {
                     kind: saveFeedback.kind,
                     text: saveFeedback.text,
                     actionTitle: saveFeedback.canRetry ? "Retry" : nil,
-                    action: saveCurrentPage
+                    action: { saveCurrentPage() }
                 )
                 .padding(.bottom, Space.s8)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -303,7 +303,7 @@ struct PlatformScreen: View {
             onMinimize: { minimize() },
             onPictureInPicture: pictureInPictureAction,
             onFilters: { showFilters = true },
-            onSave: saveCurrentPage,
+            onSave: { saveCurrentPage() },
             onDiagnostics: { showDiagnostics = true },
             onBack: { model?.goBack() },
             onAccount: { showAccounts = true },
@@ -330,23 +330,25 @@ struct PlatformScreen: View {
     }
 
     private func saveCurrentPage() {
-        guard let url = model?.webView.url,
-              let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms) else {
-            presentSaveFeedback(.init(kind: .warning, text: "This page isn’t a supported video link."))
-            return
-        }
-        guard !watchLaterItems.contains(where: { $0.canonicalKey == link.canonicalKey }) else {
-            presentSaveFeedback(.init(kind: .info, text: "Already in your Saved Library."))
-            return
-        }
-        context.insert(WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
-                                      url: link.url, title: platform.name))
-        do {
-            try context.save()
-            presentSaveFeedback(.init(kind: .success, text: "Saved to QuietFeed."))
-        } catch {
-            context.rollback()
-            presentSaveFeedback(.init(kind: .error, text: "Couldn’t save this video.", canRetry: true))
+        Task { @MainActor in
+            guard let metadata = await model?.currentSavedVideoMetadata(platforms: ruleStore.platforms) else {
+                presentSaveFeedback(.init(kind: .warning, text: "This page isn’t a supported video link."))
+                return
+            }
+            let (link, title) = metadata
+            guard !watchLaterItems.contains(where: { $0.canonicalKey == link.canonicalKey }) else {
+                presentSaveFeedback(.init(kind: .info, text: "Already in your Saved Library."))
+                return
+            }
+            context.insert(WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
+                                          url: link.url, title: title))
+            do {
+                try context.save()
+                presentSaveFeedback(.init(kind: .success, text: "Saved to QuietFeed."))
+            } catch {
+                context.rollback()
+                presentSaveFeedback(.init(kind: .error, text: "Couldn’t save this video.", canRetry: true))
+            }
         }
     }
 

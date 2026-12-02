@@ -508,6 +508,18 @@ private func makeDefaults() -> (UserDefaults, String) {
             URL(string: "https://youtu.be/same?si=two")!, platforms: platforms))
         #expect(mobile.canonicalKey == short.canonicalKey)
     }
+
+    @Test func pageTitlesAreReadableAndUserRenamesRemainExplicit() {
+        #expect(SavedVideoTitle.pageTitle("A Quiet Journey - YouTube", platformName: "YouTube") == "A Quiet Journey")
+        #expect(SavedVideoTitle.pageTitle("YouTube", platformName: "YouTube") == nil)
+        #expect(SavedVideoTitle.fallback(platformName: "YouTube") == "YouTube video")
+
+        let item = WatchLaterItem(canonicalKey: "youtube:video:title", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=title")!, title: "YouTube video")
+        item.rename(to: "My saved title")
+        #expect(item.title == "My saved title")
+        #expect(item.isTitleUserEdited)
+    }
 }
 
 @Suite struct SavedLibraryTests {

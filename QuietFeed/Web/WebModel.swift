@@ -443,6 +443,29 @@ final class WebModel: NSObject {
         }
     }
 
+    /// Reads the title and URL together from the page, then validates that they describe the
+    /// same canonical video that is still visible. This avoids saving a title left over from a
+    /// previous single-page navigation.
+    func currentSavedVideoMetadata(platforms: [Platform]) async -> (ValidatedWatchLaterLink, String)? {
+        guard let currentURL = webView.url,
+              let currentLink = WatchLaterLinkValidator.validate(currentURL, platforms: platforms) else { return nil }
+        let value = try? await webView.callAsyncJavaScript("""
+        return {
+          url: window.location.href,
+          title: document.querySelector('meta[property="og:title"]')?.content || document.title || ''
+        };
+        """, arguments: [:], in: nil, contentWorld: .page)
+        guard let values = value as? [String: Any],
+              let pageURLString = values["url"] as? String,
+              let pageURL = URL(string: pageURLString),
+              let pageLink = WatchLaterLinkValidator.validate(pageURL, platforms: platforms),
+              pageLink.canonicalKey == currentLink.canonicalKey else { return nil }
+        let platformName = platforms.first(where: { $0.id == pageLink.platformID })?.name ?? platform.name
+        let title = SavedVideoTitle.pageTitle(values["title"] as? String, platformName: platformName)
+            ?? SavedVideoTitle.fallback(platformName: platformName)
+        return (pageLink, title)
+    }
+
     func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool) -> Void) {
         playbackProgressHandler = handler
     }
