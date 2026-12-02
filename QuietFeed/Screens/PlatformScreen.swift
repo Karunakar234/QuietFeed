@@ -10,6 +10,8 @@ private enum MiniPlayer {
     /// A compact 16:9 card that shows the active video without webpage chrome.
     static let size = CGSize(width: 240, height: 135)
     static let margin: CGFloat = 12
+    /// Keeps a top-corner card below QuietFeed's navigation title and search controls.
+    static let topClearance: CGFloat = 110
     /// Keeps the bottom corners clear of the tab bar.
     static let tabBarClearance: CGFloat = 60
 }
@@ -453,7 +455,7 @@ struct PlatformScreen: View {
         let proposedY = y + offset.height
         return CGPoint(
             x: min(max(proposedX, halfWidth + MiniPlayer.margin), bounds.width - halfWidth - MiniPlayer.margin),
-            y: min(max(proposedY, halfHeight + MiniPlayer.margin),
+            y: min(max(proposedY, halfHeight + MiniPlayer.topClearance),
                    bounds.height - halfHeight - MiniPlayer.tabBarClearance)
         )
     }
@@ -529,7 +531,8 @@ struct PlatformScreen: View {
 
     private func configurePlaybackHistory(on model: WebModel?, accountID: UUID) {
         model?.setPlaybackProgressHandler { url, position, wasPlaying in
-            guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms) else { return }
+            guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
+                  link.hasStableContentID else { return }
             let key = link.canonicalKey
             let descriptor = FetchDescriptor<PlaybackHistoryItem>(predicate: #Predicate { $0.canonicalKey == key })
             if let existing = try? context.fetch(descriptor).first {

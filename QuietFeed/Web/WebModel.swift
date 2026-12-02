@@ -370,6 +370,15 @@ final class WebModel: NSObject {
     /// visible. Removing the class restores the page and scroll position without navigating,
     /// reloading, or creating another media element.
     func setMiniPlayerMode(_ enabled: Bool, completion: ((Bool) -> Void)? = nil) {
+        if enabled {
+            guard let url = webView.url,
+                  let link = WatchLaterLinkValidator.validate(
+                    url, platforms: [platform]
+                  ), link.hasStableContentID else {
+                completion?(false)
+                return
+            }
+        }
         webView.evaluateJavaScript("""
         (function () {
           var selectedVideo = null;

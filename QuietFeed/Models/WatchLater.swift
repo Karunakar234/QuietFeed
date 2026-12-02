@@ -24,6 +24,7 @@ struct ValidatedWatchLaterLink: Equatable {
     let platformID: String
     let url: URL
     let canonicalKey: String
+    let hasStableContentID: Bool
 }
 
 enum WatchLaterLinkValidator {
@@ -45,7 +46,8 @@ enum WatchLaterLinkValidator {
         guard let normalized = components?.url else { return nil }
         let contentID = providerContentID(platformID: platform.id, url: normalized)
         let key = contentID.map { "\(platform.id):\($0)" } ?? "\(platform.id):\(normalized.absoluteString)"
-        return ValidatedWatchLaterLink(platformID: platform.id, url: normalized, canonicalKey: key)
+        return ValidatedWatchLaterLink(platformID: platform.id, url: normalized, canonicalKey: key,
+                                       hasStableContentID: contentID != nil)
     }
 
     private static func providerContentID(platformID: String, url: URL) -> String? {

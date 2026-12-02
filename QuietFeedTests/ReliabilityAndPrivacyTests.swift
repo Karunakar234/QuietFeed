@@ -451,9 +451,11 @@ private func makeDefaults() -> (UserDefaults, String) {
             URL(string: "https://m.youtube.com/watch?v=abc123&utm_source=test")!, platforms: platforms))
         #expect(link.platformID == "youtube")
         #expect(link.canonicalKey == "youtube:video:abc123")
+        #expect(link.hasStableContentID)
         #expect(link.url.absoluteString.contains("utm_source") == false)
         #expect(WatchLaterLinkValidator.validate(URL(string: "http://m.youtube.com/watch?v=abc")!, platforms: platforms) == nil)
         #expect(WatchLaterLinkValidator.validate(URL(string: "https://youtube.example/watch?v=abc")!, platforms: platforms) == nil)
+        #expect(WatchLaterLinkValidator.validate(URL(string: "https://m.youtube.com/")!, platforms: platforms)?.hasStableContentID == false)
     }
 
     @Test func equivalentProviderLinksDeduplicateByContentID() throws {
