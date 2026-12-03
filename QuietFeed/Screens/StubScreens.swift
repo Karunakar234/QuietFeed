@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import WebKit
 import Charts
 
-struct BlockingScreen: View {
+private struct LegacyBlockingScreen: View {
     @Environment(FocusSessionStore.self) private var focus
     @State private var notificationMessage: String?
 
@@ -79,7 +79,7 @@ struct BlockingScreen: View {
     }
 }
 
-struct StatsScreen: View {
+private struct LegacyStatsScreen: View {
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(UsageStore.self) private var usage
     @Environment(RuleStore.self) private var ruleStore
