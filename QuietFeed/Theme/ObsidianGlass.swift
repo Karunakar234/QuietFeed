@@ -197,6 +197,32 @@ struct ObsidianGlassCard<Content: View>: View {
     }
 }
 
+struct GlassEmptyState: View {
+    let symbol: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+
+    var body: some View {
+        VStack(spacing: Space.s12) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(ObsidianGlass.cyan)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(ObsidianGlass.primaryText)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(ObsidianGlass.secondaryText)
+                .multilineTextAlignment(.center)
+        }
+        .padding(Space.s24)
+        .frame(maxWidth: .infinity)
+        .obsidianGlassSurface(cornerRadius: Radius.lg)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct PlatformGlassTile: View {
     let name: String
     let symbol: String
