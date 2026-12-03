@@ -295,9 +295,11 @@ struct PlatformScreen: View {
     private var browserTopBar: some View {
         WebTopBar(
             title: platform.name,
-            symbol: platform.symbol,
+            platformID: platform.id,
             accountLabel: accountLabel,
+            isCompact: model?.isImmersive ?? false,
             showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
+            showsForward: model?.canGoForward ?? false,
             backReturnsToChat: model?.isSingleItem ?? false,
             onClose: { close() },
             onPost: { showQuickPost = true },
@@ -307,11 +309,14 @@ struct PlatformScreen: View {
             onSave: { saveCurrentPage() },
             onDiagnostics: { showDiagnostics = true },
             onBack: { model?.goBack() },
+            onForward: { model?.goForward() },
+            onExpand: { model?.revealBrowserControls() },
             onAccount: { showAccounts = true },
             onReload: { model?.reload() },
             filtersPaused: filtersPaused,
             onToggleFilters: { toggleFilters() },
-            onOpenInSafari: openInSafari
+            onOpenInSafari: openInSafari,
+            currentURL: model?.currentURL
         )
     }
 
@@ -507,6 +512,8 @@ struct PlatformScreen: View {
         case .offline, .error:
             WebStateOverlay(
                 state: model.state,
+                platformID: platform.id,
+                platformName: platform.name,
                 retry: { model.reload() },
                 openInSafari: openInSafari,
                 copyDiagnostics: { showDiagnostics = true }
@@ -516,6 +523,8 @@ struct PlatformScreen: View {
         case .playbackError:
             WebStateOverlay(
                 state: model.state,
+                platformID: platform.id,
+                platformName: platform.name,
                 retry: { model.reload() },
                 openInSafari: openInSafari,
                 copyDiagnostics: { showDiagnostics = true }
@@ -523,7 +532,12 @@ struct PlatformScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.color.bg)
         default:
-            WebStateOverlay(state: model.state, retry: { model.reload() })
+            WebStateOverlay(
+                state: model.state,
+                platformID: platform.id,
+                platformName: platform.name,
+                retry: { model.reload() }
+            )
                 .allowsHitTesting(false)
         }
     }

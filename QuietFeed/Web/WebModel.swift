@@ -17,6 +17,8 @@ final class WebModel: NSObject {
     private(set) var state: WebState = .loading(progress: 0)
     private(set) var isSingleItem = false
     private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    private(set) var currentURL: URL?
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false
@@ -166,6 +168,7 @@ final class WebModel: NSObject {
             view.observe(\.url, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? nil
                 MainActor.assumeIsolated {
+                    self?.currentURL = value
                     self?.urlChanged(value)
                 }
             },
@@ -173,6 +176,12 @@ final class WebModel: NSObject {
                 let value = change.newValue ?? false
                 MainActor.assumeIsolated {
                     self?.canGoBack = value
+                }
+            },
+            view.observe(\.canGoForward, options: [.new]) { [weak self] _, change in
+                let value = change.newValue ?? false
+                MainActor.assumeIsolated {
+                    self?.canGoForward = value
                 }
             }
         ]
@@ -339,6 +348,17 @@ final class WebModel: NSObject {
 
     func goBack() {
         if webView.canGoBack { webView.goBack() } else { loadHome() }
+    }
+
+    func goForward() {
+        guard webView.canGoForward else { return }
+        webView.goForward()
+    }
+
+    /// Reveals the native browser toolbar without changing the website's scroll position.
+    func revealBrowserControls() {
+        scrollRun = 0
+        isImmersive = false
     }
 
     /// Whether the page is a music player with next and previous songs.

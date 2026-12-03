@@ -18,6 +18,31 @@ enum ObsidianGlass {
     static let restrainedShadow = Color.black.opacity(0.28)
 }
 
+/// Restrained provider identity used on top of the single Obsidian Glass appearance.
+/// Accent colors never replace the app background and are intentionally kept to reflections,
+/// borders, and small brand marks.
+enum PlatformAccentProvider {
+    static func color(for platformID: String) -> Color {
+        switch platformID {
+        case "youtube": return Color(red: 1, green: 0, blue: 0.20)
+        case "youtube_music": return Color(red: 1, green: 0.09, blue: 0.27)
+        case "spotify": return Color(red: 0.12, green: 0.84, blue: 0.38)
+        case "instagram": return Color(red: 0.85, green: 0.27, blue: 0.94)
+        case "facebook": return Color(red: 0.09, green: 0.47, blue: 0.95)
+        case "reddit": return Color(red: 1, green: 0.27, blue: 0)
+        case "pandora": return Color(red: 0.21, green: 0.40, blue: 1)
+        case "netflix": return Color(red: 0.90, green: 0.04, blue: 0.08)
+        case "amazon_prime": return Color(red: 0.10, green: 0.66, blue: 0.94)
+        case "hbo_max": return Color(red: 0.48, green: 0.31, blue: 0.95)
+        case "disney_plus": return Color(red: 0.20, green: 0.48, blue: 1)
+        case "hulu": return Color(red: 0.11, green: 0.90, blue: 0.40)
+        case "paramount_plus": return Color(red: 0.16, green: 0.48, blue: 0.96)
+        case "peacock": return Color(red: 0.97, green: 0.70, blue: 0.14)
+        default: return ObsidianGlass.cyan
+        }
+    }
+}
+
 struct ObsidianGlassSurface: ViewModifier {
     let cornerRadius: CGFloat
     var ambientColor: Color = ObsidianGlass.cyan

@@ -2,6 +2,11 @@
 // Every component reads Theme tokens only (no raw colours or sizes).
 // Open DesignGallery in Xcode previews (light, dark, XXL text) as the design check.
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 // MARK: - Button
 
@@ -230,6 +235,8 @@ enum WebState: Equatable {
 
 struct WebStateOverlay: View {
     let state: WebState
+    var platformID = ""
+    var platformName = "Platform"
     var retry: () -> Void = {}
     var openInSafari: (() -> Void)? = nil
     var copyDiagnostics: (() -> Void)? = nil
@@ -238,8 +245,7 @@ struct WebStateOverlay: View {
     var body: some View {
         switch state {
         case .loading(let p):
-            VStack { ProgressView(value: p).tint(Theme.color.accent); Spacer() }
-                .accessibilityLabel("Loading").accessibilityValue("\(Int(p * 100)) percent")
+            PlatformLoadingView(platformID: platformID, platformName: platformName, progress: p)
         case .loaded:
             EmptyView()
         case .offline:
@@ -278,13 +284,44 @@ struct WebStateOverlay: View {
     }
 }
 
+/// A lightweight native loading state. It uses no timer or animated gradient and leaves the
+/// persistent browser toolbar outside this overlay reachable throughout navigation.
+struct PlatformLoadingView: View {
+    let platformID: String
+    let platformName: String
+    let progress: Double
+
+    private var accent: Color { PlatformAccentProvider.color(for: platformID) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            PlatformBrandIcon(platformID: platformID, size: 42)
+            Text("Opening \(platformName)")
+                .font(.headline)
+                .foregroundStyle(ObsidianGlass.primaryText)
+            ProgressView(value: progress)
+                .tint(accent)
+                .frame(maxWidth: 180)
+        }
+        .padding(22)
+        .obsidianGlassSurface(cornerRadius: 20, ambientColor: accent)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(ObsidianGlass.background.opacity(0.84))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Loading \(platformName)")
+        .accessibilityValue("\(Int(progress * 100)) percent")
+    }
+}
+
 // MARK: - Web top bar (S07–S09)
 
 struct WebTopBar: View {
     let title: String
-    var symbol = "globe"
+    var platformID = ""
     var accountLabel: String? = nil
+    var isCompact = false
     var showsBack = false
+    var showsForward = false
     /// The page is a single item someone sent, so Back returns to the chat it came from.
     var backReturnsToChat = false
     var onClose: (() -> Void)? = nil
@@ -295,18 +332,60 @@ struct WebTopBar: View {
     var onSave: (() -> Void)? = nil
     var onDiagnostics: (() -> Void)? = nil
     var onBack: () -> Void = {}
+    var onForward: () -> Void = {}
+    var onExpand: () -> Void = {}
     var onAccount: () -> Void = {}
     var onReload: () -> Void = {}
     var filtersPaused = false
     var onToggleFilters: () -> Void = {}
     var onOpenInSafari: (() -> Void)? = nil
+    var currentURL: URL? = nil
+
+    private var accent: Color { PlatformAccentProvider.color(for: platformID) }
 
     /// A minimal header kept apart from the page, so it never sits over the site's own controls:
     /// Back and the platform's name on the leading side, Refresh, Mini Player and Close on the
     /// trailing side. Account and posting live in the name's menu. Each control is its own piece
     /// of Liquid Glass; glass shapes are 36pt, inside full 44pt tap targets.
     var body: some View {
-        HStack(spacing: Space.s4) {
+        Group {
+            if isCompact { compactBar } else { expandedBar }
+        }
+        .frame(height: 48)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .buttonStyle(.plain)
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    LinearGradient(
+                        colors: [ObsidianGlass.highlight.opacity(0.58), ObsidianGlass.panel.opacity(0.72)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.23), accent.opacity(0.34), .white.opacity(0.08)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 0.8
+                )
+        }
+        .overlay(alignment: .bottom) {
+            Capsule().fill(accent.opacity(0.30)).frame(width: isCompact ? 54 : 118, height: 1)
+        }
+        .shadow(color: accent.opacity(0.10), radius: 10, y: 4)
+        .padding(.horizontal, isCompact ? 72 : 12)
+        .padding(.top, 4)
+        .animation(Motion.gentle, value: isCompact)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var expandedBar: some View {
+        HStack(spacing: 2) {
             Button(action: onBack) {
                 Label(backReturnsToChat ? "Back to chat" : "Back", systemImage: "chevron.backward")
                     .labelStyle(.iconOnly)
@@ -352,6 +431,10 @@ struct WebTopBar: View {
             Spacer(minLength: 0)
 
             Menu {
+                Button("Go Back", systemImage: "chevron.backward", action: onBack)
+                    .disabled(!showsBack)
+                Button("Go Forward", systemImage: "chevron.forward", action: onForward)
+                    .disabled(!showsForward)
                 if let onFilters {
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle", action: onFilters)
                 }
@@ -366,6 +449,19 @@ struct WebTopBar: View {
                           systemImage: filtersPaused ? "line.3.horizontal.decrease.circle.fill" : "pause.circle")
                 }
                 Button("Reload", systemImage: "arrow.clockwise", action: onReload)
+                if let currentURL {
+                    ShareLink(item: currentURL) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    Button("Copy URL", systemImage: "doc.on.doc") {
+                        #if canImport(UIKit)
+                        UIPasteboard.general.url = currentURL
+                        #elseif canImport(AppKit)
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(currentURL.absoluteString, forType: .string)
+                        #endif
+                    }
+                }
                 if let onOpenInSafari {
                     Button("Open in Safari", systemImage: "safari", action: onOpenInSafari)
                 }
@@ -390,27 +486,30 @@ struct WebTopBar: View {
                     .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
         }
-        .foregroundStyle(Theme.color.text)
-        .buttonStyle(.borderless)
-        .controlSize(.large)
-        .padding(.horizontal, Space.s12)
-        .frame(minHeight: Layout.webTopBar + Space.s8)
-        .background(ObsidianGlass.panel.opacity(0.52), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
-                .strokeBorder(ObsidianGlass.hairline)
+        .padding(.horizontal, 4)
+    }
+
+    private var compactBar: some View {
+        Button(action: onExpand) {
+            HStack(spacing: 8) {
+                PlatformBrandIcon(platformID: platformID, size: 24)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down.circle.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Capsule())
         }
-        .padding(.horizontal, Space.s8)
-        .padding(.top, Space.s4)
+        .accessibilityLabel("Show \(title) browser controls")
+        .accessibilityHint("Expands the browser toolbar")
     }
 
     private func titleLabel(showingAccount: Bool) -> some View {
         HStack(spacing: Space.s8) {
-            Image(systemName: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.color.accent)
-                .accessibilityHidden(true)
+            PlatformBrandIcon(platformID: platformID, size: 26)
             Text(title).font(TypeRole.headline)
             if showingAccount, let accountLabel {
                 Text("· \(accountLabel)").font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)
