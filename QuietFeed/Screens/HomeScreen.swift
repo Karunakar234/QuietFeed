@@ -26,6 +26,9 @@ struct HomeScreen: View {
     @State private var showBlockedMessage = false
     @State private var launcherDestination: LauncherDestination?
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
+    @AppStorage("showHomeContinueWatching") private var showHomeContinueWatching = true
+    @AppStorage("showHomeFavorites") private var showHomeFavorites = true
+    @AppStorage("showHomeSavedLibrary") private var showHomeSavedLibrary = true
     @AppStorage("showHomeRecents") private var showHomeRecents = true
     @AppStorage("showHomeInsights") private var showHomeInsights = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -109,7 +112,7 @@ struct HomeScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s24) {
-                    if search.isEmpty { continueWatchingSection }
+                    if search.isEmpty && showHomeContinueWatching { continueWatchingSection }
                     if showFocusModeCard && focus.isEnabled {
                         FocusModeHero { showFocusControls = true }
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -144,10 +147,10 @@ struct HomeScreen: View {
                             Button("Manage favorites") { launcherDestination = .all }
                                 .buttonStyle(.app(.secondary, .md))
                         }
-                        favoritesRow
-                        savedLibraryLink
+                        if showHomeFavorites { favoritesRow }
+                        if showHomeSavedLibrary { savedLibraryLink }
                         if showHomeRecents && !recents.isEmpty { recentRow }
-                        if !watchLaterItems.isEmpty { watchLaterSection }
+                        if showHomeSavedLibrary && !watchLaterItems.isEmpty { watchLaterSection }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
                         if showHomeInsights { InsightsCard() }
@@ -242,6 +245,9 @@ struct HomeScreen: View {
             EditHomeScreen(
                 settings: settings,
                 platforms: ruleStore.platforms,
+                showsContinueWatching: showHomeContinueWatching,
+                showsFavorites: showHomeFavorites,
+                showsSavedLibrary: showHomeSavedLibrary,
                 showsRecents: showHomeRecents,
                 showsInsights: showHomeInsights
             )

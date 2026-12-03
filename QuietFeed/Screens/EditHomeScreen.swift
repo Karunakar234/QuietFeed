@@ -7,12 +7,23 @@ struct EditHomeScreen: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
+    @AppStorage("showHomeContinueWatching") private var savedShowsContinueWatching = true
+    @AppStorage("showHomeFavorites") private var savedShowsFavorites = true
+    @AppStorage("showHomeSavedLibrary") private var savedShowsSavedLibrary = true
     @AppStorage("showHomeRecents") private var savedShowsRecents = true
     @AppStorage("showHomeInsights") private var savedShowsInsights = true
     @State private var draft: HomeLayoutDraft
     @State private var saveError: String?
 
-    init(settings: [PlatformSetting], platforms: [Platform], showsRecents: Bool, showsInsights: Bool) {
+    init(
+        settings: [PlatformSetting],
+        platforms: [Platform],
+        showsContinueWatching: Bool,
+        showsFavorites: Bool,
+        showsSavedLibrary: Bool,
+        showsRecents: Bool,
+        showsInsights: Bool
+    ) {
         self.settings = settings
         self.platforms = platforms
         let platformByID = Dictionary(uniqueKeysWithValues: platforms.map { ($0.id, $0) })
@@ -29,6 +40,9 @@ struct EditHomeScreen: View {
         }
         _draft = State(initialValue: HomeLayoutDraft(
             platforms: layouts,
+            showsContinueWatching: showsContinueWatching,
+            showsFavorites: showsFavorites,
+            showsSavedLibrary: showsSavedLibrary,
             showsRecents: showsRecents,
             showsInsights: showsInsights
         ))
@@ -78,7 +92,10 @@ struct EditHomeScreen: View {
                     }
                 }
 
-                Section("Optional Sections") {
+                Section("Home Sections") {
+                    Toggle("Continue Watching", isOn: $draft.showsContinueWatching)
+                    Toggle("Favorites", isOn: $draft.showsFavorites)
+                    Toggle("Saved Library", isOn: $draft.showsSavedLibrary)
                     Toggle("Recently Opened", isOn: $draft.showsRecents)
                     Toggle("Usage Insights", isOn: $draft.showsInsights)
                 }
@@ -108,6 +125,9 @@ struct EditHomeScreen: View {
         draft.apply(to: settings)
         do {
             try context.save()
+            savedShowsContinueWatching = draft.showsContinueWatching
+            savedShowsFavorites = draft.showsFavorites
+            savedShowsSavedLibrary = draft.showsSavedLibrary
             savedShowsRecents = draft.showsRecents
             savedShowsInsights = draft.showsInsights
             LauncherSnapshot.publish(settings: settings, platforms: platforms)

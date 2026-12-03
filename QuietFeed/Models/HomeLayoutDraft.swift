@@ -11,6 +11,9 @@ struct HomePlatformLayout: Identifiable, Equatable {
 
 struct HomeLayoutDraft: Equatable {
     var platforms: [HomePlatformLayout]
+    var showsContinueWatching: Bool = true
+    var showsFavorites: Bool = true
+    var showsSavedLibrary: Bool = true
     var showsRecents: Bool
     var showsInsights: Bool
 
