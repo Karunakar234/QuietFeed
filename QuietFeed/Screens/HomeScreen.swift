@@ -13,6 +13,7 @@ struct HomeScreen: View {
     @Query private var accounts: [Account]
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var watchLaterItems: [WatchLaterItem]
     @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
+    @Query(sort: \SavedCollection.sortOrder) private var savedCollections: [SavedCollection]
     @Environment(\.modelContext) private var context
     @State private var search = ""
     @State private var isSearchPresented = false
@@ -112,7 +113,6 @@ struct HomeScreen: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s24) {
-                    if search.isEmpty && showHomeContinueWatching { continueWatchingSection }
                     if showFocusModeCard && focus.isEnabled {
                         FocusModeHero { showFocusControls = true }
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -148,9 +148,16 @@ struct HomeScreen: View {
                                 .buttonStyle(.app(.secondary, .md))
                         }
                         if showHomeFavorites { favoritesRow }
-                        if showHomeSavedLibrary { savedLibraryLink }
+                        if showHomeContinueWatching { continueWatchingSection }
                         if showHomeRecents && !recents.isEmpty { recentRow }
                         if showHomeSavedLibrary && !watchLaterItems.isEmpty { watchLaterSection }
+                        if showHomeSavedLibrary && !savedCollections.isEmpty {
+                            SavedCollectionsHomeSection(collections: savedCollections) { collection in
+                                searchCollection = collection
+                                showSavedLibrary = true
+                            }
+                        }
+                        if showHomeSavedLibrary { savedLibraryLink }
                         platformGrid
                         if !shownPicks.isEmpty { recommendations }
                         if showHomeInsights { InsightsCard() }
@@ -696,6 +703,38 @@ private struct ResumeCard: View {
                 Button("Not now", action: dismiss)
                     .buttonStyle(.app(.ghost, .md))
             }
+        }
+    }
+}
+
+private struct SavedCollectionsHomeSection: View {
+    let collections: [SavedCollection]
+    let open: (SavedCollection) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Label("Collections", systemImage: "rectangle.stack.fill")
+                .font(TypeRole.headline)
+                .accessibilityAddTraits(.isHeader)
+
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: Space.s8) {
+                    ForEach(collections) { collection in
+                        Button {
+                            QuietHaptics.selection()
+                            open(collection)
+                        } label: {
+                            Label(collection.name, systemImage: "folder.fill")
+                                .font(TypeRole.footnote.weight(.semibold))
+                                .padding(.horizontal, Space.s12)
+                                .frame(minHeight: Layout.minTap)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
         }
     }
 }
