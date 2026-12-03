@@ -16,6 +16,20 @@ enum MediaMetadataStatus: String, Codable {
     case removed
 }
 
+enum MediaAvailability: String, Codable, CaseIterable {
+    case unknown
+    case available
+    case unavailable
+    case removed
+}
+
+enum MediaMetadataSource: String, Codable {
+    case none
+    case providerPage
+    case shareExtension
+    case user
+}
+
 /// A privacy-safe snapshot of metadata exposed by the currently loaded provider page.
 /// The app never guesses absent fields and never reads cookies or account data.
 struct MediaMetadata: Equatable, Sendable {
@@ -105,12 +119,126 @@ final class SavedCollection {
     var name: String
     var sortOrder: Int
     var createdAt: Date
+    var collectionDescription: String = ""
+    var symbolName: String = "rectangle.stack.fill"
+    var coverArtworkURLString: String? = nil
 
     init(id: UUID = UUID(), name: String, sortOrder: Int, createdAt: Date = .now) {
         self.id = id
         self.name = name
         self.sortOrder = sortOrder
         self.createdAt = createdAt
+    }
+}
+
+enum SmartCollectionKind: String, CaseIterable, Identifiable, Codable {
+    case recentlyAdded
+    case recentlyPlayed
+    case unfinished
+    case completed
+    case longMedia
+    case shortMedia
+    case music
+    case playlists
+    case favorites
+
+    var id: Self { self }
+}
+
+struct UniversalLibraryItem: Identifiable, Equatable {
+    let canonicalKey: String
+    let platformID: String
+    let url: URL?
+    let title: String
+    let thumbnailURL: URL?
+    let creatorName: String?
+    let mediaType: MediaType
+    let duration: TimeInterval?
+    let position: TimeInterval
+    let dateAdded: Date?
+    let lastPlayed: Date?
+    let isFavorite: Bool
+    let tags: [String]
+    let availability: MediaAvailability
+    let isSaved: Bool
+
+    var id: String { canonicalKey }
+    var progress: Double? {
+        guard let duration, duration.isFinite, duration > 0 else { return nil }
+        return min(max(position / duration, 0), 1)
+    }
+    var isCompleted: Bool { progress.map { $0 >= 0.9 } ?? false }
+}
+
+enum UniversalLibraryLogic {
+    static func merge(saved: [WatchLaterItem], history: [PlaybackHistoryItem]) -> [UniversalLibraryItem] {
+        let savedByKey = Dictionary(saved.map { ($0.canonicalKey, $0) }, uniquingKeysWith: { first, _ in first })
+        let historyByKey = Dictionary(history.map { ($0.canonicalKey, $0) }, uniquingKeysWith: { first, second in
+            first.updatedAt >= second.updatedAt ? first : second
+        })
+        let keys = Set(savedByKey.keys).union(historyByKey.keys)
+        return keys.compactMap { key in
+            let savedItem = savedByKey[key]
+            let historyItem = historyByKey[key]
+            let url = historyItem?.url ?? savedItem?.url
+            guard url != nil else { return nil }
+            return UniversalLibraryItem(
+                canonicalKey: key,
+                platformID: historyItem?.platformID ?? savedItem?.platformID ?? "",
+                url: url,
+                title: preferredTitle(saved: savedItem, history: historyItem),
+                thumbnailURL: historyItem?.thumbnailURL ?? savedItem?.thumbnailURL,
+                creatorName: historyItem?.creatorName ?? savedItem?.creatorName,
+                mediaType: historyItem?.mediaType ?? savedItem?.mediaType ?? .unknown,
+                duration: historyItem?.totalDuration ?? savedItem?.totalDuration,
+                position: historyItem?.position ?? savedItem?.playbackPosition ?? 0,
+                dateAdded: savedItem?.savedAt,
+                lastPlayed: historyItem?.updatedAt ?? savedItem?.lastPlayedAt,
+                isFavorite: savedItem?.isFavorite ?? false,
+                tags: savedItem?.tags ?? [],
+                availability: savedItem?.availability ?? .unknown,
+                isSaved: savedItem != nil
+            )
+        }
+    }
+
+    static func items(_ items: [UniversalLibraryItem], in kind: SmartCollectionKind, now: Date = .now) -> [UniversalLibraryItem] {
+        switch kind {
+        case .recentlyAdded:
+            return items.filter { ($0.dateAdded ?? .distantPast) >= now.addingTimeInterval(-30 * 86_400) }
+        case .recentlyPlayed:
+            return items.filter { $0.lastPlayed != nil }.sorted { ($0.lastPlayed ?? .distantPast) > ($1.lastPlayed ?? .distantPast) }
+        case .unfinished:
+            return items.filter { ($0.progress ?? 0) > 0 && !$0.isCompleted }
+        case .completed:
+            return items.filter(\.isCompleted)
+        case .longMedia:
+            return items.filter { ($0.duration ?? 0) >= 20 * 60 }
+        case .shortMedia:
+            return items.filter { ($0.duration ?? .infinity) <= 10 * 60 }
+        case .music:
+            return items.filter { $0.mediaType == .audio }
+        case .playlists:
+            return items.filter { $0.mediaType == .playlist }
+        case .favorites:
+            return items.filter(\.isFavorite)
+        }
+    }
+
+    static func search(_ items: [UniversalLibraryItem], query: String) -> [UniversalLibraryItem] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return items }
+        return items.filter {
+            $0.title.localizedStandardContains(query)
+                || ($0.creatorName?.localizedStandardContains(query) ?? false)
+                || $0.platformID.localizedStandardContains(query)
+                || $0.tags.contains { $0.localizedStandardContains(query) }
+        }
+    }
+
+    private static func preferredTitle(saved: WatchLaterItem?, history: PlaybackHistoryItem?) -> String {
+        if saved?.isTitleUserEdited == true { return saved?.title ?? history?.title ?? "Saved media" }
+        return history?.title ?? saved?.title ?? "Saved media"
     }
 }
 

@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-struct SavedLibraryScreen: View {
+struct LegacySavedLibraryScreen: View {
     private enum LibrarySort: String, CaseIterable, Identifiable {
         case recent = "Recently Saved"
         case title = "Title"

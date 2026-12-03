@@ -623,6 +623,135 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(LocalSearch.savedVideos(matching: "weekend", items: [item], platforms: platforms,
                                        collections: [collection], memberships: [membership]).count == 1)
     }
+
+    @Test func legacySavedItemDefaultsAreMigrationSafe() {
+        let item = WatchLaterItem(canonicalKey: "youtube:video:legacy-fields", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=legacy-fields")!, title: "Legacy")
+
+        #expect(item.thumbnailURL == nil)
+        #expect(item.mediaType == .unknown)
+        #expect(item.progress == nil)
+        #expect(item.tags.isEmpty)
+        #expect(!item.isFavorite)
+        #expect(item.availability == .unknown)
+    }
+
+    @Test func universalLibraryMergesSavedAndHistoryWithoutDuplicates() throws {
+        let url = URL(string: "https://m.youtube.com/watch?v=merge")!
+        let saved = WatchLaterItem(canonicalKey: "youtube:video:merge", platformID: "youtube", url: url,
+                                   title: "My renamed title")
+        saved.rename(to: "My renamed title")
+        saved.tags = ["Learning", "learning", "Swift"]
+        let history = PlaybackHistoryItem(canonicalKey: saved.canonicalKey, platformID: "youtube", url: url,
+                                          title: "Provider title", position: 30, wasPlaying: false, accountID: nil)
+        history.totalDuration = 120
+
+        let merged = UniversalLibraryLogic.merge(saved: [saved], history: [history])
+        let item = try #require(merged.first)
+        #expect(merged.count == 1)
+        #expect(item.title == "My renamed title")
+        #expect(item.progress == 0.25)
+        #expect(item.tags == ["Learning", "Swift"])
+        #expect(item.isSaved)
+    }
+
+    @Test func smartCollectionsExcludeMissingMetadata() {
+        let known = UniversalLibraryItem(
+            canonicalKey: "known", platformID: "youtube", url: nil, title: "Known", thumbnailURL: nil,
+            creatorName: nil, mediaType: .video, duration: 1_800, position: 300, dateAdded: .now,
+            lastPlayed: .now, isFavorite: true, tags: [], availability: .available, isSaved: true
+        )
+        let unknown = UniversalLibraryItem(
+            canonicalKey: "unknown", platformID: "youtube", url: nil, title: "Unknown", thumbnailURL: nil,
+            creatorName: nil, mediaType: .unknown, duration: nil, position: 0, dateAdded: nil,
+            lastPlayed: nil, isFavorite: false, tags: [], availability: .unknown, isSaved: true
+        )
+
+        #expect(UniversalLibraryLogic.items([known, unknown], in: .longMedia).map(\.id) == [known.id])
+        #expect(UniversalLibraryLogic.items([known, unknown], in: .unfinished).map(\.id) == [known.id])
+        #expect(UniversalLibraryLogic.items([known, unknown], in: .favorites).map(\.id) == [known.id])
+    }
+
+    @Test func universalSearchMatchesCreatorPlatformAndTags() {
+        let item = UniversalLibraryItem(
+            canonicalKey: "search", platformID: "spotify", url: nil, title: "Morning Focus", thumbnailURL: nil,
+            creatorName: "Quiet Artist", mediaType: .audio, duration: 180, position: 0, dateAdded: .now,
+            lastPlayed: nil, isFavorite: false, tags: ["Coding"], availability: .available, isSaved: true
+        )
+
+        #expect(UniversalLibraryLogic.search([item], query: "artist").count == 1)
+        #expect(UniversalLibraryLogic.search([item], query: "spotify").count == 1)
+        #expect(UniversalLibraryLogic.search([item], query: "coding").count == 1)
+        #expect(UniversalLibraryLogic.search([item], query: "travel").isEmpty)
+    }
+
+    @Test func tenThousandRecordSearchRemainsBounded() {
+        let items = (0..<10_000).map { index in
+            UniversalLibraryItem(
+                canonicalKey: "youtube:video:\(index)", platformID: "youtube", url: nil,
+                title: "Synthetic media \(index)", thumbnailURL: nil, creatorName: "Creator \(index % 50)",
+                mediaType: .video, duration: 600, position: 30, dateAdded: .now, lastPlayed: nil,
+                isFavorite: false, tags: ["tag\(index % 20)"], availability: .available, isSaved: true
+            )
+        }
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            _ = UniversalLibraryLogic.search(items, query: "Synthetic media 9999")
+        }
+
+        #expect(elapsed < .seconds(2))
+    }
+
+    @Test func libraryArchiveRoundTripsWithoutCredentials() throws {
+        let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
+        let item = WatchLaterItem(canonicalKey: "youtube:video:archive", platformID: "youtube",
+                                  url: URL(string: "https://m.youtube.com/watch?v=archive")!, title: "Archive",
+                                  savedAt: timestamp)
+        item.tags = ["Learning"]
+        let collection = SavedCollection(name: "Study", sortOrder: 0, createdAt: timestamp)
+        let membership = SavedCollectionMembership(collectionID: collection.id, itemKey: item.canonicalKey)
+        let archive = LibraryArchiveCodec.makeArchive(saved: [item], collections: [collection],
+                                                      memberships: [membership], history: [], exportedAt: timestamp)
+        let data = try LibraryArchiveCodec.encode(archive)
+        let decoded = try LibraryArchiveCodec.decodeAndValidate(data)
+        let text = try #require(String(data: data, encoding: .utf8))
+
+        #expect(decoded == archive)
+        #expect(!text.localizedCaseInsensitiveContains("cookie"))
+        #expect(!text.localizedCaseInsensitiveContains("password"))
+        #expect(!text.localizedCaseInsensitiveContains("accountID"))
+    }
+
+    @Test func libraryArchiveRejectsInsecureURLsAndBrokenMemberships() throws {
+        let unsafe = LibraryArchive(
+            version: LibraryArchive.currentVersion, exportedAt: .now,
+            savedItems: [.init(canonicalKey: "unsafe", platformID: "youtube",
+                               urlString: "http://youtube.com/watch?v=unsafe", title: "Unsafe", savedAt: .now,
+                               thumbnailURLString: nil, creatorName: nil, mediaType: MediaType.video.rawValue,
+                               totalDuration: nil, playbackPosition: 0, lastPlayedAt: nil, isFavorite: false,
+                               tags: [], availability: MediaAvailability.unknown.rawValue)],
+            collections: [], memberships: [], history: []
+        )
+        let unsafeData = try LibraryArchiveCodec.encode(unsafe)
+        #expect(throws: LibraryArchiveError.invalidURL) {
+            try LibraryArchiveCodec.decodeAndValidate(unsafeData)
+        }
+
+        let safeURL = "https://m.youtube.com/watch?v=valid"
+        let broken = LibraryArchive(
+            version: LibraryArchive.currentVersion, exportedAt: .now,
+            savedItems: [.init(canonicalKey: "valid", platformID: "youtube", urlString: safeURL,
+                               title: "Valid", savedAt: .now, thumbnailURLString: nil, creatorName: nil,
+                               mediaType: MediaType.video.rawValue, totalDuration: nil, playbackPosition: 0,
+                               lastPlayedAt: nil, isFavorite: false, tags: [],
+                               availability: MediaAvailability.available.rawValue)],
+            collections: [], memberships: [.init(collectionID: UUID(), canonicalKey: "valid")], history: []
+        )
+        let brokenData = try LibraryArchiveCodec.encode(broken)
+        #expect(throws: LibraryArchiveError.invalidMembership) {
+            try LibraryArchiveCodec.decodeAndValidate(brokenData)
+        }
+    }
 }
 
 @MainActor

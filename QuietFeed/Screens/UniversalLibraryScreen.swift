@@ -1,0 +1,369 @@
+import SwiftData
+import SwiftUI
+
+struct SavedLibraryScreen: View {
+    @Environment(RuleStore.self) private var ruleStore
+    @Environment(PlayerSession.self) private var session
+    @Environment(FocusSessionStore.self) private var focus
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var savedItems: [WatchLaterItem]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var history: [PlaybackHistoryItem]
+    @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
+    @Query private var memberships: [SavedCollectionMembership]
+    @Query private var accounts: [Account]
+    @State private var searchText = ""
+    @State private var showSearch = false
+    @State private var showOffline = false
+    @State private var showFocusBlocked = false
+
+    private var libraryItems: [UniversalLibraryItem] {
+        UniversalLibraryLogic.merge(saved: savedItems, history: history)
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Space.s20) {
+                LibraryQuickAccessSection(
+                    continueCount: UniversalLibraryLogic.items(libraryItems, in: .unfinished).count,
+                    watchLaterCount: savedItems.count,
+                    favoriteCount: UniversalLibraryLogic.items(libraryItems, in: .favorites).count,
+                    historyCount: history.count
+                )
+                LibraryRecentlyAddedSection(items: Array(savedItems.prefix(8)), platforms: ruleStore.platforms) {
+                    open(canonicalKey: $0)
+                }
+                LibraryCollectionsSection(collections: collections, memberships: memberships)
+                LibrarySmartCollectionsSection(items: libraryItems)
+                LibraryPlatformSection(items: libraryItems, platforms: ruleStore.platforms)
+            }
+            .padding(.horizontal, Space.s16)
+            .padding(.bottom, 96)
+        }
+        .scrollIndicators(.hidden)
+        .background { ObsidianGlassBackground() }
+        .navigationTitle("Library")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Search Library", systemImage: "magnifyingglass") { showSearch = true }
+                Menu("Library options", systemImage: "ellipsis.circle") {
+                    NavigationLink("Manage Watch Later", destination: LegacySavedLibraryScreen())
+                    ShareLink(item: libraryExportJSON, subject: Text("QuietFeed Library Export")) {
+                        Label("Export Library JSON", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showSearch) {
+            NavigationStack {
+                LibrarySearchScreen(items: libraryItems, platforms: ruleStore.platforms, open: open)
+            }
+        }
+        .alert("Connection Required", isPresented: $showOffline) { Button("OK", role: .cancel) {} } message: {
+            Text("Connect to the internet to start playback. Saved titles and collections remain available offline.")
+        }
+        .alert("Focus Session Active", isPresented: $showFocusBlocked) { Button("OK", role: .cancel) {} } message: {
+            Text("Platform opening is blocked inside QuietFeed until the focus session ends.")
+        }
+    }
+
+    private var libraryExportJSON: String {
+        let archive = LibraryArchiveCodec.makeArchive(
+            saved: savedItems,
+            collections: collections,
+            memberships: memberships,
+            history: history
+        )
+        guard let data = try? LibraryArchiveCodec.encode(archive),
+              let string = String(data: data, encoding: .utf8) else { return "{}" }
+        return string
+    }
+
+    private func open(canonicalKey: String) {
+        guard connectivity.isOnline else { showOffline = true; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { showFocusBlocked = true; return }
+        guard let item = libraryItems.first(where: { $0.canonicalKey == canonicalKey }),
+              let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+        if let historyItem = history.first(where: { $0.canonicalKey == canonicalKey }),
+           let accountID = historyItem.accountID,
+           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
+            AccountSelection.select(account, in: accounts)
+        }
+        session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: true)
+    }
+}
+
+private struct LibraryQuickAccessSection: View {
+    let continueCount: Int
+    let watchLaterCount: Int
+    let favoriteCount: Int
+    let historyCount: Int
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.s8) {
+            LibraryQuickCard(title: "Continue Watching", count: continueCount, symbol: "play.circle.fill")
+            LibraryQuickCard(title: "Watch Later", count: watchLaterCount, symbol: "bookmark.fill")
+            LibraryQuickCard(title: "Favorites", count: favoriteCount, symbol: "heart.fill")
+            LibraryQuickCard(title: "History", count: historyCount, symbol: "clock.arrow.circlepath")
+        }
+    }
+}
+
+private struct LibraryQuickCard: View {
+    let title: LocalizedStringResource
+    let count: Int
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: Space.s8) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(Theme.color.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text("\(count) items").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Space.s16)
+        .obsidianGlassSurface(cornerRadius: Radius.md)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct LibraryRecentlyAddedSection: View {
+    let items: [WatchLaterItem]
+    let platforms: [Platform]
+    let open: (String) -> Void
+
+    var body: some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s8) {
+                LibrarySectionHeader(title: "Recently Added", symbol: "sparkles")
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: Space.s8) {
+                        ForEach(items) { item in
+                            ObsidianLibraryLandscapeCard(
+                                title: item.title,
+                                subtitle: platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID,
+                                thumbnailURL: item.thumbnailURL,
+                                platformID: item.platformID,
+                                progress: item.progress,
+                                action: { open(item.canonicalKey) }
+                            )
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+}
+
+private struct LibraryCollectionsSection: View {
+    let collections: [SavedCollection]
+    let memberships: [SavedCollectionMembership]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            HStack {
+                LibrarySectionHeader(title: "Your Collections", symbol: "rectangle.stack.fill")
+                Spacer()
+                NavigationLink("Manage", destination: LegacySavedLibraryScreen()).font(.subheadline)
+            }
+            if collections.isEmpty {
+                GlassEmptyState(symbol: "rectangle.stack.badge.plus", title: "No Collections", message: "Create a collection to organize saved media.")
+            } else {
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: Space.s8) {
+                        ForEach(collections) { collection in
+                            NavigationLink(destination: SavedCollectionScreen(collection: collection)) {
+                                VStack(alignment: .leading, spacing: Space.s8) {
+                                    Image(systemName: collection.symbolName)
+                                        .font(.title2).foregroundStyle(Theme.color.accent)
+                                    Text(collection.name).font(.headline).lineLimit(1)
+                                    Text("\(memberships.count { $0.collectionID == collection.id }) items")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(width: 148, alignment: .leading)
+                                .padding(Space.s16)
+                                .obsidianGlassSurface(cornerRadius: Radius.md)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+}
+
+private struct LibrarySmartCollectionsSection: View {
+    let items: [UniversalLibraryItem]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            LibrarySectionHeader(title: "Smart Collections", symbol: "wand.and.stars")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: Space.s8)], spacing: Space.s8) {
+                ForEach(SmartCollectionKind.allCases, id: \.rawValue) { kind in
+                    let count = UniversalLibraryLogic.items(items, in: kind).count
+                    HStack {
+                        Image(systemName: kind.symbol).foregroundStyle(Theme.color.accent)
+                        VStack(alignment: .leading) {
+                            Text(kind.title).font(.subheadline.weight(.semibold))
+                            Text("\(count) items").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(Space.s8)
+                    .obsidianGlassSurface(cornerRadius: Radius.sm)
+                }
+            }
+        }
+    }
+}
+
+private struct LibraryPlatformSection: View {
+    let items: [UniversalLibraryItem]
+    let platforms: [Platform]
+
+    private var counts: [(Platform, Int)] {
+        platforms.compactMap { platform in
+            let count = items.count { $0.platformID == platform.id }
+            return count > 0 ? (platform, count) : nil
+        }
+    }
+
+    var body: some View {
+        if !counts.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s8) {
+                LibrarySectionHeader(title: "Browse by Platform", symbol: "square.grid.2x2.fill")
+                ForEach(counts, id: \.0.id) { platform, count in
+                    HStack {
+                        PlatformBrandIcon(platformID: platform.id, size: 28)
+                        Text(platform.name).font(.body.weight(.medium))
+                        Spacer()
+                        Text("\(count)").foregroundStyle(.secondary)
+                    }
+                    .padding(Space.s8)
+                    .obsidianGlassSurface(cornerRadius: Radius.sm)
+                }
+            }
+        }
+    }
+}
+
+private struct LibrarySectionHeader: View {
+    let title: LocalizedStringResource
+    let symbol: String
+
+    var body: some View {
+        Label { Text(title).font(.title3.weight(.semibold)) } icon: {
+            Image(systemName: symbol).foregroundStyle(Theme.color.accent)
+        }
+    }
+}
+
+private struct ObsidianLibraryLandscapeCard: View {
+    let title: String
+    let subtitle: String
+    let thumbnailURL: URL?
+    let platformID: String
+    let progress: Double?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                AsyncImage(url: thumbnailURL) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    ZStack {
+                        Theme.color.surface
+                        PlatformBrandIcon(platformID: platformID, size: 34)
+                    }
+                }
+                .frame(width: 210, height: 118)
+                .clipped()
+                if let progress {
+                    ProgressView(value: progress).tint(Theme.color.accent)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .padding(Space.s8)
+            }
+            .frame(width: 210, alignment: .leading)
+            .obsidianGlassSurface(cornerRadius: Radius.md)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct LibrarySearchScreen: View {
+    let items: [UniversalLibraryItem]
+    let platforms: [Platform]
+    let open: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var matches: [UniversalLibraryItem] { UniversalLibraryLogic.search(items, query: query) }
+
+    var body: some View {
+        List(matches) { item in
+            Button {
+                dismiss()
+                open(item.canonicalKey)
+            } label: {
+                HStack(spacing: Space.s8) {
+                    PlatformBrandIcon(platformID: item.platformID, size: 28)
+                    VStack(alignment: .leading) {
+                        Text(item.title).font(.body.weight(.medium)).lineLimit(2)
+                        Text(item.creatorName ?? platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .searchable(text: $query, prompt: "Titles, creators, platforms, or tags")
+        .scrollContentBackground(.hidden)
+        .background { ObsidianGlassBackground() }
+        .navigationTitle("Search Library")
+        .overlay {
+            if matches.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
+    }
+}
+
+private extension SmartCollectionKind {
+    var title: LocalizedStringResource {
+        switch self {
+        case .recentlyAdded: "Recently Added"
+        case .recentlyPlayed: "Recently Played"
+        case .unfinished: "Unfinished"
+        case .completed: "Completed"
+        case .longMedia: "Long Media"
+        case .shortMedia: "Short Media"
+        case .music: "Music"
+        case .playlists: "Playlists"
+        case .favorites: "Favorites"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .recentlyAdded: "sparkles"
+        case .recentlyPlayed: "clock.fill"
+        case .unfinished: "play.circle"
+        case .completed: "checkmark.circle.fill"
+        case .longMedia: "hourglass"
+        case .shortMedia: "bolt.fill"
+        case .music: "music.note"
+        case .playlists: "music.note.list"
+        case .favorites: "heart.fill"
+        }
+    }
+}
