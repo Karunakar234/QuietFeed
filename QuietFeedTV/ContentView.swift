@@ -12,7 +12,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            TVAuroraBackground()
+            TVObsidianGlassBackground()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 42) {
@@ -147,12 +147,12 @@ private struct TVPlatform: Identifiable {
     ]
 }
 
-private struct TVAuroraBackground: View {
+private struct TVObsidianGlassBackground: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.02, green: 0.03, blue: 0.10), Color(red: 0.08, green: 0.03, blue: 0.20)], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Circle().fill(.purple.opacity(0.35)).frame(width: 700).blur(radius: 140).offset(x: 500, y: -300)
-            Circle().fill(.mint.opacity(0.22)).frame(width: 620).blur(radius: 130).offset(x: -560, y: 360)
+            LinearGradient(colors: [.black, Color(red: 0.025, green: 0.045, blue: 0.075)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill(.blue.opacity(0.12)).frame(width: 700).blur(radius: 140).offset(x: 500, y: -300)
+            Circle().fill(.indigo.opacity(0.10)).frame(width: 620).blur(radius: 130).offset(x: -560, y: 360)
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)

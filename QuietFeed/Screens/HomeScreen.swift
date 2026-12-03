@@ -424,7 +424,11 @@ struct HomeScreen: View {
             }
         }
         .padding(Space.s16)
-        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .background(ObsidianGlass.panel.opacity(0.42), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                .strokeBorder(ObsidianGlass.hairline)
+        }
     }
 
     private var continueWatchingSection: some View {
@@ -444,11 +448,23 @@ struct HomeScreen: View {
                         Button {
                             openHistory(item)
                         } label: {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.s4) {
                                 Text(item.title)
-                                Text(Duration.seconds(item.position).formatted(.time(pattern: .minuteSecond)))
-                                    .font(TypeRole.footnote)
-                                    .foregroundStyle(Theme.color.textMuted)
+                                    .font(TypeRole.headline)
+                                    .lineLimit(2)
+                                HStack(spacing: Space.s4) {
+                                    Text(ruleStore.platform(id: item.platformID)?.name ?? item.platformID)
+                                    Text("•")
+                                    Text(item.updatedAt, style: .relative)
+                                }
+                                .font(TypeRole.footnote)
+                                .foregroundStyle(ObsidianGlass.secondaryText)
+                                Label(
+                                    Duration.seconds(item.position).formatted(.time(pattern: .minuteSecond)),
+                                    systemImage: item.wasPlaying ? "play.fill" : "pause.fill"
+                                )
+                                .font(TypeRole.caption)
+                                .foregroundStyle(ObsidianGlass.cyan)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -460,11 +476,21 @@ struct HomeScreen: View {
                         .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                     }
                     .buttonStyle(.borderless)
+                    .padding(Space.s12)
+                    .background(ObsidianGlass.panel.opacity(0.52), in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                            .strokeBorder(ObsidianGlass.hairline)
+                    }
                 }
             }
         }
         .padding(Space.s16)
-        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .background(ObsidianGlass.panel.opacity(0.42), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                .strokeBorder(ObsidianGlass.hairline)
+        }
     }
 
     private func openHistory(_ item: PlaybackHistoryItem) {
@@ -522,7 +548,11 @@ struct HomeScreen: View {
                        actionTitle: "Add platforms", action: { showPlatforms = true })
         }
         .padding(Space.s16)
-        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .background(ObsidianGlass.panel.opacity(0.42), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                .strokeBorder(ObsidianGlass.hairline)
+        }
     }
 
     /// Starts loading `platform`'s home in the background, in its signed-in account. Waits a
