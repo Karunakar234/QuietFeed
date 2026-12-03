@@ -533,21 +533,17 @@ struct SettingsScreen: View {
         NavigationStack {
             Form {
                 ThemedSection("Appearance") {
-                    Toggle(isOn: lightModeBinding) {
-                        Label {
-                            VStack(alignment: .leading, spacing: Space.s4) {
-                                Text("Light Mode")
-                                Text(appearanceMode == "light"
-                                     ? "Always use a light appearance"
-                                     : "Following System Appearance")
-                                    .font(TypeRole.footnote)
-                                    .foregroundStyle(Theme.color.textMuted)
-                            }
-                        } icon: {
-                            Image(systemName: appearanceMode == "light" ? "sun.max.fill" : "circle.lefthalf.filled")
-                                .foregroundStyle(Theme.color.accent)
+                    Picker("Appearance", selection: appearanceBinding) {
+                        ForEach(QuietAppearance.allCases) { appearance in
+                            Label(appearance.title, systemImage: appearance.symbol)
+                                .tag(appearance)
                         }
                     }
+                    .pickerStyle(.navigationLink)
+
+                    Text("System follows your iPhone. AMOLED uses a true-black background while keeping readable glass surfaces.")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(Theme.color.textMuted)
                 }
 
                 ThemedSection("Content") {
@@ -687,10 +683,13 @@ struct SettingsScreen: View {
         }
     }
 
-    private var lightModeBinding: Binding<Bool> {
+    private var appearanceBinding: Binding<QuietAppearance> {
         Binding(
-            get: { appearanceMode == "light" },
-            set: { appearanceMode = $0 ? "light" : "system" }
+            get: { QuietAppearance(rawValue: appearanceMode) ?? .system },
+            set: {
+                appearanceMode = $0.rawValue
+                QuietHaptics.selection()
+            }
         )
     }
 

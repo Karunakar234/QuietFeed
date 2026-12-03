@@ -124,7 +124,7 @@ struct RootView: View {
     }
 
     private var preferredColorScheme: ColorScheme? {
-        appearanceMode == "light" ? .light : nil
+        (QuietAppearance(rawValue: appearanceMode) ?? .system).preferredColorScheme
     }
 
     /// Opens the platform an "Open Platform" shortcut asked for, once the app is past onboarding.

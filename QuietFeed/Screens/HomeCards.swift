@@ -38,16 +38,24 @@ extension Color {
 /// In Light mode it's a pale wash with fainter glows, so dark text stays readable on it.
 struct AuroraBackground: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @AppStorage("appearanceMode") private var appearanceMode = QuietAppearance.system.rawValue
 
     private var baseColors: [Color] {
-        colorScheme == .dark
-            ? [Neon.navy, Neon.deepViolet, Neon.navy]
-            : [Color(red: 0.96, green: 0.98, blue: 0.98), Color(red: 0.96, green: 0.95, blue: 1.0),
-               Color(red: 0.96, green: 0.98, blue: 0.98)]
+        if appearanceMode == QuietAppearance.amoled.rawValue {
+            return [.black, .black, ObsidianAurora.midnight.opacity(0.72)]
+        }
+        return colorScheme == .dark
+            ? [ObsidianAurora.midnight, ObsidianAurora.navy, Neon.deepViolet]
+            : [Color(red: 0.97, green: 0.985, blue: 0.99), Color(red: 0.96, green: 0.97, blue: 1.0),
+               Color(red: 0.98, green: 0.99, blue: 1.0)]
     }
 
     /// Light mode keeps the same glows at under half the strength.
-    private var glowScale: Double { colorScheme == .dark ? 1 : 0.4 }
+    private var glowScale: Double {
+        guard !reduceTransparency else { return 0 }
+        return colorScheme == .dark ? 0.62 : 0.22
+    }
 
     var body: some View {
         // The glows are an overlay so their fixed sizes never widen the layout: the backdrop
@@ -55,10 +63,10 @@ struct AuroraBackground: View {
         LinearGradient(colors: baseColors, startPoint: .top, endPoint: .bottom)
             .overlay {
                 ZStack {
-                    glow(Neon.violet, opacity: 0.55 * glowScale, width: 520, height: 260, x: 140, y: -340)
-                    glow(Neon.teal, opacity: 0.35 * glowScale, width: 420, height: 200, x: 200, y: -380)
-                    glow(Neon.teal, opacity: 0.22 * glowScale, width: 480, height: 240, x: 190, y: 90)
-                    glow(Neon.violet, opacity: 0.35 * glowScale, width: 540, height: 260, x: -170, y: 430)
+                    glow(ObsidianAurora.purple, opacity: 0.38 * glowScale, width: 520, height: 260, x: 140, y: -340)
+                    glow(ObsidianAurora.cyan, opacity: 0.28 * glowScale, width: 420, height: 200, x: 200, y: -380)
+                    glow(ObsidianAurora.cyan, opacity: 0.16 * glowScale, width: 480, height: 240, x: 190, y: 90)
+                    glow(ObsidianAurora.purple, opacity: 0.24 * glowScale, width: 540, height: 260, x: -170, y: 430)
                 }
             }
             .clipped()
