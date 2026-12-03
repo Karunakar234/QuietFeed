@@ -555,18 +555,21 @@ struct PlatformScreen: View {
     }
 
     private func configurePlaybackHistory(on model: WebModel?, accountID: UUID) {
-        model?.setPlaybackProgressHandler { url, position, wasPlaying in
+        model?.setPlaybackProgressHandler { url, position, wasPlaying, metadata in
             guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
                   link.hasStableContentID else { return }
             let key = link.canonicalKey
             let descriptor = FetchDescriptor<PlaybackHistoryItem>(predicate: #Predicate { $0.canonicalKey == key })
             if let existing = try? context.fetch(descriptor).first {
                 existing.update(url: link.url, position: position, wasPlaying: wasPlaying, accountID: accountID)
+                if let metadata { existing.apply(metadata) }
             } else {
-                context.insert(PlaybackHistoryItem(
+                let item = PlaybackHistoryItem(
                     canonicalKey: link.canonicalKey, platformID: link.platformID, url: link.url,
                     title: platform.name, position: position, wasPlaying: wasPlaying, accountID: accountID
-                ))
+                )
+                if let metadata { item.apply(metadata) }
+                context.insert(item)
             }
             try? context.save()
         }

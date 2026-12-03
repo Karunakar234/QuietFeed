@@ -4,17 +4,155 @@ import UIKit
 #endif
 
 enum ObsidianGlass {
-    static let background = Color.black
-    static let raisedBackground = Color(red: 0.025, green: 0.045, blue: 0.075)
-    static let panel = Color(red: 0.055, green: 0.085, blue: 0.125)
-    static let cyan = Color(red: 0.25, green: 0.88, blue: 0.94)
-    static let electricBlue = Color(red: 0.20, green: 0.56, blue: 1.0)
+    static let background = Color(red: 5 / 255, green: 8 / 255, blue: 15 / 255)
+    static let raisedBackground = Color(red: 8 / 255, green: 18 / 255, blue: 30 / 255)
+    static let panel = Color(red: 16 / 255, green: 28 / 255, blue: 43 / 255)
+    static let highlight = Color(red: 38 / 255, green: 59 / 255, blue: 80 / 255)
+    static let cyan = Color(red: 104 / 255, green: 234 / 255, blue: 245 / 255)
+    static let electricBlue = Color(red: 22 / 255, green: 139 / 255, blue: 184 / 255)
     static let indigo = Color(red: 0.28, green: 0.25, blue: 0.62)
-    static let primaryText = Color.white
-    static let secondaryText = Color.white.opacity(0.68)
-    static let hairline = Color.white.opacity(0.13)
+    static let primaryText = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255)
+    static let secondaryText = Color(red: 167 / 255, green: 178 / 255, blue: 192 / 255)
+    static let hairline = Color.white.opacity(0.16)
     static let selectedHairline = cyan.opacity(0.72)
     static let restrainedShadow = Color.black.opacity(0.28)
+}
+
+struct ObsidianGlassSurface: ViewModifier {
+    let cornerRadius: CGFloat
+    var ambientColor: Color = ObsidianGlass.cyan
+    var isSelected = false
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background {
+                shape.fill(
+                    LinearGradient(
+                        colors: [
+                            ObsidianGlass.highlight.opacity(0.52),
+                            ObsidianGlass.panel.opacity(0.82),
+                            ObsidianGlass.raisedBackground.opacity(0.94)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(alignment: .top) {
+                    LinearGradient(
+                        colors: [.white.opacity(0.20), .white.opacity(0.02), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 18)
+                    .clipShape(shape)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    LinearGradient(
+                        colors: [ambientColor.opacity(isSelected ? 0.34 : 0.24), .clear],
+                        startPoint: .bottomLeading,
+                        endPoint: .topTrailing
+                    )
+                    .frame(height: 20)
+                    .clipShape(shape)
+                }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.20), ambientColor.opacity(isSelected ? 0.72 : 0.22), .white.opacity(0.08)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.8
+                )
+                .allowsHitTesting(false)
+            }
+            .shadow(color: ObsidianGlass.restrainedShadow, radius: 7, y: 4)
+    }
+}
+
+extension View {
+    func obsidianGlassSurface(
+        cornerRadius: CGFloat = 16,
+        ambientColor: Color = ObsidianGlass.cyan,
+        isSelected: Bool = false
+    ) -> some View {
+        modifier(ObsidianGlassSurface(cornerRadius: cornerRadius, ambientColor: ambientColor, isSelected: isSelected))
+    }
+}
+
+struct PlatformBrandIcon: View {
+    let platformID: String
+    var size: CGFloat = 28
+
+    var body: some View {
+        icon
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        switch platformID {
+        case "youtube":
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.24).fill(Color(red: 1, green: 0.05, blue: 0.15))
+                Image(systemName: "play.fill").font(.system(size: size * 0.40)).foregroundStyle(.white)
+            }
+        case "youtube_music":
+            ZStack {
+                Circle().fill(Color(red: 1, green: 0.05, blue: 0.18))
+                Circle().stroke(.white.opacity(0.75), lineWidth: max(1, size * 0.06)).padding(size * 0.18)
+                Image(systemName: "play.fill").font(.system(size: size * 0.30)).foregroundStyle(.white)
+            }
+        case "spotify":
+            ZStack {
+                Circle().fill(Color(red: 0.12, green: 0.84, blue: 0.36))
+                Image(systemName: "wave.3.right").font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(.black)
+            }
+        case "instagram":
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.25)
+                    .fill(LinearGradient(colors: [.purple, .pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing))
+                RoundedRectangle(cornerRadius: size * 0.19).stroke(.white, lineWidth: max(1, size * 0.07)).padding(size * 0.19)
+                Circle().stroke(.white, lineWidth: max(1, size * 0.06)).padding(size * 0.34)
+                Circle().fill(.white).frame(width: size * 0.09, height: size * 0.09).offset(x: size * 0.20, y: -size * 0.20)
+            }
+        case "reddit":
+            ZStack {
+                Circle().fill(Color(red: 1, green: 0.27, blue: 0))
+                Image(systemName: "face.smiling.inverse").font(.system(size: size * 0.60)).foregroundStyle(.white)
+            }
+        case "facebook":
+            brandLetter("f", color: Color(red: 0.10, green: 0.43, blue: 0.90))
+        case "pandora":
+            brandLetter("P", color: Color(red: 0.05, green: 0.55, blue: 0.95))
+        case "netflix":
+            brandLetter("N", color: Color(red: 0.90, green: 0.04, blue: 0.08), background: .black)
+        case "amazon_prime":
+            brandLetter("prime", color: Color(red: 0.10, green: 0.66, blue: 0.94), fontScale: 0.28)
+        default:
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.24).fill(ObsidianGlass.highlight)
+                Image(systemName: "play.rectangle.fill")
+                    .font(.system(size: size * 0.55))
+                    .foregroundStyle(ObsidianGlass.cyan)
+            }
+        }
+    }
+
+    private func brandLetter(
+        _ value: String,
+        color: Color,
+        background: Color = .white,
+        fontScale: CGFloat = 0.62
+    ) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.24).fill(background)
+            Text(value).font(.system(size: size * fontScale, weight: .black, design: .rounded)).foregroundStyle(color)
+        }
+    }
 }
 
 struct ObsidianGlassCard<Content: View>: View {
@@ -30,17 +168,7 @@ struct ObsidianGlassCard<Content: View>: View {
         content
             .padding(Space.s16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ObsidianGlass.panel.opacity(0.48), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-            .glassEffect(
-                isSelected ? .regular.tint(ObsidianGlass.cyan.opacity(0.12)) : .regular,
-                in: .rect(cornerRadius: Radius.lg)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
-                    .strokeBorder(isSelected ? ObsidianGlass.selectedHairline : ObsidianGlass.hairline)
-                    .allowsHitTesting(false)
-            }
-            .shadow(color: ObsidianGlass.restrainedShadow, radius: 12, y: 6)
+            .obsidianGlassSurface(cornerRadius: Radius.lg, isSelected: isSelected)
     }
 }
 
@@ -138,5 +266,264 @@ enum QuietHaptics {
         #if canImport(UIKit)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         #endif
+    }
+}
+
+struct ObsidianHomeHeader: View {
+    let isSearching: Bool
+    @Binding var search: String
+    let searchFocused: FocusState<Bool>.Binding
+    let toggleSearch: () -> Void
+    let editHome: () -> Void
+    let openLibrary: () -> Void
+
+    var body: some View {
+        VStack(spacing: Space.s12) {
+            HStack(spacing: Space.s12) {
+                Image(systemName: "person.crop.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(ObsidianGlass.secondaryText, ObsidianGlass.panel)
+                    .frame(width: 42, height: 42)
+                    .accessibilityLabel("Profile")
+
+                Spacer(minLength: 0)
+                Text("QuietFeed")
+                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .foregroundStyle(ObsidianGlass.primaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+
+                Button(action: toggleSearch) {
+                    Image(systemName: isSearching ? "xmark" : "magnifyingglass")
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
+                .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
+                .accessibilityLabel(isSearching ? "Close search" : "Search QuietFeed")
+
+                Menu {
+                    Button("Edit Home", systemImage: "slider.horizontal.3", action: editHome)
+                    Button("Saved Library", systemImage: "books.vertical", action: openLibrary)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 44, height: 44)
+                        .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
+                        .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
+                }
+                .accessibilityLabel("Home actions")
+            }
+            if isSearching {
+                HStack(spacing: Space.s8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(ObsidianGlass.secondaryText)
+                    TextField("Search QuietFeed", text: $search)
+                        .focused(searchFocused)
+                        .submitLabel(.search)
+                }
+                .padding(.horizontal, Space.s12)
+                .frame(minHeight: 44)
+                .background(ObsidianGlass.panel.opacity(0.72), in: Capsule())
+                .overlay { Capsule().strokeBorder(ObsidianGlass.hairline) }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .padding(.top, Space.s8)
+        .background(alignment: .top) {
+            Capsule()
+                .fill(ObsidianGlass.cyan.opacity(0.18))
+                .frame(width: 260, height: 3)
+                .blur(radius: 12)
+                .offset(y: 40)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+struct ObsidianSectionHeader: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    var actionTitle: LocalizedStringKey?
+    var action: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: Space.s8) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.medium))
+                .foregroundStyle(ObsidianGlass.cyan)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Space.s8)
+            if let actionTitle {
+                Button(actionTitle, action: action)
+                    .font(.subheadline)
+                    .foregroundStyle(ObsidianGlass.cyan)
+            }
+        }
+    }
+}
+
+struct ObsidianContinueWatchingCard: View {
+    let title: String
+    let creator: String?
+    let platformName: String
+    let platformID: String
+    let platformSymbol: String
+    let thumbnailURL: URL?
+    let progress: Double?
+    let remainingDuration: TimeInterval?
+    let resume: () -> Void
+    let restart: () -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        Button(action: resume) {
+            VStack(alignment: .leading, spacing: 0) {
+                mediaArtwork
+                VStack(alignment: .leading, spacing: Space.s4) {
+                    HStack(alignment: .top, spacing: Space.s8) {
+                        PlatformBrandIcon(platformID: platformID, size: 22)
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(ObsidianGlass.primaryText)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        Image(systemName: "ellipsis")
+                            .foregroundStyle(ObsidianGlass.secondaryText)
+                            .accessibilityHidden(true)
+                    }
+                    Text(creator.flatMap { $0.isEmpty ? nil : "\(platformName) · \($0)" } ?? platformName)
+                        .font(.caption)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                        .lineLimit(1)
+                }
+                .padding(Space.s8)
+            }
+            .frame(width: 232, alignment: .leading)
+            .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformArt.forPlatform(platformID).iconColor)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Resume playback", systemImage: "play.fill", action: resume)
+            Button("Watch from beginning", systemImage: "backward.end.fill", action: restart)
+            Button("Remove from history", systemImage: "trash", role: .destructive, action: remove)
+        }
+        .accessibilityLabel("\(title), \(platformName)")
+        .accessibilityHint("Resumes playback")
+    }
+
+    private var mediaArtwork: some View {
+        ZStack(alignment: .bottom) {
+            Group {
+                if let thumbnailURL {
+                    AsyncImage(url: thumbnailURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { fallbackArtwork }
+                } else {
+                    fallbackArtwork
+                }
+            }
+            .frame(width: 232, height: 130)
+            .clipped()
+            if let progress {
+                GeometryReader { proxy in
+                    Rectangle()
+                        .fill(ObsidianGlass.cyan)
+                        .frame(width: proxy.size.width * min(max(progress, 0), 1), height: 4)
+                }
+                .frame(height: 4)
+            }
+            if let remainingDuration {
+                Text(Duration.seconds(remainingDuration), format: .time(pattern: .minuteSecond))
+                    .font(.caption2.monospacedDigit().weight(.semibold))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+                    .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 5))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(6)
+            }
+        }
+        .frame(height: 130)
+    }
+
+    private var fallbackArtwork: some View {
+        ZStack {
+            LinearGradient(colors: [ObsidianGlass.panel, ObsidianGlass.raisedBackground], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: platformSymbol)
+                .font(.largeTitle.weight(.semibold))
+                .foregroundStyle(ObsidianGlass.cyan)
+        }
+    }
+}
+
+struct ObsidianWatchLaterCard: View {
+    let title: String
+    let platformName: String
+    let platformID: String
+    let platformSymbol: String
+    let thumbnailURL: URL?
+    let duration: TimeInterval?
+    let open: () -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: Space.s8) {
+                ZStack(alignment: .bottomTrailing) {
+                    Group {
+                        if let thumbnailURL {
+                            AsyncImage(url: thumbnailURL) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: { fallbackArtwork }
+                        } else { fallbackArtwork }
+                    }
+                    .frame(width: 138, height: 78)
+                    .clipped()
+                    if let duration {
+                        Text(Duration.seconds(duration), format: .time(pattern: .minuteSecond))
+                            .font(.caption2.monospacedDigit().weight(.semibold))
+                            .padding(4)
+                            .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 4))
+                            .padding(4)
+                    }
+                }
+                VStack(alignment: .leading, spacing: Space.s4) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                        .lineLimit(2)
+                    HStack(spacing: Space.s4) {
+                        PlatformBrandIcon(platformID: platformID, size: 16)
+                        Text(platformName).lineLimit(1)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "ellipsis").foregroundStyle(ObsidianGlass.secondaryText)
+            }
+            .padding(6)
+            .frame(width: 350, height: 92)
+            .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformArt.forPlatform(platformID).iconColor)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Open", systemImage: "play.fill", action: open)
+            Button("Remove from Watch Later", systemImage: "trash", role: .destructive, action: remove)
+        }
+    }
+
+    private var fallbackArtwork: some View {
+        ZStack {
+            ObsidianGlass.raisedBackground
+            Image(systemName: platformSymbol)
+                .font(.title2)
+                .foregroundStyle(ObsidianGlass.cyan)
+        }
     }
 }

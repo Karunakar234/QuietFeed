@@ -683,6 +683,56 @@ private func makeDefaults() -> (UserDefaults, String) {
 
 @MainActor
 @Suite struct PlaybackHistoryTests {
+    @Test func existingHistoryDefaultsToMigrationSafeMetadata() {
+        let item = PlaybackHistoryItem(
+            canonicalKey: "youtube:video:legacy", platformID: "youtube",
+            url: URL(string: "https://m.youtube.com/watch?v=legacy")!, title: "YouTube",
+            position: 30, wasPlaying: false, accountID: nil
+        )
+
+        #expect(item.thumbnailURL == nil)
+        #expect(item.totalDuration == nil)
+        #expect(item.progress == nil)
+        #expect(item.metadataStatus == .unavailable)
+    }
+
+    @Test func metadataEnrichmentPreservesProgressAndDerivesRemainingTime() {
+        let item = PlaybackHistoryItem(
+            canonicalKey: "youtube:video:metadata", platformID: "youtube",
+            url: URL(string: "https://m.youtube.com/watch?v=metadata")!, title: "YouTube",
+            position: 45, wasPlaying: true, accountID: nil
+        )
+        item.apply(MediaMetadata(
+            canonicalKey: item.canonicalKey,
+            title: "A verified page title",
+            thumbnailURL: URL(string: "https://i.ytimg.com/vi/metadata/mqdefault.jpg"),
+            creatorName: "Creator", creatorArtworkURL: nil, duration: 180,
+            mediaType: .video, status: .available
+        ))
+
+        #expect(item.title == "A verified page title")
+        #expect(item.creatorName == "Creator")
+        #expect(item.progress == 0.25)
+        #expect(item.remainingDuration == 135)
+        #expect(item.metadataStatus == .available)
+    }
+
+    @Test func staleMetadataCannotOverwriteAnotherVideo() {
+        let item = PlaybackHistoryItem(
+            canonicalKey: "youtube:video:current", platformID: "youtube",
+            url: URL(string: "https://m.youtube.com/watch?v=current")!, title: "Current",
+            position: 12, wasPlaying: true, accountID: nil
+        )
+        item.apply(MediaMetadata(
+            canonicalKey: "youtube:video:previous", title: "Stale", thumbnailURL: nil,
+            creatorName: nil, creatorArtworkURL: nil, duration: 100,
+            mediaType: .video, status: .available
+        ))
+
+        #expect(item.title == "Current")
+        #expect(item.totalDuration == nil)
+    }
+
     @Test func historyKeepsExactLinkLatestPositionAndPlaybackState() {
         let first = URL(string: "https://m.youtube.com/watch?v=exact")!
         let item = PlaybackHistoryItem(

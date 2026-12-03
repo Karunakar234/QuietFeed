@@ -4,12 +4,12 @@ import UIKit
 import WebKit
 @testable import QuietFeed
 
-/// Live diagnostic, not a regression test: loads m.youtube.com in a real web view and records how
-/// the page's theme follows a Light/Dark switch. Needs the network, so it only runs when
+/// Live diagnostic, not a regression test: loads m.youtube.com in a real dark web view and records
+/// the rendered provider state under QuietFeed's single Obsidian appearance. Needs the network, so it only runs when
 /// `QF_LIVE_PROBES=1` is set in the scheme's test environment.
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["QF_LIVE_PROBES"] == "1"))
-struct YouTubeAppearanceProbe {
+struct YouTubeObsidianAppearanceProbe {
     private final class Loader: NSObject, WKNavigationDelegate {
         var finished: CheckedContinuation<Void, Never>?
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -54,7 +54,7 @@ struct YouTubeAppearanceProbe {
         return "brightness=\(await brightness(webView)) \(page)"
     }
 
-    @Test func themeFollowsAppearanceSwitch() async throws {
+    @Test func providerLoadsUnderObsidianAppearance() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
@@ -67,50 +67,18 @@ struct YouTubeAppearanceProbe {
         let loader = Loader()
         webView.navigationDelegate = loader
 
-        webView.overrideUserInterfaceStyle = .light
+        window.overrideUserInterfaceStyle = .dark
+        webView.overrideUserInterfaceStyle = .dark
         await withCheckedContinuation { continuation in
             loader.finished = continuation
             webView.load(URLRequest(url: URL(string: "https://m.youtube.com/")!))
         }
         try await Task.sleep(for: .seconds(3))
-        let lightLoad = await theme(webView)
+        let darkLoad = await theme(webView)
 
-        webView.overrideUserInterfaceStyle = .dark
-        try await Task.sleep(for: .seconds(3))
-        let afterLiveSwitch = await theme(webView)
-
-        // The same switch made on the window rather than only the web view.
-        window.overrideUserInterfaceStyle = .dark
-        try await Task.sleep(for: .seconds(3))
-        let afterWindowSwitch = await theme(webView)
-
-        await withCheckedContinuation { continuation in
-            loader.finished = continuation
-            webView.reload()
-        }
-        try await Task.sleep(for: .seconds(3))
-        let afterReload = await theme(webView)
-
-        // YouTube's own dark-theme flag (PREF f6 bit 0x400), then reload.
-        let store = webView.configuration.websiteDataStore.httpCookieStore
-        let cookie = try #require(HTTPCookie(properties: [
-            .domain: ".youtube.com", .path: "/", .name: "PREF", .value: "f6=400", .secure: "TRUE",
-            .expires: Date.now.addingTimeInterval(3600)
-        ]))
-        await store.setCookie(cookie)
-        await withCheckedContinuation { continuation in
-            loader.finished = continuation
-            webView.reload()
-        }
-        try await Task.sleep(for: .seconds(3))
-        let afterPrefDark = await theme(webView)
-
-        print("[QF-PROBE] light load: \(lightLoad)")
-        print("[QF-PROBE] after PREF f6=400 + reload: \(afterPrefDark)")
-        print("[QF-PROBE] after switch to dark, no reload: \(afterLiveSwitch)")
-        print("[QF-PROBE] after window switch to dark, no reload: \(afterWindowSwitch)")
-        print("[QF-PROBE] after reload in dark: \(afterReload)")
+        print("[QF-PROBE] Obsidian dark load: \(darkLoad)")
         print("[QF-PROBE] web view trait: \(webView.traitCollection.userInterfaceStyle.rawValue)")
-        #expect(lightLoad != "unavailable")
+        #expect(darkLoad != "unavailable")
+        #expect(webView.traitCollection.userInterfaceStyle == .dark)
     }
 }

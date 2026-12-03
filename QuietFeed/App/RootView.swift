@@ -292,26 +292,104 @@ struct MainTabs: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            Tab("Home", systemImage: "house", value: .home) {
+            Tab("Home", systemImage: "house.fill", value: .home) {
                 HomeScreen()
+                    .toolbar(.hidden, for: .tabBar)
             }
-            Tab("Filters", systemImage: "line.3.horizontal.decrease.circle", value: .filters) {
+            Tab("Filters", systemImage: "line.3.horizontal.decrease.circle.fill", value: .filters) {
                 FiltersScreen()
+                    .toolbar(.hidden, for: .tabBar)
             }
-            Tab("Blocking", systemImage: "hand.raised", value: .blocking) {
+            Tab("Blocking", systemImage: "hand.raised.fill", value: .blocking) {
                 BlockingScreen()
+                    .toolbar(.hidden, for: .tabBar)
             }
-            Tab("Stats", systemImage: "chart.bar", value: .stats) {
+            Tab("Stats", systemImage: "chart.bar.fill", value: .stats) {
                 StatsScreen()
+                    .toolbar(.hidden, for: .tabBar)
             }
-            Tab("Settings", systemImage: "gearshape", value: .settings) {
+            Tab("Settings", systemImage: "gearshape.fill", value: .settings) {
                 SettingsScreen()
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
         .tint(Theme.color.accent)
+        #if os(iOS)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ObsidianFloatingTabBar(selection: $selection)
+                .padding(.horizontal, Space.s16)
+                .padding(.top, Space.s8)
+                .padding(.bottom, Space.s4)
+        }
+        #endif
         .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: intentRouter.pendingLauncherDestination) { _, destination in
             if destination != nil { selection = .home }
         }
     }
 }
+
+#if os(iOS)
+private struct ObsidianFloatingTabBar: View {
+    @Binding var selection: AppTab
+
+    private let items: [(AppTab, String, String)] = [
+        (.home, "Home", "house.fill"),
+        (.filters, "Filters", "line.3.horizontal.decrease.circle.fill"),
+        (.blocking, "Blocking", "hand.raised.fill"),
+        (.stats, "Stats", "chart.bar.fill"),
+        (.settings, "Settings", "gearshape.fill")
+    ]
+
+    var body: some View {
+        HStack(spacing: Space.s4) {
+            ForEach(items, id: \.0) { tab, title, symbol in
+                Button {
+                    selection = tab
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: symbol)
+                            .font(.system(size: 21, weight: .semibold))
+                        Text(title)
+                            .font(.caption2.weight(.medium))
+                    }
+                    .foregroundStyle(selection == tab ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(
+                        selection == tab ? ObsidianGlass.cyan.opacity(0.10) : .clear,
+                        in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    )
+                    .overlay {
+                        if selection == tab {
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 0.8)
+                        }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(selection == tab ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .background(
+            LinearGradient(
+                colors: [ObsidianGlass.highlight.opacity(0.82), ObsidianGlass.panel.opacity(0.88), ObsidianGlass.raisedBackground.opacity(0.92)],
+                startPoint: .top,
+                endPoint: .bottom
+            ),
+            in: Capsule()
+        )
+        .glassEffect(.regular, in: .capsule)
+        .overlay {
+            Capsule().strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.22), ObsidianGlass.cyan.opacity(0.22), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom),
+                lineWidth: 0.8
+            )
+        }
+        .shadow(color: ObsidianGlass.cyan.opacity(0.10), radius: 14, y: 6)
+    }
+}
+#endif

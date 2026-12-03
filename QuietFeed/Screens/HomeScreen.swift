@@ -106,13 +106,30 @@ struct HomeScreen: View {
 
     /// Three compact cards to a row on iPhone; larger text sizes get fewer, wider cards.
     private var gridColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 150 : 100), spacing: Space.s12)]
+        [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 180 : 150), spacing: Space.s8)]
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.s24) {
+                VStack(alignment: .leading, spacing: Space.s20) {
+                    ObsidianHomeHeader(
+                        isSearching: isSearchPresented,
+                        search: $search,
+                        searchFocused: $isSearchFocused,
+                        toggleSearch: {
+                            withAnimation(Motion.gentle) {
+                                isSearchPresented.toggle()
+                                isSearchFocused = isSearchPresented
+                                if !isSearchPresented { search = "" }
+                            }
+                        },
+                        editHome: { showEditHome = true },
+                        openLibrary: {
+                            searchCollection = nil
+                            showSavedLibrary = true
+                        }
+                    )
                     if showFocusModeCard && focus.isEnabled {
                         FocusModeHero { showFocusControls = true }
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -149,77 +166,33 @@ struct HomeScreen: View {
                         }
                         if showHomeFavorites { favoritesRow }
                         if showHomeContinueWatching { continueWatchingSection }
-                        if showHomeRecents && !recents.isEmpty { recentRow }
                         if showHomeSavedLibrary && !watchLaterItems.isEmpty { watchLaterSection }
+                        if showHomeSavedLibrary { savedLibraryLink }
                         if showHomeSavedLibrary && !savedCollections.isEmpty {
                             SavedCollectionsHomeSection(collections: savedCollections) { collection in
                                 searchCollection = collection
                                 showSavedLibrary = true
                             }
                         }
-                        if showHomeSavedLibrary { savedLibraryLink }
-                        platformGrid
+                        if showHomeRecents && !recents.isEmpty { recentRow }
+                        allPlatformsSection
                         if !shownPicks.isEmpty { recommendations }
                         if showHomeInsights { InsightsCard() }
                     }
                 }
                 .padding(.horizontal, Layout.screenPadding)
-                .padding(.bottom, Space.s24)
+                .padding(.bottom, 88)
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .scrollIndicators(.hidden)
             .background {
                 ObsidianGlassBackground()
                     .opacity(0.42)
                     .accessibilityHidden(true)
             }
-            .navigationTitle("QuietFeed")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    if isSearchPresented {
-                        TextField("Search QuietFeed", text: $search)
-                            .textFieldStyle(.roundedBorder)
-                            .focused($isSearchFocused)
-                            .frame(minWidth: 180, maxWidth: 280)
-                            .submitLabel(.search)
-                            .accessibilityLabel("Search QuietFeed")
-                    } else {
-                        Text("QuietFeed")
-                            .font(TypeRole.headline)
-                    }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if isSearchPresented {
-                        Button("Cancel") {
-                            search = ""
-                            isSearchFocused = false
-                            isSearchPresented = false
-                        }
-                    } else {
-                        Button {
-                            isSearchPresented = true
-                            isSearchFocused = true
-                        } label: {
-                            Image(systemName: "magnifyingglass")
-                        }
-                        .accessibilityLabel("Search QuietFeed")
-                    }
-                    Menu {
-                        Button("Edit Home", systemImage: "slider.horizontal.3") {
-                            showEditHome = true
-                        }
-                        Button("Saved Library", systemImage: "books.vertical") {
-                            searchCollection = nil
-                            showSavedLibrary = true
-                        }
-                    } label: {
-                        Label("Home actions", systemImage: "ellipsis.circle")
-                            .labelStyle(.iconOnly)
-                    }
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .task(id: platformToPreload?.id) { await preload(platformToPreload) }
             .animation(Motion.gentle, value: showFocusModeCard)
             .onAppear { takeLauncherDestination() }
@@ -270,10 +243,9 @@ struct HomeScreen: View {
 
     private var favoritesRow: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
-            Text("Favorites")
-                .font(TypeRole.headline)
-                .foregroundStyle(Theme.color.text)
-                .accessibilityAddTraits(.isHeader)
+            ObsidianSectionHeader(title: "Favorite Platforms", symbol: "star", actionTitle: "Edit") {
+                showFavoritePicker = true
+            }
 
             if favorites.isEmpty {
                 CompactEmptyState(
@@ -297,10 +269,32 @@ struct HomeScreen: View {
                                 canMoveLater: favorites.last?.id != platform.id
                             )
                         }
+                        Button { showPlatforms = true } label: {
+                            VStack(spacing: Space.s4) {
+                                Image(systemName: "circle.grid.2x2.fill")
+                                    .font(.title3.weight(.semibold))
+                                    .foregroundStyle(ObsidianGlass.secondaryText)
+                                Text("More")
+                                    .font(TypeRole.footnote.weight(.semibold))
+                            }
+                            .frame(width: 74, height: 74)
+                            .obsidianGlassSurface(cornerRadius: 16, ambientColor: ObsidianGlass.cyan)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("All platforms")
                     }
                 }
                 .scrollIndicators(.hidden)
             }
+        }
+    }
+
+    private var allPlatformsSection: some View {
+        VStack(alignment: .leading, spacing: Space.s12) {
+            ObsidianSectionHeader(title: "All Platforms", symbol: "square.3.layers.3d", actionTitle: "See All") {
+                showPlatforms = true
+            }
+            platformGrid
         }
     }
 
@@ -343,7 +337,7 @@ struct HomeScreen: View {
     private var recentRow: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
             Label {
-                Text("Jump back in")
+                Text("Recently Used")
             } icon: {
                 Image(systemName: "clock.arrow.circlepath").foregroundStyle(Neon.glow)
             }
@@ -355,7 +349,7 @@ struct HomeScreen: View {
                 GlassEffectContainer(spacing: Space.s8) {
                     HStack(spacing: Space.s8) {
                         ForEach(recents) { platform in
-                            RecentChip(platform: platform) { open(platform) }
+                            RecentChip(platform: platform, isSelected: recents.first?.id == platform.id) { open(platform) }
                         }
                     }
                 }
@@ -396,46 +390,44 @@ struct HomeScreen: View {
 
     private var watchLaterSection: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
-            Label("Watch Later", systemImage: "bookmark.fill")
-                .font(TypeRole.headline)
-                .foregroundStyle(Theme.color.text)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(watchLaterItems) { item in
-                let rowLayout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s8))
-                    : AnyLayout(HStackLayout(spacing: Space.s8))
-                rowLayout {
-                    Button {
-                        guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
-                        open(platform, at: url)
-                    } label: {
-                        Label(item.title, systemImage: ruleStore.platform(id: item.platformID)?.symbol ?? "bookmark")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
-                    Button("Remove", systemImage: "trash", role: .destructive) {
-                        context.delete(item)
-                        try? context.save()
-                    }
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-                }
-                .buttonStyle(.borderless)
+            ObsidianSectionHeader(title: "Watch Later", symbol: "bookmark", actionTitle: "See All") {
+                searchCollection = nil
+                showSavedLibrary = true
             }
-        }
-        .padding(Space.s16)
-        .background(ObsidianGlass.panel.opacity(0.42), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
-                .strokeBorder(ObsidianGlass.hairline)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: Space.s8) {
+                    ForEach(watchLaterItems.prefix(8)) { item in
+                        let history = playbackHistory.first { $0.canonicalKey == item.canonicalKey }
+                        ObsidianWatchLaterCard(
+                            title: item.title,
+                            platformName: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
+                            platformID: item.platformID,
+                            platformSymbol: ruleStore.platform(id: item.platformID)?.symbol ?? "play.rectangle.fill",
+                            thumbnailURL: history?.thumbnailURL,
+                            duration: history?.totalDuration,
+                            open: {
+                                guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+                                open(platform, at: url)
+                            },
+                            remove: {
+                                context.delete(item)
+                                try? context.save()
+                            }
+                        )
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
         }
     }
 
     private var continueWatchingSection: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
-            Label("Continue Watching", systemImage: "play.circle.fill")
-                .font(TypeRole.headline)
-                .accessibilityAddTraits(.isHeader)
+            ObsidianSectionHeader(title: "Continue Watching", symbol: "play.circle", actionTitle: "See All") {
+                searchCollection = nil
+                showSavedLibrary = true
+            }
             if playbackHistory.isEmpty {
                 CompactEmptyState(
                     symbol: "play.circle",
@@ -443,53 +435,34 @@ struct HomeScreen: View {
                     message: "Videos you start in QuietFeed will appear here."
                 )
             } else {
-                ForEach(playbackHistory.prefix(3)) { item in
-                    HStack(spacing: Space.s8) {
-                        Button {
-                            openHistory(item)
-                        } label: {
-                            VStack(alignment: .leading, spacing: Space.s4) {
-                                Text(item.title)
-                                    .font(TypeRole.headline)
-                                    .lineLimit(2)
-                                HStack(spacing: Space.s4) {
-                                    Text(ruleStore.platform(id: item.platformID)?.name ?? item.platformID)
-                                    Text("•")
-                                    Text(item.updatedAt, style: .relative)
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: Space.s8) {
+                        ForEach(playbackHistory.prefix(8)) { item in
+                            ObsidianContinueWatchingCard(
+                                title: item.title,
+                                creator: item.creatorName,
+                                platformName: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
+                                platformID: item.platformID,
+                                platformSymbol: ruleStore.platform(id: item.platformID)?.symbol ?? "play.rectangle.fill",
+                                thumbnailURL: item.thumbnailURL,
+                                progress: item.progress,
+                                remainingDuration: item.remainingDuration,
+                                resume: { openHistory(item) },
+                                restart: {
+                                    guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
+                                    open(platform, at: url)
+                                },
+                                remove: {
+                                    context.delete(item)
+                                    try? context.save()
                                 }
-                                .font(TypeRole.footnote)
-                                .foregroundStyle(ObsidianGlass.secondaryText)
-                                Label(
-                                    Duration.seconds(item.position).formatted(.time(pattern: .minuteSecond)),
-                                    systemImage: item.wasPlaying ? "play.fill" : "pause.fill"
-                                )
-                                .font(TypeRole.caption)
-                                .foregroundStyle(ObsidianGlass.cyan)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            )
                         }
-                        Button("Remove from history", systemImage: "trash", role: .destructive) {
-                            context.delete(item)
-                            try? context.save()
-                        }
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-                    }
-                    .buttonStyle(.borderless)
-                    .padding(Space.s12)
-                    .background(ObsidianGlass.panel.opacity(0.52), in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            .strokeBorder(ObsidianGlass.hairline)
                     }
                 }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
-        }
-        .padding(Space.s16)
-        .background(ObsidianGlass.panel.opacity(0.42), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
-                .strokeBorder(ObsidianGlass.hairline)
         }
     }
 
@@ -522,8 +495,10 @@ struct HomeScreen: View {
                     Text(watchLaterItems.isEmpty
                          ? "No saved videos yet. Save one from the player menu."
                          : "Watch Later, Continue Watching, and your collections")
-                        .font(TypeRole.footnote)
+                        .font(.caption2)
                         .foregroundStyle(Theme.color.textMuted)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 HStack(spacing: Space.s8) {
@@ -534,11 +509,13 @@ struct HomeScreen: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(Space.s16)
+            .padding(.horizontal, Space.s12)
+            .padding(.vertical, Space.s8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .frame(minHeight: 60)
+        .obsidianGlassSurface(cornerRadius: Radius.lg, ambientColor: ObsidianGlass.cyan)
     }
 
     private var emptyState: some View {
@@ -609,25 +586,15 @@ private struct FavoritePlatformButton: View {
     var body: some View {
         Button(action: open) {
             VStack(spacing: Space.s4) {
-                Image(systemName: platform.symbol)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(PlatformArt.forPlatform(platform.id).iconColor)
-                    .accessibilityHidden(true)
+                PlatformBrandIcon(platformID: platform.id, size: 28)
                 Text(platform.name)
-                    .font(TypeRole.footnote.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
             }
-            .frame(width: 82)
-            .frame(minHeight: 68)
-            .padding(.vertical, Space.s8)
-            .background(ObsidianGlass.panel.opacity(0.58), in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .strokeBorder(ObsidianGlass.hairline)
-            }
+            .frame(width: 74, height: 74)
+            .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformArt.forPlatform(platform.id).iconColor)
             .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Radius.md))
         }
         .buttonStyle(.plain)
         .contextMenu {

@@ -49,7 +49,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
     @ObservationIgnored private var playbackPosition: Double?
     @ObservationIgnored private var playbackWasPlaying = false
-    @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool) -> Void)?
+    @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool, MediaMetadata?) -> Void)?
     @ObservationIgnored private var isApplicationActive = true
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
@@ -466,7 +466,7 @@ final class WebModel: NSObject {
         return (pageLink, title)
     }
 
-    func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool) -> Void) {
+    func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool, MediaMetadata?) -> Void) {
         playbackProgressHandler = handler
     }
 
@@ -477,12 +477,27 @@ final class WebModel: NSObject {
       if (window.__quietfeedPlaybackStatus) return;
       window.__quietfeedPlaybackStatus = true;
       var lastTime = 0;
+      var lastMetadataSignature = '';
+      function metadata(media) {
+        var title = document.querySelector('meta[property="og:title"]')?.content || document.title || '';
+        var thumbnail = document.querySelector('meta[property="og:image"]')?.content || '';
+        var creator = document.querySelector('meta[name="author"]')?.content || '';
+        var duration = media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
+        var type = media && media.tagName === 'AUDIO' ? 'audio' : 'video';
+        var signature = [location.href, title, thumbnail, creator, Math.round(duration), type].join('|');
+        if (signature === lastMetadataSignature) return null;
+        lastMetadataSignature = signature;
+        return { url: location.href, title: title, thumbnail: thumbnail,
+          creator: creator, duration: duration, mediaType: type };
+      }
       function send(status, media) {
         try {
+          var pageMetadata = metadata(media);
           window.webkit.messageHandlers.stillfeed.postMessage({
             type: 'playbackStatus', status: status,
             position: media && isFinite(media.currentTime) ? media.currentTime : 0,
-            paused: media ? media.paused : true
+            paused: media ? media.paused : true,
+            metadata: pageMetadata
           });
         } catch (e) {}
       }
@@ -1245,7 +1260,7 @@ final class WebModel: NSObject {
             }
             playbackWasPlaying = !((body["paused"] as? Bool) ?? true)
             if let url = webView.url, let position = playbackPosition {
-                playbackProgressHandler?(url, position, playbackWasPlaying)
+                playbackProgressHandler?(url, position, playbackWasPlaying, mediaMetadata(from: body["metadata"], currentURL: url))
             }
             switch status {
             case "buffering":
@@ -1275,6 +1290,34 @@ final class WebModel: NSObject {
         default:
             return
         }
+    }
+
+    private func mediaMetadata(from value: Any?, currentURL: URL) -> MediaMetadata? {
+        guard let values = value as? [String: Any],
+              let pageURLString = values["url"] as? String,
+              let pageURL = URL(string: pageURLString),
+              let currentLink = WatchLaterLinkValidator.validate(currentURL, platforms: [platform]),
+              let pageLink = WatchLaterLinkValidator.validate(pageURL, platforms: [platform]),
+              currentLink.canonicalKey == pageLink.canonicalKey else { return nil }
+
+        let rawTitle = SavedVideoTitle.pageTitle(values["title"] as? String, platformName: platform.name)
+        let rawCreator = (values["creator"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidateThumbnailURL = (values["thumbnail"] as? String).flatMap(URL.init(string:))
+        let thumbnailURL = candidateThumbnailURL?.scheme?.lowercased() == "https" ? candidateThumbnailURL : nil
+        let duration = (values["duration"] as? NSNumber)?.doubleValue
+        let validDuration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        let mediaType = MediaType(rawValue: values["mediaType"] as? String ?? "") ?? .unknown
+        let hasDetails = thumbnailURL != nil || rawCreator?.isEmpty == false || validDuration != nil
+        return MediaMetadata(
+            canonicalKey: pageLink.canonicalKey,
+            title: rawTitle,
+            thumbnailURL: thumbnailURL,
+            creatorName: rawCreator.flatMap { $0.isEmpty ? nil : String($0.prefix(180)) },
+            creatorArtworkURL: nil,
+            duration: validDuration,
+            mediaType: mediaType,
+            status: hasDetails ? .available : .partial
+        )
     }
 
     private func fail(_ error: Error) {

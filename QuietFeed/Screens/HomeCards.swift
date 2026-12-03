@@ -36,21 +36,30 @@ extension Color {
 
 /// A restrained black backdrop with two low-cost atmospheric highlights.
 /// The static shapes avoid continuous animation and keep scrolling GPU work bounded.
-struct ObsidianGlassBackground: View {
+struct ObsidianAmbientBackground: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var glowScale: Double { reduceTransparency ? 0 : 1 }
 
     var body: some View {
         LinearGradient(
-            colors: [ObsidianGlass.background, ObsidianGlass.raisedBackground, ObsidianGlass.background],
+            colors: [ObsidianGlass.raisedBackground, ObsidianGlass.background, ObsidianGlass.background],
             startPoint: .top,
             endPoint: .bottom
         )
         .overlay {
             ZStack {
-                glow(ObsidianGlass.electricBlue, opacity: 0.12 * glowScale, width: 520, height: 220, x: 160, y: -330)
-                glow(ObsidianGlass.indigo, opacity: 0.10 * glowScale, width: 560, height: 260, x: -190, y: 410)
+                glow(ObsidianGlass.cyan, opacity: 0.17 * glowScale, width: 480, height: 160, x: 120, y: -330)
+                glow(ObsidianGlass.electricBlue, opacity: 0.10 * glowScale, width: 360, height: 700, x: -230, y: 20)
+                glow(ObsidianGlass.electricBlue, opacity: 0.07 * glowScale, width: 300, height: 620, x: 260, y: 260)
+                AmbientLightWave()
+                    .stroke(
+                        LinearGradient(colors: [.clear, ObsidianGlass.cyan.opacity(0.65 * glowScale), .clear], startPoint: .leading, endPoint: .trailing),
+                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round)
+                    )
+                    .frame(height: 110)
+                    .blur(radius: 0.8)
+                    .offset(y: -300)
             }
         }
         .clipped()
@@ -65,6 +74,22 @@ struct ObsidianGlassBackground: View {
             .frame(width: width, height: height)
             .blur(radius: 100)
             .offset(x: x, y: y)
+    }
+}
+
+/// Backward-compatible name used across existing screens.
+typealias ObsidianGlassBackground = ObsidianAmbientBackground
+
+private struct AmbientLightWave: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX - 20, y: rect.midY + 18))
+        path.addCurve(
+            to: CGPoint(x: rect.maxX + 20, y: rect.midY - 12),
+            control1: CGPoint(x: rect.width * 0.28, y: rect.minY - 4),
+            control2: CGPoint(x: rect.width * 0.62, y: rect.maxY + 8)
+        )
+        return path
     }
 }
 
@@ -271,13 +296,13 @@ struct PlatformArt {
     static func forPlatform(_ id: String) -> PlatformArt {
         switch id {
         case "instagram":
-            return PlatformArt(highlights: "Stories\u{00A0}• DMs", iconColor: Neon.magenta,
+            return PlatformArt(highlights: "Photos & videos", iconColor: Neon.magenta,
                                artColors: [Neon.magenta, Neon.orange])
         case "youtube":
-            return PlatformArt(highlights: "Videos\u{00A0}• Live", iconColor: Neon.red,
+            return PlatformArt(highlights: "Videos & channels", iconColor: Neon.red,
                                artColors: [Neon.red, Neon.violet])
         case "youtube_music":
-            return PlatformArt(highlights: "Playlists\u{00A0}• Radio", iconColor: Neon.glow,
+            return PlatformArt(highlights: "Music, mixes & radio", iconColor: Neon.glow,
                                artColors: [Neon.violet, Neon.blue])
         case "netflix":
             return PlatformArt(highlights: "Movies\u{00A0}• Series", iconColor: Neon.red,
@@ -286,8 +311,17 @@ struct PlatformArt {
             return PlatformArt(highlights: "Movies\u{00A0}• Series", iconColor: Neon.blue,
                                artColors: [Neon.blue, Neon.teal])
         case "spotify":
-            return PlatformArt(highlights: "Music\u{00A0}• Playlists", iconColor: Neon.glow,
+            return PlatformArt(highlights: "Music & podcasts", iconColor: Neon.glow,
                                artColors: [Neon.teal, Neon.navy])
+        case "reddit":
+            return PlatformArt(highlights: "Communities & discussions", iconColor: Neon.orange,
+                               artColors: [Neon.orange, Neon.navy])
+        case "facebook":
+            return PlatformArt(highlights: "Friends & videos", iconColor: Neon.blue,
+                               artColors: [Neon.blue, Neon.navy])
+        case "pandora":
+            return PlatformArt(highlights: "Music & radio", iconColor: Neon.blue,
+                               artColors: [Neon.blue, Neon.teal])
         case "hbo_max":
             return PlatformArt(highlights: "HBO\u{00A0}• Max Originals", iconColor: Neon.violet,
                                artColors: [Neon.violet, Neon.navy])
@@ -328,34 +362,25 @@ struct ServiceCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: Space.s4) {
-                Image(systemName: platform.symbol)
-                    .font(.title.weight(.semibold))
-                    .foregroundStyle(art.iconColor)
-                    .frame(height: 36)
-                    .padding(.bottom, Space.s4)
-                    .accessibilityHidden(true)
-                Text(platform.name)
-                    .font(TypeRole.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.color.text)
-                    .lineLimit(cardTextLineLimit)
-                    .minimumScaleFactor(cardTextScale)
-                Text(art.highlights)
-                    .font(TypeRole.caption)
-                    .foregroundStyle(Theme.color.textMuted)
-                    .lineLimit(cardTextLineLimit)
-                    .minimumScaleFactor(detailTextScale)
+            HStack(spacing: Space.s8) {
+                PlatformBrandIcon(platformID: platform.id, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(platform.name)
+                        .font(TypeRole.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.color.text)
+                        .lineLimit(cardTextLineLimit)
+                        .minimumScaleFactor(cardTextScale)
+                    Text(art.highlights)
+                        .font(TypeRole.caption)
+                        .foregroundStyle(Theme.color.textMuted)
+                        .lineLimit(cardTextLineLimit)
+                        .minimumScaleFactor(detailTextScale)
+                }
+                Spacer(minLength: 0)
             }
-            .multilineTextAlignment(.center)
             .padding(.horizontal, Space.s8)
-            .padding(.vertical, Space.s12)
-            .frame(maxWidth: .infinity, minHeight: 108)
-            .background(ObsidianGlass.panel.opacity(0.55))
-            .overlay {
-                shape
-                    .strokeBorder(art.iconColor.opacity(0.24), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
+            .frame(maxWidth: .infinity, minHeight: dynamicTypeSize.isAccessibilitySize ? 84 : 66)
+            .obsidianGlassSurface(cornerRadius: Radius.lg, ambientColor: art.iconColor)
             .overlay(alignment: .topTrailing) {
                 if isFavorite {
                     Image(systemName: "star.fill")
@@ -365,9 +390,7 @@ struct ServiceCard: View {
                         .accessibilityHidden(true)
                 }
             }
-            .clipShape(shape)
             .contentShape(shape)
-            .glassEffect(.regular.interactive(), in: shape)
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -387,6 +410,7 @@ struct ServiceCard: View {
 /// A small glass chip in Home's "Jump back in" row for a recently opened platform.
 struct RecentChip: View {
     let platform: Platform
+    var isSelected = false
     let action: () -> Void
 
     private var art: PlatformArt { .forPlatform(platform.id) }
@@ -394,9 +418,7 @@ struct RecentChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s8) {
-                Image(systemName: platform.symbol)
-                    .foregroundStyle(art.iconColor)
-                    .accessibilityHidden(true)
+                PlatformBrandIcon(platformID: platform.id, size: 19)
                 Text(platform.name)
                     .font(TypeRole.footnote.weight(.semibold))
                     .foregroundStyle(Theme.color.text)
@@ -404,9 +426,18 @@ struct RecentChip: View {
                     .fixedSize()
             }
             .padding(.horizontal, Space.s12)
-            .frame(minHeight: Layout.minTap)
+            .frame(height: 36)
             .contentShape(Capsule())
-            .glassEffect(.regular.interactive(), in: .capsule)
+            .background(
+                LinearGradient(colors: [ObsidianGlass.highlight.opacity(0.54), ObsidianGlass.panel.opacity(0.82)], startPoint: .top, endPoint: .bottom),
+                in: Capsule()
+            )
+            .overlay {
+                Capsule().strokeBorder(
+                    isSelected ? ObsidianGlass.cyan.opacity(0.72) : .white.opacity(0.17),
+                    lineWidth: isSelected ? 1.1 : 0.8
+                )
+            }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
