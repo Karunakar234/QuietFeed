@@ -30,6 +30,7 @@ struct SavedLibraryScreen: View {
     @State private var showSaveHelp = false
     @State private var itemToRename: WatchLaterItem?
     @State private var renamedItemTitle = ""
+    @State private var searchText = ""
 
     private var sort: LibrarySort {
         get { LibrarySort(rawValue: sortValue) ?? .recent }
@@ -37,7 +38,15 @@ struct SavedLibraryScreen: View {
     }
 
     private var displayedItems: [WatchLaterItem] {
-        let filtered = selectedPlatformID == "all" ? items : items.filter { $0.platformID == selectedPlatformID }
+        let platformFiltered = selectedPlatformID == "all" ? items : items.filter { $0.platformID == selectedPlatformID }
+        let filtered = searchText.isEmpty ? platformFiltered : platformFiltered.filter { item in
+            item.title.localizedStandardContains(searchText)
+                || (ruleStore.platform(id: item.platformID)?.name ?? item.platformID).localizedStandardContains(searchText)
+                || collections.contains { collection in
+                    collection.name.localizedStandardContains(searchText)
+                        && SavedLibraryLogic.contains(itemKey: item.canonicalKey, in: collection.id, memberships: memberships)
+                }
+        }
         switch sort {
         case .recent: return filtered.sorted { $0.savedAt > $1.savedAt }
         case .title: return filtered.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -108,6 +117,7 @@ struct SavedLibraryScreen: View {
                         .swipeActions {
                             Button("Delete", role: .destructive) { collectionToDelete = collection }
                         }
+                        .accessibilityAction(named: "Delete Collection") { collectionToDelete = collection }
                     }
                     .onMove(perform: moveCollections)
                 }
@@ -157,7 +167,11 @@ struct SavedLibraryScreen: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { ObsidianGlassBackground() }
+        .listRowBackground(ObsidianGlass.panel.opacity(0.82))
         .navigationTitle("Saved Library")
+        .searchable(text: $searchText, prompt: "Titles, platforms, and collections")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { EditButton() } }
         .safeAreaInset(edge: .bottom) {
             if removedItem != nil {
@@ -396,6 +410,8 @@ private struct SavedVideoRow: View {
             Button("Rename", systemImage: "pencil", action: rename)
             Button("Remove from Library", systemImage: "trash", role: .destructive, action: remove)
         }
+        .accessibilityAction(named: "Rename") { rename() }
+        .accessibilityAction(named: "Remove from Library") { remove() }
     }
 
     private var platformPlaceholder: some View {
@@ -465,6 +481,8 @@ struct SavedCollectionScreen: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { ObsidianGlassBackground() }
         .navigationTitle(collection.name)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

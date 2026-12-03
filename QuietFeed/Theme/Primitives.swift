@@ -738,5 +738,6 @@ struct ThemedSection<Content: View>: View {
         } footer: {
             if let footer { footer.foregroundStyle(Theme.color.textMuted) }
         }
+        .listRowBackground(ObsidianGlass.panel.opacity(0.82))
     }
 }

@@ -505,6 +505,7 @@ struct AccountsScreen: View {
 
 struct SettingsScreen: View {
     @Environment(\.modelContext) private var context
+    @Environment(RuleStore.self) private var ruleStore
     @Environment(PlayerSession.self) private var session
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(UsageStore.self) private var usage
@@ -526,12 +527,18 @@ struct SettingsScreen: View {
     @State private var showPlatforms = false
     @State private var showData = false
     @State private var showWidgetGuide = false
+    @State private var showEditHome = false
     @State private var deletionMessage: String?
+    @AppStorage("showHomeContinueWatching") private var showsContinueWatching = true
+    @AppStorage("showHomeFavorites") private var showsFavorites = true
+    @AppStorage("showHomeSavedLibrary") private var showsSavedLibrary = true
+    @AppStorage("showHomeRecents") private var showsRecents = true
+    @AppStorage("showHomeInsights") private var showsInsights = true
 
     var body: some View {
         NavigationStack {
             Form {
-                ThemedSection("Appearance") {
+                ThemedSection("General") {
                     LabeledContent {
                         Text("Obsidian Glass")
                             .foregroundStyle(ObsidianGlass.secondaryText)
@@ -556,6 +563,17 @@ struct SettingsScreen: View {
                     } label: {
                         Label("Platforms", systemImage: "square.grid.2x2")
                     }
+                }
+
+                ThemedSection("Home Screen") {
+                    Button {
+                        showEditHome = true
+                    } label: {
+                        Label("Edit Home Layout", systemImage: "rectangle.3.group")
+                    }
+                    Text("Reorder favorites, hide platforms, and choose which optional sections appear.")
+                        .font(.footnote)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
                 }
 
                 ThemedSection("Widgets") {
@@ -646,11 +664,17 @@ struct SettingsScreen: View {
                         "Version",
                         value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
                     )
+                    LabeledContent(
+                        "Build",
+                        value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+                    )
                     Text("QuietFeed is independent and is not affiliated with the supported entertainment services.")
                         .font(.footnote)
                         .foregroundStyle(Theme.color.textMuted)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background { ObsidianGlassBackground() }
             .navigationTitle("Settings")
         }
         .sheet(isPresented: $showFilters) {
@@ -670,6 +694,17 @@ struct SettingsScreen: View {
         }
         .sheet(isPresented: $showWidgetGuide) {
             WidgetSetupGuide()
+        }
+        .sheet(isPresented: $showEditHome) {
+            EditHomeScreen(
+                settings: settings,
+                platforms: ruleStore.platforms,
+                showsContinueWatching: showsContinueWatching,
+                showsFavorites: showsFavorites,
+                showsSavedLibrary: showsSavedLibrary,
+                showsRecents: showsRecents,
+                showsInsights: showsInsights
+            )
         }
         .alert("Data deletion incomplete", isPresented: Binding(
             get: { deletionMessage != nil },
@@ -876,6 +911,7 @@ private struct SettingsPlatformsCard: View {
                 ForEach(orderedSettings) { setting in
                     if let platform = ruleStore.platform(id: setting.platformID) {
                         HStack(spacing: Space.s12) {
+                            PlatformBrandIcon(platformID: platform.id, size: 32)
                             VStack(alignment: .leading, spacing: Space.s4) {
                                 Text(platform.name)
                                     .font(TypeRole.body)
