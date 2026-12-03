@@ -546,7 +546,7 @@ struct SettingsScreen: View {
                         .foregroundStyle(Theme.color.textMuted)
                 }
 
-                ThemedSection("Content") {
+                ThemedSection("Platform Management") {
                     Button {
                         showFilters = true
                     } label: {
@@ -593,7 +593,7 @@ struct SettingsScreen: View {
                     )
                 }
 
-                ThemedSection("Media") {
+                ThemedSection("Playback") {
                     Button {
                         showOfflineAudio = true
                     } label: {
@@ -602,7 +602,7 @@ struct SettingsScreen: View {
                 }
 
                 ThemedSection(
-                    "Privacy & Data",
+                    "Privacy",
                     footer: "Locks QuietFeed when it goes to the background and hides it in the app switcher. Audio keeps playing."
                 ) {
                     Toggle(
@@ -620,15 +620,15 @@ struct SettingsScreen: View {
                     }
                 }
 
-                Section {
+                ThemedSection("Storage and Cache") {
                     Button {
                         showData = true
                     } label: {
-                        Label("Your Data", systemImage: "externaldrive")
+                        Label("Manage Your Data", systemImage: "externaldrive")
                     }
                 }
 
-                ThemedSection("Web Browser") {
+                ThemedSection("Browser") {
                     LabeledContent("Website sessions", value: "Stored on this device")
                     Text("QuietFeed uses each provider's supported website and does not bypass authentication, advertising, or playback restrictions.")
                         .font(.footnote)
