@@ -202,7 +202,7 @@ struct PlatformScreen: View {
             } else if usesSiteBarLayout {
                 Color.black.ignoresSafeArea()
             } else {
-                AuroraBackground()
+                ObsidianGlassBackground()
             }
         }
         .task {

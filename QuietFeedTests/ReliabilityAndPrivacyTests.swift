@@ -625,17 +625,6 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
-@Suite struct QuietAppearanceTests {
-    @Test func systemAppearanceDoesNotOverrideTheDevice() {
-        #expect(QuietAppearance.system.preferredColorScheme == nil)
-    }
-
-    @Test func darkAndAMOLEDAppearancesUseDarkSystemChrome() {
-        #expect(QuietAppearance.dark.preferredColorScheme == .dark)
-        #expect(QuietAppearance.amoled.preferredColorScheme == .dark)
-    }
-}
-
 @MainActor
 @Suite struct HomeLayoutDraftTests {
     private func draft() -> HomeLayoutDraft {

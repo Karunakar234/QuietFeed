@@ -34,45 +34,29 @@ extension Color {
 
 // MARK: - Background
 
-/// The backdrop behind Home: deep navy with soft teal and violet light, like the icon.
-/// In Light mode it's a pale wash with fainter glows, so dark text stays readable on it.
-struct AuroraBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
+/// A restrained black backdrop with two low-cost atmospheric highlights.
+/// The static shapes avoid continuous animation and keep scrolling GPU work bounded.
+struct ObsidianGlassBackground: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @AppStorage("appearanceMode") private var appearanceMode = QuietAppearance.system.rawValue
 
-    private var baseColors: [Color] {
-        if appearanceMode == QuietAppearance.amoled.rawValue {
-            return [.black, .black, ObsidianAurora.midnight.opacity(0.72)]
-        }
-        return colorScheme == .dark
-            ? [ObsidianAurora.midnight, ObsidianAurora.navy, Neon.deepViolet]
-            : [Color(red: 0.97, green: 0.985, blue: 0.99), Color(red: 0.96, green: 0.97, blue: 1.0),
-               Color(red: 0.98, green: 0.99, blue: 1.0)]
-    }
-
-    /// Light mode keeps the same glows at under half the strength.
-    private var glowScale: Double {
-        guard !reduceTransparency else { return 0 }
-        return colorScheme == .dark ? 0.62 : 0.22
-    }
+    private var glowScale: Double { reduceTransparency ? 0 : 1 }
 
     var body: some View {
-        // The glows are an overlay so their fixed sizes never widen the layout: the backdrop
-        // always takes exactly the space it's given, on any screen.
-        LinearGradient(colors: baseColors, startPoint: .top, endPoint: .bottom)
-            .overlay {
-                ZStack {
-                    glow(ObsidianAurora.purple, opacity: 0.38 * glowScale, width: 520, height: 260, x: 140, y: -340)
-                    glow(ObsidianAurora.cyan, opacity: 0.28 * glowScale, width: 420, height: 200, x: 200, y: -380)
-                    glow(ObsidianAurora.cyan, opacity: 0.16 * glowScale, width: 480, height: 240, x: 190, y: 90)
-                    glow(ObsidianAurora.purple, opacity: 0.24 * glowScale, width: 540, height: 260, x: -170, y: 430)
-                }
+        LinearGradient(
+            colors: [ObsidianGlass.background, ObsidianGlass.raisedBackground, ObsidianGlass.background],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .overlay {
+            ZStack {
+                glow(ObsidianGlass.electricBlue, opacity: 0.12 * glowScale, width: 520, height: 220, x: 160, y: -330)
+                glow(ObsidianGlass.indigo, opacity: 0.10 * glowScale, width: 560, height: 260, x: -190, y: 410)
             }
-            .clipped()
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private func glow(_ color: Color, opacity: Double, width: CGFloat, height: CGFloat, x: CGFloat, y: CGFloat) -> some View {
@@ -118,7 +102,7 @@ struct GlassScreen<Content: View>: View {
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color.clear)
+            .background { ObsidianGlassBackground() }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.large)
         }
@@ -141,16 +125,18 @@ struct GlassSectionCard<Content: View>: View {
     }
 
     var body: some View {
-        GroupBox {
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
-            if let title {
-                Label(title, systemImage: symbol ?? "circle")
-                    .accessibilityAddTraits(.isHeader)
+        ObsidianGlassCard {
+            VStack(alignment: .leading, spacing: Space.s12) {
+                if let title {
+                    Label(title, systemImage: symbol ?? "circle")
+                        .font(TypeRole.headline)
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -332,13 +318,9 @@ struct ServiceCard: View {
     var isFavorite = false
     let action: () -> Void
     var toggleFavorite: () -> Void = {}
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var art: PlatformArt { .forPlatform(platform.id) }
-    /// The platform colour wash behind the card. Light mode uses a fainter one: at full strength
-    /// the dark navy end (Netflix, Spotify) greys the card and its subtitle drops below 4.5:1.
-    private var washOpacity: Double { colorScheme == .dark ? 0.35 : 0.12 }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.lg, style: .continuous) }
     private var cardTextLineLimit: Int { dynamicTypeSize.isAccessibilitySize ? 2 : 1 }
     private var cardTextScale: CGFloat { dynamicTypeSize.isAccessibilitySize ? 1 : 0.75 }
@@ -350,7 +332,6 @@ struct ServiceCard: View {
                 Image(systemName: platform.symbol)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(art.iconColor)
-                    .shadow(color: art.iconColor.opacity(0.6), radius: 8)
                     .frame(height: 36)
                     .padding(.bottom, Space.s4)
                     .accessibilityHidden(true)
@@ -369,10 +350,11 @@ struct ServiceCard: View {
             .padding(.horizontal, Space.s8)
             .padding(.vertical, Space.s12)
             .frame(maxWidth: .infinity, minHeight: 108)
-            .background {
-                LinearGradient(colors: art.artColors.map { $0.opacity(washOpacity) },
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .accessibilityHidden(true)
+            .background(ObsidianGlass.panel.opacity(0.55))
+            .overlay {
+                shape
+                    .strokeBorder(art.iconColor.opacity(0.24), lineWidth: 1)
+                    .allowsHitTesting(false)
             }
             .overlay(alignment: .topTrailing) {
                 if isFavorite {
@@ -607,5 +589,5 @@ struct InsightsCard: View {
         }
     }
     .padding(Layout.screenPadding)
-    .background { AuroraBackground() }
+    .background { ObsidianGlassBackground() }
 }

@@ -170,7 +170,7 @@ struct HomeScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background {
-                AuroraBackground()
+                ObsidianGlassBackground()
                     .opacity(0.42)
                     .accessibilityHidden(true)
             }
@@ -591,8 +591,13 @@ private struct FavoritePlatformButton: View {
             .frame(width: 82)
             .frame(minHeight: 68)
             .padding(.vertical, Space.s8)
-            .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .background(ObsidianGlass.panel.opacity(0.58), in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                    .strokeBorder(ObsidianGlass.hairline)
+            }
             .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Radius.md))
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -777,7 +782,7 @@ private struct FocusQuickStartSheet: View {
             }
             .padding(Layout.screenPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { AuroraBackground() }
+            .background { ObsidianGlassBackground() }
             .navigationTitle("Focus Mode")
         }
         .presentationDetents([.medium])

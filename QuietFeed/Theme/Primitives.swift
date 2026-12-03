@@ -395,7 +395,12 @@ struct WebTopBar: View {
         .controlSize(.large)
         .padding(.horizontal, Space.s12)
         .frame(minHeight: Layout.webTopBar + Space.s8)
+        .background(ObsidianGlass.panel.opacity(0.52), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                .strokeBorder(ObsidianGlass.hairline)
+        }
         .padding(.horizontal, Space.s8)
         .padding(.top, Space.s4)
     }

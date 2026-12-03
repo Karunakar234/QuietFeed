@@ -65,34 +65,16 @@ struct OpenPlatformFromWidgetIntent: AppIntent {
 
 // MARK: - Look
 
-/// QuietFeed's own colours, so the widgets look like the app and follow the person's Light or
-/// Dark appearance (values from the app's design tokens in `Theme.swift`).
+/// The widget counterpart of the app's single Obsidian Glass appearance.
 enum WidgetTheme {
-    /// The app's teal accent.
-    static let accent = adaptive(light: (0.055, 0.420, 0.439), dark: (0.361, 0.776, 0.769))
-    /// Text and glyphs drawn on the accent.
-    static let onAccent = adaptive(light: (1.000, 1.000, 1.000), dark: (0.024, 0.125, 0.122))
-    static let text = adaptive(light: (0.063, 0.094, 0.102), dark: (0.933, 0.961, 0.957))
-    /// Secondary text: 6.5:1 on white, 8:1 or better on the dark widget background.
-    static let muted = adaptive(light: (0.325, 0.376, 0.373), dark: (0.627, 0.690, 0.682))
-    /// The soft fill behind rows and app tiles.
-    static let tile = Color.primary.opacity(0.07)
-    /// The Dynamic Island is always black, so it keeps the bright neon teal.
-    static let islandAccent = Color(red: 0.36, green: 0.95, blue: 0.85)
-
-    private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
-        #if canImport(UIKit)
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-            ? UIColor(red: dark.0, green: dark.1, blue: dark.2, alpha: 1)
-            : UIColor(red: light.0, green: light.1, blue: light.2, alpha: 1) })
-        #else
-        Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(red: dark.0, green: dark.1, blue: dark.2, alpha: 1)
-                : NSColor(red: light.0, green: light.1, blue: light.2, alpha: 1)
-        })
-        #endif
-    }
+    static let background = Color.black
+    static let raisedBackground = Color(red: 0.025, green: 0.045, blue: 0.075)
+    static let accent = Color(red: 0.25, green: 0.88, blue: 0.94)
+    static let onAccent = Color.black
+    static let text = Color.white
+    static let muted = Color.white.opacity(0.68)
+    static let tile = Color(red: 0.055, green: 0.085, blue: 0.125).opacity(0.82)
+    static let islandAccent = accent
 }
 
 /// Widget title row: QuietFeed's violet play tile (or another glyph) and a title.

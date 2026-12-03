@@ -27,7 +27,7 @@ struct OnboardingFlow: View {
         .padding(.horizontal, Layout.screenPadding)
         .padding(.vertical, Space.s16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { AuroraBackground() }
+        .background { ObsidianGlassBackground() }
         .animation(Motion.gentle, value: step)
     }
 }
@@ -158,6 +158,6 @@ private struct PickPlatformsScreen: View {
         .padding(.horizontal, Layout.screenPadding)
         .padding(.vertical, Space.s16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { AuroraBackground() }
+        .background { ObsidianGlassBackground() }
         .previewEnvironment(enabledCount: 2)
 }

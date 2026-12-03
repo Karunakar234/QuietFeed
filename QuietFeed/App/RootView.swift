@@ -18,7 +18,6 @@ struct RootView: View {
     @Query private var settings: [PlatformSetting]
     @Query private var watchLaterItems: [WatchLaterItem]
     @AppStorage("didOnboard") private var didOnboard = false
-    @AppStorage("appearanceMode") private var appearanceMode = "system"
     @State private var session = PlayerSession()
     @State private var showFocusBlocked = false
 
@@ -48,7 +47,7 @@ struct RootView: View {
                     }
                     .padding(Space.s24)
                     .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
-                    .background { AuroraBackground() }
+                    .background { ObsidianGlassBackground() }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Loading")
                 } else if didOnboard {
@@ -70,8 +69,8 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.color.bg)
-        .preferredColorScheme(preferredColorScheme)
+        .background(ObsidianGlass.background)
+        .preferredColorScheme(.dark)
         // With the lock on, the cover also hides the screen whenever the app isn't active,
         // so the app switcher's snapshot doesn't show the open feed.
         .overlay {
@@ -123,9 +122,6 @@ struct RootView: View {
         }
     }
 
-    private var preferredColorScheme: ColorScheme? {
-        (QuietAppearance(rawValue: appearanceMode) ?? .system).preferredColorScheme
-    }
 
     /// Opens the platform an "Open Platform" shortcut asked for, once the app is past onboarding.
     private func openRequestedPlatform() {

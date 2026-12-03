@@ -518,7 +518,6 @@ struct SettingsScreen: View {
     @Query private var savedMemberships: [SavedCollectionMembership]
     @Query private var playbackHistory: [PlaybackHistoryItem]
     @AppStorage("didOnboard") private var didOnboard = false
-    @AppStorage("appearanceMode") private var appearanceMode = "system"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var isDeleting = false
@@ -533,17 +532,16 @@ struct SettingsScreen: View {
         NavigationStack {
             Form {
                 ThemedSection("Appearance") {
-                    Picker("Appearance", selection: appearanceBinding) {
-                        ForEach(QuietAppearance.allCases) { appearance in
-                            Label(appearance.title, systemImage: appearance.symbol)
-                                .tag(appearance)
-                        }
+                    LabeledContent {
+                        Text("Obsidian Glass")
+                            .foregroundStyle(ObsidianGlass.secondaryText)
+                    } label: {
+                        Label("Theme", systemImage: "circle.hexagongrid.fill")
+                            .foregroundStyle(ObsidianGlass.cyan)
                     }
-                    .pickerStyle(.navigationLink)
-
-                    Text("System follows your iPhone. AMOLED uses a true-black background while keeping readable glass surfaces.")
+                    Text("QuietFeed uses one focused, dark glass appearance designed for media browsing and reduced visual noise.")
                         .font(TypeRole.footnote)
-                        .foregroundStyle(Theme.color.textMuted)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
                 }
 
                 ThemedSection("Platform Management") {
@@ -683,15 +681,6 @@ struct SettingsScreen: View {
         }
     }
 
-    private var appearanceBinding: Binding<QuietAppearance> {
-        Binding(
-            get: { QuietAppearance(rawValue: appearanceMode) ?? .system },
-            set: {
-                appearanceMode = $0.rawValue
-                QuietHaptics.selection()
-            }
-        )
-    }
 
     /// Puts QuietFeed back the way it was on first launch: signs out of every platform by deleting
     /// all website data, clears this week's insights, resets every platform and filter switch,

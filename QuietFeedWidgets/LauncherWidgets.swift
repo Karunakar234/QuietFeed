@@ -59,8 +59,14 @@ private struct LauncherContainer<Content: View>: View {
     var body: some View {
         content()
             .padding(14)
-            // The system widget background: light in Light mode, dark in Dark, like the app.
-            .containerBackground(.background, for: .widget)
+            .containerBackground(
+                LinearGradient(
+                    colors: [WidgetTheme.raisedBackground, WidgetTheme.background],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                for: .widget
+            )
             // Tapping anywhere outside an icon opens QuietFeed's Home.
             .widgetURL(LauncherShared.homeURL)
     }
