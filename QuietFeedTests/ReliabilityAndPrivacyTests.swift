@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import QuietFeed
 
@@ -621,6 +622,17 @@ private func makeDefaults() -> (UserDefaults, String) {
                                        collections: [collection], memberships: [membership]).count == 1)
         #expect(LocalSearch.savedVideos(matching: "weekend", items: [item], platforms: platforms,
                                        collections: [collection], memberships: [membership]).count == 1)
+    }
+}
+
+@Suite struct QuietAppearanceTests {
+    @Test func systemAppearanceDoesNotOverrideTheDevice() {
+        #expect(QuietAppearance.system.preferredColorScheme == nil)
+    }
+
+    @Test func darkAndAMOLEDAppearancesUseDarkSystemChrome() {
+        #expect(QuietAppearance.dark.preferredColorScheme == .dark)
+        #expect(QuietAppearance.amoled.preferredColorScheme == .dark)
     }
 }
 
