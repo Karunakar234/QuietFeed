@@ -282,6 +282,7 @@ struct WebStateOverlay: View {
 
 struct WebTopBar: View {
     let title: String
+    var symbol = "globe"
     var accountLabel: String? = nil
     var showsBack = false
     /// The page is a single item someone sent, so Back returns to the chat it came from.
@@ -394,11 +395,17 @@ struct WebTopBar: View {
         .controlSize(.large)
         .padding(.horizontal, Space.s12)
         .frame(minHeight: Layout.webTopBar + Space.s8)
-        .background(.bar)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+        .padding(.horizontal, Space.s8)
+        .padding(.top, Space.s4)
     }
 
     private func titleLabel(showingAccount: Bool) -> some View {
-        HStack(spacing: Space.s4) {
+        HStack(spacing: Space.s8) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.color.accent)
+                .accessibilityHidden(true)
             Text(title).font(TypeRole.headline)
             if showingAccount, let accountLabel {
                 Text("· \(accountLabel)").font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)

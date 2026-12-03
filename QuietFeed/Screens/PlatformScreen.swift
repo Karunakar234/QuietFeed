@@ -295,6 +295,7 @@ struct PlatformScreen: View {
     private var browserTopBar: some View {
         WebTopBar(
             title: platform.name,
+            symbol: platform.symbol,
             accountLabel: accountLabel,
             showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
             backReturnsToChat: model?.isSingleItem ?? false,
