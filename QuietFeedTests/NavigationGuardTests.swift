@@ -142,6 +142,17 @@ import Testing
         #expect(music.ruleToggles == ["hide_header": false])
     }
 
+    @Test func filterPresetsOnlyChangeExistingCapabilities() {
+        let toggles = [
+            RuleToggle(key: "hide_shorts", title: "Hide Shorts", detail: nil, isPro: false, defaultOn: true),
+            RuleToggle(key: "comments", title: "Comments", detail: nil, isPro: false, defaultOn: false)
+        ]
+        #expect(FilterPresetLogic.values(for: .minimal, toggles: toggles) == ["hide_shorts": true, "comments": false])
+        #expect(FilterPresetLogic.values(for: .balanced, toggles: toggles) == ["hide_shorts": true, "comments": false])
+        #expect(FilterPresetLogic.values(for: .distractionFree, toggles: toggles) == ["hide_shorts": true, "comments": true])
+        #expect(FilterPresetLogic.values(for: .minimal, toggles: toggles)["unsupported"] == nil)
+    }
+
     /// YouTube Music's "open the app" pop-up must be dismissed, never hidden: a hidden modal
     /// leaves the page inert and every tap on a song is ignored.
     @Test func youtubeMusicPopUpsAreNotHiddenWithCSS() async {

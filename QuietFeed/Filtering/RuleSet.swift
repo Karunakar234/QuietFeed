@@ -113,6 +113,35 @@ struct RuleToggle: Identifiable, Hashable {
     let defaultOn: Bool
 }
 
+enum FilterPresetKind: String, CaseIterable, Identifiable {
+    case minimal = "Minimal"
+    case balanced = "Balanced"
+    case distractionFree = "Distraction Free"
+
+    var id: Self { self }
+    var detail: String {
+        switch self {
+        case .minimal: "Hide short-form feeds while leaving most provider content unchanged."
+        case .balanced: "Restore QuietFeed’s tested defaults for each supported provider."
+        case .distractionFree: "Enable every bundled content-control rule for enabled providers."
+        }
+    }
+}
+
+enum FilterPresetLogic {
+    static func values(for preset: FilterPresetKind, toggles: [RuleToggle]) -> [String: Bool] {
+        Dictionary(uniqueKeysWithValues: toggles.map { toggle in
+            let enabled: Bool
+            switch preset {
+            case .minimal: enabled = ["hide_shorts", "hide_reels"].contains(toggle.key)
+            case .balanced: enabled = toggle.defaultOn
+            case .distractionFree: enabled = true
+            }
+            return (toggle.key, enabled)
+        })
+    }
+}
+
 extension JSONDecoder {
     static var rules: JSONDecoder {
         let d = JSONDecoder()

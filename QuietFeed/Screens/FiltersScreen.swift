@@ -1,21 +1,6 @@
 import SwiftData
 import SwiftUI
 
-fileprivate enum FilterPreset: String, CaseIterable, Identifiable {
-    case minimal = "Minimal"
-    case balanced = "Balanced"
-    case distractionFree = "Distraction Free"
-
-    var id: Self { self }
-    var detail: String {
-        switch self {
-        case .minimal: "Hide short-form feeds while leaving most provider content unchanged."
-        case .balanced: "Restore QuietFeed’s tested defaults for each supported provider."
-        case .distractionFree: "Enable every bundled content-control rule for enabled providers."
-        }
-    }
-}
-
 /// One switch per bundled capability. Presets only modify existing RuleStore switches and never
 /// imply unsupported system-wide filtering.
 struct FiltersScreen: View {
@@ -24,7 +9,7 @@ struct FiltersScreen: View {
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
     @State private var query = ""
-    @State private var presetToPreview: FilterPreset?
+    @State private var presetToPreview: FilterPresetKind?
 
     private var activeSettings: [PlatformSetting] { settings.filter(\.isEnabled) }
     private var enabledFilterCount: Int {
@@ -113,18 +98,10 @@ struct FiltersScreen: View {
         }
     }
 
-    private func apply(_ preset: FilterPreset) {
+    private func apply(_ preset: FilterPresetKind) {
         for setting in activeSettings {
             let toggles = ruleStore.toggles(for: setting.platformID)
-            switch preset {
-            case .minimal:
-                setting.ruleToggles = Dictionary(uniqueKeysWithValues: toggles.map {
-                    ($0.key, ["hide_shorts", "hide_reels"].contains($0.key))
-                })
-            case .balanced: ruleStore.restoreDefaults(for: setting)
-            case .distractionFree:
-                setting.ruleToggles = Dictionary(uniqueKeysWithValues: toggles.map { ($0.key, true) })
-            }
+            setting.ruleToggles = FilterPresetLogic.values(for: preset, toggles: toggles)
         }
         try? context.save()
         presetToPreview = nil
@@ -175,12 +152,12 @@ private struct FilterOverviewContent: View {
 }
 
 private struct FilterPresetsCard: View {
-    let select: (FilterPreset) -> Void
+    let select: (FilterPresetKind) -> Void
     var body: some View {
         GlassSectionCard("Filter presets", symbol: "wand.and.stars") {
             Text("Preview a preset before it changes existing platform switches.")
                 .font(.footnote).foregroundStyle(ObsidianGlass.secondaryText)
-            ForEach(FilterPreset.allCases) { preset in
+            ForEach(FilterPresetKind.allCases) { preset in
                 Button { select(preset) } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
