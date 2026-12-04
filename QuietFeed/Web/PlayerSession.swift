@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WebKit
 
 /// The platform that's open over the tabs, and whether it's shrunk into the mini-player.
 /// One platform is open at a time; opening another one replaces it.
@@ -14,6 +15,7 @@ final class PlayerSession {
     private enum RecoveryKey {
         static let platformID = "recoverablePlatformID"
         static let savedAt = "recoverablePlatformSavedAt"
+        static let browserSessions = "browserSessionRestorationMetadata.v1"
     }
 
     private(set) var platform: Platform?
@@ -34,9 +36,20 @@ final class PlayerSession {
     private var accountRevision = 0
     @ObservationIgnored private let defaults: UserDefaults
 
-    /// One platform's home, loaded in the background before it's opened (the one the person
-    /// opened last), so opening it shows the page straight away instead of a loading screen.
-    @ObservationIgnored private var preloaded: WebModel?
+    private struct CachedBrowserSession {
+        let model: WebModel
+        var summary: BrowserSessionSummary
+        var stateMachine: BrowserSessionStateMachine
+    }
+
+    /// A small LRU pool of parked pages. `PlayerSession` remains the only owner, which prevents
+    /// screens, prewarming, and playback from creating competing WebViews for one account.
+    @ObservationIgnored private var cachedSessions: [BrowserSessionKey: CachedBrowserSession] = [:]
+    @ObservationIgnored private var restoredSessionSummaries: [BrowserSessionKey: BrowserSessionSummary] = [:]
+    private(set) var sessionSummaries: [BrowserSessionSummary] = []
+    private(set) var webViewCreationCount = 0
+    private(set) var webViewReuseCount = 0
+    private(set) var webViewEvictionCount = 0
     private(set) var cleanupPlatformIDs: Set<String> = []
     @ObservationIgnored private var cleanupDataStoreIDs: Set<UUID> = []
 
@@ -49,6 +62,22 @@ final class PlayerSession {
             defaults.removeObject(forKey: RecoveryKey.platformID)
             defaults.removeObject(forKey: RecoveryKey.savedAt)
         }
+        if BrowserSessionPreferences(defaults: defaults).restoresPreviousSessions,
+           let data = defaults.data(forKey: RecoveryKey.browserSessions),
+           let saved = try? JSONDecoder().decode([BrowserSessionSummary].self, from: data) {
+            for summary in saved where !summary.key.isPrivate {
+                var restored = summary
+                restored.lifecycleState = .evicted
+                restored.isPlayingMedia = false
+                if let existing = restoredSessionSummaries[restored.key],
+                   existing.lastAccessedAt >= restored.lastAccessedAt {
+                    continue
+                } else {
+                    restoredSessionSummaries[restored.key] = restored
+                }
+            }
+            sessionSummaries = restoredSessionSummaries.values.sorted { $0.lastAccessedAt > $1.lastAccessedAt }
+        }
     }
 
     /// Changes whenever a different page is opened, so the screen builds a fresh web view for it.
@@ -56,14 +85,17 @@ final class PlayerSession {
         "\(platform?.id ?? "")|\(startURL?.absoluteString ?? "")|\(resumePosition ?? -1)|\(resumeShouldPlay)|\(accountRevision)"
     }
 
-    var preloadedPlatformID: String? { preloaded?.platform.id }
+    var preloadedPlatformID: String? {
+        cachedSessions.values.max(by: { $0.summary.lastAccessedAt < $1.summary.lastAccessedAt })?.summary.key.platformID
+    }
     var webViewPresentation: WebViewPresentation { isMinimized ? .miniPlayer : .fullPage }
     var playbackSnapshot: PlaybackSnapshot { playbackStateMachine.snapshot }
     var playbackCapabilities: PlatformPlaybackCapabilities? {
         platform.map { PlatformPlaybackCapabilities.forPlatform($0.id) }
     }
 
-    /// Keeps `model` loading in the background, replacing any earlier one.
+    /// Keeps `model` in the bounded pool. A second page for the same account replaces the stale
+    /// page while unrelated recently used sessions remain available for instant return.
     func preload(_ model: WebModel) {
         guard !cleanupPlatformIDs.contains(model.platform.id) else {
             model.shutdown()
@@ -73,8 +105,32 @@ final class PlayerSession {
             model.shutdown()
             return
         }
-        if preloaded !== model { preloaded?.shutdown() }
-        preloaded = model
+        guard let dataStoreID = model.dataStoreID else {
+            model.shutdown()
+            return
+        }
+        let key = BrowserSessionKey(platformID: model.platform.id, dataStoreID: dataStoreID)
+        restoredSessionSummaries[key] = nil
+        if let existing = cachedSessions[key], existing.model !== model { existing.model.shutdown() }
+        var machine = cachedSessions[key]?.stateMachine ?? BrowserSessionStateMachine()
+        if machine.state == .uninitialized { _ = machine.handle(.beginPrewarming) }
+        _ = machine.handle(.background)
+        cachedSessions[key] = CachedBrowserSession(
+            model: model,
+            summary: BrowserSessionSummary(
+                key: key,
+                platformName: model.platform.name,
+                pageTitle: model.webView.title,
+                lastSafeURL: Self.safeRestorationURL(model.currentURL ?? model.requestedStartURL),
+                lastAccessedAt: .now,
+                isPinned: cachedSessions[key]?.summary.isPinned ?? false,
+                isPlayingMedia: false,
+                lifecycleState: machine.state
+            ),
+            stateMachine: machine
+        )
+        refreshSessionSummaries()
+        enforceCacheLimit()
     }
 
     func registerActiveDataStore(_ id: UUID, platformID: String) {
@@ -89,30 +145,38 @@ final class PlayerSession {
     /// Releases the background page if it belongs to `platformID`, so its website data is no
     /// longer in use (WebKit won't delete data a live page holds).
     func discardPreloaded(platformID: String) {
-        guard preloaded?.platform.id == platformID else { return }
-        preloaded?.shutdown()
-        preloaded = nil
+        removeCachedSessions { $0.platformID == platformID }
     }
 
     /// Releases only the speculative background page. The platform currently on screen and its
     /// signed-in session remain untouched.
     func handleMemoryWarning() {
-        preloaded?.shutdown()
-        preloaded = nil
+        let removable = cachedSessions.values
+            .filter { !$0.summary.isPinned && !$0.summary.isPlayingMedia }
+            .map(\.summary.key)
+        removable.forEach(evict)
     }
 
     /// Whether `model` is the page kept in the background, so closing mustn't shut it down.
-    func isPreloaded(_ model: WebModel) -> Bool { preloaded === model }
+    func isPreloaded(_ model: WebModel) -> Bool {
+        cachedSessions.values.contains { $0.model === model }
+    }
 
     /// The preloaded page, if it's this platform's home in this account. Handed over once.
     func takePreloaded(platformID: String, startURL: URL?, dataStoreID: UUID) -> WebModel? {
         guard !cleanupPlatformIDs.contains(platformID), !cleanupDataStoreIDs.contains(dataStoreID) else { return nil }
-        guard let model = preloaded, model.platform.id == platformID,
-              model.dataStoreID == dataStoreID,
-              model.requestedStartURL == startURL else { return nil }
-        preloaded = nil
-        model.unpark()
-        return model
+        let key = BrowserSessionKey(platformID: platformID, dataStoreID: dataStoreID)
+        guard var cached = cachedSessions[key] else { return nil }
+        let requestedPageMatches = startURL == nil
+            || cached.model.currentURL == startURL
+            || cached.model.requestedStartURL == startURL
+        guard requestedPageMatches else { return nil }
+        cachedSessions[key] = nil
+        _ = cached.stateMachine.handle(.activate)
+        cached.model.unpark()
+        webViewReuseCount += 1
+        refreshSessionSummaries()
+        return cached.model
     }
 
     /// Opens a platform full screen, at its home or at `url`. Opening the platform that's
@@ -136,11 +200,6 @@ final class PlayerSession {
         recoveryPlatformID = nil
         defaults.set(platform.id, forKey: RecoveryKey.platformID)
         defaults.set(Date.now, forKey: RecoveryKey.savedAt)
-        // Only one page in the background at a time: a different platform frees the preloaded one.
-        if preloaded?.platform.id != platform.id {
-            preloaded?.shutdown()
-            preloaded = nil
-        }
     }
 
     @discardableResult
@@ -196,6 +255,38 @@ final class PlayerSession {
         discardRecovery()
     }
 
+    func recordWebViewCreation() {
+        webViewCreationCount += 1
+    }
+
+    func setPinned(_ pinned: Bool, key: BrowserSessionKey) {
+        if var cached = cachedSessions[key] {
+            cached.summary.isPinned = pinned
+            cachedSessions[key] = cached
+        } else if var restored = restoredSessionSummaries[key] {
+            restored.isPinned = pinned
+            restoredSessionSummaries[key] = restored
+        } else {
+            return
+        }
+        refreshSessionSummaries()
+    }
+
+    func closeCachedSession(_ key: BrowserSessionKey) {
+        if cachedSessions[key] != nil {
+            evict(key)
+        } else {
+            restoredSessionSummaries[key] = nil
+            refreshSessionSummaries()
+        }
+    }
+
+    func closeInactiveSessions() {
+        cachedSessions.keys.filter { cachedSessions[$0]?.summary.isPinned == false }.forEach(evict)
+        restoredSessionSummaries = restoredSessionSummaries.filter { $0.value.isPinned }
+        refreshSessionSummaries()
+    }
+
     /// Rebuilds an open platform with another account after its selection is persisted.
     /// Changing the identity releases the old PlatformScreen and its WebModel first.
     func accountDidChange(platformID: String) {
@@ -211,10 +302,7 @@ final class PlayerSession {
     /// platform remains open and signed in.
     func beginAccountCleanup(platformID: String, dataStoreID: UUID) {
         cleanupDataStoreIDs.insert(dataStoreID)
-        if preloaded?.dataStoreID == dataStoreID {
-            preloaded?.shutdown()
-            preloaded = nil
-        }
+        removeCachedSessions { $0.dataStoreID == dataStoreID }
         if platform?.id == platformID, activeDataStoreID == dataStoreID {
             close()
         }
@@ -235,13 +323,53 @@ final class PlayerSession {
     func beginCleanup(platformIDs: Set<String>) {
         cleanupPlatformIDs.formUnion(platformIDs)
         if let activeID = platform?.id, platformIDs.contains(activeID) { close() }
-        if let preloadedID = preloaded?.platform.id, platformIDs.contains(preloadedID) {
-            preloaded?.shutdown()
-            preloaded = nil
-        }
+        removeCachedSessions { platformIDs.contains($0.platformID) }
     }
 
     func endCleanup(platformIDs: Set<String>) {
         cleanupPlatformIDs.subtract(platformIDs)
+    }
+
+    private var cachePolicy: BrowserSessionPoolPolicy {
+        BrowserSessionPoolPolicy(maximumCachedSessions: BrowserSessionPreferences(defaults: defaults).maximumCachedSessions)
+    }
+
+    private func enforceCacheLimit() {
+        while let candidate = cachePolicy.evictionCandidate(in: cachedSessions.values.map(\.summary)) {
+            evict(candidate)
+        }
+    }
+
+    private func evict(_ key: BrowserSessionKey) {
+        guard var cached = cachedSessions.removeValue(forKey: key) else { return }
+        _ = cached.stateMachine.handle(.evict)
+        cached.model.shutdown()
+        webViewEvictionCount += 1
+        refreshSessionSummaries()
+    }
+
+    private func removeCachedSessions(where shouldRemove: (BrowserSessionKey) -> Bool) {
+        cachedSessions.keys.filter(shouldRemove).forEach(evict)
+        let restoredKeys = restoredSessionSummaries.keys.filter(shouldRemove)
+        for key in restoredKeys { restoredSessionSummaries[key] = nil }
+        if !restoredKeys.isEmpty { refreshSessionSummaries() }
+    }
+
+    private func refreshSessionSummaries() {
+        var combined = restoredSessionSummaries
+        for cached in cachedSessions.values { combined[cached.summary.key] = cached.summary }
+        sessionSummaries = combined.values.sorted { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned { return lhs.isPinned }
+            return lhs.lastAccessedAt > rhs.lastAccessedAt
+        }
+        let persistent = Array(sessionSummaries.filter { !$0.key.isPrivate }.prefix(12))
+        if let data = try? JSONEncoder().encode(persistent) {
+            defaults.set(data, forKey: RecoveryKey.browserSessions)
+        }
+    }
+
+    private static func safeRestorationURL(_ url: URL?) -> URL? {
+        guard let url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
+        return url
     }
 }

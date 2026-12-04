@@ -48,6 +48,7 @@ struct PlatformScreen: View {
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
     @State private var showFilters = false
+    @State private var showSessions = false
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
@@ -211,8 +212,17 @@ struct PlatformScreen: View {
         }
         .onDisappear {
             usage.end()
-            // A page kept for an instant reopen stays loaded; any other page is released.
-            if let model, !session.isPreloaded(model) { model.shutdown() }
+            // A platform switch must not destroy the previous page. Park it in the central pool;
+            // cleanup and the LRU policy still decide when its WebView is actually released.
+            if let model, !session.isPreloaded(model) {
+                switch model.state {
+                case .offline, .error:
+                    model.shutdown()
+                default:
+                    model.park()
+                    session.preload(model)
+                }
+            }
         }
         .onChange(of: toggles) { _, new in
             guard !filtersPaused else { return }
@@ -265,6 +275,7 @@ struct PlatformScreen: View {
             diagnosticsSummary: diagnosticsSummary,
             releaseAccountStore: releaseAccountStore
         ))
+        .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {
                 Banner(
@@ -310,6 +321,7 @@ struct PlatformScreen: View {
             onPictureInPicture: pictureInPictureAction,
             onFilters: { showFilters = true },
             onSave: { saveCurrentPage() },
+            onSessions: { showSessions = true },
             onDiagnostics: { showDiagnostics = true },
             onBack: { model?.goBack() },
             onForward: { model?.goForward() },
@@ -590,6 +602,7 @@ struct PlatformScreen: View {
             initialPlaybackShouldPlay: resumeShouldPlay,
             insights: insights
         )
+        session.recordWebViewCreation()
         configurePlaybackHistory(on: model, accountID: account.id)
         session.registerActiveDataStore(account.id, platformID: platform.id)
     }

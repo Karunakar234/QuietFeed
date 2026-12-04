@@ -330,6 +330,7 @@ struct WebTopBar: View {
     var onPictureInPicture: (() -> Void)? = nil
     var onFilters: (() -> Void)? = nil
     var onSave: (() -> Void)? = nil
+    var onSessions: (() -> Void)? = nil
     var onDiagnostics: (() -> Void)? = nil
     var onBack: () -> Void = {}
     var onForward: () -> Void = {}
@@ -443,6 +444,9 @@ struct WebTopBar: View {
                 }
                 if let onSave {
                     Button("Save to QuietFeed", systemImage: "bookmark", action: onSave)
+                }
+                if let onSessions {
+                    Button("Browser Sessions", systemImage: "rectangle.stack", action: onSessions)
                 }
                 Button(action: onToggleFilters) {
                     Label(filtersPaused ? "Resume filters and reload this page" : "Pause filters and reload this page",

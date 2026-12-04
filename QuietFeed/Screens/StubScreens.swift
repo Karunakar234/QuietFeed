@@ -645,7 +645,12 @@ struct SettingsScreen: View {
                 }
 
                 ThemedSection("Browser") {
-                    LabeledContent("Website sessions", value: "Stored on this device")
+                    NavigationLink {
+                        BrowserSessionSettingsScreen()
+                    } label: {
+                        Label("Sessions and Performance", systemImage: "rectangle.stack")
+                    }
+                    LabeledContent("Cached sessions", value: "\(session.sessionSummaries.count)")
                     Text("QuietFeed uses each provider's supported website and does not bypass authentication, advertising, or playback restrictions.")
                         .font(.footnote)
                         .foregroundStyle(Theme.color.textMuted)

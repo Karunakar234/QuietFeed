@@ -536,7 +536,11 @@ struct HomeScreen: View {
     /// moment first, so launch and closing a page stay smooth, and skips a first visit (no
     /// account yet; opening it creates one).
     private func preload(_ platform: Platform?) async {
-        guard let platform, session.preloadedPlatformID != platform.id else { return }
+        let preferences = BrowserSessionPreferences()
+        guard preferences.allowsPrewarming,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled,
+              let platform,
+              session.preloadedPlatformID != platform.id else { return }
         // Give launch and a just-closed player time to settle before asking WebKit for another
         // process. Reopening the parked platform remains instant through PlayerSession.
         try? await Task.sleep(for: .seconds(3))
@@ -544,13 +548,15 @@ struct HomeScreen: View {
               let account = accounts.first(where: { $0.platformID == platform.id && $0.isActive }) else { return }
         let toggles = setting(for: platform)?.ruleToggles ?? [:]
         let startURL = setting(for: platform)?.preferredStartURL(for: platform)
-        session.preload(WebModel(
+        let model = WebModel(
             platform: platform,
             dataStoreID: account.id,
             rules: ruleStore.enabledRules(for: platform.id, toggles: toggles),
             startURL: startURL,
             insights: insights
-        ))
+        )
+        session.recordWebViewCreation()
+        session.preload(model)
     }
 
     private func open(_ platform: Platform, at url: URL? = nil) {
