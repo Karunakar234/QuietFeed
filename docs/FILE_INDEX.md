@@ -1,0 +1,41 @@
+# File Index
+
+## App and navigation
+
+- `QuietFeed/App/StillfeedApp.swift` — entry, SwiftData schema, services, demo data.
+- `QuietFeed/App/RootView.swift` — lifecycle, routing, tab navigation, active browser overlay.
+- `QuietFeed/App/AppIntents.swift` — entities, intents, shortcuts, intent router.
+- `QuietFeed/App/NativeIntegrations.swift` — Spotlight, app quick actions, app delegate.
+
+## UI
+
+- `Screens/HomeScreen.swift`, `HomeCards.swift`, `EditHomeScreen.swift`, `SearchResults.swift` — Home and local search.
+- `Screens/PlatformScreen.swift` — browser/player chrome and recovery UI.
+- `Screens/UniversalLibraryScreen.swift`, `SavedLibraryScreen.swift` — current and legacy library views.
+- `Screens/FiltersScreen.swift`, `ControlCenterScreens.swift`, `StubScreens.swift` — Filters, Blocking, Stats, Settings/accounts.
+- `Screens/BrowserSessionScreens.swift`, `AutomationCenterScreen.swift`, `OnboardingFlow.swift` — session, native integration, onboarding.
+- `Theme/ObsidianGlass.swift`, `Theme.swift`, `Primitives.swift` — design tokens and components.
+
+## Browser, playback, filters
+
+- `Web/PlayerSession.swift` — authoritative browser/playback owner.
+- `Web/WebModel.swift`, `WebViewContainer.swift` — WKWebView lifecycle and bridge.
+- `Web/BrowserSessionEngine.swift`, `MediaPlaybackEngine.swift` — pure state/policy.
+- `Web/PlatformCapabilities.swift`, `PlaybackDiagnostics.swift`, `ConnectivityMonitor.swift` — capability, diagnostics, recovery support.
+- `Filtering/rules.json`, `RuleStore.swift`, `RuleSet.swift`, `NavigationGuard.swift`, `FilterEngine.js` — registry and content controls.
+
+## Models and storage
+
+- `Models/Models.swift` — platform settings and accounts.
+- `Models/WatchLater.swift`, `SavedLibrary.swift`, `LibraryArchive.swift` — media persistence and import/export.
+- `Models/AppActivityStores.swift`, `WeeklyInsightsStore.swift`, `AppLock.swift` — focus, usage, statistics, privacy lock.
+- `Models/LauncherSnapshot.swift` — widget/deep-link DTOs and App Group publishing.
+
+## Extensions and tests
+
+- `QuietFeedWidgets/` — WidgetKit/App Intent extension.
+- `QuietFeedShare/`, `QuietFeedShared/WatchLaterHandoff.swift` — share UI and durable inbox.
+- `QuietFeedTests/` — Swift Testing plus XCTest performance tests.
+- `QuietFeedUITests/QuietFeedUITests.swift` — launch/stability smoke tests.
+- `Tests/js/` — Node fixture tests for rules/filter engine.
+- `QuietFeed.xcodeproj/project.xcproj`, `xcshareddata/xcschemes/` — targets, settings, schemes.

@@ -1,0 +1,20 @@
+# Feature Matrix
+
+| Feature | Module | Status | Build | Automated tests | Physical device | Limitation / docs |
+|---|---|---|---|---|---|---|
+| Obsidian Home/favorites/recents | Home | DONE | Passed | Coverage exists; latest full run pending | UNVERIFIED | [HOME](modules/HOME.md) |
+| Continue Watching/Watch Later | Library | DONE | Passed | Coverage exists | UNVERIFIED | Metadata depends on provider page |
+| Embedded provider browser | Browser | DONE | Passed | Guard/session fixtures exist | UNVERIFIED | Live website changes remain external |
+| Content filters/presets | Filters | DONE | Passed | Swift + JS fixtures exist | UNVERIFIED | Only bundled supported rules |
+| Blocking dashboard | Blocking | DONE | Passed | Partial | UNVERIFIED | App/WebView scope, not device-wide |
+| Usage stats | Stats | DONE | Passed | Store tests exist | UNVERIFIED | Local QuietFeed activity only |
+| Account-isolated WebKit stores | Browser/Storage | DONE | Passed | Selection/cleanup tests exist | UNVERIFIED | Multi-account implemented primarily for supported flows |
+| Universal library/collections | Library | DONE | Passed | Dedupe/search/archive tests exist | UNVERIFIED | Stores references, not media files |
+| Video mini-player | Playback | DONE | Passed | State/layout tests exist | UNVERIFIED | Eligibility provider-dependent |
+| System PiP/background playback | Playback | UNVERIFIED | Compiles | State coverage only | UNVERIFIED | Provider/iOS restrictions apply |
+| Session reuse/private sessions | Session Manager | DONE | Passed | Lifecycle/pool tests exist | UNVERIFIED | Snapshot preview coverage limited |
+| Widgets/Lock Screen/control | Widgets | DONE | Passed | Serialization/router tests exist | UNVERIFIED | Refresh controlled by WidgetKit |
+| Share to Watch Later | Storage | DONE | Passed | Validation/retry tests exist | UNVERIFIED | Supported HTTP(S) providers only |
+| Siri/App Intents/Spotlight | App Intents | DONE | Passed | Routing/entity tests exist | UNVERIFIED | System discovery/device setup pending |
+| Adaptive iPad layout | Adaptive Layout | PENDING | App builds for configured platforms | Not run | UNVERIFIED | Audit not completed |
+| Offline provider media | Playback | NOT_APPLICABLE | — | Restriction tested | — | No DRM/provider download bypass |

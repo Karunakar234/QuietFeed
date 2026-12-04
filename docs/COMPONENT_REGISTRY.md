@@ -1,0 +1,31 @@
+# Component Registry
+
+Check this registry before adding a type.
+
+| Component | Path | Responsibility / interface | Used by / limitation |
+|---|---|---|---|
+| `StillfeedApp` | `QuietFeed/App/StillfeedApp.swift` | Model container and environment-service composition | App entry; fatal on unrecoverable store open |
+| `RootView`, `MainTabs` | `QuietFeed/App/RootView.swift` | Lifecycle, routing, lock, platform overlay, five tabs | App root; owns `PlayerSession` |
+| `IntentRouter` | `QuietFeed/App/AppIntents.swift` | Main-actor pending typed navigation | Intents and RootView; app must consume pending state |
+| `PlayerSession` | `QuietFeed/Web/PlayerSession.swift` | Single active/cached WebModel owner, presentation, account/session cleanup | Root/Platform; do not create parallel session managers |
+| `WebModel` | `QuietFeed/Web/WebModel.swift` | WKWebView, delegates, bridge, recovery, media/PiP events | `PlatformScreen`; main actor, large integration surface |
+| `WebViewContainer` | `QuietFeed/Web/WebViewContainer.swift` | UIKit/AppKit representable for existing WebView | Platform presentation only |
+| `BrowserSessionStateMachine` | `QuietFeed/Web/BrowserSessionEngine.swift` | Pure lifecycle generation checks and pool policy | PlayerSession/tests; no WebKit ownership |
+| `PlaybackStateMachine` | `QuietFeed/Web/MediaPlaybackEngine.swift` | Generation-safe transport/presentation state | PlayerSession/tests; provider actions remain WebKit-dependent |
+| `RuleStore` | `QuietFeed/Filtering/RuleStore.swift` | Loads bundled registry/rules and preference toggles | App/screens/WebModel |
+| `NavigationGuard` | `QuietFeed/Filtering/NavigationGuard.swift` | Host/scheme/origin decisions | WebModel/tests |
+| `FilterEngine.js` | `QuietFeed/Filtering/FilterEngine.js` | Event-coalesced DOM filtering | Injected by WebModel; selectors are provider-sensitive |
+| `PlatformSetting`, `Account` | `QuietFeed/Models/Models.swift` | Enabled/favorite/order/start page and isolated accounts | SwiftData/UI/WebKit stores |
+| Library models/logic | `QuietFeed/Models/SavedLibrary.swift` | History metadata, collections, memberships, smart views, dedupe | Home/library/search/widgets |
+| `WatchLaterLinkValidator` | `QuietFeed/Models/WatchLater.swift` | Supported URL validation/canonical identity | Share/app save flows |
+| `LauncherSnapshot` | `QuietFeed/Models/LauncherSnapshot.swift` | Typed deep links and sanitized widget snapshot publication | App/widgets; mirrored DTOs in extension |
+| `ObsidianGlassSurface` | `QuietFeed/Theme/ObsidianGlass.swift` | Shared efficient glass treatment and provider accents | App UI |
+| `PlatformBrandIcon` | `QuietFeed/Theme/ObsidianGlass.swift` | Central provider icon rendering | Home/control screens; some marks are drawn fallbacks |
+| `HomeScreen` | `QuietFeed/Screens/HomeScreen.swift` | Home sections, favorites, search, routing | Main tab |
+| `PlatformScreen` | `QuietFeed/Screens/PlatformScreen.swift` | Browser toolbar, overlays, mini-player/full-page presentation | Root overlay |
+| `SavedLibraryScreen` | `QuietFeed/Screens/UniversalLibraryScreen.swift` | Universal library/search/filter/detail surfaces | Home/routes |
+| `FiltersScreen` | `QuietFeed/Screens/FiltersScreen.swift` | Presets and per-platform rule controls | Main tab |
+| `BlockingScreen`, `StatsScreen` | `QuietFeed/Screens/ControlCenterScreens.swift` | Local protection and analytics dashboards | Main tabs |
+| `SettingsScreen` | `QuietFeed/Screens/StubScreens.swift` | Settings, accounts, cleanup, integrations | Main tab; file name is legacy |
+| Widget types | `QuietFeedWidgets/*.swift` | Launcher/media/library/Lock Screen/control widgets | App Group snapshot only; no WebView |
+| `ShareViewController` | `QuietFeedShare/QuietFeedShare.swift` | Validates and queues shared URLs | Share extension; no direct SwiftData access |

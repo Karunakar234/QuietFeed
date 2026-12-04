@@ -1,0 +1,35 @@
+# Obsidian Glass Design System
+
+Obsidian Glass is the only application appearance. `RootView` enforces dark presentation; accessibility adaptations remain mandatory.
+
+## Implemented tokens
+
+Source: `QuietFeed/Theme/ObsidianGlass.swift` and `Theme.swift`.
+
+| Role | Value |
+|---|---|
+| Background | `#05080F` |
+| Raised background | `#08121E` |
+| Panel | `#101C2B` |
+| Highlight | `#263B50` |
+| Cyan | `#68EAF5` |
+| Electric blue | `#168BB8` |
+| Primary text | `#F5F7FA` |
+| Secondary text | `#A7B2C0` |
+
+Spacing is `0, 4, 8, 12, 16, 20, 24, 32, 48`; radii are `8, 12, 20`, plus pill. Minimum tap target is 44 pt. Typography uses Dynamic Type system roles in `TypeRole`.
+
+`ObsidianGlassSurface` uses a gradient panel, top reflection, restrained bottom provider reflection, 0.8 pt reflective border, and limited shadow. Avoid per-row material blur; reserve `glassEffect` for floating interactive controls.
+
+Provider accents are restrained: YouTube red, YouTube Music red-pink, Spotify green, Instagram magenta, Facebook blue, Reddit orange, Pandora blue, and service-specific streaming accents. They never replace the obsidian background.
+
+## Patterns
+
+- Home: ambient static background, compact platform tiles, horizontal media, library/recents, adaptive platform grid.
+- Browser: compact floating toolbar with stable Back/Close and secondary menu.
+- Navigation: five-tab floating capsule via `ObsidianFloatingTabBar`.
+- Media: 16:9 thumbnail, actual progress only when duration is valid, metadata fallback without fabrication.
+- Mini-player: active video only, thin glass frame, no permanent metadata.
+- Widgets: lightweight obsidian gradient; system tint/accessory families respected.
+
+Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe areas, and accessibility text sizes. Reference designs are goals; verified screenshots and device checks belong in `TEST_STATUS.md`.
