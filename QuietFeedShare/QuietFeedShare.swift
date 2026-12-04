@@ -77,10 +77,19 @@ final class ShareViewController: UIViewController {
         let providers = (extensionContext?.inputItems as? [NSExtensionItem])?
             .flatMap { $0.attachments ?? [] } ?? []
         for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-            if let value = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier),
-               let url = value as? URL { return url }
+            if let url = await loadURL(from: provider) {
+                return url
+            }
         }
         return nil
+    }
+
+    private func loadURL(from provider: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { continuation in
+            provider.loadObject(ofClass: NSURL.self) { object, _ in
+                continuation.resume(returning: object as? URL)
+            }
+        }
     }
 
     private func showResult(_ title: String, detail: String, symbol name: String) {
