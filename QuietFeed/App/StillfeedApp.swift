@@ -5,6 +5,9 @@ import SwiftUI
 
 @main
 struct StillfeedApp: App {
+    #if canImport(UIKit)
+    @UIApplicationDelegateAdaptor(QuietFeedAppDelegate.self) private var appDelegate
+    #endif
     private let modelContainer: ModelContainer
     @State private var ruleStore = RuleStore(provider: BundledRuleProvider(), preloaded: BundledRuleProvider.loadNow())
     @State private var insights = WeeklyInsightsStore()

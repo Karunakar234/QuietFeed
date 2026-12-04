@@ -586,7 +586,7 @@ struct HomeScreen: View {
         switch route {
         case .home:
             launcherDestination = nil
-        case .library, .watchLater, .continueWatching, .history:
+        case .library, .watchLater, .continueWatching, .history, .librarySearch:
             searchCollection = nil
             showSavedLibrary = true
         case .collection(let id):
@@ -602,7 +602,8 @@ struct HomeScreen: View {
             launcherDestination = .recents
         case .allPlatforms:
             launcherDestination = .all
-        case .platform, .resumeMedia, .widgetSettings:
+        case .platform, .resumeMedia, .widgetSettings, .automationSettings, .statistics,
+             .platformSessions, .platformSearch, .filterPreset:
             return
         }
         intentRouter.pendingDeepLink = nil

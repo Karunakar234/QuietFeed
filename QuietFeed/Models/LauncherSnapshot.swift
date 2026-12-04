@@ -73,6 +73,12 @@ enum QuietFeedDeepLink: Equatable {
     case allPlatforms
     case collection(UUID)
     case widgetSettings
+    case automationSettings
+    case statistics
+    case platformSessions
+    case platformSearch(String, String)
+    case librarySearch(String)
+    case filterPreset(String)
 }
 
 enum LauncherDestination: String, Hashable {
@@ -85,6 +91,7 @@ enum LauncherSnapshot {
     static let privacyKey = "quietFeedWidgetPrivacy.v1"
     static let pendingIDKey = "launcherPendingPlatformID"
     static let pendingAtKey = "launcherPendingAt"
+    static let pendingRouteKey = "nativeIntegrationPendingRoute"
     /// Every launcher widget kind, reloaded together when the snapshot changes.
     static let widgetKinds = ["QuietFeedFavorites", "QuietFeedQuickApps", "QuietFeedOpen",
                               "QuietFeedLibrary", "QuietFeedLauncher", "QuietFeedContinueWatching",
@@ -178,6 +185,15 @@ enum LauncherSnapshot {
         return value
     }
 
+    /// A bounded, privacy-filtered snapshot for App Intents and Spotlight. Reading it never opens
+    /// SwiftData, WebKit, or a network connection, so extension-hosted queries stay lightweight.
+    static func sharedSnapshot(from defaults: UserDefaults? = shared) -> QuietFeedWidgetSnapshot? {
+        guard let data = defaults?.data(forKey: snapshotKey),
+              let snapshot = try? JSONDecoder().decode(QuietFeedWidgetSnapshot.self, from: data),
+              snapshot.version <= QuietFeedWidgetSnapshot.currentVersion else { return nil }
+        return snapshot
+    }
+
     static func savePrivacyPreferences(_ value: WidgetPrivacyPreferences) {
         guard let data = try? JSONEncoder().encode(value), let shared else { return }
         shared.set(data, forKey: privacyKey)
@@ -239,6 +255,12 @@ enum LauncherSnapshot {
         return now.timeIntervalSince(at) < 30 ? id : nil
     }
 
+    static func takePendingRoute() -> QuietFeedDeepLink? {
+        guard let shared, let value = shared.string(forKey: pendingRouteKey), let url = URL(string: value) else { return nil }
+        shared.removeObject(forKey: pendingRouteKey)
+        return deepLink(from: url)
+    }
+
     /// `quietfeed://open/<platform id>` opens a platform; any other QuietFeed URL just opens the app.
     static func platformID(from url: URL) -> String? {
         guard url.scheme == "quietfeed", url.host() == "open" else { return nil }
@@ -287,8 +309,66 @@ enum LauncherSnapshot {
         case ("collection", let values) where values.count == 1:
             return UUID(uuidString: values[0]).map(QuietFeedDeepLink.collection)
         case ("settings", ["widgets"]): return .widgetSettings
+        case ("settings", ["automation"]): return .automationSettings
+        case ("stats", []): return .statistics
+        case ("sessions", []): return .platformSessions
+        case ("search", let values) where values.count == 1 && isSafeIdentifier(values[0]):
+            guard let query = safeQuery(from: url) else { return nil }
+            return .platformSearch(values[0], query)
+        case ("library", ["search"]):
+            guard let query = safeQuery(from: url) else { return nil }
+            return .librarySearch(query)
+        case ("filters", let values) where values.count == 1 && isSafeIdentifier(values[0]):
+            return .filterPreset(values[0])
         default: return nil
         }
+    }
+
+    static func deepLinkURL(for route: QuietFeedDeepLink) -> URL? {
+        switch route {
+        case .home: return URL(string: "quietfeed://home")
+        case .platform(let id): return safeURL(host: "platform", path: id)
+        case .resumeMedia(let key): return URL(string: "quietfeed://media/resume/\(routeID(for: key))")
+        case .library: return URL(string: "quietfeed://library")
+        case .watchLater: return URL(string: "quietfeed://library/watch-later")
+        case .continueWatching: return URL(string: "quietfeed://library/continue-watching")
+        case .history: return URL(string: "quietfeed://library/history")
+        case .favorites: return URL(string: "quietfeed://library/favorites")
+        case .recents: return URL(string: "quietfeed://library/recents")
+        case .allPlatforms: return URL(string: "quietfeed://library/all")
+        case .collection(let id): return URL(string: "quietfeed://collection/\(id.uuidString)")
+        case .widgetSettings: return URL(string: "quietfeed://settings/widgets")
+        case .automationSettings: return URL(string: "quietfeed://settings/automation")
+        case .statistics: return URL(string: "quietfeed://stats")
+        case .platformSessions: return URL(string: "quietfeed://sessions")
+        case .filterPreset(let id): return safeURL(host: "filters", path: id)
+        case .platformSearch(let id, let query): return queryURL(host: "search", path: id, query: query)
+        case .librarySearch(let query): return queryURL(host: "library", path: "search", query: query)
+        }
+    }
+
+    private static func safeQuery(from url: URL) -> String? {
+        guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "q" })?.value else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.count > 200 ? nil : trimmed
+    }
+
+    private static func safeURL(host: String, path: String) -> URL? {
+        guard isSafeIdentifier(path) else { return nil }
+        return URL(string: "quietfeed://\(host)/\(path)")
+    }
+
+    private static func queryURL(host: String, path: String, query: String) -> URL? {
+        guard isSafeIdentifier(path) else { return nil }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 200 else { return nil }
+        var components = URLComponents()
+        components.scheme = "quietfeed"
+        components.host = host
+        components.path = "/\(path)"
+        components.queryItems = [URLQueryItem(name: "q", value: trimmed)]
+        return components.url
     }
 
     private static func isSafeIdentifier(_ value: String) -> Bool {

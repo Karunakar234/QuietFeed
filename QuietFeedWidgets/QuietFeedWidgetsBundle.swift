@@ -12,5 +12,6 @@ struct QuietFeedWidgetsBundle: WidgetBundle {
         ContinueWatchingWidget()
         SavedLibraryWidget()
         QuietFeedLockScreenWidget()
+        QuietFeedControlCenterWidget()
     }
 }

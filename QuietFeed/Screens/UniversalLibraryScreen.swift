@@ -6,6 +6,7 @@ struct SavedLibraryScreen: View {
     @Environment(PlayerSession.self) private var session
     @Environment(FocusSessionStore.self) private var focus
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(IntentRouter.self) private var intentRouter
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var savedItems: [WatchLaterItem]
     @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var history: [PlaybackHistoryItem]
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
@@ -55,8 +56,15 @@ struct SavedLibraryScreen: View {
         }
         .sheet(isPresented: $showSearch) {
             NavigationStack {
-                LibrarySearchScreen(items: libraryItems, platforms: ruleStore.platforms, open: open)
+                LibrarySearchScreen(items: libraryItems, platforms: ruleStore.platforms,
+                                    initialQuery: intentRouter.pendingLibrarySearchQuery ?? "", open: open)
             }
+        }
+        .onAppear {
+            if intentRouter.pendingLibrarySearchQuery != nil { showSearch = true }
+        }
+        .onChange(of: showSearch) { _, isPresented in
+            if !isPresented { intentRouter.pendingLibrarySearchQuery = nil }
         }
         .alert("Connection Required", isPresented: $showOffline) { Button("OK", role: .cancel) {} } message: {
             Text("Connect to the internet to start playback. Saved titles and collections remain available offline.")
@@ -305,7 +313,15 @@ private struct LibrarySearchScreen: View {
     let platforms: [Platform]
     let open: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
+    @State private var query: String
+
+    init(items: [UniversalLibraryItem], platforms: [Platform], initialQuery: String = "",
+         open: @escaping (String) -> Void) {
+        self.items = items
+        self.platforms = platforms
+        self.open = open
+        _query = State(initialValue: initialQuery)
+    }
 
     private var matches: [UniversalLibraryItem] { UniversalLibraryLogic.search(items, query: query) }
 

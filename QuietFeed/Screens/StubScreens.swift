@@ -529,6 +529,7 @@ struct SettingsScreen: View {
     @State private var showData = false
     @State private var showWidgetGuide = false
     @State private var showEditHome = false
+    @State private var showAutomationCenter = false
     @State private var deletionMessage: String?
     @AppStorage("showHomeContinueWatching") private var showsContinueWatching = true
     @AppStorage("showHomeFavorites") private var showsFavorites = true
@@ -586,6 +587,17 @@ struct SettingsScreen: View {
                     Text("Add Favorites, Quick Apps, Library, or Focus to your Home Screen when you want faster access.")
                         .font(TypeRole.footnote)
                         .foregroundStyle(Theme.color.textMuted)
+                }
+
+                ThemedSection("Automation") {
+                    Button {
+                        showAutomationCenter = true
+                    } label: {
+                        Label("Automation & Shortcuts", systemImage: "wand.and.stars")
+                    }
+                    Text("Configure Siri, Shortcuts, Spotlight, Action Button, Back Tap, sharing, and privacy.")
+                        .font(.footnote)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
                 }
 
                 ThemedSection("Focus") {
@@ -701,6 +713,9 @@ struct SettingsScreen: View {
         .sheet(isPresented: $showWidgetGuide) {
             WidgetSetupGuide()
         }
+        .sheet(isPresented: $showAutomationCenter) {
+            NavigationStack { AutomationCenterScreen() }
+        }
         .onChange(of: showWidgetGuide) { _, isPresented in
             if !isPresented {
                 LauncherSnapshot.publish(
@@ -709,8 +724,8 @@ struct SettingsScreen: View {
                 )
             }
         }
-        .onAppear { openWidgetStudioIfRequested() }
-        .onChange(of: intentRouter.pendingDeepLink) { _, _ in openWidgetStudioIfRequested() }
+        .onAppear { openIntegrationSettingsIfRequested() }
+        .onChange(of: intentRouter.pendingDeepLink) { _, _ in openIntegrationSettingsIfRequested() }
         .sheet(isPresented: $showEditHome) {
             EditHomeScreen(
                 settings: settings,
@@ -732,10 +747,17 @@ struct SettingsScreen: View {
         }
     }
 
-    private func openWidgetStudioIfRequested() {
-        guard intentRouter.pendingDeepLink == .widgetSettings else { return }
-        intentRouter.pendingDeepLink = nil
-        showWidgetGuide = true
+    private func openIntegrationSettingsIfRequested() {
+        switch intentRouter.pendingDeepLink {
+        case .widgetSettings:
+            intentRouter.pendingDeepLink = nil
+            showWidgetGuide = true
+        case .automationSettings:
+            intentRouter.pendingDeepLink = nil
+            showAutomationCenter = true
+        default:
+            break
+        }
     }
 
 

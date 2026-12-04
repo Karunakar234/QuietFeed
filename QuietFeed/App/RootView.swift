@@ -21,8 +21,11 @@ struct RootView: View {
     @Query private var savedCollections: [SavedCollection]
     @Query private var collectionMemberships: [SavedCollectionMembership]
     @AppStorage("didOnboard") private var didOnboard = false
+    @AppStorage(NativeIntegrationPreferences.spotlightEnabled) private var spotlightEnabled = true
+    @AppStorage(NativeIntegrationPreferences.indexPlaybackHistory) private var indexPlaybackHistory = false
     @State private var session = PlayerSession()
     @State private var showFocusBlocked = false
+    @State private var showSessionSwitcher = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -85,7 +88,9 @@ struct RootView: View {
             await ruleStore.load()
             seedSettings()
             publishLauncher()
+            updateNativeIntegrations()
             takeWidgetRequest()
+            takeQuickAction()
             openRequestedPlatform()
             openRequestedDeepLink()
             importWatchLaterInbox()
@@ -104,6 +109,10 @@ struct RootView: View {
         .onChange(of: didOnboard) { _, _ in openRequestedPlatform() }
         .onChange(of: launcherSignature) { _, _ in publishLauncher() }
         .onChange(of: widgetLibrarySignature) { _, _ in publishLauncher() }
+        .onChange(of: widgetLibrarySignature) { _, _ in updateNativeIntegrations() }
+        .onChange(of: launcherSignature) { _, _ in updateNativeIntegrations() }
+        .onChange(of: spotlightEnabled) { _, _ in updateNativeIntegrations() }
+        .onChange(of: indexPlaybackHistory) { _, _ in updateNativeIntegrations() }
         .onOpenURL { url in
             guard let route = LauncherSnapshot.deepLink(from: url) else { return }
             intentRouter.pendingDeepLink = route
@@ -114,12 +123,21 @@ struct RootView: View {
         } message: {
             Text("Platform opening is blocked inside QuietFeed until the focus session ends.")
         }
+        .sheet(isPresented: $showSessionSwitcher) { ObsidianSessionSwitcher() }
+        #if canImport(UIKit)
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: .quietFeedQuickAction) {
+                takeQuickAction()
+            }
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             // Save this week's batched counts before the system may suspend the app.
             if phase != .active { insights.flush() }
             if phase == .background { appLock.lock() }
             if phase == .active {
                 takeWidgetRequest()
+                takeQuickAction()
                 Task { await appLock.promptIfNeeded() }
             }
         }
@@ -133,8 +151,11 @@ struct RootView: View {
             intentRouter.pendingPlatformID = id
             openRequestedPlatform()
         case .resumeMedia(let canonicalKey):
-            guard let item = playbackHistory.first(where: { $0.canonicalKey == canonicalKey }),
-                  let platform = ruleStore.platform(id: item.platformID), let url = item.url else {
+            let historyItem = playbackHistory.first(where: { $0.canonicalKey == canonicalKey })
+            let savedItem = watchLaterItems.first(where: { $0.canonicalKey == canonicalKey })
+            guard let platformID = historyItem?.platformID ?? savedItem?.platformID,
+                  let platform = ruleStore.platform(id: platformID),
+                  let url = historyItem?.url ?? savedItem?.url else {
                 intentRouter.pendingDeepLink = nil
                 return
             }
@@ -146,12 +167,97 @@ struct RootView: View {
             intentRouter.pendingDeepLink = nil
             settings.first { $0.platformID == platform.id }?.lastOpenedAt = .now
             withAnimation(Motion.gentle) {
-                session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying)
+                session.open(platform, at: url, resumePosition: historyItem?.position ?? savedItem?.playbackPosition,
+                             resumeShouldPlay: historyItem?.wasPlaying ?? true)
             }
+        case .platformSearch(let id, let query):
+            guard id == "youtube", let platform = ruleStore.platform(id: id) else {
+                intentRouter.pendingDeepLink = nil
+                return
+            }
+            var components = URLComponents(string: "https://m.youtube.com/results")
+            components?.queryItems = [URLQueryItem(name: "search_query", value: query)]
+            guard let url = components?.url else {
+                intentRouter.pendingDeepLink = nil
+                return
+            }
+            intentRouter.pendingDeepLink = nil
+            settings.first { $0.platformID == id }?.lastOpenedAt = .now
+            withAnimation(Motion.gentle) { session.open(platform, at: url) }
+        case .filterPreset(let rawValue):
+            intentRouter.pendingDeepLink = nil
+            applyFilterPreset(rawValue)
+        case .platformSessions:
+            intentRouter.pendingDeepLink = nil
+            showSessionSwitcher = true
         default:
             // Home, Settings, and their sheets consume these routes after MainTabs selects the tab.
             break
         }
+    }
+
+    private func takeQuickAction() {
+        #if canImport(UIKit)
+        guard let type = UserDefaults.standard.string(forKey: NativeIntegrationPreferences.pendingQuickAction) else { return }
+        UserDefaults.standard.removeObject(forKey: NativeIntegrationPreferences.pendingQuickAction)
+        if let route = QuietQuickActionManager.route(for: type) {
+            intentRouter.pendingDeepLink = route
+            openRequestedDeepLink()
+        }
+        #endif
+    }
+
+    private func updateNativeIntegrations() {
+        let platformEntries = LauncherSnapshot.entries(settings: settings, platforms: ruleStore.platforms)
+        #if canImport(UIKit)
+        QuietQuickActionManager.update(platforms: platformEntries, hasResumableMedia: !playbackHistory.isEmpty)
+        #endif
+        #if canImport(CoreSpotlight)
+        var records = platformEntries.map {
+            SpotlightRecord(id: "platform:\($0.id)", domain: "quietfeed.platforms", title: $0.name,
+                            subtitle: $0.isFavorite ? "Favorite platform" : "QuietFeed platform",
+                            keywords: ["QuietFeed", $0.name], route: .platform($0.id))
+        }
+        records += watchLaterItems.prefix(200).map {
+            SpotlightRecord(id: "media:\($0.canonicalKey)", domain: "quietfeed.library", title: $0.title,
+                            subtitle: ruleStore.platform(id: $0.platformID)?.name,
+                            keywords: ["Watch Later", $0.platformID], route: .resumeMedia($0.canonicalKey))
+        }
+        records += savedCollections.prefix(100).map {
+            SpotlightRecord(id: "collection:\($0.id.uuidString)", domain: "quietfeed.collections", title: $0.name,
+                            subtitle: "QuietFeed collection", keywords: ["Collection", "Saved Library"], route: .collection($0.id))
+        }
+        if indexPlaybackHistory {
+            let savedKeys = Set(watchLaterItems.map(\.canonicalKey))
+            records += playbackHistory.filter { !savedKeys.contains($0.canonicalKey) }.prefix(200).map {
+                SpotlightRecord(id: "history:\($0.canonicalKey)", domain: "quietfeed.history", title: $0.title,
+                                subtitle: ruleStore.platform(id: $0.platformID)?.name,
+                                keywords: ["Playback History", $0.platformID], route: .resumeMedia($0.canonicalKey))
+            }
+        }
+        records.append(SpotlightRecord(id: "settings:automation", domain: "quietfeed.settings",
+                                       title: "Automation & Shortcuts", subtitle: "QuietFeed Settings",
+                                       keywords: ["Siri", "Shortcuts", "Spotlight", "Action Button"], route: .automationSettings))
+        Task { await QuietSpotlightIndexer.shared.update(records: records, enabled: spotlightEnabled) }
+        #endif
+    }
+
+    private func applyFilterPreset(_ rawValue: String) {
+        for setting in settings where setting.isEnabled {
+            let toggles = ruleStore.toggles(for: setting.platformID)
+            if rawValue == "disabled" {
+                setting.ruleToggles = Dictionary(uniqueKeysWithValues: toggles.map { ($0.key, false) })
+            } else if let preset = FilterPresetKind.allCases.first(where: {
+                switch $0 {
+                case .minimal: rawValue == FilterPresetIntentValue.minimal.rawValue
+                case .balanced: rawValue == FilterPresetIntentValue.balanced.rawValue
+                case .distractionFree: rawValue == FilterPresetIntentValue.distractionFree.rawValue
+                }
+            }) {
+                setting.ruleToggles = FilterPresetLogic.values(for: preset, toggles: toggles)
+            }
+        }
+        try? context.save()
     }
 
 
@@ -175,6 +281,7 @@ struct RootView: View {
     /// App Group (the widget's intent may run in the extension).
     private func takeWidgetRequest() {
         if let id = LauncherSnapshot.takePendingPlatformID() { intentRouter.pendingPlatformID = id }
+        if let route = LauncherSnapshot.takePendingRoute() { intentRouter.pendingDeepLink = route }
     }
 
     /// Changes whenever anything the launcher widgets show changes.
@@ -376,7 +483,13 @@ struct MainTabs: View {
         }
         .onChange(of: intentRouter.pendingDeepLink) { _, route in
             guard let route else { return }
-            selection = route == .widgetSettings ? .settings : .home
+            switch route {
+            case .widgetSettings, .automationSettings: selection = .settings
+            case .statistics:
+                selection = .stats
+                intentRouter.pendingDeepLink = nil
+            default: selection = .home
+            }
         }
     }
 }
