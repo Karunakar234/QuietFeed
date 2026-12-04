@@ -8,12 +8,12 @@ import UIKit
 /// The compact in-app video surface, separate from native iOS Picture in Picture.
 private enum MiniPlayer {
     /// A compact 16:9 card that shows the active video without webpage chrome.
-    static let size = CGSize(width: 240, height: 135)
+    static let size = CGSize(width: 184, height: 103.5)
     static let margin: CGFloat = 12
     /// Keeps a top-corner card below QuietFeed's navigation title and search controls.
     static let topClearance: CGFloat = 110
     /// Keeps the bottom corners clear of the tab bar.
-    static let tabBarClearance: CGFloat = 60
+    static let tabBarClearance: CGFloat = 84
 }
 
 /// S07 and S08: a platform's own website with the switched-on filters applied.
@@ -224,6 +224,9 @@ struct PlatformScreen: View {
         .onChange(of: model?.isVideoFullscreen ?? false) { _, active in
             session.setVideoFullscreen(active)
         }
+        .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
+            session.setPictureInPicture(active)
+        }
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
             // this view's tap handler. Always restore the page on every expansion path.
@@ -321,7 +324,7 @@ struct PlatformScreen: View {
     }
 
     private var pictureInPictureAction: (() -> Void)? {
-        guard platform.id == "youtube" else { return nil }
+        guard session.playbackCapabilities?.pictureInPicture.isAvailable == true else { return nil }
         return {
             model?.startPictureInPicture { succeeded in
                 if !succeeded {
@@ -332,7 +335,17 @@ struct PlatformScreen: View {
     }
 
     private var diagnosticsSummary: String {
-        model?.playbackDiagnosticsSummary() ?? "No active playback diagnostics."
+        let snapshot = session.playbackSnapshot
+        let coordinator = """
+        Coordinator state: \(snapshot.phase.rawValue)
+        Presentation: \(snapshot.presentation.rawValue)
+        Platform: \(snapshot.platformID ?? "None")
+        Active media sessions: \(snapshot.phase == .idle ? 0 : 1)
+        Position: \(Int(snapshot.position.rounded(.down))) seconds
+        Duration available: \(snapshot.duration != nil ? "Yes" : "No")
+        Rejected stale/invalid events: \(session.playbackStateMachine.rejectedTransitionCount)
+        """
+        return coordinator + "\n\n" + (model?.playbackDiagnosticsSummary() ?? "No active WebKit diagnostics.")
     }
 
     private func saveCurrentPage() {
@@ -395,13 +408,12 @@ struct PlatformScreen: View {
     }
 
     private func updatePlayerPresentation(_ update: () -> Void) {
-        if reduceMotion {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction, update)
-        } else {
-            withAnimation(Motion.gentle, update)
-        }
+        // Animating every intermediate size of a live WKWebView can invalidate WebKit's video
+        // sample-buffer surface. Move the single authoritative player in one transaction; the
+        // corner snap remains animated separately and Reduce Motion continues to be respected.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction, update)
     }
     private func close() {
         if let model {
@@ -495,11 +507,25 @@ struct PlatformScreen: View {
         DragGesture()
             .onChanged { miniDrag = $0.translation }
             .onEnded { value in
+                let horizontalVelocityProjection = abs(
+                    value.predictedEndTranslation.width - value.translation.width
+                )
+                if abs(value.translation.width) > MiniPlayer.size.width * 0.9,
+                   horizontalVelocityProjection > MiniPlayer.size.width * 0.75 {
+                    miniDrag = .zero
+                    close()
+                    return
+                }
                 let landing = miniCenter(in: bounds, dragging: value.predictedEndTranslation)
-                updatePlayerPresentation {
+                let settle = {
                     miniCorner = MiniCorner(isTop: landing.y < bounds.height / 2,
                                             isLeading: landing.x < bounds.width / 2)
                     miniDrag = .zero
+                }
+                if reduceMotion {
+                    settle()
+                } else {
+                    withAnimation(Motion.gentle, settle)
                 }
             }
     }
@@ -569,7 +595,17 @@ struct PlatformScreen: View {
     }
 
     private func configurePlaybackHistory(on model: WebModel?, accountID: UUID) {
+        let generation = session.playbackSnapshot.generation
+        var persistencePolicy = PlaybackProgressPersistencePolicy()
+        model?.setPlaybackStateHandler { phase, position, duration in
+            session.receivePlaybackEvent(phase, generation: generation, position: position, duration: duration,
+                                         error: phase == .failed ? "Provider playback failure" : nil)
+        }
+        if case .loaded = model?.state {
+            session.receivePlaybackEvent(.ready, generation: generation, position: 0, duration: nil)
+        }
         model?.setPlaybackProgressHandler { url, position, wasPlaying, metadata in
+            guard persistencePolicy.shouldPersist(position: position, force: !wasPlaying || metadata != nil) else { return }
             guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
                   link.hasStableContentID else { return }
             let key = link.canonicalKey

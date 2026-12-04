@@ -1,0 +1,215 @@
+import CoreGraphics
+import Foundation
+
+enum PlaybackPhase: String, Equatable, Sendable {
+    case idle
+    case loading
+    case ready
+    case playing
+    case paused
+    case buffering
+    case seeking
+    case interrupted
+    case completed
+    case failed
+}
+
+enum PlaybackPresentation: String, Equatable, Sendable {
+    case inline
+    case minimized
+    case fullscreen
+    case pictureInPicture
+}
+
+struct PlaybackSnapshot: Equatable, Sendable {
+    var generation = 0
+    var platformID: String?
+    var mediaKey: String?
+    var phase: PlaybackPhase = .idle
+    var presentation: PlaybackPresentation = .inline
+    var position: Double = 0
+    var duration: Double?
+    var userIntendsPlayback = false
+    var lastError: String?
+
+    var progress: Double? {
+        guard let duration, duration.isFinite, duration > 0, position.isFinite else { return nil }
+        return min(max(position / duration, 0), 1)
+    }
+}
+
+/// Pure state machine used by the single WebKit playback owner. Presentation changes never
+/// replace the media session, and callbacks from an older generation are ignored.
+struct PlaybackStateMachine: Equatable, Sendable {
+    private(set) var snapshot = PlaybackSnapshot()
+    private(set) var rejectedTransitionCount = 0
+
+    @discardableResult
+    mutating func begin(platformID: String, mediaKey: String? = nil) -> Int {
+        snapshot = PlaybackSnapshot(
+            generation: snapshot.generation + 1,
+            platformID: platformID,
+            mediaKey: mediaKey,
+            phase: .loading
+        )
+        return snapshot.generation
+    }
+
+    @discardableResult
+    mutating func transition(
+        to phase: PlaybackPhase,
+        generation: Int,
+        position: Double? = nil,
+        duration: Double? = nil,
+        error: String? = nil
+    ) -> Bool {
+        guard generation == snapshot.generation, isAllowed(from: snapshot.phase, to: phase) else {
+            rejectedTransitionCount += 1
+            return false
+        }
+        snapshot.phase = phase
+        if let position, position.isFinite, position >= 0 { snapshot.position = position }
+        if let duration, duration.isFinite, duration > 0 { snapshot.duration = duration }
+        if phase == .playing { snapshot.userIntendsPlayback = true }
+        if phase == .paused || phase == .completed { snapshot.userIntendsPlayback = false }
+        snapshot.lastError = error
+        return true
+    }
+
+    mutating func present(_ presentation: PlaybackPresentation, generation: Int) -> Bool {
+        guard generation == snapshot.generation, snapshot.phase != .idle else {
+            rejectedTransitionCount += 1
+            return false
+        }
+        snapshot.presentation = presentation
+        return true
+    }
+
+    mutating func end() {
+        let nextGeneration = snapshot.generation + 1
+        snapshot = PlaybackSnapshot(generation: nextGeneration)
+    }
+
+    private func isAllowed(from old: PlaybackPhase, to new: PlaybackPhase) -> Bool {
+        if old == new { return true }
+        if new == .failed || new == .idle { return true }
+        switch old {
+        case .idle: return new == .loading
+        case .loading: return [.ready, .playing, .paused, .buffering].contains(new)
+        case .ready: return [.playing, .paused, .buffering, .seeking].contains(new)
+        case .playing: return [.paused, .buffering, .seeking, .interrupted, .completed].contains(new)
+        case .paused: return [.playing, .buffering, .seeking, .interrupted, .completed].contains(new)
+        case .buffering: return [.playing, .paused, .seeking, .interrupted].contains(new)
+        case .seeking: return [.playing, .paused, .buffering].contains(new)
+        case .interrupted: return [.playing, .paused, .buffering].contains(new)
+        case .completed: return [.playing, .seeking].contains(new)
+        case .failed: return [.loading, .ready, .playing, .paused].contains(new)
+        }
+    }
+}
+
+enum PlaybackCapabilityAvailability: String, Equatable, Sendable {
+    case verified
+    case providerControlled
+    case unavailable
+
+    var isAvailable: Bool { self != .unavailable }
+}
+
+struct PlatformPlaybackCapabilities: Equatable, Sendable {
+    let inlinePlayback: PlaybackCapabilityAvailability
+    let fullscreen: PlaybackCapabilityAvailability
+    let inAppMiniPlayer: PlaybackCapabilityAvailability
+    let pictureInPicture: PlaybackCapabilityAvailability
+    let backgroundAudio: PlaybackCapabilityAvailability
+    let metadata: PlaybackCapabilityAvailability
+    let playbackPosition: PlaybackCapabilityAvailability
+    let seeking: PlaybackCapabilityAvailability
+    let externalControls: PlaybackCapabilityAvailability
+    let airPlay: PlaybackCapabilityAvailability
+    let restoration: PlaybackCapabilityAvailability
+
+    static func forPlatform(_ id: String) -> Self {
+        switch id {
+        case "youtube":
+            return .init(inlinePlayback: .verified, fullscreen: .providerControlled,
+                         inAppMiniPlayer: .verified, pictureInPicture: .providerControlled,
+                         backgroundAudio: .providerControlled, metadata: .providerControlled,
+                         playbackPosition: .verified, seeking: .providerControlled,
+                         externalControls: .providerControlled, airPlay: .providerControlled,
+                         restoration: .verified)
+        case "youtube_music":
+            return .init(inlinePlayback: .verified, fullscreen: .unavailable,
+                         inAppMiniPlayer: .unavailable, pictureInPicture: .unavailable,
+                         backgroundAudio: .providerControlled, metadata: .providerControlled,
+                         playbackPosition: .verified, seeking: .providerControlled,
+                         externalControls: .providerControlled, airPlay: .providerControlled,
+                         restoration: .verified)
+        case "spotify", "pandora":
+            return .init(inlinePlayback: .providerControlled, fullscreen: .unavailable,
+                         inAppMiniPlayer: .unavailable, pictureInPicture: .unavailable,
+                         backgroundAudio: .providerControlled, metadata: .providerControlled,
+                         playbackPosition: .providerControlled, seeking: .providerControlled,
+                         externalControls: .providerControlled, airPlay: .providerControlled,
+                         restoration: .providerControlled)
+        case "instagram", "facebook", "reddit":
+            return .init(inlinePlayback: .providerControlled, fullscreen: .providerControlled,
+                         inAppMiniPlayer: .unavailable, pictureInPicture: .unavailable,
+                         backgroundAudio: .unavailable, metadata: .providerControlled,
+                         playbackPosition: .providerControlled, seeking: .providerControlled,
+                         externalControls: .unavailable, airPlay: .providerControlled,
+                         restoration: .providerControlled)
+        default:
+            return .init(inlinePlayback: .providerControlled, fullscreen: .providerControlled,
+                         inAppMiniPlayer: .unavailable, pictureInPicture: .unavailable,
+                         backgroundAudio: .unavailable, metadata: .providerControlled,
+                         playbackPosition: .providerControlled, seeking: .providerControlled,
+                         externalControls: .unavailable, airPlay: .providerControlled,
+                         restoration: .providerControlled)
+        }
+    }
+}
+
+struct PlaybackProgressPersistencePolicy: Equatable, Sendable {
+    var minimumInterval: TimeInterval = 15
+    var minimumPositionChange: Double = 5
+    private(set) var lastSavedAt: Date?
+    private(set) var lastSavedPosition: Double?
+
+    mutating func shouldPersist(position: Double, at date: Date = .now, force: Bool = false) -> Bool {
+        guard position.isFinite, position >= 0 else { return false }
+        let elapsed = lastSavedAt.map { date.timeIntervalSince($0) } ?? .infinity
+        let moved = lastSavedPosition.map { abs(position - $0) } ?? .infinity
+        guard force || (elapsed >= minimumInterval && moved >= minimumPositionChange) else { return false }
+        lastSavedAt = date
+        lastSavedPosition = position
+        return true
+    }
+}
+
+struct MiniPlayerLayout: Equatable, Sendable {
+    struct Insets: Equatable, Sendable {
+        var top: CGFloat = 0
+        var leading: CGFloat = 0
+        var bottom: CGFloat = 0
+        var trailing: CGFloat = 0
+    }
+
+    static let minimumWidth: CGFloat = 160
+    static let maximumWidth: CGFloat = 240
+    static let aspectRatio: CGFloat = 16 / 9
+
+    static func size(preferredWidth: CGFloat, availableWidth: CGFloat) -> CGSize {
+        let width = min(max(preferredWidth, minimumWidth), min(maximumWidth, max(minimumWidth, availableWidth)))
+        return CGSize(width: width, height: width / aspectRatio)
+    }
+
+    static func clampedCenter(_ proposed: CGPoint, size: CGSize, in bounds: CGRect, insets: Insets) -> CGPoint {
+        let halfWidth = size.width / 2
+        let halfHeight = size.height / 2
+        return CGPoint(
+            x: min(max(proposed.x, bounds.minX + insets.leading + halfWidth), bounds.maxX - insets.trailing - halfWidth),
+            y: min(max(proposed.y, bounds.minY + insets.top + halfHeight), bounds.maxY - insets.bottom - halfHeight)
+        )
+    }
+}
