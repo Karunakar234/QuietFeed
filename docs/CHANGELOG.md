@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-04 — Adaptive iPad and resizable layouts (`QF-ADAPT-001`)
+
+- Width-bounded and centered the floating tab bar and universal library content on regular-width windows.
+- Made library quick access adapt its column count to width and accessibility text sizes.
+- Made the video mini-player derive its size and safe position from the live container, including extremely constrained windows, without replacing its WebView.
+- Build-for-testing passed; focused mini-player geometry tests passed 2/2. Portrait, landscape, and live-resize visual checks remain pending.
+
 ## 2026-12-04 — Context foundation (`QF-DOC-001`)
 
 - Added persistent agent guidance, architecture/state indexes, module handoffs, matrices, and release workflow.

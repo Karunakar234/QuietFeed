@@ -200,16 +200,22 @@ struct MiniPlayerLayout: Equatable, Sendable {
     static let aspectRatio: CGFloat = 16 / 9
 
     static func size(preferredWidth: CGFloat, availableWidth: CGFloat) -> CGSize {
-        let width = min(max(preferredWidth, minimumWidth), min(maximumWidth, max(minimumWidth, availableWidth)))
+        let availableWidth = max(0, availableWidth)
+        let idealWidth = min(max(preferredWidth, minimumWidth), maximumWidth)
+        let width = min(idealWidth, availableWidth)
         return CGSize(width: width, height: width / aspectRatio)
     }
 
     static func clampedCenter(_ proposed: CGPoint, size: CGSize, in bounds: CGRect, insets: Insets) -> CGPoint {
         let halfWidth = size.width / 2
         let halfHeight = size.height / 2
+        let minimumX = bounds.minX + insets.leading + halfWidth
+        let maximumX = bounds.maxX - insets.trailing - halfWidth
+        let minimumY = bounds.minY + insets.top + halfHeight
+        let maximumY = bounds.maxY - insets.bottom - halfHeight
         return CGPoint(
-            x: min(max(proposed.x, bounds.minX + insets.leading + halfWidth), bounds.maxX - insets.trailing - halfWidth),
-            y: min(max(proposed.y, bounds.minY + insets.top + halfHeight), bounds.maxY - insets.bottom - halfHeight)
+            x: minimumX <= maximumX ? min(max(proposed.x, minimumX), maximumX) : bounds.midX,
+            y: minimumY <= maximumY ? min(max(proposed.y, minimumY), maximumY) : bounds.midY
         )
     }
 }

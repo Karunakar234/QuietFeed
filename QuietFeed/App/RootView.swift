@@ -472,6 +472,8 @@ struct MainTabs: View {
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ObsidianFloatingTabBar(selection: $selection)
+                .frame(maxWidth: Layout.floatingTabBarMaxWidth)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Space.s16)
                 .padding(.top, Space.s8)
                 .padding(.bottom, Space.s4)

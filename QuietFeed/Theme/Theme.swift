@@ -51,6 +51,8 @@ enum Motion {
 enum Layout {
     static let screenPadding: CGFloat = 20
     static let maxReadableWidth: CGFloat = 640
+    static let maxContentWidth: CGFloat = 960
+    static let floatingTabBarMaxWidth: CGFloat = 640
     static let minTap: CGFloat = 44
     static let webTopBar: CGFloat = 44
 }

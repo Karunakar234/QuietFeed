@@ -39,6 +39,8 @@ struct SavedLibraryScreen: View {
             }
             .padding(.horizontal, Space.s16)
             .padding(.bottom, 96)
+            .frame(maxWidth: Layout.maxContentWidth)
+            .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
         .background { ObsidianGlassBackground() }
@@ -105,9 +107,14 @@ private struct LibraryQuickAccessSection: View {
     let watchLaterCount: Int
     let favoriteCount: Int
     let historyCount: Int
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 250 : 180), spacing: Space.s8)]
+    }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.s8) {
+        LazyVGrid(columns: columns, spacing: Space.s8) {
             LibraryQuickCard(title: "Continue Watching", count: continueCount, symbol: "play.circle.fill")
             LibraryQuickCard(title: "Watch Later", count: watchLaterCount, symbol: "bookmark.fill")
             LibraryQuickCard(title: "Favorites", count: favoriteCount, symbol: "heart.fill")

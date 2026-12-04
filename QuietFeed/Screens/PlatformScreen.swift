@@ -8,7 +8,7 @@ import UIKit
 /// The compact in-app video surface, separate from native iOS Picture in Picture.
 private enum MiniPlayer {
     /// A compact 16:9 card that shows the active video without webpage chrome.
-    static let size = CGSize(width: 184, height: 103.5)
+    static let preferredWidth: CGFloat = 184
     static let margin: CGFloat = 12
     /// Keeps a top-corner card below QuietFeed's navigation title and search controls.
     static let topClearance: CGFloat = 110
@@ -104,6 +104,10 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
+            let miniSize = MiniPlayerLayout.size(
+                preferredWidth: MiniPlayer.preferredWidth,
+                availableWidth: geo.size.width - MiniPlayer.margin * 2
+            )
             // Keep QuietFeed's native browser controls available during normal browsing.
             // Only true fullscreen video hides app chrome.
             let barHidden = !minimized && videoFullscreen
@@ -180,8 +184,8 @@ struct PlatformScreen: View {
                 }
                 .background(Theme.color.bg)
             }
-            .frame(width: minimized ? MiniPlayer.size.width : geo.size.width,
-                   height: minimized ? MiniPlayer.size.height : geo.size.height)
+            .frame(width: minimized ? miniSize.width : geo.size.width,
+                   height: minimized ? miniSize.height : geo.size.height)
             .background(minimized ? Theme.color.bg : .clear)
             .clipShape(RoundedRectangle(cornerRadius: minimized ? Radius.md : 0, style: .continuous))
             .overlay {
@@ -189,9 +193,9 @@ struct PlatformScreen: View {
             }
             .shadow(color: minimized ? Shadow.pop.color : .clear, radius: Shadow.pop.radius, y: Shadow.pop.y)
             .position(minimized
-                      ? miniCenter(in: geo.size, dragging: miniDrag)
+                      ? miniCenter(in: geo.size, miniSize: miniSize, dragging: miniDrag)
                       : CGPoint(x: geo.size.width / 2, y: geo.size.height / 2))
-            .gesture(miniDragGesture(in: geo.size), including: minimized ? .all : .none)
+            .gesture(miniDragGesture(in: geo.size, miniSize: miniSize), including: minimized ? .all : .none)
         }
         // Every provider uses the same edge-to-edge browser viewport at the bottom.
         // The native top bar still keeps content clear of the status area.
@@ -499,36 +503,49 @@ struct PlatformScreen: View {
     }
 
     /// Where the mini-player's centre sits: its resting corner, moved by any drag in progress.
-    private func miniCenter(in bounds: CGSize, corner: MiniCorner? = nil, dragging offset: CGSize = .zero) -> CGPoint {
+    private func miniCenter(
+        in bounds: CGSize,
+        miniSize: CGSize,
+        corner: MiniCorner? = nil,
+        dragging offset: CGSize = .zero
+    ) -> CGPoint {
         let corner = corner ?? miniCorner
-        let halfWidth = MiniPlayer.size.width / 2
-        let halfHeight = MiniPlayer.size.height / 2
+        let halfWidth = miniSize.width / 2
+        let halfHeight = miniSize.height / 2
         let x = corner.isLeading ? MiniPlayer.margin + halfWidth : bounds.width - MiniPlayer.margin - halfWidth
         let y = corner.isTop ? MiniPlayer.margin + halfHeight : bounds.height - MiniPlayer.tabBarClearance - halfHeight
-        let proposedX = x + offset.width
-        let proposedY = y + offset.height
-        return CGPoint(
-            x: min(max(proposedX, halfWidth + MiniPlayer.margin), bounds.width - halfWidth - MiniPlayer.margin),
-            y: min(max(proposedY, halfHeight + MiniPlayer.topClearance),
-                   bounds.height - halfHeight - MiniPlayer.tabBarClearance)
+        return MiniPlayerLayout.clampedCenter(
+            CGPoint(x: x + offset.width, y: y + offset.height),
+            size: miniSize,
+            in: CGRect(origin: .zero, size: bounds),
+            insets: .init(
+                top: MiniPlayer.topClearance,
+                leading: MiniPlayer.margin,
+                bottom: MiniPlayer.tabBarClearance,
+                trailing: MiniPlayer.margin
+            )
         )
     }
 
     /// Drag the mini-player anywhere; when let go it settles in the nearest corner.
-    private func miniDragGesture(in bounds: CGSize) -> some Gesture {
+    private func miniDragGesture(in bounds: CGSize, miniSize: CGSize) -> some Gesture {
         DragGesture()
             .onChanged { miniDrag = $0.translation }
             .onEnded { value in
                 let horizontalVelocityProjection = abs(
                     value.predictedEndTranslation.width - value.translation.width
                 )
-                if abs(value.translation.width) > MiniPlayer.size.width * 0.9,
-                   horizontalVelocityProjection > MiniPlayer.size.width * 0.75 {
+                if abs(value.translation.width) > miniSize.width * 0.9,
+                   horizontalVelocityProjection > miniSize.width * 0.75 {
                     miniDrag = .zero
                     close()
                     return
                 }
-                let landing = miniCenter(in: bounds, dragging: value.predictedEndTranslation)
+                let landing = miniCenter(
+                    in: bounds,
+                    miniSize: miniSize,
+                    dragging: value.predictedEndTranslation
+                )
                 let settle = {
                     miniCorner = MiniCorner(isTop: landing.y < bounds.height / 2,
                                             isLeading: landing.x < bounds.width / 2)

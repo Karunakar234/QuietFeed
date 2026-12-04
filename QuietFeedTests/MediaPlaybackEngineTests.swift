@@ -98,4 +98,18 @@ import Testing
         #expect(point.x <= 390 - 12 - size.width / 2)
         #expect(point.y <= 844 - 80 - size.height / 2)
     }
+
+    @Test func miniPlayerShrinksAndCentersWhenAResizableWindowIsConstrained() {
+        let size = MiniPlayerLayout.size(preferredWidth: 184, availableWidth: 140)
+        #expect(size.width == 140)
+        #expect(size.height == 78.75)
+
+        let point = MiniPlayerLayout.clampedCenter(
+            CGPoint(x: 1_000, y: 1_000),
+            size: size,
+            in: CGRect(x: 0, y: 0, width: 140, height: 120),
+            insets: .init(top: 60, leading: 12, bottom: 60, trailing: 12)
+        )
+        #expect(point == CGPoint(x: 70, y: 60))
+    }
 }

@@ -5,11 +5,14 @@ Only executed results are listed as passed.
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
 | Build | Xcode `BuildProject` | 2026-12-04 | `bb3b0fd` | 1 | 1 | 0 | 0 | Active Xcode destination |
+| Adaptive build-for-testing | Xcode `BuildProject(buildForTesting: true)` | 2026-12-04 | Working tree on `8517284` | 1 | 1 | 0 | 0 | Active Xcode destination |
+| Mini-player adaptive geometry | Xcode `RunSomeTests` | 2026-12-04 | Working tree on `8517284` | 2 | 2 | 0 | 0 | iOS simulator |
 | UI launch/stability | Xcode `RunSomeTests` | 2026-12-04 | `d4b2452` | 2 | 2 | 0 | 0 | iOS simulator |
 | Swift unit/integration | `QuietFeedTests` | Not recorded for latest commit | — | — | — | — | PENDING | Test declarations exist |
 | JavaScript fixtures | `cd Tests/js && npm ci && npm test` | Not recorded for latest commit | — | — | — | — | PENDING | Local Node |
 | Live provider tests | Manual | — | — | — | — | — | PENDING | Physical iPhone required |
 | Accessibility/device | Manual/UI automation | — | — | — | — | — | PENDING | Physical iPhone/iPad required |
+| iPad adaptive visual matrix | Manual/UI automation | — | — | — | — | — | PENDING | Portrait, landscape, Split View/live resize |
 | Instruments | Instruments/xctrace | — | — | — | — | — | PENDING | Comparable device runs required |
 
 The UI tests are target-bound through `TEST_TARGET_NAME = QuietFeed`; they intentionally perform deterministic launch/stability smoke checks rather than flaky XCTest metric iterations. Memory is not measured by `testMemoryAfterLaunch`; use Instruments.

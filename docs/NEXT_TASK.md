@@ -1,31 +1,31 @@
 # Next Task
 
 ## Current Phase
-Phase 09 — iPad and Adaptive Layout
+Phase 10 — Performance and Battery Optimization
 
 ## Task ID
-QF-ADAPT-001
+QF-PERF-001
 
 ## Objective
-Audit and fix the highest-impact iPad/resizable-window layout problems without changing iPhone behavior.
+Establish a reproducible Instruments baseline for launch, platform opening, repeated session switching, and YouTube browsing before making performance changes.
 
 ## Relevant Files
-`RootView.swift`, `HomeScreen.swift`, `PlatformScreen.swift`, `UniversalLibraryScreen.swift`, `StubScreens.swift`, `Theme/Theme.swift`, `docs/modules/ADAPTIVE_LAYOUT.md`.
+`WebModel.swift`, `PlayerSession.swift`, `PlatformScreen.swift`, `FilterEngine.js`, browser/session diagnostics, `docs/PERFORMANCE.md`.
 
 ## Required Changes
-Identify hard-coded widths/overlays that fail in compact/regular size classes; make tab bar, mini-player, browser controls, Home, library, and Settings respect safe areas and live window resizing.
+Define repeatable scenarios and capture Time Profiler, Allocations, Leaks, and Core Animation evidence where available. Record launch time, WebView count, memory growth, bridge activity, and hangs without changing behavior until a bottleneck is confirmed.
 
 ## Acceptance Criteria
-No clipped primary actions or overlapping mini-player/tab bar at supported iPad sizes; iPhone layout remains unchanged; Dynamic Type still reflows.
+Comparable baseline artifacts and truthful measurements are recorded with device/simulator, OS, scenario, and commit. Any confirmed bottleneck has an issue ID and source location.
 
 ## Required Tests
-Build; focused layout/UI checks in portrait, landscape, and two resizable widths. Record simulator/device truth only.
+Build; existing focused tests; xctrace/Instruments captures for the defined scenarios. Do not invent unavailable energy or physical-device measurements.
 
 ## Known Constraints
-Preserve the active WKWebView and playback session. Do not redesign completed screens.
+Profiling must not expose URLs, account data, cookies, or credentials. Preserve active playback and browser sessions.
 
 ## Previous Task Result
-Native integrations merged; iOS 27 Share Extension warning fixed; build passed.
+Adaptive tab bar/library widths and mini-player geometry implemented. Build-for-testing passed; focused tests passed 2/2. Visual iPad orientation/live-resize checks remain pending.
 
 ## Next Recommended Task
-QF-PERF-001 Instruments baseline after adaptive-layout work.
+QF-SEC-001 close the security/stability audit after performance findings are documented.
