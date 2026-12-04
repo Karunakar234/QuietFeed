@@ -1,0 +1,101 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import QuietFeed
+
+@Suite struct MediaPlaybackEngineTests {
+    @Test func stalePlaybackEventsCannotReplaceTheActiveSession() {
+        var machine = PlaybackStateMachine()
+        let first = machine.begin(platformID: "youtube", mediaKey: "first")
+        let second = machine.begin(platformID: "youtube", mediaKey: "second")
+
+        let rejected = machine.transition(to: .playing, generation: first, position: 90, duration: 100)
+        let accepted = machine.transition(to: .playing, generation: second, position: 5, duration: 100)
+        #expect(!rejected)
+        #expect(accepted)
+        #expect(machine.snapshot.mediaKey == "second")
+        #expect(machine.snapshot.position == 5)
+        #expect(machine.rejectedTransitionCount == 1)
+    }
+
+    @Test func presentationChangesPreserveTransportAndProgress() {
+        var machine = PlaybackStateMachine()
+        let generation = machine.begin(platformID: "youtube")
+        let started = machine.transition(to: .playing, generation: generation, position: 42, duration: 120)
+        #expect(started)
+
+        let minimized = machine.present(.minimized, generation: generation)
+        let pip = machine.present(.pictureInPicture, generation: generation)
+        let restored = machine.present(.inline, generation: generation)
+        #expect(minimized)
+        #expect(pip)
+        #expect(restored)
+
+        #expect(machine.snapshot.phase == .playing)
+        #expect(machine.snapshot.position == 42)
+        #expect(machine.snapshot.presentation == .inline)
+    }
+
+    @Test func deliberatelyPausedPlaybackDoesNotRetainResumeIntent() {
+        var machine = PlaybackStateMachine()
+        let generation = machine.begin(platformID: "youtube")
+        let started = machine.transition(to: .playing, generation: generation)
+        #expect(started)
+        #expect(machine.snapshot.userIntendsPlayback)
+        let paused = machine.transition(to: .paused, generation: generation)
+        #expect(paused)
+        #expect(!machine.snapshot.userIntendsPlayback)
+    }
+
+    @Test func invalidProgressCannotProduceAPercentage() {
+        var machine = PlaybackStateMachine()
+        let generation = machine.begin(platformID: "youtube")
+        let started = machine.transition(to: .playing, generation: generation, position: 10, duration: .nan)
+        #expect(started)
+        #expect(machine.snapshot.progress == nil)
+    }
+
+    @Test func progressPersistenceIsThrottledButPauseCanForceASave() {
+        var policy = PlaybackProgressPersistencePolicy(minimumInterval: 15, minimumPositionChange: 5)
+        let start = Date(timeIntervalSince1970: 1_000)
+
+        let initial = policy.shouldPersist(position: 10, at: start)
+        let tooSoon = policy.shouldPersist(position: 12, at: start.addingTimeInterval(5))
+        let stillTooSoon = policy.shouldPersist(position: 20, at: start.addingTimeInterval(10))
+        let intervalElapsed = policy.shouldPersist(position: 20, at: start.addingTimeInterval(15))
+        let forced = policy.shouldPersist(position: 21, at: start.addingTimeInterval(16), force: true)
+        #expect(initial)
+        #expect(!tooSoon)
+        #expect(!stillTooSoon)
+        #expect(intervalElapsed)
+        #expect(forced)
+    }
+
+    @Test func capabilityMatrixHidesUnsupportedControls() {
+        let youtube = PlatformPlaybackCapabilities.forPlatform("youtube")
+        let spotify = PlatformPlaybackCapabilities.forPlatform("spotify")
+        let instagram = PlatformPlaybackCapabilities.forPlatform("instagram")
+
+        #expect(youtube.inAppMiniPlayer == .verified)
+        #expect(youtube.pictureInPicture.isAvailable)
+        #expect(spotify.pictureInPicture == .unavailable)
+        #expect(instagram.externalControls == .unavailable)
+    }
+
+    @Test func miniPlayerSizingAndClampingStayInsideSafeBounds() {
+        let small = MiniPlayerLayout.size(preferredWidth: 80, availableWidth: 390)
+        let large = MiniPlayerLayout.size(preferredWidth: 400, availableWidth: 390)
+        #expect(small.width == 160)
+        #expect(large.width == 240)
+
+        let size = MiniPlayerLayout.size(preferredWidth: 184, availableWidth: 390)
+        let point = MiniPlayerLayout.clampedCenter(
+            CGPoint(x: 1_000, y: 1_000),
+            size: size,
+            in: CGRect(x: 0, y: 0, width: 390, height: 844),
+            insets: .init(top: 110, leading: 12, bottom: 80, trailing: 12)
+        )
+        #expect(point.x <= 390 - 12 - size.width / 2)
+        #expect(point.y <= 844 - 80 - size.height / 2)
+    }
+}

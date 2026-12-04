@@ -52,6 +52,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var playbackPosition: Double?
     @ObservationIgnored private var playbackWasPlaying = false
     @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool, MediaMetadata?) -> Void)?
+    @ObservationIgnored private var playbackStateHandler: ((PlaybackPhase, Double, Double?) -> Void)?
     @ObservationIgnored private var isApplicationActive = true
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
@@ -205,6 +206,9 @@ final class WebModel: NSObject {
                 guard let self else { return }
                 self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
                 self.diagnostics.record(.audioInterrupted)
+                if self.wasPlayingBeforeAudioInterruption {
+                    self.playbackStateHandler?(.interrupted, self.playbackPosition ?? 0, nil)
+                }
             }
         })
         notificationObservers.append(center.addObserver(
@@ -323,11 +327,16 @@ final class WebModel: NSObject {
     #if canImport(UIKit)
     private func handleAudioResumption(_ notification: Notification) {
         diagnostics.record(.audioInterruptionEnded)
+        guard wasPlayingBeforeAudioInterruption else { return }
         guard let context = notification.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext,
-              context.recommendation == .shouldResume,
-              wasPlayingBeforeAudioInterruption else { return }
+              context.recommendation == .shouldResume else {
+            wasPlayingBeforeAudioInterruption = false
+            playbackStateHandler?(.paused, playbackPosition ?? 0, nil)
+            return
+        }
         wasPlayingBeforeAudioInterruption = false
         webView.evaluateJavaScript("document.querySelector('video, audio')?.play().catch(function () {});")
+        playbackStateHandler?(.playing, playbackPosition ?? 0, nil)
     }
     #endif
 
@@ -404,11 +413,19 @@ final class WebModel: NSObject {
           var selectedVideo = null;
           if (\(enabled ? "true" : "false")) {
             var videos = Array.from(document.querySelectorAll('video'));
-            selectedVideo = videos.find(function (candidate) {
+            var candidates = videos.filter(function (candidate) {
               var bounds = candidate.getBoundingClientRect();
               return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0 &&
                 bounds.width > 0 && bounds.height > 0;
             });
+            candidates.sort(function (left, right) {
+              function score(candidate) {
+                var bounds = candidate.getBoundingClientRect();
+                return bounds.width * bounds.height + (candidate.paused ? 0 : 10000000);
+              }
+              return score(right) - score(left);
+            });
+            selectedVideo = candidates[0] || null;
             if (!selectedVideo) return false;
           }
           var styleID = 'quietfeed-mini-player-style';
@@ -432,7 +449,7 @@ final class WebModel: NSObject {
                 clip-path: none !important;
                 transform: none !important;
               }
-              html.quietfeed-mini-player video {
+              html.quietfeed-mini-player video.quietfeed-mini-player-video {
                 visibility: visible !important;
                 position: fixed !important;
                 inset: 0 !important;
@@ -450,7 +467,11 @@ final class WebModel: NSObject {
           document.querySelectorAll('.quietfeed-mini-player-path').forEach(function (element) {
             element.classList.remove('quietfeed-mini-player-path');
           });
+          document.querySelectorAll('.quietfeed-mini-player-video').forEach(function (element) {
+            element.classList.remove('quietfeed-mini-player-video');
+          });
           if (\(enabled ? "true" : "false")) {
+            selectedVideo.classList.add('quietfeed-mini-player-video');
             for (var element = selectedVideo.parentElement; element && element !== document.body; element = element.parentElement) {
               element.classList.add('quietfeed-mini-player-path');
             }
@@ -490,6 +511,10 @@ final class WebModel: NSObject {
         playbackProgressHandler = handler
     }
 
+    func setPlaybackStateHandler(_ handler: @escaping (PlaybackPhase, Double, Double?) -> Void) {
+        playbackStateHandler = handler
+    }
+
     /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
     /// account, or media metadata to the native app.
     private static let playbackStatusSource = """
@@ -516,6 +541,7 @@ final class WebModel: NSObject {
           window.webkit.messageHandlers.stillfeed.postMessage({
             type: 'playbackStatus', status: status,
             position: media && isFinite(media.currentTime) ? media.currentTime : 0,
+            duration: media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0,
             paused: media ? media.paused : true,
             metadata: pageMetadata
           });
@@ -1279,25 +1305,33 @@ final class WebModel: NSObject {
                 playbackPosition = max(0, position.doubleValue)
             }
             playbackWasPlaying = !((body["paused"] as? Bool) ?? true)
+            let durationValue = (body["duration"] as? NSNumber)?.doubleValue
+            let duration = durationValue.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
             if let url = webView.url, let position = playbackPosition {
                 playbackProgressHandler?(url, position, playbackWasPlaying, mediaMetadata(from: body["metadata"], currentURL: url))
             }
+            let phase: PlaybackPhase
             switch status {
             case "buffering":
+                phase = .buffering
                 diagnostics.record(.buffering)
                 if state == .loaded { state = .buffering }
             case "playing":
+                phase = .playing
                 diagnostics.record(.playbackResumed)
                 if state == .buffering || state == .playbackError { state = .loaded }
             case "paused":
+                phase = .paused
                 diagnostics.record(.playbackPaused)
                 if state == .buffering { state = .loaded }
             case "error":
+                phase = .failed
                 diagnostics.record(.playbackFailed)
                 state = .playbackError
             default:
-                break
+                phase = playbackWasPlaying ? .playing : .paused
             }
+            playbackStateHandler?(phase, playbackPosition ?? 0, duration)
         case "pictureInPictureStatus":
             guard platform.id == "youtube", message.frameInfo.isMainFrame else { return }
             let wasActive = isPictureInPictureActive

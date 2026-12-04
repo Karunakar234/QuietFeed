@@ -23,6 +23,7 @@ final class PlayerSession {
     private(set) var resumeShouldPlay = false
     private(set) var isMinimized = false
     private(set) var isVideoFullscreen = false
+    private(set) var playbackStateMachine = PlaybackStateMachine()
     private(set) var recoveryPlatformID: String?
     private(set) var activeDataStoreID: UUID?
     /// Changes after closing a page that was opened from a visible Home platform control.
@@ -57,6 +58,10 @@ final class PlayerSession {
 
     var preloadedPlatformID: String? { preloaded?.platform.id }
     var webViewPresentation: WebViewPresentation { isMinimized ? .miniPlayer : .fullPage }
+    var playbackSnapshot: PlaybackSnapshot { playbackStateMachine.snapshot }
+    var playbackCapabilities: PlatformPlaybackCapabilities? {
+        platform.map { PlatformPlaybackCapabilities.forPlatform($0.id) }
+    }
 
     /// Keeps `model` loading in the background, replacing any earlier one.
     func preload(_ model: WebModel) {
@@ -117,10 +122,12 @@ final class PlayerSession {
         guard !cleanupPlatformIDs.contains(platform.id) else { return }
         if self.platform?.id == platform.id && url == nil {
             isMinimized = false
+            _ = playbackStateMachine.present(.inline, generation: playbackSnapshot.generation)
             return
         }
         if self.platform?.id != platform.id { activeDataStoreID = nil }
         self.platform = platform
+        playbackStateMachine.begin(platformID: platform.id, mediaKey: url?.absoluteString)
         startURL = url
         self.resumePosition = resumePosition
         self.resumeShouldPlay = resumeShouldPlay
@@ -140,15 +147,34 @@ final class PlayerSession {
     func minimize(ifVideoEligible isEligible: Bool = true) -> Bool {
         guard platform != nil, isEligible else { return false }
         isMinimized = true
+        _ = playbackStateMachine.present(.minimized, generation: playbackSnapshot.generation)
         return true
     }
 
     func expand() {
         isMinimized = false
+        _ = playbackStateMachine.present(.inline, generation: playbackSnapshot.generation)
     }
 
     func setVideoFullscreen(_ active: Bool) {
         isVideoFullscreen = active
+        _ = playbackStateMachine.present(active ? .fullscreen : .inline, generation: playbackSnapshot.generation)
+    }
+
+    func setPictureInPicture(_ active: Bool) {
+        _ = playbackStateMachine.present(active ? .pictureInPicture : (isMinimized ? .minimized : .inline),
+                                          generation: playbackSnapshot.generation)
+    }
+
+    func receivePlaybackEvent(
+        _ phase: PlaybackPhase,
+        generation: Int,
+        position: Double,
+        duration: Double?,
+        error: String? = nil
+    ) {
+        _ = playbackStateMachine.transition(to: phase, generation: generation, position: position,
+                                            duration: duration, error: error)
     }
 
     /// Closes the platform. Its web view is released, so playback stops.
@@ -162,6 +188,7 @@ final class PlayerSession {
         isVideoFullscreen = false
         activeDataStoreID = nil
         pendingFocusReturnPlatformID = nil
+        playbackStateMachine.end()
         if let returnPlatformID {
             focusReturnPlatformID = returnPlatformID
             focusReturnRequest += 1
