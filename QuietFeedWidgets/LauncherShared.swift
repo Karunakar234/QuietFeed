@@ -15,8 +15,54 @@ struct LauncherPlatform: Codable, Hashable, Identifiable {
     var shortName: String { id == "youtube_music" ? "YT Music" : name }
 }
 
+struct WidgetMediaSummary: Codable, Hashable, Identifiable {
+    let id: String
+    let canonicalKey: String
+    let platformID: String
+    let platformName: String
+    let title: String?
+    let thumbnailURLString: String?
+    let position: Double
+    let duration: Double?
+    let lastPlayedAt: Date
+
+    var progress: Double? {
+        guard let duration, duration.isFinite, duration > 0 else { return nil }
+        return min(max(position / duration, 0), 1)
+    }
+}
+
+struct WidgetCollectionSummary: Codable, Hashable, Identifiable {
+    let id: UUID
+    let name: String
+    let itemCount: Int
+}
+
+struct WidgetPrivacyPreferences: Codable, Hashable {
+    var hideMediaTitles = false
+    var hideThumbnails = false
+    var hidePlaybackHistory = false
+    var hideSavedItemCounts = false
+    var hideRecentlyUsed = false
+}
+
+struct QuietFeedWidgetSnapshot: Codable, Hashable {
+    static let currentVersion = 1
+
+    let version: Int
+    let generatedAt: Date
+    let platforms: [LauncherPlatform]
+    let continueWatching: [WidgetMediaSummary]
+    let watchLaterCount: Int
+    let favoriteMediaCount: Int
+    let historyCount: Int
+    let collections: [WidgetCollectionSummary]
+    let privacy: WidgetPrivacyPreferences
+}
+
 enum LauncherShared {
     static let platformsKey = "launcherPlatforms"
+    static let snapshotKey = "quietFeedWidgetSnapshot.v1"
     static let pendingIDKey = "launcherPendingPlatformID"
     static let pendingAtKey = "launcherPendingAt"
 
@@ -34,11 +80,39 @@ enum LauncherShared {
         return try? JSONDecoder().decode([LauncherPlatform].self, from: data)
     }
 
+    static func snapshot() -> QuietFeedWidgetSnapshot {
+        if let data = UserDefaults(suiteName: FocusShared.appGroup)?.data(forKey: snapshotKey),
+           let snapshot = try? JSONDecoder().decode(QuietFeedWidgetSnapshot.self, from: data),
+           snapshot.version <= QuietFeedWidgetSnapshot.currentVersion {
+            return snapshot
+        }
+        return QuietFeedWidgetSnapshot(
+            version: QuietFeedWidgetSnapshot.currentVersion,
+            generatedAt: .now,
+            platforms: publishedPlatforms() ?? defaultPlatforms,
+            continueWatching: [], watchLaterCount: 0, favoriteMediaCount: 0,
+            historyCount: 0, collections: [], privacy: WidgetPrivacyPreferences()
+        )
+    }
+
     static func openURL(_ platformID: String) -> URL { URL(string: "quietfeed://open/\(platformID)")! }
     static let homeURL = URL(string: "quietfeed://home")!
     static let favoritesURL = URL(string: "quietfeed://library/favorites")!
     static let recentsURL = URL(string: "quietfeed://library/recents")!
     static let allAppsURL = URL(string: "quietfeed://library/all")!
+    static let libraryURL = URL(string: "quietfeed://library")!
+    static let watchLaterURL = URL(string: "quietfeed://library/watch-later")!
+    static let continueWatchingURL = URL(string: "quietfeed://library/continue-watching")!
+    static let historyURL = URL(string: "quietfeed://library/history")!
+    static let widgetSettingsURL = URL(string: "quietfeed://settings/widgets")!
+
+    static func resumeURL(_ item: WidgetMediaSummary) -> URL? {
+        URL(string: "quietfeed://media/resume/\(item.id)")
+    }
+
+    static func collectionURL(_ id: UUID) -> URL? {
+        URL(string: "quietfeed://collection/\(id.uuidString)")
+    }
 }
 
 /// The app icon button in a launcher widget. The app declares the same intent and runs it
@@ -75,6 +149,38 @@ enum WidgetTheme {
     static let muted = Color.white.opacity(0.68)
     static let tile = Color(red: 0.055, green: 0.085, blue: 0.125).opacity(0.82)
     static let islandAccent = accent
+}
+
+struct ObsidianWidgetBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(red: 0.04, green: 0.09, blue: 0.15), WidgetTheme.background],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            RadialGradient(
+                colors: [WidgetTheme.accent.opacity(0.18), .clear],
+                center: .topTrailing, startRadius: 0, endRadius: 150
+            )
+        }
+    }
+}
+
+struct ObsidianWidgetTile<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .background(
+                LinearGradient(colors: [Color.white.opacity(0.10), WidgetTheme.tile],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
+            }
+    }
 }
 
 /// Widget title row: QuietFeed's violet play tile (or another glyph) and a title.

@@ -10,6 +10,7 @@ final class IntentRouter {
     var pendingPlatformID: String?
     var pendingLauncherDestination: LauncherDestination?
     var pendingWatchLaterURL: URL?
+    var pendingDeepLink: QuietFeedDeepLink?
 }
 
 /// A platform, as Siri and Shortcuts see it. `id` is the platform's id from rules.json,

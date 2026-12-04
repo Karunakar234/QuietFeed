@@ -17,6 +17,9 @@ struct RootView: View {
     @Environment(FocusSessionStore.self) private var focus
     @Query private var settings: [PlatformSetting]
     @Query private var watchLaterItems: [WatchLaterItem]
+    @Query private var playbackHistory: [PlaybackHistoryItem]
+    @Query private var savedCollections: [SavedCollection]
+    @Query private var collectionMemberships: [SavedCollectionMembership]
     @AppStorage("didOnboard") private var didOnboard = false
     @State private var session = PlayerSession()
     @State private var showFocusBlocked = false
@@ -84,6 +87,7 @@ struct RootView: View {
             publishLauncher()
             takeWidgetRequest()
             openRequestedPlatform()
+            openRequestedDeepLink()
             importWatchLaterInbox()
             await appLock.promptIfNeeded()
         }
@@ -95,16 +99,15 @@ struct RootView: View {
         }
         #endif
         .onChange(of: intentRouter.pendingPlatformID) { _, _ in openRequestedPlatform() }
+        .onChange(of: intentRouter.pendingDeepLink) { _, _ in openRequestedDeepLink() }
         .onChange(of: intentRouter.pendingWatchLaterURL) { _, _ in importWatchLaterInbox() }
         .onChange(of: didOnboard) { _, _ in openRequestedPlatform() }
         .onChange(of: launcherSignature) { _, _ in publishLauncher() }
-        // quietfeed://open/<platform> from a widget; any other QuietFeed link just opens the app.
+        .onChange(of: widgetLibrarySignature) { _, _ in publishLauncher() }
         .onOpenURL { url in
-            if let id = LauncherSnapshot.platformID(from: url) {
-                intentRouter.pendingPlatformID = id
-            } else if let destination = LauncherSnapshot.destination(from: url) {
-                intentRouter.pendingLauncherDestination = destination
-            }
+            guard let route = LauncherSnapshot.deepLink(from: url) else { return }
+            intentRouter.pendingDeepLink = route
+            openRequestedDeepLink()
         }
         .alert("Focus session active", isPresented: $showFocusBlocked) {
             Button("OK", role: .cancel) {}
@@ -119,6 +122,35 @@ struct RootView: View {
                 takeWidgetRequest()
                 Task { await appLock.promptIfNeeded() }
             }
+        }
+    }
+
+    private func openRequestedDeepLink() {
+        guard let route = intentRouter.pendingDeepLink, ruleStore.isLoaded, didOnboard else { return }
+        switch route {
+        case .platform(let id):
+            intentRouter.pendingDeepLink = nil
+            intentRouter.pendingPlatformID = id
+            openRequestedPlatform()
+        case .resumeMedia(let canonicalKey):
+            guard let item = playbackHistory.first(where: { $0.canonicalKey == canonicalKey }),
+                  let platform = ruleStore.platform(id: item.platformID), let url = item.url else {
+                intentRouter.pendingDeepLink = nil
+                return
+            }
+            guard !(focus.isActive && focus.blocksPlatforms) else {
+                intentRouter.pendingDeepLink = nil
+                showFocusBlocked = true
+                return
+            }
+            intentRouter.pendingDeepLink = nil
+            settings.first { $0.platformID == platform.id }?.lastOpenedAt = .now
+            withAnimation(Motion.gentle) {
+                session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying)
+            }
+        default:
+            // Home, Settings, and their sheets consume these routes after MainTabs selects the tab.
+            break
         }
     }
 
@@ -152,8 +184,23 @@ struct RootView: View {
         }
     }
 
+    private var widgetLibrarySignature: [String] {
+        playbackHistory.map {
+            "h|\($0.canonicalKey)|\($0.position)|\($0.totalDuration ?? -1)|\($0.updatedAt.timeIntervalSince1970)|\($0.title)"
+        } + watchLaterItems.map {
+            "s|\($0.canonicalKey)|\($0.isFavorite)|\($0.savedAt.timeIntervalSince1970)"
+        } + savedCollections.map {
+            "c|\($0.id)|\($0.name)|\($0.sortOrder)"
+        } + collectionMemberships.map {
+            "m|\($0.id)"
+        }
+    }
+
     private func publishLauncher() {
-        LauncherSnapshot.publish(settings: settings, platforms: ruleStore.platforms)
+        LauncherSnapshot.publish(
+            settings: settings, platforms: ruleStore.platforms, history: playbackHistory,
+            saved: watchLaterItems, collections: savedCollections, memberships: collectionMemberships
+        )
     }
 
     private func importWatchLaterInbox() {
@@ -326,6 +373,10 @@ struct MainTabs: View {
         .sensoryFeedback(.selection, trigger: selection)
         .onChange(of: intentRouter.pendingLauncherDestination) { _, destination in
             if destination != nil { selection = .home }
+        }
+        .onChange(of: intentRouter.pendingDeepLink) { _, route in
+            guard let route else { return }
+            selection = route == .widgetSettings ? .settings : .home
         }
     }
 }

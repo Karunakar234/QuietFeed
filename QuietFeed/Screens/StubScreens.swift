@@ -512,6 +512,7 @@ struct SettingsScreen: View {
     @Environment(FocusSessionStore.self) private var focus
     @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @Environment(AppLock.self) private var appLock
+    @Environment(IntentRouter.self) private var intentRouter
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @Query private var watchLaterItems: [WatchLaterItem]
@@ -700,6 +701,16 @@ struct SettingsScreen: View {
         .sheet(isPresented: $showWidgetGuide) {
             WidgetSetupGuide()
         }
+        .onChange(of: showWidgetGuide) { _, isPresented in
+            if !isPresented {
+                LauncherSnapshot.publish(
+                    settings: settings, platforms: ruleStore.platforms, history: playbackHistory,
+                    saved: watchLaterItems, collections: savedCollections, memberships: savedMemberships
+                )
+            }
+        }
+        .onAppear { openWidgetStudioIfRequested() }
+        .onChange(of: intentRouter.pendingDeepLink) { _, _ in openWidgetStudioIfRequested() }
         .sheet(isPresented: $showEditHome) {
             EditHomeScreen(
                 settings: settings,
@@ -719,6 +730,12 @@ struct SettingsScreen: View {
         } message: {
             Text(deletionMessage ?? "Please try again.")
         }
+    }
+
+    private func openWidgetStudioIfRequested() {
+        guard intentRouter.pendingDeepLink == .widgetSettings else { return }
+        intentRouter.pendingDeepLink = nil
+        showWidgetGuide = true
     }
 
 
@@ -796,29 +813,118 @@ struct PlatformsSettingsSheet: View {
 
 private struct WidgetSetupGuide: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var privacy: WidgetPrivacyPreferences
+
+    init() {
+        _privacy = State(initialValue: LauncherSnapshot.privacyPreferences())
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Add a widget") {
-                    Label("Touch and hold an empty area on the Home Screen.", systemImage: "hand.tap")
-                    Label("Tap Edit, then Add Widget.", systemImage: "plus.app")
-                    Label("Search for QuietFeed and choose a widget.", systemImage: "magnifyingglass")
+                Section {
+                    VStack(alignment: .leading, spacing: Space.s12) {
+                        Text("Widget Gallery")
+                            .font(TypeRole.title)
+                        ScrollView(.horizontal) {
+                            HStack(spacing: Space.s12) {
+                                WidgetStudioPreview(title: "Favorite Apps", symbol: "square.grid.2x2.fill", width: 132)
+                                WidgetStudioPreview(title: "Continue Watching", symbol: "play.rectangle.fill", width: 242)
+                                WidgetStudioPreview(title: "Extended Launcher", symbol: "rectangle.grid.2x2.fill", width: 176)
+                            }
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                    .listRowBackground(Color.clear)
                 }
-                Section("Available widgets") {
-                    Label("Favorites and Quick Apps", systemImage: "star")
-                    Label("Saved Library", systemImage: "books.vertical")
-                    Label("Focus Mode", systemImage: "leaf")
+
+                Section("Home Screen widgets") {
+                    Label("Favorite Apps — small and medium", systemImage: "star.fill")
+                    Label("Continue Watching — small and medium", systemImage: "play.circle.fill")
+                    Label("Extended Launcher — large", systemImage: "rectangle.grid.2x2.fill")
+                    Label("Saved Library — medium", systemImage: "books.vertical.fill")
+                    Text("Touch and hold a widget, then choose Edit Widget to change ordering, shortcut count, labels, and visible sections.")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(Theme.color.textMuted)
+                }
+
+                Section("Lock Screen widgets") {
+                    Label("Platform shortcut", systemImage: "lock.rectangle")
+                    Text("Lock Screen shortcuts use generic platform identity by default and do not show playback titles or history.")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(Theme.color.textMuted)
+                }
+
+                Section("Widget Privacy") {
+                    Toggle("Hide media titles", isOn: $privacy.hideMediaTitles)
+                    Toggle("Hide thumbnails", isOn: $privacy.hideThumbnails)
+                    Toggle("Hide playback history", isOn: $privacy.hidePlaybackHistory)
+                    Toggle("Hide saved-item counts", isOn: $privacy.hideSavedItemCounts)
+                    Toggle("Hide recently used platforms", isOn: $privacy.hideRecentlyUsed)
+                    Text("Private browser sessions are never included. QuietFeed shares no cookies, passwords, account identifiers, or browsing pages with widgets.")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(Theme.color.textMuted)
+                }
+
+                Section("Add a widget") {
+                    Label("Touch and hold an empty area on the Home Screen or Lock Screen.", systemImage: "hand.tap")
+                    Label("Tap Edit, then Add Widget.", systemImage: "plus.app")
+                    Label("Search for QuietFeed, choose a size, and tap Add Widget.", systemImage: "magnifyingglass")
+                    Text("Apple requires widgets to be added through the system interface; QuietFeed cannot install them automatically.")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(Theme.color.textMuted)
+                }
+
+                Section("Troubleshooting") {
+                    Label("Open QuietFeed after changing favorites or playback history to refresh the shared snapshot.", systemImage: "arrow.clockwise")
+                    Label("If a shortcut was removed, edit the widget and choose another platform.", systemImage: "exclamationmark.triangle")
                 }
             }
-            .navigationTitle("QuietFeed Widgets")
+            .scrollContentBackground(.hidden)
+            .background { ObsidianGlassBackground() }
+            .navigationTitle("Widget Studio")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
         }
+        .onChange(of: privacy) { _, value in
+            LauncherSnapshot.savePrivacyPreferences(value)
+        }
         .presentationDetents([.medium, .large])
+    }
+}
+
+private struct WidgetStudioPreview: View {
+    let title: String
+    let symbol: String
+    let width: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
+            HStack(spacing: Space.s4) {
+                Image(systemName: "play.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.black)
+                    .frame(width: 22, height: 22)
+                    .background(ObsidianGlass.cyan, in: RoundedRectangle(cornerRadius: 6))
+                Text("QuietFeed").font(TypeRole.footnote.weight(.semibold))
+            }
+            Spacer(minLength: 0)
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(ObsidianGlass.cyan)
+            Text(title)
+                .font(TypeRole.footnote.weight(.semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .padding(Space.s12)
+        .frame(width: width, height: 132)
+        .obsidianGlassSurface(cornerRadius: 18, ambientColor: ObsidianGlass.cyan)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title) widget preview")
     }
 }
 

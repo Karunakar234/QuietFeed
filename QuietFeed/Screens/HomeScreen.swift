@@ -197,6 +197,8 @@ struct HomeScreen: View {
             .animation(Motion.gentle, value: showFocusModeCard)
             .onAppear { takeLauncherDestination() }
             .onChange(of: intentRouter.pendingLauncherDestination) { _, _ in takeLauncherDestination() }
+            .onAppear { takeDeepLinkDestination() }
+            .onChange(of: intentRouter.pendingDeepLink) { _, _ in takeDeepLinkDestination() }
             .onChange(of: session.focusReturnRequest) { _, _ in
                 guard let platformID = session.focusReturnPlatformID,
                       shownPlatforms.contains(where: { $0.id == platformID }) else { return }
@@ -577,6 +579,33 @@ struct HomeScreen: View {
         guard let destination = intentRouter.pendingLauncherDestination else { return }
         launcherDestination = destination
         intentRouter.pendingLauncherDestination = nil
+    }
+
+    private func takeDeepLinkDestination() {
+        guard let route = intentRouter.pendingDeepLink else { return }
+        switch route {
+        case .home:
+            launcherDestination = nil
+        case .library, .watchLater, .continueWatching, .history:
+            searchCollection = nil
+            showSavedLibrary = true
+        case .collection(let id):
+            guard let collection = savedCollections.first(where: { $0.id == id }) else {
+                intentRouter.pendingDeepLink = nil
+                return
+            }
+            searchCollection = collection
+            showSavedLibrary = true
+        case .favorites:
+            launcherDestination = .favorites
+        case .recents:
+            launcherDestination = .recents
+        case .allPlatforms:
+            launcherDestination = .all
+        case .platform, .resumeMedia, .widgetSettings:
+            return
+        }
+        intentRouter.pendingDeepLink = nil
     }
 }
 
