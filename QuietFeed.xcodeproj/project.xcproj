@@ -302,6 +302,7 @@
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1,2,7",
+        "TEST_TARGET_NAME": "QuietFeed",
         "XROS_DEPLOYMENT_TARGET": "27.2",
       },
     }, {
