@@ -21,6 +21,7 @@ enum PlaybackDiagnosticOutcome: String, Sendable {
 struct PlaybackDiagnosticEntry: Sendable {
     let outcome: PlaybackDiagnosticOutcome
     let elapsedMilliseconds: Int?
+    let recordedAt: Date
 }
 
 struct PlaybackDiagnostics: Sendable {
@@ -29,12 +30,12 @@ struct PlaybackDiagnostics: Sendable {
     var enabledFilterNames: [String]
     private(set) var entries: [PlaybackDiagnosticEntry] = []
 
-    mutating func record(_ outcome: PlaybackDiagnosticOutcome, elapsed: Duration? = nil) {
+    mutating func record(_ outcome: PlaybackDiagnosticOutcome, elapsed: Duration? = nil, at date: Date = .now) {
         let milliseconds = elapsed.map { duration in
             let components = duration.components
             return Int(components.seconds * 1_000 + components.attoseconds / 1_000_000_000_000_000)
         }
-        entries.append(PlaybackDiagnosticEntry(outcome: outcome, elapsedMilliseconds: milliseconds))
+        entries.append(PlaybackDiagnosticEntry(outcome: outcome, elapsedMilliseconds: milliseconds, recordedAt: date))
         if entries.count > 12 { entries.removeFirst(entries.count - 12) }
     }
 
@@ -58,6 +59,63 @@ struct PlaybackDiagnostics: Sendable {
 
         Privacy: URLs, titles, accounts, cookies, and browsing history are not included.
         """
+    }
+}
+
+/// Passive health for one platform, built only from observations QuietFeed already holds: this
+/// recent diagnostic entries, connectivity, switch counts, and capability tiers. It contains no
+/// URLs, page titles, or account data, and it never polls or creates a WebView.
+struct PlatformHealthReport: Equatable {
+    struct Row: Equatable, Identifiable {
+        let id: String
+        let title: String
+        let value: String
+    }
+
+    let rows: [Row]
+
+    /// Outcomes that count as a problem in the recent entries.
+    private static let errorOutcomes: Set<PlaybackDiagnosticOutcome> = [
+        .loadTimedOut, .offline, .processTerminated, .playbackFailed, .signInFailed
+    ]
+
+    /// `isOnline` is nil when no page has been opened, so connectivity is unknown.
+    static func make(
+        capabilities: [PlatformCapabilities.Feature],
+        filterCount: Int,
+        enabledFilterCount: Int,
+        isOnline: Bool?,
+        entries: [PlaybackDiagnosticEntry]
+    ) -> PlatformHealthReport {
+        func time(_ entry: PlaybackDiagnosticEntry) -> String {
+            entry.recordedAt.formatted(date: .omitted, time: .shortened)
+        }
+        func latest(_ outcomes: Set<PlaybackDiagnosticOutcome>) -> PlaybackDiagnosticEntry? {
+            entries.last { outcomes.contains($0.outcome) }
+        }
+
+        let connection = isOnline.map { $0 ? "Online" : "Offline" } ?? "Unknown until a page opens"
+        let switches = filterCount == 0 ? "No switches" : "\(enabledFilterCount) of \(filterCount) on"
+        let success = latest([.loadFinished, .playbackResumed])
+        let successValue = success.map { "\($0.outcome == .loadFinished ? "Page loaded" : "Playback resumed") at \(time($0))" }
+            ?? "None in recent events"
+        let signIn = latest([.signInFailed]).map { "Failed at \(time($0))" } ?? "No failure in recent events"
+        let errorCount = entries.filter { errorOutcomes.contains($0.outcome) }.count
+        let retries = entries.filter { $0.outcome == .retryScheduled }.count
+        let implemented = capabilities.filter { $0.availability == .available }.map(\.title)
+        let siteDependent = capabilities.filter { $0.availability == .dependsOnSite }.map(\.title)
+
+        return PlatformHealthReport(rows: [
+            Row(id: "connection", title: "Connection", value: connection),
+            Row(id: "filters", title: "Filters", value: switches),
+            Row(id: "lastSuccess", title: "Last successful operation", value: successValue),
+            Row(id: "signIn", title: "Sign-in page", value: signIn),
+            Row(id: "errors", title: "Observed errors", value: errorCount == 0 ? "None in recent events" : "\(errorCount) in recent events"),
+            Row(id: "retries", title: "Automatic retries", value: "\(retries) in recent events"),
+            Row(id: "implemented", title: "Implemented", value: implemented.isEmpty ? "None" : implemented.joined(separator: ", ")),
+            Row(id: "siteDependent", title: "Depends on the site", value: siteDependent.isEmpty ? "None" : siteDependent.joined(separator: ", ")),
+            Row(id: "deviceVerified", title: "Device-verified", value: "Not recorded in the app")
+        ])
     }
 }
 

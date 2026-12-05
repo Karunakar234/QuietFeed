@@ -431,6 +431,81 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformHealthReportTests {
+    private let youtube = Platform(
+        id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+        allowedHosts: ["youtube.com", "accounts.google.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+    )
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func report(
+        _ diagnostics: PlaybackDiagnostics?, filterCount: Int = 5, enabled: Int = 0
+    ) -> PlatformHealthReport {
+        PlatformHealthReport.make(
+            capabilities: PlatformCapabilities(platform: youtube, filterCount: filterCount).features,
+            filterCount: filterCount,
+            enabledFilterCount: enabled,
+            isOnline: diagnostics?.isOnline,
+            entries: diagnostics?.entries ?? []
+        )
+    }
+
+    private func value(_ id: String, in report: PlatformHealthReport) -> String? {
+        report.rows.first { $0.id == id }?.value
+    }
+
+    @Test func noPageOpenedReportsUnknownConnectionAndNoEvents() {
+        let report = report(nil)
+        #expect(value("connection", in: report) == "Unknown until a page opens")
+        #expect(value("lastSuccess", in: report) == "None in recent events")
+        #expect(value("errors", in: report) == "None in recent events")
+    }
+
+    @Test func countsErrorsAndRetriesButNotNormalEvents() {
+        var diagnostics = PlaybackDiagnostics(platformName: "YouTube", isOnline: true, enabledFilterNames: [])
+        diagnostics.record(.loadStarted, at: start)
+        diagnostics.record(.retryScheduled, at: start)
+        diagnostics.record(.retryScheduled, at: start)
+        diagnostics.record(.playbackFailed, at: start)
+        diagnostics.record(.loadFinished, at: start)
+        let report = report(diagnostics)
+        #expect(value("retries", in: report) == "2 in recent events")
+        #expect(value("errors", in: report) == "1 in recent events")
+        #expect(value("connection", in: report) == "Online")
+    }
+
+    @Test func lastSuccessUsesTheLatestSuccessfulEvent() throws {
+        var diagnostics = PlaybackDiagnostics(platformName: "YouTube", isOnline: true, enabledFilterNames: [])
+        diagnostics.record(.loadFinished, at: start)
+        diagnostics.record(.playbackResumed, at: start.addingTimeInterval(60))
+        let value = try #require(value("lastSuccess", in: report(diagnostics)))
+        #expect(value.hasPrefix("Playback resumed at "))
+    }
+
+    @Test func signInFailureIsReportedOnlyWhenObserved() {
+        var diagnostics = PlaybackDiagnostics(platformName: "YouTube", isOnline: true, enabledFilterNames: [])
+        #expect(value("signIn", in: report(diagnostics)) == "No failure in recent events")
+        diagnostics.record(.signInFailed, at: start)
+        #expect(value("signIn", in: report(diagnostics))?.hasPrefix("Failed at ") == true)
+    }
+
+    @Test func capabilityTiersAreSeparatedAndSwitchesCounted() {
+        let report = report(nil, filterCount: 5, enabled: 3)
+        #expect(value("filters", in: report) == "3 of 5 on")
+        #expect(value("implemented", in: report)?.contains("Full-screen video") == true)
+        #expect(value("siteDependent", in: report)?.contains("Picture in Picture") == true)
+        #expect(value("implemented", in: report)?.contains("Picture in Picture") == false)
+    }
+
+    @Test func reportNeverCarriesURLsOrTitles() {
+        var diagnostics = PlaybackDiagnostics(platformName: "YouTube", isOnline: true, enabledFilterNames: ["Hide Shorts"])
+        diagnostics.record(.loadFinished, at: start)
+        let text = report(diagnostics).rows.map { "\($0.title) \($0.value)" }.joined(separator: "\n")
+        #expect(!text.contains("http"))
+        #expect(!text.contains("youtube.com"))
+    }
+}
+
 @Suite struct LoadFailureSourceTests {
     private let youtube = Platform(
         id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,

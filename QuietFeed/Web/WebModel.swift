@@ -647,6 +647,9 @@ final class WebModel: NSObject {
         }
     }
 
+    /// Read-only copy of the recent diagnostics for the Platform Health view. Doesn't create a WebView.
+    var diagnosticsSnapshot: PlaybackDiagnostics { diagnostics }
+
     func playbackDiagnosticsSummary() -> String {
         diagnostics.summary()
     }

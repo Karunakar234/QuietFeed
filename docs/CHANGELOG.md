@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Platform health report (`QF-HEALTH-001`, partial)
+
+- Added a pure `PlatformHealthReport` built from recent diagnostic events, connectivity, switch counts, and capability tiers. It contains no URLs, titles, or account data.
+- The existing platform diagnostics sheet now leads with a Health section and is titled Platform Health. It reads the live WebModel's in-memory snapshot and creates no WebView.
+- Diagnostic entries now carry a timestamp for last-success reporting.
+- 21 focused tests passed. Not yet persisted across launches; sheet styling and device behavior are unverified.
+
 ## 2026-12-05 — Sign-in failure classification (`QF-015`, partial)
 
 - Failed loads on a provider's sign-in host (an allowed domain outside the platform's own domain, or an `accounts.` subdomain) show provider-specific guidance and record a `sign-in page failed` diagnostic.

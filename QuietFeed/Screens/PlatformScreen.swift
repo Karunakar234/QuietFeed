@@ -277,6 +277,7 @@ struct PlatformScreen: View {
             platform: platform,
             setting: settings.first { $0.platformID == platform.id },
             diagnosticsSummary: diagnosticsSummary,
+            healthReport: healthReport,
             releaseAccountStore: releaseAccountStore
         ))
         .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
@@ -348,6 +349,19 @@ struct PlatformScreen: View {
                 }
             }
         }
+    }
+
+    /// Passive health from observations this screen's WebModel already holds; nil model means no page opened yet.
+    private var healthReport: PlatformHealthReport {
+        let switches = ruleStore.toggles(for: platform.id).count
+        let snapshot = model?.diagnosticsSnapshot
+        return PlatformHealthReport.make(
+            capabilities: PlatformCapabilities(platform: platform, filterCount: switches).features,
+            filterCount: switches,
+            enabledFilterCount: Set(snapshot?.enabledFilterNames ?? []).count,
+            isOnline: snapshot?.isOnline,
+            entries: snapshot?.entries ?? []
+        )
     }
 
     private var diagnosticsSummary: String {
@@ -672,12 +686,20 @@ struct PlatformScreen: View {
 
 private struct PlaybackDiagnosticsSheet: View {
     let summary: String
+    let report: PlatformHealthReport
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
 
     var body: some View {
         NavigationStack {
             List {
+                Section("Health") {
+                    ForEach(report.rows) { row in
+                        LabeledContent(row.title) {
+                            Text(row.value).multilineTextAlignment(.trailing)
+                        }
+                    }
+                }
                 Section("Privacy-safe summary") {
                     Text(summary).font(.footnote.monospaced()).textSelection(.enabled)
                 }
@@ -693,7 +715,7 @@ private struct PlaybackDiagnosticsSheet: View {
                     }
                 }
             }
-            .navigationTitle("Playback Diagnostics")
+            .navigationTitle("Platform Health")
             .sensoryFeedback(.success, trigger: copied)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -709,6 +731,7 @@ private struct PlatformSheetsPresenter: View {
     let platform: Platform
     let setting: PlatformSetting?
     let diagnosticsSummary: String
+    let healthReport: PlatformHealthReport
     let releaseAccountStore: (UUID) -> Void
 
     var body: some View {
@@ -719,7 +742,7 @@ private struct PlatformSheetsPresenter: View {
                 AccountsScreen(platform: platform, releaseAccountStore: releaseAccountStore)
             }
             .sheet(isPresented: $showDiagnostics) {
-                PlaybackDiagnosticsSheet(summary: diagnosticsSummary)
+                PlaybackDiagnosticsSheet(summary: diagnosticsSummary, report: healthReport)
             }
             .sheet(isPresented: $showFilters) {
                 NavigationStack {
