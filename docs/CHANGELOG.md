@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-04 — Security settings validation (`QF-SEC-001`)
+
+- Verified six target types and current Enhanced Security settings; the repository is Swift-only, so C-family warning additions are not applicable.
+- Preserved signing and entitlements. Recorded that main-app compiler protection is enabled while runtime hardened-process keys remain deferred.
+- Build-for-testing passed; focused navigation/privacy/session tests passed 40/40.
+- Command-line static analysis failed while loading WidgetKit preview macros under the sandbox; no analyzer success is claimed.
+
 ## 2026-12-04 — Performance baseline attempt (`QF-PERF-001`)
 
 - Recorded simulator reference measurements for rule decoding, navigation policy, and local search; focused benchmarks passed 3/3.

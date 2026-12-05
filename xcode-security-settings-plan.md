@@ -1,6 +1,6 @@
 # QuietFeed Xcode Security Settings Plan
 
-Status: Rollout complete. Enhanced Security enabled on all eligible application targets.
+Status: Superseded by the verified decision record in `xcode-security-settings.md`. This file preserves the earlier rollout history.
 
 ## Scope
 
@@ -8,7 +8,7 @@ Status: Rollout complete. Enhanced Security enabled on all eligible application 
 - `QuietFeedTV` application target (Enabled: `YES`)
 - `QuietFeedTests` is excluded from Enhanced Security because it is a test bundle (`NO`).
 
-The project contains Swift source only. No C, C++, Objective-C, Objective-C++, `.xcconfig`, or entitlement files were found, so C-family compiler hardening and entitlement migration are not applicable.
+The project contains Swift source only. The earlier statement that no entitlement files existed is no longer current: the app, widget, and Share Extension now have App Group entitlement files. See `xcode-security-settings.md` for the current assessment.
 
 ## Current state
 
@@ -18,7 +18,7 @@ The project contains Swift source only. No C, C++, Objective-C, Objective-C++, `
 | QuietFeedTV | Enhanced Security | `YES` | Enabled and verified with clean build |
 | QuietFeedTests | Enhanced Security | `NO` | Unchanged (standard for test bundles) |
 | All targets | User Script Sandboxing | `YES` | Enabled |
-| All targets | Code-signing entitlements | None | No entitlement migration required |
+| App/widget/share | Code-signing entitlements | App Group files exist | Enhanced Security runtime keys remain deferred for the eligible app target |
 | All targets | Swift strict concurrency | `minimal` | Review separately; not part of this security-settings rollout |
 
 ## Rollout execution

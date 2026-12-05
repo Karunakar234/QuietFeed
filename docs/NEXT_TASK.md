@@ -4,28 +4,28 @@
 Phase 11 — Security and Stability Audit
 
 ## Task ID
-QF-SEC-001
+QF-PRIV-001
 
 ## Objective
-Audit and stage the highest-value Xcode security hardening that can be enabled without changing runtime behavior or breaking extension targets.
+Inventory required-reason APIs and determine whether each app/extension target needs a PrivacyInfo.xcprivacy manifest.
 
 ## Relevant Files
-`xcode-security-settings-plan.md`, project build settings, entitlements, privacy manifests, `NavigationGuard.swift`, `docs/SECURITY.md`.
+`QuietFeed`, `QuietFeedWidgets`, `QuietFeedShare`, App Group storage helpers, target privacy manifests, `docs/SECURITY.md`.
 
 ## Required Changes
-Verify the existing hardening plan against current target settings. Enable only low-risk compiler/analyzer diagnostics in a focused stage, build all affected targets, run relevant tests, and document warnings or blockers.
+Search for Apple's required-reason API categories in each target, map every use to an approved reason, and prepare the smallest accurate manifest changes. Do not add declarations without code evidence.
 
 ## Acceptance Criteria
-No signing or entitlement changes; app, widget, and Share Extension build; new warnings are resolved or recorded; privacy/session behavior remains unchanged.
+Every required-reason API use is mapped to a target and reason; manifests contain no speculative declarations; all affected targets build.
 
 ## Required Tests
-Build-for-testing, relevant security/navigation tests, and static analysis where supported. Record exact results.
+Build-for-testing and focused shared-storage/privacy tests. Validate plist syntax and target membership.
 
 ## Known Constraints
-Use the staged security plan and request approval before signing, entitlement, capability, or destructive configuration changes.
+Privacy declarations must reflect actual code and Apple documentation. Do not include credentials, browsing data, or unsupported collection claims.
 
 ## Previous Task Result
-Performance benchmarks passed 3/3 with recorded simulator values. Instruments CLI could not connect to CoreSimulatorService, so live WebKit, hang, allocation, leak, and energy traces remain pending.
+Security settings audit completed without build-setting or entitlement changes. Build passed; focused tests passed 40/40. Static analysis was blocked by preview-macro sandbox loading.
 
 ## Next Recommended Task
-QF-RELEASE-001 release-readiness closure after security audit and pending device verification.
+QF-RELEASE-001 release-readiness closure after privacy-manifest work and pending device verification.

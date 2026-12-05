@@ -8,6 +8,8 @@ Only executed results are listed as passed.
 | Adaptive build-for-testing | Xcode `BuildProject(buildForTesting: true)` | 2026-12-04 | Working tree on `8517284` | 1 | 1 | 0 | 0 | Active Xcode destination |
 | Mini-player adaptive geometry | Xcode `RunSomeTests` | 2026-12-04 | `0399005` source | 2 | 2 | 0 | 0 | iOS simulator |
 | Performance benchmarks | Xcode `RunSomeTests` | 2026-12-04 | `0399005` | 3 | 3 | 0 | 0 | iPhone 18 Pro simulator, iOS 27.2 |
+| Security/navigation/privacy focus | Xcode `RunSomeTests` | 2026-12-04 | Working tree on `d596fad` | 40 | 40 | 0 | 0 | iOS simulator |
+| Static analysis | `xcodebuild analyze` | 2026-12-04 | Working tree on `d596fad` | 1 | 0 | 1 | 0 | BLOCKED: WidgetKit preview macro plugin failed under command-line sandbox |
 | UI launch/stability | Xcode `RunSomeTests` | 2026-12-04 | `d4b2452` | 2 | 2 | 0 | 0 | iOS simulator |
 | Swift unit/integration | `QuietFeedTests` | Not recorded for latest commit | — | — | — | — | PENDING | Test declarations exist |
 | JavaScript fixtures | `cd Tests/js && npm ci && npm test` | Not recorded for latest commit | — | — | — | — | PENDING | Local Node |

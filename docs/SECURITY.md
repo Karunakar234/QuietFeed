@@ -19,9 +19,12 @@ SwiftData stores app-owned preferences, media references, and history. UserDefau
 
 ## Pending checks
 
-- Complete Enhanced Security rollout for the main target (`xcode-security-settings-plan.md`).
+- Enhanced Security compiler protection is enabled for the main target. Runtime hardened-process entitlements remain deferred because they change signed capabilities and require explicit approval plus compatible-device testing; see `xcode-security-settings.md`.
+- Complete a required-reason API inventory. No `PrivacyInfo.xcprivacy` file is currently registered.
 - Run static analysis and dependency/license review.
 - Recheck ATS, entitlements, background modes, privacy manifest/App Store privacy answers, file protection, and Spotlight/widget exposure.
 - Physical-device verification of lock snapshots, account deletion, private sessions, Share Extension, and system integrations.
 
 No currently confirmed Critical vulnerability is recorded. Existing `AUDIT_REPORT.md` is historical; verify findings against current code before reopening them.
+
+Latest focused validation (2026-12-04): build-for-testing passed and 40 navigation/privacy/session tests passed. Command-line static analysis was blocked by WidgetKit preview-macro loading under the sandbox; no analyzer result is claimed.
