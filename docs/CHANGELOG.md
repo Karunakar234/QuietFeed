@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-05 — YouTube device measurement attempt (`QF-YT-PERF-002`, blocked)
+
+- Built and launched the current build on Karunakar's iPhone (`0782566`); the process was confirmed running.
+- Command-line `xctrace` could not attach to the device (two attempts, same assertion). Recorded as QF-004 detail and TEST_STATUS entry.
+- No trace, performance, or playback result was produced; no code changed.
+
 ## 2026-12-05 — Capability sheet PiP claim corrected (`QF-PLAT-002`)
 
 - Re-verified the 11-platform registry and playback source; rewrote `PLATFORM_ENHANCEMENTS.md` as the reconciled backlog with cross-platform gap findings.

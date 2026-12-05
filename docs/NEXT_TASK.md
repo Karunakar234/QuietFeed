@@ -25,6 +25,8 @@ JavaScript fixtures (`cd Tests/js && npm test`), focused browser/playback Swift 
 Do not infer device performance from jsdom or simulator tests. Instruments CLI is blocked (QF-004). Preserve provider controls, authentication, playback, and public-API boundaries.
 
 ## Previous Task Result
+QF-YT-PERF-002 attempt (2026-12-05, commit `0782566`): built and launched QuietFeed on Karunakar's iPhone (iOS 27.2.1, process running). The device-interaction tool offered only simulators, and `xctrace` failed twice with `XRAugmentationManager` assertion `_coreForNextRun != core`, so no trace exists. Start the measurement from Xcode Product > Profile on the phone, then run the scenario. No performance result is claimed.
+
 QF-PLAT-002: re-verified the platform backlog against source. Fixed the capability sheet's Picture in Picture claim (only YouTube has a QuietFeed PiP start path) with a regression test; build-for-testing passed and `PlatformCapabilitiesTests` passed 3/3. Recorded QF-012 and QF-013 as unmeasured candidates. No device, live-provider, or performance result is claimed.
 
 ## Next Recommended Task
