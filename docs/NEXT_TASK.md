@@ -1,31 +1,31 @@
 # Next Task
 
 ## Current Phase
-Phase 10 — Performance and Battery Optimization
+Phase 11 — Security and Stability Audit
 
 ## Task ID
-QF-PERF-001
+QF-SEC-001
 
 ## Objective
-Establish a reproducible Instruments baseline for launch, platform opening, repeated session switching, and YouTube browsing before making performance changes.
+Audit and stage the highest-value Xcode security hardening that can be enabled without changing runtime behavior or breaking extension targets.
 
 ## Relevant Files
-`WebModel.swift`, `PlayerSession.swift`, `PlatformScreen.swift`, `FilterEngine.js`, browser/session diagnostics, `docs/PERFORMANCE.md`.
+`xcode-security-settings-plan.md`, project build settings, entitlements, privacy manifests, `NavigationGuard.swift`, `docs/SECURITY.md`.
 
 ## Required Changes
-Define repeatable scenarios and capture Time Profiler, Allocations, Leaks, and Core Animation evidence where available. Record launch time, WebView count, memory growth, bridge activity, and hangs without changing behavior until a bottleneck is confirmed.
+Verify the existing hardening plan against current target settings. Enable only low-risk compiler/analyzer diagnostics in a focused stage, build all affected targets, run relevant tests, and document warnings or blockers.
 
 ## Acceptance Criteria
-Comparable baseline artifacts and truthful measurements are recorded with device/simulator, OS, scenario, and commit. Any confirmed bottleneck has an issue ID and source location.
+No signing or entitlement changes; app, widget, and Share Extension build; new warnings are resolved or recorded; privacy/session behavior remains unchanged.
 
 ## Required Tests
-Build; existing focused tests; xctrace/Instruments captures for the defined scenarios. Do not invent unavailable energy or physical-device measurements.
+Build-for-testing, relevant security/navigation tests, and static analysis where supported. Record exact results.
 
 ## Known Constraints
-Profiling must not expose URLs, account data, cookies, or credentials. Preserve active playback and browser sessions.
+Use the staged security plan and request approval before signing, entitlement, capability, or destructive configuration changes.
 
 ## Previous Task Result
-Adaptive tab bar/library widths and mini-player geometry implemented. Build-for-testing passed; focused tests passed 2/2. Visual iPad orientation/live-resize checks remain pending.
+Performance benchmarks passed 3/3 with recorded simulator values. Instruments CLI could not connect to CoreSimulatorService, so live WebKit, hang, allocation, leak, and energy traces remain pending.
 
 ## Next Recommended Task
-QF-SEC-001 close the security/stability audit after performance findings are documented.
+QF-RELEASE-001 release-readiness closure after security audit and pending device verification.

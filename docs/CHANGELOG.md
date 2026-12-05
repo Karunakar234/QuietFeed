@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-04 — Performance baseline attempt (`QF-PERF-001`)
+
+- Recorded simulator reference measurements for rule decoding, navigation policy, and local search; focused benchmarks passed 3/3.
+- Confirmed the existing WebKit page-load signposts and documented the repeatable live-provider scenario and hang-triage flow.
+- Xcode launched the app successfully, but command-line `xctrace` could not connect to CoreSimulatorService; no Time Profiler, allocations, leaks, hang, or energy trace was produced. Live profiling remains pending rather than inferred.
+
 ## 2026-12-04 — Adaptive iPad and resizable layouts (`QF-ADAPT-001`)
 
 - Width-bounded and centered the floating tab bar and universal library content on regular-width windows.

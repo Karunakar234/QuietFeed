@@ -10,10 +10,23 @@
 
 ## Verified measurements
 
-No comparable Instruments FPS, CPU, energy, allocations, leaks, memory, network, or launch baseline is currently recorded. Do not infer improvement from architecture alone. The launch UI smoke test logs elapsed foreground time but is not a statistical benchmark. `QuietFeedTests/PerformanceBenchmarks.swift` contains local XCTest measures; last results are not recorded here.
+Measured 2026-12-04 on commit `0399005`, iPhone 18 Pro simulator, iOS 27.2 (24B8117), arm64, Debug test build. Each XCTest metric used five iterations:
+
+| Benchmark | Average | Relative standard deviation | Scope |
+|---|---:|---:|---|
+| Bundled rule decode | 0.001 s | 9.5% | `BundledRuleProvider.loadNow()` |
+| Bundled rule decode peak physical memory | 49,629.728 kB | 0.0% | Test-process peak; not app steady-state memory |
+| 1,000 navigation decisions | 0.013 s | 18.7% | `NavigationGuard.decide` fixture URLs |
+| Five local-search query passes over 2,000 tracks | 0.040 s | 23.6% | Filter and offline-track search |
+
+All three benchmarks passed. The search and navigation timings have high variance and are reference samples, not locked Xcode baselines. They do not measure live WebKit, scrolling, launch, energy, hangs, or playback.
+
+No comparable Instruments FPS, CPU, energy, allocations, leaks, network, live WebView memory, or launch baseline is recorded. `xctrace` 27.2 was available, but its command-line process could not connect to CoreSimulatorService even though Xcode launched the app; both device-specific and host-PID attachment failed and produced no trace. Do not infer improvement from architecture or XCTest metrics.
 
 ## Profiling
 
 Use Xcode Instruments on the same device/build/scenario before and after changes: Time Profiler, Allocations, Leaks, Core Animation, Network, Energy, and Main Thread Checker. Primary flow: cold launch; open/play/scroll YouTube; minimize/restore; switch among three platforms 20 times; background/foreground; close sessions. Record device, OS, commit, build, duration, and raw result location.
+
+For hang triage, record with the Hangs-capable template and run `xcrun xctrace triage --style hangs <trace>`. Classify busy versus blocked hangs before inspecting the relevant time profile or system calls. Explore a captured trace with `xcrun xctrace toc`, `list tracks`, then focused `show` commands; do not parse raw XML when a curated detail exists.
 
 Do not run speculative optimizations without a reproducible symptom or measurement.
