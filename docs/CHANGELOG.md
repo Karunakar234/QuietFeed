@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-05 — In-browser search route check (`QF-SEARCH-002`)
+
+- Opened each enabled search deep link in the simulator's in-app browser. YouTube applied the query and showed results; Prime Video showed results; Spotify opened an empty search screen without applying the query.
+- Disabled the Spotify route and updated its tests and the intent description to YouTube and Prime Video.
+- 16 focused tests pass. Manual simulator check, not a device check.
+
 ## 2026-12-05 — Home accessibility layout at XXL (`QF-016`)
 
 - Home title moves to its own line at accessibility sizes instead of truncating beside three buttons.
