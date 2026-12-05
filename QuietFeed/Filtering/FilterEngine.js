@@ -20,6 +20,7 @@
     lastPath: null,
     timer: null,
     scanRoots: [],
+    scanFull: false,
     observer: null,
     adTimer: null,
     adCheckTimer: null,
@@ -105,10 +106,19 @@
     });
     return found;
   }
+  // Click rules and text rules whose selector reaches an ancestor with :has() must inspect the
+  // whole document: a reused pop-up's button, or a container whose text changes, isn't a new
+  // subtree. Every other hide/remove rule only needs the subtrees that were just added.
+  function needsDocumentScope(r) {
+    if (r.action === 'click') return true;
+    return r.text.length > 0 && r.selectors.some(function (s) { return s.indexOf(':has(') !== -1; });
+  }
   function scan() {
     state.timer = null;
     var roots = state.scanRoots;
+    var full = state.scanFull;
     state.scanRoots = [];
+    state.scanFull = false;
     var hidden = 0;
     state.rules.forEach(function (r) {
       if (!r.selectors.length) return;
@@ -118,7 +128,8 @@
         // the rest of the page blocked from taps. Sites reuse the same pop-up, so a button is
         // pressed again whenever it's showing, at most once a second.
         // A reusable dialog can become visible without replacing its button, so click rules
-        // intentionally inspect the document. Hide/remove rules stay scoped to added subtrees.
+        // intentionally inspect the document. Hide/remove rules stay scoped to added subtrees
+        // unless they are :has() text rules (see needsDocumentScope).
         var buttons = document.querySelectorAll(r.selectors.join(','));
         var now = Date.now();
         for (var b = 0; b < buttons.length; b++) {
@@ -132,7 +143,10 @@
         return;
       }
       if (r.action !== 'hide' && r.action !== 'remove') return;
-      var nodes = candidates(r.selectors.join(','), roots);
+      // A batch that added no elements has nothing for a subtree rule to inspect.
+      var documentScope = full || needsDocumentScope(r);
+      if (!documentScope && !roots.length) return;
+      var nodes = candidates(r.selectors.join(','), documentScope ? null : roots);
       if (!r.text.length) {
         // Plain CSS already hides these (writeStyle); count each one once for weekly insights.
         // Results come in document order, so an outer match is marked before anything inside it,
@@ -160,9 +174,12 @@
     });
     if (hidden) post({ type: 'hidden', count: hidden });
   }
+  // Called without roots for a full pass (boot, rule changes, DOMContentLoaded); with roots
+  // for a mutation batch, which may be empty when only click rules need a look.
   function scheduleScan(roots) {
     if (!hasScanRules()) return;
-    if (roots && roots.length) state.scanRoots.push.apply(state.scanRoots, roots);
+    if (roots && !roots.length && !state.rules.some(needsDocumentScope)) return;
+    if (roots) state.scanRoots.push.apply(state.scanRoots, roots); else state.scanFull = true;
     if (state.timer === null) state.timer = setTimeout(scan, 50);
   }
   function unhideAll() {
@@ -540,11 +557,19 @@
       // YouTube, YouTube Music, Instagram, and Prime Video.
       document.addEventListener('scroll', chromeScrolled, { capture: true, passive: true });
       state.observer = new MutationObserver(function (records) {
+        // One scan per batch: a node added twice, or inside another added node, is only queued once.
+        var seen = new Set();
         var roots = [];
+        function add(el) { if (!seen.has(el)) { seen.add(el); roots.push(el); } }
         records.forEach(function (record) {
-          record.addedNodes.forEach(function (node) { if (node.nodeType === 1) roots.push(node); });
+          var addsText = false;
+          record.addedNodes.forEach(function (node) {
+            if (node.nodeType === 1) add(node); else if (node.nodeType === 3) addsText = true;
+          });
+          // Text added to an existing element can complete a text match on that element.
+          if (addsText && record.target.nodeType === 1) add(record.target);
         });
-        scheduleScan(state.rules.some(function (r) { return r.action === 'click'; }) ? null : roots);
+        scheduleScan(roots);
         if (state.adTimer !== null) scheduleAdCheck();
       });
       state.observer.observe(document.documentElement, { childList: true, subtree: true });

@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Scoped filter scans and query-count fixtures (`QF-013`)
+
+- Click and `:has()` text rules remain document-wide; other hide/remove rules scan only added subtrees.
+- Mutation batches are deduplicated; text added to an element re-checks that element; batches with no added elements skip subtree rules.
+- Added five fixtures (`Tests/js/filter-scan.test.js`). The suite passes 39/39; the committed engine fails the two query-count tests.
+- Device effect on YouTube Music, Spotify, and Prime Video is UNVERIFIED.
+
 ## 2026-12-05 — YouTube device measurement attempt (`QF-YT-PERF-002`, blocked)
 
 - Built and launched the current build on Karunakar's iPhone (`0782566`); the process was confirmed running.

@@ -17,7 +17,7 @@ Verified against the 11-platform registry in `QuietFeed/Filtering/rules.json` (v
 |---|---|---|---|
 | Picture in Picture capability sheet | Marked PiP “Depends on the site” with “Starts when you leave QuietFeed during playback” for all nine video services | Only YouTube is marked available in `PlatformPlaybackCapabilities`; no code starts PiP on leaving the app | Fixed: sheet now derives PiP from the same table as the PiP control; regression test added |
 | Scroll-chrome retry | Not previously recorded | `FilterEngine.js` `chromeScrolled` reruns `hideChrome()` on each scroll event past 30 px when no pinned bar matched (`chrome.hidden` stays false) | Candidate: measure before changing |
-| Click-rule scan scope | Not previously recorded | `scheduleScan(null)` when any `click` rule exists makes every hide/remove selector query the full document per mutation batch | Candidate: affects YouTube Music, Spotify, Prime Video, not YouTube |
+| Click-rule scan scope | Not previously recorded | `scheduleScan(null)` when any `click` rule exists made every hide/remove selector query the full document per mutation batch | Fixed 2026-12-05 (QF-013): only click and `:has()` text rules are document-wide |
 
 ## Per-platform audit
 
@@ -49,7 +49,7 @@ Detailed phases are tracked in [ROADMAP](ROADMAP.md) (phases 14–21).
 
 1. **YouTube performance:** measure scroll, playback, and repeated reopen on device before changing scroll, observer, or timer code. Candidate: scroll-chrome retry.
 2. **Physical playback and PiP matrix:** YouTube first, then YouTube Music and one subscription provider. Record inline, fullscreen, mini, PiP, background, and interruption results without inference.
-3. **Click-rule scoping:** keep click scans document-wide but run hide/remove selectors only on added nodes; fixture-count `querySelectorAll` calls.
+3. **Click-rule scoping (done 2026-12-05, QF-013):** click and `:has()` text rules stay document-wide; other hide/remove rules scan added subtrees. Device effect unmeasured.
 4. **Provider recovery and health:** classify auth-required, offline, unsupported playback, DRM/app-handoff, and process termination from sanitized signals.
 5. **Native media controls:** confirm WebKit's system Now Playing ownership on device before adding any explicit `MPRemoteCommandCenter` code.
 6. **Metadata and library quality:** add provider adapters only for reliable page-exposed metadata; validate canonical identity.
