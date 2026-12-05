@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-04 — Required-reason privacy manifests (`QF-PRIV-001`)
+
+- Audited app, widget, share, TV, and shared source for Apple's required-reason API categories.
+- Added target-specific manifests for the only evidenced category, UserDefaults: app-local `CA92.1` and App Group `1C8F.1` as applicable.
+- Verified all three property lists, confirmed each manifest is copied into the intended executable bundle, and completed build-for-testing.
+- Focused shared-storage, widget privacy, Watch Later handoff, and app-lock tests passed 14/14.
+
 ## 2026-12-04 — Security settings validation (`QF-SEC-001`)
 
 - Verified six target types and current Enhanced Security settings; the repository is Swift-only, so C-family warning additions are not applicable.

@@ -1,31 +1,31 @@
 # Next Task
 
 ## Current Phase
-Phase 11 — Security and Stability Audit
+Phase 12 — App Store Release Readiness
 
 ## Task ID
-QF-PRIV-001
+QF-RELEASE-001
 
 ## Objective
-Inventory required-reason APIs and determine whether each app/extension target needs a PrivacyInfo.xcprivacy manifest.
+Close the evidence-backed release checklist and identify the smallest remaining blockers for an App Store candidate.
 
 ## Relevant Files
-`QuietFeed`, `QuietFeedWidgets`, `QuietFeedShare`, App Group storage helpers, target privacy manifests, `docs/SECURITY.md`.
+`docs/RELEASE_CHECKLIST.md`, `docs/PROJECT_STATE.md`, `docs/TEST_STATUS.md`, target settings, entitlements, manifests, and release scheme/configuration.
 
 ## Required Changes
-Search for Apple's required-reason API categories in each target, map every use to an approved reason, and prepare the smallest accurate manifest changes. Do not add declarations without code evidence.
+Audit the current release checklist against code and verified results. Validate an archive/release build where signing permits, inspect embedded extensions and manifests, and record remaining device, privacy-answer, metadata, and App Store Connect work without changing signing.
 
 ## Acceptance Criteria
-Every required-reason API use is mapped to a target and reason; manifests contain no speculative declarations; all affected targets build.
+Release checklist uses verified statuses; archive/build evidence is recorded; blockers have owners or exact verification steps; no unverified feature is marked ready.
 
 ## Required Tests
-Build-for-testing and focused shared-storage/privacy tests. Validate plist syntax and target membership.
+Release configuration build/archive validation where available, focused smoke tests, and bundle inspection.
 
 ## Known Constraints
-Privacy declarations must reflect actual code and Apple documentation. Do not include credentials, browsing data, or unsupported collection claims.
+Do not alter signing, publish, upload, or claim physical-device/App Store verification without evidence.
 
 ## Previous Task Result
-Security settings audit completed without build-setting or entitlement changes. Build passed; focused tests passed 40/40. Static analysis was blocked by preview-macro sandbox loading.
+Required-reason inventory completed. Three target-specific manifests validate, bundle correctly, and declare only evidenced UserDefaults reasons. Build passed; focused tests passed 14/14.
 
 ## Next Recommended Task
-QF-RELEASE-001 release-readiness closure after privacy-manifest work and pending device verification.
+Resolve the highest-severity release blocker identified by this audit.
