@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-04 — Platform enhancement audit and YouTube filter cost (`QF-PLAT-001`)
+
+- Audited the 11 registered providers against the shared registry, rules, browser, playback, metadata, session, and native-integration architecture.
+- Added the verified platform backlog and reconciled capability, roadmap, feature, issue, and handoff documents.
+- Removed YouTube's document-wide JSON/response interception; bounded DOM/player-state filter behavior remains.
+- Build-for-testing passed, JavaScript filter/rule fixtures passed 34/34, and focused browser/playback/navigation tests passed 36/36. Live performance and physical playback remain unverified.
+
 ## 2026-12-04 — Required-reason privacy manifests (`QF-PRIV-001`)
 
 - Audited app, widget, share, TV, and shared source for Apple's required-reason API categories.

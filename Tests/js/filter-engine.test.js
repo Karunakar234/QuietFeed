@@ -129,6 +129,19 @@ test('YouTube: ad skip advances and mutes playback when enabled', async () => {
   page.close();
 });
 
+test('YouTube: ad filtering does not replace or recursively rewrite native JSON parsing', () => {
+  let nativeParse;
+  const page = load({
+    url: 'https://m.youtube.com/',
+    rules: defaultRules('youtube', { skip_ads: true }),
+    beforeBoot: window => { nativeParse = window.JSON.parse; }
+  });
+  assert.equal(page.window.JSON.parse, nativeParse);
+  const payload = page.window.JSON.parse('{"player":{"adPlacements":[{"id":"provider-owned"}]}}');
+  assert.equal(payload.player.adPlacements[0].id, 'provider-owned');
+  page.close();
+});
+
 test('YouTube: ad skip does not alter playback when disabled', async () => {
   const page = load({
     url: 'https://m.youtube.com/watch?v=test',

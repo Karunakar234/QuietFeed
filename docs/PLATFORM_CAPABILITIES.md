@@ -8,14 +8,16 @@ Legend: **I** implemented in QuietFeed, **P** partial/provider-dependent, **U** 
 | YouTube Music | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I |
 | Spotify | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
 | Instagram | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I |
-| Netflix | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
-| Prime Video | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
-| HBO Max | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
-| Disney+ | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
-| Hulu | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
-| Paramount+ | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
-| Peacock | I | I/U | P | I/P | P/U | P/U | P/U | P/U | I where bundled |
+| Netflix | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (2 switches) |
+| Prime Video | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (4 switches) |
+| HBO Max | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
+| Disney+ | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
+| Hulu | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
+| Paramount+ | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
+| Peacock | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
 
 Current bundled registry contains exactly the eleven platforms above (`Filtering/rules.json`, 39 rules at context creation). Facebook, Reddit, and Pandora have design/capability fallbacks in some components but are not currently registry platforms; do not present them as enabled support without updating and validating the registry.
 
 QuietFeed stores app-owned references and optional page-exposed metadata. It does not promise provider APIs, offline downloads, external media controls, PiP, background playback, Bluetooth, or AirPlay until verified per service on a physical device.
+
+The current explicit system-PiP request path is YouTube-only. “Mini/PiP” for other video services means the common in-app eligibility path may observe a playable video; it does not mean system PiP is implemented. See [PLATFORM_ENHANCEMENTS](PLATFORM_ENHANCEMENTS.md) for the verified backlog.

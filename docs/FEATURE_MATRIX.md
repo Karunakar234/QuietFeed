@@ -16,5 +16,7 @@
 | Widgets/Lock Screen/control | Widgets | DONE | Passed | Serialization/router tests exist | UNVERIFIED | Refresh controlled by WidgetKit |
 | Share to Watch Later | Storage | DONE | Passed | Validation/retry tests exist | UNVERIFIED | Supported HTTP(S) providers only |
 | Siri/App Intents/Spotlight | App Intents | DONE | Passed | Routing/entity tests exist | UNVERIFIED | System discovery/device setup pending |
-| Adaptive iPad layout | Adaptive Layout | PENDING | App builds for configured platforms | Not run | UNVERIFIED | Audit not completed |
+| Adaptive iPad layout | Adaptive Layout | IN_PROGRESS | Passed | 2 geometry tests passed | UNVERIFIED | Portrait/landscape/live-resize visual matrix pending |
+| Per-platform enhancement audit | Browser/Playback/Filters | DONE | Passed | 34 JS fixtures passed | UNVERIFIED | [PLATFORM_ENHANCEMENTS](PLATFORM_ENHANCEMENTS.md) |
+| YouTube global JSON interception removal | Filters/Performance | DONE | Passed | Native JSON and ad-state fixtures passed | UNVERIFIED | Live before/after profiling still required |
 | Offline provider media | Playback | NOT_APPLICABLE | — | Restriction tested | — | No DRM/provider download bypass |

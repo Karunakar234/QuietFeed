@@ -14,8 +14,6 @@
   // Marks buttons a `click` rule has already pressed, so each is pressed once.
   var CLICKED = 'data-stillfeed-clicked';
   var SINGLE = 'stillfeed-single';
-  var AD_SEARCH_DEPTH = 5;
-
   var state = {
     rules: [],
     locked: false,
@@ -25,66 +23,8 @@
     observer: null,
     adTimer: null,
     adCheckTimer: null,
-    adMedia: null,
-    adSanitizerInstalled: false
+    adMedia: null
   };
-
-  // YouTube serves ad schedule data in the initial player response. Strip those fields before
-  // player initialization to prevent preroll and midroll ads from scheduling.
-  function stripPlayerAds(value, seen, depth) {
-    if (!value || typeof value !== 'object') return value;
-    depth = depth || 0;
-    if (depth > AD_SEARCH_DEPTH) return value;
-    seen = seen || new WeakSet();
-    if (seen.has(value)) return value;
-    seen.add(value);
-
-    var adKeys = [
-      'adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams',
-      'adBreakParams', 'adParams', 'adPlacementRenderer', 'linearAdSequenceRenderer'
-    ];
-    for (var i = 0; i < adKeys.length; i++) {
-      try { delete value[adKeys[i]]; } catch (e) {}
-    }
-
-    if (Array.isArray(value)) {
-      for (var j = 0; j < value.length; j++) stripPlayerAds(value[j], seen, depth + 1);
-    } else {
-      Object.keys(value).forEach(function (key) {
-        stripPlayerAds(value[key], seen, depth + 1);
-      });
-    }
-    return value;
-  }
-
-  function installPlayerResponseSanitizer() {
-    if (state.adSanitizerInstalled || !/(^|\.)youtube\.com$/.test(location.hostname)) return;
-    state.adSanitizerInstalled = true;
-
-    var originalParse = JSON.parse;
-    JSON.parse = function () {
-      return stripPlayerAds(originalParse.apply(this, arguments));
-    };
-
-    if (window.Response && Response.prototype && Response.prototype.json) {
-      var originalResponseJSON = Response.prototype.json;
-      Response.prototype.json = function () {
-        return originalResponseJSON.apply(this, arguments).then(function (value) {
-          return stripPlayerAds(value);
-        });
-      };
-    }
-
-    try {
-      var initialPlayerResponse;
-      Object.defineProperty(window, 'ytInitialPlayerResponse', {
-        configurable: true,
-        enumerable: true,
-        get: function () { return initialPlayerResponse; },
-        set: function (value) { initialPlayerResponse = stripPlayerAds(value); }
-      });
-    } catch (e) {}
-  }
 
   function post(msg) {
     try { window.webkit.messageHandlers.stillfeed.postMessage(msg); } catch (e) { /* not in the app */ }
@@ -430,7 +370,6 @@
   function updateAdSkipping() {
     var enabled = state.rules.some(function (r) { return r.action === 'skip_ads'; });
     if (enabled && state.adTimer === null) {
-      installPlayerResponseSanitizer();
       checkForAd();
       // One quick follow-up catches players initialized just after document start. Thereafter,
       // mutations drive checks and this low-frequency timer is only a safety net.

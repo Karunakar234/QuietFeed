@@ -2,6 +2,8 @@
 
 ## Current concerns
 
+- YouTube's default ad rule previously replaced global JSON parsing and recursively traversed all parsed response objects. This source-confirmed cost was removed on 2026-12-04; the existing bounded DOM/player-state detection remains. JavaScript fixtures verify behavior, but no live latency, CPU, memory, or hang improvement is claimed yet.
+
 - YouTube/WebKit hangs have historically involved DOM observers, repeated bridge events, session churn, and stale tasks.
 - WKWebViews are expensive; `PlayerSession` uses a bounded 1–5 session pool (default 2), LRU eviction, playing/pinned protection, and explicit `WebModel.shutdown()`.
 - `FilterEngine.js` and WebModel bridge work should remain event-driven, deduplicated, and throttled; avoid new polling loops.

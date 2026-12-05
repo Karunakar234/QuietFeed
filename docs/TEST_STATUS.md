@@ -10,10 +10,11 @@ Only executed results are listed as passed.
 | Performance benchmarks | Xcode `RunSomeTests` | 2026-12-04 | `0399005` | 3 | 3 | 0 | 0 | iPhone 18 Pro simulator, iOS 27.2 |
 | Security/navigation/privacy focus | Xcode `RunSomeTests` | 2026-12-04 | Working tree on `d596fad` | 40 | 40 | 0 | 0 | iOS simulator |
 | Privacy manifests and shared storage | Xcode `BuildProject(buildForTesting: true)`, `plutil -lint`, `RunSomeTests` | 2026-12-04 | Working tree on `796b9cf` | 18 | 18 | 0 | 0 | Active iOS simulator; 1 build, 3 plist validations, 14 tests |
+| Platform audit / YouTube filter regression | `cd Tests/js && npm test`, Xcode `BuildProject(buildForTesting: true)`, `RunSomeTests` | 2026-12-04 | Working tree on `3d24acb` | 71 | 71 | 0 | 0 | Node jsdom fixtures: 34; browser/playback/navigation tests: 36; simulator build: 1 |
 | Static analysis | `xcodebuild analyze` | 2026-12-04 | Working tree on `d596fad` | 1 | 0 | 1 | 0 | BLOCKED: WidgetKit preview macro plugin failed under command-line sandbox |
 | UI launch/stability | Xcode `RunSomeTests` | 2026-12-04 | `d4b2452` | 2 | 2 | 0 | 0 | iOS simulator |
 | Swift unit/integration | `QuietFeedTests` | Not recorded for latest commit | — | — | — | — | PENDING | Test declarations exist |
-| JavaScript fixtures | `cd Tests/js && npm ci && npm test` | Not recorded for latest commit | — | — | — | — | PENDING | Local Node |
+| JavaScript fixtures | `cd Tests/js && npm test` | 2026-12-04 | Working tree on `3d24acb` | 34 | 34 | 0 | 0 | Local Node/jsdom; not live-provider verification |
 | Live provider tests | Manual | — | — | — | — | — | PENDING | Physical iPhone required |
 | Accessibility/device | Manual/UI automation | — | — | — | — | — | PENDING | Physical iPhone/iPad required |
 | iPad adaptive visual matrix | Manual/UI automation | — | — | — | — | — | PENDING | Portrait, landscape, Split View/live resize |

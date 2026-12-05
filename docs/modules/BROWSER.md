@@ -12,4 +12,6 @@
 
 **Tests:** `NavigationGuardTests`, JS fixtures, browser session tests. Manually test sign-in, search, playback, back/forward, failure, filter pause.
 
-**Pending:** current Instruments/Web Inspector hang reproduction and provider matrix verification.
+**Latest change:** YouTube filtering no longer replaces global `JSON.parse`, `Response.json`, or `ytInitialPlayerResponse`. The broad recursive hook touched unrelated provider payloads and was removed; bounded DOM/player-state checks remain.
+
+**Pending:** current Instruments/Web Inspector hang reproduction and provider matrix verification. Use [PLATFORM_ENHANCEMENTS](../PLATFORM_ENHANCEMENTS.md) rather than recreating provider services.
