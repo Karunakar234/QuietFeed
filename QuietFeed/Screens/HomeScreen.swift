@@ -729,13 +729,21 @@ private struct ResumeCard: View {
     let platform: Platform
     let resume: () -> Void
     let dismiss: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Side by side normally; stacked at accessibility sizes so each button gets the full width.
+    private var buttonLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s8))
+            : AnyLayout(HStackLayout(spacing: Space.s8))
+    }
 
     var body: some View {
         GlassSectionCard("Pick up where you left off", symbol: "arrow.uturn.forward.circle") {
             Text("\(platform.name) was open when QuietFeed last closed.")
                 .font(TypeRole.footnote)
                 .foregroundStyle(Theme.color.textMuted)
-            HStack(spacing: Space.s8) {
+            buttonLayout {
                 Button("Resume \(platform.name)", action: resume)
                     .buttonStyle(.app(.primary, .md))
                 Button("Not now", action: dismiss)

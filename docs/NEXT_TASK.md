@@ -1,34 +1,35 @@
 # Next Task
 
 ## Current Phase
-Phase 23 — Universal Platform Search (partial). Accessibility follow-up before the next search step.
+Phase 23 — Universal Platform Search (partial).
 
 ## Task ID
-QF-016
+QF-SEARCH-002
 
 ## Objective
-Fix Home and tab-bar layouts that break at accessibility XXL: tab labels wrap mid-word ("Hom e", "Bloc king", "Stat s"), "Resume YouTube" wraps to three lines, and the "QuietFeed" title truncates. Observed on the iPhone 18 Pro simulator on 2026-12-05.
+Confirm in a real in-app browser session that the Spotify and Prime Video search routes render results, and that the existing search deep link opens them. Only routes confirmed this way stay enabled; a route that fails is disabled in `PlatformSearchRoute`.
 
 ## Relevant Files
-`QuietFeed/App/RootView.swift` (tab bar), `QuietFeed/Screens/HomeScreen.swift` (title, Home actions), `QuietFeed/Screens/HomeCards.swift` (Continue/Resume card buttons), `QuietFeed/Theme/Primitives.swift` and `QuietFeed/Theme/ObsidianGlass.swift` (shared tokens, only if a shared frame is needed). Docs: `docs/KNOWN_ISSUES.md`, `docs/FEATURE_MATRIX.md`.
+`QuietFeed/Web/PlatformCapabilities.swift` (`PlatformSearchRoute`), `QuietFeed/App/RootView.swift` (`.platformSearch` routing), `QuietFeed/App/AppIntents.swift` (`SearchPlatformIntent`). Docs: `docs/PLATFORM_CAPABILITIES.md`, `docs/FEATURE_MATRIX.md`, `docs/TEST_STATUS.md`.
 
 ## Required Changes
-1. Reproduce at accessibility XXL on the iPhone 18 Pro simulator, with screenshots of Home and each tab. Use `xcrun simctl ui <udid> content_size accessibility-extra-extra-large`, and restore `large` afterward.
-2. Fix with scalable layouts (for example, labels that hide or stack at accessibility sizes, `lineLimit` with `minimumScaleFactor` only where it doesn't clip, and a stacked button layout for the resume card). Do not shrink text below the user's chosen size.
-3. Keep Obsidian Glass styling and the existing tab order, routes, and actions unchanged.
+1. On the iPhone 18 Pro simulator, open Spotify and Prime Video through the app's search deep link (`quietfeed://search/<platform>/<query>` or the Shortcuts search action). Capture screenshots showing whether results render, or whether a sign-in wall appears.
+2. Record the result per platform. Disable any route whose page shows a sign-in wall or no results, and keep the rest.
+3. If a route is disabled, update `PlatformSearchRoute` and its tests; `supportsSearch` and the intent description must match.
 
 ## Acceptance Criteria
-At accessibility XXL: no mid-word breaks, no truncated app title, the resume card buttons are fully readable, and tab labels are readable or intentionally icon-only with accessibility labels. Default-size layout is unchanged.
+Each enabled route shows results or a clear search page in the embedded browser. Each disabled route is documented with the observed reason. Build and the search-route tests pass after any change.
 
 ## Required Tests
-Build-for-testing and the existing focused suites (`NativeIntegrationTests`, `WidgetSystemTests`, `PlatformSearchRouteTests`, `PlatformHealthReportTests`). Simulator screenshots are manual and must be recorded as manual.
+`PlatformSearchRouteTests`, `NativeIntegrationTests`, and `WidgetSystemTests`, plus build-for-testing. Simulator results are manual and must be recorded as manual.
 
 ## Known Constraints
-Preserve sessions, authentication, filters, playback, routing, and user data. Do not change routing or App Intents.
+Simulator results are not device results. Do not infer results from server-side fetches. Do not bypass sign-in or subscription walls. Preserve sessions, authentication, filters, playback, and routing.
 
 ## Previous Task Results
-- Phase 23 partial (2026-12-05, commit pending): consolidated search routes into `PlatformSearchRoute`. Spotify and Prime Video enabled, YouTube kept. 25/25 focused tests passed. Route existence was checked with server-side fetches only, so in-browser confirmation is still open.
-- QF-HEALTH-003 (2026-12-05, `1155c10`): Health sheet verified in the simulator; relaunch history and accessibility XXL checked.
+- QF-016 (2026-12-05, commit pending): Home title on its own line, icon-only tab bar, and stacked resume buttons at accessibility XXL. Verified on the simulator; default size unchanged.
+- Phase 23 partial (2026-12-05, `f1c3079`): consolidated search routes into `PlatformSearchRoute`. Spotify and Prime Video enabled, YouTube kept. Route checks were server-side only (25/25 focused tests passed).
+- QF-HEALTH-003 (2026-12-05, `1155c10`): Health sheet verified in the simulator.
 - QF-HEALTH-002 and QF-HEALTH-001 (2026-12-05, `47e4bd7`, `6b2537f`): health report persisted across launches.
 - QF-015 partial (2026-12-05, `d099065`): sign-in failure classification.
 - QF-013 (2026-12-05, `122db3a`): scoped scans, 39/39 JavaScript fixtures.
@@ -38,7 +39,7 @@ Preserve sessions, authentication, filters, playback, routing, and user data. Do
 QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks.
 
 ## Not Yet Started (in dependency order)
-QF-SEARCH-002 (in-browser confirmation of Spotify and Prime Video search, plus search history), QF-YTM-001, QF-SPOTIFY-001, QF-IG-001, QF-010, QF-MEDIA-001, QF-RELEASE-001.
+Search history and Home or widget search entry points (after QF-SEARCH-002), QF-YTM-001, QF-SPOTIFY-001, QF-IG-001, QF-010, QF-MEDIA-001, QF-RELEASE-001.
 
 ## Next Recommended Task
-QF-016 as above, then QF-SEARCH-002.
+QF-SEARCH-002 as above.

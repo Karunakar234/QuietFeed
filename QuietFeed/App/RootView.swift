@@ -494,6 +494,7 @@ struct MainTabs: View {
 #if os(iOS)
 private struct ObsidianFloatingTabBar: View {
     @Binding var selection: AppTab
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let items: [(AppTab, String, String)] = [
         (.home, "Home", "house.fill"),
@@ -512,8 +513,12 @@ private struct ObsidianFloatingTabBar: View {
                     VStack(spacing: 3) {
                         Image(systemName: symbol)
                             .font(.system(size: 21, weight: .semibold))
-                        Text(title)
-                            .font(.caption2.weight(.medium))
+                        // At accessibility sizes five equal labels break mid-word, so the icon stands alone.
+                        // The button keeps its title as the VoiceOver label below.
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Text(title)
+                                .font(.caption2.weight(.medium))
+                        }
                     }
                     .foregroundStyle(selection == tab ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
                     .frame(maxWidth: .infinity, minHeight: 56)

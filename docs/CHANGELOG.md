@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Home accessibility layout at XXL (`QF-016`)
+
+- Home title moves to its own line at accessibility sizes instead of truncating beside three buttons.
+- Tab bar shows icons only at accessibility sizes; each item keeps its label for VoiceOver.
+- Resume card stacks its two buttons at accessibility sizes.
+- Verified on the iPhone 18 Pro simulator at XXL and at default size; default layout unchanged. Manual check, not a device check.
+
 ## 2026-12-05 — Verified platform search routes (`QF-SEARCH-001`, partial)
 
 - Consolidated the platform search deep link and App Intent onto one route table (`PlatformSearchRoute`). Routes that aren't checked return nil, and the Intent reports search as unavailable for them.

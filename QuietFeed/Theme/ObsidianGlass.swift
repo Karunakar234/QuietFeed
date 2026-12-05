@@ -327,6 +327,17 @@ struct ObsidianHomeHeader: View {
     let toggleSearch: () -> Void
     let editHome: () -> Void
     let openLibrary: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The brand name. At accessibility sizes it gets its own line, because it can't share a row
+    /// with the profile and three 44 pt buttons without truncating.
+    private var title: some View {
+        Text("QuietFeed")
+            .font(.system(.title, design: .rounded, weight: .bold))
+            .foregroundStyle(ObsidianGlass.primaryText)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
 
     var body: some View {
         VStack(spacing: Space.s12) {
@@ -339,12 +350,10 @@ struct ObsidianHomeHeader: View {
                     .accessibilityLabel("Profile")
 
                 Spacer(minLength: 0)
-                Text("QuietFeed")
-                    .font(.system(.title, design: .rounded, weight: .bold))
-                    .foregroundStyle(ObsidianGlass.primaryText)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    title
+                    Spacer(minLength: 0)
+                }
 
                 Button(action: toggleSearch) {
                     Image(systemName: isSearching ? "xmark" : "magnifyingglass")
@@ -365,6 +374,9 @@ struct ObsidianHomeHeader: View {
                         .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
                 }
                 .accessibilityLabel("Home actions")
+            }
+            if dynamicTypeSize.isAccessibilitySize {
+                title.frame(maxWidth: .infinity, alignment: .leading)
             }
             if isSearching {
                 HStack(spacing: Space.s8) {
