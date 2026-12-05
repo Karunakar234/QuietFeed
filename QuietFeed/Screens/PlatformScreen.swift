@@ -716,7 +716,12 @@ private struct PlaybackDiagnosticsSheet: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background { ObsidianGlassBackground() }
+            .listRowBackground(ObsidianGlass.panel.opacity(0.82))
             .navigationTitle("Platform Health")
+            // Inline title: the large title truncates at accessibility text sizes.
+            .navigationBarTitleDisplayMode(.inline)
             .sensoryFeedback(.success, trigger: copied)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

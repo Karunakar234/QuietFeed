@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-05 — Health sheet simulator check and styling (`QF-HEALTH-003`)
+
+- Verified on the iPhone 18 Pro simulator: the Health section shows earlier-launch history after a real relaunch.
+- Applied the shared Obsidian Glass list treatment (hidden scroll background, glass backdrop, panel rows) to the Health sheet.
+- Switched the sheet to an inline title, which had truncated at accessibility XXL. Readable at accessibility XXL after the change.
+- Logged Home and tab-bar truncation at accessibility XXL as QF-016 (not fixed here).
+- 13 focused tests pass after the change. Device verification remains open.
+
 ## 2026-12-05 — Persisted platform health ledger (`QF-HEALTH-002`, partial)
 
 - Added a bounded per-platform UserDefaults ledger of health-relevant outcomes (12 events). It stores only fixed outcome names and times, tagged with a per-launch ID.
