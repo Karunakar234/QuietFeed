@@ -360,7 +360,8 @@ struct PlatformScreen: View {
             filterCount: switches,
             enabledFilterCount: Set(snapshot?.enabledFilterNames ?? []).count,
             isOnline: snapshot?.isOnline,
-            entries: snapshot?.entries ?? []
+            entries: snapshot?.entries ?? [],
+            previousLaunch: PlatformHealthLedger().previousLaunchEntries(for: platform.id)
         )
     }
 

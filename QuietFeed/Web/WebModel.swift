@@ -58,7 +58,9 @@ final class WebModel: NSObject {
     @ObservationIgnored private var restorePlaybackAfterLoad = false
     @ObservationIgnored private var wasPlayingBeforeAudioInterruption = false
     @ObservationIgnored private var loadStartedAt: ContinuousClock.Instant?
-    @ObservationIgnored private var diagnostics: PlaybackDiagnostics
+    @ObservationIgnored private var diagnostics: PlaybackDiagnostics {
+        didSet { persistNewestHealthEvent(previous: oldValue) }
+    }
     /// WebKit can occasionally leave a navigation pending without calling a success or failure
     /// delegate. Bound that state so the browser remains recoverable instead of appearing frozen.
     @ObservationIgnored private var loadWatchdogTask: Task<Void, Never>?
@@ -649,6 +651,12 @@ final class WebModel: NSObject {
 
     /// Read-only copy of the recent diagnostics for the Platform Health view. Doesn't create a WebView.
     var diagnosticsSnapshot: PlaybackDiagnostics { diagnostics }
+
+    /// Keeps the newest health-relevant event across launches. Only a fixed outcome name and time are written.
+    private func persistNewestHealthEvent(previous: PlaybackDiagnostics) {
+        guard diagnostics.recordCount != previous.recordCount, let newest = diagnostics.entries.last else { return }
+        PlatformHealthLedger().append(newest, platformID: platform.id)
+    }
 
     func playbackDiagnosticsSummary() -> String {
         diagnostics.summary()

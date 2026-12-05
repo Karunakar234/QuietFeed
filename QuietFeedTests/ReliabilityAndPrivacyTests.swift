@@ -506,6 +506,87 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformHealthLedgerTests {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func persistsOnlyHealthOutcomesAndRoundTripsThem() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ledger = PlatformHealthLedger(defaults: defaults)
+        ledger.append(PlaybackDiagnosticEntry(outcome: .loadFinished, elapsedMilliseconds: 900, recordedAt: start), platformID: "youtube", launchID: "old")
+        ledger.append(PlaybackDiagnosticEntry(outcome: .buffering, elapsedMilliseconds: nil, recordedAt: start), platformID: "youtube", launchID: "old")
+        let restored = ledger.previousLaunchEntries(for: "youtube", currentLaunch: "new")
+        #expect(restored.map(\.outcome) == [.loadFinished])
+        #expect(restored.first?.recordedAt == start)
+        #expect(restored.first?.elapsedMilliseconds == nil)
+    }
+
+    @Test func keepsOnlyTheNewestTwelveEventsPerPlatform() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ledger = PlatformHealthLedger(defaults: defaults)
+        for index in 0..<20 {
+            ledger.append(PlaybackDiagnosticEntry(outcome: .retryScheduled, elapsedMilliseconds: nil,
+                                                  recordedAt: start.addingTimeInterval(Double(index))), platformID: "spotify", launchID: "old")
+        }
+        let events = ledger.events(for: "spotify")
+        #expect(events.count == PlatformHealthLedger.retention)
+        #expect(events.last?.recordedAt == start.addingTimeInterval(19))
+    }
+
+    @Test func platformsAreKeptSeparately() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ledger = PlatformHealthLedger(defaults: defaults)
+        ledger.append(PlaybackDiagnosticEntry(outcome: .signInFailed, elapsedMilliseconds: nil, recordedAt: start), platformID: "hulu", launchID: "old")
+        #expect(ledger.events(for: "hulu").count == 1)
+        #expect(ledger.events(for: "netflix").isEmpty)
+    }
+
+    @Test func currentLaunchEventsAreNotReportedAsEarlier() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ledger = PlatformHealthLedger(defaults: defaults)
+        ledger.append(PlaybackDiagnosticEntry(outcome: .loadFinished, elapsedMilliseconds: nil, recordedAt: start), platformID: "youtube", launchID: "now")
+        #expect(ledger.previousLaunchEntries(for: "youtube", currentLaunch: "now").isEmpty)
+    }
+
+    @Test func unrecognizedStoredOutcomesAreDropped() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stored = [PersistedHealthEvent(outcome: "not an outcome", recordedAt: start, launchID: "old"),
+                      PersistedHealthEvent(outcome: "load finished", recordedAt: start, launchID: "old")]
+        defaults.set(try JSONEncoder().encode(stored), forKey: "platformHealth.youtube")
+        let entries = PlatformHealthLedger(defaults: defaults).previousLaunchEntries(for: "youtube", currentLaunch: "new")
+        #expect(entries.map(\.outcome) == [.loadFinished])
+    }
+
+    @Test func storedValuesContainNoURLsOrTitles() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let ledger = PlatformHealthLedger(defaults: defaults)
+        ledger.append(PlaybackDiagnosticEntry(outcome: .signInFailed, elapsedMilliseconds: nil, recordedAt: start), platformID: "youtube", launchID: "old")
+        let raw = try #require(defaults.data(forKey: "platformHealth.youtube"))
+        let text = String(decoding: raw, as: UTF8.self)
+        #expect(!text.contains("http"))
+        #expect(!text.contains("accounts.google"))
+    }
+
+    @Test func earlierLaunchesFillGapsAndAreLabelled() throws {
+        let earlier = [PlaybackDiagnosticEntry(outcome: .loadFinished, elapsedMilliseconds: nil, recordedAt: start)]
+        let report = PlatformHealthReport.make(
+            capabilities: PlatformCapabilities(platform: Platform(
+                id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+                allowedHosts: ["youtube.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+            ), filterCount: 1).features,
+            filterCount: 1, enabledFilterCount: 1, isOnline: nil, entries: [], previousLaunch: earlier
+        )
+        let success = try #require(report.rows.first { $0.id == "lastSuccess" }?.value)
+        #expect(success.hasPrefix("Page loaded at "))
+        #expect(success.hasSuffix(" in an earlier launch"))
+    }
+}
+
 @Suite struct LoadFailureSourceTests {
     private let youtube = Platform(
         id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,

@@ -29,8 +29,11 @@ struct PlaybackDiagnostics: Sendable {
     var isOnline: Bool
     var enabledFilterNames: [String]
     private(set) var entries: [PlaybackDiagnosticEntry] = []
+    /// Counts every event, including those the bounded `entries` buffer has already dropped.
+    private(set) var recordCount = 0
 
     mutating func record(_ outcome: PlaybackDiagnosticOutcome, elapsed: Duration? = nil, at date: Date = .now) {
+        recordCount &+= 1
         let milliseconds = elapsed.map { duration in
             let components = duration.components
             return Int(components.seconds * 1_000 + components.attoseconds / 1_000_000_000_000_000)
@@ -80,26 +83,32 @@ struct PlatformHealthReport: Equatable {
     ]
 
     /// `isOnline` is nil when no page has been opened, so connectivity is unknown.
+    /// `previousLaunch` holds persisted events from earlier launches. They are used only when this
+    /// launch has nothing for the same question, and are labelled as such.
     static func make(
         capabilities: [PlatformCapabilities.Feature],
         filterCount: Int,
         enabledFilterCount: Int,
         isOnline: Bool?,
-        entries: [PlaybackDiagnosticEntry]
+        entries: [PlaybackDiagnosticEntry],
+        previousLaunch: [PlaybackDiagnosticEntry] = []
     ) -> PlatformHealthReport {
         func time(_ entry: PlaybackDiagnosticEntry) -> String {
             entry.recordedAt.formatted(date: .omitted, time: .shortened)
         }
-        func latest(_ outcomes: Set<PlaybackDiagnosticOutcome>) -> PlaybackDiagnosticEntry? {
-            entries.last { outcomes.contains($0.outcome) }
+        func latest(_ outcomes: Set<PlaybackDiagnosticOutcome>) -> (entry: PlaybackDiagnosticEntry, earlier: Bool)? {
+            if let current = entries.last(where: { outcomes.contains($0.outcome) }) { return (current, false) }
+            if let earlier = previousLaunch.last(where: { outcomes.contains($0.outcome) }) { return (earlier, true) }
+            return nil
         }
+        let earlierNote = { (earlier: Bool) in earlier ? " in an earlier launch" : "" }
 
         let connection = isOnline.map { $0 ? "Online" : "Offline" } ?? "Unknown until a page opens"
         let switches = filterCount == 0 ? "No switches" : "\(enabledFilterCount) of \(filterCount) on"
-        let success = latest([.loadFinished, .playbackResumed])
-        let successValue = success.map { "\($0.outcome == .loadFinished ? "Page loaded" : "Playback resumed") at \(time($0))" }
-            ?? "None in recent events"
-        let signIn = latest([.signInFailed]).map { "Failed at \(time($0))" } ?? "No failure in recent events"
+        let success = latest([.loadFinished, .playbackResumed]).map { found in
+            "\(found.entry.outcome == .loadFinished ? "Page loaded" : "Playback resumed") at \(time(found.entry))\(earlierNote(found.earlier))"
+        }
+        let signIn = latest([.signInFailed]).map { found in "Failed at \(time(found.entry))\(earlierNote(found.earlier))" }
         let errorCount = entries.filter { errorOutcomes.contains($0.outcome) }.count
         let retries = entries.filter { $0.outcome == .retryScheduled }.count
         let implemented = capabilities.filter { $0.availability == .available }.map(\.title)
@@ -108,14 +117,63 @@ struct PlatformHealthReport: Equatable {
         return PlatformHealthReport(rows: [
             Row(id: "connection", title: "Connection", value: connection),
             Row(id: "filters", title: "Filters", value: switches),
-            Row(id: "lastSuccess", title: "Last successful operation", value: successValue),
-            Row(id: "signIn", title: "Sign-in page", value: signIn),
+            Row(id: "lastSuccess", title: "Last successful operation", value: success ?? "None in recent events"),
+            Row(id: "signIn", title: "Sign-in page", value: signIn ?? "No failure in recent events"),
             Row(id: "errors", title: "Observed errors", value: errorCount == 0 ? "None in recent events" : "\(errorCount) in recent events"),
             Row(id: "retries", title: "Automatic retries", value: "\(retries) in recent events"),
             Row(id: "implemented", title: "Implemented", value: implemented.isEmpty ? "None" : implemented.joined(separator: ", ")),
             Row(id: "siteDependent", title: "Depends on the site", value: siteDependent.isEmpty ? "None" : siteDependent.joined(separator: ", ")),
             Row(id: "deviceVerified", title: "Device-verified", value: "Not recorded in the app")
         ])
+    }
+}
+
+/// One health event kept across launches. Only a fixed outcome name and a time are stored.
+struct PersistedHealthEvent: Codable, Equatable {
+    let outcome: String
+    let recordedAt: Date
+    let launchID: String
+}
+
+/// Per-platform, bounded history of health-relevant outcomes, kept in UserDefaults like the other
+/// small recovery ledgers. Stores no URLs, titles, cookies, or account data.
+struct PlatformHealthLedger {
+    /// Outcomes worth keeping across launches. High-frequency playback events are left out.
+    static let persistedOutcomes: Set<PlaybackDiagnosticOutcome> = [
+        .loadFinished, .playbackResumed, .loadTimedOut, .offline, .retryScheduled,
+        .processTerminated, .playbackFailed, .signInFailed
+    ]
+    /// Identifies this process, so earlier launches can be told apart from this one.
+    static let launchID = UUID().uuidString
+    static let retention = 12
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    private func key(_ platformID: String) -> String { "platformHealth.\(platformID)" }
+
+    func events(for platformID: String) -> [PersistedHealthEvent] {
+        guard let data = defaults.data(forKey: key(platformID)),
+              let events = try? JSONDecoder().decode([PersistedHealthEvent].self, from: data) else { return [] }
+        return events
+    }
+
+    /// Appends one event if its outcome is worth keeping, then trims to `retention`.
+    func append(_ entry: PlaybackDiagnosticEntry, platformID: String, launchID: String = PlatformHealthLedger.launchID) {
+        guard Self.persistedOutcomes.contains(entry.outcome) else { return }
+        var events = events(for: platformID)
+        events.append(PersistedHealthEvent(outcome: entry.outcome.rawValue, recordedAt: entry.recordedAt, launchID: launchID))
+        events = Array(events.suffix(Self.retention))
+        if let data = try? JSONEncoder().encode(events) { defaults.set(data, forKey: key(platformID)) }
+    }
+
+    /// Events from earlier launches, as diagnostic entries. Unrecognized outcome names are dropped.
+    func previousLaunchEntries(for platformID: String, currentLaunch: String = PlatformHealthLedger.launchID) -> [PlaybackDiagnosticEntry] {
+        events(for: platformID).compactMap { event in
+            guard event.launchID != currentLaunch, let outcome = PlaybackDiagnosticOutcome(rawValue: event.outcome) else { return nil }
+            return PlaybackDiagnosticEntry(outcome: outcome, elapsedMilliseconds: nil, recordedAt: event.recordedAt)
+        }
     }
 }
 

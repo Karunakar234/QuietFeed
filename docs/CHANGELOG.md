@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Persisted platform health ledger (`QF-HEALTH-002`, partial)
+
+- Added a bounded per-platform UserDefaults ledger of health-relevant outcomes (12 events). It stores only fixed outcome names and times, tagged with a per-launch ID.
+- WebModel appends the newest event when a health-relevant outcome is recorded. High-frequency playback events are not stored.
+- The Health section falls back to earlier-launch events when this launch has none for a question, and labels them "in an earlier launch."
+- 28 focused tests passed. Relaunch and sheet styling are unverified on device.
+
 ## 2026-12-05 — Platform health report (`QF-HEALTH-001`, partial)
 
 - Added a pure `PlatformHealthReport` built from recent diagnostic events, connectivity, switch counts, and capability tiers. It contains no URLs, titles, or account data.
