@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-05 — Sign-in failure classification (`QF-015`, partial)
+
+- Failed loads on a provider's sign-in host (an allowed domain outside the platform's own domain, or an `accounts.` subdomain) show provider-specific guidance and record a `sign-in page failed` diagnostic.
+- Classification uses only the failing URL's host from the error; other failures keep the generic message. No cause is guessed.
+- Build passed; 13 focused tests passed. DRM, unsupported-playback, buffering, and unavailable-media classes remain unimplemented pending observed signals.
+
 ## 2026-12-05 — Scoped filter scans and query-count fixtures (`QF-013`)
 
 - Click and `:has()` text rules remain document-wide; other hide/remove rules scan only added subtrees.

@@ -431,6 +431,47 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct LoadFailureSourceTests {
+    private let youtube = Platform(
+        id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+        allowedHosts: ["youtube.com", "accounts.google.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+    )
+    private let youtubeMusic = Platform(
+        id: "youtube_music", name: "YouTube Music", baseUrl: URL(string: "https://music.youtube.com/")!,
+        allowedHosts: ["music.youtube.com", "youtube.com", "accounts.google.com"],
+        symbol: "music.note", tagline: nil, isPro: false
+    )
+    private let spotify = Platform(
+        id: "spotify", name: "Spotify", baseUrl: URL(string: "https://open.spotify.com/")!,
+        allowedHosts: ["spotify.com", "accounts.spotify.com"], symbol: "music.note.list", tagline: nil, isPro: false
+    )
+
+    private func source(_ urlString: String?, _ platform: Platform) -> LoadFailurePolicy.Source {
+        LoadFailurePolicy.source(failingURL: urlString.flatMap(URL.init(string:)), platform: platform)
+    }
+
+    @Test func googleSignInFailureIsSignIn() {
+        #expect(source("https://accounts.google.com/ServiceLogin", youtube) == .signIn)
+        #expect(source("https://accounts.google.com/ServiceLogin", youtubeMusic) == .signIn)
+    }
+
+    @Test func platformPagesAreNotSignIn() {
+        #expect(source("https://m.youtube.com/watch?v=abc", youtube) == .other)
+        // YouTube Music's first host is a YouTube subdomain; www.youtube.com is still the provider's site.
+        #expect(source("https://www.youtube.com/", youtubeMusic) == .other)
+    }
+
+    @Test func accountsSubdomainOfTheOwnDomainIsSignIn() {
+        #expect(source("https://accounts.spotify.com/login", spotify) == .signIn)
+        #expect(source("https://open.spotify.com/search", spotify) == .other)
+    }
+
+    @Test func unattributedOrDisallowedURLsAreNotGuessed() {
+        #expect(source(nil, youtube) == .other)
+        #expect(source("https://example.com/login", youtube) == .other)
+    }
+}
+
 @Suite struct PlatformStartPageTests {
     private let youtube = Platform(
         id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,

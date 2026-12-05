@@ -45,6 +45,26 @@ enum LoadFailurePolicy {
     /// Automatic retries for transient errors before the error is shown.
     static let maxRetries = 2
 
+    /// Where a failed navigation was. Judged only from the failing URL's host, never from page content.
+    enum Source: Equatable {
+        /// An allowed host outside the platform's own domain, or its `accounts.` subdomain: sign-in.
+        case signIn
+        /// The platform's own site, or anything QuietFeed can't attribute. No cause is guessed.
+        case other
+    }
+
+    static func source(failingURL: URL?, platform: Platform) -> Source {
+        guard let host = failingURL?.host?.lowercased() else { return .other }
+        let isAllowed = platform.allowedHosts.contains { host == $0 || host.hasSuffix("." + $0) }
+        guard isAllowed else { return .other }
+        // The base domain is the last two labels of the start URL (m.youtube.com -> youtube.com).
+        // The first allowed host isn't used: YouTube Music's first host is a subdomain of YouTube.
+        let ownDomain = (platform.baseUrl.host ?? "").split(separator: ".").suffix(2).joined(separator: ".")
+        let isOwnSite = host == ownDomain || host.hasSuffix("." + ownDomain)
+        let isAccountsHost = host.hasPrefix("accounts.")
+        return isOwnSite && !isAccountsHost ? .other : .signIn
+    }
+
     static func outcome(domain: String, code: Int, attempt: Int) -> Outcome {
         // Matched on the code alone, as before, whichever domain WebKit reports it in.
         if code == NSURLErrorCancelled { return .ignore }

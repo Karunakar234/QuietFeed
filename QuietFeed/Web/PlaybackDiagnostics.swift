@@ -8,6 +8,7 @@ enum PlaybackDiagnosticOutcome: String, Sendable {
     case retryScheduled = "retry scheduled"
     case retryStopped = "retry stopped"
     case processTerminated = "web process terminated"
+    case signInFailed = "sign-in page failed"
     case buffering = "buffering"
     case playbackResumed = "playback resumed"
     case playbackPaused = "playback paused"

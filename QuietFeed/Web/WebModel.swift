@@ -1399,7 +1399,14 @@ final class WebModel: NSObject {
                 self.reload()
             }
         case .fail:
-            state = .error("Check your connection and try again.")
+            // Sign-in failures get provider-specific guidance; any other failure keeps the generic text.
+            let failingURL = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+            if LoadFailurePolicy.source(failingURL: failingURL, platform: platform) == .signIn {
+                diagnostics.record(.signInFailed)
+                state = .error("\(platform.name)'s sign-in page didn't finish loading. Try again, or use Open in Safari to sign in.")
+            } else {
+                state = .error("Check your connection and try again.")
+            }
         }
     }
 
