@@ -19,4 +19,5 @@
 | Adaptive iPad layout | Adaptive Layout | IN_PROGRESS | Passed | 2 geometry tests passed | UNVERIFIED | Portrait/landscape/live-resize visual matrix pending |
 | Per-platform enhancement audit | Browser/Playback/Filters | DONE | Passed | 34 JS fixtures passed | UNVERIFIED | [PLATFORM_ENHANCEMENTS](PLATFORM_ENHANCEMENTS.md) |
 | YouTube global JSON interception removal | Filters/Performance | DONE | Passed | Native JSON and ad-state fixtures passed | UNVERIFIED | Live before/after profiling still required |
+| Picture in Picture claim scope | Playback | DONE | Passed | 3 tests passed | UNVERIFIED | Only YouTube has a QuietFeed start path; [PLATFORM_CAPABILITIES](PLATFORM_CAPABILITIES.md) |
 | Offline provider media | Playback | NOT_APPLICABLE | — | Restriction tested | — | No DRM/provider download bypass |

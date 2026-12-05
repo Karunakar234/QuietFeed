@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Capability sheet PiP claim corrected (`QF-PLAT-002`)
+
+- Re-verified the 11-platform registry and playback source; rewrote `PLATFORM_ENHANCEMENTS.md` as the reconciled backlog with cross-platform gap findings.
+- Fixed the capability sheet, which claimed Picture in Picture for all nine video services and automatic start on leaving the app. PiP availability now comes from `PlatformPlaybackCapabilities`, which only YouTube satisfies.
+- Added a regression test that pins the PiP claim per platform; build-for-testing passed and `PlatformCapabilitiesTests` passed 3/3.
+- Recorded source-confirmed YouTube scroll and click-scan candidates (QF-012, QF-013) without changing them, because the NEXT_TASK measurement gate applies. Physical playback, PiP, and performance remain unverified.
+
 ## 2026-12-04 — Platform enhancement audit and YouTube filter cost (`QF-PLAT-001`)
 
 - Audited the 11 registered providers against the shared registry, rules, browser, playback, metadata, session, and native-integration architecture.

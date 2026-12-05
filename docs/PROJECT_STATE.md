@@ -1,6 +1,6 @@
 # Project State
 
-Updated: 2026-12-04 from working tree based on commit `3d24acb`.
+Updated: 2026-12-05 from working tree based on commit `f7e0bfe`.
 
 | Area | Status | Evidence / limitation |
 |---|---|---|
@@ -17,7 +17,7 @@ Updated: 2026-12-04 from working tree based on commit `3d24acb`.
 | Security/stability audit closure | IN_PROGRESS | Required-reason API inventory is complete: app, widget, and share manifests declare only evidence-backed UserDefaults reasons. Build and 14 focused storage/privacy tests pass. Runtime hardened-process entitlements remain deferred; CLI static analysis is blocked by preview-macro sandbox loading. |
 | Release readiness | BLOCKED | Physical iPhone, accessibility, PiP, provider login/playback, privacy, and App Store checks pending. |
 
-Latest validation: build-for-testing passed, JavaScript filter fixtures passed 34/34, and focused browser/playback/navigation tests passed 36/36 from the platform-audit working tree. Privacy tests previously passed 14/14, security/navigation/privacy tests 40/40, and performance benchmarks 3/3. No full-suite, live-provider, physical-device, or static-analyzer success is claimed.
+Latest validation (2026-12-05): build-for-testing passed and `PlatformCapabilitiesTests` passed 3/3 after the PiP-claim fix. Earlier validation: build-for-testing passed, JavaScript filter fixtures passed 34/34, and focused browser/playback/navigation tests passed 36/36 from the platform-audit working tree. Privacy tests previously passed 14/14, security/navigation/privacy tests 40/40, and performance benchmarks 3/3. No full-suite, live-provider, physical-device, or static-analyzer success is claimed.
 
 Failed tests: none currently confirmed. Unverified: live websites, Siri, widgets on device, Bluetooth/AirPlay, PiP, background playback, energy/memory, iPad resizing.
 

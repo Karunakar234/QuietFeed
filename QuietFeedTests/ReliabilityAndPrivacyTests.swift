@@ -418,6 +418,17 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(fullScreen(youtube) == .available)
         #expect(fullScreen(instagram) == .unavailable)
     }
+
+    @Test func pictureInPictureIsClaimedOnlyWhereQuietFeedStartsIt() {
+        #if !os(macOS)
+        for platform in platforms {
+            let availability = PlatformCapabilities(platform: platform, filterCount: 0)
+                .features.first { $0.title == "Picture in Picture" }?.availability
+            let expected: PlatformCapabilities.Availability = platform.id == "youtube" ? .dependsOnSite : .unavailable
+            #expect(availability == expected, "Unexpected Picture in Picture claim for \(platform.id)")
+        }
+        #endif
+    }
 }
 
 @Suite struct PlatformStartPageTests {

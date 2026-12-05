@@ -16,7 +16,7 @@ Legend: **I** implemented in QuietFeed, **P** partial/provider-dependent, **U** 
 | Paramount+ | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
 | Peacock | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
 
-Current bundled registry contains exactly the eleven platforms above (`Filtering/rules.json`, 39 rules at context creation). Facebook, Reddit, and Pandora have design/capability fallbacks in some components but are not currently registry platforms; do not present them as enabled support without updating and validating the registry.
+Current bundled registry contains exactly the eleven platforms above (`Filtering/rules.json`, version 14, 39 rules, verified 2026-12-05). The in-app capability sheet (`Web/PlatformCapabilities.swift`) derives its Picture in Picture row from `PlatformPlaybackCapabilities`, so only YouTube reports PiP as available. Facebook, Reddit, and Pandora have design/capability fallbacks in some components but are not currently registry platforms; do not present them as enabled support without updating and validating the registry.
 
 QuietFeed stores app-owned references and optional page-exposed metadata. It does not promise provider APIs, offline downloads, external media controls, PiP, background playback, Bluetooth, or AirPlay until verified per service on a physical device.
 

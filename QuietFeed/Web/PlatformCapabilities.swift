@@ -39,10 +39,12 @@ struct PlatformCapabilities {
     init(platform: Platform, filterCount: Int) {
         let isVideo = WebModel.videoPlatformIDs.contains(platform.id)
         let hasTrackButtons = TrackButtons.forPlatform(platform.id) != nil
+        // Only claim PiP where QuietFeed starts it (PlatformScreen's Picture in Picture control,
+        // WebModel.startPictureInPicture). Other video services have no QuietFeed start path.
         #if os(macOS)
         let supportsPiP = false
         #else
-        let supportsPiP = isVideo
+        let supportsPiP = PlatformPlaybackCapabilities.forPlatform(platform.id).pictureInPicture.isAvailable
         #endif
 
         features = [
@@ -54,7 +56,7 @@ struct PlatformCapabilities {
                     note: nil),
             Feature(title: "Picture in Picture",
                     availability: supportsPiP ? .dependsOnSite : .unavailable,
-                    note: supportsPiP ? "Starts when you leave QuietFeed during playback." : nil),
+                    note: supportsPiP ? "Use the Picture in Picture control during playback. The video and iOS settings decide." : nil),
             Feature(title: "Background audio",
                     availability: .dependsOnSite,
                     note: "Playback continues when the site allows it."),

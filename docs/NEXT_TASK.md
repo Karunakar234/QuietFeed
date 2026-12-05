@@ -1,31 +1,31 @@
 # Next Task
 
 ## Current Phase
-Phase 13 — YouTube Stability
+Phase 18 — YouTube Scroll Measurement (device-gated; see [ROADMAP](ROADMAP.md))
 
 ## Task ID
 QF-YT-PERF-002
 
 ## Objective
-Measure YouTube scrolling and playback after removal of the global JSON interception, then fix only remaining reproduced bottlenecks.
+Measure YouTube scrolling and playback on a physical iPhone, then change only the scroll, click-scan, or observer paths that the measurements identify.
 
 ## Relevant Files
-`QuietFeed/Filtering/FilterEngine.js`, `QuietFeed/Web/WebModel.swift`, `Tests/js/`, `docs/PERFORMANCE.md`, `docs/PLATFORM_ENHANCEMENTS.md`.
+`QuietFeed/Filtering/FilterEngine.js` (`chromeScrolled`, `hideChrome`, `scheduleScan`), `QuietFeed/Web/WebModel.swift`, `Tests/js/`, `docs/PERFORMANCE.md`, `docs/PLATFORM_ENHANCEMENTS.md`, `docs/KNOWN_ISSUES.md` (QF-002, QF-012, QF-013).
 
 ## Required Changes
-On an available iPhone, reproduce cold open, feed scroll, video start, fullscreen, minimize/restore, and repeated reopen with filters on and paused. Capture Instruments and Safari Web Inspector evidence. Change observer, bridge, or timer behavior only when measurements identify a bottleneck.
+On an available iPhone, reproduce cold open, feed scroll with hide-header on and off, video start, fullscreen, minimize/restore, and repeated reopen with filters on and paused. Capture Instruments and Safari Web Inspector evidence. Record whether QF-012 (scroll-chrome layout reads per scroll event) and QF-013 (full-document scan when click rules exist, on YouTube Music, Spotify, and Prime Video) appear in the traces. Change code only for reproduced bottlenecks.
 
 ## Acceptance Criteria
-Comparable before/after results are recorded; native controls remain responsive; no duplicate WebViews/audio; filter, playback, and navigation regressions pass.
+Comparable before/after results are recorded with device, OS, commit, and trace location; native controls remain responsive; no duplicate WebViews or audio; filter, playback, and navigation regressions pass.
 
 ## Required Tests
-JavaScript fixtures, focused browser/playback Swift tests, build-for-testing, and the documented physical-device scenario.
+JavaScript fixtures (`cd Tests/js && npm test`), focused browser/playback Swift tests, build-for-testing, and the documented physical-device scenario.
 
 ## Known Constraints
-Do not infer device performance from jsdom or simulator tests. Preserve provider controls, authentication, playback, and public-API boundaries.
+Do not infer device performance from jsdom or simulator tests. Instruments CLI is blocked (QF-004). Preserve provider controls, authentication, playback, and public-API boundaries.
 
 ## Previous Task Result
-Platform audit completed. Removed YouTube's document-wide JSON hooks while retaining bounded filter behavior. Build passed, JavaScript fixtures passed 34/34, and focused native tests passed 36/36; physical performance remains unmeasured.
+QF-PLAT-002: re-verified the platform backlog against source. Fixed the capability sheet's Picture in Picture claim (only YouTube has a QuietFeed PiP start path) with a regression test; build-for-testing passed and `PlatformCapabilitiesTests` passed 3/3. Recorded QF-012 and QF-013 as unmeasured candidates. No device, live-provider, or performance result is claimed.
 
 ## Next Recommended Task
-QF-DEVICE-PLAY-001: provider-by-provider physical playback and PiP matrix.
+QF-DEVICE-PLAY-001: provider-by-provider physical playback and PiP matrix, starting with YouTube, YouTube Music, and one subscription provider.
