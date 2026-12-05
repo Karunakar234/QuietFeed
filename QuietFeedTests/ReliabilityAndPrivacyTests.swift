@@ -587,6 +587,39 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformSearchRouteTests {
+    @Test func verifiedPlatformsBuildTheirSearchPages() {
+        #expect(PlatformSearchRoute.url(for: "spotify", query: "quiet feed")?.absoluteString
+            == "https://open.spotify.com/search/quiet%20feed")
+        #expect(PlatformSearchRoute.url(for: "amazon_prime", query: "quiet feed")?.absoluteString
+            == "https://www.primevideo.com/search/?phrase=quiet%20feed")
+        #expect(PlatformSearchRoute.url(for: "youtube", query: "quiet feed")?.absoluteString
+            == "https://m.youtube.com/results?search_query=quiet%20feed")
+    }
+
+    @Test func pathSegmentsCannotEscapeTheSearchPage() throws {
+        let url = try #require(PlatformSearchRoute.url(for: "spotify", query: "a/b?c#d"))
+        #expect(url.absoluteString == "https://open.spotify.com/search/a%2Fb%3Fc%23d")
+        #expect(url.host == "open.spotify.com")
+    }
+
+    @Test func uncheckedPlatformsOfferNoSearch() {
+        for id in ["youtube_music", "netflix", "hbo_max", "disney_plus", "hulu", "paramount_plus", "peacock", "instagram"] {
+            #expect(PlatformSearchRoute.url(for: id, query: "quietfeed") == nil, "\(id) should not offer search")
+            #expect(!PlatformSearchRoute.supports(id))
+        }
+        #expect(PlatformSearchRoute.supports("spotify"))
+        #expect(PlatformSearchRoute.supports("amazon_prime"))
+    }
+
+    @Test func emptyAndOverlongQueriesAreRejected() {
+        #expect(PlatformSearchRoute.url(for: "spotify", query: "   ") == nil)
+        #expect(PlatformSearchRoute.url(for: "spotify", query: String(repeating: "a", count: 201)) == nil)
+        #expect(PlatformSearchRoute.url(for: "spotify", query: "  padded  ")?.absoluteString
+            == "https://open.spotify.com/search/padded")
+    }
+}
+
 @Suite struct LoadFailureSourceTests {
     private let youtube = Platform(
         id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,

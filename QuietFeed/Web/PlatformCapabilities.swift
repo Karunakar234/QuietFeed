@@ -70,6 +70,44 @@ struct PlatformCapabilities {
     }
 }
 
+/// The search pages QuietFeed opens for a platform. Only routes checked against the live site are
+/// listed; every other platform reports search as unavailable.
+///
+/// Checked 2026-12-05 with server-side HTTP fetches (not an in-browser check): Spotify's
+/// `/search/{query}` returned a search page for the query; Prime Video's `/search/?phrase=` returned
+/// results. YouTube keeps the mobile results route it already used. HBO Max, Disney+, and Peacock
+/// returned 404 for their `?q=` pages. Netflix and Instagram require sign-in. Paramount+, Hulu, and
+/// YouTube Music were inconclusive.
+enum PlatformSearchRoute {
+    /// Characters left unescaped in a path segment. `/`, `?`, and `#` are always encoded.
+    private static let pathSegmentCharacters = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+
+    static func url(for platformID: String, query rawQuery: String) -> URL? {
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty, query.count <= 200 else { return nil }
+        switch platformID {
+        case "youtube":
+            var parts = URLComponents(string: "https://m.youtube.com/results")
+            parts?.queryItems = [URLQueryItem(name: "search_query", value: query)]
+            return parts?.url
+        case "spotify":
+            guard let encoded = query.addingPercentEncoding(withAllowedCharacters: pathSegmentCharacters) else { return nil }
+            return URL(string: "https://open.spotify.com/search/\(encoded)")
+        case "amazon_prime":
+            var parts = URLComponents(string: "https://www.primevideo.com/search/")
+            parts?.queryItems = [URLQueryItem(name: "phrase", value: query)]
+            return parts?.url
+        default:
+            return nil
+        }
+    }
+
+    /// Whether search is offered for this platform at all.
+    static func supports(_ platformID: String) -> Bool {
+        url(for: platformID, query: "search") != nil
+    }
+}
+
 /// Deletes WebKit website data stores, retrying once for stores a closing page still holds.
 enum WebsiteDataCleaner {
     /// Returns the identifiers that still couldn't be removed.

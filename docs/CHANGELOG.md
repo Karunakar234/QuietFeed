@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Verified platform search routes (`QF-SEARCH-001`, partial)
+
+- Consolidated the platform search deep link and App Intent onto one route table (`PlatformSearchRoute`). Routes that aren't checked return nil, and the Intent reports search as unavailable for them.
+- Enabled Spotify and Prime Video, plus the existing YouTube results route. Checked other providers with server-side fetches: HBO Max, Disney+, and Peacock returned 404; Netflix and Instagram require sign-in; Paramount+, Hulu, and YouTube Music were inconclusive.
+- Query validation: trim, reject empty and over 200 characters, encode path segments so `/`, `?`, and `#` can't change the route.
+- 25 focused tests passed (route, native integration, widget routing). In-browser confirmation, search history, and Home or widget entry points are not done.
+
 ## 2026-12-05 — Health sheet simulator check and styling (`QF-HEALTH-003`)
 
 - Verified on the iPhone 18 Pro simulator: the Health section shows earlier-launch history after a real relaunch.

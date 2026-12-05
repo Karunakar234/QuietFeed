@@ -51,7 +51,7 @@ struct PlatformEntityQuery: EntityQuery {
                 PlatformEntity(id: $0.id, name: $0.name, symbol: $0.symbol,
                                isAvailable: shared[$0.id] != nil,
                                isFavorite: shared[$0.id]?.isFavorite ?? false,
-                               supportsSearch: $0.id == "youtube")
+                               supportsSearch: PlatformSearchRoute.supports($0.id))
             }
         }
     }
@@ -374,7 +374,7 @@ struct OpenCollectionIntent: AppIntent {
 
 struct SearchPlatformIntent: AppIntent {
     static let title: LocalizedStringResource = "Search Platform"
-    static let description = IntentDescription("Opens a supported provider search in QuietFeed. Currently available for YouTube.")
+    static let description = IntentDescription("Opens a supported provider search in QuietFeed. Available for YouTube, Spotify, and Prime Video.")
     static var supportedModes: IntentModes { .foreground }
     @Parameter(title: "Platform") var platform: PlatformEntity
     @Parameter(title: "Search") var query: String

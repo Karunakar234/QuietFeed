@@ -1,48 +1,44 @@
 # Next Task
 
 ## Current Phase
-Phase 22 — Platform Health Center is DONE for the diagnostics sheet (simulator-verified). Next actionable: Universal Platform Search.
+Phase 23 — Universal Platform Search (partial). Accessibility follow-up before the next search step.
 
 ## Task ID
-QF-SEARCH-001
+QF-016
 
 ## Objective
-Extend the existing typed search route (`SearchPlatformIntent`, `PlatformEntity.supportsSearch`, `QuietFeedDeepLink.platformSearch`) to every registry platform whose search route is verified. Disable search for the rest.
+Fix Home and tab-bar layouts that break at accessibility XXL: tab labels wrap mid-word ("Hom e", "Bloc king", "Stat s"), "Resume YouTube" wraps to three lines, and the "QuietFeed" title truncates. Observed on the iPhone 18 Pro simulator on 2026-12-05.
 
 ## Relevant Files
-`QuietFeed/App/AppIntents.swift`, `QuietFeed/App/NativeIntegrations.swift`, `QuietFeed/Web/WebModel.swift` (`load`, start URL handling), `QuietFeed/Models/` (only if search history needs a SwiftData model), `docs/PLATFORM_ENHANCEMENTS.md`, `docs/PLATFORM_CAPABILITIES.md`.
+`QuietFeed/App/RootView.swift` (tab bar), `QuietFeed/Screens/HomeScreen.swift` (title, Home actions), `QuietFeed/Screens/HomeCards.swift` (Continue/Resume card buttons), `QuietFeed/Theme/Primitives.swift` and `QuietFeed/Theme/ObsidianGlass.swift` (shared tokens, only if a shared frame is needed). Docs: `docs/KNOWN_ISSUES.md`, `docs/FEATURE_MATRIX.md`.
 
 ## Required Changes
-1. For each of the 11 registry platforms, verify the provider's search URL with a live browser check before enabling it. Record the exact route and the verification date. Do not infer routes from other providers.
-2. Validate and percent-encode the query (`IntentValidation.search` already trims input). Reject empty or overlong queries.
-3. Route through the existing platform session path so the existing browser session is reused.
-4. Add local search history only if it can reuse an existing store. Make no new network calls.
+1. Reproduce at accessibility XXL on the iPhone 18 Pro simulator, with screenshots of Home and each tab. Use `xcrun simctl ui <udid> content_size accessibility-extra-extra-large`, and restore `large` afterward.
+2. Fix with scalable layouts (for example, labels that hide or stack at accessibility sizes, `lineLimit` with `minimumScaleFactor` only where it doesn't clip, and a stacked button layout for the resume card). Do not shrink text below the user's chosen size.
+3. Keep Obsidian Glass styling and the existing tab order, routes, and actions unchanged.
 
 ## Acceptance Criteria
-Only platforms with a verified route show search. Unverified platforms report search as unavailable. Existing YouTube search behavior is unchanged. No WebView is created outside `PlayerSession`.
+At accessibility XXL: no mid-word breaks, no truncated app title, the resume card buttons are fully readable, and tab labels are readable or intentionally icon-only with accessibility labels. Default-size layout is unchanged.
 
 ## Required Tests
-Focused Swift tests for route construction, query encoding, and the `supportsSearch` set. Build-for-testing. Live route checks are manual and must be recorded as manual.
+Build-for-testing and the existing focused suites (`NativeIntegrationTests`, `WidgetSystemTests`, `PlatformSearchRouteTests`, `PlatformHealthReportTests`). Simulator screenshots are manual and must be recorded as manual.
 
 ## Known Constraints
-Use only provider-supported public search pages. Do not change authentication, cookies, or filters. Live routes change over time, so record the verification date.
+Preserve sessions, authentication, filters, playback, routing, and user data. Do not change routing or App Intents.
 
 ## Previous Task Results
-- QF-HEALTH-003 (2026-12-05, `47e4bd7` base; styling and inline-title commit follows): simulator check passed. Relaunch shows earlier-launch history. Obsidian Glass backdrop applied to the sheet. Readable at accessibility XXL after switching to an inline title. Recorded in TEST_STATUS and CHANGELOG. Device verification still open.
-- QF-HEALTH-002 partial (2026-12-05, `47e4bd7`): persisted 12-event per-platform ledger.
-- QF-HEALTH-001 partial (2026-12-05, `6b2537f`): pure health report.
-- QF-015 partial (2026-12-05, `d099065`): sign-in failure classification, 13/13 focused tests.
+- Phase 23 partial (2026-12-05, commit pending): consolidated search routes into `PlatformSearchRoute`. Spotify and Prime Video enabled, YouTube kept. 25/25 focused tests passed. Route existence was checked with server-side fetches only, so in-browser confirmation is still open.
+- QF-HEALTH-003 (2026-12-05, `1155c10`): Health sheet verified in the simulator; relaunch history and accessibility XXL checked.
+- QF-HEALTH-002 and QF-HEALTH-001 (2026-12-05, `47e4bd7`, `6b2537f`): health report persisted across launches.
+- QF-015 partial (2026-12-05, `d099065`): sign-in failure classification.
 - QF-013 (2026-12-05, `122db3a`): scoped scans, 39/39 JavaScript fixtures.
-- QF-YT-PERF-002 (2026-12-05, `0782566`): device build and launch worked, but `xctrace` failed twice and the device-interaction tool offered only simulators. No trace exists. Measure with Xcode Product > Profile on the phone.
-
-## Found But Not Yet Fixed
-- QF-016: Home and tab-bar labels break mid-word at accessibility XXL (simulator, 2026-12-05). Outside this task; schedule after QF-SEARCH-001 or sooner if requested.
+- QF-YT-PERF-002 (2026-12-05, `0782566`): device launch worked; `xctrace` failed twice and the device-interaction tool offered only simulators. No trace exists.
 
 ## Device-Gated Items (not started)
 QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks.
 
 ## Not Yet Started (in dependency order)
-QF-YTM-001, QF-SPOTIFY-001, QF-IG-001, QF-010, QF-MEDIA-001, QF-RELEASE-001.
+QF-SEARCH-002 (in-browser confirmation of Spotify and Prime Video search, plus search history), QF-YTM-001, QF-SPOTIFY-001, QF-IG-001, QF-010, QF-MEDIA-001, QF-RELEASE-001.
 
 ## Next Recommended Task
-QF-SEARCH-001 as above, then QF-016.
+QF-016 as above, then QF-SEARCH-002.

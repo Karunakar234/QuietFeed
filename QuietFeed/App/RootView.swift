@@ -171,13 +171,8 @@ struct RootView: View {
                              resumeShouldPlay: historyItem?.wasPlaying ?? true)
             }
         case .platformSearch(let id, let query):
-            guard id == "youtube", let platform = ruleStore.platform(id: id) else {
-                intentRouter.pendingDeepLink = nil
-                return
-            }
-            var components = URLComponents(string: "https://m.youtube.com/results")
-            components?.queryItems = [URLQueryItem(name: "search_query", value: query)]
-            guard let url = components?.url else {
+            guard let platform = ruleStore.platform(id: id),
+                  let url = PlatformSearchRoute.url(for: id, query: query) else {
                 intentRouter.pendingDeepLink = nil
                 return
             }
