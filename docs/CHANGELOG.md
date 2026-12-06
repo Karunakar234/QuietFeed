@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-06 — Validation pass (QF-NATIVE-005J, functional only)
+
+- Full Swift suite: 201 tests, 200 passed, 1 skipped by design (the appearance probe). JavaScript fixtures: 70 of 70.
+- Not run: performance and memory measurements (Instruments is BLOCKED on this machine; a device profile is needed). Scrolling-regression and playback-hang checks need a physical device. No performance claim is made.
+- Simulator checks from earlier 005 sub-tasks are recorded in their own entries, not repeated here.
+
 ## 2026-12-06 — YouTube Music home: duplicate provider search hidden (QF-HEADER-008, partial)
 
 - Probe (counts and positions only, removed before commit) of the signed-out nav bar: guide button (x16, 40pt), search box (x207, 52pt), right content with the sign-in link (x267) and the overflow menu.

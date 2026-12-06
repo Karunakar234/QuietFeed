@@ -50,6 +50,8 @@ Only executed results are listed as passed.
 | Unit (Swift Testing) `PlatformSwitcherTests`, `PlatformAccountSummaryTests` | `RunSomeTests` | 2026-12-06 | `d0e0206` + search bar | 5 | 0 | 0 | PASS | Switcher wording and listing; account label and status rules |
 | Unit (Swift Testing) `SkipAdButtonRuleTests`, `NavigationGuardTests` | `RunSomeTests` | 2026-12-06 | uncommitted (QF-023) | 21 | 0 | 0 | PASS | Skip-button rule validation; navigation guard cases |
 | JavaScript fixtures (`Tests/js`, `npm test`) | `npm test` | 2026-12-06 | uncommitted (QF-023) | 69 | 0 | 0 | PASS | Includes 11 skip-button fixtures (`ad-skip-button.test.js`); live providers not tested |
+| Unit (Swift Testing) full suite | `RunAllTests` | 2026-12-06 | `8a40f6b` + uncommitted QF-NATIVE-005J check | 201 | 0 | 1 | PASS | 200 passed; 1 skipped by design (`YouTubeAppearanceProbe`). Functional only: no timing measurements |
+| JavaScript fixtures (`Tests/js`, `npm test`) | `npm test` | 2026-12-06 | `8a40f6b` | 70 | 0 | 0 | PASS | Includes skip-button, album, playback metadata, and YouTube/YouTube Music adapter fixtures; live providers not tested |
 | Instruments, physical iPhone | `xcrun xctrace record --device <UDID> --attach` (name and PID) | 2026-12-05 | `0782566` | 2 | 0 | 0 | BLOCKED | Device online and app running; both attempts stopped at `XRAugmentationManager` assertion `_coreForNextRun != core`; no trace produced |
 
 The UI tests are target-bound through `TEST_TARGET_NAME = QuietFeed`; they intentionally perform deterministic launch/stability smoke checks rather than flaky XCTest metric iterations. Memory is not measured by `testMemoryAfterLaunch`; use Instruments.
