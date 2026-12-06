@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Spotify Premium home card hidden (`QF-SPOTIFY-002`)
+
+- A temporary debug probe captured the card's markup: a `premium-banner` div whose Close button sits one wrapper down, and whose text begins "Spotify logo" before the headline.
+- The Premium rule's text pattern now accepts the logo label and the "Come back to Premium" headline. Its selector was already correct.
+- Fixture from the captured markup: fails before, passes after. JS suite 40/40. Simulator: card hidden, other content kept.
+- The probe was reverted and not committed.
+
 ## 2026-12-05 — Spotify check (`QF-SPOTIFY-001`)
 
 - Simulator check: Spotify home loads; playing a playlist works without sign-in; audio-only minimize shows the intended message.
