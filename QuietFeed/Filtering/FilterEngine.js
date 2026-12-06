@@ -335,6 +335,7 @@
       attempted: 'no', outcome: 'none', recovery: 'none', reason: 'no-ad' };
     if (!adShowing) {
       if (state.awaitingRecovery) { fields.recovery = 'ad-ended'; state.awaitingRecovery = false; }
+      restoreMedia();
       adLog(fields);
       return;
     }
@@ -346,12 +347,21 @@
     for (var i = 0; i < (rule.selectors || []).length && !control; i++) {
       control = queryDeepVisible(rule.selectors[i]) || queryDeep(rule.selectors[i]);
     }
-    if (!control) { fields.reason = 'no-skip-control'; adLog(fields); return; }
-    var visible = isVisible(control);
-    var enabled = visible && !control.disabled && control.getAttribute('aria-disabled') !== 'true';
-    fields.skip = visible ? 'visible' : 'hidden';
+    var visible = !!control && isVisible(control);
+    if (!visible) {
+      // Unskippable ad (no Skip Ad control yet): fast-forward it. Skip Ad is pressed as soon as it shows.
+      fields.skip = control ? 'hidden' : 'none';
+      var adMedia = (document.querySelector('#movie_player video, #movie_player audio') ||
+        document.querySelector('video, audio'));
+      fields.reason = adMedia ? 'fallback-fast-forward' : 'no-skip-control';
+      fields.outcome = adMedia ? 'fast-forwarded' : 'none';
+      adLog(fields);
+      if (adMedia) fastForwardAdMedia(adMedia);
+      return;
+    }
+    var enabled = !control.disabled && control.getAttribute('aria-disabled') !== 'true';
+    fields.skip = 'visible';
     fields.enabled = enabled ? 'yes' : 'no';
-    if (!visible) { fields.reason = 'skip-hidden'; adLog(fields); return; }
     if (!enabled) { fields.reason = 'skip-disabled'; adLog(fields); return; }
     if (state.lastSkipTarget === control && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS) {
       fields.reason = 'duplicate-suppressed';
@@ -417,6 +427,12 @@
 
     var media = find('video, audio', scope) || find('video, audio');
     if (!media) return;
+    fastForwardAdMedia(media);
+  }
+
+  // Seeks an ad to its end, then plays it silently and fast. The original state is saved once
+  // per media element and restored by restoreMedia when the ad ends.
+  function fastForwardAdMedia(media) {
     if (!state.adMedia || state.adMedia.media !== media) {
       restoreMedia();
       state.adMedia = {
@@ -429,7 +445,7 @@
     // Seeking removes most ads immediately. Fast, silent playback is the fallback for
     // streams that reject seeking until their skip threshold has elapsed.
     var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
-    if (!isPrimeVideo && isFinite(media.duration) && media.duration > 0) {
+    if (isFinite(media.duration) && media.duration > 0) {
       try { media.currentTime = Math.max(0, media.duration - 0.05); } catch (e) {}
     }
     media.muted = true;

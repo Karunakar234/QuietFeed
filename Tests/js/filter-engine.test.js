@@ -133,7 +133,7 @@ test('YouTube: during an ad, the Skip Ad control is pressed and the media is not
   page.close();
 });
 
-test('YouTube: an ad with no Skip Ad control leaves the media alone', async () => {
+test('YouTube: an unskippable ad is fast-forwarded, then restored when it ends', async () => {
   const page = load({
     url: 'https://m.youtube.com/watch?v=test',
     html: '<div id="movie_player" class="ad-showing"><video></video></div>',
@@ -142,7 +142,14 @@ test('YouTube: an ad with no Skip Ad control leaves the media alone', async () =
   const media = page.document.querySelector('video');
   Object.defineProperty(media, 'duration', { configurable: true, value: 30 });
   await tick(250);
-  assert.equal(media.currentTime, 0);
+  assert.ok(media.currentTime > 29, `currentTime should be advanced: ${media.currentTime}`);
+  assert.equal(media.muted, true);
+  assert.equal(media.playbackRate, 16);
+  // The ad ends and the player swaps its controls, a child-list change the engine watches.
+  const player = page.document.getElementById('movie_player');
+  player.classList.remove('ad-showing');
+  player.appendChild(page.document.createElement('div'));
+  await tick(700);
   assert.equal(media.muted, false);
   assert.equal(media.playbackRate, 1);
   page.close();
