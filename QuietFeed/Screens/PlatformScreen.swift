@@ -438,6 +438,7 @@ struct PlatformScreen: View {
             authStatus: model?.authStatus ?? .unknown,
             onSignIn: { session.open(platform, at: platform.baseUrl) },
             onSwitchPlatform: { showPlatformSwitcher = true },
+            onProviderSettings: platform.id == "youtube_music" ? { model?.clickProviderMenuItem(labelled: "Settings") } : nil,
             currentURL: model?.currentURL
         )
     }

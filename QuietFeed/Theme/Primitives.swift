@@ -516,6 +516,8 @@ struct WebTopBar: View {
     var onSignIn: (() -> Void)? = nil
     /// Opens the list of platforms. The brand row that used to hold it has been removed.
     var onSwitchPlatform: (() -> Void)? = nil
+    /// Opens the provider's own settings through its ⋮ menu (YouTube Music). Nil where it is not verified.
+    var onProviderSettings: (() -> Void)? = nil
     var currentURL: URL? = nil
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
@@ -607,6 +609,10 @@ struct WebTopBar: View {
     /// The provider's page actions. Provider settings stay in the page's own menu.
     private var providerEntries: [OverflowEntry] {
         var entries: [OverflowEntry] = []
+        if let onProviderSettings, PlatformOverflowRules.isOffered(.providerSettings, platformID: platformID) {
+            entries.append(OverflowEntry(id: "provider-settings", title: "Provider Settings",
+                                         subtitle: "\(title)'s own settings page", symbol: "gearshape", action: onProviderSettings))
+        }
         if let onSearch {
             entries.append(OverflowEntry(id: "search", title: "Search \(title)", symbol: "magnifyingglass", action: onSearch))
         }

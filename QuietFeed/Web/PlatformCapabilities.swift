@@ -358,8 +358,10 @@ enum PlatformOverflowRules {
             return true
         case .minimize:
             return PlatformHeaderMenuRules.offersShrinkToMiniPlayer(platformID)
-        case .manageAccount, .providerSettings, .playbackSettings, .qualitySettings, .languageRegion,
-             .openOfficialApp:
+        case .providerSettings:
+            // Verified on the simulator: the provider's ⋮ menu "Settings" item (QF-HEADER-010).
+            return platformID == "youtube_music"
+        case .manageAccount, .playbackSettings, .qualitySettings, .languageRegion, .openOfficialApp:
             return false
         }
     }

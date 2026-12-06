@@ -507,6 +507,29 @@ final class WebModel: NSObject {
     /// Plays or pauses the page's video. The mini-player's button, since the page's own
     /// controls are too small to use there. Music players use their own play button instead,
     /// since Spotify's audio isn't on the page.
+    /// Clicks one item in YouTube Music's own ⋮ menu by its visible label (QF-HEADER-010). The label comes
+    /// from a fixed list in the app, never from user input. Only the click is made: no link target, text
+    /// or account data is read back or logged. Returns nothing; a missing control simply does nothing.
+    func clickProviderMenuItem(labelled label: String) {
+        guard platform.id == "youtube_music", ["Settings"].contains(label) else { return }
+        let encoded = (try? JSONEncoder().encode(label)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+        webView.evaluateJavaScript("""
+        (function (wanted) {
+          var button = document.querySelector('ytmusic-nav-bar #menu-button');
+          if (!button) return;
+          button.click();
+          // The menu renders on the next frame; the item is looked up once it is there.
+          setTimeout(function () {
+            var items = document.querySelectorAll('ytmusic-popup-container a[role="link"]');
+            for (var i = 0; i < items.length; i++) {
+              var label = items[i].querySelector('yt-formatted-string#label');
+              if (label && label.textContent.trim() === wanted) { items[i].click(); return; }
+            }
+          }, 150);
+        })(\(encoded));
+        """)
+    }
+
     func togglePlayback() {
         if hasTrackControls { return runTrackAction("playpause") }
         webView.evaluateJavaScript("""

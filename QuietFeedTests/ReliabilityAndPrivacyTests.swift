@@ -770,7 +770,7 @@ private func makeDefaults() -> (UserDefaults, String) {
 
 @Suite struct PlatformOverflowRulesTests {
     private let unverified: [PlatformOverflowRules.Item] = [
-        .manageAccount, .providerSettings, .playbackSettings, .qualitySettings, .languageRegion, .openOfficialApp
+        .manageAccount, .playbackSettings, .qualitySettings, .languageRegion, .openOfficialApp
     ]
 
     @Test func actionsWithoutAVerifiedRouteAreNeverOffered() {
@@ -779,6 +779,12 @@ private func makeDefaults() -> (UserDefaults, String) {
                 #expect(!PlatformOverflowRules.isOffered(item, platformID: platform), "\(item) must stay hidden on \(platform)")
             }
         }
+    }
+
+    @Test func providerSettingsIsOfferedOnlyWhereTheMenuRouteIsVerified() {
+        #expect(PlatformOverflowRules.isOffered(.providerSettings, platformID: "youtube_music"))
+        #expect(!PlatformOverflowRules.isOffered(.providerSettings, platformID: "youtube"))
+        #expect(!PlatformOverflowRules.isOffered(.providerSettings, platformID: "spotify"))
     }
 
     @Test func verifiedActionsAreOfferedAndMinimizeFollowsTheMiniPlayerRule() {
