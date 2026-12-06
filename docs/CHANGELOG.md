@@ -1,5 +1,10 @@
 # Development Changelog
 
+## 2026-12-05 — Instagram logged-out check (`QF-IG-001`)
+
+- Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
+- The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
+
 ## 2026-12-05 — Spotify ad log check (`QF-019`)
 
 - Reviewed the debug `[QF-AD]` logger and ran the debug build on the simulator, logged out, for about three minutes.
