@@ -63,6 +63,8 @@ struct FilterRule: Codable, Hashable {
     let defaultOn: Bool
     /// For skip_ad_button: selectors for a visible ad indicator. Both lists are required for that action.
     var adSelectors: [String]? = nil
+    /// Selectors hidden with visibility while an ad shows (skip-button rules). Never display:none, so playback and layout stay the same.
+    var adHideSelectors: [String]? = nil
 }
 
 struct RuleSet: Codable {

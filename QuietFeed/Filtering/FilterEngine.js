@@ -50,6 +50,7 @@
         key: r.key, action: r.action, platformId: r.platform_id || '',
         selectors: (r.selectors || []).filter(validSelector),
         adSelectors: (r.ad_selectors || []).filter(validSelector),
+        adHideSelectors: (r.ad_hide_selectors || []).filter(validSelector),
         url: compile(r.url_patterns),
         text: compile(r.text_matches, 'i'),
         redirectTo: r.redirect_to || '/'
@@ -85,6 +86,10 @@
     state.rules.forEach(function (r) {
       if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length) {
         css += r.selectors.join(',') + '{display:none!important}';
+      }
+      // Ad hiding keeps the element in layout and only makes it invisible, so playback is untouched.
+      if (r.adHideSelectors && r.adHideSelectors.length) {
+        css += r.adHideSelectors.join(',') + '{visibility:hidden!important}';
       }
     });
     var el = document.getElementById(STYLE_ID);

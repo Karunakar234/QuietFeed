@@ -183,6 +183,28 @@ test('YouTube: ad skip does not alter playback when disabled', async () => {
   page.close();
 });
 
+test('YouTube: while an ad plays, its video and overlay are invisible but keep their layout; content is not hidden', async () => {
+  const page = load({
+    url: 'https://m.youtube.com/watch?v=test',
+    html: '<div id="movie_player" class="ad-showing"><video></video><div class="ytp-ad-player-overlay">Ad</div></div>',
+    rules: defaultRules('youtube', { skip_ads: true })
+  });
+  const w = page.window;
+  const video = page.document.querySelector('video');
+  const overlay = page.document.querySelector('.ytp-ad-player-overlay');
+  await tick(50);
+  assert.equal(w.getComputedStyle(video).visibility, 'hidden');
+  assert.equal(w.getComputedStyle(overlay).visibility, 'hidden');
+  assert.notEqual(w.getComputedStyle(video).display, 'none', 'display:none would change playback and layout');
+  // The ad ends and the player swaps its controls: the content is visible again.
+  const player = page.document.getElementById('movie_player');
+  player.classList.remove('ad-showing');
+  player.appendChild(page.document.createElement('div'));
+  await tick(700);
+  assert.equal(w.getComputedStyle(video).visibility, 'visible');
+  page.close();
+});
+
 test('YouTube: turning ad skipping on presses Skip Ad from then on, and off stops it', async () => {
   let pressed = 0;
   const page = load({
