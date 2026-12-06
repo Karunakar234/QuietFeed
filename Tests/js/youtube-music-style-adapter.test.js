@@ -15,7 +15,7 @@ function adapterSource() {
   const end = swift.indexOf('\n    """', bodyStart);
   return swift.slice(bodyStart, end)
     .split('\n').map(line => line.replace(/^    /, '')).join('\n')
-    .replace(/\\\(youTubeMusicStyleVersion\)/g, '1')
+    .replace(/\\\(youTubeMusicStyleVersion\)/g, '2')
     .replace(/\\\\/g, '\\');
 }
 
@@ -33,8 +33,17 @@ const styles = dom => dom.window.document.querySelectorAll('#qf-youtube-music-st
 test('the home page gets one versioned style element', () => {
   const dom = open('https://music.youtube.com/');
   assert.equal(styles(dom).length, 1);
-  assert.equal(styles(dom)[0].getAttribute('data-version'), '1');
+  assert.equal(styles(dom)[0].getAttribute('data-version'), '2');
   assert.match(styles(dom)[0].textContent, /ytmusic-two-row-item-renderer/);
+  dom.window.close();
+});
+
+test('the duplicate provider search is hidden on home; the guide menu and sign-in link are not', () => {
+  const dom = open('https://music.youtube.com/');
+  const css = styles(dom)[0].textContent;
+  assert.match(css, /ytmusic-nav-bar ytmusic-search-box \{ display: none !important; \}/);
+  // Rules must never hide the guide, the sign-in link, or the playback bar.
+  assert.doesNotMatch(css, /guide-button|ServiceLogin|player-bar|ytmusic-player/);
   dom.window.close();
 });
 

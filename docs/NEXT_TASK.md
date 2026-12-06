@@ -4,7 +4,12 @@
 Phase 29 — Ad Handling (QF-023, QF-024). The skip-button mode, sanitized diagnostics, and the platform audit are built. Live verification needs a signed-in or ad-serving session on a device, so it is pending. Phase 28 (compact native media) and Phase 27 remain partial.
 
 ## Task ID
-QF-AD-002 — Capture provider ad markup and decide the existing seek and speed behavior
+QF-HEADER-009 — Decide the YouTube Music provider header rows (guide, sign-in, overflow) and continue QF-HEADER-008
+
+## Current objective (unblocked)
+QF-HEADER-008 hid the duplicate provider search on the YouTube Music home (adapter v2). The guide button, sign-in link, and overflow menu are kept on purpose. Remaining decision: whether to hide the overflow menu (provider settings, no QuietFeed equivalent yet), and whether to keep the guide. Simulator checks already recorded.
+
+## Deferred: QF-AD-002 — Capture provider ad markup and decide the existing seek and speed behavior
 
 ## Objective
 Capture the ad and Skip markup for the seven providers without rules, and the live behavior of the four with rules, using a debug build on a device signed in with the user's own account. Then add narrowly scoped rules, and resolve QF-024.
@@ -36,7 +41,7 @@ Simulator results are not device results. Do not seek, speed up, or mute ads on 
 ## Found But Not Yet Fixed
 - QF-AUTH-001 (signed-in indicator) is blocked on your `AUTH-STATUS youtube_music` line.
 - QF-024: existing YouTube, YouTube Music, and Spotify seek and speed behavior needs a compliance decision.
-- QF-HEADER-008: the provider's menu, search, and Sign in row show under the capsule on YouTube Music when signed out.
+- QF-HEADER-008 partial: provider search hidden (adapter v2). Guide, sign-in, and overflow kept on purpose; see the decision above.
 - Delete confirmations (weekly insight data, everything stored): converted to alerts with Cancel; not yet checked on the simulator (Settings route not reached).
 - QF-018, QF-019 (Spotify live ads), QF-020 (see KNOWN_ISSUES).
 

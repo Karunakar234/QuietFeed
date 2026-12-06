@@ -157,7 +157,7 @@ final class WebModel: NSObject {
     /// Versioned YouTube Music home styling adapter (QF-NATIVE-UI-001C). It styles only the home
     /// page and only the selectors measured on the simulator (2026-12-05). It never touches the mini
     /// player, playback, dialogs, or how artwork is fitted.
-    static let youTubeMusicStyleVersion = 1
+    static let youTubeMusicStyleVersion = 2
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -167,6 +167,9 @@ final class WebModel: NSObject {
             'ytmusic-two-row-item-renderer img { border-radius: 14px; }',
             'ytmusic-chip-cloud-chip-renderer { border-radius: 999px; }',
             'ytmusic-carousel-shelf-renderer { margin-bottom: 8px; }',
+            // QF-HEADER-008: QuietFeed's own search runs the same verified route, so the provider's
+            // duplicate search control is hidden. The guide menu and the sign-in link stay.
+            'ytmusic-nav-bar ytmusic-search-box { display: none !important; }',
             'html, body, ytmusic-app { background-color: #05070c; }'
         ].join('\\n');
         function inScope(loc) {

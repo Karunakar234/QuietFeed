@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube Music home: duplicate provider search hidden (QF-HEADER-008, partial)
+
+- Probe (counts and positions only, removed before commit) of the signed-out nav bar: guide button (x16, 40pt), search box (x207, 52pt), right content with the sign-in link (x267) and the overflow menu.
+- Adapter v2: hides only `ytmusic-nav-bar ytmusic-search-box` on the home page. QuietFeed's own search runs the same verified YouTube Music route from the page-actions menu.
+- Kept on purpose: the guide button (it holds destinations beyond QuietFeed's three tabs), the sign-in link (sign-in depends on it), and the overflow menu (it is the provider's own settings, not a QuietFeed control).
+- JS suite 70 of 70 (new test checks the hide rule and that guide, sign-in, and player controls are never hidden). Build passes.
+- Simulator (signed out): provider search gone; guide, Sign in, and overflow visible; content starts below the capsule. Screenshot ytm-header-search-hidden.png.
+
 ## 2026-12-06 — Delete confirmations show Cancel (QF-HEADER-005 follow-up)
 
 - "Delete weekly insight data?" and "Delete everything QuietFeed has stored on this device?" are now alerts, the same change made for the account and sign-out confirmations. Alerts always show Cancel.
