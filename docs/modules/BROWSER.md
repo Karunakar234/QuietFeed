@@ -31,6 +31,8 @@
 | Report an issue | Offered | Existing sanitized playback diagnostics sheet |
 | Close platform | Offered | Existing close action (also in the capsule) |
 
+**Provider ⋮ menu, verified on the simulator (YouTube Music, signed out):** the menu lists Open App, Get Music Premium, Settings, Terms & privacy policy, Help, and Send feedback. These map to the native overflow items as follows, but none is native yet: Settings → Provider settings; Open App → Open in official app; Send feedback and Help → the provider side of Report an issue. Native routes need a click bridge to these items (a probe for their DOM selectors comes first, QF-HEADER-010).
+
 The provider's overflow icon on YouTube Music is kept. It is removed only after an equivalent native action is verified, and it returns automatically if a native action is missing.
 
 **Pending:** current Instruments/Web Inspector hang reproduction and provider matrix verification. Use [PLATFORM_ENHANCEMENTS](../PLATFORM_ENHANCEMENTS.md) rather than recreating provider services.

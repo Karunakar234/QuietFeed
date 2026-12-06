@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — Provider ⋮ menu mapped (QF-HEADER-010, partial)
+
+- Opened YouTube Music's own ⋮ menu on the signed-out page. It lists Open App, Get Music Premium, Settings, Terms & privacy policy, Help, and Send feedback. Screenshot: provider-overflow-menu-probe.png.
+- Mapping: Settings → provider settings; Open App → open in official app; Send feedback and Help → the provider side of report an issue. None is native yet.
+- No code change. The provider ⋮ icon stays, as approved.
+- Simulator note: a tap on the captured hit point opened the provider menu; the hierarchy also reported QuietFeed's Home tree underneath. The screenshot shows the YouTube Music page with the menu open.
+
 ## 2026-12-06 — Native overflow panel for platform actions (QF-HEADER-009)
 
 - The page-actions button now opens one Obsidian Glass panel instead of the system menu. It has two sections: QuietFeed (Switch Account, QuietFeed Filters, pause and reload filters, Shrink to Mini Player, Picture in Picture, Save to QuietFeed, Browser Sessions, Report an Issue, Close) and the provider's page (Search, Refresh Page, Go Forward, Share Page, Copy Page URL, Open in Safari).
