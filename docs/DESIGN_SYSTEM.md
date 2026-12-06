@@ -51,3 +51,9 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 - A versioned, home-only style element (`qf-youtube-music-style`, `data-version=1`) on `music.youtube.com/` only. Search, playback, login, and other hosts are excluded.
 - Measured selectors (simulator, 2026-12-05): `ytmusic-two-row-item-renderer` (20 cards, artwork `img` with radius 0px before), `ytmusic-chip-cloud-chip-renderer` (11), `ytmusic-carousel-shelf-renderer` (5), `ytmusic-player-bar` (left unstyled).
 - Styles: 16pt card corners, 14pt artwork corners, pill chips, 8pt shelf gap, deep background. Artwork `object-fit` is never changed; the mini player is never styled.
+
+## Platform bottom navigation (reference match, 2026-12-05)
+
+- YouTube and YouTube Music show a floating glass capsule at the bottom of the platform screen: Home (cyan when active), Subscriptions or Explore, Library, Sessions. Items come from `PlatformScreen`; the bar never decides destinations.
+- It sits in a bottom safe-area inset, so the page's own controls stay above it. Icon-only at accessibility sizes; labels remain for VoiceOver.
+- YouTube adapter v2 hides the site's own bottom bar (`ytm-pivot-bar-renderer`) so the two never duplicate.

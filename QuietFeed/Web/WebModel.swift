@@ -91,7 +91,7 @@ final class WebModel: NSObject {
     /// Versioned YouTube styling adapter (QF-NATIVE-UI-001B). It styles only feed and watch pages,
     /// never hides or rewires controls, and removes its style when the page leaves that scope.
     /// Selectors are unverified on device until simulator screenshots confirm them.
-    static let youTubeStyleVersion = 1
+    static let youTubeStyleVersion = 2
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -99,8 +99,9 @@ final class WebModel: NSObject {
         var CSS = [
             'ytm-rich-item-renderer, ytm-video-with-context-renderer { margin: 0 12px 18px; border-radius: 16px; overflow: hidden; }',
             'ytm-rich-item-renderer img, ytm-thumbnail-cover img { border-radius: 14px; }',
-            'ytm-chip-cloud-chip-renderer { border-radius: 999px; }',
+            'ytm-chip-cloud-chip-renderer { border-radius: 999px; border: 1px solid rgba(120, 200, 230, 0.2); }',
             '#player-container-id { margin: 0 12px; border-radius: 16px; overflow: hidden; }',
+            'ytm-pivot-bar-renderer { display: none !important; }',
             'html, body, ytm-app { background-color: #05070c; }'
         ].join('\\n');
         var NOT_IN_SCOPE = new RegExp('^/(signin|ServiceLogin|accounts|consent)', 'i');

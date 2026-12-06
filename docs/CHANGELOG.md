@@ -12,6 +12,12 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-05 — Reference-match pass: platform bottom navigation (`QF-NATIVE-UI-001`)
+
+- Added a floating glass bottom capsule for YouTube (Home, Subscriptions, Library, Sessions) and YouTube Music (Home, Explore, Library, Sessions), placed as a safe-area inset so the page's own controls stay visible.
+- YouTube adapter v2 hides the site's bottom bar to avoid a duplicate, and adds thin glass borders to chips.
+- Build passes; 51 JS tests pass. Simulator screenshots saved. Mini player and header title truncation remain open.
+
 ## 2026-12-05 — YouTube Music home styling adapter v1 (`QF-NATIVE-UI-001C`)
 
 - A temporary probe measured the YouTube Music home page: 20 two-row cards with 0px artwork radius, 11 chips, 5 carousel shelves, and the player bar.

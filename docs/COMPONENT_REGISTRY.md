@@ -33,3 +33,4 @@ Check this registry before adding a type.
 | `WebModel.youTubeStyleSource` | `QuietFeed/Web/WebModel.swift` | Versioned YouTube feed styling adapter, injected for `youtube` only at document start | Feed and watch pages on `m.`/`www.youtube.com`; feed and player selectors measured in the simulator; playback controls not verified |
 | `WebModel.youTubeMusicStyleSource` | `QuietFeed/Web/WebModel.swift` | Versioned YouTube Music home styling adapter, injected for `youtube_music` at document start | Home (`/`) on `music.youtube.com` only; measured selectors |
 | `WebTopBar` search control | `QuietFeed/Theme/Primitives.swift` | Optional `onSearch` icon in the expanded platform header | Hidden when the platform has no verified route |
+| `PlatformNavigationBar` | `QuietFeed/Screens/PlatformScreen.swift` | Floating platform capsule (Home, Subscriptions/Explore, Library, Sessions); items supplied by the screen | YouTube and YouTube Music only; inset above the page |

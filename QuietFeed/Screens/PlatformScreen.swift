@@ -32,6 +32,7 @@ struct PlatformScreen: View {
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(UsageStore.self) private var usage
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(IntentRouter.self) private var intentRouter
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
@@ -149,6 +150,12 @@ struct PlatformScreen: View {
                     if minimized { miniControls }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom) {
+                    if showsPlatformNavigation && !minimized && !videoFullscreen {
+                        PlatformNavigationBar(items: platformNavigationItems)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
                 // reports frame by frame, so they line up with the site's icons and slide away
                 // with its bar rather than over the content.
@@ -315,6 +322,38 @@ struct PlatformScreen: View {
         } message: {
             Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
         }
+    }
+
+    /// YouTube and YouTube Music get QuietFeed's own floating navigation, matching the references.
+    private var showsPlatformNavigation: Bool {
+        platform.id == "youtube" || platform.id == "youtube_music"
+    }
+
+    /// Destinations that stay reachable now that the site's own bottom bar is hidden (YouTube).
+    /// Subscriptions and Explore open the provider's own pages in the current session.
+    private var platformNavigationItems: [PlatformNavigationBar.Item] {
+        let isMusic = platform.id == "youtube_music"
+        let secondary = isMusic
+            ? PlatformNavigationBar.Item(id: "explore", title: "Explore", symbol: "sparkles") {
+                session.open(platform, at: URL(string: "https://music.youtube.com/explore"))
+            }
+            : PlatformNavigationBar.Item(id: "subscriptions", title: "Subscriptions", symbol: "play.square.stack") {
+                session.open(platform, at: URL(string: "https://m.youtube.com/feed/subscriptions"))
+            }
+        return [
+            PlatformNavigationBar.Item(id: "home", title: "Home", symbol: "house.fill", isActive: true) {
+                model?.loadHome()
+            },
+            secondary,
+            PlatformNavigationBar.Item(id: "library", title: "Library", symbol: "books.vertical") {
+                // Leaving the platform first, so the app's Saved Library opens over the main tabs.
+                close()
+                intentRouter.pendingDeepLink = .library
+            },
+            PlatformNavigationBar.Item(id: "sessions", title: "Sessions", symbol: "square.stack.3d.up") {
+                showSessions = true
+            }
+        ]
     }
 
     private var browserTopBar: some View {
@@ -689,6 +728,51 @@ struct PlatformScreen: View {
         // after the app relaunches. Credentials remain managed by the website.
         try? context.save()
         return created
+    }
+}
+
+/// The floating platform navigation from the YouTube references: a glass capsule with a cyan active
+/// state. Items are supplied by the platform screen, so the bar never decides destinations itself.
+private struct PlatformNavigationBar: View {
+    struct Item: Identifiable {
+        let id: String
+        let title: String
+        let symbol: String
+        var isActive = false
+        let action: () -> Void
+    }
+
+    let items: [Item]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: Space.s4) {
+            ForEach(items) { item in
+                Button(action: item.action) {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 20, weight: .semibold))
+                        // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Text(item.title)
+                                .font(.caption2.weight(.medium))
+                                .lineLimit(1)
+                        }
+                    }
+                    .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(item.isActive ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .background(ObsidianGlass.panel.opacity(0.9), in: Capsule())
+        .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.22), lineWidth: 0.8) }
+        .padding(.horizontal, Space.s12)
+        .padding(.bottom, Space.s4)
     }
 }
 
