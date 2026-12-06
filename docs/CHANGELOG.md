@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — Ad hiding uses the engine's ad detection (QF-024 follow-up)
+
+- The earlier hiding keyed on `#movie_player.ad-showing`, which was never confirmed on a page. The engine now sets `data-stillfeed-ad` on `<html>` while its own ad detection (`ad_selectors`, confirmed `ad=yes` in the simulator log) sees an ad, and the hiding CSS applies only under that marker.
+- Ad detection uses layout, not visibility. Hiding with `visibility:hidden` had been switching detection off and on during an ad.
+- Simulator: the engine logged ads, fast-forwards, Skip Ad clicks, and ad end. No ad frame was captured, so the hidden state is not visually confirmed.
+- Results: `npm test` 72/72; build passes; `RunSomeTests` 4/4.
+
 ## 2026-12-06 — YouTube and YouTube Music ads hidden while they play (QF-024 follow-up)
 
 - User request: "don't show ad at all". Chosen option: cosmetic hiding only, no change to playback.
