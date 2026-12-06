@@ -12,6 +12,13 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-05 — YouTube watch-page player styling (`QF-NATIVE-UI-001B2`)
+
+- A temporary probe measured the watch page: the rounded container is `#player-container-id` (full width, 402x226 on the simulator); the video is 16:9 with YouTube's own `object-fit: cover`.
+- The player rule now targets only `#player-container-id`, with 12pt side margins and rounded corners. It never changes `object-fit`, so the aspect ratio is preserved.
+- The earlier `#player-container` alias matched nothing on watch pages and was removed.
+- 46 JS tests pass (1 new). Playback controls on the adapted page are not verified.
+
 ## 2026-12-05 — YouTube feed styling adapter v1 (`QF-NATIVE-UI-001B`, partial)
 
 - Added a versioned, YouTube-only styling adapter that styles feed, results, and watch pages on `m.`/`www.youtube.com`. It excludes sign-in, account, consent, and other hosts.

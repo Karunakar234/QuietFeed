@@ -79,3 +79,18 @@ test('evaluating the adapter again does not duplicate the style or the listeners
   assert.equal(styles(dom).length, 1);
   dom.window.close();
 });
+
+// QF-NATIVE-UI-001B2: the player rule targets the container measured on a watch page
+// (#player-container-id, 402x226 at full width). It must never change how the video is fitted,
+// so the original aspect ratio is preserved.
+test('the watch-page player rule targets the measured container and keeps the video fit', () => {
+  const dom = open('https://m.youtube.com/watch?v=abc');
+  const style = dom.window.document.getElementById('qf-youtube-style').textContent;
+  const playerRule = style.split('\n').find(line => line.indexOf('#player-container-id') !== -1);
+  assert.ok(playerRule, 'player rule present');
+  assert.match(playerRule, /margin: 0 12px/);
+  assert.match(playerRule, /border-radius: 16px/);
+  assert.doesNotMatch(style, /object-fit/, 'the video fit must not be overridden');
+  assert.doesNotMatch(style, /#player-container[,\s{]/, 'only the measured container is targeted');
+  dom.window.close();
+});

@@ -43,5 +43,5 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 ## YouTube feed styling adapter v1 (QF-NATIVE-UI-001B)
 
 - A versioned, YouTube-only style element (`qf-youtube-style`, `data-version=1`) on `m.youtube.com` and `www.youtube.com` feed, results, and watch pages only. Sign-in, account, and consent paths and other hosts are excluded.
-- Styles: inset rounded feed cards (12pt side margins), rounded thumbnails, pill chips, rounded player container (unverified), and a deep background.
+- Styles: inset rounded feed cards (12pt side margins), rounded thumbnails, pill chips, a rounded and inset player container on watch pages (`#player-container-id`, measured on device-simulator; `object-fit` is never changed), and a deep background.
 - Idempotent: one element, one set of history listeners per document. No polling.
