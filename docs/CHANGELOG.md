@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-05 — YouTube Music Premium card not reproduced (`QF-YTM-002`)
+
+- A temporary probe polled for the "No thanks" button across two windows while YouTube Music played. It was not found in the DOM, and the card wasn't visible in the results list either.
+- Decision deferred: no markup captured, so no rule change. Logged as QF-018.
+- Probe reverted; no net code change.
+
 ## 2026-12-05 — Spotify Premium home card hidden (`QF-SPOTIFY-002`)
 
 - A temporary debug probe captured the card's markup: a `premium-banner` div whose Close button sits one wrapper down, and whose text begins "Spotify logo" before the headline.
