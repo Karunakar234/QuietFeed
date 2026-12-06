@@ -52,6 +52,12 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 - Measured selectors (simulator, 2026-12-05): `ytmusic-two-row-item-renderer` (20 cards, artwork `img` with radius 0px before), `ytmusic-chip-cloud-chip-renderer` (11), `ytmusic-carousel-shelf-renderer` (5), `ytmusic-player-bar` (left unstyled).
 - Styles: 16pt card corners, 14pt artwork corners, pill chips, 8pt shelf gap, deep background. Artwork `object-fit` is never changed; the mini player is never styled.
 
+## Platform account panel and header tokens (QF-NATIVE-HEADER-003)
+
+- Tokens added to `ObsidianGlass`: `glassSurface` #142333, `elevatedSurface` #1C2D3D, `destructive` #FF453A. The palette's other values were already in use.
+- The header avatar (30pt, initial only) opens `PlatformAccountPanel`: a popover that becomes a sheet on iPhone, with the Obsidian panel as its background.
+- The panel shows only the local account label, the platform, and "Account status unknown". Names, emails, and signed-in status are not shown, because the app cannot verify them yet.
+
 ## Platform bottom navigation (reference match, 2026-12-05)
 
 - YouTube and YouTube Music show a floating glass capsule at the bottom of the platform screen: Home (cyan when active), Subscriptions or Explore, Library, Sessions. Items come from `PlatformScreen`; the bar never decides destinations.

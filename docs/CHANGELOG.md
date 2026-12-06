@@ -12,6 +12,13 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-06 — Header account avatar and native account panel, partial (`QF-NATIVE-HEADER-003`)
+
+- Added a 30pt account avatar to the expanded platform header. It opens a native account panel (popover, a bottom sheet on iPhone) on the Obsidian panel background.
+- The panel shows the local label, the platform, and "Account status unknown"; it never claims a signed-in state. Actions: Switch Account, Open in Safari, Sign Out (confirmed in the existing account screen).
+- Added header-spec tokens to `ObsidianGlass`. 8 focused tests pass; build passes; simulator check on YouTube.
+- Not built: QuietFeed wordmark, platform switcher, signed-in status, profile and re-authenticate, expanding search, header hiding on scroll, haptics, landscape, and removing website header elements.
+
 ## 2026-12-05 — YouTube Music mini player and Now Playing, partial (`QF-NATIVE-UI-001D`)
 
 - Added ephemeral `NowPlayingInfo` in `PlayerSession`, a mini player above the bottom capsule (artwork, title, artist, previous where the page defines it, play or pause, next, cyan progress), and an expanded Now Playing sheet. Controls reuse the page's track actions.

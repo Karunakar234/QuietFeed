@@ -315,6 +315,104 @@ struct PlatformLoadingView: View {
 
 // MARK: - Web top bar (S07–S09)
 
+/// Account facts QuietFeed can state without asking the provider. A saved account is only a local
+/// label; it proves nothing about a live session, so the status stays `unknown` until the page
+/// confirms it. Names and emails are never invented.
+struct PlatformAccountSummary: Equatable {
+    enum Status: Equatable {
+        case unknown
+    }
+
+    let platformName: String
+    let label: String
+    let initial: String
+    let status: Status
+
+    init(platformName: String, label: String?) {
+        self.platformName = platformName
+        let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.label = trimmed.isEmpty ? "Account" : trimmed
+        self.initial = String(self.label.prefix(1)).uppercased()
+        self.status = .unknown
+    }
+}
+
+/// The account panel opened from the header avatar: a native popover, which becomes a bottom sheet
+/// on iPhone. It shows only actions the app already implements; each one is hidden when unavailable.
+struct PlatformAccountPanel: View {
+    let summary: PlatformAccountSummary
+    var onSwitchAccount: (() -> Void)? = nil
+    var onOpenInSafari: (() -> Void)? = nil
+    var onSignOut: (() -> Void)? = nil
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s12) {
+            HStack(spacing: Space.s12) {
+                Text(summary.initial)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(ObsidianGlass.primaryText)
+                    .frame(width: 48, height: 48)
+                    .background(ObsidianGlass.elevatedSurface, in: Circle())
+                    .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.3), lineWidth: 0.8) }
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(summary.label)
+                        .font(.headline)
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                    Text("\(summary.platformName) · Account status unknown")
+                        .font(.footnote)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.bottom, Space.s4)
+
+            VStack(spacing: 0) {
+                if let onSwitchAccount {
+                    row("Switch Account", symbol: "person.2", action: onSwitchAccount)
+                }
+                if let onOpenInSafari {
+                    row("Open in Safari", symbol: "safari", action: onOpenInSafari)
+                }
+                if let onSignOut {
+                    row("Sign Out…", symbol: "rectangle.portrait.and.arrow.right", isDestructive: true, action: onSignOut)
+                }
+            }
+            .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .padding(Space.s16)
+        .frame(minWidth: 280)
+        .presentationCompactAdaptation(.sheet)
+        // Obsidian Glass behind the sheet, not the system grey material.
+        .presentationBackground(ObsidianGlass.panel)
+    }
+
+    private func row(_ title: String, symbol: String, isDestructive: Bool = false,
+                     action: @escaping () -> Void) -> some View {
+        Button {
+            dismiss()
+            action()
+        } label: {
+            HStack(spacing: Space.s12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: .medium))
+                    .frame(width: 24)
+                Text(title).font(.body)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+            }
+            .foregroundStyle(isDestructive ? ObsidianGlass.destructive : ObsidianGlass.primaryText)
+            .frame(minHeight: Layout.minTap)
+            .padding(.horizontal, Space.s16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct WebTopBar: View {
     let title: String
     var platformID = ""
@@ -345,6 +443,7 @@ struct WebTopBar: View {
     var currentURL: URL? = nil
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
+    @State private var showsAccountPanel = false
 
     /// A minimal header kept apart from the page, so it never sits over the site's own controls:
     /// Back and the platform's name on the leading side, Refresh, Mini Player and Close on the
@@ -432,6 +531,31 @@ struct WebTopBar: View {
             }
 
             Spacer(minLength: 0)
+
+            if accountLabel != nil {
+                Button {
+                    showsAccountPanel = true
+                } label: {
+                    Text(PlatformAccountSummary(platformName: title, label: accountLabel).initial)
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                        .frame(width: 30, height: 30)
+                        .background(ObsidianGlass.elevatedSurface, in: Circle())
+                        .overlay { Circle().strokeBorder(accent.opacity(0.5), lineWidth: 0.8) }
+                        .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Account, \(accountLabel ?? "")")
+                .accessibilityHint("Opens the account panel")
+                .popover(isPresented: $showsAccountPanel, arrowEdge: .top) {
+                    PlatformAccountPanel(
+                        summary: PlatformAccountSummary(platformName: title, label: accountLabel),
+                        onSwitchAccount: onAccount,
+                        onOpenInSafari: onOpenInSafari,
+                        onSignOut: onAccount
+                    )
+                }
+            }
 
             if let onSearch {
                 Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)

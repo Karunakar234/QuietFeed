@@ -741,6 +741,26 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformAccountSummaryTests {
+    @Test func labelIsTrimmedAndFallsBackWhenEmpty() {
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: "  Main  ").label == "Main")
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: "   ").label == "Account")
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: nil).label == "Account")
+    }
+
+    @Test func initialIsTheUppercasedFirstCharacter() {
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: "karunakar").initial == "K")
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: nil).initial == "A")
+    }
+
+    @Test func savedAccountNeverImpliesSignedIn() {
+        // A saved account is only a local label; the status must stay unknown until a page confirms it.
+        for label in ["Main", "Work", nil] {
+            #expect(PlatformAccountSummary(platformName: "YouTube Music", label: label).status == .unknown)
+        }
+    }
+}
+
 @Suite struct LoadFailureSourceTests {
     private let youtube = Platform(
         id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,

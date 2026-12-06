@@ -14,6 +14,10 @@ enum ObsidianGlass {
     static let primaryText = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255)
     static let secondaryText = Color(red: 167 / 255, green: 178 / 255, blue: 192 / 255)
     static let hairline = Color.white.opacity(0.16)
+    /// Header-spec tokens (QF-NATIVE-HEADER-003): glass and elevated surfaces, a destructive colour.
+    static let glassSurface = Color(red: 20 / 255, green: 35 / 255, blue: 51 / 255)
+    static let elevatedSurface = Color(red: 28 / 255, green: 45 / 255, blue: 61 / 255)
+    static let destructive = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
     static let selectedHairline = cyan.opacity(0.72)
     static let restrainedShadow = Color.black.opacity(0.28)
 }
