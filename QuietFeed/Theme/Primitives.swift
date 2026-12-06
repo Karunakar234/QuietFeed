@@ -319,21 +319,18 @@ struct PlatformLoadingView: View {
 /// label; it proves nothing about a live session, so the status stays `unknown` until the page
 /// confirms it. Names and emails are never invented.
 struct PlatformAccountSummary: Equatable {
-    enum Status: Equatable {
-        case unknown
-    }
-
     let platformName: String
     let label: String
     let initial: String
-    let status: Status
+    /// Provider-side state from the page's read-only check. Unknown unless a check reported it.
+    let status: ProviderAuthStatus
 
-    init(platformName: String, label: String?) {
+    init(platformName: String, label: String?, status: ProviderAuthStatus = .unknown) {
         self.platformName = platformName
         let trimmed = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.label = trimmed.isEmpty ? "Account" : trimmed
         self.initial = String(self.label.prefix(1)).uppercased()
-        self.status = .unknown
+        self.status = status
     }
 }
 
@@ -344,6 +341,8 @@ struct PlatformAccountPanel: View {
     var onSwitchAccount: (() -> Void)? = nil
     var onOpenInSafari: (() -> Void)? = nil
     var onSignOut: (() -> Void)? = nil
+    /// Opens the provider's own page, where its sign-in runs. Shown only for signed-out or challenged states.
+    var onSignIn: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -357,8 +356,8 @@ struct PlatformAccountPanel: View {
                 .foregroundStyle(ObsidianGlass.secondaryText)
                 .padding(.bottom, Space.s4)
 
-            // The local label and initial only. Name, email, and signed-in state need a verified
-            // provider signal, so they stay out until one exists.
+            // The label is the QuietFeed account's own name, not the provider's. The status comes from the
+            // provider page's structure. No name, email, or token is read from either.
             HStack(spacing: Space.s12) {
                 Text(summary.initial)
                     .font(.title2.weight(.bold))
@@ -371,12 +370,22 @@ struct PlatformAccountPanel: View {
                     Text(summary.label)
                         .font(.headline)
                         .foregroundStyle(ObsidianGlass.primaryText)
-                    Text("Account status unknown")
-                        .font(.caption.weight(.semibold))
+                    Text("QuietFeed account")
+                        .font(.caption)
                         .foregroundStyle(ObsidianGlass.secondaryText)
-                        .padding(.horizontal, Space.s8)
-                        .padding(.vertical, 3)
-                        .background(ObsidianGlass.elevatedSurface, in: Capsule())
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Self.statusColor(summary.status))
+                            .frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                        Text(Self.statusTitle(summary.status))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(ObsidianGlass.primaryText)
+                    }
+                    .padding(.horizontal, Space.s8)
+                    .padding(.vertical, 3)
+                    .background(ObsidianGlass.elevatedSurface, in: Capsule())
+                    .accessibilityElement(children: .combine)
                 }
                 Spacer(minLength: 0)
             }
@@ -385,6 +394,15 @@ struct PlatformAccountPanel: View {
             .accessibilityElement(children: .combine)
 
             VStack(spacing: Space.s8) {
+                if let onSignIn, summary.status == .signedOut || summary.status == .authenticationRequired {
+                    if summary.status == .authenticationRequired {
+                        row("Re-authenticate", subtitle: "Sign in again on the provider's page",
+                            symbol: "arrow.triangle.2.circlepath", action: onSignIn)
+                    } else {
+                        row("Sign In", subtitle: "Open \(summary.platformName) to sign in on its own page",
+                            symbol: "person.crop.circle.badge.plus", action: onSignIn)
+                    }
+                }
                 if let onSwitchAccount {
                     row("Switch Account", subtitle: "Use another account in QuietFeed",
                         symbol: "person.2", action: onSwitchAccount)
@@ -412,6 +430,23 @@ struct PlatformAccountPanel: View {
         .presentationCompactAdaptation(.sheet)
         // Obsidian Glass behind the sheet, not the system grey material.
         .presentationBackground(ObsidianGlass.panel)
+    }
+
+    static func statusTitle(_ status: ProviderAuthStatus) -> String {
+        switch status {
+        case .signedIn: return "Signed in"
+        case .signedOut: return "Signed out"
+        case .authenticationRequired: return "Authentication required"
+        case .unknown: return "Account status unknown"
+        }
+    }
+
+    static func statusColor(_ status: ProviderAuthStatus) -> Color {
+        switch status {
+        case .signedIn: return ObsidianGlass.success
+        case .authenticationRequired: return ObsidianGlass.destructive
+        case .signedOut, .unknown: return ObsidianGlass.secondaryText
+        }
     }
 
     /// Each action dismisses the panel first, then runs. Subtitles say what the action does, so
@@ -476,6 +511,9 @@ struct WebTopBar: View {
     var onOpenInSafari: (() -> Void)? = nil
     /// Shown only where the platform has a verified search route; nil hides the control.
     var onSearch: (() -> Void)? = nil
+    /// Provider sign-in state. The avatar shows it; Sign In or Re-authenticate lives in the account panel.
+    var authStatus: ProviderAuthStatus = .unknown
+    var onSignIn: (() -> Void)? = nil
     var currentURL: URL? = nil
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
@@ -578,17 +616,26 @@ struct WebTopBar: View {
                         .frame(width: 30, height: 30)
                         .background(ObsidianGlass.elevatedSurface, in: Circle())
                         .overlay { Circle().strokeBorder(accent.opacity(0.5), lineWidth: 0.8) }
+                        .overlay(alignment: .bottomTrailing) {
+                            Circle()
+                                .fill(PlatformAccountPanel.statusColor(authStatus))
+                                .frame(width: 9, height: 9)
+                                .overlay { Circle().strokeBorder(ObsidianGlass.background, lineWidth: 1.5) }
+                                .offset(x: 1, y: 1)
+                                .accessibilityHidden(true)
+                        }
                         .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Account, \(accountLabel ?? "")")
+                .accessibilityLabel("Account, \(accountLabel ?? ""), \(PlatformAccountPanel.statusTitle(authStatus))")
                 .accessibilityHint("Opens the account panel")
                 .popover(isPresented: $showsAccountPanel, arrowEdge: .top) {
                     PlatformAccountPanel(
-                        summary: PlatformAccountSummary(platformName: title, label: accountLabel),
+                        summary: PlatformAccountSummary(platformName: title, label: accountLabel, status: authStatus),
                         onSwitchAccount: onAccount,
                         onOpenInSafari: onOpenInSafari,
-                        onSignOut: onAccount
+                        onSignOut: onAccount,
+                        onSignIn: onSignIn
                     )
                 }
             }

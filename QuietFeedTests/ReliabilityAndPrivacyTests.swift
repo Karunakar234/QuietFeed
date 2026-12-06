@@ -756,6 +756,67 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct ProviderAuthStatusTests {
+    @Test func resolvesOnlyUnambiguousReadings() {
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 0, authenticationRequired: 0) == .unknown)
+        #expect(ProviderAuthProbe.resolve(signedIn: 1, signedOut: 0, authenticationRequired: 0) == .signedIn)
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 1, authenticationRequired: 0) == .signedOut)
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 0, authenticationRequired: 1) == .authenticationRequired)
+        // Conflicting markers never pick a side.
+        #expect(ProviderAuthProbe.resolve(signedIn: 1, signedOut: 1, authenticationRequired: 0) == .unknown)
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 1, authenticationRequired: 1) == .unknown)
+        #expect(ProviderAuthProbe.resolve(signedIn: 1, signedOut: 0, authenticationRequired: 1) == .unknown)
+    }
+
+    @Test func parsesOnlyWellFormedCounts() {
+        #expect(ProviderAuthProbe.status(fromScriptResult: "1,0,0") == .signedIn)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "0,1,0") == .signedOut)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "0,0,1") == .authenticationRequired)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "0,0,0") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "unknown") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "1,0") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "a,b,c") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: nil) == .unknown)
+    }
+
+    @Test func onlyPlatformsWithVerifiedIndicatorsGetAScript() {
+        for platform in BundledRuleProvider.loadNow().platforms where platform.id != "youtube_music" {
+            #expect(ProviderAuthProbe.script(for: platform.id) == nil, "\(platform.id) has no verified indicator")
+        }
+        #expect(ProviderAuthProbe.script(for: "youtube_music") != nil)
+    }
+
+    @Test func scriptIsReadOnlyAndRunsOnlyInTheTopFrameOfTheProviderHost() {
+        let script = ProviderAuthProbe.script(for: "youtube_music") ?? ""
+        for forbidden in ["innerText", "textContent", "innerHTML", "outerHTML", "value", "cookie",
+                          "Storage", "getAttribute", "fetch(", "XMLHttpRequest", "postMessage"] {
+            #expect(!script.contains(forbidden), "script must not reference \(forbidden)")
+        }
+        #expect(script.contains("window.top !== window"))
+        #expect(script.contains("\"music.youtube.com\""))
+    }
+
+    @Test func indicatorsAreStructuralSelectorsWithoutTextMatching() {
+        for platform in BundledRuleProvider.loadNow().platforms {
+            guard let indicators = ProviderAuthProbe.indicators(for: platform.id) else { continue }
+            for selector in indicators.signedIn + indicators.signedOut + indicators.authenticationRequired {
+                #expect(!selector.contains(":contains("), "\(platform.id) selector must not match text")
+                #expect(!selector.contains("value"), "\(platform.id) selector must not read values")
+            }
+        }
+    }
+
+    @Test func hostRuleRejectsOtherHostsAndLookalikes() {
+        #expect(ProviderAuthProbe.allowsHost("music.youtube.com", platformID: "youtube_music"))
+        #expect(ProviderAuthProbe.allowsHost("x.music.youtube.com", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("xmusic.youtube.com", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("music.youtube.com.example.net", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("www.youtube.com", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost(nil, platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("music.youtube.com", platformID: "youtube"))
+    }
+}
+
 @Suite struct PlatformAccountSummaryTests {
     @Test func labelIsTrimmedAndFallsBackWhenEmpty() {
         #expect(PlatformAccountSummary(platformName: "YouTube", label: "  Main  ").label == "Main")

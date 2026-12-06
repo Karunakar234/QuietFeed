@@ -15,6 +15,10 @@ import WebKit
 final class WebModel: NSObject {
     let platform: Platform
     private(set) var state: WebState = .loading(progress: 0)
+    /// Provider-side sign-in state from the last read-only check. Reset on every navigation.
+    private(set) var authStatus: ProviderAuthStatus = .unknown
+    /// Bumped on every navigation so a check that finishes late can't write a stale result.
+    private var authCheckGeneration = 0
     private(set) var isSingleItem = false
     private(set) var canGoBack = false
     private(set) var canGoForward = false
@@ -1600,6 +1604,9 @@ extension WebModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         state = .loading(progress: webView.estimatedProgress)
+        // A new page, account, or session starts unknown until its own check reports.
+        authCheckGeneration += 1
+        authStatus = .unknown
         armLoadWatchdog()
         loadStartedAt = .now
         diagnostics.record(.loadStarted)
@@ -1642,9 +1649,29 @@ extension WebModel: WKNavigationDelegate {
             })();
             """)
         }
+        checkProviderAuthStatus(webView)
         #if canImport(UIKit)
         refreshControl?.endRefreshing()
         #endif
+    }
+
+    /// One delayed, read-only check per finished main-frame load. Single-page apps often draw their
+    /// header after `didFinish`, so the check waits briefly once. It never polls.
+    private func checkProviderAuthStatus(_ webView: WKWebView) {
+        guard let script = ProviderAuthProbe.script(for: platform.id) else { return }
+        let generation = authCheckGeneration
+        Task { @MainActor [weak self, weak webView] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, let webView, self.authCheckGeneration == generation,
+                  ProviderAuthProbe.allowsHost(webView.url?.host, platformID: self.platform.id) else { return }
+            let result = try? await webView.evaluateJavaScript(script)
+            guard self.authCheckGeneration == generation else { return }
+            self.authStatus = ProviderAuthProbe.status(fromScriptResult: result as? String)
+            #if DEBUG
+            // Status word only; no page content, account data, or cookies.
+            print("AUTH-STATUS \(self.platform.id) \(self.authStatus.rawValue)")
+            #endif
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

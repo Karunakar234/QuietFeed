@@ -195,3 +195,103 @@ struct CleanupRetryLedger {
         record(pending.subtracting(identifiers))
     }
 }
+
+/// Provider-side sign-in state, read from the page's public structure. Only `signedIn` and `signedOut`
+/// come from a page; `authenticationRequired` is reported when a page shows a sign-in challenge. A
+/// saved QuietFeed account never produces any of these by itself.
+enum ProviderAuthStatus: String, Equatable, Sendable {
+    case signedIn
+    case signedOut
+    case authenticationRequired
+    case unknown
+}
+
+/// Read-only, provider-specific sign-in checks. Each script only asks whether narrow structural
+/// elements exist. It never reads their text, attributes, values, cookies, or storage, and it never
+/// runs in an embedded frame or on another host. Platforms without a verified indicator return nil.
+enum ProviderAuthProbe {
+    struct Indicators: Equatable {
+        let hosts: [String]
+        let signedIn: [String]
+        let signedOut: [String]
+        let authenticationRequired: [String]
+    }
+
+    /// Only indicators checked on a live page belong here. YouTube (m.youtube.com) showed no reliable
+    /// logged-out marker, so it has none. A signed-in marker is not yet verified for any platform, so
+    /// `signedIn` is empty everywhere.
+    static func indicators(for platformID: String) -> Indicators? {
+        switch platformID {
+        case "youtube_music":
+            // Seen on the logged-out page: the nav bar's sign-in link.
+            return Indicators(
+                hosts: ["music.youtube.com"],
+                signedIn: [],
+                signedOut: ["ytmusic-nav-bar a[href*=\"ServiceLogin\"]"],
+                authenticationRequired: []
+            )
+        default:
+            return nil
+        }
+    }
+
+    /// One reading resolves to a status. Zero matches or conflicting matches stay unknown.
+    static func resolve(signedIn: Int, signedOut: Int, authenticationRequired: Int) -> ProviderAuthStatus {
+        let matchingKinds = [signedIn, signedOut, authenticationRequired].filter { $0 > 0 }.count
+        guard matchingKinds == 1 else { return .unknown }
+        if signedIn > 0 { return .signedIn }
+        if signedOut > 0 { return .signedOut }
+        return .authenticationRequired
+    }
+
+    /// Parses the script's "signedIn,signedOut,authRequired" counts. Anything else is unknown.
+    static func status(fromScriptResult result: String?) -> ProviderAuthStatus {
+        guard let result else { return .unknown }
+        let counts = result.split(separator: ",", omittingEmptySubsequences: false).compactMap { Int($0) }
+        guard counts.count == 3 else { return .unknown }
+        return resolve(signedIn: counts[0], signedOut: counts[1], authenticationRequired: counts[2])
+    }
+
+    /// The page-side script. It returns counts only. The host check and the top-frame check run inside
+    /// the page, and the Swift side repeats the host check before it applies a result.
+    static func script(for platformID: String) -> String? {
+        guard let indicators = indicators(for: platformID),
+              let hosts = jsonArray(indicators.hosts),
+              let signedIn = jsonArray(indicators.signedIn),
+              let signedOut = jsonArray(indicators.signedOut),
+              let authRequired = jsonArray(indicators.authenticationRequired) else { return nil }
+        return """
+        (function () {
+          try {
+            if (window.top !== window) return 'unknown';
+            var host = location.hostname;
+            var allowed = \(hosts).some(function (h) {
+              return host === h || host.slice(-(h.length + 1)) === '.' + h;
+            });
+            if (!allowed) return 'unknown';
+            function count(selectors) {
+              var n = 0;
+              selectors.forEach(function (s) {
+                try { if (document.querySelector(s)) n++; } catch (e) {}
+              });
+              return n;
+            }
+            return [count(\(signedIn)), count(\(signedOut)), count(\(authRequired))].join(',');
+          } catch (e) {
+            return 'unknown';
+          }
+        })();
+        """
+    }
+
+    /// The hosts a platform's indicators apply to. Used to reject a result when the page has moved on.
+    static func allowsHost(_ host: String?, platformID: String) -> Bool {
+        guard let host, let hosts = indicators(for: platformID)?.hosts else { return false }
+        return hosts.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
+
+    private static func jsonArray(_ values: [String]) -> String? {
+        guard let data = try? JSONEncoder().encode(values) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}

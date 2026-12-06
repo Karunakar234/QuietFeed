@@ -1,5 +1,17 @@
 # Development Changelog
 
+## 2026-12-06 — Read-only provider sign-in status (`QF-NATIVE-HEADER-003`, partial)
+
+- Added `ProviderAuthStatus` (signedIn, signedOut, authenticationRequired, unknown) and `ProviderAuthProbe`. The probe is a single read-only script per platform. It counts narrow structural elements, returns only counts, and runs only in the top frame of the provider's host. It never reads text, attributes, values, cookies, or storage.
+- One check runs after each main-frame load, with one 3-second delay for the page to draw. No polling. A result that arrives after another navigation is discarded. Every navigation starts as `unknown`, so account and session switches reset the status.
+- Conflicting or zero matches resolve to `unknown`. A saved QuietFeed account never implies signed in.
+- YouTube Music: one signed-out indicator, verified on the logged-out simulator page (`AUTH-STATUS youtube_music signedOut`). YouTube (m.youtube.com): no reliable indicator found on the logged-out page, so it stays unknown.
+- Signed-in indicators are empty on every platform. No signed-in page has been observed, so none is trusted yet.
+- Header: avatar status dot (green signed in, red authentication required, grey otherwise). The account panel shows the status and a Sign In or Re-authenticate row, which opens the provider's home page in the same session.
+- Account panel labels the QuietFeed label as a QuietFeed account, so it is not mistaken for the provider's identity.
+- 11 Swift tests pass (ProviderAuthStatusTests, PlatformAccountSummaryTests, PlatformSwitcherTests). Simulator: signed-out panel and Sign In navigation verified.
+- Not verified: the signed-in side on any platform, and the sign-out path. The signed-out result on YouTube Music is not yet checked against a signed-in account, so a signed-in user could see "Signed out" until a signed-in marker is verified on device.
+
 ## 2026-12-06 — Inline platform search bar and header checks (`QF-NATIVE-HEADER-003`, partial)
 
 - Replaced the platform search sheet with a glass bar beneath the header: a field with the platform-aware placeholder, a clear button, Cancel, and recent searches. Submit uses the existing `PlatformSearchRoute`, records history, and opens the result in the current session. The header's search control toggles the bar, with a light selection haptic.

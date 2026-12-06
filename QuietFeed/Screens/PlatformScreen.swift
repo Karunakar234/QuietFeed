@@ -437,6 +437,8 @@ struct PlatformScreen: View {
             onToggleFilters: { toggleFilters() },
             onOpenInSafari: openInSafari,
             onSearch: PlatformSearchRoute.supports(platform.id) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
+            authStatus: model?.authStatus ?? .unknown,
+            onSignIn: { session.open(platform, at: platform.baseUrl) },
             currentURL: model?.currentURL
         )
     }
