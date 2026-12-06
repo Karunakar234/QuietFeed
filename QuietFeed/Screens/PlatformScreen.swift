@@ -52,6 +52,8 @@ struct PlatformScreen: View {
     @State private var showSessions = false
     @State private var showSearch = false
     @State private var showPlatformSwitcher = false
+    @State private var miniControlsShown = false
+    @State private var miniControlsHideTask: Task<Void, Never>?
     @State private var showNowPlaying = false
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
@@ -595,17 +597,67 @@ struct PlatformScreen: View {
 
     /// The minimized player is deliberately just the video. Tap restores it; VoiceOver exposes
     /// Expand and Close without placing controls or metadata over the picture.
+    /// Tapping the video shows three temporary controls (play or pause, expand, close) for a few seconds.
+    /// The picture itself carries no metadata. Expand stays on VoiceOver's Expand action as well.
     private var miniControls: some View {
-        Button(action: expand) {
-            Color.clear.contentShape(Rectangle())
+        ZStack {
+            Button(action: revealMiniControls) {
+                Color.clear.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement()
+            .accessibilityLabel("\(platform.name) video mini player")
+            .accessibilityHint("Double-tap to show controls. Drag to reposition.")
+            .accessibilityAction(named: "Expand") { expand() }
+            .accessibilityAction(named: "Close") { close() }
+            .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
+
+            if miniControlsShown {
+                miniControlBar
+                    .transition(.opacity)
+            }
         }
+    }
+
+    private var miniControlBar: some View {
+        let isPlaying = session.playbackSnapshot.phase == .playing
+        return HStack(spacing: Space.s4) {
+            Button {
+                model?.togglePlayback()
+                revealMiniControls()
+            } label: {
+                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+            }
+            .accessibilityLabel(isPlaying ? "Pause" : "Play")
+            Button(action: expand) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+            }
+            .accessibilityLabel("Expand video")
+            Button(action: close) {
+                Image(systemName: "xmark")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+            }
+            .accessibilityLabel("Close video")
+        }
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .padding(.horizontal, Space.s4)
+        .background(ObsidianGlass.glassSurface.opacity(0.92), in: Capsule())
+        .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.35), lineWidth: 0.8) }
         .buttonStyle(.plain)
-        .accessibilityElement()
-        .accessibilityLabel("\(platform.name) video mini player")
-        .accessibilityHint("Double-tap to expand. Drag to reposition.")
-        .accessibilityAction(named: "Expand") { expand() }
-        .accessibilityAction(named: "Close") { close() }
-        .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
+    }
+
+    /// Shows the temporary controls and hides them again after a few seconds without a tap.
+    private func revealMiniControls() {
+        miniControlsHideTask?.cancel()
+        withAnimation(reduceMotion ? nil : Motion.gentle) { miniControlsShown = true }
+        miniControlsHideTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : Motion.gentle) { miniControlsShown = false }
+        }
     }
 
     /// The light rim Liquid Glass panels have, drawn around the page and the mini-player.

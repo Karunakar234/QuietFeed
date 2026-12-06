@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-06 — Video player audit and mini player controls (QF-NATIVE-005D, partial)
+
+- Audit, YouTube video (provider page vs QuietFeed). Native in QuietFeed: Shrink to mini player and Back in the toolbar, Search, Share, Save to QuietFeed, Reload, Picture in Picture (when the capability is available), Close. Mini player: video only, rounded corners, glass edge, drag and corner snapping (existing), tap to show controls, Expand and Close, VoiceOver Expand and Close actions. Provider page: play or pause, seek, fullscreen, captions, speed, audio, info, subscribe, like and dislike, comments. Absent natively: forward and back seek buttons, speed, captions, and audio route. These stay in the provider's own player; none were invented.
+- Mini player controls: tapping the video shows play or pause, Expand, and Close for about 3 seconds. Previously a tap expanded directly. Expand remains one tap away and on the VoiceOver Expand action. This is a trade-off between the two requirements (tap to expand, temporary controls).
+- Simulator (YouTube, watch page of a playing video): Shrink from the page actions menu produced a video-only mini player; tapping it showed the three controls; Expand returned to the watch page ("Opening YouTube"). Screenshots: 005d-mini-controls.png, 005d-after-expand.png.
+- Timing note: the controls hide after 3 seconds. The simulator needs the reveal tap and the Expand tap in one command to hit Expand reliably.
+- Build passes. JS suite unchanged (55 of 55).
+- Not verified: drag and corner snapping after this change; Picture in Picture outside QuietFeed (a device check); Close from the new visible control.
+
 ## 2026-12-06 — YouTube Home feed spacing (QF-NATIVE-005C, partial)
 
 - Measured on the logged-out simulator (m.youtube.com, Home): 4 feed cards, 14 chips, 1 section wrapper, 13 thumbnails. The existing adapter selectors match these. The probe logged only counts and sizes; it was removed.
