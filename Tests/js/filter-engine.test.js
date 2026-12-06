@@ -114,7 +114,26 @@ test('DOM mutations scope hide-rule scans to newly added subtrees', async () => 
   page.close();
 });
 
-test('YouTube: ad skip advances and mutes playback when enabled', async () => {
+test('YouTube: during an ad, the Skip Ad control is pressed and the media is not seeked, muted, or sped up', async () => {
+  let pressed = 0;
+  const page = load({
+    url: 'https://m.youtube.com/watch?v=test',
+    html: '<div id="movie_player" class="ad-showing"><video></video><button class="ytp-ad-skip-button">Skip Ad</button></div>',
+    rules: defaultRules('youtube', { skip_ads: true }),
+    // The engine's first check runs during boot, so the listener must exist before boot.
+    beforeBoot: w => { w.document.addEventListener('click', e => { if (e.target.classList.contains('ytp-ad-skip-button')) pressed++; }, true); }
+  });
+  const media = page.document.querySelector('video');
+  Object.defineProperty(media, 'duration', { configurable: true, value: 30 });
+  await tick(250);
+  assert.equal(pressed, 1);
+  assert.equal(media.currentTime, 0);
+  assert.equal(media.muted, false);
+  assert.equal(media.playbackRate, 1);
+  page.close();
+});
+
+test('YouTube: an ad with no Skip Ad control leaves the media alone', async () => {
   const page = load({
     url: 'https://m.youtube.com/watch?v=test',
     html: '<div id="movie_player" class="ad-showing"><video></video></div>',
@@ -123,9 +142,9 @@ test('YouTube: ad skip advances and mutes playback when enabled', async () => {
   const media = page.document.querySelector('video');
   Object.defineProperty(media, 'duration', { configurable: true, value: 30 });
   await tick(250);
-  assert.ok(media.currentTime > 29, `currentTime should be advanced: ${media.currentTime}`);
-  assert.equal(media.muted, true);
-  assert.equal(media.playbackRate, 16);
+  assert.equal(media.currentTime, 0);
+  assert.equal(media.muted, false);
+  assert.equal(media.playbackRate, 1);
   page.close();
 });
 
@@ -157,21 +176,20 @@ test('YouTube: ad skip does not alter playback when disabled', async () => {
   page.close();
 });
 
-test('YouTube: disabling ad skip dynamically restores playback', async () => {
+test('YouTube: turning ad skipping on presses Skip Ad from then on, and off stops it', async () => {
+  let pressed = 0;
   const page = load({
     url: 'https://m.youtube.com/watch?v=test',
-    html: '<div id="movie_player" class="ad-showing"><video></video></div>',
-    rules: defaultRules('youtube', { skip_ads: true })
+    html: '<div id="movie_player" class="ad-showing"><video></video><button class="ytp-ad-skip-button">Skip Ad</button></div>',
+    rules: defaultRules('youtube', { skip_ads: false }),
+    beforeBoot: w => { w.document.addEventListener('click', e => { if (e.target.classList.contains('ytp-ad-skip-button')) pressed++; }, true); }
   });
-  const media = page.document.querySelector('video');
-  Object.defineProperty(media, 'duration', { configurable: true, value: 30 });
   await tick(250);
-  assert.equal(media.muted, true);
-  // User toggles skip_ads off in filter module
-  page.window.__stillfeed.update(defaultRules('youtube', { skip_ads: false }));
-  await tick(50);
-  assert.equal(media.muted, false);
-  assert.equal(media.playbackRate, 1);
+  assert.equal(pressed, 0, 'ad skipping is off, so nothing is pressed');
+  // User toggles skip_ads on in the filter module
+  page.window.__stillfeed.update(defaultRules('youtube', { skip_ads: true }));
+  await tick(250);
+  assert.equal(pressed, 1);
   page.close();
 });
 
@@ -225,12 +243,12 @@ test('YouTube Music: an invisible button is not pressed', async () => {
   page.close();
 });
 
-// Counts how often the engine looks for YouTube's player: once per ad check.
+// Counts ad checks: each check looks up the YouTube ad indicator once.
 function countPlayerLookups(window) {
   const counter = { n: 0 };
-  const original = window.Document.prototype.querySelector;
-  window.Document.prototype.querySelector = function (selector) {
-    if (typeof selector === 'string' && selector.includes('#movie_player')) counter.n++;
+  const original = window.Document.prototype.querySelectorAll;
+  window.Document.prototype.querySelectorAll = function (selector) {
+    if (selector === '#movie_player.ad-showing') counter.n++;
     return original.call(this, selector);
   };
   return counter;

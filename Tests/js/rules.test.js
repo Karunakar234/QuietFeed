@@ -3,13 +3,13 @@ const assert = require('node:assert/strict');
 const { RULESET } = require('./harness');
 const { JSDOM } = require('jsdom');
 
-const ACTIONS = new Set(['hide', 'remove', 'redirect', 'block_navigation', 'disable_scroll', 'skip_ads', 'autohide_top', 'autohide_bottom', 'click']);
+const ACTIONS = new Set(['hide', 'remove', 'redirect', 'block_navigation', 'disable_scroll', 'skip_ads', 'skip_ad_button', 'autohide_top', 'autohide_bottom', 'click']);
 
 test('skip_ads rules are configured with valid actions and toggles', () => {
   const skipRules = RULESET.rules.filter(rule => rule.key === 'skip_ads');
   assert.ok(skipRules.length > 0, 'skip_ads rules should exist');
   for (const rule of skipRules) {
-    assert.ok(rule.action === 'skip_ads' || rule.action === 'hide');
+    assert.ok(['skip_ads', 'skip_ad_button', 'hide'].includes(rule.action));
     assert.equal(rule.title, 'Skip ads');
     assert.equal(rule.default_on, true);
   }

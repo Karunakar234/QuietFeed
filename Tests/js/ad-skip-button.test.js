@@ -13,6 +13,8 @@ const AD = '<div data-fx="ad">Ad</div>';
 // The engine can click during boot, so the listener must exist before boot runs.
 function open({ html, diagnostics = true, rules = [RULE] }) {
   const clickLog = [];
+  // Providers play ads through a media element, and the engine only checks pages that have one.
+  if (!/<video/.test(html)) html += '<video></video>';
   const page = load({
     url: 'https://provider.example/watch?v=1', html, rules,
     // Same order as the app: diagnostics switch before boot.

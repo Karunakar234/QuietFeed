@@ -452,7 +452,8 @@
     state.adCheckTimer = null;
     lastAdCheck = Date.now();
     if (!hasSkipAdsRule()) {
-      if (skipButtonRule()) checkSkipButtonAd();
+      // Button mode uses the same media gate: no video or audio on the page means no ad to check.
+      if (skipButtonRule() && mightBePlayingAd()) checkSkipButtonAd();
       return;
     }
     if (!mightBePlayingAd()) { restoreMedia(); return; }
