@@ -29,6 +29,8 @@ struct NowPlayingInfo: Equatable, Sendable {
     let creator: String?
     let thumbnailURL: URL?
     let duration: Double?
+    /// From the page's media session. Transient: not saved with the media record.
+    var album: String? = nil
 }
 
 struct PlaybackSnapshot: Equatable, Sendable {

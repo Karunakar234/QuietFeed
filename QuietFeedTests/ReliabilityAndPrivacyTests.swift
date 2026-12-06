@@ -696,6 +696,18 @@ private func makeDefaults() -> (UserDefaults, String) {
         NowPlayingInfo(platformID: platform, title: "Quiet", creator: nil, thumbnailURL: nil, duration: nil)
     }
 
+    @Test func albumIsTrimmedAndAbsentWhenEmptyOrMissing() {
+        #expect(WebModel.albumName(from: ["album": "  Comfort in Sound  "]) == "Comfort in Sound")
+        #expect(WebModel.albumName(from: ["album": "   "]) == nil)
+        #expect(WebModel.albumName(from: ["title": "Quiet"]) == nil)
+        #expect(WebModel.albumName(from: nil) == nil)
+        #expect(WebModel.albumName(from: ["album": String(repeating: "a", count: 400)])?.count == 180)
+    }
+
+    @Test func nowPlayingAlbumDefaultsToNoAlbum() {
+        #expect(info().album == nil)
+    }
+
     @Test func timesAreFormattedWithoutNegativeOrHourRollover() {
         #expect(NowPlayingFormat.time(0) == "0:00")
         #expect(NowPlayingFormat.time(65.9) == "1:05")

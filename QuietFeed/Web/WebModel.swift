@@ -55,7 +55,9 @@ final class WebModel: NSObject {
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
     @ObservationIgnored private var playbackPosition: Double?
     @ObservationIgnored private var playbackWasPlaying = false
-    @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool, MediaMetadata?) -> Void)?
+    /// The album the page last reported for the current track. Transient, reset on navigation.
+    @ObservationIgnored private var nowPlayingAlbum: String?
+    @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool, MediaMetadata?, String?) -> Void)?
     @ObservationIgnored private var playbackStateHandler: ((PlaybackPhase, Double, Double?) -> Void)?
     @ObservationIgnored private var isApplicationActive = true
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
@@ -625,7 +627,7 @@ final class WebModel: NSObject {
         return (pageLink, title)
     }
 
-    func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool, MediaMetadata?) -> Void) {
+    func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool, MediaMetadata?, String?) -> Void) {
         playbackProgressHandler = handler
     }
 
@@ -649,13 +651,15 @@ final class WebModel: NSObject {
         var title = (session && session.title) || document.querySelector('meta[property="og:title"]')?.content || document.title || '';
         var thumbnail = art || document.querySelector('meta[property="og:image"]')?.content || '';
         var creator = (session && session.artist) || document.querySelector('meta[name="author"]')?.content || '';
+        // Album is shown only in the transient now-playing state; the page's metadata never carries it.
+        var album = session && typeof session.album === 'string' ? session.album.trim().slice(0, 180) : '';
         var duration = media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
         var type = media && media.tagName === 'AUDIO' ? 'audio' : 'video';
-        var signature = [location.href, title, thumbnail, creator, Math.round(duration), type].join('|');
+        var signature = [location.href, title, thumbnail, creator, album, Math.round(duration), type].join('|');
         if (signature === lastMetadataSignature) return null;
         lastMetadataSignature = signature;
         return { url: location.href, title: title, thumbnail: thumbnail,
-          creator: creator, duration: duration, mediaType: type };
+          creator: creator, album: album, duration: duration, mediaType: type };
       }
       function send(status, media) {
         try {
@@ -1453,7 +1457,12 @@ final class WebModel: NSObject {
             let durationValue = (body["duration"] as? NSNumber)?.doubleValue
             let duration = durationValue.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
             if let url = webView.url, let position = playbackPosition {
-                playbackProgressHandler?(url, position, playbackWasPlaying, mediaMetadata(from: body["metadata"], currentURL: url))
+                // The page sends metadata only when it changes, so the last album stays until a new one arrives.
+                if let metadataBody = body["metadata"] as? [String: Any] {
+                    nowPlayingAlbum = Self.albumName(from: metadataBody)
+                }
+                playbackProgressHandler?(url, position, playbackWasPlaying, mediaMetadata(from: body["metadata"], currentURL: url),
+                                         nowPlayingAlbum)
             }
             let phase: PlaybackPhase
             switch status {
@@ -1489,6 +1498,15 @@ final class WebModel: NSObject {
         default:
             return
         }
+    }
+
+    /// The album from the page's metadata, trimmed and length-limited. Empty or missing is nil.
+    /// It is passed to the now-playing state only and never saved with the media record.
+    static func albumName(from value: Any?) -> String? {
+        guard let values = value as? [String: Any],
+              let album = (values["album"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !album.isEmpty else { return nil }
+        return String(album.prefix(180))
     }
 
     private func mediaMetadata(from value: Any?, currentURL: URL) -> MediaMetadata? {
@@ -1608,6 +1626,7 @@ extension WebModel: WKNavigationDelegate {
         // A new page, account, or session starts unknown until its own check reports.
         authCheckGeneration += 1
         authStatus = .unknown
+        nowPlayingAlbum = nil
         armLoadWatchdog()
         loadStartedAt = .now
         diagnostics.record(.loadStarted)

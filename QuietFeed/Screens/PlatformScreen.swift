@@ -803,12 +803,12 @@ struct PlatformScreen: View {
         if case .loaded = model?.state {
             session.receivePlaybackEvent(.ready, generation: generation, position: 0, duration: nil)
         }
-        model?.setPlaybackProgressHandler { url, position, wasPlaying, metadata in
+        model?.setPlaybackProgressHandler { url, position, wasPlaying, metadata, album in
             // Ephemeral now-playing state for YouTube Music's mini player. Nothing here is persisted.
             if platform.id == "youtube_music", let metadata, let title = metadata.title {
                 session.receiveNowPlaying(NowPlayingInfo(
                     platformID: platform.id, title: title, creator: metadata.creatorName,
-                    thumbnailURL: metadata.thumbnailURL, duration: metadata.duration))
+                    thumbnailURL: metadata.thumbnailURL, duration: metadata.duration, album: album))
             }
             guard persistencePolicy.shouldPersist(position: position, force: !wasPlaying || metadata != nil) else { return }
             guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
@@ -1020,6 +1020,13 @@ private struct YouTubeMusicNowPlayingSheet: View {
                     if let creator = info.creator {
                         Text(creator)
                             .font(.subheadline)
+                            .foregroundStyle(ObsidianGlass.secondaryText)
+                            .lineLimit(1)
+                    }
+                    // Shown only when the media session gave an album; no empty line otherwise.
+                    if let album = info.album {
+                        Text(album)
+                            .font(.footnote)
                             .foregroundStyle(ObsidianGlass.secondaryText)
                             .lineLimit(1)
                     }

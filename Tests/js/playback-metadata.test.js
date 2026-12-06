@@ -59,3 +59,27 @@ test('other sites keep the page metadata even when a Media Session exists', () =
   assert.equal(meta.title, 'Page title');
   assert.equal(meta.creator, '');
 });
+
+test('YouTube Music sends the Media Session album, trimmed', () => {
+  const meta = firstMetadata({
+    url: 'https://music.youtube.com/watch?v=abc', title: 'YouTube Music',
+    session: { title: 'Quiet', artist: 'Feeder', album: '  Comfort in Sound  ', artwork: [{ src: 'https://img.example/l.jpg' }] }
+  });
+  assert.equal(meta.album, 'Comfort in Sound');
+});
+
+test('a Media Session without an album sends an empty album, not a placeholder', () => {
+  const meta = firstMetadata({
+    url: 'https://music.youtube.com/watch?v=abc', title: 'YouTube Music',
+    session: { title: 'Quiet', artist: 'Feeder', artwork: [] }
+  });
+  assert.equal(meta.album, '');
+});
+
+test('other sites never send an album, even when a Media Session has one', () => {
+  const meta = firstMetadata({
+    url: 'https://www.example.com/watch?v=abc', title: 'Page title',
+    session: { title: 'Session title', album: 'Should not leak' }
+  });
+  assert.equal(meta.album, '');
+});

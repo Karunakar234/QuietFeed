@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-06 — Album in YouTube Music Now Playing (QF-NATIVE-005G.1)
+
+- The page's Media Session album is shown under the artist in Now Playing. It is trimmed and limited to 180 characters, and it is never shown on other sites.
+- Kept transient: album travels to the progress handler as its own argument and into `NowPlayingInfo`. `MediaMetadata` and the saved history record are unchanged.
+- The page sends metadata only when it changes, so the last reported album is held until a new one arrives. It is cleared on each new navigation.
+- Tests: JS fixtures for the trimmed album, the missing-album case, and other sites (JS suite 58 of 58). Swift: album parsing and the model default (YouTubeMusicNowPlayingTests 7 of 7).
+- Simulator: "Tallulah" shows under "Feeder" in Now Playing. Screenshot 005g1-album-in-now-playing.png. A track without an album was not checked on the simulator; it is covered by the tests.
+- Build passes.
+
 ## 2026-12-06 — YouTube Music player audit (QF-NATIVE-005G, partial)
 
 - Audit (code and simulator, with a track playing): Mini player: artwork, title, artist, play or pause, next, previous when the page has one, and a thin cyan progress line with elapsed and total time. It sits above bottom navigation. Now Playing sheet: 280pt artwork, title, artist, progress with times, and previous, play or pause, and next. Both work on the simulator (screenshot 005g-now-playing-sheet.png).
