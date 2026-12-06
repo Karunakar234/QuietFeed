@@ -18,6 +18,8 @@ Legend: **I** implemented in QuietFeed, **P** partial/provider-dependent, **U** 
 
 Current bundled registry contains exactly the eleven platforms above (`Filtering/rules.json`, version 14, 39 rules, verified 2026-12-05). The in-app capability sheet (`Web/PlatformCapabilities.swift`) derives its Picture in Picture row from `PlatformPlaybackCapabilities`, so only YouTube reports PiP as available. Facebook, Reddit, and Pandora have design/capability fallbacks in some components but are not currently registry platforms; do not present them as enabled support without updating and validating the registry.
 
+Search history: successful platform searches are kept locally, up to 10 per platform, without URLs, and can be cleared in Settings > Storage and Cache.
+
 Search: a single route table (`PlatformSearchRoute`) backs the search deep link and App Intent. YouTube and Prime Video are enabled. Confirmed in the simulator's in-app browser on 2026-12-05: YouTube applies the query and shows results; Prime Video shows results. Spotify was disabled: its search page opened empty and never applied the query. Other platforms report search as unavailable: HBO Max, Disney+, and Peacock returned 404 for their `?q=` pages, Netflix and Instagram require sign-in, and Paramount+, Hulu, and YouTube Music were inconclusive (server-side checks).
 
 QuietFeed stores app-owned references and optional page-exposed metadata. It does not promise provider APIs, offline downloads, external media controls, PiP, background playback, Bluetooth, or AirPlay until verified per service on a physical device.

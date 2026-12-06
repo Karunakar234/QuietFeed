@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Local platform search history (`QF-SEARCH-003`)
+
+- Added a bounded per-platform history (10 queries, most recent first, case-insensitive de-duplication). A query is stored only after its search route opened, and never if it contains a URL or the route is disabled.
+- Stored entries are re-validated on read. Invalid entries are dropped.
+- Added Settings > Storage and Cache > Clear Search History, with confirmation. It clears history for every registry platform.
+- 21 focused tests pass with build-for-testing. Suggestions in the UI were not added because the app has no platform search field to attach them to.
+
 ## 2026-12-05 — In-browser search route check (`QF-SEARCH-002`)
 
 - Opened each enabled search deep link in the simulator's in-app browser. YouTube applied the query and showed results; Prime Video showed results; Spotify opened an empty search screen without applying the query.

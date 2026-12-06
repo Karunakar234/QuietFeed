@@ -102,6 +102,52 @@ enum PlatformSearchRoute {
     }
 }
 
+/// A query the person ran through a platform search route: the text and the time, nothing else.
+struct PlatformSearchHistoryEntry: Codable, Equatable {
+    let query: String
+    let searchedAt: Date
+}
+
+/// Per-platform, bounded search history in UserDefaults. A query is stored only after its search
+/// page opened, and only if `PlatformSearchRoute` accepts it and it contains no URL.
+struct PlatformSearchHistory {
+    static let retention = 10
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    private static func key(_ platformID: String) -> String { "platformSearchHistory.\(platformID)" }
+
+    /// Whether a query may be stored or reused for this platform.
+    static func isStorable(_ query: String, platformID: String) -> Bool {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.contains("://") && PlatformSearchRoute.url(for: platformID, query: trimmed) != nil
+    }
+
+    /// Stored queries, most recent first. Entries that no longer pass `isStorable` are dropped on read.
+    func entries(for platformID: String) -> [PlatformSearchHistoryEntry] {
+        guard let data = defaults.data(forKey: Self.key(platformID)),
+              let stored = try? JSONDecoder().decode([PlatformSearchHistoryEntry].self, from: data) else { return [] }
+        return stored.filter { Self.isStorable($0.query, platformID: platformID) }
+    }
+
+    /// Records a successful search. A repeated query moves to the front rather than duplicating.
+    func record(_ query: String, platformID: String, at date: Date = .now) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isStorable(trimmed, platformID: platformID) else { return }
+        var list = entries(for: platformID).filter { $0.query.caseInsensitiveCompare(trimmed) != .orderedSame }
+        list.insert(PlatformSearchHistoryEntry(query: trimmed, searchedAt: date), at: 0)
+        list = Array(list.prefix(Self.retention))
+        if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: Self.key(platformID)) }
+    }
+
+    /// Removes every stored query for the given platforms.
+    func clear(platformIDs: [String]) {
+        for id in platformIDs { defaults.removeObject(forKey: Self.key(id)) }
+    }
+}
+
 /// Deletes WebKit website data stores, retrying once for stores a closing page still holds.
 enum WebsiteDataCleaner {
     /// Returns the identifiers that still couldn't be removed.

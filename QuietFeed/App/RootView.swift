@@ -179,6 +179,8 @@ struct RootView: View {
             intentRouter.pendingDeepLink = nil
             settings.first { $0.platformID == id }?.lastOpenedAt = .now
             withAnimation(Motion.gentle) { session.open(platform, at: url) }
+            // Recorded only after the search page opened; the store rejects anything it can't reuse.
+            PlatformSearchHistory().record(query, platformID: id)
         case .filterPreset(let rawValue):
             intentRouter.pendingDeepLink = nil
             applyFilterPreset(rawValue)

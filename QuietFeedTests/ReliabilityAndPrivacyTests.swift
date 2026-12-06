@@ -619,6 +619,71 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformSearchHistoryTests {
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func recordsNewestFirstAndMovesRepeatsToTheFront() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("first", platformID: "youtube", at: start)
+        history.record("second", platformID: "youtube", at: start.addingTimeInterval(1))
+        history.record("FIRST", platformID: "youtube", at: start.addingTimeInterval(2))
+        let queries = history.entries(for: "youtube").map(\.query)
+        #expect(queries == ["FIRST", "second"])
+        #expect(history.entries(for: "youtube").first?.searchedAt == start.addingTimeInterval(2))
+    }
+
+    @Test func keepsOnlyTheMostRecentRetentionCount() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        for index in 0..<(PlatformSearchHistory.retention + 5) {
+            history.record("query \(index)", platformID: "amazon_prime", at: start.addingTimeInterval(Double(index)))
+        }
+        let entries = history.entries(for: "amazon_prime")
+        #expect(entries.count == PlatformSearchHistory.retention)
+        #expect(entries.first?.query == "query \(PlatformSearchHistory.retention + 4)")
+    }
+
+    @Test func rejectsDisabledPlatformsEmptyQueriesAndURLs() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("quietfeed", platformID: "spotify")
+        history.record("   ", platformID: "youtube")
+        history.record("https://example.com/private", platformID: "youtube")
+        #expect(history.entries(for: "spotify").isEmpty)
+        #expect(history.entries(for: "youtube").isEmpty)
+        #expect(defaults.data(forKey: "platformSearchHistory.spotify") == nil)
+    }
+
+    @Test func platformsAreKeptSeparatelyAndClearingIsScoped() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("alpha", platformID: "youtube")
+        history.record("beta", platformID: "amazon_prime")
+        history.clear(platformIDs: ["youtube"])
+        #expect(history.entries(for: "youtube").isEmpty)
+        #expect(history.entries(for: "amazon_prime").map(\.query) == ["beta"])
+        history.clear(platformIDs: ["amazon_prime"])
+        #expect(history.entries(for: "amazon_prime").isEmpty)
+    }
+
+    @Test func invalidStoredValuesAreDroppedOnRead() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stored = [
+            PlatformSearchHistoryEntry(query: "   ", searchedAt: start),
+            PlatformSearchHistoryEntry(query: "https://example.com", searchedAt: start),
+            PlatformSearchHistoryEntry(query: "kept", searchedAt: start)
+        ]
+        defaults.set(try JSONEncoder().encode(stored), forKey: "platformSearchHistory.youtube")
+        #expect(PlatformSearchHistory(defaults: defaults).entries(for: "youtube").map(\.query) == ["kept"])
+    }
+}
+
 @Suite struct LoadFailureSourceTests {
     private let youtube = Platform(
         id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,

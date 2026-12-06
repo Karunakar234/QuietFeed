@@ -527,6 +527,7 @@ struct SettingsScreen: View {
     @State private var showOfflineAudio = false
     @State private var showPlatforms = false
     @State private var showData = false
+    @State private var confirmClearSearches = false
     @State private var showWidgetGuide = false
     @State private var showEditHome = false
     @State private var showAutomationCenter = false
@@ -654,6 +655,23 @@ struct SettingsScreen: View {
                         showData = true
                     } label: {
                         Label("Manage Your Data", systemImage: "externaldrive")
+                    }
+                    Button(role: .destructive) {
+                        confirmClearSearches = true
+                    } label: {
+                        Label("Clear Search History", systemImage: "magnifyingglass")
+                    }
+                    .confirmationDialog(
+                        "Clear search history?",
+                        isPresented: $confirmClearSearches,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Clear search history", role: .destructive) {
+                            PlatformSearchHistory().clear(platformIDs: BundledRuleProvider.loadNow().platforms.map(\.id))
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Removes the searches QuietFeed remembers for each platform. Nothing on the provider's website changes.")
                     }
                 }
 

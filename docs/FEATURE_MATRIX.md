@@ -20,6 +20,7 @@
 | Per-platform enhancement audit | Browser/Playback/Filters | DONE | Passed | 34 JS fixtures passed | UNVERIFIED | [PLATFORM_ENHANCEMENTS](PLATFORM_ENHANCEMENTS.md) |
 | YouTube global JSON interception removal | Filters/Performance | DONE | Passed | Native JSON and ad-state fixtures passed | UNVERIFIED | Live before/after profiling still required |
 | Platform health report | Playback/Diagnostics | DONE | Passed | 28 focused tests passed; simulator relaunch and AX XXL checks passed | UNVERIFIED on device | Sanitized 12-event per-platform ledger across launches; [PLATFORM_CAPABILITIES](PLATFORM_CAPABILITIES.md) |
+| Platform search history | Settings/Router | PARTIAL | Passed | 5 history tests passed | UNVERIFIED in app | 10 per platform, no URLs; Clear control in Settings > Storage and Cache |
 | Platform search routes | App Intents/Router | PARTIAL | Passed | 16 focused route, native, and widget tests passed | Simulator in-browser: YouTube and Prime Video confirmed; Spotify disabled | YouTube and Prime Video only; [PLATFORM_CAPABILITIES](PLATFORM_CAPABILITIES.md) |
 | Picture in Picture claim scope | Playback | DONE | Passed | 3 tests passed | UNVERIFIED | Only YouTube has a QuietFeed start path; [PLATFORM_CAPABILITIES](PLATFORM_CAPABILITIES.md) |
 | Offline provider media | Playback | NOT_APPLICABLE | — | Restriction tested | — | No DRM/provider download bypass |
