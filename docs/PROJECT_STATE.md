@@ -1,6 +1,6 @@
 # Project State
 
-Updated: 2026-12-06 from working tree based on commit `1cba66f` (QF-HEADER-004 brand row and platform switcher uncommitted).
+Updated: 2026-12-06 from working tree based on commit `e1d5b55` (ad handling QF-023/QF-024 uncommitted).
 
 | Area | Status | Evidence / limitation |
 |---|---|---|

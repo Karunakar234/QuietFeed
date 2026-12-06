@@ -25,3 +25,22 @@ Search: a single route table (`PlatformSearchRoute`) backs the search deep link 
 QuietFeed stores app-owned references and optional page-exposed metadata. It does not promise provider APIs, offline downloads, external media controls, PiP, background playback, Bluetooth, or AirPlay until verified per service on a physical device.
 
 The current explicit system-PiP request path is YouTube-only. “Mini/PiP” for other video services means the common in-app eligibility path may observe a playable video; it does not mean system PiP is implemented. See [PLATFORM_ENHANCEMENTS](PLATFORM_ENHANCEMENTS.md) for the verified backlog.
+
+## Ad handling
+
+See `docs/modules/AD_HANDLING.md` for the capability matrix, selector strategy, and diagnostics.
+
+| Platform | Ad skipping (shipped rules) | Skip-button only | Seeks or changes speed | Live verification |
+|---|---|---|---|---|
+| YouTube | Generic | No | Yes | Pending |
+| YouTube Music | Generic | No | Yes | Pending |
+| Spotify | Generic + labels | No | Seek and mute | Pending (QF-019) |
+| Prime Video | Generic, skip UI for media | Yes | No | Pending |
+| Instagram | None | — | — | Capture pending |
+| Netflix | None | — | — | Capture pending |
+| HBO Max | None | — | — | Capture pending |
+| Disney+ | None | — | — | Capture pending |
+| Hulu | None | — | — | Capture pending |
+| Paramount+ | None | — | — | Capture pending |
+| Peacock | None | — | — | Capture pending |
+

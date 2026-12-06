@@ -841,10 +841,14 @@ final class WebModel: NSObject {
     }
 
     private func installScripts(_ rules: [FilterRule], into controller: WKUserContentController) {
-        let source = Self.engineSource + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
+        // Diagnostics are on only in DEBUG builds, so release builds never post [QF-AD] lines.
+        // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
+        let source = Self.engineSource
+            + "\nwindow.__stillfeed && window.__stillfeed.setAdDiagnostics(\(Self.adDiagnosticsEnabled));"
+            + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
         // Most rules only need the main document. Child-frame injection is reserved for the
         // playback rule because some streaming players host their media controls in a frame.
-        let mainFrameOnly = !rules.contains { $0.action == FilterRule.Action.skipAds }
+        let mainFrameOnly = !rules.contains { $0.action == FilterRule.Action.skipAds || $0.action == FilterRule.Action.skipAdButton }
         controller.addUserScript(WKUserScript(
             source: source,
             injectionTime: .atDocumentStart,
@@ -914,50 +918,9 @@ final class WebModel: NSObject {
             ))
             #endif
         }
-        #if DEBUG
-        if platform.id == "spotify" {
-            controller.addUserScript(WKUserScript(
-                source: Self.spotifyAdDiagnosticsSource,
-                injectionTime: .atDocumentStart,
-                forMainFrameOnly: true
-            ))
-        }
-        #endif
     }
 
     #if DEBUG
-    /// Temporary: logs what Spotify shows while something plays (page title, lock-screen details,
-    /// the now-playing bar's text and links, the playing media, and whether the engine muted it),
-    /// whenever any of it changes, to see what a real ad or promo looks like. Prints as [QF-AD].
-    private static let spotifyAdDiagnosticsSource = """
-    (function () {
-      var last = '';
-      setInterval(function () {
-        var meta = navigator.mediaSession && navigator.mediaSession.metadata;
-        var widget = document.querySelector('[data-testid="now-playing-widget"]');
-        var links = widget ? Array.prototype.map.call(widget.querySelectorAll('a[href]'), function (a) {
-          return (a.getAttribute('data-testid') || 'a') + '=' + a.getAttribute('href');
-        }) : [];
-        var testids = widget ? Array.prototype.map.call(widget.querySelectorAll('[data-testid]'), function (el) {
-          return el.getAttribute('data-testid');
-        }) : [];
-        var media = Array.prototype.map.call(document.querySelectorAll('video, audio'), function (m) {
-          return m.tagName + (m.paused ? ' paused' : ' playing') + (m.muted ? ' muted' : '') +
-            ' dur=' + Math.round(m.duration || 0) + ' src=' + String(m.currentSrc || m.src || '').slice(0, 60);
-        });
-        var report = 'title=' + document.title +
-          ' | meta=' + (meta ? [meta.title, meta.artist, meta.album].join(' / ') : 'none') +
-          ' | bar=' + (widget ? (widget.textContent || '').trim().slice(0, 120) : 'none') +
-          ' | links=' + links.join(', ') +
-          ' | testids=' + testids.join(',') +
-          ' | domMedia=' + media.join('; ');
-        if (report === last) return;
-        last = report;
-        try { window.webkit.messageHandlers.stillfeed.postMessage({ type: 'debug', message: '[QF-AD] ' + report.slice(0, 1500) }); } catch (e) {}
-      }, 1000);
-    })();
-    """
-
     /// Temporary: logs what each tap lands on, pop-ups that appear, and media events, to find
     /// why taps on YouTube Music songs don't play on a real iPhone.
     private static let tapDiagnosticsSource = """
@@ -1011,6 +974,7 @@ final class WebModel: NSObject {
     })();
     """
     #endif
+
 
     /// The lock screen and Control Center build their buttons from the page's media session:
     /// seek handlers give ±10 second buttons, track handlers give next and previous song.
@@ -1380,6 +1344,15 @@ final class WebModel: NSObject {
       }, true);
     })();
     """
+
+    /// Sanitised [QF-AD] logging: on only in DEBUG builds.
+    static let adDiagnosticsEnabled: Bool = {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }()
 
     private static func json(_ rules: [FilterRule]) -> String {
         guard let data = try? JSONEncoder.rules.encode(rules), let text = String(data: data, encoding: .utf8) else { return "[]" }

@@ -48,6 +48,8 @@ Only executed results are listed as passed.
 | Instruments | `xcrun xctrace record` | 2026-12-04 | `0399005` | 0 | 0 | 0 | BLOCKED | CLI could not connect to CoreSimulatorService; no trace produced |
 | Unit (Swift Testing) `PlatformSwitcherTests` | `BuildProject` + `RunSomeTests` | 2026-12-06 | `1cba66f` + brand row | 2 | 0 | 0 | PASS | Count wording and registry listing |
 | Unit (Swift Testing) `PlatformSwitcherTests`, `PlatformAccountSummaryTests` | `RunSomeTests` | 2026-12-06 | `d0e0206` + search bar | 5 | 0 | 0 | PASS | Switcher wording and listing; account label and status rules |
+| Unit (Swift Testing) `SkipAdButtonRuleTests`, `NavigationGuardTests` | `RunSomeTests` | 2026-12-06 | uncommitted (QF-023) | 21 | 0 | 0 | PASS | Skip-button rule validation; navigation guard cases |
+| JavaScript fixtures (`Tests/js`, `npm test`) | `npm test` | 2026-12-06 | uncommitted (QF-023) | 69 | 0 | 0 | PASS | Includes 11 skip-button fixtures (`ad-skip-button.test.js`); live providers not tested |
 | Instruments, physical iPhone | `xcrun xctrace record --device <UDID> --attach` (name and PID) | 2026-12-05 | `0782566` | 2 | 0 | 0 | BLOCKED | Device online and app running; both attempts stopped at `XRAugmentationManager` assertion `_coreForNextRun != core`; no trace produced |
 
 The UI tests are target-bound through `TEST_TARGET_NAME = QuietFeed`; they intentionally perform deterministic launch/stability smoke checks rather than flaky XCTest metric iterations. Memory is not measured by `testMemoryAfterLaunch`; use Instruments.

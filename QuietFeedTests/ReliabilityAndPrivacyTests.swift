@@ -768,6 +768,34 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct SkipAdButtonRuleTests {
+    private let platform = Platform(
+        id: "fixture", name: "Fixture", baseUrl: URL(string: "https://fixture.example/")!,
+        allowedHosts: ["fixture.example"], symbol: "play.rectangle", tagline: nil, isPro: false
+    )
+
+    private func rule(selectors: [String]?, adSelectors: [String]?) -> FilterRule {
+        FilterRule(platformId: "fixture", key: "skip_ad_button", title: "Skip ads", detail: nil,
+                   action: FilterRule.Action.skipAdButton, selectors: selectors, urlPatterns: nil,
+                   textMatches: nil, redirectTo: nil, isPro: false, defaultOn: true, adSelectors: adSelectors)
+    }
+
+    @Test func acceptsAButtonRuleWithSkipSelectorsAndAnAdIndicator() {
+        let set = RuleSet(version: 1, platforms: [platform],
+                          rules: [rule(selectors: ["[data-fx=skip]"], adSelectors: ["[data-fx=ad]"])])
+        #expect(set.validationIssues.isEmpty)
+    }
+
+    @Test func rejectsAButtonRuleThatIsMissingItsSkipControlOrIndicator() {
+        let missingSkip = RuleSet(version: 1, platforms: [platform],
+                                  rules: [rule(selectors: nil, adSelectors: ["[data-fx=ad]"])])
+        #expect(missingSkip.validationIssues.contains("fixture/skip_ad_button: skip button requires selectors"))
+        let missingAd = RuleSet(version: 1, platforms: [platform],
+                                rules: [rule(selectors: ["[data-fx=skip]"], adSelectors: [])])
+        #expect(missingAd.validationIssues.contains("fixture/skip_ad_button: skip button requires ad selectors"))
+    }
+}
+
 @Suite struct MusicLibraryCountsTests {
     @Test func countsOnlyItemsOfTheRequestedPlatform() {
         let ids = ["youtube_music", "youtube", "youtube_music", "netflix"]

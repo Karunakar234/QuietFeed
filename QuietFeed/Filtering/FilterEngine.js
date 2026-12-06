@@ -24,7 +24,12 @@
     observer: null,
     adTimer: null,
     adCheckTimer: null,
-    adMedia: null
+    adMedia: null,
+    adDiagnostics: false,
+    lastAdLog: '',
+    lastSkipTarget: null,
+    lastSkipAt: 0,
+    awaitingRecovery: false
   };
 
   function post(msg) {
@@ -42,8 +47,9 @@
   function normalise(raw) {
     return (raw || []).map(function (r) {
       return {
-        key: r.key, action: r.action,
+        key: r.key, action: r.action, platformId: r.platform_id || '',
         selectors: (r.selectors || []).filter(validSelector),
+        adSelectors: (r.ad_selectors || []).filter(validSelector),
         url: compile(r.url_patterns),
         text: compile(r.text_matches, 'i'),
         redirectTo: r.redirect_to || '/'
@@ -292,6 +298,76 @@
     state.adMedia = null;
   }
 
+  // Sanitised [QF-AD] diagnostics. Only short codes are logged: never URLs, page text, or account data.
+  // Enabled by the app in DEBUG builds only, through setAdDiagnostics.
+  function skipButtonRule() {
+    for (var i = 0; i < state.rules.length; i++) {
+      if (state.rules[i].action === 'skip_ad_button') return state.rules[i];
+    }
+    return null;
+  }
+  function hasSkipAdsRule() {
+    return state.rules.some(function (r) { return r.action === 'skip_ads'; });
+  }
+  function platformId() {
+    return state.rules.length && state.rules[0].platformId ? state.rules[0].platformId : 'unknown';
+  }
+  function adLog(fields) {
+    if (!state.adDiagnostics) return;
+    var parts = [];
+    Object.keys(fields).forEach(function (key) { parts.push(key + '=' + fields[key]); });
+    var line = 'platform=' + platformId() + ' ' + parts.join(' ');
+    if (line === state.lastAdLog) return;
+    state.lastAdLog = line;
+    post({ type: 'debug', message: '[QF-AD] ' + line });
+  }
+
+  // Provider skip-button mode (QF-AD). Used only where a rule enables skip_ad_button. It clicks the
+  // visible, enabled skip control that the rule names, once per control, and only while the rule's
+  // ad indicator is visible. It never seeks, changes playback speed, or mutes media.
+  var AD_SKIP_SUPPRESS_MS = 3000;
+  function checkSkipButtonAd() {
+    var rule = skipButtonRule();
+    if (!rule) return;
+    var now = Date.now();
+    var adShowing = (rule.adSelectors || []).some(function (sel) { return !!queryDeepVisible(sel); });
+    var fields = { mode: 'button', ad: adShowing ? 'yes' : 'no', skip: 'none', enabled: 'no',
+      attempted: 'no', outcome: 'none', recovery: 'none', reason: 'no-ad' };
+    if (!adShowing) {
+      if (state.awaitingRecovery) { fields.recovery = 'ad-ended'; state.awaitingRecovery = false; }
+      adLog(fields);
+      return;
+    }
+    if (state.awaitingRecovery && now - state.lastSkipAt > AD_SKIP_SUPPRESS_MS) {
+      fields.recovery = 'ad-continues';
+      state.awaitingRecovery = false;
+    }
+    var control = null;
+    for (var i = 0; i < (rule.selectors || []).length && !control; i++) {
+      control = queryDeepVisible(rule.selectors[i]) || queryDeep(rule.selectors[i]);
+    }
+    if (!control) { fields.reason = 'no-skip-control'; adLog(fields); return; }
+    var visible = isVisible(control);
+    var enabled = visible && !control.disabled && control.getAttribute('aria-disabled') !== 'true';
+    fields.skip = visible ? 'visible' : 'hidden';
+    fields.enabled = enabled ? 'yes' : 'no';
+    if (!visible) { fields.reason = 'skip-hidden'; adLog(fields); return; }
+    if (!enabled) { fields.reason = 'skip-disabled'; adLog(fields); return; }
+    if (state.lastSkipTarget === control && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS) {
+      fields.reason = 'duplicate-suppressed';
+      adLog(fields);
+      return;
+    }
+    fields.attempted = 'yes';
+    control.click();
+    state.lastSkipTarget = control;
+    state.lastSkipAt = now;
+    state.awaitingRecovery = true;
+    fields.outcome = 'clicked';
+    fields.reason = 'clicked';
+    adLog(fields);
+  }
+
   function skipPlaybackAd() {
     // Runs every 200ms. Walking every element (for shadow roots and text labels) is only
     // needed on Prime Video; on other sites a plain lookup finds the player and its ad UI.
@@ -316,7 +392,7 @@
     if (!isAd && isPrimeVideo) isAd = !!findPrimeAdLabel(scope);
     if (!isAd && /(^|\.)spotify\.com$/.test(location.hostname)) isAd = !!findSpotifyAdLabel(scope);
 
-    if (!isAd) { restoreMedia(); return; }
+    if (!isAd) { adLog({ mode: 'generic', ad: 'no', reason: 'no-ad' }); restoreMedia(); return; }
 
     var skipSelector =
       '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, ' +
@@ -328,6 +404,8 @@
       '[class*="skipElement" i] button, [class*="skipElement" i][role="button"]';
     var skip = queryDeepVisible(skipSelector, scope) ||
       findVisibleControlByText(/^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
+    adLog({ mode: 'generic', ad: 'yes', skip: skip ? 'visible' : 'none', enabled: skip ? 'yes' : 'no',
+      attempted: skip ? 'yes' : 'no', outcome: skip ? 'clicked' : 'none', reason: skip ? 'clicked' : 'no-skip-control' });
     if (skip) skip.click();
 
     if (isPrimeVideo) {
@@ -373,6 +451,10 @@
   function checkForAd() {
     state.adCheckTimer = null;
     lastAdCheck = Date.now();
+    if (!hasSkipAdsRule()) {
+      if (skipButtonRule()) checkSkipButtonAd();
+      return;
+    }
     if (!mightBePlayingAd()) { restoreMedia(); return; }
     skipPlaybackAd();
   }
@@ -385,7 +467,7 @@
   }
 
   function updateAdSkipping() {
-    var enabled = state.rules.some(function (r) { return r.action === 'skip_ads'; });
+    var enabled = hasSkipAdsRule() || !!skipButtonRule();
     if (enabled && state.adTimer === null) {
       checkForAd();
       // One quick follow-up catches players initialized just after document start. Thereafter,
@@ -546,6 +628,10 @@
   }
 
   window.__stillfeed = {
+    setAdDiagnostics: function (on) {
+      state.adDiagnostics = !!on;
+      state.lastAdLog = '';
+    },
     boot: function (raw) {
       apply(raw);
       hookHistory();

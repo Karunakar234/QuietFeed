@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-06 — Ad handling: skip-button mode, sanitized diagnostics, and audit (QF-023, QF-024)
+
+- Audit of all 11 platforms: four have ad rules (YouTube, YouTube Music, Spotify, Prime Video); seven have none. YouTube, YouTube Music, and Spotify seek to the end and mute ads; YouTube also sets 16x speed. Compliance decision recorded as QF-024.
+- New `skip_ad_button` action (Option A): clicks only a visible, enabled control named by the rule's `selectors`, while a visible control named by `ad_selectors` is present. Never seeks, changes speed, or mutes. Validation requires both selector lists.
+- Diagnostics: the DEBUG-only Spotify dump (which logged link URLs and media sources) is removed. `[QF-AD]` lines now carry only short codes, for every platform, and are off in release builds.
+- No provider rule shipped for the seven additional platforms: their ad markup has not been captured.
+- Tests: JS 69 of 69 (11 new skip-button fixtures). Swift: `SkipAdButtonRuleTests` 2 of 2; `NavigationGuardTests` in the same run (21 total). Build passes.
+- Docs: `docs/modules/AD_HANDLING.md` (new), `PLATFORM_CAPABILITIES.md`, `KNOWN_ISSUES.md`.
+- Not verified: live provider sessions, signed-in ads, physical device.
+
 ## 2026-12-06 — Navigation and adaptive layout, partial audit (QF-NATIVE-005I)
 
 - Tabs: the platform bar had four tabs. Removed Sessions so it has three contextual tabs, as in the reference (YouTube: Home, Subscriptions, Library; YouTube Music: Home, Explore, Library). Browser Sessions stays in the page actions menu, so no route is lost. Simulator: three tabs shown.

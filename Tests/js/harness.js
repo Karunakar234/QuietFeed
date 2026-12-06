@@ -22,7 +22,7 @@ function defaultRules(platformId, overrides = {}) {
  * Boots the engine on `url` with `html` as the body. Layout doesn't exist in jsdom, so
  * every element counts as visible; media play() resolves instead of throwing.
  */
-function load({ url, html = '', rules, beforeBoot }) {
+function load({ url, html = '', rules, beforeBoot, afterEngine }) {
   const dom = new JSDOM(`<!doctype html><html><head></head><body>${html}</body></html>`, {
     url, runScripts: 'outside-only', pretendToBeVisual: true
   });
@@ -36,6 +36,7 @@ function load({ url, html = '', rules, beforeBoot }) {
   w.HTMLMediaElement.prototype.pause = function () {};
   if (beforeBoot) beforeBoot(w);
   w.eval(ENGINE);
+  if (afterEngine) afterEngine(w);
   w.__stillfeed.boot(rules);
   const close = () => w.close();
   return { dom, window: w, document: w.document, messages, navigations, close };

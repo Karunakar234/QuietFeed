@@ -42,6 +42,9 @@ struct FilterRule: Codable, Hashable {
         static let blockNavigation = "block_navigation"
         static let disableScroll = "disable_scroll"
         static let skipAds = "skip_ads"
+        /// Clicks only a provider's visible, enabled Skip Ad control named by the rule, while the rule's
+        /// ad indicator is visible. Never seeks, changes speed, or mutes (QF-AD).
+        static let skipAdButton = "skip_ad_button"
         static let autoHideTop = "autohide_top"
         static let autoHideBottom = "autohide_bottom"
         static let click = "click"
@@ -58,6 +61,8 @@ struct FilterRule: Codable, Hashable {
     let redirectTo: String?
     let isPro: Bool
     let defaultOn: Bool
+    /// For skip_ad_button: selectors for a visible ad indicator. Both lists are required for that action.
+    var adSelectors: [String]? = nil
 }
 
 struct RuleSet: Codable {
@@ -71,7 +76,7 @@ struct RuleSet: Codable {
     var validationIssues: [String] {
         let actions: Set<String> = [FilterRule.Action.hide, FilterRule.Action.remove,
             FilterRule.Action.redirect, FilterRule.Action.blockNavigation,
-            FilterRule.Action.disableScroll, FilterRule.Action.skipAds,
+            FilterRule.Action.disableScroll, FilterRule.Action.skipAds, FilterRule.Action.skipAdButton,
             FilterRule.Action.autoHideTop, FilterRule.Action.autoHideBottom,
             FilterRule.Action.click]
         let platformIDs = Set(platforms.map(\.id))
@@ -86,6 +91,11 @@ struct RuleSet: Codable {
             }
             if [FilterRule.Action.redirect, FilterRule.Action.blockNavigation].contains(rule.action), rule.urlPatterns?.isEmpty != false {
                 issues.append("\(label): action requires URL patterns")
+            }
+            // The button mode needs both the control to click and the ad indicator that gates it.
+            if rule.action == FilterRule.Action.skipAdButton {
+                if rule.selectors?.isEmpty != false { issues.append("\(label): skip button requires selectors") }
+                if rule.adSelectors?.isEmpty != false { issues.append("\(label): skip button requires ad selectors") }
             }
             if rule.action == FilterRule.Action.redirect, rule.redirectTo?.isEmpty != false {
                 issues.append("\(label): redirect requires a destination")
