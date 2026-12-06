@@ -203,6 +203,10 @@ private struct FocusStatusCard: View {
 struct AccountsScreen: View {
     let platform: Platform
     var releaseAccountStore: (UUID) -> Void = { _ in }
+    /// Observed provider sign-in state from the page check. Unknown unless the page reported it.
+    var authStatus: ProviderAuthStatus = .unknown
+    var onSignIn: (() -> Void)? = nil
+    var onOpenInSafari: (() -> Void)? = nil
 
     @Query private var accounts: [Account]
     @Environment(\.dismiss) private var dismiss
@@ -361,6 +365,64 @@ struct AccountsScreen: View {
             subtitle: "Manage the session QuietFeed uses for this platform.",
             symbol: "person.crop.circle"
         ) {
+            if let active = AccountSelection.activeAccount(for: platform.id, in: platformAccounts) {
+                GlassSectionCard("Active profile", symbol: "person.crop.circle") {
+                    // The name is the QuietFeed label. The status is what the provider page showed.
+                    HStack(spacing: Space.s12) {
+                        Text(String(active.label.prefix(1)).uppercased())
+                            .font(.title3.weight(.bold))
+                            .frame(width: 52, height: 52)
+                            .background(ObsidianGlass.elevatedSurface, in: Circle())
+                            .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(active.label).font(TypeRole.headline)
+                            Text("QuietFeed account")
+                                .font(TypeRole.footnote)
+                                .foregroundStyle(Theme.color.textMuted)
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(PlatformAccountPanel.statusColor(authStatus))
+                                    .frame(width: 8, height: 8)
+                                    .accessibilityHidden(true)
+                                Text(authStatus.headerLabel)
+                                    .font(TypeRole.footnote.weight(.semibold))
+                            }
+                        }
+                        Spacer(minLength: Space.s8)
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(ObsidianGlass.success)
+                            .accessibilityLabel("Active profile")
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+
+            GlassSectionCard("Actions", symbol: "square.grid.2x2") {
+                if AccountScreenRules.offersSignIn(authStatus), let onSignIn {
+                    Button(authStatus == .signedOut ? "Sign In" : "Re-authenticate",
+                           systemImage: "person.crop.circle.badge.checkmark") {
+                        dismiss()
+                        onSignIn()
+                    }
+                    .buttonStyle(.app(.secondary, .md))
+                }
+                if let onOpenInSafari {
+                    Button("Open in Safari", systemImage: "safari") {
+                        dismiss()
+                        onOpenInSafari()
+                    }
+                    .buttonStyle(.app(.secondary, .md))
+                }
+                if supportsMultipleAccounts, let active = AccountSelection.activeAccount(for: platform.id, in: platformAccounts) {
+                    // Removes only this account's local data. The provider account is not touched.
+                    Button("Sign Out…", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                        accountToRemove = active
+                    }
+                    .buttonStyle(.app(.danger, .md))
+                }
+            }
+
             GlassSectionCard {
                 Label(platform.name, systemImage: platform.symbol)
                     .font(TypeRole.headline)
@@ -448,10 +510,10 @@ struct AccountsScreen: View {
         } message: {
             Text("This closes \(platform.name) and deletes its cookies and website data from QuietFeed. Your \(platform.name) account itself isn't touched.")
         }
-        .confirmationDialog(
+        // An alert, not a dialog: a dialog hid its Cancel when shown from this sheet.
+        .alert(
             "Switch YouTube accounts?",
-            isPresented: Binding(get: { accountToSwitch != nil }, set: { if !$0 { accountToSwitch = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { accountToSwitch != nil }, set: { if !$0 { accountToSwitch = nil } })
         ) {
             if let accountToSwitch {
                 Button("Switch to \(accountToSwitch.label)") { switchAccount(to: accountToSwitch) }
@@ -460,10 +522,10 @@ struct AccountsScreen: View {
         } message: {
             Text("Switching closes the current YouTube page and stops any active video. Your platform filter choices stay unchanged.")
         }
-        .confirmationDialog(
+        // An alert, not a dialog: a dialog hid its Cancel when shown from this sheet.
+        .alert(
             "Remove this account?",
-            isPresented: Binding(get: { accountToRemove != nil }, set: { if !$0 { accountToRemove = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { accountToRemove != nil }, set: { if !$0 { accountToRemove = nil } })
         ) {
             if let accountToRemove {
                 Button("Remove \(accountToRemove.label)", role: .destructive) {

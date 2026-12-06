@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-06 — Account screen: active profile, actions, and Cancel on account confirmations (QF-NATIVE-005B, partial)
+
+- The Accounts screen opens with an "Active profile" card: the QuietFeed account label, "QuietFeed account", and the observed sign-in state (for example "Status unknown"). It is not the provider's name or email.
+- New "Actions" card: Sign In or Re-authenticate only when the observed state calls for it (the rule is `AccountScreenRules.offersSignIn`, tested); Open in Safari; and, for YouTube, Sign Out…, which runs the existing local-removal confirmation.
+- Simulator: the card, actions, and YouTube account list render; Sign Out… shows its confirmation with Cancel; Cancel leaves the account in place.
+- Confirmation fix: removing an account and switching accounts used confirmation dialogs, which hid Cancel when shown from this sheet (the same defect as sign-out). Both are now alerts. Verified for removal; the switch alert uses the same change and was not separately captured.
+- Not built: Manage Account, Your Channel or Profile, and Open in Official App. No verified provider URL exists for them, and Open in Safari does not hand off to the YouTube app, so it is labeled as Safari. The account switcher is the existing list with Switch buttons; no new switcher screen was added.
+- Build passes. 4 Swift tests pass (AccountScreenRulesTests, PlatformAccountSummaryTests).
+- Screenshots: 005b-account-screen.png, 005b-sign-out-confirmation.png, 005b-sign-out-alert-cancel.png.
+
 ## 2026-12-06 — Remove the QuietFeed brand row from platform screens (QF-NATIVE-005A)
 
 - Removed the QuietFeed brand row above the platform toolbar. QuietFeed branding stays on Home.

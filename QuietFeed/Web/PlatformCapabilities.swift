@@ -306,6 +306,15 @@ enum ProviderAuthProbe {
     }
 }
 
+/// Which account actions the account screen offers for an observed status. Only facts the provider
+/// check can state are used; a saved account never implies a signed-in state.
+enum AccountScreenRules {
+    /// Sign In or Re-authenticate opens the provider's own page, where its sign-in runs.
+    static func offersSignIn(_ status: ProviderAuthStatus) -> Bool {
+        status == .signedOut || status == .authenticationRequired
+    }
+}
+
 /// Which page-actions items a platform's header offers. Kept pure so tests can cover it.
 enum PlatformHeaderMenuRules {
     /// Shrink needs a playing video with a stable ID. YouTube Music plays audio, so the item would always

@@ -302,7 +302,10 @@ struct PlatformScreen: View {
             setting: settings.first { $0.platformID == platform.id },
             diagnosticsSummary: diagnosticsSummary,
             healthReport: healthReport,
-            releaseAccountStore: releaseAccountStore
+            releaseAccountStore: releaseAccountStore,
+            authStatus: model?.authStatus ?? .unknown,
+            onSignIn: { session.open(platform, at: platform.baseUrl) },
+            onOpenInSafari: openInSafari
         ))
         .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
         .sheet(isPresented: $showNowPlaying) {
@@ -1240,13 +1243,22 @@ private struct PlatformSheetsPresenter: View {
     let diagnosticsSummary: String
     let healthReport: PlatformHealthReport
     let releaseAccountStore: (UUID) -> Void
+    let authStatus: ProviderAuthStatus
+    let onSignIn: () -> Void
+    let onOpenInSafari: (() -> Void)?
 
     var body: some View {
         Color.clear
             .allowsHitTesting(false)
             .sheet(isPresented: $showQuickPost) { QuickPostSheet(platformName: platform.name) }
             .sheet(isPresented: $showAccounts) {
-                AccountsScreen(platform: platform, releaseAccountStore: releaseAccountStore)
+                AccountsScreen(
+                    platform: platform,
+                    releaseAccountStore: releaseAccountStore,
+                    authStatus: authStatus,
+                    onSignIn: onSignIn,
+                    onOpenInSafari: onOpenInSafari
+                )
             }
             .sheet(isPresented: $showDiagnostics) {
                 PlaybackDiagnosticsSheet(summary: diagnosticsSummary, report: healthReport)

@@ -756,6 +756,16 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct AccountScreenRulesTests {
+    @Test func signInIsOfferedOnlyWhenThePageCallsForIt() {
+        #expect(AccountScreenRules.offersSignIn(.signedOut))
+        #expect(AccountScreenRules.offersSignIn(.authenticationRequired))
+        #expect(!AccountScreenRules.offersSignIn(.signedIn))
+        // A saved account with no observed state must not offer or imply a signed-in session.
+        #expect(!AccountScreenRules.offersSignIn(.unknown))
+    }
+}
+
 @Suite struct PlatformHeaderMenuRulesTests {
     @Test func youTubeMusicOffersNoShrinkButYouTubeKeepsIt() {
         #expect(!PlatformHeaderMenuRules.offersShrinkToMiniPlayer("youtube_music"))
