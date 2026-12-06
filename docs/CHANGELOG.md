@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Navigation and adaptive layout, partial audit (QF-NATIVE-005I)
+
+- Tabs: the platform bar had four tabs. Removed Sessions so it has three contextual tabs, as in the reference (YouTube: Home, Subscriptions, Library; YouTube Music: Home, Explore, Library). Browser Sessions stays in the page actions menu, so no route is lost. Simulator: three tabs shown.
+- Capsule at the largest accessibility text size: defect confirmed. The title was clipped, the status was cut off, and the icons spilled past the bar. The capsule's Dynamic Type is now capped at the first accessibility size. Simulator: "YouTube", the status, avatar, and controls fit inside the bar. Larger text still reaches the page and the native sheets.
+- Bottom bar at the largest size: icons only, labels hidden, fits.
+- Not checked in this pass: landscape layout, immersive and fullscreen hiding of the bar, and the music mini player's position above the bar (on YouTube Music). Recorded as open checks.
+- Build passes. Screenshots: 005i-youtube-three-tabs.png, 005i-youtube-tabs-accessibility-xxxl.png (before the cap), 005i-capsule-xxxl-capped.png (after).
+
 ## 2026-12-06 — Library Music section from stored counts (QF-NATIVE-005H.1)
 
 - New "Music" section in the library. Rows: Recently Played (YouTube Music history records), Watch Later (YouTube Music items), and Imported Audio (offline audio tracks). A row appears only when its count is above zero. Counts come from QuietFeed's stores only; no provider lists.

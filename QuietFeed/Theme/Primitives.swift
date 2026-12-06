@@ -529,6 +529,9 @@ struct WebTopBar: View {
         Group {
             if isCompact { compactBar } else { expandedBar }
         }
+        // Chrome, not content: the bar stops growing at the first accessibility size so its controls stay
+        // inside the capsule. Larger text still reaches the page and the native sheets.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .frame(height: 48)
         .foregroundStyle(ObsidianGlass.primaryText)
         .buttonStyle(.plain)

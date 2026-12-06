@@ -369,6 +369,7 @@ struct PlatformScreen: View {
     }
 
     /// Destinations that stay reachable now that the site's own bottom bar is hidden (YouTube).
+    /// Three contextual tabs, as in the reference. Browser Sessions stays in the page actions menu.
     /// Subscriptions and Explore open the provider's own pages in the current session.
     private var platformNavigationItems: [PlatformNavigationBar.Item] {
         let isMusic = platform.id == "youtube_music"
@@ -388,9 +389,6 @@ struct PlatformScreen: View {
                 // Leaving the platform first, so the app's Saved Library opens over the main tabs.
                 close()
                 intentRouter.pendingDeepLink = .library
-            },
-            PlatformNavigationBar.Item(id: "sessions", title: "Sessions", symbol: "square.stack.3d.up") {
-                showSessions = true
             }
         ]
     }
