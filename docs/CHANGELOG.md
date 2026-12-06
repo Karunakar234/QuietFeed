@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — QF-HEADER-005 checks and title fit (partial)
+
+- Sign Out path, simulator (YouTube Music): the account panel's Sign Out… opens Accounts, and its "Sign out of YouTube Music" button shows a confirmation: "This closes YouTube Music and deletes its cookies and website data from QuietFeed. Your YouTube Music account itself isn't touched." Dismissed by tapping outside; nothing was signed out.
+- Finding: the confirmation shows only a destructive "Sign out" button, with no visible Cancel. Tapping outside is the only way out. Not changed here.
+- Title fit: the capsule's title now falls back to a version without the brand icon and shrinks to 75% before truncating. At 402pt width, "YouTube Music" still truncates to "YouTube…", because five 44pt controls plus Back take most of the capsule. Fixing that needs moving controls out of the capsule, a design decision.
+- Build passes. Screenshots: ytm-title-fit.png, sign-out-confirmation.png.
+- QF-AUTH-001 (signed-in marker) is blocked: it needs a signed-in session on the user's device.
+
 ## 2026-12-06 — Read-only provider sign-in status (`QF-NATIVE-HEADER-003`, partial)
 
 - Added `ProviderAuthStatus` (signedIn, signedOut, authenticationRequired, unknown) and `ProviderAuthProbe`. The probe is a single read-only script per platform. It counts narrow structural elements, returns only counts, and runs only in the top frame of the provider's host. It never reads text, attributes, values, cookies, or storage.

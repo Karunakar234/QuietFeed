@@ -580,9 +580,11 @@ struct WebTopBar: View {
                     }
                 }
             } label: {
+                // Widest first. The brand icon goes before the name is ever cut short.
                 ViewThatFits(in: .horizontal) {
-                    titleLabel(showingAccount: true)
-                    titleLabel(showingAccount: false)
+                    titleLabel(showingAccount: true, showsIcon: true)
+                    titleLabel(showingAccount: false, showsIcon: true)
+                    titleLabel(showingAccount: false, showsIcon: false)
                 }
                 .frame(minHeight: Layout.minTap)
                 .contentShape(Rectangle())
@@ -726,10 +728,13 @@ struct WebTopBar: View {
         .accessibilityHint("Expands the browser toolbar")
     }
 
-    private func titleLabel(showingAccount: Bool) -> some View {
+    private func titleLabel(showingAccount: Bool, showsIcon: Bool) -> some View {
         HStack(spacing: Space.s8) {
-            PlatformBrandIcon(platformID: platformID, size: 26)
-            Text(title).font(TypeRole.headline)
+            if showsIcon {
+                PlatformBrandIcon(platformID: platformID, size: 26)
+            }
+            // Shrinks slightly before it is cut, so the platform name stays readable in the capsule.
+            Text(title).font(TypeRole.headline).minimumScaleFactor(0.75)
             if showingAccount, let accountLabel {
                 Text("· \(accountLabel)").font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)
             }

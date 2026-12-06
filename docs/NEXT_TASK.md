@@ -1,43 +1,45 @@
 # Next Task
 
 ## Current Phase
-Phase 27 — Platform Header (QF-NATIVE-HEADER-003, partial). Read-only provider sign-in status is in for YouTube Music (signed-out only). Signed-in indicators are not yet verified.
+Phase 27 — Platform Header (QF-NATIVE-HEADER-003, partial). Read-only provider sign-in status is in for YouTube Music (signed-out only). Signed-in indicators are not verified.
 
 ## Task ID
-QF-AUTH-001
+QF-AUTH-001 (blocked on a signed-in device session)
 
 ## Objective
-Verify a signed-in indicator for YouTube Music and YouTube, so the status check can report signed in. Until then, a signed-in user may see "Signed out" on YouTube Music.
+Find and verify a signed-in indicator for YouTube Music, so the status check can report signed in.
+
+## Blocker
+Needs a signed-in YouTube Music session. The simulator is logged out, and QuietFeed does not sign in for you. Please run a debug build on your device, signed in with your account, and send me the `AUTH-STATUS youtube_music` line (status word only; no account names, emails, or page text).
 
 ## Relevant Files
-`QuietFeed/Web/PlatformCapabilities.swift` (`ProviderAuthProbe.indicators(for:)`), `QuietFeed/Web/WebModel.swift` (`checkProviderAuthStatus`). Tests: `ProviderAuthStatusTests` in `QuietFeedTests/ReliabilityAndPrivacyTests.swift`.
+`QuietFeed/Web/PlatformCapabilities.swift` (`ProviderAuthProbe.indicators(for:)`), `QuietFeed/Web/WebModel.swift` (`checkProviderAuthStatus`), `ProviderAuthStatusTests` in `QuietFeedTests/ReliabilityAndPrivacyTests.swift`.
 
-## Required Changes
-1. On a device or simulator signed in to YouTube Music with the user's own account, run a debug build. Read the `AUTH-STATUS youtube_music` line. Do not record or share account names, emails, or page text.
-2. Identify a structural element that appears only when signed in (presence only, no text or attributes). Check it on the signed-out page too, to confirm it is absent there.
-3. Add it to `signedIn` for `youtube_music`. Repeat for YouTube if a reliable element exists on `m.youtube.com`.
-4. Verify the header dot and panel status for signed-in, signed-out, and unknown states. Save screenshots under `artifacts/screenshots/obsidian-glass/platform-header/`.
+## Required Changes (once unblocked)
+1. Identify one structural element present only when signed in (presence only; no text or attributes). Confirm it is absent on the signed-out page.
+2. Add it to `signedIn` for `youtube_music`, and add a structural-selector test.
+3. Verify the header dot and panel for signed-in, signed-out, and unknown. Save screenshots under `artifacts/screenshots/obsidian-glass/platform-header/`.
 
 ## Acceptance Criteria
-A signed-in YouTube Music session reports `signedIn`. The signed-out result is unchanged. Tests pass for the new indicator. No text, attributes, cookies, or tokens are read.
+A signed-in session reports `signedIn`. Signed-out still reports `signedOut`. Tests pass.
 
 ## Required Tests
-`ProviderAuthStatusTests` (run with RunSomeTests). Add a test that the new selector is structural. Simulator and device checks are manual.
+`ProviderAuthStatusTests` via RunSomeTests.
 
 ## Known Constraints
-Simulator results are not device results. The simulator session is logged out, so the signed-in marker needs a device run by the user or a signed-in simulator session. Do not reach into the provider's page beyond the one check. Obsidian Glass is the only appearance.
+Simulator results are not device results. Do not read cookies, tokens, or page text. Obsidian Glass is the only appearance.
 
 ## Previous Task Results
-- QF-NATIVE-HEADER-003 (2026-12-06, uncommitted, partial): provider sign-in status (read-only). YouTube Music signed-out verified (`AUTH-STATUS youtube_music signedOut`); the header dot and account panel show it, and Sign In opens the provider page. 11 Swift tests pass.
-- QF-NATIVE-HEADER-003 (2026-12-06, `b5471ab`, partial): inline glass search bar.
-- QF-NATIVE-HEADER-004 (2026-12-06, `d0e0206`, partial): glass account panel.
-- QF-HEADER-004 (2026-12-06, `de49c0b`): brand row and platform switcher.
+- QF-HEADER-005 (2026-12-06, uncommitted, partial): Sign Out confirmation checked on the simulator (text is clear; no visible Cancel). Title fit improved from "Yo…" to "YouTube…", but "YouTube Music" still truncates at 402pt.
+- QF-NATIVE-HEADER-003 (2026-12-06, `6768f2e`): read-only provider sign-in status (YouTube Music signed-out verified).
+- QF-NATIVE-HEADER-003 (`b5471ab`): inline glass search bar.
+- QF-NATIVE-HEADER-004 (`d0e0206`): glass account panel.
+- QF-HEADER-004 (`de49c0b`): brand row and platform switcher.
 
 ## Found But Not Yet Fixed
-- Signed-in marker not verified for any platform (this task).
-- Sign-out path not exercised on the simulator (QF-HEADER-005).
-- YouTube Music header title truncates to "YouTube…" (QF-HEADER-005).
-- Provider duplicate header rows still show under the capsule on YouTube.
+- Capsule has no room for the full title at 402pt. Moving controls out of the capsule (for example, into the page-actions menu) is a design decision to confirm.
+- Sign Out confirmation has no visible Cancel button.
+- Provider's own header (menu, search, Sign in) shows under the capsule on YouTube Music when signed out. Hiding it needs adapter work per page.
 - Manage Account, Profile, and Open in Official App need verified provider URLs.
 - Capsule icons grow past the bar at accessibility XXXL (`WebTopBar`, pre-existing).
 - Expanded Now Playing sheet not checked on the simulator.
@@ -46,8 +48,5 @@ Simulator results are not device results. The simulator session is logged out, s
 ## Device-Gated Items (not started)
 QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks.
 
-## Not Yet Started (in dependency order)
-QF-AUTH-001 (this task), QF-HEADER-005, then the remaining QF-NATIVE-HEADER-003 items, QF-NATIVE-UI-001E, QF-NATIVE-UI-001F. Also QF-MEDIA-001 and QF-RELEASE-001.
-
 ## Next Recommended Task
-QF-AUTH-001 as above. It needs a signed-in session, so the user's device is the practical place.
+QF-AUTH-001 once you send the device log line. Until then, the next unblocked work is the title-fit decision above.
