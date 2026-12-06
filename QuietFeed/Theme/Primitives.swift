@@ -520,6 +520,7 @@ struct WebTopBar: View {
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
     @State private var showsAccountPanel = false
+    @State private var showsOverflow = false
 
     /// A minimal header kept apart from the page, so it never sits over the site's own controls:
     /// Back and the platform's name on the leading side, Refresh, Mini Player and Close on the
@@ -563,6 +564,74 @@ struct WebTopBar: View {
         .padding(.top, 4)
         .animation(Motion.gentle, value: isCompact)
         .accessibilityElement(children: .contain)
+    }
+
+    /// QuietFeed's own actions. An approved item also needs a verified route to be offered.
+    private var quietFeedEntries: [OverflowEntry] {
+        var entries: [OverflowEntry] = []
+        if PlatformOverflowRules.isOffered(.switchAccount, platformID: platformID) {
+            entries.append(OverflowEntry(id: "switch-account", title: "Switch Account",
+                                         subtitle: "Use another account in QuietFeed", symbol: "person.2", action: onAccount))
+        }
+        if let onFilters, PlatformOverflowRules.isOffered(.filters, platformID: platformID) {
+            entries.append(OverflowEntry(id: "filters", title: "QuietFeed Filters",
+                                         subtitle: "Choose what this platform hides", symbol: "line.3.horizontal.decrease.circle", action: onFilters))
+        }
+        entries.append(OverflowEntry(id: "pause-filters",
+                                     title: filtersPaused ? "Resume Filters and Reload" : "Pause Filters and Reload",
+                                     symbol: filtersPaused ? "line.3.horizontal.decrease.circle.fill" : "pause.circle",
+                                     action: onToggleFilters))
+        if let onMinimize, PlatformOverflowRules.isOffered(.minimize, platformID: platformID) {
+            entries.append(OverflowEntry(id: "minimize", title: "Shrink to Mini Player",
+                                         subtitle: "Keeps the video in a small window", symbol: "arrow.down.right.and.arrow.up.left", action: onMinimize))
+        }
+        if let onPictureInPicture {
+            entries.append(OverflowEntry(id: "pip", title: "Picture in Picture", symbol: "pip", action: onPictureInPicture))
+        }
+        if let onSave {
+            entries.append(OverflowEntry(id: "save", title: "Save to QuietFeed", symbol: "bookmark", action: onSave))
+        }
+        if let onSessions {
+            entries.append(OverflowEntry(id: "sessions", title: "Browser Sessions", symbol: "rectangle.stack", action: onSessions))
+        }
+        if let onDiagnostics, PlatformOverflowRules.isOffered(.reportIssue, platformID: platformID) {
+            entries.append(OverflowEntry(id: "report", title: "Report an Issue",
+                                         subtitle: "Playback diagnostics, without page content", symbol: "doc.text", action: onDiagnostics))
+        }
+        if let onClose, PlatformOverflowRules.isOffered(.closePlatform, platformID: platformID) {
+            entries.append(OverflowEntry(id: "close", title: "Close \(title)", symbol: "xmark", action: onClose))
+        }
+        return entries
+    }
+
+    /// The provider's page actions. Provider settings stay in the page's own menu.
+    private var providerEntries: [OverflowEntry] {
+        var entries: [OverflowEntry] = []
+        if let onSearch {
+            entries.append(OverflowEntry(id: "search", title: "Search \(title)", symbol: "magnifyingglass", action: onSearch))
+        }
+        if PlatformOverflowRules.isOffered(.refresh, platformID: platformID) {
+            entries.append(OverflowEntry(id: "refresh", title: "Refresh Page", symbol: "arrow.clockwise", action: onReload))
+        }
+        if showsForward {
+            entries.append(OverflowEntry(id: "forward", title: "Go Forward", symbol: "chevron.forward", action: onForward))
+        }
+        if let currentURL {
+            entries.append(OverflowEntry(id: "share", title: "Share Page", symbol: "square.and.arrow.up", shareURL: currentURL, action: {}))
+            entries.append(OverflowEntry(id: "copy", title: "Copy Page URL", symbol: "doc.on.doc", action: {
+                #if canImport(UIKit)
+                UIPasteboard.general.url = currentURL
+                #elseif canImport(AppKit)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(currentURL.absoluteString, forType: .string)
+                #endif
+            }))
+        }
+        if let onOpenInSafari, PlatformOverflowRules.isOffered(.openInSafari, platformID: platformID) {
+            entries.append(OverflowEntry(id: "safari", title: "Open in Safari",
+                                         subtitle: "Opens this page outside QuietFeed", symbol: "safari", action: onOpenInSafari))
+        }
+        return entries
     }
 
     private var expandedBar: some View {
@@ -650,59 +719,17 @@ struct WebTopBar: View {
                 }
             }
 
-            Menu {
-                Button("Go Back", systemImage: "chevron.backward", action: onBack)
-                    .disabled(!showsBack)
-                Button("Go Forward", systemImage: "chevron.forward", action: onForward)
-                    .disabled(!showsForward)
-                // Search and Shrink live here so the capsule keeps room for the platform name.
-                if let onSearch {
-                    Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
-                }
-                if let onMinimize, PlatformHeaderMenuRules.offersShrinkToMiniPlayer(platformID) {
-                    Button("Shrink to mini player", systemImage: "arrow.down.right.and.arrow.up.left", action: onMinimize)
-                }
-                if let onFilters {
-                    Button("Filters", systemImage: "line.3.horizontal.decrease.circle", action: onFilters)
-                }
-                if let onPictureInPicture {
-                    Button("Picture in Picture", systemImage: "pip", action: onPictureInPicture)
-                }
-                if let onSave {
-                    Button("Save to QuietFeed", systemImage: "bookmark", action: onSave)
-                }
-                if let onSessions {
-                    Button("Browser Sessions", systemImage: "rectangle.stack", action: onSessions)
-                }
-                Button(action: onToggleFilters) {
-                    Label(filtersPaused ? "Resume filters and reload this page" : "Pause filters and reload this page",
-                          systemImage: filtersPaused ? "line.3.horizontal.decrease.circle.fill" : "pause.circle")
-                }
-                Button("Reload", systemImage: "arrow.clockwise", action: onReload)
-                if let currentURL {
-                    ShareLink(item: currentURL) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
-                    Button("Copy URL", systemImage: "doc.on.doc") {
-                        #if canImport(UIKit)
-                        UIPasteboard.general.url = currentURL
-                        #elseif canImport(AppKit)
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(currentURL.absoluteString, forType: .string)
-                        #endif
-                    }
-                }
-                if let onOpenInSafari {
-                    Button("Open in Safari", systemImage: "safari", action: onOpenInSafari)
-                }
-                if let onDiagnostics {
-                    Button("Playback diagnostics", systemImage: "doc.text", action: onDiagnostics)
-                }
-            } label: {
+            // One Obsidian Glass panel replaces the system menu (QF-HEADER-009). Sections keep QuietFeed's
+            // controls apart from the provider's page actions; unverified actions are not offered.
+            Button { showsOverflow = true } label: {
                 Label("Page actions", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
                     .frame(width: Layout.minTap, height: Layout.minTap)
                     .contentShape(Rectangle())
+            }
+            .accessibilityHint("Opens QuietFeed's actions for this platform")
+            .popover(isPresented: $showsOverflow, arrowEdge: .top) {
+                PlatformOverflowPanel(platformName: title, quietFeed: quietFeedEntries, provider: providerEntries)
             }
             .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             if let onClose {
@@ -756,6 +783,101 @@ struct WebTopBar: View {
         .lineLimit(1)
     }
 
+}
+
+/// One entry in the platform's overflow panel: a QuietFeed action or a provider page action.
+struct OverflowEntry: Identifiable {
+    let id: String
+    let title: String
+    var subtitle: String? = nil
+    let symbol: String
+    var shareURL: URL? = nil
+    let action: () -> Void
+}
+
+/// The platform's overflow menu as an Obsidian Glass panel (QF-HEADER-009). It replaces the system menu,
+/// so there is one menu, and it keeps QuietFeed's section apart from the provider's page section.
+struct PlatformOverflowPanel: View {
+    let platformName: String
+    let quietFeed: [OverflowEntry]
+    let provider: [OverflowEntry]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.s16) {
+                section("QuietFeed", entries: quietFeed, footer: nil)
+                section("\(platformName) page", entries: provider,
+                        footer: "Provider settings, account management, and quality or language settings stay in the page's own ⋮ menu.")
+            }
+            .padding(Space.s16)
+        }
+        .presentationCompactAdaptation(.sheet)
+        .presentationBackground(ObsidianGlass.panel)
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, entries: [OverflowEntry], footer: String?) -> some View {
+        if !entries.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s8) {
+                Text(title)
+                    .font(TypeRole.footnote.weight(.semibold))
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(entries) { entry in
+                    row(entry)
+                }
+                if let footer {
+                    Text(footer)
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                        .padding(.top, Space.s4)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ entry: OverflowEntry) -> some View {
+        if let shareURL = entry.shareURL {
+            ShareLink(item: shareURL) { rowLabel(entry) }
+                .buttonStyle(.plain)
+        } else {
+            Button {
+                dismiss()
+                entry.action()
+            } label: {
+                rowLabel(entry)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func rowLabel(_ entry: OverflowEntry) -> some View {
+        HStack(spacing: Space.s12) {
+            Image(systemName: entry.symbol)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(ObsidianGlass.cyan)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.title).font(.body.weight(.medium))
+                if let subtitle = entry.subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .frame(minHeight: Layout.minTap)
+        .padding(.horizontal, Space.s16)
+        .padding(.vertical, Space.s8)
+        .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(Rectangle())
+    }
 }
 
 // MARK: - Countdown (S11, Live Activity uses the same layout)

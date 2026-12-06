@@ -14,4 +14,23 @@
 
 **Latest change:** YouTube filtering no longer replaces global `JSON.parse`, `Response.json`, or `ytInitialPlayerResponse`. The broad recursive hook touched unrelated provider payloads and was removed; bounded DOM/player-state checks remain.
 
+**Platform overflow (QF-HEADER-009, approved):** the page-actions button opens one Obsidian Glass panel (`PlatformOverflowPanel`), with a QuietFeed section and a provider page section. Verified-route rules live in `PlatformOverflowRules`.
+
+| Requested action | Status | Route or reason |
+|---|---|---|
+| Provider settings | Not offered | No verified route. Stays in the provider's own ⋮ menu (footer note in the panel) |
+| Switch Account | Offered | Existing QuietFeed account screen |
+| Manage Account | Not offered | No verified provider URL |
+| Playback settings | Not offered | No verified route; provider's own player |
+| Audio and video quality | Not offered | No verified route; provider's own player |
+| Language and region | Not offered | No verified route |
+| QuietFeed filters | Offered | Existing filters sheet; pause and reload |
+| Refresh page | Offered | Existing reload, in the provider section |
+| Minimize | Offered where the mini player is supported | Existing shrink rule (not on YouTube Music, QF-022) |
+| Open in official app | Not offered | No verified hand-off. "Open in Safari" is offered instead and says so |
+| Report an issue | Offered | Existing sanitized playback diagnostics sheet |
+| Close platform | Offered | Existing close action (also in the capsule) |
+
+The provider's overflow icon on YouTube Music is kept. It is removed only after an equivalent native action is verified, and it returns automatically if a native action is missing.
+
 **Pending:** current Instruments/Web Inspector hang reproduction and provider matrix verification. Use [PLATFORM_ENHANCEMENTS](../PLATFORM_ENHANCEMENTS.md) rather than recreating provider services.

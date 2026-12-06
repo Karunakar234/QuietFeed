@@ -323,3 +323,44 @@ enum PlatformHeaderMenuRules {
         platformID != "youtube_music"
     }
 }
+
+/// The overflow menu's sections and which of the approved actions have a verified route (QF-HEADER-009).
+/// An action without a verified route is hidden, not disabled, and the provider's own ⋮ menu keeps
+/// provider settings reachable until a native route is verified.
+enum PlatformOverflowRules {
+    enum Section: Equatable {
+        /// QuietFeed's own controls: accounts in QuietFeed, filters, mini player, diagnostics, closing.
+        case quietFeed
+        /// Actions on the provider's page or the provider's own settings.
+        case provider
+    }
+
+    enum Item: String, CaseIterable {
+        case switchAccount, manageAccount, providerSettings, playbackSettings, qualitySettings
+        case languageRegion, filters, refresh, minimize, openInSafari, openOfficialApp, reportIssue, closePlatform
+    }
+
+    static func section(_ item: Item) -> Section {
+        switch item {
+        case .switchAccount, .filters, .minimize, .reportIssue, .closePlatform:
+            return .quietFeed
+        case .manageAccount, .providerSettings, .playbackSettings, .qualitySettings, .languageRegion,
+             .refresh, .openInSafari, .openOfficialApp:
+            return .provider
+        }
+    }
+
+    /// True only where a route is verified. Provider settings, Manage Account, quality, language, and
+    /// Open in Official App have no verified route yet, so they are never offered.
+    static func isOffered(_ item: Item, platformID: String) -> Bool {
+        switch item {
+        case .switchAccount, .filters, .refresh, .openInSafari, .reportIssue, .closePlatform:
+            return true
+        case .minimize:
+            return PlatformHeaderMenuRules.offersShrinkToMiniPlayer(platformID)
+        case .manageAccount, .providerSettings, .playbackSettings, .qualitySettings, .languageRegion,
+             .openOfficialApp:
+            return false
+        }
+    }
+}

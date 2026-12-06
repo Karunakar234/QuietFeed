@@ -768,6 +768,39 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformOverflowRulesTests {
+    private let unverified: [PlatformOverflowRules.Item] = [
+        .manageAccount, .providerSettings, .playbackSettings, .qualitySettings, .languageRegion, .openOfficialApp
+    ]
+
+    @Test func actionsWithoutAVerifiedRouteAreNeverOffered() {
+        for platform in ["youtube", "youtube_music", "spotify", "netflix"] {
+            for item in unverified {
+                #expect(!PlatformOverflowRules.isOffered(item, platformID: platform), "\(item) must stay hidden on \(platform)")
+            }
+        }
+    }
+
+    @Test func verifiedActionsAreOfferedAndMinimizeFollowsTheMiniPlayerRule() {
+        #expect(PlatformOverflowRules.isOffered(.switchAccount, platformID: "youtube"))
+        #expect(PlatformOverflowRules.isOffered(.refresh, platformID: "youtube_music"))
+        #expect(PlatformOverflowRules.isOffered(.closePlatform, platformID: "youtube_music"))
+        #expect(PlatformOverflowRules.isOffered(.minimize, platformID: "youtube"))
+        #expect(!PlatformOverflowRules.isOffered(.minimize, platformID: "youtube_music"))
+    }
+
+    @Test func quietFeedActionsAndPageActionsAreKeptApart() {
+        #expect(PlatformOverflowRules.section(.switchAccount) == .quietFeed)
+        #expect(PlatformOverflowRules.section(.filters) == .quietFeed)
+        #expect(PlatformOverflowRules.section(.closePlatform) == .quietFeed)
+        #expect(PlatformOverflowRules.section(.refresh) == .provider)
+        #expect(PlatformOverflowRules.section(.providerSettings) == .provider)
+        for item in PlatformOverflowRules.Item.allCases {
+            _ = PlatformOverflowRules.section(item)
+        }
+    }
+}
+
 @Suite struct SkipAdButtonRuleTests {
     private let platform = Platform(
         id: "fixture", name: "Fixture", baseUrl: URL(string: "https://fixture.example/")!,

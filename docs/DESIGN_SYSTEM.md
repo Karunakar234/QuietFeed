@@ -37,7 +37,7 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 ## Native platform header (QF-NATIVE-UI-001A)
 
 - Above the expanded header sits a brand row: the BrandMark, "QuietFeed", and an "N Platforms" switcher. It is hidden in immersive mode.
-- The expanded platform header is one compact glass capsule (`WebTopBar`): Back, platform logo and name with the account menu, search (where a route is verified), page actions, minimize, and close.
+- The expanded platform header is one compact glass capsule (`WebTopBar`): Back, platform logo and name with the account menu, page actions, and close. Page actions open one Obsidian Glass panel with two sections: QuietFeed, and the provider's page. Search, minimize, and the other actions live in that panel, and unverified actions are not offered.
 - Search opens a glass sheet (`PlatformSearchSheet`) with the same Obsidian list treatment used elsewhere: hidden scroll background, `ObsidianGlassBackground`, panel-tinted rows.
 - Obsidian Glass remains the only appearance. No new gradients or glow effects were added in this step.
 

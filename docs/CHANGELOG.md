@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-06 — Native overflow panel for platform actions (QF-HEADER-009)
+
+- The page-actions button now opens one Obsidian Glass panel instead of the system menu. It has two sections: QuietFeed (Switch Account, QuietFeed Filters, pause and reload filters, Shrink to Mini Player, Picture in Picture, Save to QuietFeed, Browser Sessions, Report an Issue, Close) and the provider's page (Search, Refresh Page, Go Forward, Share Page, Copy Page URL, Open in Safari).
+- Not offered, because no route is verified: Manage Account, provider settings, playback settings, audio and video quality, language and region, and Open in Official App. The panel's footer says provider settings stay in the page's own ⋮ menu.
+- The provider's ⋮ icon on YouTube Music is kept. It is removed only after equivalent native actions are verified, and it returns automatically if a native action is missing.
+- Rules live in `PlatformOverflowRules` (pure, tested: 3 tests, plus the 1 existing shrink-rule test).
+- Simulator (YouTube Music, signed out): the panel opens; the QuietFeed section and the page section render with glass rows; Refresh Page runs and the panel dismisses. Screenshots: overflow-panel-youtube-music.png, overflow-panel-youtube-music-provider.png, overflow-refresh-after.png (in platform-header/).
+- Not checked: Report an Issue, Browser Sessions, and Share on the simulator; the Share sheet and the diagnostics sheet were not opened.
+
 ## 2026-12-06 — Navigation and layout checks completed in part (QF-NATIVE-005I.1)
 
 - Landscape (YouTube, simulator): capsule, feed, and the three bottom tabs fit; nothing overlaps. The feed has black margins on both sides, which were observed but not investigated. Screenshot 005i1-youtube-landscape.png.
