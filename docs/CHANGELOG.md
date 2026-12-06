@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — Header checks: Shrink and expanded Now Playing (QF-HEADER-006)
+
+- Shrink to mini player from the page actions menu: with nothing playing, it shows "Mini-player unavailable" and the page stays open. With a track playing, it still shows that message, because YouTube Music plays audio and the video mini player needs a video element. Recorded as QF-022.
+- QuietFeed's expanded Now Playing (opened by tapping the music mini player's track): artwork, title, artist, progress (1:08 of 4:56), and transport controls are shown.
+- Screenshots: shrink-from-menu.png (nothing playing), shrink-playing-from-menu.png (playing), now-playing-expanded.png.
+- No code change.
+
 ## 2026-12-06 — Sign Out confirmation shows Cancel (QF-HEADER-005)
 
 - The sign-out confirmation on the Accounts screen is now an alert. The previous confirmation dialog showed only "Sign out" when presented from that sheet, with no Cancel.
