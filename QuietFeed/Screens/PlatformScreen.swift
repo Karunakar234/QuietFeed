@@ -49,6 +49,7 @@ struct PlatformScreen: View {
     @State private var showDiagnostics = false
     @State private var showFilters = false
     @State private var showSessions = false
+    @State private var showSearch = false
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
@@ -281,6 +282,11 @@ struct PlatformScreen: View {
             releaseAccountStore: releaseAccountStore
         ))
         .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
+        .sheet(isPresented: $showSearch) {
+            PlatformSearchSheet(platform: platform) { url in
+                session.open(platform, at: url)
+            }
+        }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {
                 Banner(
@@ -336,6 +342,7 @@ struct PlatformScreen: View {
             filtersPaused: filtersPaused,
             onToggleFilters: { toggleFilters() },
             onOpenInSafari: openInSafari,
+            onSearch: PlatformSearchRoute.supports(platform.id) ? { showSearch = true } : nil,
             currentURL: model?.currentURL
         )
     }
@@ -682,6 +689,61 @@ struct PlatformScreen: View {
         // after the app relaunches. Credentials remain managed by the website.
         try? context.save()
         return created
+    }
+}
+
+/// Platform search: one glass field, this platform's recent searches, and navigation through the
+/// existing `PlatformSearchRoute` in the current session. Only opened where a route is verified.
+private struct PlatformSearchSheet: View {
+    let platform: Platform
+    let open: (URL) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var recent: [PlatformSearchHistoryEntry] = []
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Search \(platform.name)", text: $query)
+                        .focused($focused)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                        .onSubmit { run(query) }
+                }
+                if !recent.isEmpty {
+                    Section("Recent searches") {
+                        ForEach(recent, id: \.searchedAt) { entry in
+                            Button(entry.query) { run(entry.query) }
+                        }
+                        Button("Clear recent searches", role: .destructive) {
+                            PlatformSearchHistory().clear(platformIDs: [platform.id])
+                            recent = []
+                        }
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background { ObsidianGlassBackground() }
+            .listRowBackground(ObsidianGlass.panel.opacity(0.82))
+            .navigationTitle("Search \(platform.name)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .onAppear {
+                recent = PlatformSearchHistory().entries(for: platform.id)
+                focused = true
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
+    private func run(_ text: String) {
+        guard let url = PlatformSearchRoute.url(for: platform.id, query: text) else { return }
+        PlatformSearchHistory().record(text, platformID: platform.id)
+        open(url)
+        dismiss()
     }
 }
 

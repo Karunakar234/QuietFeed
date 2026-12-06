@@ -33,3 +33,9 @@ Provider accents are restrained: YouTube red, YouTube Music red-pink, Spotify gr
 - Widgets: lightweight obsidian gradient; system tint/accessory families respected.
 
 Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe areas, and accessibility text sizes. Reference designs are goals; verified screenshots and device checks belong in `TEST_STATUS.md`.
+
+## Native platform header (QF-NATIVE-UI-001A)
+
+- The expanded platform header is one compact glass capsule (`WebTopBar`): Back, platform logo and name with the account menu, search (where a route is verified), page actions, minimize, and close.
+- Search opens a glass sheet (`PlatformSearchSheet`) with the same Obsidian list treatment used elsewhere: hidden scroll background, `ObsidianGlassBackground`, panel-tinted rows.
+- Obsidian Glass remains the only appearance. No new gradients or glow effects were added in this step.

@@ -340,6 +340,8 @@ struct WebTopBar: View {
     var filtersPaused = false
     var onToggleFilters: () -> Void = {}
     var onOpenInSafari: (() -> Void)? = nil
+    /// Shown only where the platform has a verified search route; nil hides the control.
+    var onSearch: (() -> Void)? = nil
     var currentURL: URL? = nil
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
@@ -430,6 +432,12 @@ struct WebTopBar: View {
             }
 
             Spacer(minLength: 0)
+
+            if let onSearch {
+                Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+            }
 
             Menu {
                 Button("Go Back", systemImage: "chevron.backward", action: onBack)

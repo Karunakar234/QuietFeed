@@ -29,3 +29,5 @@ Check this registry before adding a type.
 | `SettingsScreen` | `QuietFeed/Screens/StubScreens.swift` | Settings, accounts, cleanup, integrations | Main tab; file name is legacy |
 | Widget types | `QuietFeedWidgets/*.swift` | Launcher/media/library/Lock Screen/control widgets | App Group snapshot only; no WebView |
 | `ShareViewController` | `QuietFeedShare/QuietFeedShare.swift` | Validates and queues shared URLs | Share extension; no direct SwiftData access |
+| `PlatformSearchSheet` | `QuietFeed/Screens/PlatformScreen.swift` | Platform search field, this platform's recent searches, and clear; routes through `PlatformSearchRoute` in the current session | Shown only where a search route is verified (YouTube, YouTube Music, Prime Video) |
+| `WebTopBar` search control | `QuietFeed/Theme/Primitives.swift` | Optional `onSearch` icon in the expanded platform header | Hidden when the platform has no verified route |

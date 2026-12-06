@@ -12,6 +12,13 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-05 — Native platform header search (`QF-NATIVE-UI-001A`)
+
+- Added a search control to the expanded platform header. It appears only where a verified search route exists.
+- Added `PlatformSearchSheet`: a glass search field, this platform's recent searches, and clear. It runs through `PlatformSearchRoute` and the current session, and records history.
+- Build passes; 12 focused search and capability tests pass; manual simulator check on YouTube.
+- Reference images were not attached to the request, so fidelity to them is unverified.
+
 ## 2026-12-05 — Spotify ad log check (`QF-019`)
 
 - Reviewed the debug `[QF-AD]` logger and ran the debug build on the simulator, logged out, for about three minutes.
