@@ -28,7 +28,7 @@
 | Refresh page | Offered | Existing reload, in the provider section |
 | Minimize | Offered where the mini player is supported | Existing shrink rule (not on YouTube Music, QF-022) |
 | Open in official app | Not offered | No verified hand-off. "Open in Safari" is offered instead and says so |
-| Report an issue | Offered | Existing sanitized playback diagnostics sheet |
+| Report an issue | Offered | Existing sanitized playback diagnostics sheet (Platform Health). It shows diagnostics and does not send a report; the label should change or a share of the summary should be added (decision) |
 | Close platform | Offered | Existing close action (also in the capsule) |
 
 **Provider ⋮ menu, verified on the simulator (YouTube Music, signed out):** the menu lists Open App, Get Music Premium, Settings, Terms & privacy policy, Help, and Send feedback. These map to the native overflow items as follows, but none is native yet: Settings → Provider settings; Open App → Open in official app; Send feedback and Help → the provider side of Report an issue. Native routes need a click bridge to these items (a probe for their DOM selectors comes first, QF-HEADER-010).

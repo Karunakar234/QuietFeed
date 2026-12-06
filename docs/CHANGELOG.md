@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Overflow panel: remaining items checked on the simulator (QF-HEADER-009 follow-up)
+
+- Browser Sessions: opens the session list (YouTube Music, YouTube, Paramount+, Hulu, Spotify) in Obsidian Glass. Screenshot browser-sessions-sheet.png.
+- Report an Issue: opens the Platform Health sheet (connection, filters, recent events, and a privacy-safe summary). It does not send a report. The label overstates what it does; a decision is needed (rename, or add a share of the sanitized summary). Screenshot report-issue-sheet.png.
+- Share Page: opens the system share sheet. Screenshot share-page-result.png.
+- Fullscreen hiding of the platform bars: still not checked (needs a playing video).
+- No code change.
+
 ## 2026-12-06 — Provider Settings sections checked for playback, quality, and account routes (QF-HEADER-012, audit)
 
 - Checked on the simulator by hand (signed out, YouTube Music): the ⋮ menu and its Settings sheet. Titles recorded only.

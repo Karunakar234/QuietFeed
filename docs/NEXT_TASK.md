@@ -27,7 +27,7 @@ Simulator results are not device results. Do not read link targets, cookies, tok
 ## Found But Not Yet Fixed
 - QF-AUTH-001 (signed-in indicator) and QF-HEADER-013 need the same signed-in session.
 - QF-AD-002 (device logs and QF-024 decision) needs your device.
-- Report an Issue, Browser Sessions, Share: not opened on the simulator.
+- Report an Issue: its label overstates the action (it shows the Platform Health sheet and does not send). Decision needed: rename, or add a share of the sanitized summary.
 - Fullscreen hiding of platform bars: not checked.
 - QF-018, QF-019, QF-020 (see KNOWN_ISSUES).
 
