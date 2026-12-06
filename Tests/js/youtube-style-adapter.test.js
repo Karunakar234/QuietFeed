@@ -15,7 +15,7 @@ function adapterSource() {
   const end = swift.indexOf('\n    """', bodyStart);
   return swift.slice(bodyStart, end)
     .split('\n').map(line => line.replace(/^    /, '')).join('\n')
-    .replace(/\\\(youTubeStyleVersion\)/g, '2')
+    .replace(/\\\(youTubeStyleVersion\)/g, '3')
     .replace(/\\\\/g, '\\');
 }
 
@@ -34,10 +34,18 @@ test('feed and watch pages get one versioned style element', () => {
   for (const url of ['https://m.youtube.com/', 'https://m.youtube.com/watch?v=abc', 'https://www.youtube.com/results?search_query=x']) {
     const dom = open(url);
     assert.equal(styles(dom).length, 1, url);
-    assert.equal(styles(dom)[0].getAttribute('data-version'), '2');
+    assert.equal(styles(dom)[0].getAttribute('data-version'), '3');
     assert.match(styles(dom)[0].textContent, /border-radius/);
     dom.window.close();
   }
+});
+
+test('feed cards use the tighter 14pt gap and sections use a 4pt gap', () => {
+  const dom = open('https://m.youtube.com/');
+  const css = styles(dom)[0].textContent;
+  assert.match(css, /ytm-rich-item-renderer[^}]*margin: 0 12px 14px/);
+  assert.match(css, /ytm-rich-section-renderer \{ margin: 0 0 4px; \}/);
+  dom.window.close();
 });
 
 test('sign-in, account, and consent pages are left untouched', () => {

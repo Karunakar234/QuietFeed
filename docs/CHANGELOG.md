@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube Home feed spacing (QF-NATIVE-005C, partial)
+
+- Measured on the logged-out simulator (m.youtube.com, Home): 4 feed cards, 14 chips, 1 section wrapper, 13 thumbnails. The existing adapter selectors match these. The probe logged only counts and sizes; it was removed.
+- Adapter v3: feed card gap reduced from 18pt to 14pt; section wrapper gap set to 4pt. Fixture test updated (JS suite 55 of 55 pass).
+- Build passes.
+- Not verified: the visual size of the spacing change. The before and after captures show different videos, so the gap is not compared like-for-like. Chips were not changed. Screenshot: 005c-youtube-home-after.png (before: 005a-youtube-toolbar.png).
+- Not done: duration badges, channel avatars as native views, native context menus, and Save to QuietFeed on cards. Those are separate work.
+
 ## 2026-12-06 — Account screen: active profile, actions, and Cancel on account confirmations (QF-NATIVE-005B, partial)
 
 - The Accounts screen opens with an "Active profile" card: the QuietFeed account label, "QuietFeed account", and the observed sign-in state (for example "Status unknown"). It is not the provider's name or email.
