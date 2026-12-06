@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube search and library audit (QF-NATIVE-005E, partial)
+
+- Audit. Search: the only verified route is the typed query (`m.youtube.com/results?search_query=`). Categories (All, Videos, Channels, Playlists) and suggestions have no route in code. Result thumbnails, durations, and channel details exist only on the provider's own results page, so QuietFeed can't draw them natively without provider data. Recent searches already exist, with Clear.
+- Library: counts already come from QuietFeed's stored data (Continue Watching, Watch Later, Favorites, History, collections, platforms). Liked Videos, Playlists, History, and Your Videos are provider data; their routes are not verified, and they can only be checked while signed in. Left out.
+- Change: the recent-searches list now has a "Recent searches" header (native section style). Simulator (YouTube): the label shows above lofi music and quiet feed, with Clear. Screenshot: 005e-search-recent.png. Build passes.
+- Follow-ups (not built): verify YouTube's category filter parameters from its results page chips; verify provider library routes on a signed-in device; any suggestions need a verified source.
+
 ## 2026-12-06 — Video player audit and mini player controls (QF-NATIVE-005D, partial)
 
 - Audit, YouTube video (provider page vs QuietFeed). Native in QuietFeed: Shrink to mini player and Back in the toolbar, Search, Share, Save to QuietFeed, Reload, Picture in Picture (when the capability is available), Close. Mini player: video only, rounded corners, glass edge, drag and corner snapping (existing), tap to show controls, Expand and Close, VoiceOver Expand and Close actions. Provider page: play or pause, seek, fullscreen, captions, speed, audio, info, subscribe, like and dislike, comments. Absent natively: forward and back seek buttons, speed, captions, and audio route. These stay in the provider's own player; none were invented.

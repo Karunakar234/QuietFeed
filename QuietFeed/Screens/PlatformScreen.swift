@@ -1194,6 +1194,11 @@ private struct PlatformSearchBar: View {
             // Recent searches show while the field is empty; typing replaces them.
             if query.isEmpty && !recent.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
+                    Text("Recent searches")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                        .padding(.top, Space.s8)
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(recent, id: \.searchedAt) { entry in
                         Button { run(entry.query) } label: {
                             HStack(spacing: Space.s12) {
