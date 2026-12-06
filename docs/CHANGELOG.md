@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Language and Region through the provider's Settings (QF-HEADER-011, partial)
+
+- The bridge now also opens one row of the provider's Settings sheet: `openProviderSettingsRow(labelled:)`, with a fixed list ("Language & location", "General"). It clicks the ⋮ button, then Settings, then the row. It reads no link target and logs nothing.
+- The first attempt clicked the row inside the popup container only, and the sheet was not there. The search now covers the whole page for the exact label.
+- Overflow panel: "Language and Region" is offered for YouTube Music only. Five `PlatformOverflowRulesTests` pass.
+- Simulator (YouTube Music, signed out): Language and Region opens the Language & location page. Screenshot language-region-route.png.
+- Still hidden: playback and quality (no route found yet), Manage Account, and Open App (the official app; no verified hand-off). The provider ⋮ icon stays.
+
 ## 2026-12-06 — Provider Settings through the provider's ⋮ menu (QF-HEADER-010, partial)
 
 - Probe (structure only, removed before commit): the provider's ⋮ button is `ytmusic-nav-bar #menu-button`; its items are `a[role=link]` in `ytmusic-popup-container`, labelled by `yt-formatted-string#label`.

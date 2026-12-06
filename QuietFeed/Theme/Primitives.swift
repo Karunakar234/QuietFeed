@@ -518,6 +518,8 @@ struct WebTopBar: View {
     var onSwitchPlatform: (() -> Void)? = nil
     /// Opens the provider's own settings through its ⋮ menu (YouTube Music). Nil where it is not verified.
     var onProviderSettings: (() -> Void)? = nil
+    /// Opens the provider's language and location settings through its Settings sheet. Nil where not verified.
+    var onLanguageRegion: (() -> Void)? = nil
     var currentURL: URL? = nil
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
@@ -632,6 +634,10 @@ struct WebTopBar: View {
                 NSPasteboard.general.setString(currentURL.absoluteString, forType: .string)
                 #endif
             }))
+        }
+        if let onLanguageRegion, PlatformOverflowRules.isOffered(.languageRegion, platformID: platformID) {
+            entries.append(OverflowEntry(id: "language-region", title: "Language and Region",
+                                         subtitle: "The page's own language and location settings", symbol: "globe", action: onLanguageRegion))
         }
         if let onOpenInSafari, PlatformOverflowRules.isOffered(.openInSafari, platformID: platformID) {
             entries.append(OverflowEntry(id: "safari", title: "Open in Safari",

@@ -361,7 +361,10 @@ enum PlatformOverflowRules {
         case .providerSettings:
             // Verified on the simulator: the provider's ⋮ menu "Settings" item (QF-HEADER-010).
             return platformID == "youtube_music"
-        case .manageAccount, .playbackSettings, .qualitySettings, .languageRegion, .openOfficialApp:
+        case .languageRegion:
+            // Verified on the simulator: Settings > Language & location through the bridge (QF-HEADER-011).
+            return platformID == "youtube_music"
+        case .manageAccount, .playbackSettings, .qualitySettings, .openOfficialApp:
             return false
         }
     }

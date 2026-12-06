@@ -530,6 +530,38 @@ final class WebModel: NSObject {
         """)
     }
 
+    /// Opens one row of YouTube Music's Settings sheet: the ⋮ menu, then Settings, then the row (QF-HEADER-011).
+    /// Only fixed labels from the app reach this, and nothing is read back or logged.
+    func openProviderSettingsRow(labelled label: String) {
+        guard platform.id == "youtube_music", ["Language & location", "General"].contains(label) else { return }
+        let encoded = (try? JSONEncoder().encode(label)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+        webView.evaluateJavaScript("""
+        (function (wanted) {
+          var menu = document.querySelector('ytmusic-nav-bar #menu-button');
+          if (!menu) return;
+          menu.click();
+          setTimeout(function () {
+            var items = document.querySelectorAll('ytmusic-popup-container a[role="link"]');
+            for (var i = 0; i < items.length; i++) {
+              var label = items[i].querySelector('yt-formatted-string#label');
+              if (label && label.textContent.trim() === 'Settings') { items[i].click(); break; }
+            }
+          }, 150);
+          setTimeout(function () {
+            // The Settings sheet is not always inside the popup container, so every leaf is checked.
+            var rows = document.querySelectorAll('*');
+            for (var j = 0; j < rows.length; j++) {
+              if (rows[j].children.length === 0 && rows[j].textContent.trim() === wanted) {
+                var row = rows[j].closest('a, tp-yt-paper-item, button, [role="link"], [role="button"]') || rows[j];
+                row.click();
+                return;
+              }
+            }
+          }, 1200);
+        })(\(encoded));
+        """)
+    }
+
     func togglePlayback() {
         if hasTrackControls { return runTrackAction("playpause") }
         webView.evaluateJavaScript("""

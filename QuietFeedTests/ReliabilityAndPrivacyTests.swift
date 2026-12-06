@@ -770,7 +770,7 @@ private func makeDefaults() -> (UserDefaults, String) {
 
 @Suite struct PlatformOverflowRulesTests {
     private let unverified: [PlatformOverflowRules.Item] = [
-        .manageAccount, .playbackSettings, .qualitySettings, .languageRegion, .openOfficialApp
+        .manageAccount, .playbackSettings, .qualitySettings, .openOfficialApp
     ]
 
     @Test func actionsWithoutAVerifiedRouteAreNeverOffered() {
@@ -779,6 +779,11 @@ private func makeDefaults() -> (UserDefaults, String) {
                 #expect(!PlatformOverflowRules.isOffered(item, platformID: platform), "\(item) must stay hidden on \(platform)")
             }
         }
+    }
+
+    @Test func languageAndRegionIsOfferedOnlyWhereTheSettingsRouteIsVerified() {
+        #expect(PlatformOverflowRules.isOffered(.languageRegion, platformID: "youtube_music"))
+        #expect(!PlatformOverflowRules.isOffered(.languageRegion, platformID: "youtube"))
     }
 
     @Test func providerSettingsIsOfferedOnlyWhereTheMenuRouteIsVerified() {

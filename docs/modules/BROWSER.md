@@ -23,7 +23,7 @@
 | Manage Account | Not offered | No verified provider URL |
 | Playback settings | Not offered | No verified route; provider's own player |
 | Audio and video quality | Not offered | No verified route; provider's own player |
-| Language and region | Not offered | No verified route |
+| Language and region | Offered (YouTube Music only) | Click bridge: ⋮ menu, Settings, then the Language & location row (openProviderSettingsRow). Verified on the simulator: the Language & location page opens. Provider content is not restyled |
 | QuietFeed filters | Offered | Existing filters sheet; pause and reload |
 | Refresh page | Offered | Existing reload, in the provider section |
 | Minimize | Offered where the mini player is supported | Existing shrink rule (not on YouTube Music, QF-022) |

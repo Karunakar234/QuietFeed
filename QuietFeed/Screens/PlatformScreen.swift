@@ -439,6 +439,7 @@ struct PlatformScreen: View {
             onSignIn: { session.open(platform, at: platform.baseUrl) },
             onSwitchPlatform: { showPlatformSwitcher = true },
             onProviderSettings: platform.id == "youtube_music" ? { model?.clickProviderMenuItem(labelled: "Settings") } : nil,
+            onLanguageRegion: platform.id == "youtube_music" ? { model?.openProviderSettingsRow(labelled: "Language & location") } : nil,
             currentURL: model?.currentURL
         )
     }
