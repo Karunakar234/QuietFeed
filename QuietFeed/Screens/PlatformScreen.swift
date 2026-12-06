@@ -317,11 +317,6 @@ struct PlatformScreen: View {
                 )
             }
         }
-        .sheet(isPresented: $showSearch) {
-            PlatformSearchSheet(platform: platform) { url in
-                session.open(platform, at: url)
-            }
-        }
         .sheet(isPresented: $showPlatformSwitcher) {
             PlatformSwitcherSheet(platforms: ruleStore.platforms, currentID: platform.id) { id in
                 // Handed to RootView, which applies the Focus block and opens the platform.
@@ -404,7 +399,16 @@ struct PlatformScreen: View {
                 }
             }
             platformWebTopBar
+            if showSearch {
+                PlatformSearchBar(platform: platform) { url in
+                    session.open(platform, at: url)
+                } onClose: {
+                    withAnimation(Motion.gentle) { showSearch = false }
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
+        .sensoryFeedback(.selection, trigger: showSearch)
     }
 
     private var platformWebTopBar: some View {
@@ -432,7 +436,7 @@ struct PlatformScreen: View {
             filtersPaused: filtersPaused,
             onToggleFilters: { toggleFilters() },
             onOpenInSafari: openInSafari,
-            onSearch: PlatformSearchRoute.supports(platform.id) ? { showSearch = true } : nil,
+            onSearch: PlatformSearchRoute.supports(platform.id) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
             currentURL: model?.currentURL
         )
     }
@@ -992,8 +996,6 @@ private struct YouTubeMusicNowPlayingSheet: View {
     }
 }
 
-/// The floating platform navigation from the YouTube references: a glass capsule with a cyan active
-/// state. Items are supplied by the platform screen, so the bar never decides destinations itself.
 /// Brand row above the capsule: the QuietFeed mark and name, plus the count of registered platforms.
 private struct PlatformBrandRow: View {
     let platformCount: Int
@@ -1090,6 +1092,8 @@ struct PlatformSwitcherSheet: View {
     }
 }
 
+/// The floating platform navigation from the YouTube references: a glass capsule with a cyan active
+/// state. Items are supplied by the platform screen, so the bar never decides destinations itself.
 private struct PlatformNavigationBar: View {
     struct Item: Identifiable {
         let id: String
@@ -1133,50 +1137,90 @@ private struct PlatformNavigationBar: View {
     }
 }
 
-/// Platform search: one glass field, this platform's recent searches, and navigation through the
-/// existing `PlatformSearchRoute` in the current session. Only opened where a route is verified.
-private struct PlatformSearchSheet: View {
+/// Platform search as a glass bar beneath the header: one field, this platform's recent searches, and
+/// navigation through the existing `PlatformSearchRoute` in the current session. It opens only where a
+/// route is verified, and it replaces the old sheet so the platform has one search surface.
+private struct PlatformSearchBar: View {
     let platform: Platform
     let open: (URL) -> Void
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
     @State private var query = ""
     @State private var recent: [PlatformSearchHistoryEntry] = []
     @FocusState private var focused: Bool
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    TextField("Search \(platform.name)", text: $query)
-                        .focused($focused)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                        .onSubmit { run(query) }
-                }
-                if !recent.isEmpty {
-                    Section("Recent searches") {
-                        ForEach(recent, id: \.searchedAt) { entry in
-                            Button(entry.query) { run(entry.query) }
-                        }
-                        Button("Clear recent searches", role: .destructive) {
-                            PlatformSearchHistory().clear(platformIDs: [platform.id])
-                            recent = []
-                        }
+        VStack(alignment: .leading, spacing: Space.s8) {
+            HStack(spacing: Space.s8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+                    .accessibilityHidden(true)
+                TextField("Search \(platform.name)", text: $query)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .foregroundStyle(ObsidianGlass.primaryText)
+                    .onSubmit { run(query) }
+                if !query.isEmpty {
+                    Button { query = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundStyle(ObsidianGlass.secondaryText)
+                            .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
                 }
+                Button("Cancel", action: onClose)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(ObsidianGlass.cyan)
+                    .frame(minHeight: Layout.minTap)
             }
-            .scrollContentBackground(.hidden)
-            .background { ObsidianGlassBackground() }
-            .listRowBackground(ObsidianGlass.panel.opacity(0.82))
-            .navigationTitle("Search \(platform.name)")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .onAppear {
-                recent = PlatformSearchHistory().entries(for: platform.id)
-                focused = true
+            .padding(.horizontal, Space.s16)
+            .frame(minHeight: Layout.minTap)
+            .background(ObsidianGlass.glassSurface, in: Capsule())
+            .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
+
+            // Recent searches show while the field is empty; typing replaces them.
+            if query.isEmpty && !recent.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(recent, id: \.searchedAt) { entry in
+                        Button { run(entry.query) } label: {
+                            HStack(spacing: Space.s12) {
+                                Image(systemName: "clock")
+                                    .foregroundStyle(ObsidianGlass.secondaryText)
+                                    .accessibilityHidden(true)
+                                Text(entry.query)
+                                    .foregroundStyle(ObsidianGlass.primaryText)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(minHeight: Layout.minTap)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button {
+                        PlatformSearchHistory().clear(platformIDs: [platform.id])
+                        recent = []
+                    } label: {
+                        Text("Clear recent searches")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(ObsidianGlass.destructive)
+                            .frame(minHeight: Layout.minTap)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, Space.s16)
+                .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
-        .presentationDetents([.medium, .large])
+        .padding(.horizontal, 12)
+        .padding(.bottom, Space.s8)
+        .onAppear {
+            recent = PlatformSearchHistory().entries(for: platform.id)
+            focused = true
+        }
     }
 
     /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
@@ -1184,7 +1228,7 @@ private struct PlatformSearchSheet: View {
         guard let url = PlatformSearchRoute.url(for: platform.id, query: text) else { return }
         PlatformSearchHistory().record(text, platformID: platform.id)
         open(url)
-        dismiss()
+        onClose()
     }
 }
 

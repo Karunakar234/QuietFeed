@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Inline platform search bar and header checks (`QF-NATIVE-HEADER-003`, partial)
+
+- Replaced the platform search sheet with a glass bar beneath the header: a field with the platform-aware placeholder, a clear button, Cancel, and recent searches. Submit uses the existing `PlatformSearchRoute`, records history, and opens the result in the current session. The header's search control toggles the bar, with a light selection haptic.
+- Simulator (YouTube): bar opened; "lofi music" submitted and its results loaded. Landscape header checked with no overlap.
+- Tokens: the existing Obsidian Glass values match the spec except `success` (#30D158), which is not added until signed-in state exists to use it.
+- 5 Swift tests passed (PlatformSwitcherTests, PlatformAccountSummaryTests).
+- Not built: signed-in state, name, masked email, Manage Account, Profile, Re-authenticate, Open in Official App, provider duplicate-chrome removal, scroll hiding, local-library and suggestion results in search, and the signed-out and expanded-collapsed screenshots.
+
 ## 2026-12-06 — Glass account panel for the platform header (`QF-NATIVE-HEADER-004`, partial)
 
 - Restyled the header's account panel to the Obsidian Glass reference: "Account" title, "Platform · QuietFeed", a local account card with "Account status unknown", rows with subtitles (Switch Account, Open in Safari, Sign Out…), and Cancel.
