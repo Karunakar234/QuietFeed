@@ -765,6 +765,13 @@ private func makeDefaults() -> (UserDefaults, String) {
 }
 
 @Suite struct ProviderAuthStatusTests {
+    @Test func headerLabelsAreShortDistinctAndNeverClaimSignedInWhenUnknown() {
+        let labels = [ProviderAuthStatus.signedIn, .signedOut, .authenticationRequired, .unknown].map(\.headerLabel)
+        #expect(Set(labels).count == 4)
+        #expect(ProviderAuthStatus.unknown.headerLabel == "Status unknown")
+        #expect(labels.allSatisfy { $0.count <= 20 })
+    }
+
     @Test func resolvesOnlyUnambiguousReadings() {
         #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 0, authenticationRequired: 0) == .unknown)
         #expect(ProviderAuthProbe.resolve(signedIn: 1, signedOut: 0, authenticationRequired: 0) == .signedIn)

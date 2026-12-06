@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-06 — Remove the QuietFeed brand row from platform screens (QF-NATIVE-005A)
+
+- Removed the QuietFeed brand row above the platform toolbar. QuietFeed branding stays on Home.
+- Platform switching moved into the title menu ("Switch Platform"), so the platform list is still reachable.
+- The toolbar shows the observed sign-in state under the platform title: "Signed in", "Signed out", "Sign-in needed", or "Status unknown". This is the provider status check only; saved account names are not shown there.
+- Simulator (YouTube): one toolbar, no QuietFeed row, content starts directly below. Title menu opens the platform list (11 platforms, YouTube checked). Screenshots under `native-media-v2/`.
+- 10 Swift tests pass (ProviderAuthStatusTests, PlatformHeaderMenuRulesTests, PlatformSwitcherTests). Build passes.
+- Not done: 005B through 005J (registered in ROADMAP phase 28).
+
 ## 2026-12-06 — Shrink hidden on YouTube Music (QF-HEADER-007, QF-022 resolved)
 
 - The page actions menu no longer offers "Shrink to mini player" on YouTube Music, because it always failed there (audio has no video element). YouTube and other platforms keep it. The rule is `PlatformHeaderMenuRules.offersShrinkToMiniPlayer`.

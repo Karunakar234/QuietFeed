@@ -514,6 +514,8 @@ struct WebTopBar: View {
     /// Provider sign-in state. The avatar shows it; Sign In or Re-authenticate lives in the account panel.
     var authStatus: ProviderAuthStatus = .unknown
     var onSignIn: (() -> Void)? = nil
+    /// Opens the list of platforms. The brand row that used to hold it has been removed.
+    var onSwitchPlatform: (() -> Void)? = nil
     var currentURL: URL? = nil
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
@@ -571,6 +573,9 @@ struct WebTopBar: View {
             .opacity(showsBack ? 1 : 0.35)
 
             Menu {
+                if let onSwitchPlatform {
+                    Button("Switch Platform", systemImage: "square.grid.2x2", action: onSwitchPlatform)
+                }
                 Button(action: onAccount) {
                     Label("Switch Account", systemImage: "person.crop.circle")
                 }
@@ -725,18 +730,25 @@ struct WebTopBar: View {
     }
 
     private func titleLabel(showingAccount: Bool, showsIcon: Bool) -> some View {
-        HStack(spacing: Space.s8) {
-            if showsIcon {
-                PlatformBrandIcon(platformID: platformID, size: 26)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Space.s8) {
+                if showsIcon {
+                    PlatformBrandIcon(platformID: platformID, size: 26)
+                }
+                // Shrinks slightly before it is cut, so the platform name stays readable in the capsule.
+                Text(title).font(TypeRole.headline).minimumScaleFactor(0.75)
+                if showingAccount, let accountLabel {
+                    Text("· \(accountLabel)").font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+                    .accessibilityHidden(true)
             }
-            // Shrinks slightly before it is cut, so the platform name stays readable in the capsule.
-            Text(title).font(TypeRole.headline).minimumScaleFactor(0.75)
-            if showingAccount, let accountLabel {
-                Text("· \(accountLabel)").font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)
-            }
-            Image(systemName: "chevron.down")
-                .font(.caption2)
-                .accessibilityHidden(true)
+            // The observed sign-in state, under the title. It is not the saved account's name.
+            Text(authStatus.headerLabel)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(PlatformAccountPanel.statusColor(authStatus))
+                .lineLimit(1)
         }
         .lineLimit(1)
     }

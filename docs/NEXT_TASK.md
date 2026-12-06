@@ -1,50 +1,50 @@
 # Next Task
 
 ## Current Phase
-Phase 27 — Platform Header (QF-NATIVE-HEADER-003, partial). Read-only provider sign-in status is in for YouTube Music (signed-out only). Signed-in indicators are not verified.
+Phase 28 — Compact Native Media Experience (QF-NATIVE-EXPERIENCE-005). 005A is built. Phase 27 is partial; its signed-in verification (QF-AUTH-001) is blocked on a device log.
 
 ## Task ID
-QF-HEADER-008
+QF-NATIVE-005B — Account management and account switcher
 
 ## Objective
-On YouTube Music with the signed-out page, hide the provider's own duplicate header rows (menu, search, Sign in) that show under the QuietFeed capsule, without touching playback, filters, search, or sign-in.
+Build the native account screen for YouTube and YouTube Music from the reference, using only facts QuietFeed can state: the local account label, the observed sign-in status, and the approved actions.
 
 ## Relevant Files
-`QuietFeed/Web/WebModel.swift` (`youTubeMusicStyleSource`, style adapter version), `QuietFeed/Filtering/FilterEngine.js` (chrome hiding), `Tests/js/youtube-music-style-adapter.test.js`. Docs: `docs/DESIGN_SYSTEM.md`, `docs/COMPONENT_REGISTRY.md`.
+`QuietFeed/Theme/Primitives.swift` (`PlatformAccountPanel`, `WebTopBar` avatar), `QuietFeed/Screens/StubScreens.swift` (`AccountsScreen`, sign-out alert), `QuietFeed/Web/PlatformCapabilities.swift` (`ProviderAuthStatus`, `ProviderAuthProbe`), `QuietFeed/Web/PlayerSession.swift` (session and account reuse).
 
 ## Required Changes
-1. Capture the signed-out header markup on the simulator with a temporary probe (counts and element names only). Remove the probe before commit.
-2. Hide only the elements that duplicate QuietFeed's header: the provider's top bar with its menu, search, and Sign in. Keep the page content, chips, and the sign-in link itself reachable, because sign-in must stay usable.
-3. Bump the adapter version and add a fixture test for the new rule.
-4. Simulator check: no double header, page content unobstructed, Sign in still tappable (verify the element stays in the hierarchy).
+1. Account screen (SwiftUI, Obsidian Glass): local avatar initial, local label, observed status, "Active" marker, and rows for Switch Account, Sign In or Re-authenticate (only when the status calls for it), Open in Official App (the provider's own page, in Safari), and Sign Out…. Show "Manage Account", "Your Channel", and "Profile" only when a verified provider URL exists; otherwise leave them out and say so in the report.
+2. Account switcher: list the locally configured accounts for the platform with their labels and the active checkmark, plus "Add Another Account" and "Manage Accounts". Reuse the existing account store; do not add a second one. Show no email unless a masked email is stored locally.
+3. Destructive actions (Sign Out…) keep their confirmation alert, which already has Cancel.
+4. Do not read names, emails, cookies, or tokens from the provider.
 
 ## Acceptance Criteria
-One header visible on YouTube Music. Sign in remains reachable. Playback and filters unchanged. JavaScript fixtures and build pass.
+Screens reuse existing stores and sessions. Only verified actions appear. Sign Out still asks first. Screenshots for the account screen and switcher under `artifacts/screenshots/obsidian-glass/native-media-v2/`.
 
 ## Required Tests
-`npm test` (Tests/js) for the adapter and a build. Simulator checks are manual.
+Swift tests for any new pure helper (for example, which actions a platform offers). Build-for-testing. Simulator checks are manual.
 
 ## Known Constraints
-Simulator results are not device results. Do not hide authentication challenges, required provider controls, or essential navigation. Preserve a way to reach the original provider interface. Obsidian Glass is the only appearance.
+Simulator results are not device results. The simulator is logged out, so signed-in views need a device run. Obsidian Glass is the only appearance. The reference's names and emails are not to be hardcoded.
 
 ## Previous Task Results
-- QF-HEADER-007 (2026-12-06, uncommitted): Shrink hidden on YouTube Music (default option; QF-022 resolved). Build and `PlatformHeaderMenuRulesTests` pass. Simulator verified on both platforms.
+- QF-NATIVE-005A (2026-12-06, uncommitted): QuietFeed brand row removed from platform screens; "Switch Platform" moved into the title menu; the observed sign-in status sits under the title. 10 Swift tests pass. Simulator verified.
+- QF-HEADER-007 (`40e6794`): Shrink hidden on YouTube Music (resolves QF-022).
 - QF-HEADER-006 (`a0b404e`): Shrink and expanded Now Playing checked on YouTube Music.
-- QF-HEADER-005 (`ae76d26`): Sign Out confirmation is now an alert with Cancel.
-- Header capsule (`54330d7`): Search and Shrink in the page actions menu; "YouTube Music" fits.
+- QF-HEADER-005 (`ae76d26`): Sign Out confirmation is an alert with Cancel.
 - QF-NATIVE-HEADER-003 (`6768f2e`): read-only provider sign-in status (YouTube Music signed-out verified).
 
 ## Found But Not Yet Fixed
-- QF-AUTH-001 (signed-in indicator) is blocked on a signed-in device log: a debug build's `AUTH-STATUS youtube_music` line.
-- Manage Account, Profile, and Open in Official App need verified provider URLs.
-- Capsule icons grow past the bar at accessibility XXXL (`WebTopBar`, pre-existing).
+- QF-AUTH-001 (signed-in indicator) is blocked on a device log: a debug build's `AUTH-STATUS youtube_music` line.
+- Provider's own header rows under the capsule on YouTube Music when signed out (QF-HEADER-008 candidate).
+- Remaining Phase 28 sub-tasks: 005C through 005J (see ROADMAP). Provider catalogs (video feed, library counts, queue, lyrics) need verified surfaces before they are built.
 - QF-018, QF-019, QF-020 (see KNOWN_ISSUES).
 
 ## Device-Gated Items (not started)
 QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks.
 
 ## Not Yet Started (in dependency order)
-QF-HEADER-008 (this task), QF-AUTH-001 (blocked on device log), QF-NATIVE-UI-001E, QF-NATIVE-UI-001F, QF-MEDIA-001, QF-RELEASE-001.
+QF-NATIVE-005B (this task), 005C–005J, QF-AUTH-001 (blocked), QF-MEDIA-001, QF-RELEASE-001.
 
 ## Next Recommended Task
-QF-HEADER-008 as above.
+QF-NATIVE-005B as above.

@@ -390,14 +390,9 @@ struct PlatformScreen: View {
         ]
     }
 
-    /// The brand row sits above the capsule and is dropped in immersive mode, so the page keeps its space.
+    /// One compact platform toolbar. QuietFeed's own branding stays on Home, not inside a platform.
     private var browserTopBar: some View {
         VStack(spacing: 0) {
-            if !(model?.isImmersive ?? false) {
-                PlatformBrandRow(platformCount: ruleStore.platforms.count) {
-                    showPlatformSwitcher = true
-                }
-            }
             platformWebTopBar
             if showSearch {
                 PlatformSearchBar(platform: platform) { url in
@@ -439,6 +434,7 @@ struct PlatformScreen: View {
             onSearch: PlatformSearchRoute.supports(platform.id) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
             authStatus: model?.authStatus ?? .unknown,
             onSignIn: { session.open(platform, at: platform.baseUrl) },
+            onSwitchPlatform: { showPlatformSwitcher = true },
             currentURL: model?.currentURL
         )
     }
@@ -995,50 +991,6 @@ private struct YouTubeMusicNowPlayingSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.large])
-    }
-}
-
-/// Brand row above the capsule: the QuietFeed mark and name, plus the count of registered platforms.
-private struct PlatformBrandRow: View {
-    let platformCount: Int
-    let onSwitch: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        HStack(spacing: Space.s8) {
-            Image("BrandMark")
-                .resizable()
-                .frame(width: 20, height: 20)
-                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .accessibilityHidden(true)
-            Text("QuietFeed")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(ObsidianGlass.primaryText)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Button(action: onSwitch) {
-                // At accessibility sizes the count becomes an icon, so the brand name never truncates.
-                // VoiceOver still hears the full count through the label.
-                HStack(spacing: 4) {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        Text(PlatformSwitcherSheet.countTitle(platformCount))
-                            .font(.caption.weight(.medium))
-                            .lineLimit(1)
-                    }
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2.weight(.semibold))
-                }
-                .foregroundStyle(ObsidianGlass.secondaryText)
-                .padding(.horizontal, Space.s8)
-                .frame(minHeight: 28)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel(PlatformSwitcherSheet.countTitle(platformCount))
-            .accessibilityHint("Opens the list of platforms")
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 28)
-        .accessibilityElement(children: .contain)
     }
 }
 

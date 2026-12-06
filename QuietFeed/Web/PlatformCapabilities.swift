@@ -204,6 +204,16 @@ enum ProviderAuthStatus: String, Equatable, Sendable {
     case signedOut
     case authenticationRequired
     case unknown
+
+    /// Short wording for the compact header, under the platform title.
+    var headerLabel: String {
+        switch self {
+        case .signedIn: return "Signed in"
+        case .signedOut: return "Signed out"
+        case .authenticationRequired: return "Sign-in needed"
+        case .unknown: return "Status unknown"
+        }
+    }
 }
 
 /// Read-only, provider-specific sign-in checks. Each script only asks whether narrow structural
