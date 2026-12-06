@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Music queue, lyrics, and library audit (QF-NATIVE-005H, audit only)
+
+- Queue (current song, upcoming, reorder, remove, shuffle, repeat): no native source exists in QuietFeed. The provider's player keeps them. Not built.
+- Lyrics (timed or untimed, text size, Playing and Lyrics selector): no native source exists. The provider's Lyrics tab stays on its own player. Not built; no provider text was scraped.
+- Library, with a real source: recently played history (PlaybackHistoryItem), saved collections, Watch Later, and imported offline audio (OfflineAudioLibrary, currently reached only from Settings). Counts come from these stores.
+- Library, provider data with no verified route: Liked Music, playlists, albums, artists, and podcasts. Left out.
+- No code change. Build unchanged.
+
 ## 2026-12-06 — Album in YouTube Music Now Playing (QF-NATIVE-005G.1)
 
 - The page's Media Session album is shown under the artist in Now Playing. It is trimmed and limited to 180 characters, and it is never shown on other sites.
