@@ -1,41 +1,36 @@
 # Next Task
 
 ## Current Phase
-Phase 27 and 28 (partial), Phase 29 (ad handling, partial). Platform overflow: Provider Settings and Language and Region are offered for YouTube Music. The provider ⋮ icon cannot be removed yet.
+Phase 29 (ad handling, partial). YouTube and YouTube Music now use skip-button mode (QF-024 decision "a", 2026-12-06). Spotify stays on the generic path.
 
 ## Task ID
-QF-HEADER-013 — Signed-in check of the provider Settings and the player menu (blocked on a signed-in session)
+QF-019 — Spotify ad indicator (blocked on a device log)
 
 ## Blocker
-Manage Account, playback settings, and audio and video quality were not found in the signed-out Settings sheet. They are most likely in signed-in views or the player's own menu. A signed-in session on your device is needed to check them, and it's the same session QF-AUTH-001 needs. Please run a debug build signed in with your own account, open YouTube Music's ⋮ menu and Settings, and send the row titles only (no names, emails, or values).
+Spotify has no verified structural ad indicator. Its only signal is label text, which the skip-button mode does not use. Spotify therefore cannot move to skip-button mode yet. A reported Spotify ad was not reproduced in the simulator.
 
 ## Objective (once unblocked)
-Verify routes for Manage Account, playback, and quality through the bridge. Offer each only after it works on the simulator or device. Remove the provider ⋮ icon only when every provider-only item is native; restore it automatically otherwise.
+On a debug build with your own account, play until an ad plays and copy the `[QF-AD]` lines from the console around it (filter `QF-AD`). Send the lines only. From them, find a structural ad element and add a `skip_ad_button` rule for Spotify with `selectors` and `ad_selectors`, with fixtures.
 
 ## Relevant Files
-`QuietFeed/Web/WebModel.swift` (`openProviderSettingsRow(labelled:)`, extend the fixed list), `QuietFeed/Web/PlatformCapabilities.swift` (`PlatformOverflowRules.isOffered`), `QuietFeed/Theme/Primitives.swift` (provider entries). Docs: `docs/modules/BROWSER.md`.
+`QuietFeed/Filtering/rules.json` (Spotify rules), `QuietFeed/Filtering/FilterEngine.js` (`skipPlaybackAd`, `checkSkipButtonAd`), `Tests/js/ad-skip-button.test.js`. Docs: `docs/modules/AD_HANDLING.md`, `docs/KNOWN_ISSUES.md` (QF-019).
 
 ## Known Constraints
-Simulator results are not device results. Do not read link targets, cookies, tokens, names, or emails, and do not record page values. Obsidian Glass is the only appearance.
+Simulator results are not device results. Do not record URLs, page text, labels, or account data. Do not add a Spotify rule from label text alone.
 
 ## Previous Task Results
-- QF-HEADER-012 (2026-12-06, audit only): signed-out Settings checked by hand. General: Restricted Mode only. Downloads: Clear downloads only (not exposed). Privacy & data: history controls only. No playback, quality, or account route found.
-- QF-HEADER-011 (`5f850bc`, partial): Language and Region offered for YouTube Music.
-- QF-HEADER-010 (`01f8ce9`, partial): Provider Settings offered for YouTube Music.
-- QF-HEADER-009 (`7c1d74a`): native overflow panel; provider ⋮ kept.
+- QF-024 (2026-12-06, decision "a"): YouTube and YouTube Music moved to `skip_ad_button`. Only the visible Skip Ad control is pressed. Seek, speed, and mute are removed for these two. `npm test` 71/71; build passes; `RunSomeTests` 6/6. Not verified live.
+- QF-023 (partial): skip-button mode and sanitized `[QF-AD]` diagnostics; 11 fixtures.
 
 ## Found But Not Yet Fixed
-- QF-AUTH-001 (signed-in indicator) and QF-HEADER-013 need the same signed-in session.
-- QF-AD-002 (device logs and QF-024 decision) needs your device.
-- Report an Issue: its label overstates the action (it shows the Platform Health sheet and does not send). Decision needed: rename, or add a share of the sanitized summary.
+- QF-AD-002: device `[QF-AD]` logs for YouTube and YouTube Music are needed to confirm the new selectors. Rules for Instagram, Netflix, HBO Max, Disney+, Hulu, Paramount+, and Peacock need captured markup.
+- QF-AUTH-001 and QF-HEADER-013: signed-in session needed.
+- Report an Issue: its label overstates the action. Decision needed: rename, or add a share of the sanitized summary.
 - Fullscreen hiding of platform bars: not checked.
-- QF-018, QF-019, QF-020 (see KNOWN_ISSUES).
+- QF-018, QF-020 (see KNOWN_ISSUES).
 
 ## Device-Gated Items (not started)
-QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks, QF-AD-002, QF-AUTH-001, QF-HEADER-013.
-
-## Not Yet Started (in dependency order)
-QF-HEADER-013 (blocked on signed-in session), QF-AD-002 (blocked), QF-AUTH-001 (blocked), QF-MEDIA-001, QF-RELEASE-001.
+QF-YT-PERF-002, QF-DEVICE-PLAY-001, QF-014, QF-RELEASE-001, QF-AD-002, QF-AUTH-001, QF-HEADER-013, QF-019 (Spotify log).
 
 ## Next Recommended Task
-QF-HEADER-013 once the signed-in session is available.
+QF-019 once you send a Spotify `[QF-AD]` log from a real ad.

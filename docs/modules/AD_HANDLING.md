@@ -8,8 +8,8 @@
 
 | Mode | Rule action | What it does | Used by |
 |---|---|---|---|
-| Skip-button (Option A) | `skip_ad_button` | Clicks only a visible, enabled control matched by the rule's own `selectors`, while a visible control matched by `ad_selectors` is present. Never seeks, changes speed, or mutes. | Approved for additional providers. No provider rule shipped yet (see matrix). |
-| Generic playback (existing) | `skip_ads` | Clicks provider skip selectors and an exact "Skip" label; when an ad is detected, seeks to the end, sets speed to 16x, and mutes the ad media. | YouTube, YouTube Music, Spotify (see audit) |
+| Skip-button (Option A) | `skip_ad_button` | Clicks only a visible, enabled control matched by the rule's own `selectors`, while a visible control matched by `ad_selectors` is present. Checks run only on pages with a video or audio element. Never seeks, changes speed, or mutes. | YouTube, YouTube Music (QF-024, 2026-12-06). Other providers: no rule shipped yet (see matrix). |
+| Generic playback (existing) | `skip_ads` | Clicks provider skip selectors and an exact "Skip" label; when an ad is detected, seeks to the end, sets speed to 16x, and mutes the ad media. | Spotify only, until a verified ad indicator exists (QF-019, blocked) |
 
 Prime Video's `skip_ads` path uses its skip UI only, and does not seek, mute, or change speed (the engine returns before touching media).
 
@@ -19,9 +19,9 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 
 | Platform | Mode in shipped rules | Seeks or changes speed | Live status (2026-12-06) |
 |---|---|---|---|
-| YouTube | Generic playback | Yes (seek to end, 16x, mute) | Unverified live. Logged-out simulator only. Compliance review needed (QF-024) |
-| YouTube Music | Generic playback | Yes (same as YouTube) | Unverified live. Compliance review needed (QF-024) |
-| Spotify | Generic playback + label detection | Seeks to end and mutes; no speed change | Unverified live. Reported ads not reproduced (QF-019) |
+| YouTube | Skip-button (`skip_ad_button`) | No | Unverified live. Simulator fixtures only. Selectors come from the existing skip-control and ad-overlay classes |
+| YouTube Music | Skip-button (`skip_ad_button`) | No | Unverified live. Shares YouTube's skip-control selectors |
+| Spotify | Generic playback + label detection | Seeks to end and mutes; no speed change | Unverified live. Still generic: no verified structural ad indicator, so it cannot move to skip-button mode yet (QF-019) |
 | Prime Video | Generic path, skip-UI only for media | No | Unverified live |
 | Instagram | None | — | Pending capture |
 | Netflix | None | — | Pending capture |
@@ -48,13 +48,13 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 
 ## Test results
 
-- JavaScript suite (`Tests/js`, `npm test`): 69 of 69 pass. `ad-skip-button.test.js` adds 11 fixture tests: a visible skip clicked once; a delayed skip clicked once; a disabled skip never clicked; a visibility-hidden skip never clicked; an unrelated "Skip" button never clicked; no ad means no click; a repeat check does not repeat the click; media is untouched during an ad; media is unchanged with no ad; diagnostics contain no URLs or page text; diagnostics are silent unless enabled.
-- Swift: `SkipAdButtonRuleTests` (2 tests) passes. `NavigationGuardTests` (19 cases) passes in the same run. Build passes.
+- JavaScript suite (`Tests/js`, `npm test`): 71 of 71 pass. The YouTube fixtures assert that Skip Ad is pressed while seek, mute, and speed stay unchanged, and that turning the switch on or off takes effect. `ad-skip-button.test.js` adds 11 fixture tests: a visible skip clicked once; a delayed skip clicked once; a disabled skip never clicked; a visibility-hidden skip never clicked; an unrelated "Skip" button never clicked; no ad means no click; a repeat check does not repeat the click; media is untouched during an ad; media is unchanged with no ad; diagnostics contain no URLs or page text; diagnostics are silent unless enabled.
+- Swift: build (`buildForTesting`) passes. `RunSomeTests` passes 6 of 6: `RuleStoreTests` bundled-rule load and release validation, `SkipAdButtonRuleTests` (2), `NavigationGuardTests/platformPagesLoadInTheApp()`, and `PerformanceBenchmarks/testBundledRulesDecode()`. The full suite was not rerun for this change.
 - Not run: live provider sessions, physical-device playback, and any signed-in ad observation.
 
 ## Known limitations
 
 - No provider rule has been shipped for Instagram, Netflix, HBO Max, Disney+, Hulu, Paramount+, or Peacock. Their markup has not been captured.
-- The shipped rules for YouTube, YouTube Music, and Spotify have not been checked against live ads.
-- Existing seek and speed behavior on YouTube, YouTube Music, and Spotify is not changed by this document. It needs a compliance decision (QF-024).
+- The YouTube and YouTube Music rules have not been checked against a live ad. Their selectors come from existing classes and have not been seen on a live page.
+- Spotify keeps the generic seek-and-mute path (QF-024 decision "a" applies to it only once a verified indicator exists). Its live ads have not been reproduced (QF-019).
 - Physical-device verification is pending. Simulator results are not device results.

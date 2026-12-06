@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube and YouTube Music use skip-button mode (QF-024, decision "a")
+
+- `rules.json`: the YouTube and YouTube Music skip rules are now `skip_ad_button`. They press only the visible, enabled Skip Ad control (`.ytp-ad-skip-button` family) while `#movie_player.ad-showing`, `.ytp-ad-player-overlay`, `.ytp-ad-text`, or `.ytp-ad-simple-ad-badge` is present. The user's `skip_ads` switch is unchanged.
+- Seek to the end, 16x speed, and mute no longer run on these two providers. Spotify keeps the generic path: it has no verified structural ad indicator (QF-019).
+- `FilterEngine.js`: button mode runs only on pages with a video or audio element, so feed pages are not scanned for ads.
+- Tests: the YouTube fixtures now assert that the Skip Ad control is pressed and the media is untouched; the switch on/off test checks the button only. `rules.test.js` accepts `skip_ad_button`.
+- Results: `npm test` 71/71; build passes; `RunSomeTests` 6/6 (bundled rules, skip-button rule validation, navigation guard, bundled-rules benchmark).
+- Not verified: a live YouTube or YouTube Music ad. The selectors are unobserved on a live page.
+
 ## 2026-12-06 — Overflow panel: remaining items checked on the simulator (QF-HEADER-009 follow-up)
 
 - Browser Sessions: opens the session list (YouTube Music, YouTube, Paramount+, Hulu, Spotify) in Obsidian Glass. Screenshot browser-sessions-sheet.png.
