@@ -146,6 +146,58 @@ final class WebModel: NSObject {
     })();
     """
 
+    /// Versioned YouTube Music home styling adapter (QF-NATIVE-UI-001C). It styles only the home
+    /// page and only the selectors measured on the simulator (2026-12-05). It never touches the mini
+    /// player, playback, dialogs, or how artwork is fitted.
+    static let youTubeMusicStyleVersion = 1
+    static let youTubeMusicStyleSource = """
+    (function () {
+        var VERSION = '\(youTubeMusicStyleVersion)';
+        var STYLE_ID = 'qf-youtube-music-style';
+        var CSS = [
+            'ytmusic-two-row-item-renderer { border-radius: 16px; overflow: hidden; }',
+            'ytmusic-two-row-item-renderer img { border-radius: 14px; }',
+            'ytmusic-chip-cloud-chip-renderer { border-radius: 999px; }',
+            'ytmusic-carousel-shelf-renderer { margin-bottom: 8px; }',
+            'html, body, ytmusic-app { background-color: #05070c; }'
+        ].join('\\n');
+        function inScope(loc) {
+            return loc.hostname === 'music.youtube.com' && loc.pathname === '/';
+        }
+        function apply() {
+            var existing = document.getElementById(STYLE_ID);
+            if (!inScope(location)) {
+                if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+                return;
+            }
+            if (existing) {
+                if (existing.getAttribute('data-version') !== VERSION) existing.textContent = CSS;
+                return;
+            }
+            var style = document.createElement('style');
+            style.id = STYLE_ID;
+            style.setAttribute('data-version', VERSION);
+            style.textContent = CSS;
+            (document.head || document.documentElement).appendChild(style);
+        }
+        // One set of listeners per document, however many times the script is evaluated.
+        if (!window.__qfYouTubeMusicStyle) {
+            window.__qfYouTubeMusicStyle = true;
+            ['pushState', 'replaceState'].forEach(function (name) {
+                var original = history[name];
+                history[name] = function () {
+                    var result = original.apply(this, arguments);
+                    apply();
+                    return result;
+                };
+            });
+            window.addEventListener('popstate', apply);
+            document.addEventListener('DOMContentLoaded', apply);
+        }
+        apply();
+    })();
+    """
+
     init(
         platform: Platform,
         dataStoreID: UUID,
@@ -816,6 +868,13 @@ final class WebModel: NSObject {
         if platform.id == "youtube" {
             controller.addUserScript(WKUserScript(
                 source: Self.youTubeStyleSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
+        if platform.id == "youtube_music" {
+            controller.addUserScript(WKUserScript(
+                source: Self.youTubeMusicStyleSource,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             ))

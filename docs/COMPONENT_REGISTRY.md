@@ -31,4 +31,5 @@ Check this registry before adding a type.
 | `ShareViewController` | `QuietFeedShare/QuietFeedShare.swift` | Validates and queues shared URLs | Share extension; no direct SwiftData access |
 | `PlatformSearchSheet` | `QuietFeed/Screens/PlatformScreen.swift` | Platform search field, this platform's recent searches, and clear; routes through `PlatformSearchRoute` in the current session | Shown only where a search route is verified (YouTube, YouTube Music, Prime Video) |
 | `WebModel.youTubeStyleSource` | `QuietFeed/Web/WebModel.swift` | Versioned YouTube feed styling adapter, injected for `youtube` only at document start | Feed and watch pages on `m.`/`www.youtube.com`; feed and player selectors measured in the simulator; playback controls not verified |
+| `WebModel.youTubeMusicStyleSource` | `QuietFeed/Web/WebModel.swift` | Versioned YouTube Music home styling adapter, injected for `youtube_music` at document start | Home (`/`) on `music.youtube.com` only; measured selectors |
 | `WebTopBar` search control | `QuietFeed/Theme/Primitives.swift` | Optional `onSearch` icon in the expanded platform header | Hidden when the platform has no verified route |

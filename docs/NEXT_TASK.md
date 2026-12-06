@@ -1,55 +1,53 @@
 # Next Task
 
 ## Current Phase
-Phase 26 — Native Platform Experience (QF-NATIVE-UI-001). 001A (header search), 001B (YouTube feed adapter), and 001B2 (watch-page player) are done. Playback controls on the adapted YouTube pages remain unverified.
+Phase 26 — Native Platform Experience (QF-NATIVE-UI-001). 001A (header search), 001B (YouTube feed adapter), 001B2 (watch-page player), and 001C (YouTube Music home adapter) are done. Playback controls and search on the adapted pages are unverified.
 
 ## Task ID
-QF-NATIVE-UI-001C
+QF-NATIVE-UI-001D
 
 ## Objective
-Style the YouTube Music home page to match Obsidian Glass: rounded artwork cards, compact typography, reduced empty space between sections, and horizontal mood chips. Use a versioned, scoped adapter on `music.youtube.com` home only. Preserve login, consent, dialogs, and playback controls.
+Give YouTube Music a native-style music mini player above the bottom navigation, and an expanded Now Playing view. Show artwork, title, artist, previous, play/pause, next, and progress, using only the controls the active playback session supports. Drive it from the existing `PlayerSession` and `MediaPlaybackEngine`; do not create a second playback owner.
 
 ## Relevant Files
-`QuietFeed/Web/WebModel.swift` (new `youTubeMusicStyleSource`, registered for `youtube_music` only), `Tests/js/` (new adapter fixture file). Existing `keepVisibleSource` and `releaseHiddenModalSource` must not change. Docs: `docs/DESIGN_SYSTEM.md`, `docs/COMPONENT_REGISTRY.md`, `docs/TEST_STATUS.md`.
+`QuietFeed/Web/PlayerSession.swift`, `QuietFeed/Web/MediaPlaybackEngine.swift` (playback owner and state), `QuietFeed/Web/WebModel.swift` (`TrackButtons`, track-control script), `QuietFeed/App/RootView.swift` (where the mini player sits), `QuietFeed/Screens/PlatformScreen.swift`. Docs: `docs/MINI_PLAYER.md` (module), `docs/PLAYBACK.md`, `docs/COMPONENT_REGISTRY.md`.
 
 ## Required Changes
-1. Measure the YouTube Music home selectors (cards, artwork, section spacing, chips) with a temporary, uncommitted DEBUG probe. Revert before committing.
-2. Add a versioned adapter that styles only the confirmed selectors. Scope it to `music.youtube.com` home (`/`) and exclude login, account, and consent paths.
-3. Keep artwork aspect ratio (no `object-fit` changes). Do not hide the mini player or any dialog.
-4. Add fixtures for scope: home styles, login and consent do not, and no `object-fit` is set.
-5. Capture before and after home screenshots under `artifacts/screenshots/obsidian-glass/native-platforms/`.
+1. Reuse the existing mini player and its playback state. Inspect `PlayerSession` for what title, artist, artwork, and progress it already exposes for `youtube_music`; add only the missing fields, read from the page's media session metadata.
+2. Restyle the mini player with Obsidian Glass: artwork, title, artist, previous, play/pause, next, and a progress bar. Hide any control the session does not support.
+3. Tapping the mini player opens an expanded Now Playing sheet with large artwork, the same controls, and elapsed and total time when available.
+4. Add focused Swift tests for control availability and metadata fallback. Capture simulator screenshots of the mini player and Now Playing.
 
 ## Acceptance Criteria
-The home page is visibly closer to the Obsidian Glass references, with no loss of controls. Login and consent pages are unchanged. JS suite passes. Build-for-testing passes.
+The mini player shows real metadata when the session provides it and hides unsupported controls. Playback is not interrupted by opening or closing Now Playing. No second playback owner is created. Build and focused tests pass.
 
 ## Required Tests
-`cd Tests/js && npm test`. Build-for-testing. Simulator checks are manual.
+Focused Swift tests for control availability and metadata fallback. Xcode build-for-testing. Simulator screenshots and playback checks are manual.
 
 ## Known Constraints
-Simulator results are not device results. Reference images were not attached, so fidelity is unverified. Do not alter playback, search, or the existing YouTube Music release and keep-visible scripts.
+Simulator results are not device results. Previous track is not exposed in the current mini player, so do not show it unless the session supports it. Do not claim background audio or Control Center behaviour without device checks.
 
 ## Previous Task Results
-- QF-NATIVE-UI-001B2 (2026-12-05, commit pending docs): the watch-page player is measured as `#player-container-id` (402x226). The rule now gives it 12pt margins and rounded corners. Aspect ratio and `object-fit` are unchanged. Simulator-verified. 46 JS tests pass.
-- QF-NATIVE-UI-001B (2026-12-05, `e234167`): YouTube feed adapter v1. Cards show 12pt margins and rounded corners.
+- QF-NATIVE-UI-001C (2026-12-05, commit pending docs): YouTube Music home adapter v1. Probe measured 20 two-row cards, 11 chips, 5 shelves. Card and artwork corners are visibly rounded in the carousel. 51 JS tests pass (5 new). Screenshots saved.
+- QF-NATIVE-UI-001B2 (2026-12-05, `2d2bf28`): watch-page player container with 12pt margins and rounded corners; aspect ratio unchanged.
+- QF-NATIVE-UI-001B (2026-12-05, `e234167`): YouTube feed adapter v1.
 - QF-NATIVE-UI-001A (2026-12-05, `abb54f8`): platform header search control and sheet.
 - QF-010 (2026-12-05, `39d89c9`): seven streaming providers checked logged out.
-- QF-IG-001 (2026-12-05, `28039b3`): Instagram logged-out landing.
-- QF-019 (2026-12-05, `8082e3f`): Spotify ad report; device `[QF-AD]` capture still needed.
 - QF-YT-PERF-002 (2026-12-05, `0782566`): device launch worked; `xctrace` failed twice. No trace exists.
 
 ## Found But Not Yet Fixed
-- Playback controls on the adapted YouTube pages are not verified.
+- YouTube Music mini player has no previous control (this task checks what the session supports).
+- Playback controls and search on the adapted YouTube pages are not verified.
 - QF-018: YouTube Music Premium "No thanks" card, not reproduced.
 - QF-019: Spotify audio ads on a user device; needs a device capture.
 - QF-020: Hulu bundle promo modal not hidden.
-- YouTube Music: no previous control in the mini-player.
 - Reference images for QF-NATIVE-UI-001 were not attached; fidelity is unverified.
 
 ## Device-Gated Items (not started)
 QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks.
 
 ## Not Yet Started (in dependency order)
-QF-NATIVE-UI-001C (this task), 001D (music mini player and Now Playing), 001E (search and native navigation integration), 001F (performance, accessibility, and regression validation). Also QF-MEDIA-001 and QF-RELEASE-001.
+QF-NATIVE-UI-001D (this task), 001E (search and native navigation integration), 001F (performance, accessibility, and regression validation). Also QF-MEDIA-001 and QF-RELEASE-001.
 
 ## Next Recommended Task
-QF-NATIVE-UI-001C as above.
+QF-NATIVE-UI-001D as above.

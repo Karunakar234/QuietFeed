@@ -45,3 +45,9 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 - A versioned, YouTube-only style element (`qf-youtube-style`, `data-version=1`) on `m.youtube.com` and `www.youtube.com` feed, results, and watch pages only. Sign-in, account, and consent paths and other hosts are excluded.
 - Styles: inset rounded feed cards (12pt side margins), rounded thumbnails, pill chips, a rounded and inset player container on watch pages (`#player-container-id`, measured on device-simulator; `object-fit` is never changed), and a deep background.
 - Idempotent: one element, one set of history listeners per document. No polling.
+
+## YouTube Music home adapter v1 (QF-NATIVE-UI-001C)
+
+- A versioned, home-only style element (`qf-youtube-music-style`, `data-version=1`) on `music.youtube.com/` only. Search, playback, login, and other hosts are excluded.
+- Measured selectors (simulator, 2026-12-05): `ytmusic-two-row-item-renderer` (20 cards, artwork `img` with radius 0px before), `ytmusic-chip-cloud-chip-renderer` (11), `ytmusic-carousel-shelf-renderer` (5), `ytmusic-player-bar` (left unstyled).
+- Styles: 16pt card corners, 14pt artwork corners, pill chips, 8pt shelf gap, deep background. Artwork `object-fit` is never changed; the mini player is never styled.

@@ -12,6 +12,13 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-05 — YouTube Music home styling adapter v1 (`QF-NATIVE-UI-001C`)
+
+- A temporary probe measured the YouTube Music home page: 20 two-row cards with 0px artwork radius, 11 chips, 5 carousel shelves, and the player bar.
+- Added a versioned, home-only adapter that rounds card and artwork corners, pill-shapes the chips, tightens shelf spacing, and sets a deep background. It never changes `object-fit` or the mini player.
+- The top of the page looks essentially unchanged; the rounding is visible in the carousels.
+- 51 JS tests pass (5 new). Playback and search are not verified on the page.
+
 ## 2026-12-05 — YouTube watch-page player styling (`QF-NATIVE-UI-001B2`)
 
 - A temporary probe measured the watch page: the rounded container is `#player-container-id` (full width, 402x226 on the simulator); the video is 16:9 with YouTube's own `object-fit: cover`.
