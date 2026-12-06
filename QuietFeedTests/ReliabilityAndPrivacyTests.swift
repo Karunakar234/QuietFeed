@@ -593,6 +593,8 @@ private func makeDefaults() -> (UserDefaults, String) {
             == "https://www.primevideo.com/search/?phrase=quiet%20feed")
         #expect(PlatformSearchRoute.url(for: "youtube", query: "quiet feed")?.absoluteString
             == "https://m.youtube.com/results?search_query=quiet%20feed")
+        #expect(PlatformSearchRoute.url(for: "youtube_music", query: "quiet feed")?.absoluteString
+            == "https://music.youtube.com/search?q=quiet%20feed")
     }
 
     @Test func queryCannotEscapeTheSearchPage() throws {
@@ -603,7 +605,7 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 
     @Test func uncheckedPlatformsOfferNoSearch() {
-        for id in ["spotify", "youtube_music", "netflix", "hbo_max", "disney_plus", "hulu", "paramount_plus", "peacock", "instagram"] {
+        for id in ["spotify", "netflix", "hbo_max", "disney_plus", "hulu", "paramount_plus", "peacock", "instagram"] {
             #expect(PlatformSearchRoute.url(for: id, query: "quietfeed") == nil, "\(id) should not offer search")
             #expect(!PlatformSearchRoute.supports(id))
         }

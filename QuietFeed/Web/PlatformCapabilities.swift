@@ -74,7 +74,7 @@ struct PlatformCapabilities {
 /// listed; every other platform reports search as unavailable.
 ///
 /// Confirmed in the simulator's in-app browser on 2026-12-05: YouTube's results route applies the
-/// query; Prime Video's `/search/?phrase=` renders results. Spotify's `/search/{query}` opened an
+/// query; YouTube Music's `/search?q=` applies it too; Prime Video's `/search/?phrase=` renders results. Spotify's `/search/{query}` opened an
 /// empty search screen without applying the query, so it is disabled.
 /// Server-side checks: HBO Max, Disney+, and Peacock returned 404 for their `?q=` pages; Netflix and
 /// Instagram require sign-in; Paramount+, Hulu, and YouTube Music were inconclusive.
@@ -90,6 +90,10 @@ enum PlatformSearchRoute {
         case "amazon_prime":
             var parts = URLComponents(string: "https://www.primevideo.com/search/")
             parts?.queryItems = [URLQueryItem(name: "phrase", value: query)]
+            return parts?.url
+        case "youtube_music":
+            var parts = URLComponents(string: "https://music.youtube.com/search")
+            parts?.queryItems = [URLQueryItem(name: "q", value: query)]
             return parts?.url
         default:
             return nil

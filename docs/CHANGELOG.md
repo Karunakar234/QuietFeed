@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — YouTube Music check and search route (`QF-YTM-001`)
+
+- Simulator check: YouTube Music loads, in-page search returns results, playing a track shows the mini-player with next and pause working.
+- Enabled the YouTube Music search route after the deep-link search applied the query in the simulator.
+- Observed: no previous control in the mini-player; the Premium card's "No thanks" is not dismissed. Neither is changed here.
+- 7 focused tests pass. Sign-in and device audio are not verified.
+
 ## 2026-12-05 — Search history verified in the running app (`QF-SEARCH-004`)
 
 - Ran YouTube and Prime Video searches with the app launched under the debugger. Each stored one entry; the disabled Spotify route stored nothing.

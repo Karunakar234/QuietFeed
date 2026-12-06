@@ -374,7 +374,7 @@ struct OpenCollectionIntent: AppIntent {
 
 struct SearchPlatformIntent: AppIntent {
     static let title: LocalizedStringResource = "Search Platform"
-    static let description = IntentDescription("Opens a supported provider search in QuietFeed. Available for YouTube and Prime Video.")
+    static let description = IntentDescription("Opens a supported provider search in QuietFeed. Available for YouTube, YouTube Music, and Prime Video.")
     static var supportedModes: IntentModes { .foreground }
     @Parameter(title: "Platform") var platform: PlatformEntity
     @Parameter(title: "Search") var query: String
