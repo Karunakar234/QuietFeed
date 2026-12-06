@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube Music Home audit (QF-NATIVE-005F, audit only)
+
+- Probe (counts and sizes only, removed before commit), signed out: 1 chip cloud with 11 chips; 3 carousel shelves; 1 two-row item; 40 responsive list rows; 1 section list; 1 nav bar; 43 image-shadow wrappers; 0 carousel headers.
+- The v1 adapter already targets the confirmed elements (chips, carousel shelves, two-row items). No new rule was added, because `yt-img-shadow` holds both circular artist avatars and square album art, and counts can't tell them apart. Section headers have no verified class.
+- Screenshot 005f-youtube-music-home-audit.png (signed out): chips and list-style song shelves. The reference's carousel cards (Listen Again, Recently Played) don't appear on this signed-out home. Sign-in visible.
+- The provider's own menu, search, and Sign in row show under the capsule (QF-HEADER-008). Not changed here.
+- Not built: artist and community-playlist sections, favorites, and podcasts. They need a signed-in view or verified classes.
+- No code change; build unchanged.
+
 ## 2026-12-06 — YouTube search and library audit (QF-NATIVE-005E, partial)
 
 - Audit. Search: the only verified route is the typed query (`m.youtube.com/results?search_query=`). Categories (All, Videos, Channels, Playlists) and suggestions have no route in code. Result thumbnails, durations, and channel details exist only on the provider's own results page, so QuietFeed can't draw them natively without provider data. Recent searches already exist, with Clear.
