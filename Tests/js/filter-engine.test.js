@@ -196,9 +196,10 @@ test('YouTube: while an ad plays, its video and overlay are invisible but keep t
   assert.equal(w.getComputedStyle(video).visibility, 'hidden');
   assert.equal(w.getComputedStyle(overlay).visibility, 'hidden');
   assert.notEqual(w.getComputedStyle(video).display, 'none', 'display:none would change playback and layout');
-  // The ad ends and the player swaps its controls: the content is visible again.
+  // The ad ends: the player removes its ad class and overlay, and swaps its controls.
   const player = page.document.getElementById('movie_player');
   player.classList.remove('ad-showing');
+  overlay.remove();
   player.appendChild(page.document.createElement('div'));
   await tick(700);
   assert.equal(w.getComputedStyle(video).visibility, 'visible');

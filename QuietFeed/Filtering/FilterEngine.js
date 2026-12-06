@@ -9,6 +9,8 @@
 
   var STYLE_ID = 'stillfeed-style';
   var HIDDEN = 'data-stillfeed-hidden';
+  // Set on <html> while the engine detects an ad. Ad hiding CSS applies only under this marker.
+  var AD_ATTR = 'data-stillfeed-ad';
   // Marks elements a plain CSS rule hides once they've been counted for weekly insights.
   var COUNTED = 'data-stillfeed-counted';
   // Marks buttons a `click` rule has already pressed, so each is pressed once.
@@ -89,7 +91,8 @@
       }
       // Ad hiding keeps the element in layout and only makes it invisible, so playback is untouched.
       if (r.adHideSelectors && r.adHideSelectors.length) {
-        css += r.adHideSelectors.join(',') + '{visibility:hidden!important}';
+        css += r.adHideSelectors.map(function (sel) { return 'html[' + AD_ATTR + '] ' + sel; }).join(',') +
+          '{visibility:hidden!important}';
       }
     });
     var el = document.getElementById(STYLE_ID);
@@ -218,16 +221,23 @@
     return null;
   }
 
-  function queryDeepVisible(selector, root) {
+  // Ad detection uses layout only. The ad hiding CSS sets visibility:hidden on ad elements, and an
+  // element with visibility hidden still has layout, so detection stays stable while the ad is hidden.
+  function isLaidOut(node) {
+    return !!(node && node.getClientRects().length);
+  }
+
+  function queryDeepVisible(selector, root, test) {
     root = root || document;
+    test = test || isVisible;
     var matches = root.querySelectorAll(selector);
     for (var i = 0; i < matches.length; i++) {
-      if (isVisible(matches[i])) return matches[i];
+      if (test(matches[i])) return matches[i];
     }
     var elements = root.querySelectorAll('*');
     for (var j = 0; j < elements.length; j++) {
       if (!elements[j].shadowRoot) continue;
-      var match = queryDeepVisible(selector, elements[j].shadowRoot);
+      var match = queryDeepVisible(selector, elements[j].shadowRoot, test);
       if (match) return match;
     }
     return null;
@@ -292,6 +302,12 @@
     return null;
   }
 
+  // Marks the page while an ad is detected, so the ad hiding CSS applies only then.
+  function setAdMarker(on) {
+    var root = document.documentElement;
+    if (on) { if (!root.hasAttribute(AD_ATTR)) root.setAttribute(AD_ATTR, ''); }
+    else if (root.hasAttribute(AD_ATTR)) root.removeAttribute(AD_ATTR);
+  }
   function restoreMedia() {
     if (!state.adMedia) return;
     var saved = state.adMedia;
@@ -335,7 +351,8 @@
     var rule = skipButtonRule();
     if (!rule) return;
     var now = Date.now();
-    var adShowing = (rule.adSelectors || []).some(function (sel) { return !!queryDeepVisible(sel); });
+    var adShowing = (rule.adSelectors || []).some(function (sel) { return !!queryDeepVisible(sel, null, isLaidOut); });
+    setAdMarker(adShowing);
     var fields = { mode: 'button', ad: adShowing ? 'yes' : 'no', skip: 'none', enabled: 'no',
       attempted: 'no', outcome: 'none', recovery: 'none', reason: 'no-ad' };
     if (!adShowing) {
@@ -504,6 +521,7 @@
       if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
       state.adCheckTimer = null;
       restoreMedia();
+      setAdMarker(false);
     }
   }
 
