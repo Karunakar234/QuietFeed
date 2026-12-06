@@ -741,6 +741,21 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformSwitcherTests {
+    @Test func countWordingMatchesRegisteredPlatforms() {
+        #expect(PlatformSwitcherSheet.countTitle(1) == "1 Platform")
+        #expect(PlatformSwitcherSheet.countTitle(11) == "11 Platforms")
+    }
+
+    @Test func switcherListsEveryRegisteredPlatformInRegistryOrder() {
+        let platforms = BundledRuleProvider.loadNow().platforms
+        let sheet = PlatformSwitcherSheet(platforms: platforms, currentID: "youtube") { _ in }
+        #expect(sheet.platforms.map(\.id) == platforms.map(\.id))
+        #expect(Set(sheet.platforms.map(\.id)).count == platforms.count)
+        #expect(sheet.platforms.contains { $0.id == "youtube" })
+    }
+}
+
 @Suite struct PlatformAccountSummaryTests {
     @Test func labelIsTrimmedAndFallsBackWhenEmpty() {
         #expect(PlatformAccountSummary(platformName: "YouTube", label: "  Main  ").label == "Main")

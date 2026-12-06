@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Platform brand row and platform switcher (`QF-HEADER-004`)
+
+- Added a brand row above the platform capsule: the existing BrandMark asset, "QuietFeed", and an "N Platforms" control that opens the registered platforms. The row is hidden in immersive mode.
+- Choosing a platform hands it to `intentRouter.pendingPlatformID`, so RootView applies the Focus block and the existing open path.
+- At accessibility text sizes the count becomes an icon with the full label for VoiceOver, so "QuietFeed" stays unclipped.
+- Simulator: row and switcher verified at default size; row verified at accessibility XXXL. Screenshots in `artifacts/screenshots/obsidian-glass/platform-header/`. Selecting a platform from the switcher was not exercised on the simulator.
+- Existing issue seen at XXXL, not changed here: the capsule's icons grow past the bar.
+
 ## 2026-12-05 — Streaming provider logged-out checks (`QF-010`)
 
 - Opened all seven streaming providers in the simulator, logged out. Netflix, Prime Video, Disney+, Paramount+, and Peacock load without a login wall.

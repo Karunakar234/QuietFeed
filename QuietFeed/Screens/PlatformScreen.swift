@@ -51,6 +51,7 @@ struct PlatformScreen: View {
     @State private var showFilters = false
     @State private var showSessions = false
     @State private var showSearch = false
+    @State private var showPlatformSwitcher = false
     @State private var showNowPlaying = false
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
@@ -321,6 +322,12 @@ struct PlatformScreen: View {
                 session.open(platform, at: url)
             }
         }
+        .sheet(isPresented: $showPlatformSwitcher) {
+            PlatformSwitcherSheet(platforms: ruleStore.platforms, currentID: platform.id) { id in
+                // Handed to RootView, which applies the Focus block and opens the platform.
+                if id != platform.id { intentRouter.pendingPlatformID = id }
+            }
+        }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {
                 Banner(
@@ -388,7 +395,19 @@ struct PlatformScreen: View {
         ]
     }
 
+    /// The brand row sits above the capsule and is dropped in immersive mode, so the page keeps its space.
     private var browserTopBar: some View {
+        VStack(spacing: 0) {
+            if !(model?.isImmersive ?? false) {
+                PlatformBrandRow(platformCount: ruleStore.platforms.count) {
+                    showPlatformSwitcher = true
+                }
+            }
+            platformWebTopBar
+        }
+    }
+
+    private var platformWebTopBar: some View {
         WebTopBar(
             title: platform.name,
             platformID: platform.id,
@@ -975,6 +994,102 @@ private struct YouTubeMusicNowPlayingSheet: View {
 
 /// The floating platform navigation from the YouTube references: a glass capsule with a cyan active
 /// state. Items are supplied by the platform screen, so the bar never decides destinations itself.
+/// Brand row above the capsule: the QuietFeed mark and name, plus the count of registered platforms.
+private struct PlatformBrandRow: View {
+    let platformCount: Int
+    let onSwitch: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: Space.s8) {
+            Image("BrandMark")
+                .resizable()
+                .frame(width: 20, height: 20)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .accessibilityHidden(true)
+            Text("QuietFeed")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button(action: onSwitch) {
+                // At accessibility sizes the count becomes an icon, so the brand name never truncates.
+                // VoiceOver still hears the full count through the label.
+                HStack(spacing: 4) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Text(PlatformSwitcherSheet.countTitle(platformCount))
+                            .font(.caption.weight(.medium))
+                            .lineLimit(1)
+                    }
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                }
+                .foregroundStyle(ObsidianGlass.secondaryText)
+                .padding(.horizontal, Space.s8)
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(PlatformSwitcherSheet.countTitle(platformCount))
+            .accessibilityHint("Opens the list of platforms")
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 28)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Lists the registered platforms in their registry order. Choosing one hands it to `onSelect`.
+struct PlatformSwitcherSheet: View {
+    let platforms: [Platform]
+    let currentID: String
+    let onSelect: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    /// "1 Platform" or "N Platforms"; kept here so the brand row and tests share one wording.
+    static func countTitle(_ count: Int) -> String {
+        count == 1 ? "1 Platform" : "\(count) Platforms"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(platforms) { item in
+                    Button {
+                        onSelect(item.id)
+                        dismiss()
+                    } label: {
+                        HStack(spacing: Space.s12) {
+                            Circle()
+                                .fill(PlatformAccentProvider.color(for: item.id))
+                                .frame(width: 10, height: 10)
+                                .accessibilityHidden(true)
+                            Text(item.name)
+                                .foregroundStyle(ObsidianGlass.primaryText)
+                            Spacer(minLength: 0)
+                            if item.id == currentID {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(ObsidianGlass.cyan)
+                                    .accessibilityLabel("Current platform")
+                            }
+                        }
+                        .frame(minHeight: Layout.minTap)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(ObsidianGlass.panel.opacity(0.82))
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background { ObsidianGlassBackground() }
+            .navigationTitle(Self.countTitle(platforms.count))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(ObsidianGlass.panel)
+    }
+}
+
 private struct PlatformNavigationBar: View {
     struct Item: Identifiable {
         let id: String
