@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-05 — Spotify ad log check (`QF-019`)
+
+- Reviewed the debug `[QF-AD]` logger and ran the debug build on the simulator, logged out, for about three minutes.
+- The logs show track changes but no ad. The now-playing widget that the ad rule uses is absent on the mobile layout (`bar=none`).
+- No code change. Logged as QF-019, open, needing a real ad log from a device.
+
 ## 2026-12-05 — YouTube Music Premium card not reproduced (`QF-YTM-002`)
 
 - A temporary probe polled for the "No thanks" button across two windows while YouTube Music played. It was not found in the DOM, and the card wasn't visible in the results list either.

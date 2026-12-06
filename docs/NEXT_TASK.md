@@ -40,6 +40,7 @@ Simulator results are not device results. Do not sign in or bypass login. Do not
 - QF-YT-PERF-002 (2026-12-05, `0782566`): device launch worked; `xctrace` failed twice. No trace exists.
 
 ## Found But Not Yet Fixed
+- QF-019: Spotify audio ads reported on a user device. Needs a `[QF-AD]` console capture from a real ad on the user's own debug build (see KNOWN_ISSUES). Not reproducible on the simulator, logged out.
 - QF-018: YouTube Music Premium "No thanks" card, not reproduced today.
 - YouTube Music: no previous control in the mini-player.
 - Spotify search: the route opens without applying the query; disabled.
