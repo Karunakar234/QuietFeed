@@ -25,6 +25,8 @@ final class PlayerSession {
     private(set) var resumeShouldPlay = false
     private(set) var isMinimized = false
     private(set) var isVideoFullscreen = false
+    /// The track the page reports as playing (YouTube Music). Ephemeral; see `NowPlayingInfo`.
+    private(set) var nowPlaying: NowPlayingInfo?
     private(set) var playbackStateMachine = PlaybackStateMachine()
     private(set) var recoveryPlatformID: String?
     private(set) var activeDataStoreID: UUID?
@@ -189,7 +191,10 @@ final class PlayerSession {
             _ = playbackStateMachine.present(.inline, generation: playbackSnapshot.generation)
             return
         }
-        if self.platform?.id != platform.id { activeDataStoreID = nil }
+        if self.platform?.id != platform.id {
+            activeDataStoreID = nil
+            nowPlaying = nil
+        }
         self.platform = platform
         playbackStateMachine.begin(platformID: platform.id, mediaKey: url?.absoluteString)
         startURL = url
@@ -237,9 +242,15 @@ final class PlayerSession {
     }
 
     /// Closes the platform. Its web view is released, so playback stops.
+    func receiveNowPlaying(_ info: NowPlayingInfo) {
+        guard platform?.id == info.platformID else { return }
+        nowPlaying = info
+    }
+
     func close() {
         let returnPlatformID = pendingFocusReturnPlatformID
         platform = nil
+        nowPlaying = nil
         startURL = nil
         resumePosition = nil
         resumeShouldPlay = false

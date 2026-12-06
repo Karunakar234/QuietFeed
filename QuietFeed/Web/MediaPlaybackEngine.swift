@@ -21,6 +21,16 @@ enum PlaybackPresentation: String, Equatable, Sendable {
     case pictureInPicture
 }
 
+/// What the page's media session reports as playing. Ephemeral: it is never persisted, and it is
+/// cleared when the page closes or another platform opens.
+struct NowPlayingInfo: Equatable, Sendable {
+    let platformID: String
+    let title: String
+    let creator: String?
+    let thumbnailURL: URL?
+    let duration: Double?
+}
+
 struct PlaybackSnapshot: Equatable, Sendable {
     var generation = 0
     var platformID: String?

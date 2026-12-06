@@ -686,6 +686,61 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct YouTubeMusicNowPlayingTests {
+    private let music = Platform(
+        id: "youtube_music", name: "YouTube Music", baseUrl: URL(string: "https://music.youtube.com/")!,
+        allowedHosts: ["music.youtube.com"], symbol: "music.note", tagline: nil, isPro: false
+    )
+
+    private func info(platform: String = "youtube_music") -> NowPlayingInfo {
+        NowPlayingInfo(platformID: platform, title: "Quiet", creator: nil, thumbnailURL: nil, duration: nil)
+    }
+
+    @Test func timesAreFormattedWithoutNegativeOrHourRollover() {
+        #expect(NowPlayingFormat.time(0) == "0:00")
+        #expect(NowPlayingFormat.time(65.9) == "1:05")
+        #expect(NowPlayingFormat.time(3600) == "60:00")
+        #expect(NowPlayingFormat.time(-4) == "0:00")
+    }
+
+    @Test func playingAndBufferingShowPause() {
+        for (phase, playing) in [(PlaybackPhase.playing, true), (.buffering, true), (.paused, false), (.idle, false)] {
+            let snapshot = PlaybackSnapshot(phase: phase)
+            #expect(NowPlayingFormat.isPlaying(snapshot) == playing, "\(phase)")
+        }
+    }
+
+    @Test func previousIsOfferedOnlyWhereThePageDefinesIt() {
+        #expect(!(TrackButtons.forPlatform("youtube_music")?.previous.isEmpty ?? true))
+        #expect(TrackButtons.forPlatform("netflix") == nil)
+    }
+
+    @Test func nowPlayingIsEphemeralAndScopedToItsPlatform() {
+        let defaults = UserDefaults(suiteName: "QuietFeedTests.NowPlaying.\(UUID().uuidString)")!
+        let session = PlayerSession(defaults: defaults)
+        session.open(music)
+        session.receiveNowPlaying(info(platform: "spotify"))
+        #expect(session.nowPlaying == nil, "another platform's metadata must not appear")
+        session.receiveNowPlaying(info())
+        #expect(session.nowPlaying?.title == "Quiet")
+        session.close()
+        #expect(session.nowPlaying == nil, "closing the page clears what it was playing")
+    }
+
+    @Test func openingAnotherPlatformClearsTheTrack() {
+        let defaults = UserDefaults(suiteName: "QuietFeedTests.NowPlaying.\(UUID().uuidString)")!
+        let session = PlayerSession(defaults: defaults)
+        session.open(music)
+        session.receiveNowPlaying(info())
+        let youtube = Platform(
+            id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,
+            allowedHosts: ["youtube.com"], symbol: "play.rectangle", tagline: nil, isPro: false
+        )
+        session.open(youtube)
+        #expect(session.nowPlaying == nil)
+    }
+}
+
 @Suite struct LoadFailureSourceTests {
     private let youtube = Platform(
         id: "youtube", name: "YouTube", baseUrl: URL(string: "https://m.youtube.com/")!,

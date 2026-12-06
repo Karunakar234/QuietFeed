@@ -51,6 +51,7 @@ struct PlatformScreen: View {
     @State private var showFilters = false
     @State private var showSessions = false
     @State private var showSearch = false
+    @State private var showNowPlaying = false
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
@@ -152,8 +153,22 @@ struct PlatformScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .safeAreaInset(edge: .bottom) {
                     if showsPlatformNavigation && !minimized && !videoFullscreen {
-                        PlatformNavigationBar(items: platformNavigationItems)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                        VStack(spacing: 0) {
+                            if platform.id == "youtube_music", let info = session.nowPlaying {
+                                YouTubeMusicMiniPlayer(
+                                    info: info,
+                                    snapshot: session.playbackSnapshot,
+                                    hasPrevious: hasPreviousTrack,
+                                    onExpand: { showNowPlaying = true },
+                                    onPrevious: { model?.previousTrack() },
+                                    onTogglePlayback: { model?.togglePlayback() },
+                                    onNext: { model?.nextTrack() }
+                                )
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                            PlatformNavigationBar(items: platformNavigationItems)
+                        }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
@@ -289,6 +304,18 @@ struct PlatformScreen: View {
             releaseAccountStore: releaseAccountStore
         ))
         .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
+        .sheet(isPresented: $showNowPlaying) {
+            if let info = session.nowPlaying {
+                YouTubeMusicNowPlayingSheet(
+                    info: info,
+                    snapshot: session.playbackSnapshot,
+                    hasPrevious: hasPreviousTrack,
+                    onPrevious: { model?.previousTrack() },
+                    onTogglePlayback: { model?.togglePlayback() },
+                    onNext: { model?.nextTrack() }
+                )
+            }
+        }
         .sheet(isPresented: $showSearch) {
             PlatformSearchSheet(platform: platform) { url in
                 session.open(platform, at: url)
@@ -322,6 +349,11 @@ struct PlatformScreen: View {
         } message: {
             Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
         }
+    }
+
+    /// Previous is shown only where the page defines a previous-track control.
+    private var hasPreviousTrack: Bool {
+        !(TrackButtons.forPlatform(platform.id)?.previous.isEmpty ?? true)
     }
 
     /// YouTube and YouTube Music get QuietFeed's own floating navigation, matching the references.
@@ -696,6 +728,12 @@ struct PlatformScreen: View {
             session.receivePlaybackEvent(.ready, generation: generation, position: 0, duration: nil)
         }
         model?.setPlaybackProgressHandler { url, position, wasPlaying, metadata in
+            // Ephemeral now-playing state for YouTube Music's mini player. Nothing here is persisted.
+            if platform.id == "youtube_music", let metadata, let title = metadata.title {
+                session.receiveNowPlaying(NowPlayingInfo(
+                    platformID: platform.id, title: title, creator: metadata.creatorName,
+                    thumbnailURL: metadata.thumbnailURL, duration: metadata.duration))
+            }
             guard persistencePolicy.shouldPersist(position: position, force: !wasPlaying || metadata != nil) else { return }
             guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
                   link.hasStableContentID else { return }
@@ -728,6 +766,210 @@ struct PlatformScreen: View {
         // after the app relaunches. Credentials remain managed by the website.
         try? context.save()
         return created
+    }
+}
+
+/// Shared pieces of the YouTube Music mini player and Now Playing. Everything shown comes from the
+/// page's media session through `NowPlayingInfo` and the existing playback snapshot.
+enum NowPlayingFormat {
+    static func time(_ seconds: Double) -> String {
+        let total = max(0, Int(seconds.rounded(.down)))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// Playing or buffering both show the pause control, since the page is still playing.
+    static func isPlaying(_ snapshot: PlaybackSnapshot) -> Bool {
+        snapshot.phase == .playing || snapshot.phase == .buffering
+    }
+}
+
+private struct NowPlayingArtwork: View {
+    let url: URL?
+    let size: CGFloat
+    var corner: CGFloat = 10
+
+    var body: some View {
+        AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else {
+                ObsidianGlass.panel
+                    .overlay { Image(systemName: "music.note").foregroundStyle(ObsidianGlass.secondaryText) }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+private struct NowPlayingTransportButton: View {
+    let symbol: String
+    let label: String
+    var isProminent = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: isProminent ? 22 : 17, weight: .semibold))
+                .foregroundStyle(isProminent ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
+                .frame(width: 44, height: 44)
+                .overlay {
+                    if isProminent { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.7), lineWidth: 1.5) }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A thin cyan line with elapsed and total time. Shows only what the session knows: no bar without a
+/// duration, and no total time without one either.
+private struct NowPlayingProgress: View {
+    let snapshot: PlaybackSnapshot
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if let progress = snapshot.progress {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(ObsidianGlass.hairline)
+                        Capsule().fill(ObsidianGlass.cyan)
+                            .frame(width: geo.size.width * min(1, max(0, progress)))
+                    }
+                }
+                .frame(height: 3)
+            }
+            HStack {
+                Text(NowPlayingFormat.time(snapshot.position))
+                Spacer(minLength: 0)
+                if let duration = snapshot.duration {
+                    Text(NowPlayingFormat.time(duration))
+                }
+            }
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(ObsidianGlass.secondaryText)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(
+            snapshot.duration.map { "\(NowPlayingFormat.time(snapshot.position)) of \(NowPlayingFormat.time($0))" }
+                ?? NowPlayingFormat.time(snapshot.position)
+        )
+    }
+}
+
+/// The YouTube Music mini player from the references: artwork, title, artist, transport controls, and
+/// a cyan progress line. Tapping the track opens Now Playing.
+private struct YouTubeMusicMiniPlayer: View {
+    let info: NowPlayingInfo
+    let snapshot: PlaybackSnapshot
+    let hasPrevious: Bool
+    let onExpand: () -> Void
+    let onPrevious: () -> Void
+    let onTogglePlayback: () -> Void
+    let onNext: () -> Void
+
+    var body: some View {
+        VStack(spacing: Space.s8) {
+            HStack(spacing: Space.s8) {
+                Button(action: onExpand) {
+                    HStack(spacing: Space.s12) {
+                        NowPlayingArtwork(url: info.thumbnailURL, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(info.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(ObsidianGlass.primaryText)
+                                .lineLimit(1)
+                            if let creator = info.creator {
+                                Text(creator)
+                                    .font(.caption)
+                                    .foregroundStyle(ObsidianGlass.secondaryText)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Now Playing")
+
+                if hasPrevious {
+                    NowPlayingTransportButton(symbol: "backward.fill", label: "Previous track", action: onPrevious)
+                }
+                NowPlayingTransportButton(
+                    symbol: NowPlayingFormat.isPlaying(snapshot) ? "pause.fill" : "play.fill",
+                    label: NowPlayingFormat.isPlaying(snapshot) ? "Pause" : "Play",
+                    isProminent: true, action: onTogglePlayback)
+                NowPlayingTransportButton(symbol: "forward.fill", label: "Next track", action: onNext)
+            }
+            NowPlayingProgress(snapshot: snapshot)
+        }
+        .padding(Space.s12)
+        .background(ObsidianGlass.panel.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(ObsidianGlass.cyan.opacity(0.2), lineWidth: 0.8)
+        }
+        .padding(.horizontal, Space.s12)
+        .padding(.bottom, Space.s4)
+    }
+}
+
+/// Expanded Now Playing: large artwork, the track, progress, and the same controls as the mini player.
+/// The background is the Obsidian panel with a cyan reflection, not colours taken from the artwork, so
+/// it stays cheap to render.
+private struct YouTubeMusicNowPlayingSheet: View {
+    let info: NowPlayingInfo
+    let snapshot: PlaybackSnapshot
+    let hasPrevious: Bool
+    let onPrevious: () -> Void
+    let onTogglePlayback: () -> Void
+    let onNext: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: Space.s20) {
+                NowPlayingArtwork(url: info.thumbnailURL, size: 280, corner: 20)
+                    .padding(.top, Space.s12)
+                VStack(spacing: 4) {
+                    Text(info.title)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    if let creator = info.creator {
+                        Text(creator)
+                            .font(.subheadline)
+                            .foregroundStyle(ObsidianGlass.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, Space.s20)
+                NowPlayingProgress(snapshot: snapshot)
+                    .padding(.horizontal, Space.s24)
+                HStack(spacing: Space.s24) {
+                    if hasPrevious {
+                        NowPlayingTransportButton(symbol: "backward.fill", label: "Previous track", action: onPrevious)
+                    }
+                    NowPlayingTransportButton(
+                        symbol: NowPlayingFormat.isPlaying(snapshot) ? "pause.fill" : "play.fill",
+                        label: NowPlayingFormat.isPlaying(snapshot) ? "Pause" : "Play",
+                        isProminent: true, action: onTogglePlayback)
+                    NowPlayingTransportButton(symbol: "forward.fill", label: "Next track", action: onNext)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            .background { ObsidianGlassBackground() }
+            .navigationTitle("Now Playing")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.large])
     }
 }
 

@@ -12,6 +12,12 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-05 — YouTube Music mini player and Now Playing, partial (`QF-NATIVE-UI-001D`)
+
+- Added ephemeral `NowPlayingInfo` in `PlayerSession`, a mini player above the bottom capsule (artwork, title, artist, previous where the page defines it, play or pause, next, cyan progress), and an expanded Now Playing sheet. Controls reuse the page's track actions.
+- 5 focused tests pass; build passes.
+- Not working on the simulator yet: track metadata reaches the progress path but maps to nil (QF-021), so the bar does not appear. Probe runs were interrupted by device channel disconnects.
+
 ## 2026-12-05 — Reference-match pass: platform bottom navigation (`QF-NATIVE-UI-001`)
 
 - Added a floating glass bottom capsule for YouTube (Home, Subscriptions, Library, Sessions) and YouTube Music (Home, Explore, Library, Sessions), placed as a safe-area inset so the page's own controls stay visible.
