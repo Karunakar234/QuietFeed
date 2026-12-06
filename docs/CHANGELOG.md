@@ -1,5 +1,16 @@
 # Development Changelog
 
+## 2026-12-06 — Provider Settings sections checked for playback, quality, and account routes (QF-HEADER-012, audit)
+
+- Checked on the simulator by hand (signed out, YouTube Music): the ⋮ menu and its Settings sheet. Titles recorded only.
+- General: one toggle (Restricted Mode). No playback or quality setting.
+- Downloads: one destructive action (Clear downloads). Not exposed in QuietFeed.
+- Privacy & data: clear and pause history controls. No account link.
+- Language & location: already offered (QF-HEADER-011).
+- Conclusion: no verified native route for playback settings, audio and video quality, or Manage Account on the signed-out page. Open App needs a device check. The provider ⋮ icon stays.
+- Not checked: signed-in views, where account and quality settings are more likely to appear (needs QF-AUTH-001 or a device session).
+- No code change.
+
 ## 2026-12-06 — Language and Region through the provider's Settings (QF-HEADER-011, partial)
 
 - The bridge now also opens one row of the provider's Settings sheet: `openProviderSettingsRow(labelled:)`, with a fixed list ("Language & location", "General"). It clicks the ⋮ button, then Settings, then the row. It reads no link target and logs nothing.

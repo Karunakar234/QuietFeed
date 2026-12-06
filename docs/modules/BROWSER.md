@@ -20,9 +20,9 @@
 |---|---|---|
 | Provider settings | Offered (YouTube Music only) | Click bridge to the provider's ⋮ menu Settings item (clickProviderMenuItem). Verified on the simulator: opens the provider's Settings sheet (General, Downloads, Privacy & data, Language & location, About). Provider content is not restyled |
 | Switch Account | Offered | Existing QuietFeed account screen |
-| Manage Account | Not offered | No verified provider URL |
-| Playback settings | Not offered | No verified route; provider's own player |
-| Audio and video quality | Not offered | No verified route; provider's own player |
+| Manage Account | Not offered | Not in the signed-out Settings sheet (Privacy & data has history controls only). Needs a signed-in check |
+| Playback settings | Not offered | Not in the signed-out Settings sheet (General has Restricted Mode only). Needs a signed-in check |
+| Audio and video quality | Not offered | Not in the signed-out Settings sheet. Needs a signed-in check or the player's own menu |
 | Language and region | Offered (YouTube Music only) | Click bridge: ⋮ menu, Settings, then the Language & location row (openProviderSettingsRow). Verified on the simulator: the Language & location page opens. Provider content is not restyled |
 | QuietFeed filters | Offered | Existing filters sheet; pause and reload |
 | Refresh page | Offered | Existing reload, in the provider section |
