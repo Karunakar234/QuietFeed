@@ -642,17 +642,18 @@ struct WebTopBar: View {
                 }
             }
 
-            if let onSearch {
-                Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-            }
-
             Menu {
                 Button("Go Back", systemImage: "chevron.backward", action: onBack)
                     .disabled(!showsBack)
                 Button("Go Forward", systemImage: "chevron.forward", action: onForward)
                     .disabled(!showsForward)
+                // Search and Shrink live here so the capsule keeps room for the platform name.
+                if let onSearch {
+                    Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
+                }
+                if let onMinimize {
+                    Button("Shrink to mini player", systemImage: "arrow.down.right.and.arrow.up.left", action: onMinimize)
+                }
                 if let onFilters {
                     Button("Filters", systemImage: "line.3.horizontal.decrease.circle", action: onFilters)
                 }
@@ -696,11 +697,6 @@ struct WebTopBar: View {
                     .contentShape(Rectangle())
             }
             .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-            if let onMinimize {
-                Button("Shrink to mini player", systemImage: "arrow.down.right.and.arrow.up.left", action: onMinimize)
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-            }
             if let onClose {
                 Button("Close \(title)", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)

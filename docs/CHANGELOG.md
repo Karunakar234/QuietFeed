@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — Header capsule: Search and Shrink moved into the page actions menu
+
+- Removed the standalone Search and Shrink-to-mini-player buttons from the capsule. Both are now in the page actions menu, so the platform name has room.
+- Simulator (YouTube Music, 402pt): "YouTube Music" fits in full in the capsule. Page actions lists "Search YouTube Music" and "Shrink to mini player". Search from the menu opens the inline bar.
+- Build passes. Screenshots: capsule-menu-move.png, page-actions-menu.png, search-from-menu.png (the last is mid-transition).
+- Not checked: Shrink from the menu on the simulator.
+
 ## 2026-12-06 — QF-HEADER-005 checks and title fit (partial)
 
 - Sign Out path, simulator (YouTube Music): the account panel's Sign Out… opens Accounts, and its "Sign out of YouTube Music" button shows a confirmation: "This closes YouTube Music and deletes its cookies and website data from QuietFeed. Your YouTube Music account itself isn't touched." Dismissed by tapping outside; nothing was signed out.

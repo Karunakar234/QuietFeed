@@ -30,14 +30,14 @@ A signed-in session reports `signedIn`. Signed-out still reports `signedOut`. Te
 Simulator results are not device results. Do not read cookies, tokens, or page text. Obsidian Glass is the only appearance.
 
 ## Previous Task Results
-- QF-HEADER-005 (2026-12-06, uncommitted, partial): Sign Out confirmation checked on the simulator (text is clear; no visible Cancel). Title fit improved from "Yo…" to "YouTube…", but "YouTube Music" still truncates at 402pt.
+- Header capsule (2026-12-06, uncommitted): Search and Shrink moved into the page actions menu. "YouTube Music" now fits in full at 402pt.
+- QF-HEADER-005 (2026-12-06, partial): Sign Out confirmation checked on the simulator (text is clear; no visible Cancel).
 - QF-NATIVE-HEADER-003 (2026-12-06, `6768f2e`): read-only provider sign-in status (YouTube Music signed-out verified).
 - QF-NATIVE-HEADER-003 (`b5471ab`): inline glass search bar.
 - QF-NATIVE-HEADER-004 (`d0e0206`): glass account panel.
 - QF-HEADER-004 (`de49c0b`): brand row and platform switcher.
 
 ## Found But Not Yet Fixed
-- Capsule has no room for the full title at 402pt. Moving controls out of the capsule (for example, into the page-actions menu) is a design decision to confirm.
 - Sign Out confirmation has no visible Cancel button.
 - Provider's own header (menu, search, Sign in) shows under the capsule on YouTube Music when signed out. Hiding it needs adapter work per page.
 - Manage Account, Profile, and Open in Official App need verified provider URLs.
