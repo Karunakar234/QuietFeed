@@ -651,7 +651,7 @@ struct WebTopBar: View {
                 if let onSearch {
                     Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
                 }
-                if let onMinimize {
+                if let onMinimize, PlatformHeaderMenuRules.offersShrinkToMiniPlayer(platformID) {
                     Button("Shrink to mini player", systemImage: "arrow.down.right.and.arrow.up.left", action: onMinimize)
                 }
                 if let onFilters {

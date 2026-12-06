@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — Shrink hidden on YouTube Music (QF-HEADER-007, QF-022 resolved)
+
+- The page actions menu no longer offers "Shrink to mini player" on YouTube Music, because it always failed there (audio has no video element). YouTube and other platforms keep it. The rule is `PlatformHeaderMenuRules.offersShrinkToMiniPlayer`.
+- The hide option was chosen by default, since the decision was not answered. It is a one-line change to revert if route is preferred.
+- Build passes. Test: `PlatformHeaderMenuRulesTests` passes.
+- Simulator: YouTube Music menu lists Search and Reload but not Shrink; YouTube still lists Shrink. Screenshot: ytm-page-actions-no-shrink.png.
+
 ## 2026-12-06 — Header checks: Shrink and expanded Now Playing (QF-HEADER-006)
 
 - Shrink to mini player from the page actions menu: with nothing playing, it shows "Mini-player unavailable" and the page stays open. With a track playing, it still shows that message, because YouTube Music plays audio and the video mini player needs a video element. Recorded as QF-022.

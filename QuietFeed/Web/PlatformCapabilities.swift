@@ -295,3 +295,12 @@ enum ProviderAuthProbe {
         return String(data: data, encoding: .utf8)
     }
 }
+
+/// Which page-actions items a platform's header offers. Kept pure so tests can cover it.
+enum PlatformHeaderMenuRules {
+    /// Shrink needs a playing video with a stable ID. YouTube Music plays audio, so the item would always
+    /// fail there; its own mini player is shown instead (QF-022).
+    static func offersShrinkToMiniPlayer(_ platformID: String) -> Bool {
+        platformID != "youtube_music"
+    }
+}

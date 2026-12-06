@@ -756,6 +756,14 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct PlatformHeaderMenuRulesTests {
+    @Test func youTubeMusicOffersNoShrinkButYouTubeKeepsIt() {
+        #expect(!PlatformHeaderMenuRules.offersShrinkToMiniPlayer("youtube_music"))
+        #expect(PlatformHeaderMenuRules.offersShrinkToMiniPlayer("youtube"))
+        #expect(PlatformHeaderMenuRules.offersShrinkToMiniPlayer("netflix"))
+    }
+}
+
 @Suite struct ProviderAuthStatusTests {
     @Test func resolvesOnlyUnambiguousReadings() {
         #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 0, authenticationRequired: 0) == .unknown)
