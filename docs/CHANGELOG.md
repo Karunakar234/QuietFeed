@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube Music player audit (QF-NATIVE-005G, partial)
+
+- Audit (code and simulator, with a track playing): Mini player: artwork, title, artist, play or pause, next, previous when the page has one, and a thin cyan progress line with elapsed and total time. It sits above bottom navigation. Now Playing sheet: 280pt artwork, title, artist, progress with times, and previous, play or pause, and next. Both work on the simulator (screenshot 005g-now-playing-sheet.png).
+- Not built natively: album (the media session has it, but the value travels through persisted `MediaMetadata`, so it needs its own transient path); shuffle, repeat, favorite, more, queue, audio route. Shuffle, repeat, Lyrics, and Up next are on YouTube Music's own full player, which is still shown when a track is opened, so they remain available as provider controls. Nothing was invented.
+- Artwork-derived background: not added. The sheet's existing flat panel was a deliberate choice for cheap rendering.
+- No code change. Build unchanged.
+
 ## 2026-12-06 — YouTube Music Home audit (QF-NATIVE-005F, audit only)
 
 - Probe (counts and sizes only, removed before commit), signed out: 1 chip cloud with 11 chips; 3 carousel shelves; 1 two-row item; 40 responsive list rows; 1 section list; 1 nav bar; 43 image-shadow wrappers; 0 carousel headers.

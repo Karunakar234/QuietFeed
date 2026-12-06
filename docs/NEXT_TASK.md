@@ -1,35 +1,37 @@
 # Next Task
 
 ## Current Phase
-Phase 28 — Compact Native Media Experience (QF-NATIVE-EXPERIENCE-005). 005A built; 005B to 005E partial; 005F audited. Phase 27 remains partial; its signed-in verification (QF-AUTH-001) is blocked on a device log.
+Phase 28 — Compact Native Media Experience (QF-NATIVE-EXPERIENCE-005). 005A built; 005B to 005E partial; 005F and 005G audited. Phase 27 remains partial; its signed-in verification (QF-AUTH-001) is blocked on a device log.
 
 ## Task ID
-QF-NATIVE-005G — Music player and mini player
+QF-NATIVE-005G.1 — Album in Now Playing
 
 ## Objective
-Audit the YouTube Music player against the 005G list, and tighten the music mini player that already exists: artwork, title, artist, play or pause, next track, thin cyan progress, and tap to expand. Use the provider's media session for metadata, as today.
+Show the album name under the artist in the music mini player's Now Playing sheet, using the page's Media Session value, without persisting it.
 
 ## Relevant Files
-`QuietFeed/Screens/PlatformScreen.swift` (`YouTubeMusicMiniPlayer`, `YouTubeMusicNowPlayingSheet`, `NowPlayingFormat`), `QuietFeed/Web/WebModel.swift` (`togglePlayback`, `nextTrack`, `previousTrack`, `window.__quietfeedTrack`), `QuietFeed/Web/PlayerSession.swift` (`receiveNowPlaying`), `QuietFeed/Web/MediaPlaybackEngine.swift`.
+`QuietFeed/Web/WebModel.swift` (`metadata(media)` in the playback status script, the metadata parse site that builds `MediaMetadata`, and `setPlaybackProgressHandler`), `QuietFeed/Models/SavedLibrary.swift` (`MediaMetadata`, do not add the field here), `QuietFeed/Web/MediaPlaybackEngine.swift` (`NowPlayingInfo`), `QuietFeed/Screens/PlatformScreen.swift` (progress handler and `YouTubeMusicNowPlayingSheet`), `Tests/js/playback-metadata.test.js`.
 
 ## Required Changes
-1. Audit: list each 005G control and mark it native (SwiftUI), provider-only, or absent: artwork, title, artist, album, progress with elapsed and total time, shuffle, previous, play or pause, next, repeat, favorite, more, lyrics, queue, audio route. Record it in the changelog. Do not invent controls the provider does not expose.
-2. Mini player: confirm it has artwork, title, artist, play or pause, next, and thin cyan progress, and sits above bottom navigation. Only adjust spacing or corner radius if a screenshot shows a defect.
-3. Now Playing: confirm the sheet shows artwork, title, artist, progress with times, and only working controls. Do not add shuffle, repeat, favorite, or queue unless the provider page or media session exposes them.
-4. Simulator screenshots of the mini player and Now Playing sheet under `artifacts/screenshots/obsidian-glass/native-media-v2/`.
+1. Playback script: add `album` from `navigator.mediaSession.metadata.album` for music.youtube.com only, trimmed and length-limited, and include it in the message.
+2. Pass the album to the progress handler without storing it in `MediaMetadata` or SwiftData. Either add a separate transient parameter, or send the album through a side channel the handler already has. Keep the saved-history path unchanged.
+3. `NowPlayingInfo` gets `album: String?`. Show it in the Now Playing sheet under the artist, in secondary text, only when present.
+4. Tests: a JS fixture for the album value (including missing album), and a Swift test that a missing album stays nil and an empty one is dropped.
+5. Simulator: a track with an album shows it; a track without one shows no empty line. Screenshot under `artifacts/screenshots/obsidian-glass/native-media-v2/`.
 
 ## Acceptance Criteria
-Audit recorded with each control's status. Mini player and sheet show only working controls. Playback and media-session metadata unchanged. Build passes.
+Album shows in Now Playing when the media session provides it, and is absent otherwise. Saved history and library records are unchanged. JS and Swift tests pass. Build passes.
 
 ## Required Tests
-Build-for-testing. Existing `YouTubeMusicNowPlayingTests` still pass. Simulator checks are manual.
+`npm test` in `Tests/js`; Swift tests for the new parsing; build-for-testing. Simulator checks are manual.
 
 ## Known Constraints
-Simulator results are not device results. Playback needs a track started on the simulator. Do not extract stream URLs or protected media. Obsidian Glass is the only appearance.
+Simulator results are not device results. Do not persist album in this task. Obsidian Glass is the only appearance.
 
 ## Previous Task Results
-- QF-NATIVE-005F (2026-12-06, uncommitted, audit only): signed-out home probed; v1 adapter already targets confirmed elements; no new rule. Provider header duplicate still visible (QF-HEADER-008).
-- QF-NATIVE-005E (`363fd0e`, partial): search recent-searches label; audit of categories, suggestions, and library routes.
+- QF-NATIVE-005G (2026-12-06, uncommitted, audit): mini player and Now Playing verified on the simulator with a playing track. Album, native shuffle, repeat, favorite, queue, and audio route not built. The provider's full player remains for its own controls.
+- QF-NATIVE-005F (`8a2861c`, audit only): YouTube Music home probed; no new style rule.
+- QF-NATIVE-005E (`363fd0e`, partial): search recent-searches label; audit.
 - QF-NATIVE-005D (`37c1de9`, partial): video mini player controls on tap.
 - QF-NATIVE-005C (`6c92c83`, partial): feed spacing in adapter v3.
 - QF-NATIVE-005B (`e2f6631`, partial): active-profile card and verified actions.
@@ -38,7 +40,8 @@ Simulator results are not device results. Playback needs a track started on the 
 ## Found But Not Yet Fixed
 - QF-AUTH-001 (signed-in indicator) is blocked on a device log: a debug build's `AUTH-STATUS youtube_music` line.
 - QF-HEADER-008: the provider's menu, search, and Sign in row show under the capsule on YouTube Music when signed out.
-- YouTube Music signed-in sections (Listen Again, Recently Played, artists, community playlists, favorites, podcasts) need a signed-in view or verified classes. Section headers have no verified class.
+- Native shuffle, repeat, favorite, queue, and audio route for Now Playing: no verified source; they stay on the provider's player.
+- Phase 28 sub-tasks 005H to 005J (see ROADMAP).
 - YouTube categories and provider library routes need verification (see 005E).
 - The "Delete weekly insight data?" and "Delete everything…?" dialogs may hide Cancel; not checked.
 - QF-018, QF-019, QF-020 (see KNOWN_ISSUES).
@@ -47,7 +50,7 @@ Simulator results are not device results. Playback needs a track started on the 
 QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks.
 
 ## Not Yet Started (in dependency order)
-QF-NATIVE-005G (this task), 005H–005J, QF-AUTH-001 (blocked), QF-MEDIA-001, QF-RELEASE-001.
+QF-NATIVE-005G.1 (this task), 005H–005J, QF-AUTH-001 (blocked), QF-MEDIA-001, QF-RELEASE-001.
 
 ## Next Recommended Task
-QF-NATIVE-005G as above.
+QF-NATIVE-005G.1 as above.
