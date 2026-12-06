@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-05 — Spotify check (`QF-SPOTIFY-001`)
+
+- Simulator check: Spotify home loads; playing a playlist works without sign-in; audio-only minimize shows the intended message.
+- Reproduced QF-017: the "Come back to Premium" card is not hidden. A text-pattern change was tried, found ineffective on the page, and reverted. The likely cause is the card's markup, which needs DOM inspection.
+- No net code change. JS suite 39/39.
+
 ## 2026-12-05 — YouTube Music check and search route (`QF-YTM-001`)
 
 - Simulator check: YouTube Music loads, in-page search returns results, playing a track shows the mini-player with next and pause working.
