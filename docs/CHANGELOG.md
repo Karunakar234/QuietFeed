@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — Navigation and layout checks completed in part (QF-NATIVE-005I.1)
+
+- Landscape (YouTube, simulator): capsule, feed, and the three bottom tabs fit; nothing overlaps. The feed has black margins on both sides, which were observed but not investigated. Screenshot 005i1-youtube-landscape.png.
+- Music mini player above the bottom bar: verified earlier in the 005G portrait check (screenshot 005g-now-playing-sheet.png and the mini player in the same session). Not repeated.
+- Fullscreen video hiding the platform bars: NOT checked. It needs a playing video and the provider's fullscreen control on the simulator.
+- Simulator note: the device session boots the simulator, which can time out an `openurl` immediately afterward. A RunProject before the URL open cleared it.
+
 ## 2026-12-06 — Validation pass (QF-NATIVE-005J, functional only)
 
 - Full Swift suite: 201 tests, 200 passed, 1 skipped by design (the appearance probe). JavaScript fixtures: 70 of 70.
