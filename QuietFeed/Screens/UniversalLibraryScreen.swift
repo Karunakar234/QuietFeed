@@ -12,6 +12,7 @@ struct SavedLibraryScreen: View {
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
     @Query private var memberships: [SavedCollectionMembership]
     @Query private var accounts: [Account]
+    @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @State private var searchText = ""
     @State private var showSearch = false
     @State private var showOffline = false
@@ -30,6 +31,11 @@ struct SavedLibraryScreen: View {
                     favoriteCount: UniversalLibraryLogic.items(libraryItems, in: .favorites).count,
                     historyCount: history.count
                 )
+                LibraryMusicSection(rows: MusicLibraryCounts.rows(
+                    recentlyPlayed: MusicLibraryCounts.count(platformIDs: history.map(\.platformID), in: "youtube_music"),
+                    watchLater: MusicLibraryCounts.count(platformIDs: savedItems.map(\.platformID), in: "youtube_music"),
+                    imported: offlineAudio.tracks.count
+                ))
                 LibraryRecentlyAddedSection(items: Array(savedItems.prefix(8)), platforms: ruleStore.platforms) {
                     open(canonicalKey: $0)
                 }
@@ -230,6 +236,34 @@ private struct LibrarySmartCollectionsSection: View {
                     }
                     .padding(Space.s8)
                     .obsidianGlassSurface(cornerRadius: Radius.sm)
+                }
+            }
+        }
+    }
+}
+
+/// Music counts from QuietFeed's stores. Hidden when every count is zero.
+private struct LibraryMusicSection: View {
+    let rows: [MusicLibraryCounts.Row]
+
+    var body: some View {
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s8) {
+                LibrarySectionHeader(title: "Music", symbol: "music.note")
+                ForEach(rows, id: \.title) { row in
+                    HStack {
+                        Image(systemName: row.symbol)
+                            .foregroundStyle(Theme.color.accent)
+                            .frame(width: 28)
+                            .accessibilityHidden(true)
+                        Text(row.title).font(.body.weight(.medium))
+                        Spacer()
+                        Text("\(row.count)").foregroundStyle(.secondary)
+                    }
+                    .padding(Space.s8)
+                    .obsidianGlassSurface(cornerRadius: Radius.sm)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(row.title), \(row.count)")
                 }
             }
         }

@@ -170,6 +170,29 @@ struct UniversalLibraryItem: Identifiable, Equatable {
     var isCompleted: Bool { progress.map { $0 >= 0.9 } ?? false }
 }
 
+/// Music counts for the library's Music section. Every number comes from QuietFeed's own stores;
+/// provider lists (liked music, playlists, albums, artists, podcasts) have no verified route and are not counted.
+enum MusicLibraryCounts {
+    struct Row: Equatable {
+        let title: String
+        let symbol: String
+        let count: Int
+    }
+
+    static func count(platformIDs: [String], in platformID: String) -> Int {
+        platformIDs.count { $0 == platformID }
+    }
+
+    /// Rows with a real count above zero, in a fixed order.
+    static func rows(recentlyPlayed: Int, watchLater: Int, imported: Int) -> [Row] {
+        [
+            Row(title: "Recently Played", symbol: "clock.arrow.circlepath", count: recentlyPlayed),
+            Row(title: "Watch Later", symbol: "bookmark.fill", count: watchLater),
+            Row(title: "Imported Audio", symbol: "square.and.arrow.down", count: imported)
+        ].filter { $0.count > 0 }
+    }
+}
+
 enum UniversalLibraryLogic {
     static func merge(saved: [WatchLaterItem], history: [PlaybackHistoryItem]) -> [UniversalLibraryItem] {
         let savedByKey = Dictionary(saved.map { ($0.canonicalKey, $0) }, uniquingKeysWith: { first, _ in first })

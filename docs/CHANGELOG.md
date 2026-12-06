@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Library Music section from stored counts (QF-NATIVE-005H.1)
+
+- New "Music" section in the library. Rows: Recently Played (YouTube Music history records), Watch Later (YouTube Music items), and Imported Audio (offline audio tracks). A row appears only when its count is above zero. Counts come from QuietFeed's stores only; no provider lists.
+- Pure helper `MusicLibraryCounts` (counts by platform; zero rows dropped; fixed order). Swift tests: 2 of 2 pass. Build passes.
+- Simulator: the library shows no Music section, which is correct: the only platform with library items is YouTube (28), and no YouTube Music record exists. The populated state was NOT verified on the simulator. The YouTube Music track played earlier did not create a history record.
+- Not done: row navigation. Recently Played and Watch Later are already browsable in the library's existing sections; Imported Audio is reached from Settings. Rows show counts only.
+- Screenshot of the empty state: Verify Music Library capture is in the session log only; the library screenshot was not saved.
+
 ## 2026-12-06 — Music queue, lyrics, and library audit (QF-NATIVE-005H, audit only)
 
 - Queue (current song, upcoming, reorder, remove, shuffle, repeat): no native source exists in QuietFeed. The provider's player keeps them. Not built.

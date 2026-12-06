@@ -768,6 +768,21 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+@Suite struct MusicLibraryCountsTests {
+    @Test func countsOnlyItemsOfTheRequestedPlatform() {
+        let ids = ["youtube_music", "youtube", "youtube_music", "netflix"]
+        #expect(MusicLibraryCounts.count(platformIDs: ids, in: "youtube_music") == 2)
+        #expect(MusicLibraryCounts.count(platformIDs: ids, in: "spotify") == 0)
+    }
+
+    @Test func zeroCountRowsAreHiddenAndOrderIsFixed() {
+        let rows = MusicLibraryCounts.rows(recentlyPlayed: 0, watchLater: 3, imported: 1)
+        #expect(rows.map(\.title) == ["Watch Later", "Imported Audio"])
+        #expect(rows.map(\.count) == [3, 1])
+        #expect(MusicLibraryCounts.rows(recentlyPlayed: 0, watchLater: 0, imported: 0).isEmpty)
+    }
+}
+
 @Suite struct AccountScreenRulesTests {
     @Test func signInIsOfferedOnlyWhenThePageCallsForIt() {
         #expect(AccountScreenRules.offersSignIn(.signedOut))
