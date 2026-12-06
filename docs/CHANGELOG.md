@@ -12,6 +12,13 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-06 — YouTube Music mini player shows on the simulator (`QF-021`)
+
+- The probe showed the metadata reached the app with valid URLs; the page's document title stays "YouTube Music" while a track plays, so the track title was rejected as the platform name.
+- On music.youtube.com only, the playback script now takes title, artist, and largest artwork from the page's Media Session, falling back to the page metadata.
+- Previous and next now use the track-skip symbols.
+- 54 JS tests pass (3 new); 8 Swift tests pass; simulator shows the mini player above the capsule.
+
 ## 2026-12-06 — Header account avatar and native account panel, partial (`QF-NATIVE-HEADER-003`)
 
 - Added a 30pt account avatar to the expanded platform header. It opens a native account panel (popover, a bottom sheet on iPhone) on the Obsidian panel background.

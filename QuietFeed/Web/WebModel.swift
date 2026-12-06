@@ -637,9 +637,13 @@ final class WebModel: NSObject {
       var lastTime = 0;
       var lastMetadataSignature = '';
       function metadata(media) {
-        var title = document.querySelector('meta[property="og:title"]')?.content || document.title || '';
-        var thumbnail = document.querySelector('meta[property="og:image"]')?.content || '';
-        var creator = document.querySelector('meta[name="author"]')?.content || '';
+        // YouTube Music keeps its document title as "YouTube Music" while a track plays, so the
+        // track comes from the page's Media Session there. Other sites keep the page metadata.
+        var session = location.hostname === 'music.youtube.com' && navigator.mediaSession && navigator.mediaSession.metadata;
+        var art = session && session.artwork && session.artwork.length ? session.artwork[session.artwork.length - 1].src : '';
+        var title = (session && session.title) || document.querySelector('meta[property="og:title"]')?.content || document.title || '';
+        var thumbnail = art || document.querySelector('meta[property="og:image"]')?.content || '';
+        var creator = (session && session.artist) || document.querySelector('meta[name="author"]')?.content || '';
         var duration = media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
         var type = media && media.tagName === 'AUDIO' ? 'audio' : 'video';
         var signature = [location.href, title, thumbnail, creator, Math.round(duration), type].join('|');

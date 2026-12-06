@@ -1,6 +1,6 @@
 # Project State
 
-Updated: 2026-12-06 from working tree based on commit `57f336b`.
+Updated: 2026-12-06 from working tree based on commit `24316ff`.
 
 | Area | Status | Evidence / limitation |
 |---|---|---|

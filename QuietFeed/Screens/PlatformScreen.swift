@@ -897,13 +897,13 @@ private struct YouTubeMusicMiniPlayer: View {
                 .accessibilityHint("Opens Now Playing")
 
                 if hasPrevious {
-                    NowPlayingTransportButton(symbol: "backward.fill", label: "Previous track", action: onPrevious)
+                    NowPlayingTransportButton(symbol: "backward.end.fill", label: "Previous track", action: onPrevious)
                 }
                 NowPlayingTransportButton(
                     symbol: NowPlayingFormat.isPlaying(snapshot) ? "pause.fill" : "play.fill",
                     label: NowPlayingFormat.isPlaying(snapshot) ? "Pause" : "Play",
                     isProminent: true, action: onTogglePlayback)
-                NowPlayingTransportButton(symbol: "forward.fill", label: "Next track", action: onNext)
+                NowPlayingTransportButton(symbol: "forward.end.fill", label: "Next track", action: onNext)
             }
             NowPlayingProgress(snapshot: snapshot)
         }
@@ -953,13 +953,13 @@ private struct YouTubeMusicNowPlayingSheet: View {
                     .padding(.horizontal, Space.s24)
                 HStack(spacing: Space.s24) {
                     if hasPrevious {
-                        NowPlayingTransportButton(symbol: "backward.fill", label: "Previous track", action: onPrevious)
+                        NowPlayingTransportButton(symbol: "backward.end.fill", label: "Previous track", action: onPrevious)
                     }
                     NowPlayingTransportButton(
                         symbol: NowPlayingFormat.isPlaying(snapshot) ? "pause.fill" : "play.fill",
                         label: NowPlayingFormat.isPlaying(snapshot) ? "Pause" : "Play",
                         isProminent: true, action: onTogglePlayback)
-                    NowPlayingTransportButton(symbol: "forward.fill", label: "Next track", action: onNext)
+                    NowPlayingTransportButton(symbol: "forward.end.fill", label: "Next track", action: onNext)
                 }
                 Spacer(minLength: 0)
             }
