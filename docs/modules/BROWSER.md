@@ -18,7 +18,7 @@
 
 | Requested action | Status | Route or reason |
 |---|---|---|
-| Provider settings | Not offered | No verified route. Stays in the provider's own ⋮ menu (footer note in the panel) |
+| Provider settings | Offered (YouTube Music only) | Click bridge to the provider's ⋮ menu Settings item (clickProviderMenuItem). Verified on the simulator: opens the provider's Settings sheet (General, Downloads, Privacy & data, Language & location, About). Provider content is not restyled |
 | Switch Account | Offered | Existing QuietFeed account screen |
 | Manage Account | Not offered | No verified provider URL |
 | Playback settings | Not offered | No verified route; provider's own player |

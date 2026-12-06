@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Provider Settings through the provider's ⋮ menu (QF-HEADER-010, partial)
+
+- Probe (structure only, removed before commit): the provider's ⋮ button is `ytmusic-nav-bar #menu-button`; its items are `a[role=link]` in `ytmusic-popup-container`, labelled by `yt-formatted-string#label`.
+- Click bridge `WebModel.clickProviderMenuItem(labelled:)`: clicks the ⋮ button, then the item whose label matches a fixed list (only "Settings"). It reads no link target and logs nothing.
+- Overflow panel: "Provider Settings" is offered for YouTube Music only (`PlatformOverflowRules.isOffered`). Four `PlatformOverflowRulesTests` pass.
+- Simulator (YouTube Music, signed out): Provider Settings opens the provider's Settings sheet (General, Downloads, Privacy & data, Language & location, About). Screenshot provider-settings-route.png.
+- Not native yet: language and region as its own item, playback and quality, Manage Account, Open App. The provider ⋮ icon stays.
+
 ## 2026-12-06 — Provider ⋮ menu mapped (QF-HEADER-010, partial)
 
 - Opened YouTube Music's own ⋮ menu on the signed-out page. It lists Open App, Get Music Premium, Settings, Terms & privacy policy, Help, and Send feedback. Screenshot: provider-overflow-menu-probe.png.
