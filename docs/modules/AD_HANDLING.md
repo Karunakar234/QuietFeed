@@ -8,7 +8,7 @@
 
 | Mode | Rule action | What it does | Used by |
 |---|---|---|---|
-| Skip-button (Option A) | `skip_ad_button` | Clicks only a visible, enabled control matched by the rule's own `selectors`, while a visible control matched by `ad_selectors` is present. Checks run only on pages with a video or audio element. If an ad shows no visible skip control, it falls back to the fast-forward below until the ad ends, then restores the media. | YouTube, YouTube Music (QF-024, 2026-12-06). Other providers: no rule shipped yet (see matrix). |
+| Skip-button (Option A) | `skip_ad_button` | Clicks only a visible, enabled control matched by the rule's own `selectors`, while a visible control matched by `ad_selectors` is present. Checks run only on pages with a video or audio element. If an ad shows no visible skip control, it falls back to the fast-forward below until the ad ends, then restores the media. While an ad shows, `ad_hide_selectors` make the ad video and overlay `visibility:hidden` (never `display:none`), so the ad is not on screen and the layout and playback are unchanged. | YouTube, YouTube Music (QF-024, 2026-12-06). Other providers: no rule shipped yet (see matrix). |
 | Generic playback (existing) | `skip_ads` | Clicks provider skip selectors and an exact "Skip" label; when an ad is detected, seeks to the end, sets speed to 16x, and mutes the ad media. | Spotify only, until a verified ad indicator exists (QF-019, blocked) |
 
 Prime Video's `skip_ads` path uses its skip UI only, and does not seek, mute, or change speed (the engine returns before touching media).
@@ -19,8 +19,8 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 
 | Platform | Mode in shipped rules | Seeks or changes speed | Live status (2026-12-06) |
 |---|---|---|---|
-| YouTube | Skip-button (`skip_ad_button`) with fast-forward fallback | Only when no Skip Ad control is visible (seek to end, 16x, mute) | Unverified live. Simulator fixtures only. Selectors come from the existing skip-control and ad-overlay classes |
-| YouTube Music | Skip-button (`skip_ad_button`) with fast-forward fallback | Only when no Skip Ad control is visible (same as YouTube) | Unverified live. Shares YouTube's skip-control selectors |
+| YouTube | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (seek to end, 16x, mute) | Unverified live. Simulator fixtures only. Selectors come from the existing skip-control and ad-overlay classes |
+| YouTube Music | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (same as YouTube) | Unverified live. Shares YouTube's skip-control selectors |
 | Spotify | Generic playback + label detection | Seeks to end and mutes; no speed change | Unverified live. Still generic: no verified structural ad indicator, so it cannot move to skip-button mode yet (QF-019) |
 | Prime Video | Generic path, skip-UI only for media | No | Unverified live |
 | Instagram | None | — | Pending capture |
@@ -56,6 +56,8 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 
 - No provider rule has been shipped for Instagram, Netflix, HBO Max, Disney+, Hulu, Paramount+, or Peacock. Their markup has not been captured.
 - The YouTube and YouTube Music rules have not been checked against a live ad. Their selectors come from existing classes and have not been seen on a live page.
+- Visual hiding depends on the player adding `ad-showing` to `#movie_player` during ads. That class is assumed from the existing rule and has not been seen on a live page.
+- Hiding ads is a cosmetic change to a provider page. `AI_CONTEXT.md` says "no DRM/ad/auth bypass". The owner has chosen this behavior; that line should be reviewed against it and against the provider terms before release.
 - Restoring media after an ad depends on a child-list change or the one-second safety check. On a page with no DOM change, restoring can take up to about two seconds after the ad ends.
 - Spotify keeps the generic seek-and-mute path (QF-024 decision "a" applies to it only once a verified indicator exists). Its live ads have not been reproduced (QF-019).
 - Physical-device verification is pending. Simulator results are not device results.

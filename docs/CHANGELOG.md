@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube and YouTube Music ads hidden while they play (QF-024 follow-up)
+
+- User request: "don't show ad at all". Chosen option: cosmetic hiding only, no change to playback.
+- `rules.json`: skip-button rules gain `ad_hide_selectors` (the ad video and ad overlay, each under `#movie_player.ad-showing`).
+- `RuleSet.swift`: `FilterRule.adHideSelectors` (optional, decoded from `ad_hide_selectors`).
+- `FilterEngine.js`: `writeStyle` emits `visibility:hidden!important` for these selectors. Never `display:none`, so layout and playback are not changed.
+- Tests: JS `filter-engine.test.js` checks the video and overlay are hidden during an ad, and visible again after it ends. Results: `npm test` 72/72; build passes; `RunSomeTests` 6/6.
+- Not verified live. The `ad-showing` class is assumed from the existing rule.
+- Policy: `AI_CONTEXT.md` says "no DRM/ad/auth bypass". This change is a cosmetic ad hide and needs owner review against that line and the provider terms.
+
 ## 2026-12-06 — YouTube fast-forward fallback for unskippable ads (QF-024 follow-up)
 
 - User report: unskippable YouTube and YouTube Music ads played through after the skip-button change.
