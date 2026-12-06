@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-05 — Streaming provider logged-out checks (`QF-010`)
+
+- Opened all seven streaming providers in the simulator, logged out. Netflix, Prime Video, Disney+, Paramount+, and Peacock load without a login wall.
+- HBO Max shows a legal-terms dialog that requires "Agree". QuietFeed does not accept it automatically; this is intended.
+- Hulu shows a bundle promotion modal that the shipped rules don't match. Logged as QF-020.
+- No code change.
+
 ## 2026-12-05 — Instagram logged-out check (`QF-IG-001`)
 
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
