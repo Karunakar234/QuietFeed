@@ -88,6 +88,64 @@ final class WebModel: NSObject {
         return source
     }()
 
+    /// Versioned YouTube styling adapter (QF-NATIVE-UI-001B). It styles only feed and watch pages,
+    /// never hides or rewires controls, and removes its style when the page leaves that scope.
+    /// Selectors are unverified on device until simulator screenshots confirm them.
+    static let youTubeStyleVersion = 1
+    static let youTubeStyleSource = """
+    (function () {
+        var VERSION = '\(youTubeStyleVersion)';
+        var STYLE_ID = 'qf-youtube-style';
+        var CSS = [
+            'ytm-rich-item-renderer, ytm-video-with-context-renderer { margin: 0 12px 18px; border-radius: 16px; overflow: hidden; }',
+            'ytm-rich-item-renderer img, ytm-thumbnail-cover img { border-radius: 14px; }',
+            'ytm-chip-cloud-chip-renderer { border-radius: 999px; }',
+            '#player-container, #player-container-id { border-radius: 16px; overflow: hidden; }',
+            'html, body, ytm-app { background-color: #05070c; }'
+        ].join('\\n');
+        var NOT_IN_SCOPE = new RegExp('^/(signin|ServiceLogin|accounts|consent)', 'i');
+        var IN_SCOPE = new RegExp('^/(watch|results|feed/)');
+        function inScope(loc) {
+            var host = loc.hostname;
+            if (!/^(m|www)[.]youtube[.]com$/.test(host)) return false;
+            if (host.indexOf('accounts.') === 0 || host.indexOf('consent.') === 0) return false;
+            if (NOT_IN_SCOPE.test(loc.pathname)) return false;
+            return loc.pathname === '/' || IN_SCOPE.test(loc.pathname);
+        }
+        function apply() {
+            var existing = document.getElementById(STYLE_ID);
+            if (!inScope(location)) {
+                if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+                return;
+            }
+            if (existing) {
+                if (existing.getAttribute('data-version') !== VERSION) existing.textContent = CSS;
+                return;
+            }
+            var style = document.createElement('style');
+            style.id = STYLE_ID;
+            style.setAttribute('data-version', VERSION);
+            style.textContent = CSS;
+            (document.head || document.documentElement).appendChild(style);
+        }
+        // One set of listeners per document, however many times the script is evaluated.
+        if (!window.__qfYouTubeStyle) {
+            window.__qfYouTubeStyle = true;
+            ['pushState', 'replaceState'].forEach(function (name) {
+                var original = history[name];
+                history[name] = function () {
+                    var result = original.apply(this, arguments);
+                    apply();
+                    return result;
+                };
+            });
+            window.addEventListener('popstate', apply);
+            document.addEventListener('DOMContentLoaded', apply);
+        }
+        apply();
+    })();
+    """
+
     init(
         platform: Platform,
         dataStoreID: UUID,
@@ -751,6 +809,13 @@ final class WebModel: NSObject {
         if platform.id == "youtube" || platform.id == "youtube_music" {
             controller.addUserScript(WKUserScript(
                 source: Self.keepVisibleSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
+        if platform.id == "youtube" {
+            controller.addUserScript(WKUserScript(
+                source: Self.youTubeStyleSource,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             ))

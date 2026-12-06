@@ -12,6 +12,13 @@
 - Simulator check: the logged-out landing page loads. Its "Open Instagram" and "Log in or sign up" controls are visible.
 - The feed, Reels, Explore, and suggested-post rules cannot be exercised without signing in, so they are unverified. No code change.
 
+## 2026-12-05 — YouTube feed styling adapter v1 (`QF-NATIVE-UI-001B`, partial)
+
+- Added a versioned, YouTube-only styling adapter that styles feed, results, and watch pages on `m.`/`www.youtube.com`. It excludes sign-in, account, consent, and other hosts.
+- The first version had no visible effect on the feed: the selectors matched, but full-bleed cards hid the rounding. Added 12pt side margins; feed cards now show rounded corners.
+- Watch-page player styling has no visible effect yet and remains unverified.
+- 45 JS tests (5 new) and 7 Swift tests pass. Before/after screenshots saved under `artifacts/screenshots/obsidian-glass/native-platforms/`.
+
 ## 2026-12-05 — Native platform header search (`QF-NATIVE-UI-001A`)
 
 - Added a search control to the expanded platform header. It appears only where a verified search route exists.

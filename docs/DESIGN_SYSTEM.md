@@ -39,3 +39,9 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 - The expanded platform header is one compact glass capsule (`WebTopBar`): Back, platform logo and name with the account menu, search (where a route is verified), page actions, minimize, and close.
 - Search opens a glass sheet (`PlatformSearchSheet`) with the same Obsidian list treatment used elsewhere: hidden scroll background, `ObsidianGlassBackground`, panel-tinted rows.
 - Obsidian Glass remains the only appearance. No new gradients or glow effects were added in this step.
+
+## YouTube feed styling adapter v1 (QF-NATIVE-UI-001B)
+
+- A versioned, YouTube-only style element (`qf-youtube-style`, `data-version=1`) on `m.youtube.com` and `www.youtube.com` feed, results, and watch pages only. Sign-in, account, and consent paths and other hosts are excluded.
+- Styles: inset rounded feed cards (12pt side margins), rounded thumbnails, pill chips, rounded player container (unverified), and a deep background.
+- Idempotent: one element, one set of history listeners per document. No polling.

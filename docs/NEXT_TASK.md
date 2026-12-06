@@ -1,55 +1,52 @@
 # Next Task
 
 ## Current Phase
-Phase 26 — Native Platform Experience (QF-NATIVE-UI-001). 001A (platform header search) is done and simulator-verified. Next: 001B, YouTube feed and player styling.
+Phase 26 — Native Platform Experience (QF-NATIVE-UI-001). 001A (header search) and 001B (YouTube feed adapter v1) are done; 001B's player styling is unverified.
 
 ## Task ID
-QF-NATIVE-UI-001B
+QF-NATIVE-UI-001B2
 
 ## Objective
-Style the YouTube feed and player to match Obsidian Glass: rounded thumbnail cards, consistent content padding, category chips, and a rounded player container that keeps the original aspect ratio. Use scoped CSS and a lightweight, event-driven script. Preserve login, dialogs, playback controls, and filters.
+Verify and fix the YouTube watch-page player styling. Measure the player container and video selectors on a watch page first. Keep the player's original aspect ratio and every control. Then decide whether the change is visible and keep it only if it is.
 
 ## Relevant Files
-`QuietFeed/Web/WebModel.swift` (script injection and the existing `FilterEngine` boot), `QuietFeed/Filtering/FilterEngine.js` (existing YouTube rules; do not duplicate), `QuietFeed/Web/PlatformCapabilities.swift`, `QuietFeed/Screens/PlatformScreen.swift`, `Tests/js/`. Docs: `docs/DESIGN_SYSTEM.md`, `docs/COMPONENT_REGISTRY.md`, `docs/PLATFORM_ENHANCEMENTS.md`.
+`QuietFeed/Web/WebModel.swift` (`youTubeStyleSource`, version 1), `Tests/js/youtube-style-adapter.test.js`. Docs: `docs/DESIGN_SYSTEM.md`, `docs/KNOWN_ISSUES.md`, `docs/TEST_STATUS.md`.
 
 ## Required Changes
-1. Add a versioned, YouTube-only styling adapter as a separate script, scoped to `youtube.com` feed and watch pages. Do not inject it on login or consent pages.
-2. Style only: card corners, thumbnail presentation, content padding, category chip shape, and the player container. Do not hide playback or account controls.
-3. Use a single style element that is updated, not repeatedly injected. No polling or continuous DOM scans.
-4. Add JavaScript fixtures for scoping: the style applies on feed and watch routes and is absent on sign-in routes.
-5. Capture simulator screenshots of the YouTube feed and a video before and after, under `artifacts/screenshots/obsidian-glass/native-platforms/`.
+1. Measure the watch-page selectors with a temporary, uncommitted DEBUG probe (count the player container, the `video` element, and the controls; check its bounding box and aspect ratio). Revert the probe before committing.
+2. Update the player rule only with selectors the probe confirmed. Keep `video` aspect ratio unchanged (no `object-fit` cover).
+3. Add a fixture that checks the player rule is present only on watch pages.
+4. Capture watch-page screenshots before and after under `artifacts/screenshots/obsidian-glass/native-platforms/`.
 
 ## Acceptance Criteria
-The feed and player look closer to the Obsidian Glass references, with no loss of controls. Login and consent pages are unchanged. JS fixtures pass. The Swift build passes. Before/after screenshots are saved.
+The player's rounded container is visible, or the selector is removed and the limitation recorded. The aspect ratio and all controls are unchanged. JS suite passes. Build-for-testing passes.
 
 ## Required Tests
 `cd Tests/js && npm test`. Build-for-testing. Simulator checks are manual.
 
 ## Known Constraints
-No reference images were attached to QF-NATIVE-UI-001, so fidelity is measured against the existing Obsidian Glass screenshots only and is unverified. Do not extract streams, bypass DRM, or hide required provider controls. Keep the style adapter versioned and removable.
+Simulator results are not device results. Do not alter playback, fullscreen, captions, or PiP behaviour. Do not commit probes.
 
 ## Previous Task Results
-- QF-NATIVE-UI-001A (2026-12-05, commit pending): platform header search control and `PlatformSearchSheet`. Simulator-verified: the icon shows on YouTube, the sheet opens, and "quiet feed" runs in the current session. 12/12 focused tests pass. Screenshots saved in `artifacts/screenshots/obsidian-glass/native-platforms/`.
-- QF-010 (2026-12-05, `39d89c9`): seven streaming providers checked logged out; Hulu promo modal logged (QF-020).
-- QF-IG-001 (2026-12-05, `28039b3`): Instagram logged-out landing loads; feed rules unverified without sign-in.
+- QF-NATIVE-UI-001B (2026-12-05, commit pending docs): YouTube feed adapter v1. The selectors matched (4 feed cards, 22 chips, 8 card images, measured by probe). Full-bleed cards hid the rounding; 12pt side margins made the rounded cards visible. Watch-page player styling not visibly applied. 45 JS (5 new) and 7 Swift tests pass.
+- QF-NATIVE-UI-001A (2026-12-05, `abb54f8`): platform header search control and `PlatformSearchSheet`. Simulator-verified on YouTube.
+- QF-010 (2026-12-05, `39d89c9`): seven streaming providers checked logged out.
+- QF-IG-001 (2026-12-05, `28039b3`): Instagram logged-out landing.
 - QF-019 (2026-12-05, `8082e3f`): Spotify ad report; device `[QF-AD]` capture still needed.
-- QF-SPOTIFY-002 (2026-12-05, `d71c4ae`): Spotify Premium home card hidden.
-- QF-YTM-001 (2026-12-05, `e909a2b`): YouTube Music checked; search route enabled.
-- QF-SEARCH-004 (2026-12-05, `3e321c7`): search history verified in the running app.
 - QF-YT-PERF-002 (2026-12-05, `0782566`): device launch worked; `xctrace` failed twice. No trace exists.
 
 ## Found But Not Yet Fixed
 - QF-018: YouTube Music Premium "No thanks" card, not reproduced.
-- QF-019: Spotify audio ads reported on a user device; needs a device capture.
+- QF-019: Spotify audio ads on a user device; needs a device capture.
 - QF-020: Hulu bundle promo modal not hidden.
 - YouTube Music: no previous control in the mini-player.
-- Spotify search route disabled (query not applied).
+- Reference images for QF-NATIVE-UI-001 were not attached; fidelity is unverified.
 
 ## Device-Gated Items (not started)
 QF-YT-PERF-002 measurement, QF-DEVICE-PLAY-001 (playback and PiP matrix), QF-014 (native media-control ownership), QF-RELEASE-001 device checks.
 
 ## Not Yet Started (in dependency order)
-QF-NATIVE-UI-001B (this task), 001C (YouTube Music home), 001D (music mini player and Now Playing), 001E (search and native navigation integration), 001F (performance, accessibility, and regression validation). Also QF-MEDIA-001 and QF-RELEASE-001.
+QF-NATIVE-UI-001B2 (this task), 001C (YouTube Music home), 001D (music mini player and Now Playing), 001E (search and native navigation integration), 001F (performance, accessibility, and regression validation). Also QF-MEDIA-001 and QF-RELEASE-001.
 
 ## Next Recommended Task
-QF-NATIVE-UI-001B as above.
+QF-NATIVE-UI-001B2 as above.
