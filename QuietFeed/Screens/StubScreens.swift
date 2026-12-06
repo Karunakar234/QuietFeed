@@ -441,11 +441,8 @@ struct AccountsScreen: View {
             }
             .buttonStyle(.app(.secondary, .md))
         }
-        .confirmationDialog(
-            "Sign out of \(platform.name)?",
-            isPresented: $confirmSignOut,
-            titleVisibility: .visible
-        ) {
+        // An alert, not a confirmation dialog: the dialog hid its Cancel when shown from this sheet.
+        .alert("Sign out of \(platform.name)?", isPresented: $confirmSignOut) {
             Button("Sign out", role: .destructive) { Task { await signOut() } }
             Button("Cancel", role: .cancel) {}
         } message: {

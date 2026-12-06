@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-06 — Sign Out confirmation shows Cancel (QF-HEADER-005)
+
+- The sign-out confirmation on the Accounts screen is now an alert. The previous confirmation dialog showed only "Sign out" when presented from that sheet, with no Cancel.
+- Simulator (YouTube Music): the alert shows the message and both Cancel and Sign out. Cancel dismissed it; the Accounts screen stayed open. Sign out itself was not run. Screenshot: sign-out-alert-cancel.png.
+- Build passes.
+
 ## 2026-12-06 — Header capsule: Search and Shrink moved into the page actions menu
 
 - Removed the standalone Search and Shrink-to-mini-player buttons from the capsule. Both are now in the page actions menu, so the platform name has room.
