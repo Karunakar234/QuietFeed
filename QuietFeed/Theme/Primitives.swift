@@ -348,47 +348,75 @@ struct PlatformAccountPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s12) {
+            Text("Account")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .accessibilityAddTraits(.isHeader)
+            Text("\(summary.platformName) · QuietFeed")
+                .font(.footnote)
+                .foregroundStyle(ObsidianGlass.secondaryText)
+                .padding(.bottom, Space.s4)
+
+            // The local label and initial only. Name, email, and signed-in state need a verified
+            // provider signal, so they stay out until one exists.
             HStack(spacing: Space.s12) {
                 Text(summary.initial)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(ObsidianGlass.primaryText)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 52, height: 52)
                     .background(ObsidianGlass.elevatedSurface, in: Circle())
-                    .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.3), lineWidth: 0.8) }
+                    .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(summary.label)
                         .font(.headline)
                         .foregroundStyle(ObsidianGlass.primaryText)
-                    Text("\(summary.platformName) · Account status unknown")
-                        .font(.footnote)
+                    Text("Account status unknown")
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(ObsidianGlass.secondaryText)
+                        .padding(.horizontal, Space.s8)
+                        .padding(.vertical, 3)
+                        .background(ObsidianGlass.elevatedSurface, in: Capsule())
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.bottom, Space.s4)
+            .padding(Space.s12)
+            .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .combine)
 
-            VStack(spacing: 0) {
+            VStack(spacing: Space.s8) {
                 if let onSwitchAccount {
-                    row("Switch Account", symbol: "person.2", action: onSwitchAccount)
+                    row("Switch Account", subtitle: "Use another account in QuietFeed",
+                        symbol: "person.2", action: onSwitchAccount)
                 }
                 if let onOpenInSafari {
-                    row("Open in Safari", symbol: "safari", action: onOpenInSafari)
+                    row("Open in Safari", subtitle: "Continue this page in Safari",
+                        symbol: "safari", action: onOpenInSafari)
                 }
                 if let onSignOut {
-                    row("Sign Out…", symbol: "rectangle.portrait.and.arrow.right", isDestructive: true, action: onSignOut)
+                    row("Sign Out…", subtitle: "Remove this account from QuietFeed",
+                        symbol: "rectangle.portrait.and.arrow.right", isDestructive: true, action: onSignOut)
                 }
             }
-            .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+            Button("Cancel") { dismiss() }
+                .font(.body.weight(.semibold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                .background(ObsidianGlass.glassSurface, in: Capsule())
+                .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.6), lineWidth: 0.8) }
+                .padding(.top, Space.s4)
         }
-        .padding(Space.s16)
+        .padding(Space.s20)
         .frame(minWidth: 280)
         .presentationCompactAdaptation(.sheet)
         // Obsidian Glass behind the sheet, not the system grey material.
         .presentationBackground(ObsidianGlass.panel)
     }
 
-    private func row(_ title: String, symbol: String, isDestructive: Bool = false,
+    /// Each action dismisses the panel first, then runs. Subtitles say what the action does, so
+    /// "Sign Out…" is not mistaken for an immediate sign-out; the account screen asks to confirm.
+    private func row(_ title: String, subtitle: String, symbol: String, isDestructive: Bool = false,
                      action: @escaping () -> Void) -> some View {
         Button {
             dismiss()
@@ -396,9 +424,15 @@ struct PlatformAccountPanel: View {
         } label: {
             HStack(spacing: Space.s12) {
                 Image(systemName: symbol)
-                    .font(.system(size: 18, weight: .medium))
-                    .frame(width: 24)
-                Text(title).font(.body)
+                    .font(.system(size: 20, weight: .medium))
+                    .frame(width: 28)
+                    .foregroundStyle(isDestructive ? ObsidianGlass.destructive : ObsidianGlass.cyan)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.medium))
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
@@ -407,6 +441,8 @@ struct PlatformAccountPanel: View {
             .foregroundStyle(isDestructive ? ObsidianGlass.destructive : ObsidianGlass.primaryText)
             .frame(minHeight: Layout.minTap)
             .padding(.horizontal, Space.s16)
+            .padding(.vertical, Space.s8)
+            .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

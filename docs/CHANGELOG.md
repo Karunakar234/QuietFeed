@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-06 — Glass account panel for the platform header (`QF-NATIVE-HEADER-004`, partial)
+
+- Restyled the header's account panel to the Obsidian Glass reference: "Account" title, "Platform · QuietFeed", a local account card with "Account status unknown", rows with subtitles (Switch Account, Open in Safari, Sign Out…), and Cancel.
+- No provider data is shown. Name, masked email, and signed-in state need a verified provider signal, which QuietFeed does not have, so they are not shown.
+- Sign Out… still opens the account screen, where the existing confirmation runs.
+- Build passes. Simulator (YouTube): panel verified at default size. Screenshot: `artifacts/screenshots/obsidian-glass/platform-header/account-panel-glass.png`.
+- Not built: Manage Account, Open Profile, Re-authenticate (no verified provider URLs). The provider's own top chrome is not changed.
+
 ## 2026-12-06 — Platform brand row and platform switcher (`QF-HEADER-004`)
 
 - Added a brand row above the platform capsule: the existing BrandMark asset, "QuietFeed", and an "N Platforms" control that opens the registered platforms. The row is hidden in immersive mode.

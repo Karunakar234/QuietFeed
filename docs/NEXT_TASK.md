@@ -27,11 +27,14 @@ Build-for-testing. Existing focused suites for `PlatformAccountSummary` still pa
 Simulator results are not device results. Do not reach into the provider's page. Obsidian Glass is the only appearance. Do not infer signed-in status from a saved account.
 
 ## Previous Task Results
+- QF-NATIVE-HEADER-004 (2026-12-06, uncommitted, partial): glass account panel restyled to the reference (Account title, local label, "Account status unknown", Switch Account, Open in Safari, Sign Out… with subtitle, Cancel). No provider name, email, or signed-in state, because QuietFeed has no verified signal. Manage Account, Profile, and Re-authenticate not built (no verified provider URLs). Simulator-verified on YouTube at default size.
 - QF-HEADER-004 (2026-12-06, uncommitted): brand row above the capsule with BrandMark, "QuietFeed", and an "N Platforms" switcher. Accessibility XXXL keeps "QuietFeed" unclipped. 2 Swift tests pass. Switcher opened on the simulator; a platform switch was not exercised.
 - QF-021 (2026-12-06, `1cba66f`): YouTube Music track metadata from the Media Session.
 - QF-NATIVE-HEADER-003 (2026-12-06, `24316ff`): header account avatar and native account panel.
 
 ## Found But Not Yet Fixed
+- The provider's own header rows (YouTube and YouTube Music search and chips area) still show under the QuietFeed capsule. Hiding them needs the adapter to be extended and checked per page.
+- Reference gap: signed-in state, display name, masked email, and profile actions need a verified provider signal and URLs, which need a decision before building.
 - Capsule icons grow past the bar at accessibility XXXL (`WebTopBar`, pre-existing).
 - QF-NATIVE-HEADER-003 not built: signed-in status (needs a verified signal), profile and re-authenticate (no verified provider URLs), expanding search bar, header hiding on scroll, haptics, landscape, website header removal, visual fidelity measurement against references.
 - Expanded Now Playing sheet not checked on the simulator.
