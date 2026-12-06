@@ -32,8 +32,8 @@ See `docs/modules/AD_HANDLING.md` for the capability matrix, selector strategy, 
 
 | Platform | Ad skipping (shipped rules) | Skip-button only | Seeks or changes speed | Live verification |
 |---|---|---|---|---|
-| YouTube | Skip-button | No | No | Pending |
-| YouTube Music | Skip-button | No | No | Pending |
+| YouTube | Skip-button, fast-forward fallback | No | Only with no Skip Ad control | Pending |
+| YouTube Music | Skip-button, fast-forward fallback | No | Only with no Skip Ad control | Pending |
 | Spotify | Generic + labels | No | Seek and mute | Pending (QF-019; cannot move to skip-button mode without a verified indicator) |
 | Prime Video | Generic, skip UI for media | Yes | No | Pending |
 | Instagram | None | — | — | Capture pending |

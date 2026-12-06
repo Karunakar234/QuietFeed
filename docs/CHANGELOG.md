@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube fast-forward fallback for unskippable ads (QF-024 follow-up)
+
+- User report: unskippable YouTube and YouTube Music ads played through after the skip-button change.
+- Decision: press Skip Ad when it is visible. If no Skip Ad control is visible, fast-forward the ad (seek to end, 16x, mute) and restore the media when the ad ends.
+- `FilterEngine.js`: the media fast-forward moved into `fastForwardAdMedia`, shared with the generic path. Button mode calls it only with no visible skip control, and `restoreMedia` runs when the ad ends. Spotify and Prime Video are unchanged.
+- `rules.json`: YouTube and YouTube Music rule text now describes the fallback.
+- Tests: the YouTube fixture asserts fast-forward and restore; the restore test uses a child-list change, the path YouTube's player produces.
+- Results: `npm test` 71/71; build passes; `RunSomeTests` 4/4 (bundled rules, skip-button rule validation, navigation guard).
+- Not verified live. Restore can take up to about two seconds on a page with no DOM change.
+
 ## 2026-12-06 — YouTube and YouTube Music use skip-button mode (QF-024, decision "a")
 
 - `rules.json`: the YouTube and YouTube Music skip rules are now `skip_ad_button`. They press only the visible, enabled Skip Ad control (`.ytp-ad-skip-button` family) while `#movie_player.ad-showing`, `.ytp-ad-player-overlay`, `.ytp-ad-text`, or `.ytp-ad-simple-ad-badge` is present. The user's `skip_ads` switch is unchanged.
