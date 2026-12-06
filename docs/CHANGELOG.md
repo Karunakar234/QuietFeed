@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-05 — Search history verified in the running app (`QF-SEARCH-004`)
+
+- Ran YouTube and Prime Video searches with the app launched under the debugger. Each stored one entry; the disabled Spotify route stored nothing.
+- Cleared history from Settings > Storage and Cache after confirming. Both keys were empty afterward.
+- Simulator-only manual check. No code changed.
+
 ## 2026-12-05 — Local platform search history (`QF-SEARCH-003`)
 
 - Added a bounded per-platform history (10 queries, most recent first, case-insensitive de-duplication). A query is stored only after its search route opened, and never if it contains a URL or the route is disabled.
