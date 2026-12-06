@@ -37,6 +37,7 @@ Simulator results are not device results. Do not seek, speed up, or mute ads on 
 - QF-AUTH-001 (signed-in indicator) is blocked on your `AUTH-STATUS youtube_music` line.
 - QF-024: existing YouTube, YouTube Music, and Spotify seek and speed behavior needs a compliance decision.
 - QF-HEADER-008: the provider's menu, search, and Sign in row show under the capsule on YouTube Music when signed out.
+- Delete confirmations (weekly insight data, everything stored): converted to alerts with Cancel; not yet checked on the simulator (Settings route not reached).
 - QF-018, QF-019 (Spotify live ads), QF-020 (see KNOWN_ISSUES).
 
 ## Device-Gated Items (not started)

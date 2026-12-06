@@ -1,5 +1,10 @@
 # Development Changelog
 
+## 2026-12-06 — Delete confirmations show Cancel (QF-HEADER-005 follow-up)
+
+- "Delete weekly insight data?" and "Delete everything QuietFeed has stored on this device?" are now alerts, the same change made for the account and sign-out confirmations. Alerts always show Cancel.
+- Build passes. Not checked on the simulator: the Settings route to these confirmations was not reached in this pass, so the visual result is not recorded.
+
 ## 2026-12-06 — Ad handling: skip-button mode, sanitized diagnostics, and audit (QF-023, QF-024)
 
 - Audit of all 11 platforms: four have ad rules (YouTube, YouTube Music, Spotify, Prime Video); seven have none. YouTube, YouTube Music, and Spotify seek to the end and mute ads; YouTube also sets 16x speed. Compliance decision recorded as QF-024.

@@ -1212,21 +1212,15 @@ private struct DataSettingsSheet: View {
             Button("Done") { dismiss() }
                 .buttonStyle(.app(.primary, .md))
         }
-        .confirmationDialog(
-            "Delete weekly insight data?",
-            isPresented: $confirmDeleteInsights,
-            titleVisibility: .visible
-        ) {
+        // Alerts always show Cancel; a confirmation dialog hid it in this screen (same as the account sheets).
+        .alert("Delete weekly insight data?", isPresented: $confirmDeleteInsights) {
             Button("Delete weekly insight data", role: .destructive, action: deleteInsightsAction)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This will reset your count of filtered items for this week back to zero.")
         }
-        .confirmationDialog(
-            "Delete everything QuietFeed has stored on this device?",
-            isPresented: $confirmDelete,
-            titleVisibility: .visible
-        ) {
+        // Alerts always show Cancel; a confirmation dialog hid it in this screen (same as the account sheets).
+        .alert("Delete everything QuietFeed has stored on this device?", isPresented: $confirmDelete) {
             Button("Delete my data", role: .destructive, action: deleteAction)
             Button("Cancel", role: .cancel) {}
         } message: {
