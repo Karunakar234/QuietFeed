@@ -662,7 +662,9 @@
   // engine deletes those keys from YouTube's player response before the player reads it, so no ad is
   // scheduled. Only the player response is touched: the initial ytInitialPlayerResponse global and
   // fetch responses from the player endpoint. JSON.parse is not replaced.
-  var PLAYER_PATH = '/youtubei/v1/player';
+  // The player response arrives from "player", or bundled with the watch page from "get_watch" (mobile).
+  var PLAYER_ENDPOINT = /\/youtubei\/v1\/(player|get_watch)(\?|$|\/)/;
+  function isPlayerEndpoint(url) { return PLAYER_ENDPOINT.test(String(url || '')); }
   var playerHooksInstalled = false;
   function adResponseKeys() {
     for (var i = 0; i < state.rules.length; i++) {
@@ -671,18 +673,86 @@
     }
     return null;
   }
-  function pruneAdKeys(data) {
+  // DEBUG diagnostics only: the YouTube API endpoint name (for example "player"), never a query or ID.
+  function endpointName(url) {
+    var match = /\/youtubei\/v1\/([a-z_\/]{1,40})/i.exec(String(url || ''));
+    return match ? match[1] : '';
+  }
+  function noteEndpoint(source, url) {
+    if (!state.adDiagnostics) return;
+    var name = endpointName(url);
+    if (name) adLog({ mode: 'schedule', source: source, endpoint: name });
+  }
+  function pruneAdKeys(data, source) {
     var keys = adResponseKeys();
     if (!keys || !data || typeof data !== 'object') return data;
     var removed = 0;
-    [data, data.playerResponse].forEach(function (target) {
+    // get_watch can return a list of parts; each part, and its playerResponse, may carry ads.
+    var parts = Array.isArray(data) ? data : [data];
+    var targets = [];
+    parts.forEach(function (part) {
+      if (!part || typeof part !== 'object') return;
+      targets.push(part);
+      if (part.playerResponse && typeof part.playerResponse === 'object') targets.push(part.playerResponse);
+    });
+    // Key names only (for example adPlacements), never values.
+    var present = '';
+    if (state.adDiagnostics) {
+      var names = [];
+      targets.forEach(function (t) {
+        Object.keys(t).forEach(function (k) { if (/ad/i.test(k) && k.length < 40 && names.indexOf(k) === -1) names.push(k); });
+      });
+      present = names.join('+') || 'none';
+    }
+    targets.forEach(function (target) {
       if (!target || typeof target !== 'object') return;
       keys.forEach(function (key) {
         if (Object.prototype.hasOwnProperty.call(target, key)) { delete target[key]; removed++; }
       });
     });
-    if (removed) adLog({ mode: 'schedule', removed: removed });
+    adLog({ mode: 'schedule', source: source || 'unknown', adKeys: present, removed: removed });
     return data;
+  }
+  // Player responses loaded with XMLHttpRequest: only requests to the player endpoint are read
+  // through the prune step. The result is cached per response, so repeated reads parse once.
+  function hookPlayerXHR() {
+    var XHR = window.XMLHttpRequest;
+    if (!XHR || !XHR.prototype) return;
+    var proto = XHR.prototype;
+    var nativeOpen = proto.open;
+    proto.open = function (method, url) {
+      noteEndpoint('xhr', url);
+      this.__stillfeedPlayer = isPlayerEndpoint(url);
+      return nativeOpen.apply(this, arguments);
+    };
+    function prunedText(xhr, raw) {
+      if (!xhr.__stillfeedPlayer || xhr.readyState !== 4 || typeof raw !== 'string' || !adResponseKeys()) return raw;
+      if (xhr.__stillfeedRaw === raw) return xhr.__stillfeedText;
+      var out = raw;
+      try { out = JSON.stringify(pruneAdKeys(JSON.parse(raw), 'xhr')); } catch (e) { /* not JSON: leave it */ }
+      xhr.__stillfeedRaw = raw;
+      xhr.__stillfeedText = out;
+      return out;
+    }
+    var textDesc = Object.getOwnPropertyDescriptor(proto, 'responseText');
+    if (textDesc && textDesc.get && textDesc.configurable) {
+      Object.defineProperty(proto, 'responseText', {
+        configurable: true, enumerable: textDesc.enumerable,
+        get: function () { return prunedText(this, textDesc.get.call(this)); }
+      });
+    }
+    var responseDesc = Object.getOwnPropertyDescriptor(proto, 'response');
+    if (responseDesc && responseDesc.get && responseDesc.configurable) {
+      Object.defineProperty(proto, 'response', {
+        configurable: true, enumerable: responseDesc.enumerable,
+        get: function () {
+          var raw = responseDesc.get.call(this);
+          if (typeof raw === 'string') return prunedText(this, raw);
+          if (raw && typeof raw === 'object' && this.__stillfeedPlayer && this.readyState === 4) return pruneAdKeys(raw, 'xhr');
+          return raw;
+        }
+      });
+    }
   }
   function hookPlayerResponses() {
     if (playerHooksInstalled) return;
@@ -691,27 +761,29 @@
     try {
       var desc = Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse');
       if (!desc || desc.configurable) {
-        var initial = desc && 'value' in desc ? pruneAdKeys(desc.value) : undefined;
+        var initial = desc && 'value' in desc ? pruneAdKeys(desc.value, 'initial') : undefined;
         Object.defineProperty(window, 'ytInitialPlayerResponse', {
           configurable: true,
           get: function () { return initial; },
-          set: function (value) { initial = pruneAdKeys(value); }
+          set: function (value) { initial = pruneAdKeys(value, 'initial'); }
         });
       }
     } catch (e) { /* leave the page's own value alone */ }
+    hookPlayerXHR();
     // In-app navigation: YouTube fetches each new player response from the player endpoint.
     var nativeFetch = window.fetch;
     if (typeof nativeFetch !== 'function' || typeof window.Response !== 'function') return;
     window.fetch = function (input) {
       var request = nativeFetch.apply(this, arguments);
       var url = typeof input === 'string' ? input : (input && input.url) || '';
-      if (url.indexOf(PLAYER_PATH) === -1 || !adResponseKeys()) return request;
+      noteEndpoint('fetch', url);
+      if (!isPlayerEndpoint(url) || !adResponseKeys()) return request;
       return request.then(function (response) {
         return response.clone().json().then(function (data) {
           var headers = new window.Headers(response.headers);
           headers.delete('content-length');
           headers.delete('content-encoding');
-          return new window.Response(JSON.stringify(pruneAdKeys(data)),
+          return new window.Response(JSON.stringify(pruneAdKeys(data, 'fetch')),
             { status: response.status, statusText: response.statusText, headers: headers });
         }).catch(function () { return response; });
       });

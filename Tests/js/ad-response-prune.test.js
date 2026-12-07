@@ -71,3 +71,74 @@ test('YouTube: turning ad skipping off at runtime stops removal', async () => {
   assert.deepEqual(data.adPlacements, [{ id: 'a' }]);
   page.close();
 });
+
+// XMLHttpRequest path: a local server stands in for the player endpoint.
+const http = require('node:http');
+function serve() {
+  return new Promise(resolve => {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      res.end(JSON.stringify(AD_RESPONSE()));
+    });
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+function xhr(window, url, responseType) {
+  return new Promise((resolve, reject) => {
+    const request = new window.XMLHttpRequest();
+    request.open('POST', url);
+    if (responseType) request.responseType = responseType;
+    request.onload = () => resolve(request);
+    request.onerror = reject;
+    request.send('{}');
+  });
+}
+
+test('YouTube: a player response loaded with XMLHttpRequest has its ad schedule removed', async () => {
+  const server = await serve();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const page = open(true);
+  try {
+    const text = JSON.parse((await xhr(page.window, `${base}/youtubei/v1/player?key=x`)).responseText);
+    assert.equal(text.adPlacements, undefined);
+    assert.equal(text.playerResponse.adPlacements, undefined);
+    assert.equal(text.videoDetails.videoId, 'v1');
+    const json = (await xhr(page.window, `${base}/youtubei/v1/player`, 'json')).response;
+    assert.equal(json.playerAds, undefined);
+    assert.equal(json.videoDetails.videoId, 'v1');
+    const other = JSON.parse((await xhr(page.window, `${base}/youtubei/v1/next`)).responseText);
+    assert.equal(other.adPlacements.length, 1, 'other requests are untouched');
+  } finally {
+    page.close();
+    server.close();
+  }
+});
+
+test('YouTube mobile: a get_watch response (a list of parts) has its ad schedule removed', async () => {
+  const page = load({
+    url: 'https://m.youtube.com/watch?v=v1',
+    rules: defaultRules('youtube', { skip_ads: true }),
+    beforeBoot: w => {
+      w.Response = Response;
+      w.Headers = Headers;
+      w.fetch = async () => new Response(JSON.stringify([
+        { playerResponse: { adPlacements: [1], playerAds: [2], videoDetails: { videoId: 'v1' } } },
+        { response: { contents: {} }, adSlots: [3] }
+      ]), { headers: { 'content-type': 'application/json' } });
+    }
+  });
+  const data = await (await page.window.fetch('https://m.youtube.com/youtubei/v1/get_watch?prettyPrint=false')).json();
+  assert.equal(data[0].playerResponse.adPlacements, undefined);
+  assert.equal(data[0].playerResponse.playerAds, undefined);
+  assert.equal(data[0].playerResponse.videoDetails.videoId, 'v1');
+  assert.equal(data[1].adSlots, undefined);
+  assert.ok(data[1].response.contents);
+  page.close();
+});
+
+test('YouTube: endpoints that only start with "player" are not treated as the player', async () => {
+  const page = open(true);
+  const data = await (await page.window.fetch('https://m.youtube.com/youtubei/v1/player_heartbeat')).json();
+  assert.equal(data.adPlacements.length, 1);
+  page.close();
+});
