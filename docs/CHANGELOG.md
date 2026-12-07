@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-07 — Internal pages pass (QF-OBSIDIAN-SKIN-004, partly)
+
+- Checked on the simulator (logged out): YouTube search results, a card's ⋮ sheet, the watch page, landscape home; YouTube Music search.
+- Fixed: a bubble behind every YouTube ⋮ (the inline `ytm-bottom-sheet-renderer` wrapper was styled as a sheet); the open sheet is now the glass `.ytSpecBottomSheetLayoutContainer`. The header no longer falls back to the capsule while a provider sheet dims the page.
+- Fixed regression: YouTube Music search showed a transparent field over the menu and logo, with Close beside the provider's clear ×. Its search mode is `ytmusic-nav-bar[is-search-page]`; rules are scoped to it and Close hides while searching (`SiteBarSlot.hidesSlotWhen`).
+- Verified: Subscribe is cyan; landscape keeps the header and inset two-column cards.
+- Results: full Swift suite 214/215 (1 skipped by design), JS 98/98, build passes. Screenshots in `artifacts/screenshots/obsidian-glass/deep-skin-audit/`.
+- Open: QF-SKIN-005 (search and related cards edge to edge, plain music search rows, section gaps, landscape bar height).
+
 ## 2026-12-07 — Premium refinement of the YouTube and YouTube Music skin (QF-OBSIDIAN-SKIN-005, QF-OBSIDIAN-SKIN-004 partly)
 
 - Symbol-only logos; one flat Obsidian background from the status bar through the header, chips, and page (YouTube Music's browse gradient band flattened); hairline header separator.

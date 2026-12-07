@@ -106,7 +106,7 @@ Known gaps: the provider logos include their wordmarks ("YouTube", "Music"); the
 
 ## Coverage matrix (2026-12-07, simulator, logged out, portrait)
 
-Counts: 34 surfaces identified. Visually and functionally verified: 13. Styled but not seen after the change: 9. Pending: 9. Unsupported or excluded: 3. Physical device: 0.
+Counts (updated 2026-12-07, QF-OBSIDIAN-SKIN-004 pass): 34 surfaces identified. Visually and functionally verified: 18. Partly verified: 3. Styled but not seen: 4. Pending: 6. Unsupported or excluded: 3. Physical device: 0.
 
 | Surface | Status |
 |---|---|
@@ -123,19 +123,21 @@ Counts: 34 surfaces identified. Visually and functionally verified: 13. Styled b
 | YouTube Music mini player (collapsed inset) | Verified |
 | YouTube Music Now Playing (progress, controls) | Verified (playback works) |
 | Seamless background, both platforms | Verified |
-| YouTube watch page (title, Subscribe, actions, comments) | Styled, not seen after the change |
+| YouTube watch page (title, Subscribe, actions) | Verified (Subscribe cyan); related cards stay edge to edge (other markup) |
 | YouTube player progress | Seen on feed previews only |
-| YouTube search, suggestions, results | Styled (`ytSearchbox*`), not seen |
-| YouTube menus, bottom sheets, dialogs, toasts | Styled, not opened |
+| YouTube search and results | Verified (integrated header holds during search); result cards edge to edge |
+| YouTube bottom sheet (card ⋮) | Verified (glass sheet, header stays one row); dialogs and toasts not opened |
 | YouTube Music selected chip | Styled, not seen |
 | YouTube Music menus, guide, dialogs | Styled, not opened |
 | YouTube Music album and artist artwork borders | Styled, not seen |
 | YouTube Music carousel arrows and Play all | Seen (inherit outline style) |
+| YouTube Music search and results | Verified after a fix (opaque search field, one clear ×, Close hidden while searching); result rows plain; faint frame around the field |
 | YouTube Music queue, lyrics, related tabs | Styled (tab colour), not opened |
 | YouTube channel, playlists, library, history | Pending (variables only) |
 | YouTube Music explore, library, album, artist pages | Pending |
 | Signed-in states (Cast, Notifications, profile avatar) | Pending (device) |
-| Landscape, iPad | Pending |
+| Landscape, iPhone (YouTube home) | Verified (header, chips, two-column inset cards); bottom bar is tall in landscape |
+| iPad | Pending |
 | Fullscreen video | Pending |
 | Keyboard-visible search | Pending |
 | YouTube Music section spacing | Pending (not changed) |
@@ -144,3 +146,10 @@ Counts: 34 surfaces identified. Visually and functionally verified: 13. Styled b
 | Google sign-in, account, consent pages | Excluded by design |
 | Video content, artwork, logos' colours | Unchanged by design |
 | Provider ⋮ menu (QF-HEADER-009) | Kept, not restyled beyond menu surface |
+
+## QF-OBSIDIAN-SKIN-004 pass (2026-12-07)
+
+Captured with the DEBUG tap logger and a temporary attribute probe (both removed):
+- YouTube wraps each card's ⋮ in `ytm-bottom-sheet-renderer.media-item-menu`; the open sheet is `.ytSpecBottomSheetLayoutContainer` inside `bottom-sheet-container`. The skin now styles only the layout container; styling the wrapper had drawn a bubble behind every ⋮.
+- Provider sheets dim the page and cover its bar. The anchor no longer treats a covered bar as missing in trailing mode, so the header stays one row while a sheet is open.
+- YouTube Music search mode is `ytmusic-nav-bar[is-search-page]` (the box gains `has-query`; there is no `[opened]`). The transparent-search and logo-clip rules are scoped to `:not([is-search-page])`, and `SiteBarSlot.hidesSlotWhen` hides Close while searching (the provider's clear × is there).
