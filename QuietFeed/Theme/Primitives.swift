@@ -343,6 +343,8 @@ struct PlatformAccountPanel: View {
     var onSignOut: (() -> Void)? = nil
     /// Opens the provider's own page, where its sign-in runs. Shown only for signed-out or challenged states.
     var onSignIn: (() -> Void)? = nil
+    /// Opens QuietFeed's page actions. Used by the integrated header, which has no separate ⋯ button.
+    var onPageActions: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -403,6 +405,11 @@ struct PlatformAccountPanel: View {
                             symbol: "person.crop.circle.badge.plus", action: onSignIn)
                     }
                 }
+                if let onPageActions {
+                    // Stays open: the page actions replace this panel in the same presentation.
+                    row("Page Actions", subtitle: "Filters, sessions, sharing, and provider settings",
+                        symbol: "ellipsis.circle", dismissesFirst: false, action: onPageActions)
+                }
                 if let onSwitchAccount {
                     row("Switch Account", subtitle: "Use another account in QuietFeed",
                         symbol: "person.2", action: onSwitchAccount)
@@ -452,9 +459,9 @@ struct PlatformAccountPanel: View {
     /// Each action dismisses the panel first, then runs. Subtitles say what the action does, so
     /// "Sign Out…" is not mistaken for an immediate sign-out; the account screen asks to confirm.
     private func row(_ title: String, subtitle: String, symbol: String, isDestructive: Bool = false,
-                     action: @escaping () -> Void) -> some View {
+                     dismissesFirst: Bool = true, action: @escaping () -> Void) -> some View {
         Button {
-            dismiss()
+            if dismissesFirst { dismiss() }
             action()
         } label: {
             HStack(spacing: Space.s12) {
@@ -489,6 +496,9 @@ struct WebTopBar: View {
     var platformID = ""
     var accountLabel: String? = nil
     var isCompact = false
+    /// The integrated header (YouTube, YouTube Music): only the account button and Close, placed in the
+    /// provider's own top bar. The provider keeps its menu, logo, search, and profile controls.
+    var isIntegrated = false
     var showsBack = false
     var showsForward = false
     /// The page is a single item someone sent, so Back returns to the chat it came from.
@@ -525,12 +535,22 @@ struct WebTopBar: View {
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
     @State private var showsAccountPanel = false
     @State private var showsOverflow = false
+    /// The integrated header's account presentation shows the page actions in place of the account panel.
+    @State private var accountShowsActions = false
 
     /// A minimal header kept apart from the page, so it never sits over the site's own controls:
     /// Back and the platform's name on the leading side, Refresh, Mini Player and Close on the
     /// trailing side. Account and posting live in the name's menu. Each control is its own piece
     /// of Liquid Glass; glass shapes are 36pt, inside full 44pt tap targets.
     var body: some View {
+        if isIntegrated {
+            integratedCluster
+        } else {
+            capsuleBar
+        }
+    }
+
+    private var capsuleBar: some View {
         Group {
             if isCompact { compactBar } else { expandedBar }
         }
@@ -611,6 +631,11 @@ struct WebTopBar: View {
     /// The provider's page actions. Provider settings stay in the page's own menu.
     private var providerEntries: [OverflowEntry] {
         var entries: [OverflowEntry] = []
+        // The integrated header has no Back button; swipe back still works, and this keeps it reachable.
+        if isIntegrated && showsBack {
+            entries.append(OverflowEntry(id: "back", title: backReturnsToChat ? "Back to Chat" : "Go Back",
+                                         symbol: "chevron.backward", action: onBack))
+        }
         if let onProviderSettings, PlatformOverflowRules.isOffered(.providerSettings, platformID: platformID) {
             entries.append(OverflowEntry(id: "provider-settings", title: "Provider Settings",
                                          subtitle: "\(title)'s own settings page", symbol: "gearshape", action: onProviderSettings))
@@ -697,39 +722,7 @@ struct WebTopBar: View {
 
             Spacer(minLength: 0)
 
-            if accountLabel != nil {
-                Button {
-                    showsAccountPanel = true
-                } label: {
-                    Text(PlatformAccountSummary(platformName: title, label: accountLabel).initial)
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(ObsidianGlass.primaryText)
-                        .frame(width: 30, height: 30)
-                        .background(ObsidianGlass.elevatedSurface, in: Circle())
-                        .overlay { Circle().strokeBorder(accent.opacity(0.5), lineWidth: 0.8) }
-                        .overlay(alignment: .bottomTrailing) {
-                            Circle()
-                                .fill(PlatformAccountPanel.statusColor(authStatus))
-                                .frame(width: 9, height: 9)
-                                .overlay { Circle().strokeBorder(ObsidianGlass.background, lineWidth: 1.5) }
-                                .offset(x: 1, y: 1)
-                                .accessibilityHidden(true)
-                        }
-                        .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Account, \(accountLabel ?? ""), \(PlatformAccountPanel.statusTitle(authStatus))")
-                .accessibilityHint("Opens the account panel")
-                .popover(isPresented: $showsAccountPanel, arrowEdge: .top) {
-                    PlatformAccountPanel(
-                        summary: PlatformAccountSummary(platformName: title, label: accountLabel, status: authStatus),
-                        onSwitchAccount: onAccount,
-                        onOpenInSafari: onOpenInSafari,
-                        onSignOut: onAccount,
-                        onSignIn: onSignIn
-                    )
-                }
-            }
+            if accountLabel != nil { accountButton }
 
             // One Obsidian Glass panel replaces the system menu (QF-HEADER-009). Sections keep QuietFeed's
             // controls apart from the provider's page actions; unverified actions are not offered.
@@ -751,6 +744,65 @@ struct WebTopBar: View {
             }
         }
         .padding(.horizontal, 4)
+    }
+
+    /// The account avatar (the QuietFeed account's initial, never provider data) with its sign-in status dot.
+    private var accountButton: some View {
+        Button {
+            accountShowsActions = false
+            showsAccountPanel = true
+        } label: {
+            Text(PlatformAccountSummary(platformName: title, label: accountLabel).initial)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .frame(width: 32, height: 32)
+                .background(ObsidianGlass.elevatedSurface, in: Circle())
+                .overlay { Circle().strokeBorder(accent.opacity(0.5), lineWidth: 0.8) }
+                .overlay(alignment: .bottomTrailing) {
+                    Circle()
+                        .fill(PlatformAccountPanel.statusColor(authStatus))
+                        .frame(width: 9, height: 9)
+                        .overlay { Circle().strokeBorder(ObsidianGlass.background, lineWidth: 1.5) }
+                        .offset(x: 1, y: 1)
+                        .accessibilityHidden(true)
+                }
+                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("\(title) account, \(accountLabel ?? ""), \(PlatformAccountPanel.statusTitle(authStatus))")
+        .accessibilityHint("Opens the account panel")
+        .popover(isPresented: $showsAccountPanel, arrowEdge: .top) {
+            if accountShowsActions {
+                PlatformOverflowPanel(platformName: title, quietFeed: quietFeedEntries, provider: providerEntries)
+            } else {
+                PlatformAccountPanel(
+                    summary: PlatformAccountSummary(platformName: title, label: accountLabel, status: authStatus),
+                    onSwitchAccount: onAccount,
+                    onOpenInSafari: onOpenInSafari,
+                    onSignOut: onAccount,
+                    onSignIn: onSignIn,
+                    onPageActions: isIntegrated ? { accountShowsActions = true } : nil
+                )
+            }
+        }
+    }
+
+    /// Account and Close only, sized to the slot the provider's bar keeps free (two 44pt targets).
+    private var integratedCluster: some View {
+        HStack(spacing: 0) {
+            accountButton
+            if let onClose {
+                Button("Close \(title)", systemImage: "xmark", action: onClose)
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                    .contentShape(Rectangle())
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .contain)
     }
 
     private var compactBar: some View {

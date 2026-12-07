@@ -972,7 +972,7 @@ final class WebModel: NSObject {
         installScripts(rules, into: controller)
         webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.update(\(Self.json(rules)));")
         if SiteBarSlot.forPlatform(platform.id) != nil {
-            let enabled = Self.hidesHeader(rules)
+            let enabled = anchorEnabled(rules)
             webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.setEnabled(\(enabled));")
             if !enabled { siteNavAnchor = .missing }
         }
@@ -1010,7 +1010,7 @@ final class WebModel: NSObject {
         }
         if let slot = SiteBarSlot.forPlatform(platform.id) {
             controller.addUserScript(WKUserScript(
-                source: Self.navAnchorSource(slot, enabled: Self.hidesHeader(rules)),
+                source: Self.navAnchorSource(slot, enabled: anchorEnabled(rules)),
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             ))
@@ -1235,6 +1235,11 @@ final class WebModel: NSObject {
         rules.contains { $0.key == "hide_header" }
     }
 
+    /// The anchor runs for the integrated header always, and elsewhere only with the header filter on.
+    private func anchorEnabled(_ rules: [FilterRule]) -> Bool {
+        SiteBarSlot.forPlatform(platform.id)?.trailingRow != nil || Self.hidesHeader(rules)
+    }
+
     /// YouTube Music's top bar has no free space when signed out (search sits mid-bar), so
     /// QuietFeed's Back and Close take the place of the site's logo, which only links to Home
     /// (as the bottom Home tab does). The logo is hidden but keeps a slot wide enough for the two
@@ -1254,6 +1259,10 @@ final class WebModel: NSObject {
           var MARK = 'data-quietfeed-slot';
           var LOGOS = \(jsonLiteral(slot.logo));
           var BAR = \(jsonLiteral(slot.bar ?? ""));
+          // Integrated header: keep the logo, and keep a slot free at the end of this row instead.
+          var TRAILING_ROW = \(jsonLiteral(slot.trailingRow ?? ""));
+          var ROW_MARK = 'data-quietfeed-row';
+          var SLOT = \(Int(SiteNavAnchor.slotWidth));
           var enabled = \(enabled);
           var last = null, frame = null, followUntil = 0;
 
@@ -1261,7 +1270,10 @@ final class WebModel: NSObject {
             var style = document.getElementById(STYLE_ID);
             if (!enabled) {
               if (style) style.remove();
-              document.querySelectorAll('[' + MARK + ']').forEach(function (el) { el.removeAttribute(MARK); });
+              document.querySelectorAll('[' + MARK + '], [' + ROW_MARK + ']').forEach(function (el) {
+                el.removeAttribute(MARK);
+                el.removeAttribute(ROW_MARK);
+              });
               return;
             }
             if (style || !document.documentElement) return;
@@ -1269,7 +1281,9 @@ final class WebModel: NSObject {
             style.id = STYLE_ID;
             // YouTube Music's 1px divider sits below the screen edge, so it isn't slid away with
             // the bar; the app has none, so it's simply removed.
-            style.textContent = '[' + MARK + ']{visibility:hidden!important;min-width:\(Int(SiteNavAnchor.slotWidth))px!important;flex-shrink:0!important;}' +
+            style.textContent = (TRAILING_ROW
+              ? '[' + ROW_MARK + ']{padding-inline-end:' + SLOT + 'px!important;box-sizing:border-box!important;}'
+              : '[' + MARK + ']{visibility:hidden!important;min-width:' + SLOT + 'px!important;flex-shrink:0!important;}') +
               '#nav-bar-divider{display:none!important;}';
             (document.head || document.documentElement).appendChild(style);
           }
@@ -1357,9 +1371,20 @@ final class WebModel: NSObject {
                 var image = found.logo.matches('svg,img') ? found.logo : found.logo.querySelector('svg,img');
                 var art = image && image.getBoundingClientRect();
                 var middle = art && art.height > 0 ? art.top + art.height / 2 : box.top + box.height / 2;
-                post({ type: 'navAnchor', state: 'visible',
-                       x: Math.round(slot.left), y: Math.round(middle - box.height / 2),
-                       width: Math.round(slot.width), height: Math.round(box.height) });
+                if (TRAILING_ROW) {
+                  // The slot is the end of the row, which the style keeps free.
+                  var bar = findBar(found.logo);
+                  var row = bar && ((bar.matches(TRAILING_ROW) ? bar : bar.querySelector(TRAILING_ROW)) || bar);
+                  if (row && !row.hasAttribute(ROW_MARK)) row.setAttribute(ROW_MARK, '');
+                  var rowBox = row ? row.getBoundingClientRect() : box;
+                  post({ type: 'navAnchor', state: 'visible',
+                         x: Math.round(rowBox.right - SLOT), y: Math.round(middle - box.height / 2),
+                         width: SLOT, height: Math.round(box.height) });
+                } else {
+                  post({ type: 'navAnchor', state: 'visible',
+                         x: Math.round(slot.left), y: Math.round(middle - box.height / 2),
+                         width: Math.round(slot.width), height: Math.round(box.height) });
+                }
               }
             }
             if (Date.now() < followUntil) schedule();
@@ -1926,18 +1951,23 @@ struct SiteBarSlot {
     let logo: [String]
     /// The bar the logo sits in, when the site names it; otherwise the logo's pinned ancestor.
     var bar: String? = nil
+    /// The integrated header (QF-OBSIDIAN-SKIN-003): the row inside the bar that keeps a trailing
+    /// slot free for QuietFeed's account button and Close. The logo then stays visible.
+    var trailingRow: String? = nil
 
     static func forPlatform(_ id: String) -> SiteBarSlot? {
         switch id {
         case "youtube_music":
             return SiteBarSlot(
                 logo: ["ytmusic-nav-bar a.ytmusic-logo", "ytmusic-nav-bar a[title=\"Home\"]", "ytmusic-nav-bar a[aria-label=\"Home\"]"],
-                bar: "ytmusic-nav-bar")
+                bar: "ytmusic-nav-bar",
+                trailingRow: "ytmusic-nav-bar")
         case "youtube":
             return SiteBarSlot(
                 logo: ["ytm-mobile-topbar-renderer ytm-home-logo", "ytm-mobile-topbar-renderer #home-icon",
                        "header.mobile-topbar-header a[aria-label*=\"YouTube\"]"],
-                bar: "ytm-mobile-topbar-renderer, header.mobile-topbar-header")
+                bar: "ytm-mobile-topbar-renderer, header.mobile-topbar-header",
+                trailingRow: ".mobile-topbar-header-content")
         case "instagram":
             // Signed out, the wordmark sits mid-page rather than in a bar, so this falls back.
             return SiteBarSlot(logo: ["svg[aria-label=\"Instagram\"]", "a[href=\"/\"] i[aria-label=\"Instagram\"]"])
@@ -1985,7 +2015,7 @@ enum SiteNavAnchor: Equatable {
             let value = { (key: String) in CGFloat((body[key] as? NSNumber)?.doubleValue ?? 0) }
             let rect = CGRect(x: value("x"), y: value("y"), width: value("width"), height: value("height"))
             // Ignore anything that couldn't be a top bar, so a page can't place the controls oddly.
-            let plausible = rect.height > 0 && rect.height < 200 && rect.minX >= 0 && rect.minX < 400
+            let plausible = rect.height > 0 && rect.height < 200 && rect.minX >= 0 && rect.minX < 4000
                 && rect.minY > -200 && rect.minY < 200
             self = plausible ? .visible(rect) : .missing
         default:
