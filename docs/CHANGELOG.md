@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-07 — Single-row header for YouTube and YouTube Music (QF-OBSIDIAN-SKIN-003 phase 3)
+
+- The provider's own top bar is the header. QuietFeed's account button and Close sit in an 88pt slot the bar keeps free at its end (`SiteBarSlot.trailingRow`, anchor trailing mode). The provider logo stays visible; QuietFeed's capsule, title, "Main", and status text are gone from these two platforms.
+- The account panel holds the status and a new "Page Actions" row that shows the overflow panel in the same sheet. "Go Back" joins the page actions.
+- Fallbacks: buttons float top trailing while loading; the capsule returns if the bar is missing.
+- Simulator: both headers seen; account panel, Page Actions, and Close used. A first version chained two sheets and Page Actions did not open; fixed.
+- Results: full Swift suite 213/214 (1 skipped by design), JS 96/96, build passes.
+- Open: wordmarks beside the logos and the capsule during YouTube search (QF-SKIN-004).
+
 ## 2026-12-07 — Obsidian Glass skin, phases 4–6 partly (QF-OBSIDIAN-SKIN-003)
 
 - Compared the target screenshots with the current build; captured YouTube and YouTube Music markup with the DEBUG tap logger (class names only).

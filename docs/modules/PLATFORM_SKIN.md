@@ -76,3 +76,22 @@ Markup was captured on the simulator with the DEBUG tap logger (tag, id, and cla
 | YouTube Music mini player | Glass surface, cyan-tinted top edge, shadow | Not captured (session expired). Inset rounded card not shipped: it blanked Now Playing |
 
 Screenshots: `artifacts/screenshots/obsidian-glass/final-platform-skin/` (`youtube/home.png`, `youtube-music/home.png`, `youtube-music/now-playing.png`). Earlier "before" captures are in `visual-only-skin/`.
+
+## Integrated header (QF-OBSIDIAN-SKIN-003 phase 3, 2026-12-07)
+
+One header row: the provider's own top bar with QuietFeed's account button and Close at its end. QuietFeed's capsule is not shown on YouTube or YouTube Music.
+
+- `SiteBarSlot.trailingRow` (`.mobile-topbar-header-content` on YouTube, `ytmusic-nav-bar` on YouTube Music): the anchor script keeps the logo visible, pads the end of that row by 88pt, and reports the slot frame by frame. The anchor runs for these two platforms whatever the header filter says.
+- `WebTopBar(isIntegrated: true)`: the account button (QuietFeed account initial and status dot; never provider data) and Close. The account panel shows the sign-in status and gains "Page Actions", which shows the existing overflow panel in the same sheet. "Go Back" is in the page actions; swipe back also works.
+- Fallbacks: while the page loads, the two buttons float at the top trailing edge; if the bar is not found after loading, the capsule returns.
+
+| Check (simulator, logged out) | Result |
+|---|---|
+| YouTube: logo, search, account, Close in one row; chips directly below | Seen (`youtube/home-header.png`) |
+| YouTube Music: menu, logo, search, Sign in, ⋮, account, Close in one row | Seen (`youtube-music/home-header.png`) |
+| Account panel opens with status, Page Actions, Switch Account, Safari, Sign Out | Used |
+| Page Actions shows the QuietFeed and provider actions | Used (first version chained two sheets and failed; now one sheet) |
+| Close returns to QuietFeed Home | Used |
+| Cast and Notifications | Not shown signed out; they are the provider's own controls |
+
+Known gaps: the provider logos include their wordmarks ("YouTube", "Music"); the targets show only the symbol. YouTube's search mode hides the logo, so the anchor reports "missing" and the capsule returns while searching.
