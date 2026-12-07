@@ -135,3 +135,12 @@ test('an older style version is replaced in place', () => {
   assert.notEqual(css(dom), 'old');
   dom.window.close();
 });
+
+// ytm-bottom-sheet-renderer also wraps each result's ⋮ button (captured on the simulator), so the skin
+// styles only the open sheet's container; styling the wrapper drew a bubble behind every ⋮.
+test('the inline ⋮ wrapper is never styled as a sheet', () => {
+  const dom = open('https://m.youtube.com/results?search_query=x');
+  assert.doesNotMatch(css(dom), /ytm-bottom-sheet-renderer[^{]*\{/);
+  assert.match(css(dom), /\.ytSpecBottomSheetLayoutContainer \{ background: var\(--qf-sheet\)/);
+  dom.window.close();
+});

@@ -135,8 +135,10 @@ final class WebModel: NSObject {
             '.ytLockupMetadataViewModelTitle { color: var(--qf-text) !important; }',
             'ytm-searchbox input, input.searchbox-input { background: var(--qf-panel) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; caret-color: var(--qf-cyan); }',
             'ytm-comments-entry-point-header-renderer, ytm-slim-video-description-renderer, ytm-structured-description-content-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
-            'ytm-menu-popup-renderer, ytm-bottom-sheet-renderer, bottom-sheet-container, ytm-engagement-panel { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); }',
-            'ytm-bottom-sheet-renderer, bottom-sheet-container { border-radius: var(--qf-radius-large) var(--qf-radius-large) 0 0 !important; }',
+            // ytm-bottom-sheet-renderer also wraps each card's ⋮ button and bottom-sheet-container is only a wrapper,
+            // so the open sheet is styled through its layout container (captured on the simulator).
+            'ytm-menu-popup-renderer, ytm-engagement-panel { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); }',
+            '.ytSpecBottomSheetLayoutContainer { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-large) !important; }',
             'ytm-menu-popup-renderer { border-radius: var(--qf-radius) !important; }',
             'ytm-notification-action-renderer { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             '.ytp-play-progress, .ytp-swatch-background-color, .ytProgressBarLineProgressBarPlayed { background: var(--qf-cyan) !important; }',
@@ -212,10 +214,10 @@ final class WebModel: NSObject {
             'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
             'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             'ytmusic-nav-bar { background: var(--qf-bg) !important; border-bottom: 1px solid var(--qf-hairline); }',
-            'ytmusic-nav-bar a.ytmusic-logo { width: 25px !important; overflow: hidden !important; }',
+            'ytmusic-nav-bar:not([is-search-page]) a.ytmusic-logo { width: 25px !important; overflow: hidden !important; }',
             'ytmusic-browse-response .background-gradient { background: var(--qf-bg) !important; }',
             'ytmusic-search-box .search-box { background: var(--qf-panel) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; }',
-            'ytmusic-search-box:not([opened]) .search-box { background: transparent !important; border-color: transparent !important; }',
+            'ytmusic-nav-bar:not([is-search-page]) ytmusic-search-box .search-box { background: transparent !important; border-color: transparent !important; }',
             'ytmusic-search-box input { color: var(--qf-text) !important; caret-color: var(--qf-cyan); }',
             'ytmusic-pivot-bar-renderer { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); }',
             'ytmusic-pivot-bar-item-renderer { color: var(--qf-text2); }',
@@ -1272,6 +1274,7 @@ final class WebModel: NSObject {
           // Integrated header: keep the logo, and keep a slot free at the end of this row instead.
           var TRAILING_ROW = \(jsonLiteral(slot.trailingRow ?? ""));
           var ROW_MARK = 'data-quietfeed-row';
+          var HIDES_WHEN = \(jsonLiteral(slot.hidesSlotWhen ?? ""));
           var SLOT = \(Int(slot.trailingRow == nil ? SiteNavAnchor.slotWidth : slot.trailingWidth));
           var enabled = \(enabled);
           var last = null, frame = null, followUntil = 0;
@@ -1317,7 +1320,8 @@ final class WebModel: NSObject {
             // controls there; the buttons would cover them. The hidden logo itself can't be hit,
             // so what's normally under its middle is the bar. Off screen counts as not covered.
             var x = slot.left + slot.width / 2, y = slot.top + slot.height / 2;
-            if (y >= 0 && y < window.innerHeight) {
+            // The integrated header keeps its slot under a provider sheet's dimming, so the header doesn't jump.
+            if (!TRAILING_ROW && y >= 0 && y < window.innerHeight) {
               var hit = document.elementFromPoint(x, y);
               if (hit && !bar.contains(hit) && !hit.contains(bar)) return null;
             }
@@ -1368,7 +1372,9 @@ final class WebModel: NSObject {
             setStyle();
             if (!enabled) return;
             var found = findSlot();
-            if (!found) {
+            if (found && HIDES_WHEN && document.querySelector(HIDES_WHEN)) {
+              post({ type: 'navAnchor', state: 'offscreen' });
+            } else if (!found) {
               post({ type: 'navAnchor', state: 'missing' });
             } else {
               var slot = found.slot, box = found.box;
@@ -1967,6 +1973,9 @@ struct SiteBarSlot {
     /// Width of that trailing slot: account and Close (88pt), or Close alone (44pt) where the
     /// provider's own profile control already sits in the bar.
     var trailingWidth: CGFloat = SiteNavAnchor.slotWidth
+    /// While this matches, the slot is reported off screen, so QuietFeed's Close does not sit beside the
+    /// provider's own search controls (YouTube Music's search mode has its own clear ×).
+    var hidesSlotWhen: String? = nil
 
     static func forPlatform(_ id: String) -> SiteBarSlot? {
         switch id {
@@ -1975,7 +1984,8 @@ struct SiteBarSlot {
                 logo: ["ytmusic-nav-bar a.ytmusic-logo", "ytmusic-nav-bar a[title=\"Home\"]", "ytmusic-nav-bar a[aria-label=\"Home\"]"],
                 bar: "ytmusic-nav-bar",
                 trailingRow: "ytmusic-nav-bar",
-                trailingWidth: 44)
+                trailingWidth: 44,
+                hidesSlotWhen: "ytmusic-nav-bar[is-search-page]")
         case "youtube":
             return SiteBarSlot(
                 logo: ["ytm-mobile-topbar-renderer ytm-home-logo", "ytm-mobile-topbar-renderer #home-icon",
