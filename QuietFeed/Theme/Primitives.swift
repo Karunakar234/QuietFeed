@@ -253,11 +253,9 @@ struct WebStateOverlay: View {
                        message: "The page reloads by itself when you're back online. Your filters stay on.",
                        actionTitle: "Try again", action: retry)
         case .buffering:
-            VStack {
-                Banner(kind: .info, text: "The provider is buffering. Back and Close remain available.")
-                Spacer()
-            }
-            .allowsHitTesting(false)
+            // The provider's player already shows its own buffering state, and Back and Close never
+            // go away, so QuietFeed adds nothing over the page. The state still reaches diagnostics.
+            EmptyView()
         case .playbackError:
             VStack(spacing: Space.s12) {
                 EmptyState(symbol: "play.slash", title: "Playback stopped",

@@ -1,5 +1,10 @@
 # Development Changelog
 
+## 2026-12-07 — Buffering banner removed
+
+- The "The provider is buffering. Back and Close remain available." banner no longer shows over the page. The provider's player shows its own buffering state, and Back and Close are always available. The buffering state still reaches playback diagnostics.
+- Build passes; full Swift suite 214/215 (1 skipped by design).
+
 ## 2026-12-07 — Internal pages pass (QF-OBSIDIAN-SKIN-004, partly)
 
 - Checked on the simulator (logged out): YouTube search results, a card's ⋮ sheet, the watch page, landscape home; YouTube Music search.
