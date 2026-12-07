@@ -19,6 +19,7 @@ On a debug build with your own account, play until an ad plays and copy the `[QF
 Simulator results are not device results. Do not record URLs, page text, labels, or account data. Do not add a Spotify rule from label text alone.
 
 ## Previous Task Results
+- QF-024 (2026-12-06): YouTube ad schedule removed from `get_watch` and `player` responses. Simulator: `removed=3`, no ad, video played. Not checked on device or YouTube Music.
 - QF-024 (2026-12-06, decision "a"): YouTube and YouTube Music moved to `skip_ad_button`. Only the visible Skip Ad control is pressed. Seek, speed, and mute are removed for these two. `npm test` 71/71; build passes; `RunSomeTests` 6/6. Not verified live.
 - QF-023 (partial): skip-button mode and sanitized `[QF-AD]` diagnostics; 11 fixtures.
 

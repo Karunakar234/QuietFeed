@@ -9,7 +9,7 @@ QuietFeed is a SwiftUI/SwiftData personal media hub. It embeds permitted provide
 - **Storage:** SwiftData for user data; UserDefaults for small preferences/recovery state; UUID-backed WebKit stores per account; App Group for sanitized widget/share payloads.
 - **Playback:** WebKit media coordinated by `PlayerSession`, `PlaybackStateMachine`, progress/history, mini-player, and provider-dependent PiP.
 - **Appearance:** Obsidian Glass only; dark obsidian surfaces, cyan accents, Dynamic Type and accessibility adaptations.
-- **Constraints:** preserve sessions/data; public APIs only; no DRM/ad/auth bypass; no invented metadata or measurements.
+- **Constraints:** preserve sessions/data; public APIs only; no DRM or auth bypass (ad removal on YouTube and YouTube Music is an owner decision, 2026-12-06, QF-024; see modules/AD_HANDLING.md); no invented metadata or measurements.
 
 Current phase: native integrations are implemented; adaptive-layout, profiling, security verification, and physical-device coverage remain.
 

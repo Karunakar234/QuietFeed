@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube ad schedule removal reaches get_watch (QF-024 follow-up)
+
+- Simulator check of the first version: the `player` response had no ad keys (`removed=0`) and ads still played. A DEBUG diagnostic (endpoint names and ad key names only) showed mobile YouTube delivers the ad schedule in `get_watch`.
+- `FilterEngine.js`: the player hooks now cover `get_watch` as well as `player`, a list-shaped response, and `XMLHttpRequest` as well as `fetch`. Endpoints that only begin with `player` are not matched.
+- Simulator result (logged out, iPhone 18 Pro): `endpoint=get_watch`, then `adKeys=playerAds+adPlacements+adSlots+adBreakHeartbeatParams removed=3`; no `ad=yes` followed; the video played. Screenshot `docs/artifacts/screenshots/ad-handling/youtube-get-watch-no-ad.png`.
+- Tests: `npm test` 80/80 (XHR via a local server, `get_watch` list, `player_heartbeat` not matched). Build passes; `RunSomeTests` 5/5.
+- `AI_CONTEXT.md`: the constraint now records the owner's decision for YouTube and YouTube Music ad removal. DRM and auth bypass remain prohibited.
+- Not verified: device, signed-in session, YouTube Music, and a longer session.
+
 ## 2026-12-06 — YouTube ad schedule removal (QF-024 follow-up)
 
 - User report: ads still showing. Request: remove them.
