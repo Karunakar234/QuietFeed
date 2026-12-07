@@ -19,6 +19,8 @@ Verified against the 11-platform registry in `QuietFeed/Filtering/rules.json` (v
 | Scroll-chrome retry | Not previously recorded | `FilterEngine.js` `chromeScrolled` reruns `hideChrome()` on each scroll event past 30 px when no pinned bar matched (`chrome.hidden` stays false) | Candidate: measure before changing |
 | Click-rule scan scope | Not previously recorded | `scheduleScan(null)` when any `click` rule exists made every hide/remove selector query the full document per mutation batch | Fixed 2026-12-05 (QF-013): only click and `:has()` text rules are document-wide |
 
+- 2026-12-07 (QF-PLATFORM-SKIN-002): YouTube and YouTube Music moved to a visual-only skin. The provider's bottom navigation and YouTube Music search box are restored; QuietFeed's replacement navigation and native mini player are removed. See `modules/PLATFORM_SKIN.md`.
+
 ## Per-platform audit
 
 | Platform | Verified current implementation | Highest-value missing or unverified work | Priority / risk |

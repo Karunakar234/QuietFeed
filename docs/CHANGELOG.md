@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-07 — Visual-only skin for YouTube and YouTube Music (QF-PLATFORM-SKIN-002)
+
+- Direction: keep the original provider interfaces; change only the skin. Supersedes QF-FULL-SKIN-001, QF-NATIVE-EXPERIENCE-005, and QF-HEADER-008 where they hid or replaced provider controls.
+- Restored: YouTube's bottom navigation (hidden by adapter v3), YouTube Music's search box (hidden by QF-HEADER-008). Removed: v3 card and player margins, QuietFeed's floating Home/Subscriptions/Library bar, and the native YouTube Music mini player and Now Playing sheet (the provider's own are used).
+- Tokens: `ObsidianGlassPalette` now backs the SwiftUI colours and `ObsidianGlassWeb.tokenCSS`, injected once per document as `--qf-*`. Reduce Transparency and Increase Contrast variants.
+- Skins: YouTube v4 (all pages except sign-in, account, consent) and YouTube Music v3 (all pages). They map provider theme variables and restyle header, navigation, chips, search, menus, sheets, dialogs, toasts, buttons, progress, and the provider mini player. No display, visibility, position, size, or spacing changes.
+- Tests: full Swift suite 210/211 (1 skipped by design); JS 93/93 with a shared visual-only rule audit.
+- Simulator (logged out): before and after screenshots; video and song played; provider mini player in its place. A first pass drew oversized outlines around YouTube Music chips; those rules were removed.
+- Open: QF-SKIN-001 (components whose selectors did not match). No device or performance check.
+
 ## 2026-12-06 — Ad probe for Spotify and Instagram (DEBUG only)
 
 - Request: remove ads in other apps too. Netflix, Disney+, HBO Max, Hulu, Paramount+, Peacock, and Prime Video are out of scope: their ads are inserted into DRM-protected streams, and removing them would be DRM and subscription bypass. Their existing banner hiding and Prime's Skip stay.

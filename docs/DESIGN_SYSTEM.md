@@ -59,8 +59,8 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 - The header avatar (30pt, initial only) opens `PlatformAccountPanel`: a popover that becomes a sheet on iPhone, with the Obsidian panel as its background.
 - The panel shows only the local account label, the platform, and "Account status unknown". Names, emails, and signed-in status are not shown, because the app cannot verify them yet.
 
-## Platform bottom navigation (reference match, 2026-12-05)
+## Provider skin (QF-PLATFORM-SKIN-002, 2026-12-07)
 
-- YouTube and YouTube Music show a floating glass capsule at the bottom of the platform screen: Home (cyan when active), Subscriptions or Explore, Library, Sessions. Items come from `PlatformScreen`; the bar never decides destinations.
-- It sits in a bottom safe-area inset, so the page's own controls stay above it. Icon-only at accessibility sizes; labels remain for VoiceOver.
-- YouTube adapter v2 hides the site's own bottom bar (`ytm-pivot-bar-renderer`) so the two never duplicate.
+- YouTube and YouTube Music keep their own headers, bottom navigation, menus, and players. Only their appearance changes, through `--qf-*` CSS tokens generated from `ObsidianGlassPalette`, the same values as the SwiftUI colours.
+- Glass on the web is a translucent gradient with a 1px hairline, never a backdrop blur. Reduce Transparency makes bars and surfaces opaque; Increase Contrast raises the hairline to 0.32.
+- The earlier floating platform capsule and the native YouTube Music mini player are removed, so nothing duplicates the provider's controls. See [PLATFORM_SKIN](modules/PLATFORM_SKIN.md).
