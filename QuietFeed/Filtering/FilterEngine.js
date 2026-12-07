@@ -790,9 +790,129 @@
     };
   }
 
+  // DEBUG-only ad probe (Spotify, Instagram). Finds where a provider's ads arrive, so a removal rule
+  // can be written from evidence. Logs only host labels, path names with IDs replaced, API operation
+  // names, and ad-related key names. Never URLs, query values, IDs, response values, or account data.
+  var PROBE_PLATFORMS = ['spotify', 'instagram'];
+  var probeInstalled = false;
+  var probeSeen = {};
+  function probeHost(hostname) {
+    var host = String(hostname || '').toLowerCase();
+    var own = host.replace(/(^|\.)(spotify\.com|instagram\.com)$/, '');
+    if (own !== host) return own || '@';
+    return host.slice(0, 60);
+  }
+  // Service names (gabo-receiver-service, v1) are kept. IDs are replaced: anything with a digit
+  // and 6+ characters, numbers, and long mixed-case base62 tokens.
+  function probeSegment(segment) {
+    if (!/^[a-z][a-z0-9_-]{0,39}$/i.test(segment)) return ':id';
+    if (/\d/.test(segment) && segment.length >= 6) return ':id';
+    if (segment.length >= 16 && /^[A-Za-z0-9]+$/.test(segment) && /[A-Z]/.test(segment) && /[a-z]/.test(segment)) return ':id';
+    return segment;
+  }
+  function probeEndpoint(url) {
+    try {
+      var u = new URL(String(url || ''), location.href);
+      var path = u.pathname.split('/').filter(Boolean).slice(0, 5).map(probeSegment).join('/') || '-';
+      var op = u.searchParams.get('operationName') || '';
+      return { host: probeHost(u.hostname), path: path, op: /^[A-Za-z0-9_]{1,60}$/.test(op) ? op : '' };
+    } catch (e) { return null; }
+  }
+  function probeFriendlyName(body) {
+    var text = typeof body === 'string' ? body
+      : (typeof URLSearchParams === 'function' && body instanceof URLSearchParams) ? body.toString() : '';
+    // Instagram form bodies carry fb_api_req_friendly_name; Spotify JSON bodies carry operationName.
+    var match = /(?:^|&)fb_api_req_friendly_name=([A-Za-z0-9_]{1,60})(?:&|$)/.exec(text) ||
+      /"operationName"\s*:\s*"([A-Za-z0-9_]{1,60})"/.exec(text);
+    return match ? match[1] : '';
+  }
+  // camelCase (adSlots, isAd), snake_case (ad_id, is_ad), and sponsor/promoted/advert words.
+  function isAdKey(key) {
+    return /^ads?([A-Z_]|$)/.test(key) || /[a-z0-9](Ad|Ads)([A-Z_]|$)/.test(key) ||
+      /(^|_)ads?(_|$)/.test(key) || /sponsor|promot|advert|commercial/i.test(key);
+  }
+  function probeAdKeys(data) {
+    var names = [];
+    var stack = [[data, 0]];
+    var visited = 0;
+    while (stack.length && visited < 3000 && names.length < 12) {
+      var item = stack.pop();
+      var node = item[0];
+      visited++;
+      if (!node || typeof node !== 'object' || item[1] > 8) continue;
+      if (Array.isArray(node)) {
+        for (var i = 0; i < node.length && i < 50; i++) stack.push([node[i], item[1] + 1]);
+        continue;
+      }
+      Object.keys(node).forEach(function (key) {
+        if (key.length < 40 && isAdKey(key) && names.indexOf(key) === -1 && names.length < 12) names.push(key);
+        stack.push([node[key], item[1] + 1]);
+      });
+    }
+    return names;
+  }
+  function probeLog(source, ep, op, body, adKeys) {
+    var line = [source, ep.host, ep.path, op, body, adKeys.join('+')].join('|');
+    if (probeSeen[line]) return;
+    probeSeen[line] = true;
+    adLog({ mode: 'probe', source: source, host: ep.host, endpoint: ep.path, op: op || '-',
+      body: body, adKeys: adKeys.join('+') || 'none' });
+  }
+  function probeText(source, ep, op, text) {
+    if (typeof text !== 'string' || text.length > 2000000) return;
+    var body = text.replace(/^for \(;;\);/, '');
+    var first = body.charAt(0);
+    if (first !== '{' && first !== '[') { probeLog(source, ep, op, 'text', []); return; }
+    try { probeLog(source, ep, op, 'json', probeAdKeys(JSON.parse(body))); } catch (e) { probeLog(source, ep, op, 'text', []); }
+  }
+  function hookProbe() {
+    if (probeInstalled || !state.adDiagnostics || PROBE_PLATFORMS.indexOf(platformId()) === -1) return;
+    probeInstalled = true;
+    var nativeFetch = window.fetch;
+    if (typeof nativeFetch === 'function') {
+      window.fetch = function (input, init) {
+        var request = nativeFetch.apply(this, arguments);
+        var ep = probeEndpoint(typeof input === 'string' ? input : (input && input.url) || '');
+        if (!ep) return request;
+        var op = ep.op || probeFriendlyName(init && init.body);
+        request.then(function (response) {
+          var type = (response.headers && response.headers.get('content-type')) || '';
+          if (!/json|javascript|text/i.test(type)) { probeLog('fetch', ep, op, 'media', []); return; }
+          response.clone().text().then(function (text) { probeText('fetch', ep, op, text); }).catch(function () {});
+        }).catch(function () {});
+        return request;
+      };
+    }
+    var XHR = window.XMLHttpRequest;
+    if (!XHR || !XHR.prototype) return;
+    var proto = XHR.prototype;
+    var nativeOpen = proto.open;
+    var nativeSend = proto.send;
+    proto.open = function (method, url) {
+      this.__stillfeedProbe = probeEndpoint(url);
+      return nativeOpen.apply(this, arguments);
+    };
+    proto.send = function (body) {
+      var xhr = this;
+      var ep = xhr.__stillfeedProbe;
+      if (ep) {
+        var op = ep.op || probeFriendlyName(body);
+        xhr.addEventListener('load', function () {
+          var type = xhr.responseType;
+          if (type === 'json') { probeLog('xhr', ep, op, 'json', probeAdKeys(xhr.response)); return; }
+          if (type && type !== 'text') { probeLog('xhr', ep, op, 'media', []); return; }
+          if (!/json|javascript|text/i.test(xhr.getResponseHeader('content-type') || '')) { probeLog('xhr', ep, op, 'media', []); return; }
+          probeText('xhr', ep, op, xhr.responseText);
+        });
+      }
+      return nativeSend.apply(this, arguments);
+    };
+  }
+
   function apply(raw) {
     state.rules = normalise(raw);
     if (adResponseKeys()) hookPlayerResponses();
+    hookProbe();
     writeStyle();
     checkLocation();
     updateAdSkipping();
