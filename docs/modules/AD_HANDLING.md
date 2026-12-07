@@ -48,6 +48,20 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 - How to read: run a DEBUG build, open the platform, and filter the Xcode console for `[QF-AD]`. Example shape: `[QF-AD] platform=<id> mode=button ad=yes skip=visible enabled=yes attempted=yes outcome=clicked reason=clicked`.
 - The earlier Spotify dump (which logged link URLs and media sources) has been removed.
 
+## Ad probe (Spotify, Instagram; DEBUG only)
+
+Purpose: find where these providers deliver ads, so a removal rule can be written from evidence, as `get_watch` was found for YouTube.
+
+- Runs only when `WebModel.adDiagnosticsEnabled` is true (DEBUG) and the platform is `spotify` or `instagram`. Release builds do not wrap `fetch` or XHR.
+- Logs one `[QF-AD] ... mode=probe` line per distinct request type: `source` (fetch or xhr), `host` (label under the provider domain, or the third-party host name), `endpoint` (up to 5 path segments; IDs replaced by `:id`), `op` (Spotify `operationName` or Instagram `fb_api_req_friendly_name`), `body` (json, text, or media), and `adKeys` (up to 12 ad-related key names from a JSON response).
+- Never logged: URLs, query strings, variables, IDs, hashes, response values, captions, or account data.
+- Simulator smoke (Spotify, logged out, 2026-12-06): 26 lines, all sanitized. No ad played.
+
+How to run (needs your signed-in session):
+1. Run a DEBUG build on your device from Xcode.
+2. Spotify: sign in, play music until an ad plays, and let it finish. Instagram: sign in and scroll the feed until a sponsored post appears.
+3. In the Xcode console, filter `mode=probe` and copy the lines. Send them, with roughly when the ad played.
+
 ## Test results
 
 - JavaScript suite (`Tests/js`, `npm test`): 71 of 71 pass. The YouTube fixtures assert that Skip Ad is pressed with no seek, mute, or speed change; that an unskippable ad is fast-forwarded and restored when it ends; and that turning the switch on or off takes effect. `ad-skip-button.test.js` adds 11 fixture tests: a visible skip clicked once; a delayed skip clicked once; a disabled skip never clicked; a visibility-hidden skip never clicked; an unrelated "Skip" button never clicked; no ad means no click; a repeat check does not repeat the click; media is untouched during an ad; media is unchanged with no ad; diagnostics contain no URLs or page text; diagnostics are silent unless enabled.

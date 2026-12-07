@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-06 — Ad probe for Spotify and Instagram (DEBUG only)
+
+- Request: remove ads in other apps too. Netflix, Disney+, HBO Max, Hulu, Paramount+, Peacock, and Prime Video are out of scope: their ads are inserted into DRM-protected streams, and removing them would be DRM and subscription bypass. Their existing banner hiding and Prime's Skip stay.
+- `FilterEngine.js`: on Spotify and Instagram, DEBUG builds log each distinct request type with host label, ID-free path, API operation name, body kind, and ad-related key names. No URLs, query values, IDs, response values, or account data. Release builds do not wrap `fetch` or XHR.
+- Tests: `ad-probe.test.js` (8 fixtures: Spotify ad endpoint, GraphQL GET and POST operation names, IDs replaced and service names kept, one line per request type, Instagram XHR GraphQL with sponsored keys, release builds silent, other platforms not probed). `npm test` 88/88; build passes; `RunSomeTests` 4/4.
+- Simulator smoke (Spotify, logged out): 26 sanitized lines; no ad played. A signed-in run is needed to find the ad source.
+
 ## 2026-12-06 — YouTube ad schedule removal reaches get_watch (QF-024 follow-up)
 
 - Simulator check of the first version: the `player` response had no ad keys (`removed=0`) and ads still played. A DEBUG diagnostic (endpoint names and ad key names only) showed mobile YouTube delivers the ad schedule in `get_watch`.
