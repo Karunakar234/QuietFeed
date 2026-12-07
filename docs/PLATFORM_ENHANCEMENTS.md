@@ -20,6 +20,7 @@ Verified against the 11-platform registry in `QuietFeed/Filtering/rules.json` (v
 | Click-rule scan scope | Not previously recorded | `scheduleScan(null)` when any `click` rule exists made every hide/remove selector query the full document per mutation batch | Fixed 2026-12-05 (QF-013): only click and `:has()` text rules are document-wide |
 
 - 2026-12-07 (QF-PLATFORM-SKIN-002): YouTube and YouTube Music moved to a visual-only skin. The provider's bottom navigation and YouTube Music search box are restored; QuietFeed's replacement navigation and native mini player are removed. See `modules/PLATFORM_SKIN.md`.
+- 2026-12-07 (QF-OBSIDIAN-SKIN-003): QuietFeed's bottom navigation restored for both platforms; YouTube's own bar hidden; chips, cards, rows, and progress matched to captured markup.
 
 ## Per-platform audit
 

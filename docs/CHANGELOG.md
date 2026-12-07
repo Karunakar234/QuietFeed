@@ -1,5 +1,16 @@
 # Development Changelog
 
+## 2026-12-07 — Obsidian Glass skin, phases 4–6 partly (QF-OBSIDIAN-SKIN-003)
+
+- Compared the target screenshots with the current build; captured YouTube and YouTube Music markup with the DEBUG tap logger (class names only).
+- QuietFeed bottom navigation restored (`PlatformTabs`, `PlatformNavigationBar`): YouTube Home / Subscriptions / Library, YouTube Music Home / Explore / Library, active tab from the page path, glass surface with a cyan glow. YouTube's own bottom bar is hidden so there is one bar.
+- YouTube skin v5: glass chips with a cyan selected state, cards inset 12pt with rounded bordered thumbnails, glass duration badges, camelCase button selectors. YouTube Music skin v4: glass chips, glass song rows, carousel arrows, artwork borders, cyan Now Playing progress.
+- Tokens: `--qf-border` (cyan 0.22, 0.45 with Increase Contrast) and `--qf-glow`.
+- Found on the simulator and fixed: inset cards overflowed on the right (inner widths now capped); insetting the mini player blanked Now Playing (reverted).
+- Kept: YouTube's "Open App" pill, which is its signed-out account control.
+- Results: full Swift suite 213/214 (1 skipped by design), JS 96/96, build passes.
+- Not done: compact header (phase 3), mini player inset (QF-SKIN-002), internal pages, landscape, device.
+
 ## 2026-12-07 — Visual-only skin for YouTube and YouTube Music (QF-PLATFORM-SKIN-002)
 
 - Direction: keep the original provider interfaces; change only the skin. Supersedes QF-FULL-SKIN-001, QF-NATIVE-EXPERIENCE-005, and QF-HEADER-008 where they hid or replaced provider controls.

@@ -63,4 +63,4 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 
 - YouTube and YouTube Music keep their own headers, bottom navigation, menus, and players. Only their appearance changes, through `--qf-*` CSS tokens generated from `ObsidianGlassPalette`, the same values as the SwiftUI colours.
 - Glass on the web is a translucent gradient with a 1px hairline, never a backdrop blur. Reduce Transparency makes bars and surfaces opaque; Increase Contrast raises the hairline to 0.32.
-- The earlier floating platform capsule and the native YouTube Music mini player are removed, so nothing duplicates the provider's controls. See [PLATFORM_SKIN](modules/PLATFORM_SKIN.md).
+- QF-OBSIDIAN-SKIN-003: QuietFeed's floating bottom navigation is back (an `obsidianGlassSurface` with radius 24, cyan selected tab with a soft glow), and YouTube's own bottom bar is hidden so there is one bar. Tokens gained `--qf-border` (cyan 0.22, the glass surface edge) and `--qf-glow`. The native YouTube Music mini player stays removed. See [PLATFORM_SKIN](modules/PLATFORM_SKIN.md).

@@ -5,7 +5,7 @@ Updated: 2026-12-06 from working tree based on commit `e1d5b55` (ad handling QF-
 | Area | Status | Evidence / limitation |
 |---|---|---|
 | Obsidian Glass Home and navigation | DONE | Implemented and builds; screenshot fidelity history exists, current device recheck pending. |
-| Provider skin (YouTube, YouTube Music) | IN_PROGRESS | Visual-only skin (QF-PLATFORM-SKIN-002): original provider interfaces restored and restyled with shared tokens; full Swift suite 210/211 (1 skipped by design), JS 93/93; simulator screenshots of 5 screens. Some selectors unmatched (QF-SKIN-001); no device or performance check. |
+| Provider skin (YouTube, YouTube Music) | IN_PROGRESS | QF-OBSIDIAN-SKIN-003 phases 4–6 partly done: glass chips with cyan selection, inset YouTube cards, glass music rows, cyan progress, QuietFeed bottom navigation restored. Full Swift suite 213/214 (1 skipped by design), JS 96/96, simulator screenshots of 3 screens. Header consolidation (phase 3) and mini player inset are open; no device or performance check. |
 | Embedded platform browser | DONE | Shared WebModel/PlatformScreen architecture; 11-platform enhancement audit is recorded, while live provider behavior remains device/site dependent. |
 | Filters, Blocking, Stats, Settings | DONE | Native control-center screens use real local data. |
 | Universal media library | DONE | SwiftData merge, collections, search, archive, deduplication tests exist. |

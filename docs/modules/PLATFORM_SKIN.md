@@ -1,5 +1,7 @@
 # Platform Skin (YouTube, YouTube Music)
 
+> Updated 2026-12-07 for QF-OBSIDIAN-SKIN-003. That task supersedes the visual-only rule where the targets require it: QuietFeed's bottom navigation is back, the provider's YouTube bottom bar is hidden, and YouTube feed cards are inset. The compact single-row header (phase 3) is the next task.
+
 **Purpose:** Give the original YouTube and YouTube Music interfaces the QuietFeed Obsidian Glass appearance, changing only the skin. Every provider header, footer, navigation tab, menu, account control, search control, and playback control stays in its original place with its original behavior (QF-PLATFORM-SKIN-002).
 
 **Implementation:**
@@ -55,3 +57,22 @@ Styled = a rule exists. Visual = seen on screen. Functional = the interaction wa
 ## Screenshots
 
 `artifacts/screenshots/obsidian-glass/visual-only-skin/`: `youtube/before-home.png`, `youtube/after-home.png`, `youtube/after-watch.png`, `youtube-music/before-home.png`, `youtube-music/after-home.png`, `youtube-music/after-playing.png`, `youtube-music/after-mini-player.png`.
+
+## QF-OBSIDIAN-SKIN-003 (2026-12-07)
+
+Markup was captured on the simulator with the DEBUG tap logger (tag, id, and class names only). YouTube now uses camelCase classes (`ytChipShapeChip`, `ytSpecButtonShapeNext*`, `yt-lockup-view-model`), which is why the earlier chip and Subscribe rules did not match.
+
+| Surface | Change | Verified (simulator, logged out) |
+|---|---|---|
+| YouTube chips | Glass pills, cyan-tinted border; selected chip cyan with glow (`.ytChipShapeChip.ytChipShapeActive`) | Yes |
+| YouTube feed cards | Inset 12pt, rounded bordered thumbnails, dark glass duration badges | Yes (after a fix: the first inset overflowed on the right) |
+| YouTube bottom navigation | Provider bar hidden; QuietFeed's Home / Subscriptions / Library on a floating glass surface | Yes |
+| YouTube buttons (Subscribe, outline, tonal) | camelCase selectors added | Not seen after the change |
+| YouTube "Open App" pill | Kept: its markup is the signed-out account control (`mobile-topbar-header-sign-in-button`), not a promotion | Seen |
+| YouTube Music chips | Glass pills (`.gradient-box`); selected state cyan | Unselected seen; selected not seen |
+| YouTube Music song rows | Glass cards with cyan-tinted border | Yes; rows start at the screen edge (carousel padding unchanged) |
+| YouTube Music bottom navigation | QuietFeed's Home / Explore / Library | Yes |
+| YouTube Music Now Playing | Progress slider and knob cyan | Yes; playback works |
+| YouTube Music mini player | Glass surface, cyan-tinted top edge, shadow | Not captured (session expired). Inset rounded card not shipped: it blanked Now Playing |
+
+Screenshots: `artifacts/screenshots/obsidian-glass/final-platform-skin/` (`youtube/home.png`, `youtube-music/home.png`, `youtube-music/now-playing.png`). Earlier "before" captures are in `visual-only-skin/`.

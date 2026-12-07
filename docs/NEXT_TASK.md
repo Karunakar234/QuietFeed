@@ -1,31 +1,33 @@
 # Next Task
 
 ## Current Phase
-Provider skin (QF-PLATFORM-SKIN-002, visual only). Original YouTube and YouTube Music interfaces are kept and restyled with the shared Obsidian Glass tokens. Earlier tasks that hid or replaced provider controls are superseded.
+QF-OBSIDIAN-SKIN-003, Obsidian Glass transformation of YouTube and YouTube Music. Phases 4–6 are partly done (chips, cards, rows, progress, bottom navigation).
 
 ## Task ID
-QF-SKIN-003 — Match the remaining provider components (QF-SKIN-001)
+QF-OBSIDIAN-SKIN-003 phase 3 — Compact single-row header
 
 ## Objective
-Restyle the components that kept their original colours, without changing layout or behavior:
-- YouTube selected category chip, Subscribe button, comments box.
-- YouTube Music chips and Now Playing progress slider.
+Match the target header order: Menu | Provider logo | space | (Cast) | (Notifications) | Search | Profile | Close, in one row.
 
-Capture their markup on the simulator with a temporary DEBUG probe (tag and class names only, no text or links), add matched rules to the skins, extend `Tests/js/youtube-style-adapter.test.js` and `youtube-music-style-adapter.test.js`, and take after screenshots.
+Planned design (reuses the site bar anchor, no new engine):
+1. For YouTube and YouTube Music, hide QuietFeed's capsule header and keep the provider's own top bar, with its logo visible (stop hiding the logo slot).
+2. Extend `navAnchorSource` to reserve a trailing slot in the provider bar (inline-end padding on the bar) and report the bar's frame, as it already reports the logo slot.
+3. Overlay a native trailing cluster there: the QuietFeed account button (local initial; opens the existing `PlatformAccountPanel`, which shows the status and gains a "Page actions" entry for the overflow panel) and Close. Back stays available by swipe and in the panel.
+4. Fall back to the current capsule when the provider bar is not found (`siteNavAnchor == .missing`).
+5. Keep accessibility labels with the platform name; 44pt targets.
+
+Cast and Notifications are the provider's own controls; they appear only when the provider shows them (signed in).
 
 ## Then
-- Visual pass on reachable unvisited surfaces: YouTube search and results, menus and bottom sheets, player settings; YouTube Music explore, library, artist, album, menus, guide.
-- Device check (signed in): account switcher, notifications, settings, and fullscreen, PiP, and captions.
-- Performance check per PERFORMANCE.md (scroll responsiveness with the skin on and off).
+- QF-SKIN-002: inset the mini player only while collapsed (capture the open-state attribute first).
+- Verify Subscribe, comments, and the selected music chip (QF-SKIN-001).
+- Internal pages (search, channel, playlists, library, menus, dialogs), landscape and fullscreen, device check.
 
 ## Relevant Files
-`QuietFeed/Web/WebModel.swift` (skins, token injection), `QuietFeed/Theme/ObsidianGlass.swift` (palette, tokens), `Tests/js/skin-rules.js`. Docs: `docs/modules/PLATFORM_SKIN.md`.
+`QuietFeed/Screens/PlatformScreen.swift` (`browserTopBar`, `FloatingControls`, overlays), `QuietFeed/Web/WebModel.swift` (`navAnchorSource`, `SiteBarSlot`, skins), `QuietFeed/Theme/Primitives.swift` (`WebTopBar`, `PlatformAccountPanel`). Docs: `docs/modules/PLATFORM_SKIN.md`.
 
 ## Known Constraints
-Visual only: no display, visibility, position, size, or spacing changes; no DOM changes. Sign-in, account, and consent pages keep the provider's look. Obsidian Glass is the only appearance. Do not fabricate screenshots or results.
+No fake controls; do not hide a provider control before its access is verified; never extract provider account data; Obsidian Glass only; do not fabricate screenshots.
 
 ## Previous Task Results
-- QF-PLATFORM-SKIN-002 (2026-12-07): skins v4/v3, shared tokens, provider navigation and search restored, QuietFeed replacement navigation and native mini player removed. Full Swift suite 210/211 (1 skipped by design), JS 93/93, simulator screenshots of 5 screens.
-
-## Still Blocked (device or signed-in session)
-QF-019 / QF-AD-003 (Spotify and Instagram probe run), QF-AUTH-001, QF-HEADER-013, QF-AD-002, QF-YT-PERF-002, QF-DEVICE-PLAY-001, QF-RELEASE-001.
+- QF-OBSIDIAN-SKIN-003 phases 4–6 (2026-12-07, partial): see CHANGELOG. Swift 213/214, JS 96/96.

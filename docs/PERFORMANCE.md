@@ -10,7 +10,7 @@
 - Widget snapshots skip identical writes; playback persistence is throttled; SwiftUI lists use lazy containers where implemented.
 - Thumbnail/network caching remains provider- and view-dependent; do not introduce unbounded caches or synchronous decoding.
 
-- Provider skin (QF-PLATFORM-SKIN-002): CSS only. One token style and one skin style per document; the skin re-applies only on history changes. No MutationObserver, polling, DOM scans, or backdrop blur were added. Not measured.
+- Provider skin (QF-PLATFORM-SKIN-002): CSS only. One token style and one skin style per document; the skin re-applies only on history changes. No MutationObserver, polling, DOM scans, or backdrop blur were added. QF-OBSIDIAN-SKIN-003 added only CSS rules and one shadow per thumbnail and row (no blur). Not measured.
 
 ## Verified measurements
 
