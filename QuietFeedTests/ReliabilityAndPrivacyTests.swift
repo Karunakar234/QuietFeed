@@ -1,6 +1,9 @@
 import Foundation
 import SwiftUI
 import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
 @testable import QuietFeed
 
 private func makeDefaults() -> (UserDefaults, String) {
@@ -1485,5 +1488,40 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(session.startURL == video)
         #expect(session.resumePosition == 48)
         #expect(!session.resumeShouldPlay)
+    }
+}
+
+/// QF-PLATFORM-SKIN-002: the provider skin's tokens come from the same palette as the SwiftUI theme.
+@Suite struct ObsidianGlassWebTokenTests {
+    @Test func tokensUseThePaletteValues() {
+        let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false)
+        #expect(css.hasPrefix(":root{"))
+        #expect(css.contains("--qf-bg: rgb(5, 8, 15);"))
+        #expect(css.contains("--qf-cyan: rgb(104, 234, 245);"))
+        #expect(css.contains("--qf-text: rgb(245, 247, 250);"))
+        #expect(css.contains("--qf-hairline: rgba(255, 255, 255, 0.16);"))
+        #expect(css.contains("--qf-radius: 16px;"))
+        #expect(!css.contains("backdrop-filter"), "glass is a light gradient, never a blur")
+    }
+
+    @Test func reduceTransparencyMakesSurfacesOpaque() {
+        let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: true, increaseContrast: false)
+        #expect(css.contains("--qf-bar: linear-gradient(180deg, rgba(20, 35, 51, 1.0), rgba(8, 18, 30, 1.0));"))
+        #expect(css.contains("--qf-surface: rgb(16, 28, 43);"))
+    }
+
+    @Test func increaseContrastStrengthensTheHairline() {
+        let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true)
+        #expect(css.contains("--qf-hairline: rgba(255, 255, 255, 0.32);"))
+    }
+
+    @Test func swiftUIColoursMatchThePalette() {
+        #expect(ObsidianGlassPalette.background == .init(red: 5, green: 8, blue: 15))
+        #expect(ObsidianGlassPalette.cyan == .init(red: 104, green: 234, blue: 245))
+        #if canImport(UIKit)
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(ObsidianGlass.cyan).getRed(&r, green: &g, blue: &b, alpha: &a)
+        #expect(abs(r * 255 - 104) < 0.5 && abs(g * 255 - 234) < 0.5 && abs(b * 255 - 245) < 0.5)
+        #endif
     }
 }

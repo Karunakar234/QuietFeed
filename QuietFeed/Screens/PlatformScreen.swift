@@ -54,7 +54,6 @@ struct PlatformScreen: View {
     @State private var showPlatformSwitcher = false
     @State private var miniControlsShown = false
     @State private var miniControlsHideTask: Task<Void, Never>?
-    @State private var showNowPlaying = false
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
@@ -154,26 +153,6 @@ struct PlatformScreen: View {
                     if minimized { miniControls }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .safeAreaInset(edge: .bottom) {
-                    if showsPlatformNavigation && !minimized && !videoFullscreen {
-                        VStack(spacing: 0) {
-                            if platform.id == "youtube_music", let info = session.nowPlaying {
-                                YouTubeMusicMiniPlayer(
-                                    info: info,
-                                    snapshot: session.playbackSnapshot,
-                                    hasPrevious: hasPreviousTrack,
-                                    onExpand: { showNowPlaying = true },
-                                    onPrevious: { model?.previousTrack() },
-                                    onTogglePlayback: { model?.togglePlayback() },
-                                    onNext: { model?.nextTrack() }
-                                )
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
-                            }
-                            PlatformNavigationBar(items: platformNavigationItems)
-                        }
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
                 // reports frame by frame, so they line up with the site's icons and slide away
                 // with its bar rather than over the content.
@@ -310,18 +289,6 @@ struct PlatformScreen: View {
             onOpenInSafari: openInSafari
         ))
         .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
-        .sheet(isPresented: $showNowPlaying) {
-            if let info = session.nowPlaying {
-                YouTubeMusicNowPlayingSheet(
-                    info: info,
-                    snapshot: session.playbackSnapshot,
-                    hasPrevious: hasPreviousTrack,
-                    onPrevious: { model?.previousTrack() },
-                    onTogglePlayback: { model?.togglePlayback() },
-                    onNext: { model?.nextTrack() }
-                )
-            }
-        }
         .sheet(isPresented: $showPlatformSwitcher) {
             PlatformSwitcherSheet(platforms: ruleStore.platforms, currentID: platform.id) { id in
                 // Handed to RootView, which applies the Focus block and opens the platform.
@@ -356,41 +323,6 @@ struct PlatformScreen: View {
         } message: {
             Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
         }
-    }
-
-    /// Previous is shown only where the page defines a previous-track control.
-    private var hasPreviousTrack: Bool {
-        !(TrackButtons.forPlatform(platform.id)?.previous.isEmpty ?? true)
-    }
-
-    /// YouTube and YouTube Music get QuietFeed's own floating navigation, matching the references.
-    private var showsPlatformNavigation: Bool {
-        platform.id == "youtube" || platform.id == "youtube_music"
-    }
-
-    /// Destinations that stay reachable now that the site's own bottom bar is hidden (YouTube).
-    /// Three contextual tabs, as in the reference. Browser Sessions stays in the page actions menu.
-    /// Subscriptions and Explore open the provider's own pages in the current session.
-    private var platformNavigationItems: [PlatformNavigationBar.Item] {
-        let isMusic = platform.id == "youtube_music"
-        let secondary = isMusic
-            ? PlatformNavigationBar.Item(id: "explore", title: "Explore", symbol: "sparkles") {
-                session.open(platform, at: URL(string: "https://music.youtube.com/explore"))
-            }
-            : PlatformNavigationBar.Item(id: "subscriptions", title: "Subscriptions", symbol: "play.square.stack") {
-                session.open(platform, at: URL(string: "https://m.youtube.com/feed/subscriptions"))
-            }
-        return [
-            PlatformNavigationBar.Item(id: "home", title: "Home", symbol: "house.fill", isActive: true) {
-                model?.loadHome()
-            },
-            secondary,
-            PlatformNavigationBar.Item(id: "library", title: "Library", symbol: "books.vertical") {
-                // Leaving the platform first, so the app's Saved Library opens over the main tabs.
-                close()
-                intentRouter.pendingDeepLink = .library
-            }
-        ]
     }
 
     /// One compact platform toolbar. QuietFeed's own branding stays on Home, not inside a platform.
@@ -859,203 +791,6 @@ enum NowPlayingFormat {
     }
 }
 
-private struct NowPlayingArtwork: View {
-    let url: URL?
-    let size: CGFloat
-    var corner: CGFloat = 10
-
-    var body: some View {
-        AsyncImage(url: url) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
-            } else {
-                ObsidianGlass.panel
-                    .overlay { Image(systemName: "music.note").foregroundStyle(ObsidianGlass.secondaryText) }
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .accessibilityHidden(true)
-    }
-}
-
-private struct NowPlayingTransportButton: View {
-    let symbol: String
-    let label: String
-    var isProminent = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: isProminent ? 22 : 17, weight: .semibold))
-                .foregroundStyle(isProminent ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
-                .frame(width: 44, height: 44)
-                .overlay {
-                    if isProminent { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.7), lineWidth: 1.5) }
-                }
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-}
-
-/// A thin cyan line with elapsed and total time. Shows only what the session knows: no bar without a
-/// duration, and no total time without one either.
-private struct NowPlayingProgress: View {
-    let snapshot: PlaybackSnapshot
-
-    var body: some View {
-        VStack(spacing: 4) {
-            if let progress = snapshot.progress {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(ObsidianGlass.hairline)
-                        Capsule().fill(ObsidianGlass.cyan)
-                            .frame(width: geo.size.width * min(1, max(0, progress)))
-                    }
-                }
-                .frame(height: 3)
-            }
-            HStack {
-                Text(NowPlayingFormat.time(snapshot.position))
-                Spacer(minLength: 0)
-                if let duration = snapshot.duration {
-                    Text(NowPlayingFormat.time(duration))
-                }
-            }
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(ObsidianGlass.secondaryText)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            snapshot.duration.map { "\(NowPlayingFormat.time(snapshot.position)) of \(NowPlayingFormat.time($0))" }
-                ?? NowPlayingFormat.time(snapshot.position)
-        )
-    }
-}
-
-/// The YouTube Music mini player from the references: artwork, title, artist, transport controls, and
-/// a cyan progress line. Tapping the track opens Now Playing.
-private struct YouTubeMusicMiniPlayer: View {
-    let info: NowPlayingInfo
-    let snapshot: PlaybackSnapshot
-    let hasPrevious: Bool
-    let onExpand: () -> Void
-    let onPrevious: () -> Void
-    let onTogglePlayback: () -> Void
-    let onNext: () -> Void
-
-    var body: some View {
-        VStack(spacing: Space.s8) {
-            HStack(spacing: Space.s8) {
-                Button(action: onExpand) {
-                    HStack(spacing: Space.s12) {
-                        NowPlayingArtwork(url: info.thumbnailURL, size: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(info.title)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(ObsidianGlass.primaryText)
-                                .lineLimit(1)
-                            if let creator = info.creator {
-                                Text(creator)
-                                    .font(.caption)
-                                    .foregroundStyle(ObsidianGlass.secondaryText)
-                                    .lineLimit(1)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens Now Playing")
-
-                if hasPrevious {
-                    NowPlayingTransportButton(symbol: "backward.end.fill", label: "Previous track", action: onPrevious)
-                }
-                NowPlayingTransportButton(
-                    symbol: NowPlayingFormat.isPlaying(snapshot) ? "pause.fill" : "play.fill",
-                    label: NowPlayingFormat.isPlaying(snapshot) ? "Pause" : "Play",
-                    isProminent: true, action: onTogglePlayback)
-                NowPlayingTransportButton(symbol: "forward.end.fill", label: "Next track", action: onNext)
-            }
-            NowPlayingProgress(snapshot: snapshot)
-        }
-        .padding(Space.s12)
-        .background(ObsidianGlass.panel.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(ObsidianGlass.cyan.opacity(0.2), lineWidth: 0.8)
-        }
-        .padding(.horizontal, Space.s12)
-        .padding(.bottom, Space.s4)
-    }
-}
-
-/// Expanded Now Playing: large artwork, the track, progress, and the same controls as the mini player.
-/// The background is the Obsidian panel with a cyan reflection, not colours taken from the artwork, so
-/// it stays cheap to render.
-private struct YouTubeMusicNowPlayingSheet: View {
-    let info: NowPlayingInfo
-    let snapshot: PlaybackSnapshot
-    let hasPrevious: Bool
-    let onPrevious: () -> Void
-    let onTogglePlayback: () -> Void
-    let onNext: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: Space.s20) {
-                NowPlayingArtwork(url: info.thumbnailURL, size: 280, corner: 20)
-                    .padding(.top, Space.s12)
-                VStack(spacing: 4) {
-                    Text(info.title)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(ObsidianGlass.primaryText)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                    if let creator = info.creator {
-                        Text(creator)
-                            .font(.subheadline)
-                            .foregroundStyle(ObsidianGlass.secondaryText)
-                            .lineLimit(1)
-                    }
-                    // Shown only when the media session gave an album; no empty line otherwise.
-                    if let album = info.album {
-                        Text(album)
-                            .font(.footnote)
-                            .foregroundStyle(ObsidianGlass.secondaryText)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.horizontal, Space.s20)
-                NowPlayingProgress(snapshot: snapshot)
-                    .padding(.horizontal, Space.s24)
-                HStack(spacing: Space.s24) {
-                    if hasPrevious {
-                        NowPlayingTransportButton(symbol: "backward.end.fill", label: "Previous track", action: onPrevious)
-                    }
-                    NowPlayingTransportButton(
-                        symbol: NowPlayingFormat.isPlaying(snapshot) ? "pause.fill" : "play.fill",
-                        label: NowPlayingFormat.isPlaying(snapshot) ? "Pause" : "Play",
-                        isProminent: true, action: onTogglePlayback)
-                    NowPlayingTransportButton(symbol: "forward.end.fill", label: "Next track", action: onNext)
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity)
-            .background { ObsidianGlassBackground() }
-            .navigationTitle("Now Playing")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        .presentationDetents([.large])
-    }
-}
-
 /// Lists the registered platforms in their registry order. Choosing one hands it to `onSelect`.
 struct PlatformSwitcherSheet: View {
     let platforms: [Platform]
@@ -1105,51 +840,6 @@ struct PlatformSwitcherSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(ObsidianGlass.panel)
-    }
-}
-
-/// The floating platform navigation from the YouTube references: a glass capsule with a cyan active
-/// state. Items are supplied by the platform screen, so the bar never decides destinations itself.
-private struct PlatformNavigationBar: View {
-    struct Item: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        var isActive = false
-        let action: () -> Void
-    }
-
-    let items: [Item]
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        HStack(spacing: Space.s4) {
-            ForEach(items) { item in
-                Button(action: item.action) {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 20, weight: .semibold))
-                        // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Text(item.title)
-                                .font(.caption2.weight(.medium))
-                                .lineLimit(1)
-                        }
-                    }
-                    .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item.title)
-                .accessibilityAddTraits(item.isActive ? .isSelected : [])
-            }
-        }
-        .padding(6)
-        .background(ObsidianGlass.panel.opacity(0.9), in: Capsule())
-        .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.22), lineWidth: 0.8) }
-        .padding(.horizontal, Space.s12)
-        .padding(.bottom, Space.s4)
     }
 }
 

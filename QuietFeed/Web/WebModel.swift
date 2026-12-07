@@ -94,31 +94,49 @@ final class WebModel: NSObject {
         return source
     }()
 
-    /// Versioned YouTube styling adapter (QF-NATIVE-UI-001B). It styles only feed and watch pages,
-    /// never hides or rewires controls, and removes its style when the page leaves that scope.
-    /// Selectors are unverified on device until simulator screenshots confirm them.
-    static let youTubeStyleVersion = 3
+    /// Versioned YouTube skin (QF-PLATFORM-SKIN-002). Visual only: it maps YouTube's own theme
+    /// variables and restyles the original header, bottom navigation, chips, search, menus, sheets,
+    /// buttons, and player progress with the `--qf-*` Obsidian Glass tokens. It never hides, moves,
+    /// resizes, or rewires a control, and sign-in, account, and consent pages keep YouTube's look.
+    static let youTubeStyleVersion = 4
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
         var STYLE_ID = 'qf-youtube-style';
         var CSS = [
-            'ytm-rich-item-renderer, ytm-video-with-context-renderer { margin: 0 12px 14px; border-radius: 16px; overflow: hidden; }',
-            'ytm-rich-section-renderer { margin: 0 0 4px; }',
+            ':root, html, [dark], ytm-app { --yt-spec-base-background: var(--qf-bg) !important; --yt-spec-raised-background: var(--qf-raised) !important; --yt-spec-menu-background: var(--qf-elevated) !important; --yt-spec-general-background-a: var(--qf-bg) !important; --yt-spec-general-background-b: var(--qf-raised) !important; --yt-spec-general-background-c: var(--qf-panel) !important; --yt-spec-brand-background-solid: var(--qf-raised) !important; --yt-spec-brand-background-primary: var(--qf-raised) !important; --yt-spec-brand-background-secondary: var(--qf-panel) !important; --yt-spec-snackbar-background: var(--qf-elevated) !important; --yt-spec-text-primary: var(--qf-text) !important; --yt-spec-text-secondary: var(--qf-text2) !important; --yt-spec-call-to-action: var(--qf-cyan) !important; --yt-spec-themed-blue: var(--qf-cyan) !important; --yt-spec-outline: var(--qf-hairline) !important; --yt-spec-10-percent-layer: var(--qf-hairline) !important; --yt-spec-badge-chip-background: var(--qf-chip) !important; --yt-spec-touch-response: var(--qf-pressed) !important; --yt-spec-icon-inactive: var(--qf-text2) !important; --yt-spec-icon-active-other: var(--qf-text) !important; --paper-toggle-button-checked-bar-color: var(--qf-cyan); --paper-toggle-button-checked-button-color: var(--qf-cyan); --paper-checkbox-checked-color: var(--qf-cyan); --paper-radio-button-checked-color: var(--qf-cyan); --paper-slider-active-color: var(--qf-cyan); --paper-slider-knob-color: var(--qf-cyan); --paper-slider-secondary-color: rgba(167, 178, 192, 0.45); --paper-progress-active-color: var(--qf-cyan); --paper-spinner-color: var(--qf-cyan); --paper-tabs-selection-bar-color: var(--qf-cyan); }',
+            'html, body, ytm-app { background-color: var(--qf-bg) !important; color: var(--qf-text); font-family: var(--qf-font); }',
+            'input, textarea, button { font-family: var(--qf-font); }',
+            'input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--qf-cyan); }',
+            '.yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; }',
+            '.yt-spec-button-shape-next--tonal { background: var(--qf-chip) !important; color: var(--qf-text) !important; }',
+            '.yt-spec-button-shape-next--outline { border-color: var(--qf-hairline) !important; color: var(--qf-text) !important; }',
+            '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
+            'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
+            'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
+            'ytm-mobile-topbar-renderer, header.mobile-topbar-header { background: var(--qf-bar) !important; border-bottom: 1px solid var(--qf-hairline); box-shadow: 0 4px 14px var(--qf-shadow); }',
+            'ytm-pivot-bar-renderer { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); }',
+            'ytm-pivot-bar-item-renderer { color: var(--qf-text2); }',
+            'ytm-pivot-bar-item-renderer [aria-selected="true"] { color: var(--qf-cyan) !important; }',
+            'ytm-chip-cloud-chip-renderer { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-pill) !important; }',
+            'ytm-chip-cloud-chip-renderer[aria-selected="true"], ytm-chip-cloud-chip-renderer .selected { background: var(--qf-selected-fill) !important; border-color: var(--qf-selected-hairline) !important; color: var(--qf-text) !important; }',
             'ytm-rich-item-renderer img, ytm-thumbnail-cover img { border-radius: 14px; }',
-            'ytm-chip-cloud-chip-renderer { border-radius: 999px; border: 1px solid rgba(120, 200, 230, 0.2); }',
-            '#player-container-id { margin: 0 12px; border-radius: 16px; overflow: hidden; }',
-            'ytm-pivot-bar-renderer { display: none !important; }',
-            'html, body, ytm-app { background-color: #05070c; }'
+            'ytm-searchbox input, input.searchbox-input { background: var(--qf-panel) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; caret-color: var(--qf-cyan); }',
+            'ytm-comments-entry-point-header-renderer, ytm-slim-video-description-renderer, ytm-structured-description-content-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
+            'ytm-menu-popup-renderer, ytm-bottom-sheet-renderer, bottom-sheet-container, ytm-engagement-panel { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); }',
+            'ytm-bottom-sheet-renderer, bottom-sheet-container { border-radius: var(--qf-radius-large) var(--qf-radius-large) 0 0 !important; }',
+            'ytm-menu-popup-renderer { border-radius: var(--qf-radius) !important; }',
+            'ytm-notification-action-renderer { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
+            '.ytp-play-progress, .ytp-swatch-background-color, .ytProgressBarLineProgressBarPlayed { background: var(--qf-cyan) !important; }',
+            '.ytp-scrubber-button, .ytProgressBarPlayheadProgressBarPlayheadDot { background: var(--qf-cyan) !important; }',
+            '.ytp-load-progress, .ytProgressBarLineProgressBarLoaded { background: rgba(167, 178, 192, 0.45) !important; }',
+            '.ytp-popup { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }'
         ].join('\\n');
+        // Sign-in, account, and consent pages keep the provider's own appearance.
         var NOT_IN_SCOPE = new RegExp('^/(signin|ServiceLogin|accounts|consent)', 'i');
-        var IN_SCOPE = new RegExp('^/(watch|results|feed/)');
         function inScope(loc) {
-            var host = loc.hostname;
-            if (!/^(m|www)[.]youtube[.]com$/.test(host)) return false;
-            if (host.indexOf('accounts.') === 0 || host.indexOf('consent.') === 0) return false;
-            if (NOT_IN_SCOPE.test(loc.pathname)) return false;
-            return loc.pathname === '/' || IN_SCOPE.test(loc.pathname);
+            if (!/^(m|www)[.]youtube[.]com$/.test(loc.hostname)) return false;
+            return !NOT_IN_SCOPE.test(loc.pathname);
         }
         function apply() {
             var existing = document.getElementById(STYLE_ID);
@@ -127,7 +145,10 @@ final class WebModel: NSObject {
                 return;
             }
             if (existing) {
-                if (existing.getAttribute('data-version') !== VERSION) existing.textContent = CSS;
+                if (existing.getAttribute('data-version') !== VERSION) {
+                    existing.textContent = CSS;
+                    existing.setAttribute('data-version', VERSION);
+                }
                 return;
             }
             var style = document.createElement('style');
@@ -154,26 +175,47 @@ final class WebModel: NSObject {
     })();
     """
 
-    /// Versioned YouTube Music home styling adapter (QF-NATIVE-UI-001C). It styles only the home
-    /// page and only the selectors measured on the simulator (2026-12-05). It never touches the mini
-    /// player, playback, dialogs, or how artwork is fitted.
-    static let youTubeMusicStyleVersion = 2
+    /// Versioned YouTube Music skin (QF-PLATFORM-SKIN-002). Visual only, like the YouTube skin. It
+    /// restyles the original nav bar, search box, chips, menus, guide, and the provider's own mini
+    /// player (background, border, artwork corners, text, icons, progress, shadow) without moving it.
+    static let youTubeMusicStyleVersion = 3
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
         var STYLE_ID = 'qf-youtube-music-style';
         var CSS = [
-            'ytmusic-two-row-item-renderer { border-radius: 16px; overflow: hidden; }',
+            ':root, html, [dark], ytmusic-app { --yt-spec-base-background: var(--qf-bg) !important; --yt-spec-raised-background: var(--qf-raised) !important; --yt-spec-menu-background: var(--qf-elevated) !important; --yt-spec-general-background-a: var(--qf-bg) !important; --yt-spec-general-background-b: var(--qf-raised) !important; --yt-spec-general-background-c: var(--qf-panel) !important; --yt-spec-brand-background-solid: var(--qf-raised) !important; --yt-spec-brand-background-primary: var(--qf-raised) !important; --yt-spec-brand-background-secondary: var(--qf-panel) !important; --yt-spec-snackbar-background: var(--qf-elevated) !important; --yt-spec-text-primary: var(--qf-text) !important; --yt-spec-text-secondary: var(--qf-text2) !important; --yt-spec-call-to-action: var(--qf-cyan) !important; --yt-spec-themed-blue: var(--qf-cyan) !important; --yt-spec-outline: var(--qf-hairline) !important; --yt-spec-10-percent-layer: var(--qf-hairline) !important; --yt-spec-badge-chip-background: var(--qf-chip) !important; --yt-spec-touch-response: var(--qf-pressed) !important; --yt-spec-icon-inactive: var(--qf-text2) !important; --yt-spec-icon-active-other: var(--qf-text) !important; --paper-toggle-button-checked-bar-color: var(--qf-cyan); --paper-toggle-button-checked-button-color: var(--qf-cyan); --paper-checkbox-checked-color: var(--qf-cyan); --paper-radio-button-checked-color: var(--qf-cyan); --paper-slider-active-color: var(--qf-cyan); --paper-slider-knob-color: var(--qf-cyan); --paper-slider-secondary-color: rgba(167, 178, 192, 0.45); --paper-progress-active-color: var(--qf-cyan); --paper-spinner-color: var(--qf-cyan); --paper-tabs-selection-bar-color: var(--qf-cyan); --ytmusic-general-background-a: var(--qf-bg) !important; --ytmusic-general-background-b: var(--qf-raised) !important; --ytmusic-general-background-c: var(--qf-panel) !important; --ytmusic-brand-background-solid: var(--qf-raised) !important; --ytmusic-text-primary: var(--qf-text) !important; --ytmusic-text-secondary: var(--qf-text2) !important; --ytmusic-player-bar-background: var(--qf-raised) !important; }',
+            'html, body, ytmusic-app, ytmusic-app-layout { background-color: var(--qf-bg) !important; color: var(--qf-text); font-family: var(--qf-font); }',
+            'input, textarea, button { font-family: var(--qf-font); }',
+            'input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--qf-cyan); }',
+            '.yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; }',
+            '.yt-spec-button-shape-next--tonal { background: var(--qf-chip) !important; color: var(--qf-text) !important; }',
+            '.yt-spec-button-shape-next--outline { border-color: var(--qf-hairline) !important; color: var(--qf-text) !important; }',
+            '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
+            'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
+            'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
+            'ytmusic-nav-bar { background: var(--qf-bar) !important; border-bottom: 1px solid var(--qf-hairline); }',
+            'ytmusic-search-box .search-box { background: var(--qf-panel) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; }',
+            'ytmusic-search-box input { color: var(--qf-text) !important; caret-color: var(--qf-cyan); }',
+            'ytmusic-pivot-bar-renderer { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); }',
+            'ytmusic-pivot-bar-item-renderer { color: var(--qf-text2); }',
+            'ytmusic-pivot-bar-item-renderer.iron-selected, ytmusic-pivot-bar-item-renderer[aria-selected="true"] { color: var(--qf-cyan) !important; }',
             'ytmusic-two-row-item-renderer img { border-radius: 14px; }',
-            'ytmusic-chip-cloud-chip-renderer { border-radius: 999px; }',
-            'ytmusic-carousel-shelf-renderer { margin-bottom: 8px; }',
-            // QF-HEADER-008: QuietFeed's own search runs the same verified route, so the provider's
-            // duplicate search control is hidden. The guide menu and the sign-in link stay.
-            'ytmusic-nav-bar ytmusic-search-box { display: none !important; }',
-            'html, body, ytmusic-app { background-color: #05070c; }'
+            'ytmusic-responsive-list-item-renderer img { border-radius: 8px; }',
+            'ytmusic-responsive-list-item-renderer:active, ytmusic-two-row-item-renderer:active { background-color: var(--qf-pressed); }',
+            'ytmusic-guide-renderer { background: var(--qf-raised) !important; }',
+            'ytmusic-guide-entry-renderer[active] { background: var(--qf-selected-fill) !important; }',
+            'ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-listbox { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
+            'ytmusic-player-bar { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); box-shadow: 0 -4px 14px var(--qf-shadow); color: var(--qf-text); }',
+            'ytmusic-player-bar img { border-radius: 8px; }',
+            'ytmusic-player-bar .title { color: var(--qf-text) !important; }',
+            'ytmusic-player-bar .byline { color: var(--qf-text2) !important; }',
+            'ytmusic-player-bar tp-yt-paper-icon-button, ytmusic-player-bar yt-icon-button { color: var(--qf-text) !important; }',
+            'ytmusic-player-page { background: var(--qf-bg) !important; }',
+            'tp-yt-paper-tab.iron-selected { color: var(--qf-text) !important; }'
         ].join('\\n');
         function inScope(loc) {
-            return loc.hostname === 'music.youtube.com' && loc.pathname === '/';
+            return loc.hostname === 'music.youtube.com';
         }
         function apply() {
             var existing = document.getElementById(STYLE_ID);
@@ -182,7 +224,10 @@ final class WebModel: NSObject {
                 return;
             }
             if (existing) {
-                if (existing.getAttribute('data-version') !== VERSION) existing.textContent = CSS;
+                if (existing.getAttribute('data-version') !== VERSION) {
+                    existing.textContent = CSS;
+                    existing.setAttribute('data-version', VERSION);
+                }
                 return;
             }
             var style = document.createElement('style');
@@ -208,6 +253,22 @@ final class WebModel: NSObject {
         apply();
     })();
     """
+
+    /// Obsidian Glass tokens for the provider skin, generated from the SwiftUI palette. It defines only
+    /// `--qf-*` custom properties, so it changes nothing by itself; the skins above use them.
+    static func obsidianTokensSource(reduceTransparency: Bool, increaseContrast: Bool) -> String {
+        let css = jsonLiteral(ObsidianGlassWeb.tokenCSS(reduceTransparency: reduceTransparency, increaseContrast: increaseContrast))
+        return """
+        (function () {
+            var ID = 'qf-obsidian-tokens';
+            if (document.getElementById(ID)) return;
+            var style = document.createElement('style');
+            style.id = ID;
+            style.textContent = \(css);
+            (document.head || document.documentElement).appendChild(style);
+        })();
+        """
+    }
 
     init(
         platform: Platform,
@@ -937,6 +998,21 @@ final class WebModel: NSObject {
         if platform.id == "youtube" || platform.id == "youtube_music" {
             controller.addUserScript(WKUserScript(
                 source: Self.keepVisibleSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
+        if platform.id == "youtube" || platform.id == "youtube_music" {
+            // Reduce Transparency and Increase Contrast are read when the page's scripts are installed.
+            #if canImport(UIKit)
+            let reduceTransparency = UIAccessibility.isReduceTransparencyEnabled
+            let increaseContrast = UIAccessibility.isDarkerSystemColorsEnabled
+            #else
+            let reduceTransparency = false
+            let increaseContrast = false
+            #endif
+            controller.addUserScript(WKUserScript(
+                source: Self.obsidianTokensSource(reduceTransparency: reduceTransparency, increaseContrast: increaseContrast),
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             ))

@@ -1,25 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const path = require('path');
 const { JSDOM } = require('jsdom');
+const { adapterSource, LAYOUT, declaredProperties } = require('./skin-rules');
 
-// The YouTube Music adapter lives in WebModel.swift as a Swift multi-line string. Read it from
-// there so the test checks the shipped script (QF-NATIVE-UI-001C).
-function adapterSource() {
-  const swift = fs.readFileSync(path.join(__dirname, '..', '..', 'QuietFeed', 'Web', 'WebModel.swift'), 'utf8');
-  const marker = 'static let youTubeMusicStyleSource = """\n';
-  const start = swift.indexOf(marker);
-  assert.notEqual(start, -1, 'youTubeMusicStyleSource not found');
-  const bodyStart = start + marker.length;
-  const end = swift.indexOf('\n    """', bodyStart);
-  return swift.slice(bodyStart, end)
-    .split('\n').map(line => line.replace(/^    /, '')).join('\n')
-    .replace(/\\\(youTubeMusicStyleVersion\)/g, '2')
-    .replace(/\\\\/g, '\\');
-}
-
-const SOURCE = adapterSource();
+const { source: SOURCE, version: VERSION } = adapterSource('youTubeMusicStyleSource', 'youTubeMusicStyleVersion');
 
 function open(url) {
   const dom = new JSDOM('<!doctype html><html><head></head><body><main>home</main></body></html>', {
@@ -29,59 +13,76 @@ function open(url) {
   return dom;
 }
 const styles = dom => dom.window.document.querySelectorAll('#qf-youtube-music-style');
+const css = dom => styles(dom)[0].textContent;
 
-test('the home page gets one versioned style element', () => {
-  const dom = open('https://music.youtube.com/');
-  assert.equal(styles(dom).length, 1);
-  assert.equal(styles(dom)[0].getAttribute('data-version'), '2');
-  assert.match(styles(dom)[0].textContent, /ytmusic-two-row-item-renderer/);
-  dom.window.close();
+test('every YouTube Music page gets one versioned skin', () => {
+  for (const url of ['https://music.youtube.com/', 'https://music.youtube.com/explore', 'https://music.youtube.com/library',
+    'https://music.youtube.com/watch?v=abc', 'https://music.youtube.com/search?q=x', 'https://music.youtube.com/playlist?list=PL1']) {
+    const dom = open(url);
+    assert.equal(styles(dom).length, 1, url);
+    assert.equal(styles(dom)[0].getAttribute('data-version'), VERSION);
+    dom.window.close();
+  }
 });
 
-test('the duplicate provider search is hidden on home; the guide menu and sign-in link are not', () => {
-  const dom = open('https://music.youtube.com/');
-  const css = styles(dom)[0].textContent;
-  assert.match(css, /ytmusic-nav-bar ytmusic-search-box \{ display: none !important; \}/);
-  // Rules must never hide the guide, the sign-in link, or the playback bar.
-  assert.doesNotMatch(css, /guide-button|ServiceLogin|player-bar|ytmusic-player/);
-  dom.window.close();
-});
-
-test('login, search, playback, and other pages are untouched', () => {
-  for (const url of [
-    'https://music.youtube.com/watch?v=abc',
-    'https://music.youtube.com/search?q=x',
-    'https://music.youtube.com/playlist?list=PL1',
-    'https://accounts.google.com/ServiceLogin',
-    'https://m.youtube.com/'
-  ]) {
+test('sign-in and other hosts are left untouched', () => {
+  for (const url of ['https://accounts.google.com/ServiceLogin', 'https://m.youtube.com/', 'https://example.com/']) {
     const dom = open(url);
     assert.equal(styles(dom).length, 0, url);
     dom.window.close();
   }
 });
 
-test('in-app navigation removes the style off home and restores it on return', () => {
+test('the skin is visual only: nothing is hidden, moved, or resized', () => {
+  const dom = open('https://music.youtube.com/');
+  const offending = declaredProperties(css(dom)).filter(name => LAYOUT.test(name));
+  assert.deepEqual(offending, []);
+  dom.window.close();
+});
+
+test('the provider search box is back: it is restyled, not hidden', () => {
+  const dom = open('https://music.youtube.com/');
+  const sheet = css(dom);
+  assert.doesNotMatch(sheet, /display/);
+  assert.match(sheet, /ytmusic-search-box \.search-box \{ background: var\(--qf-panel\)/);
+  assert.match(sheet, /ytmusic-nav-bar \{ background: var\(--qf-bar\)/);
+  dom.window.close();
+});
+
+test('the original mini player keeps its place; only its surface, text, icons, and artwork corners change', () => {
+  const dom = open('https://music.youtube.com/');
+  const rules = css(dom).split('\n').filter(line => line.startsWith('ytmusic-player-bar'));
+  assert.ok(rules.length >= 3, 'mini player rules present');
+  const properties = new Set(rules.flatMap(rule => declaredProperties(rule)));
+  for (const name of properties) {
+    assert.ok(['background', 'border-top', 'box-shadow', 'color', 'border-radius'].includes(name), `unexpected ${name}`);
+  }
+  assert.doesNotMatch(css(dom), /object-fit/, 'artwork fitting is never overridden');
+  dom.window.close();
+});
+
+test('YouTube Music\'s theme variables map to the shared tokens; no colours are invented', () => {
+  const dom = open('https://music.youtube.com/');
+  const sheet = css(dom);
+  assert.match(sheet, /--ytmusic-general-background-a: var\(--qf-bg\) !important/);
+  assert.match(sheet, /--paper-slider-active-color: var\(--qf-cyan\)/);
+  assert.doesNotMatch(sheet, /#[0-9a-f]{3,8}\b/i);
+  dom.window.close();
+});
+
+test('in-app navigation keeps the skin across pages', () => {
   const dom = open('https://music.youtube.com/');
   dom.window.history.pushState({}, '', '/watch?v=abc');
-  assert.equal(styles(dom).length, 0);
-  dom.window.history.pushState({}, '', '/');
+  assert.equal(styles(dom).length, 1);
+  dom.window.history.pushState({}, '', '/library');
   assert.equal(styles(dom).length, 1);
   dom.window.close();
 });
 
-test('evaluating the adapter again does not duplicate the style or listeners', () => {
+test('evaluating the skin again does not duplicate the style or listeners', () => {
   const dom = open('https://music.youtube.com/');
   dom.window.eval(SOURCE);
   dom.window.eval(SOURCE);
   assert.equal(styles(dom).length, 1);
-  dom.window.close();
-});
-
-test('the style never overrides artwork fitting or styles the mini player', () => {
-  const dom = open('https://music.youtube.com/');
-  const css = styles(dom)[0].textContent;
-  assert.doesNotMatch(css, /object-fit/);
-  assert.doesNotMatch(css, /ytmusic-player-bar/);
   dom.window.close();
 });

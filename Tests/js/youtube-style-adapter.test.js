@@ -1,25 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('fs');
-const path = require('path');
 const { JSDOM } = require('jsdom');
+const { adapterSource, LAYOUT, declaredProperties } = require('./skin-rules');
 
-// The adapter lives in WebModel.swift as a Swift multi-line string (the same pattern as the other
-// WKUserScript sources). Read it from there so the test checks the shipped script.
-function adapterSource() {
-  const swift = fs.readFileSync(path.join(__dirname, '..', '..', 'QuietFeed', 'Web', 'WebModel.swift'), 'utf8');
-  const marker = 'static let youTubeStyleSource = """\n';
-  const start = swift.indexOf(marker);
-  assert.notEqual(start, -1, 'youTubeStyleSource not found');
-  const bodyStart = start + marker.length;
-  const end = swift.indexOf('\n    """', bodyStart);
-  return swift.slice(bodyStart, end)
-    .split('\n').map(line => line.replace(/^    /, '')).join('\n')
-    .replace(/\\\(youTubeStyleVersion\)/g, '3')
-    .replace(/\\\\/g, '\\');
-}
-
-const SOURCE = adapterSource();
+// The YouTube skin lives in WebModel.swift as a Swift multi-line string; the test reads the shipped script.
+const { source: SOURCE, version: VERSION } = adapterSource('youTubeStyleSource', 'youTubeStyleVersion');
 
 function open(url) {
   const dom = new JSDOM('<!doctype html><html><head></head><body><main>page</main></body></html>', {
@@ -29,40 +14,29 @@ function open(url) {
   return dom;
 }
 const styles = dom => dom.window.document.querySelectorAll('#qf-youtube-style');
+const css = dom => styles(dom)[0].textContent;
 
-test('feed and watch pages get one versioned style element', () => {
-  for (const url of ['https://m.youtube.com/', 'https://m.youtube.com/watch?v=abc', 'https://www.youtube.com/results?search_query=x']) {
+test('every YouTube page gets one versioned skin, not only feed and watch', () => {
+  for (const url of ['https://m.youtube.com/', 'https://m.youtube.com/watch?v=abc', 'https://www.youtube.com/results?search_query=x',
+    'https://m.youtube.com/feed/subscriptions', 'https://m.youtube.com/channel/UC123', 'https://m.youtube.com/shorts/abc',
+    'https://m.youtube.com/playlist?list=WL', 'https://m.youtube.com/feed/library']) {
     const dom = open(url);
     assert.equal(styles(dom).length, 1, url);
-    assert.equal(styles(dom)[0].getAttribute('data-version'), '3');
-    assert.match(styles(dom)[0].textContent, /border-radius/);
+    assert.equal(styles(dom)[0].getAttribute('data-version'), VERSION);
     dom.window.close();
   }
 });
 
-test('feed cards use the tighter 14pt gap and sections use a 4pt gap', () => {
-  const dom = open('https://m.youtube.com/');
-  const css = styles(dom)[0].textContent;
-  assert.match(css, /ytm-rich-item-renderer[^}]*margin: 0 12px 14px/);
-  assert.match(css, /ytm-rich-section-renderer \{ margin: 0 0 4px; \}/);
-  dom.window.close();
-});
-
-test('sign-in, account, and consent pages are left untouched', () => {
-  for (const url of [
-    'https://accounts.google.com/ServiceLogin',
-    'https://m.youtube.com/signin?next=/',
-    'https://consent.youtube.com/m?continue=x',
-    'https://m.youtube.com/accounts/logout',
-    'https://m.youtube.com/channel/UC123'
-  ]) {
+test('sign-in, account, and consent pages keep YouTube\'s own appearance', () => {
+  for (const url of ['https://accounts.google.com/ServiceLogin', 'https://m.youtube.com/signin?next=/',
+    'https://consent.youtube.com/m?continue=x', 'https://m.youtube.com/accounts/logout']) {
     const dom = open(url);
     assert.equal(styles(dom).length, 0, url);
     dom.window.close();
   }
 });
 
-test('other hosts never receive the YouTube style', () => {
+test('other hosts never receive the YouTube skin', () => {
   for (const url of ['https://music.youtube.com/', 'https://example.com/watch', 'https://youtube.example.org/']) {
     const dom = open(url);
     assert.equal(styles(dom).length, 0, url);
@@ -70,17 +44,51 @@ test('other hosts never receive the YouTube style', () => {
   }
 });
 
-test('in-app navigation removes the style outside scope and restores it on return', () => {
-  const dom = open('https://m.youtube.com/watch?v=abc');
-  assert.equal(styles(dom).length, 1);
-  dom.window.history.pushState({}, '', '/signin');
-  assert.equal(styles(dom).length, 0, 'sign-in page must not keep the style');
-  dom.window.history.pushState({}, '', '/watch?v=def');
-  assert.equal(styles(dom).length, 1, 'returning to watch restores the style');
+test('the skin is visual only: nothing is hidden, moved, or resized', () => {
+  const dom = open('https://m.youtube.com/');
+  const offending = declaredProperties(css(dom)).filter(name => LAYOUT.test(name));
+  assert.deepEqual(offending, []);
   dom.window.close();
 });
 
-test('evaluating the adapter again does not duplicate the style or the listeners', () => {
+test('the original header and bottom navigation are restyled in place, never hidden', () => {
+  const dom = open('https://m.youtube.com/');
+  const sheet = css(dom);
+  assert.match(sheet, /ytm-mobile-topbar-renderer[^{]*\{ background: var\(--qf-bar\)/);
+  assert.match(sheet, /ytm-pivot-bar-renderer \{ background: var\(--qf-bar\)/);
+  assert.match(sheet, /ytm-pivot-bar-item-renderer \[aria-selected="true"\] \{ color: var\(--qf-cyan\)/);
+  dom.window.close();
+});
+
+test('YouTube\'s theme variables map to the shared Obsidian Glass tokens; no colours are invented', () => {
+  const dom = open('https://m.youtube.com/');
+  const sheet = css(dom);
+  assert.match(sheet, /--yt-spec-base-background: var\(--qf-bg\) !important/);
+  assert.match(sheet, /--yt-spec-text-primary: var\(--qf-text\) !important/);
+  assert.match(sheet, /--yt-spec-call-to-action: var\(--qf-cyan\) !important/);
+  assert.doesNotMatch(sheet, /#[0-9a-f]{3,8}\b/i, 'colours come from --qf-* tokens');
+  dom.window.close();
+});
+
+test('the player keeps its video untouched; only progress and popovers are restyled', () => {
+  const dom = open('https://m.youtube.com/watch?v=abc');
+  const sheet = css(dom);
+  assert.match(sheet, /\.ytp-play-progress[^{]*\{ background: var\(--qf-cyan\)/);
+  assert.doesNotMatch(sheet, /(^|[\s,])video[\s,{]/m, 'the video element is never styled');
+  assert.doesNotMatch(sheet, /#player-container/, 'the player container keeps its layout');
+  dom.window.close();
+});
+
+test('in-app navigation removes the skin on sign-in and restores it on return', () => {
+  const dom = open('https://m.youtube.com/watch?v=abc');
+  dom.window.history.pushState({}, '', '/signin');
+  assert.equal(styles(dom).length, 0);
+  dom.window.history.pushState({}, '', '/feed/subscriptions');
+  assert.equal(styles(dom).length, 1);
+  dom.window.close();
+});
+
+test('evaluating the skin again does not duplicate the style or the listeners', () => {
   const dom = open('https://m.youtube.com/');
   dom.window.eval(SOURCE);
   dom.window.eval(SOURCE);
@@ -88,17 +96,13 @@ test('evaluating the adapter again does not duplicate the style or the listeners
   dom.window.close();
 });
 
-// QF-NATIVE-UI-001B2: the player rule targets the container measured on a watch page
-// (#player-container-id, 402x226 at full width). It must never change how the video is fitted,
-// so the original aspect ratio is preserved.
-test('the watch-page player rule targets the measured container and keeps the video fit', () => {
-  const dom = open('https://m.youtube.com/watch?v=abc');
-  const style = dom.window.document.getElementById('qf-youtube-style').textContent;
-  const playerRule = style.split('\n').find(line => line.indexOf('#player-container-id') !== -1);
-  assert.ok(playerRule, 'player rule present');
-  assert.match(playerRule, /margin: 0 12px/);
-  assert.match(playerRule, /border-radius: 16px/);
-  assert.doesNotMatch(style, /object-fit/, 'the video fit must not be overridden');
-  assert.doesNotMatch(style, /#player-container[,\s{]/, 'only the measured container is targeted');
+test('an older style version is replaced in place', () => {
+  const dom = new JSDOM('<!doctype html><html><head><style id="qf-youtube-style" data-version="3">old</style></head><body></body></html>', {
+    url: 'https://m.youtube.com/', runScripts: 'outside-only'
+  });
+  dom.window.eval(SOURCE);
+  assert.equal(styles(dom).length, 1);
+  assert.equal(styles(dom)[0].getAttribute('data-version'), VERSION);
+  assert.notEqual(css(dom), 'old');
   dom.window.close();
 });

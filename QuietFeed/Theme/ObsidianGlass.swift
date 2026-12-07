@@ -3,24 +3,90 @@ import SwiftUI
 import UIKit
 #endif
 
+/// Obsidian Glass colour values, shared by the SwiftUI colours below and the provider web skin
+/// (`ObsidianGlassWeb`), so the two cannot drift apart.
+enum ObsidianGlassPalette {
+    struct RGB: Equatable {
+        let red: Int
+        let green: Int
+        let blue: Int
+
+        var color: Color { Color(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255) }
+        var css: String { "rgb(\(red), \(green), \(blue))" }
+        func css(alpha: Double) -> String { "rgba(\(red), \(green), \(blue), \(alpha))" }
+    }
+
+    static let background = RGB(red: 5, green: 8, blue: 15)
+    static let raisedBackground = RGB(red: 8, green: 18, blue: 30)
+    static let panel = RGB(red: 16, green: 28, blue: 43)
+    static let highlight = RGB(red: 38, green: 59, blue: 80)
+    static let cyan = RGB(red: 104, green: 234, blue: 245)
+    static let electricBlue = RGB(red: 22, green: 139, blue: 184)
+    static let primaryText = RGB(red: 245, green: 247, blue: 250)
+    static let secondaryText = RGB(red: 167, green: 178, blue: 192)
+    static let glassSurface = RGB(red: 20, green: 35, blue: 51)
+    static let elevatedSurface = RGB(red: 28, green: 45, blue: 61)
+    static let destructive = RGB(red: 255, green: 69, blue: 58)
+    static let success = RGB(red: 48, green: 209, blue: 88)
+}
+
 enum ObsidianGlass {
-    static let background = Color(red: 5 / 255, green: 8 / 255, blue: 15 / 255)
-    static let raisedBackground = Color(red: 8 / 255, green: 18 / 255, blue: 30 / 255)
-    static let panel = Color(red: 16 / 255, green: 28 / 255, blue: 43 / 255)
-    static let highlight = Color(red: 38 / 255, green: 59 / 255, blue: 80 / 255)
-    static let cyan = Color(red: 104 / 255, green: 234 / 255, blue: 245 / 255)
-    static let electricBlue = Color(red: 22 / 255, green: 139 / 255, blue: 184 / 255)
+    static let background = ObsidianGlassPalette.background.color
+    static let raisedBackground = ObsidianGlassPalette.raisedBackground.color
+    static let panel = ObsidianGlassPalette.panel.color
+    static let highlight = ObsidianGlassPalette.highlight.color
+    static let cyan = ObsidianGlassPalette.cyan.color
+    static let electricBlue = ObsidianGlassPalette.electricBlue.color
     static let indigo = Color(red: 0.28, green: 0.25, blue: 0.62)
-    static let primaryText = Color(red: 245 / 255, green: 247 / 255, blue: 250 / 255)
-    static let secondaryText = Color(red: 167 / 255, green: 178 / 255, blue: 192 / 255)
+    static let primaryText = ObsidianGlassPalette.primaryText.color
+    static let secondaryText = ObsidianGlassPalette.secondaryText.color
     static let hairline = Color.white.opacity(0.16)
     /// Header-spec tokens (QF-NATIVE-HEADER-003): glass and elevated surfaces, a destructive colour.
-    static let glassSurface = Color(red: 20 / 255, green: 35 / 255, blue: 51 / 255)
-    static let elevatedSurface = Color(red: 28 / 255, green: 45 / 255, blue: 61 / 255)
-    static let destructive = Color(red: 255 / 255, green: 69 / 255, blue: 58 / 255)
-    static let success = Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
+    static let glassSurface = ObsidianGlassPalette.glassSurface.color
+    static let elevatedSurface = ObsidianGlassPalette.elevatedSurface.color
+    static let destructive = ObsidianGlassPalette.destructive.color
+    static let success = ObsidianGlassPalette.success.color
     static let selectedHairline = cyan.opacity(0.72)
     static let restrainedShadow = Color.black.opacity(0.28)
+}
+
+/// Obsidian Glass as CSS custom properties for the provider skin (QF-PLATFORM-SKIN-002). The values
+/// come from `ObsidianGlassPalette`, and the surface mirrors `ObsidianGlassSurface`. Glass is a
+/// lightweight translucent gradient with a hairline border, never a backdrop blur.
+enum ObsidianGlassWeb {
+    static func tokenCSS(reduceTransparency: Bool, increaseContrast: Bool) -> String {
+        let p = ObsidianGlassPalette.self
+        let barAlpha = reduceTransparency ? 1.0 : 0.96
+        let surface = reduceTransparency
+            ? p.panel.css
+            : "linear-gradient(135deg, \(p.highlight.css(alpha: 0.52)), \(p.panel.css(alpha: 0.82)) 50%, \(p.raisedBackground.css(alpha: 0.94)))"
+        let tokens: [(String, String)] = [
+            ("bg", p.background.css),
+            ("raised", p.raisedBackground.css),
+            ("panel", p.panel.css),
+            ("highlight", p.highlight.css),
+            ("glass", p.glassSurface.css),
+            ("elevated", p.elevatedSurface.css),
+            ("cyan", p.cyan.css),
+            ("blue", p.electricBlue.css),
+            ("text", p.primaryText.css),
+            ("text2", p.secondaryText.css),
+            ("hairline", increaseContrast ? "rgba(255, 255, 255, 0.32)" : "rgba(255, 255, 255, 0.16)"),
+            ("selected-hairline", p.cyan.css(alpha: 0.72)),
+            ("selected-fill", p.cyan.css(alpha: 0.16)),
+            ("pressed", p.cyan.css(alpha: 0.10)),
+            ("chip", p.highlight.css(alpha: reduceTransparency ? 1 : 0.60)),
+            ("shadow", "rgba(0, 0, 0, 0.28)"),
+            ("surface", surface),
+            ("bar", "linear-gradient(180deg, \(p.glassSurface.css(alpha: barAlpha)), \(p.raisedBackground.css(alpha: barAlpha)))"),
+            ("sheet", "linear-gradient(180deg, \(p.elevatedSurface.css), \(p.glassSurface.css))"),
+            ("radius", "16px"),
+            ("radius-large", "24px"),
+            ("radius-pill", "999px"),
+            ("font", "-apple-system, BlinkMacSystemFont, \"SF Pro Text\", system-ui, sans-serif")
+        ]
+        return ":root{" + tokens.map { "--qf-\($0.0): \($0.1);" }.joined() + "}"
+    }
 }
 
 /// Restrained provider identity used on top of the single Obsidian Glass appearance.
