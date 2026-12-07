@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-07 — Inset glass mini player, collapsed state only (QF-SKIN-002)
+
+- Captured with a temporary DEBUG probe (removed): YouTube Music sets `player-page-open` on `ytmusic-player-bar` while Now Playing is open.
+- The mini player inset (12pt sides, 8pt above the bottom bar, 20pt corners, cyan-tinted border) now applies only to `ytmusic-player-bar:not([player-page-open])`.
+- Simulator: collapsed mini player is an inset glass card with the cyan progress line; Now Playing renders fully. JS 97/97, full Swift suite 213/214 (1 skipped by design).
+
 ## 2026-12-07 — Single-row header for YouTube and YouTube Music (QF-OBSIDIAN-SKIN-003 phase 3)
 
 - The provider's own top bar is the header. QuietFeed's account button and Close sit in an 88pt slot the bar keeps free at its end (`SiteBarSlot.trailingRow`, anchor trailing mode). The provider logo stays visible; QuietFeed's capsule, title, "Main", and status text are gone from these two platforms.

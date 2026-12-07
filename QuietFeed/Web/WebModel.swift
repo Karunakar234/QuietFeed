@@ -184,8 +184,9 @@ final class WebModel: NSObject {
 
     /// Versioned YouTube Music skin (QF-PLATFORM-SKIN-002, QF-OBSIDIAN-SKIN-003). It restyles the
     /// original nav bar, search box, chips, rows, artwork, menus, guide, Now Playing progress, and the
-    /// provider's own mini player surface. It makes no layout changes: insetting the mini player blanked
-    /// the expanded Now Playing page, which shares that bar (simulator, 2026-12-07).
+    /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
+    /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
+    /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
     static let youTubeMusicStyleVersion = 4
     static let youTubeMusicStyleSource = """
     (function () {
@@ -225,6 +226,7 @@ final class WebModel: NSObject {
             'ytmusic-guide-entry-renderer[active] { background: var(--qf-selected-fill) !important; }',
             'ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-listbox { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             'ytmusic-player-bar { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-border); box-shadow: 0 -6px 18px var(--qf-shadow); color: var(--qf-text); }',
+            'ytmusic-player-bar:not([player-page-open]) { left: 12px !important; right: 12px !important; width: auto !important; bottom: 8px !important; border: 1px solid var(--qf-border) !important; border-radius: 20px !important; overflow: hidden; }',
             'ytmusic-player-bar #progress-bar, ytmusic-player-page #progress-bar { --paper-slider-active-color: var(--qf-cyan) !important; --paper-slider-knob-color: var(--qf-cyan) !important; --paper-progress-active-color: var(--qf-cyan) !important; --paper-slider-container-color: rgba(167, 178, 192, 0.25) !important; }',
             '#progress-bar #primaryProgress, #progress-bar .slider-knob-inner { background-color: var(--qf-cyan) !important; border-color: var(--qf-cyan) !important; }',
             'ytmusic-player-bar img { border-radius: 8px; }',

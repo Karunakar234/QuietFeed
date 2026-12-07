@@ -33,11 +33,11 @@ test('sign-in and other hosts are left untouched', () => {
   }
 });
 
-// No layout changes on YouTube Music. Insetting the mini player (left, right, bottom, overflow) blanked
-// the expanded Now Playing page on the simulator, because the same bar hosts its controls.
-const ALLOWED_LAYOUT = {};
+// The only layout change: the mini player's inset, and only while collapsed. The same bar hosts the
+// expanded Now Playing controls (marked player-page-open); insetting it there blanked that page.
+const ALLOWED_LAYOUT = { 'ytmusic-player-bar:not([player-page-open])': ['left', 'right', 'width', 'bottom', 'overflow'] };
 
-test('the skin makes no layout changes', () => {
+test('layout changes are limited to the collapsed mini player inset', () => {
   const dom = open('https://music.youtube.com/');
   assert.deepEqual(layoutViolations(css(dom), ALLOWED_LAYOUT), []);
   dom.window.close();
@@ -52,17 +52,29 @@ test('the provider search box is back: it is restyled, not hidden', () => {
   dom.window.close();
 });
 
-test('the provider mini player gets a glass surface and cyan progress, and keeps its geometry', () => {
+test('the collapsed mini player is an inset rounded card; the expanded player keeps its geometry', () => {
   const dom = open('https://music.youtube.com/');
   const sheet = css(dom);
-  assert.match(sheet, /ytmusic-player-bar \{ background: var\(--qf-bar\) !important; border-top: 1px solid var\(--qf-border\)/);
+  assert.match(sheet, /ytmusic-player-bar:not\(\[player-page-open\]\) \{ left: 12px !important; right: 12px !important; width: auto !important; bottom: 8px !important;[^}]*border-radius: 20px/);
   assert.match(sheet, /#progress-bar[^{]*\{ --paper-slider-active-color: var\(--qf-cyan\) !important/);
-  const rules = sheet.split('\n').filter(line => line.startsWith('ytmusic-player-bar'));
-  const properties = new Set(rules.flatMap(rule => declaredProperties(rule)));
+  // Every other player bar rule applies in both states, so it may not move or clip the bar.
+  const always = sheet.split('\n').filter(line => line.startsWith('ytmusic-player-bar') && !line.startsWith('ytmusic-player-bar:not([player-page-open])'));
+  const properties = new Set(always.flatMap(rule => declaredProperties(rule)));
   for (const name of ['display', 'visibility', 'top', 'bottom', 'left', 'right', 'width', 'height', 'position', 'transform', 'opacity', 'overflow']) {
-    assert.equal(properties.has(name), false, `mini player must not set ${name}`);
+    assert.equal(properties.has(name), false, `player bar must not set ${name} in both states`);
   }
   assert.doesNotMatch(sheet, /object-fit/, 'artwork fitting is never overridden');
+  dom.window.close();
+});
+
+test('the inset never applies to the expanded player', () => {
+  const dom = open('https://music.youtube.com/');
+  const style = dom.window.document.createElement('div');
+  style.innerHTML = '<ytmusic-player-bar player-page-open></ytmusic-player-bar><ytmusic-player-bar></ytmusic-player-bar>';
+  dom.window.document.body.appendChild(style);
+  const [expandedBar, collapsedBar] = style.querySelectorAll('ytmusic-player-bar');
+  assert.notEqual(dom.window.getComputedStyle(expandedBar).bottom, '8px', 'expanded: no inset');
+  assert.equal(dom.window.getComputedStyle(collapsedBar).bottom, '8px', 'collapsed: inset');
   dom.window.close();
 });
 
