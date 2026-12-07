@@ -34,4 +34,20 @@ function declaredProperties(css) {
   return names;
 }
 
-module.exports = { adapterSource, LAYOUT, declaredProperties };
+/**
+ * Layout declarations outside the allowlist. `allowed` maps a rule's selector (exact text before
+ * the brace) to the layout properties it may set.
+ */
+function layoutViolations(css, allowed) {
+  const out = [];
+  for (const rule of css.match(/[^{}]+\{[^}]*\}/g) || []) {
+    const selector = rule.slice(0, rule.indexOf('{')).trim();
+    for (const name of declaredProperties(rule)) {
+      if (!LAYOUT.test(name)) continue;
+      if (!(allowed[selector] || []).includes(name)) out.push(`${selector} { ${name} }`);
+    }
+  }
+  return out;
+}
+
+module.exports = { adapterSource, LAYOUT, declaredProperties, layoutViolations };

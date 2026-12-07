@@ -153,6 +153,14 @@ struct PlatformScreen: View {
                     if minimized { miniControls }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // QuietFeed's floating navigation replaces the provider's own bottom bar (hidden by the
+                // skin), so there is one bar. The provider's mini player sits directly above it.
+                .safeAreaInset(edge: .bottom) {
+                    if !platformTabs.isEmpty && !minimized && !videoFullscreen {
+                        PlatformNavigationBar(items: platformTabs)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
                 // reports frame by frame, so they line up with the site's icons and slide away
                 // with its bar rather than over the content.
@@ -322,6 +330,16 @@ struct PlatformScreen: View {
             Button("OK", role: .cancel) { miniPlayerExplanation = nil }
         } message: {
             Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
+        }
+    }
+
+    /// The provider destinations in QuietFeed's bottom navigation (YouTube and YouTube Music only).
+    private var platformTabs: [PlatformNavigationBar.Item] {
+        let active = PlatformTabs.activeTabID(for: platform.id, url: model?.currentURL)
+        return PlatformTabs.tabs(for: platform.id).map { tab in
+            PlatformNavigationBar.Item(id: tab.id, title: tab.title, symbol: tab.symbol, isActive: tab.id == active) {
+                if tab.id == "home" { model?.loadHome() } else { session.open(platform, at: tab.url) }
+            }
         }
     }
 
@@ -840,6 +858,51 @@ struct PlatformSwitcherSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(ObsidianGlass.panel)
+    }
+}
+
+/// The floating platform navigation: an Obsidian Glass surface with the cyan selected state and a
+/// restrained glow. Items are supplied by the platform screen, so the bar never decides destinations.
+private struct PlatformNavigationBar: View {
+    struct Item: Identifiable {
+        let id: String
+        let title: String
+        let symbol: String
+        var isActive = false
+        let action: () -> Void
+    }
+
+    let items: [Item]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        HStack(spacing: Space.s4) {
+            ForEach(items) { item in
+                Button(action: item.action) {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 20, weight: .semibold))
+                            .shadow(color: item.isActive ? ObsidianGlass.cyan.opacity(0.55) : .clear, radius: 6)
+                        // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Text(item.title)
+                                .font(.caption2.weight(.medium))
+                                .lineLimit(1)
+                        }
+                    }
+                    .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(item.isActive ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .obsidianGlassSurface(cornerRadius: 24)
+        .padding(.horizontal, Space.s12)
+        .padding(.bottom, Space.s4)
     }
 }
 

@@ -94,11 +94,12 @@ final class WebModel: NSObject {
         return source
     }()
 
-    /// Versioned YouTube skin (QF-PLATFORM-SKIN-002). Visual only: it maps YouTube's own theme
-    /// variables and restyles the original header, bottom navigation, chips, search, menus, sheets,
-    /// buttons, and player progress with the `--qf-*` Obsidian Glass tokens. It never hides, moves,
-    /// resizes, or rewires a control, and sign-in, account, and consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 4
+    /// Versioned YouTube skin (QF-PLATFORM-SKIN-002, QF-OBSIDIAN-SKIN-003). It maps YouTube's own
+    /// theme variables to the `--qf-*` Obsidian Glass tokens and restyles the original header, chips,
+    /// cards, search, menus, sheets, buttons, and player progress. Layout changes are limited to an
+    /// allowlist checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider bottom bar,
+    /// which QuietFeed's own navigation replaces. Sign-in, account, and consent pages keep YouTube's look.
+    static let youTubeStyleVersion = 5
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -111,16 +112,22 @@ final class WebModel: NSObject {
             '.yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; }',
             '.yt-spec-button-shape-next--tonal { background: var(--qf-chip) !important; color: var(--qf-text) !important; }',
             '.yt-spec-button-shape-next--outline { border-color: var(--qf-hairline) !important; color: var(--qf-text) !important; }',
+            '.ytSpecButtonShapeNextFilled.ytSpecButtonShapeNextMono { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; }',
+            '.ytSpecButtonShapeNextTonal { background: var(--qf-chip) !important; color: var(--qf-text) !important; }',
+            '.ytSpecButtonShapeNextOutline { border-color: var(--qf-border) !important; color: var(--qf-text) !important; background: var(--qf-chip) !important; }',
             '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
             'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
             'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             'ytm-mobile-topbar-renderer, header.mobile-topbar-header { background: var(--qf-bar) !important; border-bottom: 1px solid var(--qf-hairline); box-shadow: 0 4px 14px var(--qf-shadow); }',
-            'ytm-pivot-bar-renderer { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); }',
-            'ytm-pivot-bar-item-renderer { color: var(--qf-text2); }',
-            'ytm-pivot-bar-item-renderer [aria-selected="true"] { color: var(--qf-cyan) !important; }',
-            'ytm-chip-cloud-chip-renderer { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-pill) !important; }',
-            'ytm-chip-cloud-chip-renderer[aria-selected="true"], ytm-chip-cloud-chip-renderer .selected { background: var(--qf-selected-fill) !important; border-color: var(--qf-selected-hairline) !important; color: var(--qf-text) !important; }',
+            'ytm-pivot-bar-renderer { display: none !important; }',
+            '.ytChipShapeChip { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
+            '.ytChipShapeChip.ytChipShapeActive { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; border-color: var(--qf-cyan) !important; box-shadow: 0 0 12px var(--qf-glow); }',
+            'ytm-rich-item-renderer { margin: 0 12px 18px !important; max-width: calc(100% - 24px) !important; }',
+            'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model { max-width: 100% !important; }',
+            'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage { border-radius: var(--qf-radius) !important; overflow: hidden; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
             'ytm-rich-item-renderer img, ytm-thumbnail-cover img { border-radius: 14px; }',
+            'yt-thumbnail-badge-view-model [class*="BadgeShape"] { background: rgba(5, 8, 15, 0.78) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: 8px !important; }',
+            '.ytLockupMetadataViewModelTitle { color: var(--qf-text) !important; }',
             'ytm-searchbox input, input.searchbox-input { background: var(--qf-panel) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; caret-color: var(--qf-cyan); }',
             'ytm-comments-entry-point-header-renderer, ytm-slim-video-description-renderer, ytm-structured-description-content-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             'ytm-menu-popup-renderer, ytm-bottom-sheet-renderer, bottom-sheet-container, ytm-engagement-panel { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); }',
@@ -175,10 +182,11 @@ final class WebModel: NSObject {
     })();
     """
 
-    /// Versioned YouTube Music skin (QF-PLATFORM-SKIN-002). Visual only, like the YouTube skin. It
-    /// restyles the original nav bar, search box, chips, menus, guide, and the provider's own mini
-    /// player (background, border, artwork corners, text, icons, progress, shadow) without moving it.
-    static let youTubeMusicStyleVersion = 3
+    /// Versioned YouTube Music skin (QF-PLATFORM-SKIN-002, QF-OBSIDIAN-SKIN-003). It restyles the
+    /// original nav bar, search box, chips, rows, artwork, menus, guide, Now Playing progress, and the
+    /// provider's own mini player surface. It makes no layout changes: insetting the mini player blanked
+    /// the expanded Now Playing page, which shares that bar (simulator, 2026-12-07).
+    static let youTubeMusicStyleVersion = 4
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -191,6 +199,9 @@ final class WebModel: NSObject {
             '.yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; }',
             '.yt-spec-button-shape-next--tonal { background: var(--qf-chip) !important; color: var(--qf-text) !important; }',
             '.yt-spec-button-shape-next--outline { border-color: var(--qf-hairline) !important; color: var(--qf-text) !important; }',
+            '.ytSpecButtonShapeNextFilled.ytSpecButtonShapeNextMono { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; }',
+            '.ytSpecButtonShapeNextTonal { background: var(--qf-chip) !important; color: var(--qf-text) !important; }',
+            '.ytSpecButtonShapeNextOutline { border-color: var(--qf-border) !important; color: var(--qf-text) !important; background: var(--qf-chip) !important; }',
             '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
             'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
             'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
@@ -200,13 +211,22 @@ final class WebModel: NSObject {
             'ytmusic-pivot-bar-renderer { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); }',
             'ytmusic-pivot-bar-item-renderer { color: var(--qf-text2); }',
             'ytmusic-pivot-bar-item-renderer.iron-selected, ytmusic-pivot-bar-item-renderer[aria-selected="true"] { color: var(--qf-cyan) !important; }',
+            'ytmusic-chip-cloud-chip-renderer .gradient-box { background: var(--qf-chip) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
+            'ytmusic-chip-cloud-chip-renderer a { background: transparent !important; color: var(--qf-text) !important; }',
+            'ytmusic-chip-cloud-chip-renderer[is-selected] .gradient-box, ytmusic-chip-cloud-chip-renderer.iron-selected .gradient-box { background: var(--qf-cyan) !important; border-color: var(--qf-cyan) !important; box-shadow: 0 0 12px var(--qf-glow); }',
+            'ytmusic-chip-cloud-chip-renderer[is-selected] a, ytmusic-chip-cloud-chip-renderer.iron-selected a, ytmusic-chip-cloud-chip-renderer[is-selected] yt-formatted-string, ytmusic-chip-cloud-chip-renderer.iron-selected yt-formatted-string { color: var(--qf-bg) !important; }',
             'ytmusic-two-row-item-renderer img { border-radius: 14px; }',
+            'ytmusic-two-row-item-renderer ytmusic-thumbnail-renderer { border-radius: 14px; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
+            'ytmusic-carousel ytmusic-responsive-list-item-renderer, ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-border); border-radius: var(--qf-radius) !important; }',
+            'ytmusic-carousel-shelf-renderer #previous-items-button, ytmusic-carousel-shelf-renderer #next-items-button { background: var(--qf-chip) !important; border: 1px solid var(--qf-border); border-radius: var(--qf-radius-pill) !important; color: var(--qf-text) !important; }',
             'ytmusic-responsive-list-item-renderer img { border-radius: 8px; }',
             'ytmusic-responsive-list-item-renderer:active, ytmusic-two-row-item-renderer:active { background-color: var(--qf-pressed); }',
             'ytmusic-guide-renderer { background: var(--qf-raised) !important; }',
             'ytmusic-guide-entry-renderer[active] { background: var(--qf-selected-fill) !important; }',
             'ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-listbox { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
-            'ytmusic-player-bar { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); box-shadow: 0 -4px 14px var(--qf-shadow); color: var(--qf-text); }',
+            'ytmusic-player-bar { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-border); box-shadow: 0 -6px 18px var(--qf-shadow); color: var(--qf-text); }',
+            'ytmusic-player-bar #progress-bar, ytmusic-player-page #progress-bar { --paper-slider-active-color: var(--qf-cyan) !important; --paper-slider-knob-color: var(--qf-cyan) !important; --paper-progress-active-color: var(--qf-cyan) !important; --paper-slider-container-color: rgba(167, 178, 192, 0.25) !important; }',
+            '#progress-bar #primaryProgress, #progress-bar .slider-knob-inner { background-color: var(--qf-cyan) !important; border-color: var(--qf-cyan) !important; }',
             'ytmusic-player-bar img { border-radius: 8px; }',
             'ytmusic-player-bar .title { color: var(--qf-text) !important; }',
             'ytmusic-player-bar .byline { color: var(--qf-text2) !important; }',

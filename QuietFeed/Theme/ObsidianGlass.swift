@@ -73,6 +73,9 @@ enum ObsidianGlassWeb {
             ("text2", p.secondaryText.css),
             ("hairline", increaseContrast ? "rgba(255, 255, 255, 0.32)" : "rgba(255, 255, 255, 0.16)"),
             ("selected-hairline", p.cyan.css(alpha: 0.72)),
+            // The cyan-tinted edge of `ObsidianGlassSurface` (0.22) and its selected glow.
+            ("border", p.cyan.css(alpha: increaseContrast ? 0.45 : 0.22)),
+            ("glow", p.cyan.css(alpha: 0.35)),
             ("selected-fill", p.cyan.css(alpha: 0.16)),
             ("pressed", p.cyan.css(alpha: 0.10)),
             ("chip", p.highlight.css(alpha: reduceTransparency ? 1 : 0.60)),

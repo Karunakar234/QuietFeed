@@ -369,3 +369,55 @@ enum PlatformOverflowRules {
         }
     }
 }
+
+/// QuietFeed's bottom navigation for YouTube and YouTube Music (QF-OBSIDIAN-SKIN-003): three of the
+/// provider's own destinations, and which one the current page belongs to. The provider's own bottom
+/// bar is hidden by the skin, so these keep its main destinations one tap away.
+enum PlatformTabs {
+    struct Tab: Equatable {
+        let id: String
+        let title: String
+        let symbol: String
+        let url: URL
+    }
+
+    static func tabs(for platformID: String) -> [Tab] {
+        switch platformID {
+        case "youtube":
+            return [
+                tab("home", "Home", "house.fill", "https://m.youtube.com/"),
+                tab("subscriptions", "Subscriptions", "play.square.stack", "https://m.youtube.com/feed/subscriptions"),
+                tab("library", "Library", "books.vertical", "https://m.youtube.com/feed/you")
+            ]
+        case "youtube_music":
+            return [
+                tab("home", "Home", "house.fill", "https://music.youtube.com/"),
+                tab("explore", "Explore", "safari", "https://music.youtube.com/explore"),
+                tab("library", "Library", "music.note.list", "https://music.youtube.com/library")
+            ]
+        default:
+            return []
+        }
+    }
+
+    /// The tab whose section the page is in, or nil for pages outside all three (a video, a search).
+    static func activeTabID(for platformID: String, url: URL?) -> String? {
+        guard let path = url?.path, !tabs(for: platformID).isEmpty else { return nil }
+        if path.isEmpty || path == "/" { return "home" }
+        switch platformID {
+        case "youtube":
+            if path.hasPrefix("/feed/subscriptions") { return "subscriptions" }
+            if path.hasPrefix("/feed/you") || path.hasPrefix("/feed/library") { return "library" }
+        case "youtube_music":
+            if path.hasPrefix("/explore") { return "explore" }
+            if path.hasPrefix("/library") { return "library" }
+        default:
+            break
+        }
+        return nil
+    }
+
+    private static func tab(_ id: String, _ title: String, _ symbol: String, _ url: String) -> Tab {
+        Tab(id: id, title: title, symbol: symbol, url: URL(string: url)!)
+    }
+}

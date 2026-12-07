@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { adapterSource, LAYOUT, declaredProperties } = require('./skin-rules');
+const { adapterSource, declaredProperties, layoutViolations } = require('./skin-rules');
 
 const { source: SOURCE, version: VERSION } = adapterSource('youTubeMusicStyleSource', 'youTubeMusicStyleVersion');
 
@@ -33,10 +33,13 @@ test('sign-in and other hosts are left untouched', () => {
   }
 });
 
-test('the skin is visual only: nothing is hidden, moved, or resized', () => {
+// No layout changes on YouTube Music. Insetting the mini player (left, right, bottom, overflow) blanked
+// the expanded Now Playing page on the simulator, because the same bar hosts its controls.
+const ALLOWED_LAYOUT = {};
+
+test('the skin makes no layout changes', () => {
   const dom = open('https://music.youtube.com/');
-  const offending = declaredProperties(css(dom)).filter(name => LAYOUT.test(name));
-  assert.deepEqual(offending, []);
+  assert.deepEqual(layoutViolations(css(dom), ALLOWED_LAYOUT), []);
   dom.window.close();
 });
 
@@ -49,15 +52,26 @@ test('the provider search box is back: it is restyled, not hidden', () => {
   dom.window.close();
 });
 
-test('the original mini player keeps its place; only its surface, text, icons, and artwork corners change', () => {
+test('the provider mini player gets a glass surface and cyan progress, and keeps its geometry', () => {
   const dom = open('https://music.youtube.com/');
-  const rules = css(dom).split('\n').filter(line => line.startsWith('ytmusic-player-bar'));
-  assert.ok(rules.length >= 3, 'mini player rules present');
+  const sheet = css(dom);
+  assert.match(sheet, /ytmusic-player-bar \{ background: var\(--qf-bar\) !important; border-top: 1px solid var\(--qf-border\)/);
+  assert.match(sheet, /#progress-bar[^{]*\{ --paper-slider-active-color: var\(--qf-cyan\) !important/);
+  const rules = sheet.split('\n').filter(line => line.startsWith('ytmusic-player-bar'));
   const properties = new Set(rules.flatMap(rule => declaredProperties(rule)));
-  for (const name of properties) {
-    assert.ok(['background', 'border-top', 'box-shadow', 'color', 'border-radius'].includes(name), `unexpected ${name}`);
+  for (const name of ['display', 'visibility', 'top', 'bottom', 'left', 'right', 'width', 'height', 'position', 'transform', 'opacity', 'overflow']) {
+    assert.equal(properties.has(name), false, `mini player must not set ${name}`);
   }
-  assert.doesNotMatch(css(dom), /object-fit/, 'artwork fitting is never overridden');
+  assert.doesNotMatch(sheet, /object-fit/, 'artwork fitting is never overridden');
+  dom.window.close();
+});
+
+test('chips are glass pills with a cyan selected state; rows are glass cards', () => {
+  const dom = open('https://music.youtube.com/');
+  const sheet = css(dom);
+  assert.match(sheet, /ytmusic-chip-cloud-chip-renderer \.gradient-box \{ background: var\(--qf-chip\)/);
+  assert.match(sheet, /ytmusic-chip-cloud-chip-renderer\[is-selected\] \.gradient-box[^{]*\{ background: var\(--qf-cyan\)/);
+  assert.match(sheet, /ytmusic-responsive-list-item-renderer[^{]*\{ background: var\(--qf-surface\)/);
   dom.window.close();
 });
 

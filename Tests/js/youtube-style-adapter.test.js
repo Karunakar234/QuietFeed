@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
-const { adapterSource, LAYOUT, declaredProperties } = require('./skin-rules');
+const { adapterSource, layoutViolations } = require('./skin-rules');
 
 // The YouTube skin lives in WebModel.swift as a Swift multi-line string; the test reads the shipped script.
 const { source: SOURCE, version: VERSION } = adapterSource('youTubeStyleSource', 'youTubeStyleVersion');
@@ -44,19 +44,43 @@ test('other hosts never receive the YouTube skin', () => {
   }
 });
 
-test('the skin is visual only: nothing is hidden, moved, or resized', () => {
+// QF-OBSIDIAN-SKIN-003 allows exactly these layout changes; everything else stays YouTube's.
+const ALLOWED_LAYOUT = {
+  'ytm-pivot-bar-renderer': ['display'],
+  'ytm-rich-item-renderer': ['margin', 'max-width'],
+  'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model': ['max-width'],
+  'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage': ['overflow']
+};
+
+test('layout changes are limited to the allowlist', () => {
   const dom = open('https://m.youtube.com/');
-  const offending = declaredProperties(css(dom)).filter(name => LAYOUT.test(name));
-  assert.deepEqual(offending, []);
+  assert.deepEqual(layoutViolations(css(dom), ALLOWED_LAYOUT), []);
   dom.window.close();
 });
 
-test('the original header and bottom navigation are restyled in place, never hidden', () => {
+test('the header is restyled in place; the provider bottom bar gives way to QuietFeed\'s navigation', () => {
   const dom = open('https://m.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /ytm-mobile-topbar-renderer[^{]*\{ background: var\(--qf-bar\)/);
-  assert.match(sheet, /ytm-pivot-bar-renderer \{ background: var\(--qf-bar\)/);
-  assert.match(sheet, /ytm-pivot-bar-item-renderer \[aria-selected="true"\] \{ color: var\(--qf-cyan\)/);
+  assert.match(sheet, /ytm-pivot-bar-renderer \{ display: none !important; \}/);
+  assert.doesNotMatch(sheet, /sign-in-button[^{]*\{[^}]*display/, 'the signed-out account control is never hidden');
+  dom.window.close();
+});
+
+test('chips are glass pills and the selected chip uses the QuietFeed cyan', () => {
+  const dom = open('https://m.youtube.com/');
+  const sheet = css(dom);
+  assert.match(sheet, /\.ytChipShapeChip \{ background: var\(--qf-chip\)[^}]*border: 1px solid var\(--qf-border\)[^}]*border-radius: var\(--qf-radius-pill\)/);
+  assert.match(sheet, /\.ytChipShapeChip\.ytChipShapeActive \{ background: var\(--qf-cyan\) !important; color: var\(--qf-bg\)/);
+  dom.window.close();
+});
+
+test('feed cards are inset 12pt with rounded, bordered thumbnails; video fit is untouched', () => {
+  const dom = open('https://m.youtube.com/');
+  const sheet = css(dom);
+  assert.match(sheet, /ytm-rich-item-renderer \{ margin: 0 12px 18px !important; max-width: calc\(100% - 24px\) !important; \}/);
+  assert.match(sheet, /yt-thumbnail-view-model[^{]*\{ border-radius: var\(--qf-radius\)/);
+  assert.doesNotMatch(sheet, /object-fit|aspect-ratio/);
   dom.window.close();
 });
 

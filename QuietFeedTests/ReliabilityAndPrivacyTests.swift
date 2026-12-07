@@ -1525,3 +1525,33 @@ private func makeDefaults() -> (UserDefaults, String) {
         #endif
     }
 }
+
+/// QF-OBSIDIAN-SKIN-003: QuietFeed's bottom navigation for YouTube and YouTube Music.
+@Suite struct PlatformTabsTests {
+    @Test func eachPlatformHasItsThreeProviderDestinations() {
+        #expect(PlatformTabs.tabs(for: "youtube").map(\.id) == ["home", "subscriptions", "library"])
+        #expect(PlatformTabs.tabs(for: "youtube_music").map(\.id) == ["home", "explore", "library"])
+        #expect(PlatformTabs.tabs(for: "spotify").isEmpty, "other platforms keep their own navigation")
+        for tab in PlatformTabs.tabs(for: "youtube") + PlatformTabs.tabs(for: "youtube_music") {
+            #expect(tab.url.scheme == "https")
+        }
+    }
+
+    @Test func activeTabFollowsThePage() {
+        func active(_ platform: String, _ url: String) -> String? {
+            PlatformTabs.activeTabID(for: platform, url: URL(string: url))
+        }
+        #expect(active("youtube", "https://m.youtube.com/") == "home")
+        #expect(active("youtube", "https://m.youtube.com/feed/subscriptions") == "subscriptions")
+        #expect(active("youtube", "https://m.youtube.com/feed/you") == "library")
+        #expect(active("youtube", "https://m.youtube.com/watch?v=abc") == nil, "a video is in no tab")
+        #expect(active("youtube_music", "https://music.youtube.com/explore") == "explore")
+        #expect(active("youtube_music", "https://music.youtube.com/library/playlists") == "library")
+        #expect(PlatformTabs.activeTabID(for: "youtube", url: nil) == nil)
+    }
+
+    @Test func borderTokenIsTheGlassSurfaceEdge() {
+        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false).contains("--qf-border: rgba(104, 234, 245, 0.22);"))
+        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(104, 234, 245, 0.45);"))
+    }
+}
