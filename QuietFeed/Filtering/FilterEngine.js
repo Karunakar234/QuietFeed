@@ -53,6 +53,7 @@
         selectors: (r.selectors || []).filter(validSelector),
         adSelectors: (r.ad_selectors || []).filter(validSelector),
         adHideSelectors: (r.ad_hide_selectors || []).filter(validSelector),
+        adResponseKeys: (r.ad_response_keys || []).filter(function (k) { return typeof k === 'string' && k; }),
         url: compile(r.url_patterns),
         text: compile(r.text_matches, 'i'),
         redirectTo: r.redirect_to || '/'
@@ -657,8 +658,69 @@
     setInterval(function () { if (currentPath() !== state.lastPath) checkLocation(); }, 2000);
   }
 
+  // Ad schedule removal (YouTube). A rule may name `ad_response_keys`. While that rule is on, the
+  // engine deletes those keys from YouTube's player response before the player reads it, so no ad is
+  // scheduled. Only the player response is touched: the initial ytInitialPlayerResponse global and
+  // fetch responses from the player endpoint. JSON.parse is not replaced.
+  var PLAYER_PATH = '/youtubei/v1/player';
+  var playerHooksInstalled = false;
+  function adResponseKeys() {
+    for (var i = 0; i < state.rules.length; i++) {
+      var keys = state.rules[i].adResponseKeys;
+      if (keys && keys.length) return keys;
+    }
+    return null;
+  }
+  function pruneAdKeys(data) {
+    var keys = adResponseKeys();
+    if (!keys || !data || typeof data !== 'object') return data;
+    var removed = 0;
+    [data, data.playerResponse].forEach(function (target) {
+      if (!target || typeof target !== 'object') return;
+      keys.forEach(function (key) {
+        if (Object.prototype.hasOwnProperty.call(target, key)) { delete target[key]; removed++; }
+      });
+    });
+    if (removed) adLog({ mode: 'schedule', removed: removed });
+    return data;
+  }
+  function hookPlayerResponses() {
+    if (playerHooksInstalled) return;
+    playerHooksInstalled = true;
+    // First page load: YouTube assigns the player response to a global before the player starts.
+    try {
+      var desc = Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse');
+      if (!desc || desc.configurable) {
+        var initial = desc && 'value' in desc ? pruneAdKeys(desc.value) : undefined;
+        Object.defineProperty(window, 'ytInitialPlayerResponse', {
+          configurable: true,
+          get: function () { return initial; },
+          set: function (value) { initial = pruneAdKeys(value); }
+        });
+      }
+    } catch (e) { /* leave the page's own value alone */ }
+    // In-app navigation: YouTube fetches each new player response from the player endpoint.
+    var nativeFetch = window.fetch;
+    if (typeof nativeFetch !== 'function' || typeof window.Response !== 'function') return;
+    window.fetch = function (input) {
+      var request = nativeFetch.apply(this, arguments);
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.indexOf(PLAYER_PATH) === -1 || !adResponseKeys()) return request;
+      return request.then(function (response) {
+        return response.clone().json().then(function (data) {
+          var headers = new window.Headers(response.headers);
+          headers.delete('content-length');
+          headers.delete('content-encoding');
+          return new window.Response(JSON.stringify(pruneAdKeys(data)),
+            { status: response.status, statusText: response.statusText, headers: headers });
+        }).catch(function () { return response; });
+      });
+    };
+  }
+
   function apply(raw) {
     state.rules = normalise(raw);
+    if (adResponseKeys()) hookPlayerResponses();
     writeStyle();
     checkLocation();
     updateAdSkipping();

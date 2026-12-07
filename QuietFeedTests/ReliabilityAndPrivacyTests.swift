@@ -838,6 +838,18 @@ private func makeDefaults() -> (UserDefaults, String) {
                                 rules: [rule(selectors: ["[data-fx=skip]"], adSelectors: [])])
         #expect(missingAd.validationIssues.contains("fixture/skip_ad_button: skip button requires ad selectors"))
     }
+
+    /// The engine reads ad fields from the rules the app encodes, so they must survive decode and encode.
+    @Test func youTubeAdFieldsReachTheEngine() async throws {
+        let store = RuleStore(provider: BundledRuleProvider())
+        await store.load()
+        let youTube = try #require(store.ruleSet?.rules.first { $0.platformId == "youtube" && $0.action == FilterRule.Action.skipAdButton })
+        let json = String(decoding: try JSONEncoder.rules.encode(youTube), as: UTF8.self)
+        #expect(json.contains("\"ad_response_keys\""))
+        #expect(json.contains("adPlacements"))
+        #expect(json.contains("\"ad_hide_selectors\""))
+        #expect(json.contains("\"ad_selectors\""))
+    }
 }
 
 @Suite struct MusicLibraryCountsTests {
