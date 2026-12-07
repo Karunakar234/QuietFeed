@@ -1550,6 +1550,12 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformTabs.activeTabID(for: "youtube", url: nil) == nil)
     }
 
+    /// YouTube's signed-out pill is hidden by the skin only because this route keeps sign-in reachable.
+    @Test func youTubeSignInRouteIsTheProvidersOwnPage() {
+        #expect(ProviderSignInRoute.url(for: "youtube")?.absoluteString == "https://m.youtube.com/signin")
+        #expect(ProviderSignInRoute.url(for: "youtube_music") == nil, "YouTube Music keeps its own Sign in control")
+    }
+
     @Test func borderTokenIsTheGlassSurfaceEdge() {
         #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false).contains("--qf-border: rgba(104, 234, 245, 0.22);"))
         #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(104, 234, 245, 0.45);"))

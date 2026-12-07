@@ -99,7 +99,7 @@ final class WebModel: NSObject {
     /// cards, search, menus, sheets, buttons, and player progress. Layout changes are limited to an
     /// allowlist checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider bottom bar,
     /// which QuietFeed's own navigation replaces. Sign-in, account, and consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 5
+    static let youTubeStyleVersion = 6
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -118,10 +118,15 @@ final class WebModel: NSObject {
             '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
             'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
             'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
-            'ytm-mobile-topbar-renderer, header.mobile-topbar-header { background: var(--qf-bar) !important; border-bottom: 1px solid var(--qf-hairline); box-shadow: 0 4px 14px var(--qf-shadow); }',
+            'ytm-mobile-topbar-renderer, header.mobile-topbar-header { background: var(--qf-bg) !important; border-bottom: 1px solid var(--qf-hairline); }',
+            'ytm-mobile-topbar-renderer ytm-home-logo { width: 42px !important; overflow: hidden !important; }',
+            '.mobile-topbar-header-sign-in-button { display: none !important; }',
+            'ytm-feed-filter-chip-bar-renderer, ytm-chip-cloud-renderer, .chip-bar-contents { background: var(--qf-bg) !important; }',
             'ytm-pivot-bar-renderer { display: none !important; }',
             '.ytChipShapeChip { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
             '.ytChipShapeChip.ytChipShapeActive { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; border-color: var(--qf-cyan) !important; box-shadow: 0 0 12px var(--qf-glow); }',
+            'ytm-chip-cloud-chip-renderer .chip-container { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
+            'ytm-chip-cloud-chip-renderer .chip-container[aria-selected="true"], ytm-chip-cloud-chip-renderer[aria-selected="true"] .chip-container { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; border-color: var(--qf-cyan) !important; }',
             'ytm-rich-item-renderer { margin: 0 12px 18px !important; max-width: calc(100% - 24px) !important; }',
             'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model { max-width: 100% !important; }',
             'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage { border-radius: var(--qf-radius) !important; overflow: hidden; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
@@ -187,7 +192,7 @@ final class WebModel: NSObject {
     /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
     /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
     /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
-    static let youTubeMusicStyleVersion = 4
+    static let youTubeMusicStyleVersion = 5
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -206,8 +211,11 @@ final class WebModel: NSObject {
             '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
             'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
             'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
-            'ytmusic-nav-bar { background: var(--qf-bar) !important; border-bottom: 1px solid var(--qf-hairline); }',
+            'ytmusic-nav-bar { background: var(--qf-bg) !important; border-bottom: 1px solid var(--qf-hairline); }',
+            'ytmusic-nav-bar a.ytmusic-logo { width: 25px !important; overflow: hidden !important; }',
+            'ytmusic-browse-response .background-gradient { background: var(--qf-bg) !important; }',
             'ytmusic-search-box .search-box { background: var(--qf-panel) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; }',
+            'ytmusic-search-box:not([opened]) .search-box { background: transparent !important; border-color: transparent !important; }',
             'ytmusic-search-box input { color: var(--qf-text) !important; caret-color: var(--qf-cyan); }',
             'ytmusic-pivot-bar-renderer { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); }',
             'ytmusic-pivot-bar-item-renderer { color: var(--qf-text2); }',
@@ -1264,7 +1272,7 @@ final class WebModel: NSObject {
           // Integrated header: keep the logo, and keep a slot free at the end of this row instead.
           var TRAILING_ROW = \(jsonLiteral(slot.trailingRow ?? ""));
           var ROW_MARK = 'data-quietfeed-row';
-          var SLOT = \(Int(SiteNavAnchor.slotWidth));
+          var SLOT = \(Int(slot.trailingRow == nil ? SiteNavAnchor.slotWidth : slot.trailingWidth));
           var enabled = \(enabled);
           var last = null, frame = null, followUntil = 0;
 
@@ -1956,6 +1964,9 @@ struct SiteBarSlot {
     /// The integrated header (QF-OBSIDIAN-SKIN-003): the row inside the bar that keeps a trailing
     /// slot free for QuietFeed's account button and Close. The logo then stays visible.
     var trailingRow: String? = nil
+    /// Width of that trailing slot: account and Close (88pt), or Close alone (44pt) where the
+    /// provider's own profile control already sits in the bar.
+    var trailingWidth: CGFloat = SiteNavAnchor.slotWidth
 
     static func forPlatform(_ id: String) -> SiteBarSlot? {
         switch id {
@@ -1963,7 +1974,8 @@ struct SiteBarSlot {
             return SiteBarSlot(
                 logo: ["ytmusic-nav-bar a.ytmusic-logo", "ytmusic-nav-bar a[title=\"Home\"]", "ytmusic-nav-bar a[aria-label=\"Home\"]"],
                 bar: "ytmusic-nav-bar",
-                trailingRow: "ytmusic-nav-bar")
+                trailingRow: "ytmusic-nav-bar",
+                trailingWidth: 44)
         case "youtube":
             return SiteBarSlot(
                 logo: ["ytm-mobile-topbar-renderer ytm-home-logo", "ytm-mobile-topbar-renderer #home-icon",

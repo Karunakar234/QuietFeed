@@ -47,6 +47,9 @@ test('other hosts never receive the YouTube skin', () => {
 // QF-OBSIDIAN-SKIN-003 allows exactly these layout changes; everything else stays YouTube's.
 const ALLOWED_LAYOUT = {
   'ytm-pivot-bar-renderer': ['display'],
+  // QF-OBSIDIAN-SKIN-005: symbol-only logo; the signed-out pill (sign-in moves to the account panel).
+  'ytm-mobile-topbar-renderer ytm-home-logo': ['width', 'overflow'],
+  '.mobile-topbar-header-sign-in-button': ['display'],
   'ytm-rich-item-renderer': ['margin', 'max-width'],
   'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model': ['max-width'],
   'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage': ['overflow']
@@ -61,9 +64,11 @@ test('layout changes are limited to the allowlist', () => {
 test('the header is restyled in place; the provider bottom bar gives way to QuietFeed\'s navigation', () => {
   const dom = open('https://m.youtube.com/');
   const sheet = css(dom);
-  assert.match(sheet, /ytm-mobile-topbar-renderer[^{]*\{ background: var\(--qf-bar\)/);
   assert.match(sheet, /ytm-pivot-bar-renderer \{ display: none !important; \}/);
-  assert.doesNotMatch(sheet, /sign-in-button[^{]*\{[^}]*display/, 'the signed-out account control is never hidden');
+  // The signed-out pill is hidden only because the account panel's Sign In opens YouTube's sign-in route.
+  assert.match(sheet, /\.mobile-topbar-header-sign-in-button \{ display: none !important; \}/);
+  assert.match(sheet, /ytm-mobile-topbar-renderer ytm-home-logo \{ width: 42px !important; overflow: hidden !important; \}/);
+  assert.match(sheet, /ytm-mobile-topbar-renderer, header\.mobile-topbar-header \{ background: var\(--qf-bg\)/, 'one continuous background');
   dom.window.close();
 });
 

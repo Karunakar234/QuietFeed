@@ -421,3 +421,15 @@ enum PlatformTabs {
         Tab(id: id, title: title, symbol: symbol, url: URL(string: url)!)
     }
 }
+
+/// Where the account panel's Sign In goes (QF-OBSIDIAN-SKIN-005). YouTube's signed-out header pill is
+/// hidden by the skin, so Sign In opens YouTube's own sign-in route, which hands off to Google's page.
+/// YouTube Music keeps its own Sign in control in the bar, so it has no override.
+enum ProviderSignInRoute {
+    static func url(for platformID: String) -> URL? {
+        switch platformID {
+        case "youtube": return URL(string: "https://m.youtube.com/signin")
+        default: return nil
+        }
+    }
+}

@@ -251,6 +251,10 @@ struct PlatformScreen: View {
         .background {
             if session.isMinimized {
                 EmptyView()
+            } else if usesIntegratedHeader {
+                // One flat Obsidian background behind the status bar, the provider's bar, and the page,
+                // so there is no band between them.
+                ObsidianGlass.background.ignoresSafeArea()
             } else if usesSiteBarLayout {
                 Color.black.ignoresSafeArea()
             } else {
@@ -400,6 +404,9 @@ struct PlatformScreen: View {
             accountLabel: accountLabel,
             isCompact: !integrated && (model?.isImmersive ?? false),
             isIntegrated: integrated,
+            // One avatar in the bar: where the provider's slot is Close-only, its own profile control stays.
+            showsAccountAvatar: (SiteBarSlot.forPlatform(platform.id)?.trailingWidth ?? SiteNavAnchor.slotWidth) > Layout.minTap,
+            hasProviderSignInRoute: ProviderSignInRoute.url(for: platform.id) != nil,
             showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
             showsForward: model?.canGoForward ?? false,
             backReturnsToChat: model?.isSingleItem ?? false,
@@ -421,7 +428,7 @@ struct PlatformScreen: View {
             onOpenInSafari: openInSafari,
             onSearch: PlatformSearchRoute.supports(platform.id) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
             authStatus: model?.authStatus ?? .unknown,
-            onSignIn: { session.open(platform, at: platform.baseUrl) },
+            onSignIn: { session.open(platform, at: ProviderSignInRoute.url(for: platform.id) ?? platform.baseUrl) },
             onSwitchPlatform: { showPlatformSwitcher = true },
             onProviderSettings: platform.id == "youtube_music" ? { model?.clickProviderMenuItem(labelled: "Settings") } : nil,
             onLanguageRegion: platform.id == "youtube_music" ? { model?.openProviderSettingsRow(labelled: "Language & location") } : nil,
@@ -935,7 +942,22 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(6)
-        .obsidianGlassSurface(cornerRadius: 24)
+        // Restrained glass: one translucent surface, a faint top-edge reflection, and the cyan-tinted
+        // edge. No bottom reflection band.
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(ObsidianGlass.panel.opacity(0.94))
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [.white.opacity(0.10), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 10)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(ObsidianGlass.cyan.opacity(0.22), lineWidth: 0.8)
+        }
+        .shadow(color: ObsidianGlass.restrainedShadow, radius: 7, y: 4)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
     }

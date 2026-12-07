@@ -35,7 +35,10 @@ test('sign-in and other hosts are left untouched', () => {
 
 // The only layout change: the mini player's inset, and only while collapsed. The same bar hosts the
 // expanded Now Playing controls (marked player-page-open); insetting it there blanked that page.
-const ALLOWED_LAYOUT = { 'ytmusic-player-bar:not([player-page-open])': ['left', 'right', 'width', 'bottom', 'overflow'] };
+const ALLOWED_LAYOUT = {
+  'ytmusic-player-bar:not([player-page-open])': ['left', 'right', 'width', 'bottom', 'overflow'],
+  'ytmusic-nav-bar a.ytmusic-logo': ['width', 'overflow']
+};
 
 test('layout changes are limited to the collapsed mini player inset', () => {
   const dom = open('https://music.youtube.com/');
@@ -48,7 +51,8 @@ test('the provider search box is back: it is restyled, not hidden', () => {
   const sheet = css(dom);
   assert.doesNotMatch(sheet, /display/);
   assert.match(sheet, /ytmusic-search-box \.search-box \{ background: var\(--qf-panel\)/);
-  assert.match(sheet, /ytmusic-nav-bar \{ background: var\(--qf-bar\)/);
+  assert.match(sheet, /ytmusic-nav-bar \{ background: var\(--qf-bg\)/);
+  assert.match(sheet, /ytmusic-search-box:not\(\[opened\]\) \.search-box \{ background: transparent/);
   dom.window.close();
 });
 

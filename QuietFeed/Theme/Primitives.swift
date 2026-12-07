@@ -345,6 +345,9 @@ struct PlatformAccountPanel: View {
     var onSignIn: (() -> Void)? = nil
     /// Opens QuietFeed's page actions. Used by the integrated header, which has no separate ⋯ button.
     var onPageActions: (() -> Void)? = nil
+    /// Offers Sign In while the status is unknown too. Used where the provider's own signed-out control
+    /// is hidden and a verified sign-in route exists (YouTube), so sign-in is never out of reach.
+    var offersSignInWhileUnknown = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -396,7 +399,8 @@ struct PlatformAccountPanel: View {
             .accessibilityElement(children: .combine)
 
             VStack(spacing: Space.s8) {
-                if let onSignIn, summary.status == .signedOut || summary.status == .authenticationRequired {
+                if let onSignIn, summary.status == .signedOut || summary.status == .authenticationRequired
+                    || (offersSignInWhileUnknown && summary.status == .unknown) {
                     if summary.status == .authenticationRequired {
                         row("Re-authenticate", subtitle: "Sign in again on the provider's page",
                             symbol: "arrow.triangle.2.circlepath", action: onSignIn)
@@ -499,6 +503,11 @@ struct WebTopBar: View {
     /// The integrated header (YouTube, YouTube Music): only the account button and Close, placed in the
     /// provider's own top bar. The provider keeps its menu, logo, search, and profile controls.
     var isIntegrated = false
+    /// False where the provider's own profile control already sits in the bar (YouTube Music), so the
+    /// header shows one avatar. The account panel then opens from Close's long press and VoiceOver actions.
+    var showsAccountAvatar = true
+    /// The provider has a verified sign-in route (`ProviderSignInRoute`); see `offersSignInWhileUnknown`.
+    var hasProviderSignInRoute = false
     var showsBack = false
     var showsForward = false
     /// The page is a single item someone sent, so Back returns to the chat it came from.
@@ -749,8 +758,7 @@ struct WebTopBar: View {
     /// The account avatar (the QuietFeed account's initial, never provider data) with its sign-in status dot.
     private var accountButton: some View {
         Button {
-            accountShowsActions = false
-            showsAccountPanel = true
+            openAccountPanel(showingActions: false)
         } label: {
             Text(PlatformAccountSummary(platformName: title, label: accountLabel).initial)
                 .font(.footnote.weight(.bold))
@@ -771,32 +779,52 @@ struct WebTopBar: View {
         }
         .accessibilityLabel("\(title) account, \(accountLabel ?? ""), \(PlatformAccountPanel.statusTitle(authStatus))")
         .accessibilityHint("Opens the account panel")
-        .popover(isPresented: $showsAccountPanel, arrowEdge: .top) {
-            if accountShowsActions {
-                PlatformOverflowPanel(platformName: title, quietFeed: quietFeedEntries, provider: providerEntries)
-            } else {
-                PlatformAccountPanel(
-                    summary: PlatformAccountSummary(platformName: title, label: accountLabel, status: authStatus),
-                    onSwitchAccount: onAccount,
-                    onOpenInSafari: onOpenInSafari,
-                    onSignOut: onAccount,
-                    onSignIn: onSignIn,
-                    onPageActions: isIntegrated ? { accountShowsActions = true } : nil
-                )
-            }
+        .modifier(AccountPanelPresenter(isPresented: $showsAccountPanel, content: accountPanelContent))
+    }
+
+    private func openAccountPanel(showingActions: Bool) {
+        accountShowsActions = showingActions
+        showsAccountPanel = true
+    }
+
+    /// The account panel, or the page actions in its place, in one presentation.
+    @ViewBuilder private var accountPanelContent: some View {
+        if accountShowsActions {
+            PlatformOverflowPanel(platformName: title, quietFeed: quietFeedEntries, provider: providerEntries)
+        } else {
+            PlatformAccountPanel(
+                summary: PlatformAccountSummary(platformName: title, label: accountLabel, status: authStatus),
+                onSwitchAccount: onAccount,
+                onOpenInSafari: onOpenInSafari,
+                onSignOut: onAccount,
+                onSignIn: onSignIn,
+                onPageActions: isIntegrated ? { accountShowsActions = true } : nil,
+                offersSignInWhileUnknown: isIntegrated && hasProviderSignInRoute
+            )
         }
     }
 
     /// Account and Close only, sized to the slot the provider's bar keeps free (two 44pt targets).
     private var integratedCluster: some View {
         HStack(spacing: 0) {
-            accountButton
+            if showsAccountAvatar { accountButton }
             if let onClose {
                 Button("Close \(title)", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)
                     .font(.system(size: 20, weight: .semibold))
                     .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                     .contentShape(Rectangle())
+                    .contextMenu {
+                        if !showsAccountAvatar {
+                            Button("Account and Status", systemImage: "person.crop.circle") { openAccountPanel(showingActions: false) }
+                            Button("Page Actions", systemImage: "ellipsis.circle") { openAccountPanel(showingActions: true) }
+                        }
+                    }
+                    .accessibilityAction(named: "Account and Status") { openAccountPanel(showingActions: false) }
+                    .accessibilityAction(named: "Page Actions") { openAccountPanel(showingActions: true) }
+                    .accessibilityHint(showsAccountAvatar ? "" : "Touch and hold for the account and page actions")
+                    .modifier(AccountPanelPresenter(isPresented: showsAccountAvatar ? .constant(false) : $showsAccountPanel,
+                                                    content: accountPanelContent))
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -847,6 +875,16 @@ struct WebTopBar: View {
         .lineLimit(1)
     }
 
+}
+
+/// Presents the account panel as a popover (a sheet on iPhone) from whichever control owns it.
+private struct AccountPanelPresenter<Panel: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let content: Panel
+
+    func body(content view: Content) -> some View {
+        view.popover(isPresented: $isPresented, arrowEdge: .top) { content }
+    }
 }
 
 /// One entry in the platform's overflow panel: a QuietFeed action or a provider page action.
