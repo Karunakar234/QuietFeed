@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-06 — YouTube ad schedule removal (QF-024 follow-up)
+
+- User report: ads still showing. Request: remove them.
+- `FilterEngine.js`: while the YouTube or YouTube Music ad rule is on, the engine deletes `adPlacements`, `playerAds`, and `adSlots` from the player response (the `ytInitialPlayerResponse` global and `fetch` responses from `/youtubei/v1/player`). `JSON.parse` is not replaced; other requests pass through. Hiding, Skip Ad, and fast-forward stay as fallbacks.
+- `rules.json`: `ad_response_keys` on both rules; rule text updated. `RuleSet.swift`: `FilterRule.adResponseKeys`.
+- Tests: `ad-response-prune.test.js` (5 fixtures: first response, fetched and nested response, other requests untouched, switch off, switch turned off at runtime). Swift `youTubeAdFieldsReachTheEngine` checks the fields survive encoding to the engine.
+- Results: `npm test` 77/77; build passes; `RunSomeTests` 6/6.
+- Not verified live. `XMLHttpRequest` responses are not covered. YouTube may respond with an ad-blocker warning.
+- Policy: `AI_CONTEXT.md` still says "no DRM/ad/auth bypass". The owner asked for ad removal; that line needs the owner's update.
+
 ## 2026-12-06 — Ad hiding uses the engine's ad detection (QF-024 follow-up)
 
 - The earlier hiding keyed on `#movie_player.ad-showing`, which was never confirmed on a page. The engine now sets `data-stillfeed-ad` on `<html>` while its own ad detection (`ad_selectors`, confirmed `ad=yes` in the simulator log) sees an ad, and the hiding CSS applies only under that marker.
