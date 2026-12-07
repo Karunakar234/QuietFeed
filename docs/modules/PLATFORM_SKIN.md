@@ -95,3 +95,52 @@ One header row: the provider's own top bar with QuietFeed's account button and C
 | Cast and Notifications | Not shown signed out; they are the provider's own controls |
 
 Known gaps: the provider logos include their wordmarks ("YouTube", "Music"); the targets show only the symbol. YouTube's search mode hides the logo, so the anchor reports "missing" and the capsule returns while searching.
+
+## Premium refinement (QF-OBSIDIAN-SKIN-005, 2026-12-07)
+
+- Header: symbol-only logos (YouTube logo clipped to 42px including its padding; YouTube Music to 25px); continuous `--qf-bg` header and chip bar with a hairline separator; YouTube's signed-out "Open App" pill hidden. Sign-in stays reachable: the account panel offers Sign In while the status is unknown where `ProviderSignInRoute` exists, and it opens `m.youtube.com/signin` (Google's page, unmodified).
+- One avatar: YouTube Music's slot is Close-only (44pt), since its own Sign in/profile control sits in the bar. QuietFeed's account panel and page actions open from Close's long press and VoiceOver actions. YouTube keeps the QuietFeed avatar (no provider control on its home bar once the pill is hidden).
+- YouTube Music: search button without outline until opened; the browse `.background-gradient` band flattened to `--qf-bg`.
+- Native: the integrated platforms sit on one flat `ObsidianGlass.background` behind the status bar; the bottom bar uses a restrained glass (panel 0.94, faint top reflection, cyan 0.22 edge), with no bottom reflection band.
+- YouTube chips: fallback selectors for the older `.chip-container` markup.
+
+## Coverage matrix (2026-12-07, simulator, logged out, portrait)
+
+Counts: 34 surfaces identified. Visually and functionally verified: 13. Styled but not seen after the change: 9. Pending: 9. Unsupported or excluded: 3. Physical device: 0.
+
+| Surface | Status |
+|---|---|
+| YouTube header (logo, search, account, Close) | Verified (seen and used) |
+| YouTube chips (unselected, selected) | Verified |
+| YouTube feed cards, thumbnails, badges | Verified |
+| YouTube bottom navigation (QuietFeed) | Verified |
+| YouTube account panel and Sign In route | Verified (opens Google sign-in) |
+| YouTube Music header (menu, logo, search, Sign in, ⋮, Close) | Verified |
+| YouTube Music Close long press (Account and Status, Page Actions) | Verified |
+| YouTube Music chips (unselected) | Verified |
+| YouTube Music song rows | Verified |
+| YouTube Music bottom navigation (QuietFeed) | Verified |
+| YouTube Music mini player (collapsed inset) | Verified |
+| YouTube Music Now Playing (progress, controls) | Verified (playback works) |
+| Seamless background, both platforms | Verified |
+| YouTube watch page (title, Subscribe, actions, comments) | Styled, not seen after the change |
+| YouTube player progress | Seen on feed previews only |
+| YouTube search, suggestions, results | Styled (`ytSearchbox*`), not seen |
+| YouTube menus, bottom sheets, dialogs, toasts | Styled, not opened |
+| YouTube Music selected chip | Styled, not seen |
+| YouTube Music menus, guide, dialogs | Styled, not opened |
+| YouTube Music album and artist artwork borders | Styled, not seen |
+| YouTube Music carousel arrows and Play all | Seen (inherit outline style) |
+| YouTube Music queue, lyrics, related tabs | Styled (tab colour), not opened |
+| YouTube channel, playlists, library, history | Pending (variables only) |
+| YouTube Music explore, library, album, artist pages | Pending |
+| Signed-in states (Cast, Notifications, profile avatar) | Pending (device) |
+| Landscape, iPad | Pending |
+| Fullscreen video | Pending |
+| Keyboard-visible search | Pending |
+| YouTube Music section spacing | Pending (not changed) |
+| YouTube Music rows inset from the screen edge | Pending (carousel paging) |
+| Loading and error states | Loading seen; error pending |
+| Google sign-in, account, consent pages | Excluded by design |
+| Video content, artwork, logos' colours | Unchanged by design |
+| Provider ⋮ menu (QF-HEADER-009) | Kept, not restyled beyond menu surface |

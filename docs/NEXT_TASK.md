@@ -1,26 +1,25 @@
 # Next Task
 
 ## Current Phase
-QF-OBSIDIAN-SKIN-003. Done on the simulator: chips, cards, rows, progress, bottom navigation (phases 4–6, partly) and the single-row header (phase 3).
+QF-OBSIDIAN-SKIN-004/005. Home screens of both platforms match the targets on the simulator (header, chips, cards, rows, mini player, bottom bar, background). Internal pages and states are next.
 
 ## Task ID
-QF-SKIN-002 — Inset glass mini player for YouTube Music (collapsed state only)
+QF-OBSIDIAN-SKIN-004 — Internal pages and menus (visual pass)
 
 ## Objective
-Make the provider's mini player a rounded, inset glass card above the bottom navigation, as in the target, without affecting the expanded Now Playing page. The first attempt (left, right, bottom, overflow on `ytmusic-player-bar`) blanked Now Playing.
-
-Steps: capture, with the DEBUG tap logger, the attribute or class YouTube Music sets while Now Playing is open (on `ytmusic-player-bar`, `ytmusic-app-layout`, or `ytmusic-player-page`); scope the inset to the collapsed state; check both states on the simulator; extend the layout allowlist and tests.
+Open and capture, on the simulator, each "styled, not seen" and "pending" surface in the coverage matrix (`docs/modules/PLATFORM_SKIN.md`), fix what does not match using the DEBUG tap logger to read class names, and record each as verified, partial, or unsupported:
+1. YouTube watch page (Subscribe, actions, description, comments), search and results, a menu and a bottom sheet.
+2. YouTube Music explore, library, an album and an artist page, the queue and lyrics tabs, a menu, the guide.
+3. Landscape on both platforms; fullscreen video entry and exit.
+Save screenshots under `artifacts/screenshots/obsidian-glass/deep-skin-audit/`.
 
 ## Then
-- QF-SKIN-004: wordmarks beside logos; keep the integrated header during YouTube search.
-- QF-SKIN-001: confirm Subscribe, comments, and the selected music chip.
-- Internal pages, menus and dialogs, landscape and fullscreen, device check (signed in).
-
-## Relevant Files
-`QuietFeed/Web/WebModel.swift` (skins, anchor), `Tests/js/youtube-music-style-adapter.test.js`, `Tests/js/skin-rules.js`. Docs: `docs/modules/PLATFORM_SKIN.md`.
+- QF-SKIN-004: keep the integrated header during YouTube search (anchor to the row, not the logo).
+- YouTube Music section spacing and row inset (carousel-safe).
+- Signed-in device check (Cast, Notifications, profile avatar), and the PERFORMANCE.md scroll measurement.
 
 ## Known Constraints
-No fake controls; never extract provider account data; Obsidian Glass only; do not fabricate screenshots.
+No fake controls; never extract provider account data; sign-in pages stay unmodified; Obsidian Glass only; do not fabricate screenshots or measurements.
 
 ## Previous Task Results
-- Phase 3 (2026-12-07): single-row header on both platforms; Swift 213/214, JS 96/96.
+- QF-OBSIDIAN-SKIN-005 (2026-12-07): see CHANGELOG. Swift 213/214, JS 97/97.

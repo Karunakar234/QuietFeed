@@ -1,5 +1,14 @@
 # Development Changelog
 
+## 2026-12-07 — Premium refinement of the YouTube and YouTube Music skin (QF-OBSIDIAN-SKIN-005, QF-OBSIDIAN-SKIN-004 partly)
+
+- Symbol-only logos; one flat Obsidian background from the status bar through the header, chips, and page (YouTube Music's browse gradient band flattened); hairline header separator.
+- YouTube: signed-out "Open App" pill hidden; the account panel offers Sign In while the status is unknown and opens `m.youtube.com/signin` (`ProviderSignInRoute`). A first version hid the pill before Sign In was reachable on unknown status; found on the simulator and fixed.
+- YouTube Music: one avatar (the provider's); QuietFeed's panel and page actions from Close's long press and VoiceOver actions; search button outline removed until opened.
+- Bottom bar: restrained glass without the bottom reflection band. YouTube chips: fallback selectors for older markup.
+- Results: full Swift suite 213/214 (1 skipped by design), `PlatformTabsTests` 4/4, JS 97/97, build passes. Screenshots in `artifacts/screenshots/obsidian-glass/premium-refinement/`.
+- Not done: internal pages, menus and dialogs opened, landscape, fullscreen, signed-in, device, performance measurement. See the coverage matrix in `modules/PLATFORM_SKIN.md`.
+
 ## 2026-12-07 — Inset glass mini player, collapsed state only (QF-SKIN-002)
 
 - Captured with a temporary DEBUG probe (removed): YouTube Music sets `player-page-open` on `ytmusic-player-bar` while Now Playing is open.
