@@ -97,3 +97,86 @@ test('Prime: ad skipping never adds to the hidden-items statistic, and is silent
   assert.equal(adLines(page).length, 0);
   page.close();
 });
+
+// QF-PRIME-AD-002: Prime's player keeps its video in shadow roots (the engine already searches shadow
+// roots for Prime's player and ad UI). The ad check's gate looked for <video> with getElementsByTagName,
+// which never sees inside a shadow root, so the check never ran. The play() hook now opens the gate.
+function shadowPlayer({ ad = true, skip = true } = {}) {
+  const pressed = { skip: 0 };
+  const page = load({
+    url: URL, html: '<div id="host"></div>', rules: defaultRules('amazon_prime'),
+    beforeBoot: w => {
+      const root = w.document.getElementById('host').attachShadow({ mode: 'open' });
+      root.innerHTML = player({ ad, skip: skip ? '<button id="skip" class="atvwebplayersdk-skipelement-button">Skip</button>' : '' });
+      const button = root.getElementById('skip');
+      if (button) button.addEventListener('click', () => { pressed.skip++; });
+    },
+    afterEngine: w => w.__stillfeed.setAdDiagnostics(true)
+  });
+  page.root = page.document.getElementById('host').shadowRoot;
+  page.media = page.root.getElementById('media');
+  page.presses = () => pressed.skip;
+  return page;
+}
+
+test('Prime: an ad inside the player\'s shadow root is detected and its Skip pressed once', async () => {
+  const page = shadowPlayer();
+  assert.equal(page.document.getElementsByTagName('video').length, 0, 'the video is not visible to document lookups');
+  page.media.play();
+  await tick(1300);
+  assert.equal(page.presses(), 1);
+  assert.equal(page.media.muted, false);
+  assert.equal(page.media.playbackRate, 1);
+  const lines = adLines(page);
+  assert.ok(lines.some(l => l.includes('ad=yes') && l.includes('kind=skippable') && /since=\d+s/.test(l)));
+  page.close();
+});
+
+test('Prime: an ad without Skip in the shadow root is reported provider-enforced and plays normally', async () => {
+  const page = shadowPlayer({ skip: false });
+  page.media.play();
+  await tick(1300);
+  assert.equal(page.media.muted, false);
+  assert.ok(adLines(page).some(l => l.includes('kind=provider-enforced') && l.includes('reason=no-skip-control')));
+  page.close();
+});
+
+test('Prime: a Skip that leaves the ad on screen is reported as not working, then retried', { timeout: 20000 }, async () => {
+  const page = shadowPlayer();
+  page.media.play();
+  await tick(4600);
+  const lines = adLines(page);
+  assert.ok(lines.some(l => l.includes('recovery=ad-continues')), 'the failed press is reported');
+  assert.equal(page.presses(), 2, 'one retry after the 3 s cooldown, not one per check');
+  page.close();
+});
+
+// Checks inside a shadow root run on the engine's 1 s timer (mutations there are not observed), so each
+// break is followed by a short stretch of programme before the next one.
+test('Prime: 20 consecutive ad breaks in a long session are each detected and pressed once', { timeout: 60000 }, async () => {
+  const page = shadowPlayer({ ad: false, skip: false });
+  page.media.play();
+  const container = page.root.querySelector('.atvwebplayersdk-player-container');
+  let pressed = 0;
+  for (let i = 0; i < 20; i++) {
+    const label = page.document.createElement('span');
+    label.textContent = 'Ad 1 of 1 0:15';
+    const skip = page.document.createElement('button');
+    skip.className = 'atvwebplayersdk-skipelement-button';
+    skip.textContent = 'Skip';
+    skip.addEventListener('click', () => { pressed++; label.remove(); skip.remove(); });
+    container.append(label, skip);
+    await tick(1100);
+    assert.equal(pressed, i + 1, `break ${i + 1}`);
+    await tick(1100);
+  }
+  assert.ok(adLines(page).filter(l => l.includes('recovery=ad-ended')).length >= 19);
+  page.close();
+});
+
+test('Prime: the ad loop logs when it starts', async () => {
+  const page = shadowPlayer({ ad: false, skip: false });
+  await tick(100);
+  assert.ok(adLines(page).some(l => l.includes('observer=started')));
+  page.close();
+});

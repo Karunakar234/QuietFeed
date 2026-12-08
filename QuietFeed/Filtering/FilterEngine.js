@@ -34,7 +34,9 @@
     awaitingRecovery: false,
     // The media element the page last played, even when it is not in the document (Spotify).
     playedMedia: null,
-    playHooked: false
+    playHooked: false,
+    // When the current ad was first detected (0 when none); only used for elapsed seconds in diagnostics.
+    adStartedAt: 0
   };
 
   function post(msg) {
@@ -290,11 +292,12 @@
     return null;
   }
 
-  // Spotify plays from a media element it never adds to the page, so document lookups and media
-  // events miss it. Recording the element on play() lets an ad be muted. The page's own play() is
-  // always called, unchanged.
+  // Spotify plays from a media element it never adds to the page, and Prime Video's player keeps its
+  // video inside shadow roots; document lookups miss both. Recording the element on play() lets the ad
+  // check run at all (QF-PRIME-AD-002). The page's own play() is always called, unchanged.
+  var PLAYED_MEDIA_HOSTS = /(^|\.)(spotify\.com|primevideo\.com|amazon\.[a-z.]+)$/;
   function hookPlayedMedia() {
-    if (state.playHooked || !/(^|\.)spotify\.com$/.test(location.hostname)) return;
+    if (state.playHooked || !PLAYED_MEDIA_HOSTS.test(location.hostname)) return;
     var proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
     if (!proto || typeof proto.play !== 'function') return;
     state.playHooked = true;
@@ -468,6 +471,9 @@
       var ended = state.awaitingRecovery;
       state.awaitingRecovery = false;
       var noAd = { mode: 'generic', ad: 'no', recovery: ended ? 'ad-ended' : 'none', reason: 'no-ad' };
+      // How long the ad was on screen, in whole seconds; no clock time or media position.
+      if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
+      state.adStartedAt = 0;
       // Whether the play() hook has seen Spotify's player, and where it lives (no names or sources).
       if (isSpotify) noAd.played = !state.playedMedia ? 'none' : state.playedMedia.isConnected ? 'page' : 'detached';
       adLog(noAd);
@@ -493,11 +499,21 @@
     var press = enabled && !duplicate;
     var media = isPrimeVideo ? null : (find('video, audio', scope) || find('video, audio') ||
       (isSpotify ? state.playedMedia : null));
-    adLog({ mode: 'generic', ad: 'yes', signal: signal,
+    if (!state.adStartedAt) state.adStartedAt = now;
+    // A pressed Skip that left the ad on screen past the suppression window did not work.
+    var continues = state.awaitingRecovery && state.lastSkipAt && now - state.lastSkipAt > AD_SKIP_SUPPRESS_MS;
+    var fields = { mode: 'generic', ad: 'yes', signal: signal,
+      // Provider-enforced: no Skip offered, so the ad plays normally (never seeked or hidden on Prime).
+      kind: skip ? 'skippable' : 'provider-enforced',
       media: isPrimeVideo ? 'untouched' : !media ? 'none' : media.isConnected ? 'page' : 'detached',
       skip: skip ? 'visible' : 'none', enabled: enabled ? 'yes' : 'no',
       attempted: press ? 'yes' : 'no', outcome: press ? 'clicked' : 'none',
-      reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : 'clicked' });
+      recovery: continues ? 'ad-continues' : 'none',
+      reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : 'clicked' };
+    // Detection-to-press latency, and how long a pressed Skip failed to end the ad, in whole seconds.
+    if (press || continues) fields.since = Math.round((now - state.adStartedAt) / 1000) + 's';
+    if (continues) state.awaitingRecovery = false;
+    adLog(fields);
     if (press) {
       // Each control is pressed once; the ad check runs every half second while the ad is up.
       skip.click();
@@ -548,7 +564,9 @@
   // their labels. Both lookups are live collections, so this costs almost nothing.
   function mightBePlayingAd() {
     if (/(^|\.)spotify\.com$/.test(location.hostname)) return true;
-    return document.getElementsByTagName('video').length > 0 || document.getElementsByTagName('audio').length > 0;
+    if (document.getElementsByTagName('video').length > 0 || document.getElementsByTagName('audio').length > 0) return true;
+    // getElementsByTagName does not look inside shadow roots, where Prime Video's player keeps its video.
+    return !!(state.playedMedia && state.playedMedia.isConnected);
   }
   var AD_CHECK_INTERVAL = 500;
   var lastAdCheck = 0;
@@ -574,6 +592,7 @@
   function updateAdSkipping() {
     var enabled = hasSkipAdsRule() || !!skipButtonRule();
     if (enabled && state.adTimer === null) {
+      adLog({ mode: hasSkipAdsRule() ? 'generic' : 'button', observer: 'started' });
       checkForAd();
       // One quick follow-up catches players initialized just after document start. Thereafter,
       // mutations drive checks and this low-frequency timer is only a safety net.
@@ -582,6 +601,7 @@
         if (state.adCheckTimer === null && Date.now() - lastAdCheck >= 900) checkForAd();
       }, 1000);
     } else if (!enabled && state.adTimer !== null) {
+      adLog({ mode: hasSkipAdsRule() ? 'generic' : 'button', observer: 'stopped' });
       clearInterval(state.adTimer);
       state.adTimer = null;
       if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
