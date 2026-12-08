@@ -164,3 +164,9 @@ Captured with the DEBUG tap logger and a temporary attribute probe (both removed
 - Tried and removed, because they changed nothing on screen: YouTube Music section spacing (`ytmusic-section-list-renderer` children margins, carousel shelf padding) and the landscape content offset. The gap belongs to `ytmusic-carousel-shelf-renderer` and is not its padding.
 - Tried and reverted: hiding YouTube Music's landscape rail (`#mini-guide`, captured). It repeats QuietFeed's tabs, but hiding it stopped the ☰ drawer from opening in portrait (compared with and without the rule). A test now guards the rail and drawer.
 - YouTube Music search result rows (`ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer`) get the glass row surface, 16pt on both sides with a `max-width` cap. Explore genre tiles (`ytmusic-navigation-button-renderer button`) get a glass fill and an inset-shadow edge, so their colour strips stay. YouTube Music skin v8.
+
+## QF-MEDIA-FINAL-001, header and promotions (2026-12-07)
+
+- YouTube's header is logo, Search, Close: `SiteBarSlot.trailingWidth` is 44 for YouTube too, so QuietFeed's "M" avatar and its status dot are gone. The account panel (with Sign In) and Page Actions open from Close's long press and VoiceOver actions, as on YouTube Music. Seen in portrait and landscape (`media-final/`).
+- YouTube Music: the ☰ guide's "Open App" entry (`ytmusic-guide-entry-renderer`, captured) is hidden by exact label under "Stay in QuietFeed". Guide and pivot entries labelled exactly "Upgrade" are hidden under Skip ads; signed out the provider shows no Upgrade entry, so this is fixture-tested only. The landscape rail shows Home, Explore, Library, Sign in.
+- Kept: the provider's ⋮ menu (YouTube Music; YouTube on some pages), which holds provider settings. Signed out, YouTube Music's profile control is its Sign in button.

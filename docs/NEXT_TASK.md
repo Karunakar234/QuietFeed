@@ -1,25 +1,25 @@
 # Next Task
 
 ## Current Phase
-QF-OBSIDIAN-SKIN-004/005. Home screens of both platforms match the targets on the simulator. Internal pages: YouTube search, sheet, watch, fullscreen, landscape; YouTube Music search, album, Explore are verified (see the PLATFORM_SKIN coverage matrix).
+QF-MEDIA-FINAL-001: final media pass for YouTube and YouTube Music in Obsidian Glass. Done: headers (YouTube logo/Search/Close; YouTube Music menu/logo/Search/profile/Close, no Open App or Upgrade), portrait and landscape headers, fullscreen entry and exit (see PLATFORM_SKIN).
 
 ## Task ID
-QF-OBSIDIAN-SKIN-004 — Internal pages and menus (visual pass), remaining screens
+QF-MEDIA-FINAL-001 — part 2: global mini players
 
 ## Objective
-On the simulator, open and capture each remaining "styled, not seen" or "pending" surface in `docs/modules/PLATFORM_SKIN.md`. Fix what does not match, using the DEBUG tap logger to read class names. Record each as verified, partial, or unsupported:
-1. YouTube: comments and description, a channel page, a playlist page.
-2. YouTube Music: library, an artist page, the queue and lyrics tabs, a ⋮ menu, the ☰ guide, the selected chip.
-3. Keyboard-visible search on both platforms.
-4. iPad (one regular-width destination), if one is available.
-Save screenshots under `artifacts/screenshots/obsidian-glass/deep-skin-audit/`.
+On the simulator, using the existing `PlayerSession.minimize/expand/close` path (no new player):
+1. YouTube: play a video, minimize, go to Home and another platform; the same video keeps playing in the floating mini player; expand returns to the watch page at the same time; close stops it.
+2. YouTube Music: play a song, leave the platform; check what QuietFeed shows (audio-only playback is "Mini-player unavailable" today, QF-SPOTIFY-001 note). If a music mini player is in scope, build it on `PlayerSession` and `MediaPlaybackEngine` state, with real metadata only.
+3. Check both in landscape, and Obsidian Glass styling of the floating frame.
+Record each result in `docs/modules/MINI_PLAYER.md` and save screenshots under `artifacts/screenshots/obsidian-glass/media-final/`.
 
 ## Then
-- YouTube Music section gaps (inside `ytmusic-carousel-shelf-renderer`; capture its fixed height); the radio mix card's extra inset; the faint frame around the music search field.
-- Signed-in device check (Cast, Notifications, profile avatar), and the PERFORMANCE.md scroll measurement.
+- Native PiP (YouTube video, where WebKit allows it) and background audio (YouTube Music): simulator check, then physical device; record as unverified until seen.
+- Remaining internal surfaces from QF-OBSIDIAN-SKIN-004: YouTube comments, channel, playlist; YouTube Music library, artist, queue, lyrics, ⋮ menu; keyboard search; iPad.
+- YouTube Music section gaps, radio card inset, search field frame. Signed-in device check and the PERFORMANCE.md scroll measurement.
 
 ## Known Constraints
-No fake controls; never extract provider account data; sign-in pages stay unmodified; Obsidian Glass only; do not fabricate screenshots or measurements.
+No DRM or provider-restriction bypass; no fake controls; never extract provider account data; sign-in pages stay unmodified; Obsidian Glass only; do not fabricate screenshots or measurements.
 
 ## Previous Task Results
-- QF-OBSIDIAN-SKIN-004 pass 3 (2026-12-07): see CHANGELOG. Swift 214/215, JS 100/100.
+- QF-MEDIA-FINAL-001 part 1 (2026-12-07): see CHANGELOG. Swift 215/216, JS 102/102.

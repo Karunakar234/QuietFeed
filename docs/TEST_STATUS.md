@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Final media headers (QF-MEDIA-FINAL-001 part 1) | `cd Tests/js && npm test` (102/102); Xcode `BuildProject(buildForTesting: true)`; `RunAllTests` (215 passed, 1 skipped); manual `DeviceInteractionSynthesize` on iPhone 18 Pro simulator | 2026-12-07 | `9162f2d` | 318 | 317 | 0 | 1 | Simulator, logged out: YouTube header logo/Search/Close portrait and landscape; Close long press and account panel with Sign In; YouTube Music guide without Open App; landscape rail. Upgrade not shown by the provider signed out. Not a device check |
 | Skin pass 3: YouTube Music search rows and Explore tiles (QF-OBSIDIAN-SKIN-004) | `cd Tests/js && npm test` (100/100); Xcode `BuildProject(buildForTesting: true)`; `RunAllTests` (214 passed, 1 skipped); manual `DeviceInteractionSynthesize` on iPhone 18 Pro simulator | 2026-12-07 | Working tree on `7bfe755` | 315 | 314 | 0 | 1 | Simulator, logged out: music search rows, album, Explore, YouTube fullscreen entry and exit seen. Screenshots in deep-skin-audit. Not a device check |
 | Build | Xcode `BuildProject` | 2026-12-04 | `bb3b0fd` | 1 | 1 | 0 | 0 | Active Xcode destination |
 | Adaptive build-for-testing | Xcode `BuildProject(buildForTesting: true)` | 2026-12-04 | Working tree on `8517284` | 1 | 1 | 0 | 0 | Active Xcode destination |

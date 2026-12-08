@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-07 — Final media headers (QF-MEDIA-FINAL-001, part 1)
+
+- YouTube header: logo, Search, Close. QuietFeed's avatar and status dot are removed; the account panel and Sign In open from Close's long press.
+- YouTube Music: "Open App" hidden in the ☰ guide; "Upgrade" entries hidden by exact label (fixture only, not shown signed out). The ⋮ provider menu is kept.
+- Seen on the simulator (logged out): both headers in portrait and landscape, the guide, the landscape rail, Close's long press and the account panel.
+- Results: full Swift suite 215/216 (1 skipped by design), JS 102/102 (the new hiding test fails without the rules), build passes.
+
 ## 2026-12-07 — Internal pages pass 3 (QF-OBSIDIAN-SKIN-004)
 
 - YouTube Music skin v8: search result rows are glass with an even 16pt inset; Explore genre tiles get a glass fill and edge while keeping their colours.
