@@ -446,6 +446,7 @@ struct PlatformAccountPanel: View {
         case .signedIn: return "Signed in"
         case .signedOut: return "Signed out"
         case .authenticationRequired: return "Authentication required"
+        case .authenticating: return "Signing in"
         case .unknown: return "Account status unknown"
         }
     }
@@ -454,6 +455,7 @@ struct PlatformAccountPanel: View {
         switch status {
         case .signedIn: return ObsidianGlass.success
         case .authenticationRequired: return ObsidianGlass.destructive
+        case .authenticating: return ObsidianGlass.cyan
         case .signedOut, .unknown: return ObsidianGlass.secondaryText
         }
     }
@@ -573,30 +575,7 @@ struct WebTopBar: View {
         .frame(height: isShort ? 40 : 48)
         .foregroundStyle(ObsidianGlass.primaryText)
         .buttonStyle(.plain)
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    LinearGradient(
-                        colors: [ObsidianGlass.highlight.opacity(0.58), ObsidianGlass.panel.opacity(0.72)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(colors: [.white.opacity(0.23), accent.opacity(0.34), .white.opacity(0.08)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    lineWidth: 0.8
-                )
-        }
-        .overlay(alignment: .bottom) {
-            Capsule().fill(accent.opacity(0.30)).frame(width: isCompact ? 54 : 118, height: 1)
-        }
-        .shadow(color: accent.opacity(0.10), radius: 10, y: 4)
+        .platformCapsuleGlass(accent: accent, underlineWidth: isCompact ? 54 : 118)
         .frame(maxWidth: isShort ? 560 : .infinity)
         .padding(.horizontal, isCompact ? 72 : 12)
         .padding(.top, 4)
@@ -835,7 +814,8 @@ struct WebTopBar: View {
                 onSignOut: onAccount,
                 onSignIn: onSignIn,
                 onPageActions: showsAccountAvatar ? nil : { accountShowsActions = true },
-                offersSignInWhileUnknown: !showsAccountAvatar && hasProviderSignInRoute
+                // Sign In is always reachable, since the status can't be verified until the page has loaded.
+                offersSignInWhileUnknown: true
             )
         }
     }
@@ -882,6 +862,39 @@ struct WebTopBar: View {
         .lineLimit(1)
     }
 
+}
+
+extension View {
+    /// The platform capsule's Obsidian Glass (radius 24, material under a highlight-to-panel gradient, a
+    /// reflective accent border, a faint accent underline, accent shadow). Shared by `WebTopBar` and the
+    /// in-app tab browser's bars, so every platform header looks the same.
+    func platformCapsuleGlass(accent: Color, underlineWidth: CGFloat = 118) -> some View {
+        self
+            .background {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        LinearGradient(
+                            colors: [ObsidianGlass.highlight.opacity(0.58), ObsidianGlass.panel.opacity(0.72)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.23), accent.opacity(0.34), .white.opacity(0.08)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 0.8
+                    )
+            }
+            .overlay(alignment: .bottom) {
+                Capsule().fill(accent.opacity(0.30)).frame(width: underlineWidth, height: 1)
+            }
+            .shadow(color: accent.opacity(0.10), radius: 10, y: 4)
+    }
 }
 
 /// Presents the account panel as a popover (a sheet on iPhone) from whichever control owns it.

@@ -57,6 +57,7 @@ struct PlatformScreen: View {
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
+    @State private var showLoginMethods = false
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -296,10 +297,23 @@ struct PlatformScreen: View {
             healthReport: healthReport,
             releaseAccountStore: releaseAccountStore,
             authStatus: model?.authStatus ?? .unknown,
-            onSignIn: { session.open(platform, at: platform.baseUrl) },
+            onSignIn: { showLoginMethods = true },
             onOpenInSafari: openInSafari
         ))
         .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
+        .sheet(isPresented: $showLoginMethods) {
+            LoginMethodSheet(platform: platform) { method in signIn(using: method) }
+        }
+        // Extra tabs (pop-ups, sign-in, Open in New Tab) cover the page; the page keeps running under them.
+        #if os(iOS)
+        .fullScreenCover(isPresented: tabsPresented) {
+            if let model { BrowserTabsScreen(model: model, platform: platform) }
+        }
+        #else
+        .sheet(isPresented: tabsPresented) {
+            if let model { BrowserTabsScreen(model: model, platform: platform) }
+        }
+        #endif
         .sheet(isPresented: $showPlatformSwitcher) {
             PlatformSwitcherSheet(platforms: ruleStore.platforms, currentID: platform.id) { id in
                 // Handed to RootView, which applies the Focus block and opens the platform.
@@ -396,7 +410,7 @@ struct PlatformScreen: View {
             onOpenInSafari: openInSafari,
             onSearch: PlatformSearchRoute.supports(platform.id) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
             authStatus: model?.authStatus ?? .unknown,
-            onSignIn: { session.open(platform, at: ProviderSignInRoute.url(for: platform.id) ?? platform.baseUrl) },
+            onSignIn: { showLoginMethods = true },
             onSwitchPlatform: { showPlatformSwitcher = true },
             onProviderSettings: platform.id == "youtube_music" ? { model?.clickProviderMenuItem(labelled: "Settings") } : nil,
             onLanguageRegion: platform.id == "youtube_music" ? { model?.openProviderSettingsRow(labelled: "Language & location") } : nil,
@@ -407,7 +421,7 @@ struct PlatformScreen: View {
                 let item = control.menuItem(platformName: platform.name)
                 return OverflowEntry(id: "provider-\(control.rawValue)", title: item.title, subtitle: item.subtitle,
                                      symbol: item.symbol) { model?.pressProviderHeaderControl(control) }
-            }
+            } + tabEntries
         )
     }
 
@@ -541,6 +555,45 @@ struct PlatformScreen: View {
         // Document-start scripts only change on the next navigation. Reloading preserves the
         // current URL and applies the temporary state without changing saved preferences.
         model?.reload()
+    }
+
+    /// Open in New Tab, and the open tabs when there are any (QF-AUTH-BROWSER-001).
+    private var tabEntries: [OverflowEntry] {
+        guard let model else { return [] }
+        var entries: [OverflowEntry] = []
+        if let url = model.currentURL {
+            entries.append(OverflowEntry(id: "tab-new", title: "Open in New Tab", subtitle: "Keeps this page as it is",
+                                         symbol: "plus.square.on.square") { model.openTab(url, kind: .page) })
+        }
+        if let last = model.tabs.last {
+            entries.append(OverflowEntry(id: "tab-list", title: "Show Tabs (\(model.tabs.count))",
+                                         subtitle: "Pop-ups, sign-in, and other tabs of this page",
+                                         symbol: "square.on.square") { model.selectTab(last.id) })
+        }
+        return entries
+    }
+
+    private var tabsPresented: Binding<Bool> {
+        Binding(get: { !session.isMinimized && model?.activeTab != nil },
+                set: { if !$0 { model?.selectTab(nil) } })
+    }
+
+    /// Starts sign-in the way the person chose (QF-AUTH-BROWSER-001). The provider's own page always
+    /// handles the credentials; QuietFeed only decides where that page opens.
+    private func signIn(using method: LoginMethod) {
+        let url = AuthenticationRoutes.signInURL(for: platform.id, fallback: platform.baseUrl)
+        switch method {
+        case .currentTab:
+            AuthLog.auth(platform.id, method: method.rawValue, url: url)
+            session.open(platform, at: url)
+        case .newTab:
+            if model?.openTab(url, kind: .authentication) != true { session.open(platform, at: url) }
+        case .externalBrowser:
+            AuthLog.auth(platform.id, method: method.rawValue, url: url)
+            #if canImport(UIKit)
+            UIApplication.shared.open(url)
+            #endif
+        }
     }
 
     private var openInSafari: (() -> Void)? {

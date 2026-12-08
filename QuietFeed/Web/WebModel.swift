@@ -30,6 +30,12 @@ final class WebModel: NSObject {
     /// True while the person is scrolling down through the page: the screen hides its own bar
     /// and margins so the site gets the whole screen, leaving just a Close button.
     private(set) var isImmersive = false
+    /// The page's extra tabs: pop-ups it opened, sign-in tabs, and Open in New Tab (QF-AUTH-BROWSER-001).
+    private(set) var tabs: [BrowserTab] = []
+    /// The tab on screen over the page; nil shows the page itself.
+    private(set) var activeTabID: UUID?
+    var activeTab: BrowserTab? { tabs.first { $0.id == activeTabID } }
+    @ObservationIgnored private var tabList = BrowserTabList<UUID>()
 
     @ObservationIgnored private(set) var webView: WKWebView!
     @ObservationIgnored private var navGuard: NavigationGuard
@@ -461,6 +467,12 @@ final class WebModel: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.diagnostics.record(.audioRouteChanged) }
         })
+        // Each extra tab is a full web view; under memory pressure the ones not on screen go first.
+        notificationObservers.append(center.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closeBackgroundTabs() }
+        })
         #endif
         load(startURL ?? platform.baseUrl)
     }
@@ -535,6 +547,7 @@ final class WebModel: NSObject {
     /// Immediately silences the page before its SwiftUI container disappears. WebKit processes
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
+        closeAllTabs(recheck: false)
         isVideoFullscreen = false
         retryTask?.cancel()
         retryTask = nil
@@ -1799,6 +1812,15 @@ extension WebModel: WKNavigationDelegate {
         case .redirect(let destination):
             webView.load(URLRequest(url: destination))
             return .cancel
+        case .authentication(let destination):
+            // The platform's sign-in handing off to its identity provider stays in QuietFeed: in this
+            // page, or in a sign-in tab when the person chose that method for this platform.
+            if isMainFrame, LoginMethod.preferred(for: platform.id) == .newTab,
+               openTab(destination, kind: .authentication) {
+                return .cancel
+            }
+            AuthLog.redirect(platform.id, url: destination, decision: "in-page")
+            return .allow
         case .external(let outside):
             // Only leave the app for a link the person tapped. A page's own script or a timed
             // redirect could otherwise bounce them out (to the App Store, say) without asking.
@@ -1934,22 +1956,169 @@ extension WebModel {
 }
 
 extension WebModel: WKUIDelegate {
-    /// Links that ask for a new window open in this one, through the same checks.
+    /// A new window the page asks for (`target="_blank"`, `window.open`, a sign-in pop-up) opens as an
+    /// in-app tab over the page, keeping the opener relationship the page relies on (QF-AUTH-BROWSER-001).
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = navigationAction.request.url {
+        makePopup(configuration: configuration, navigationAction: navigationAction, parentID: nil)
+    }
+}
+
+// MARK: - Extra tabs (QF-AUTH-BROWSER-001)
+
+extension WebModel: BrowserTabOwner {
+    /// Opens a page of this platform, or its sign-in, in a new in-app tab. The tab uses this page's
+    /// account-specific website data store, and no QuietFeed script runs in it. False when the tab
+    /// limit is reached or the address isn't one this platform may open.
+    @discardableResult
+    func openTab(_ url: URL, kind: BrowserTabKind) -> Bool {
+        switch navGuard.decide(url: url, isMainFrame: true) {
+        case .allow, .authentication, .redirect: break
+        case .external, .cancel:
+            AuthLog.tab(platform.id, event: "refused-destination", kind: kind, count: tabs.count)
+            return false
+        }
+        let config = WKWebViewConfiguration()
+        // The same account's persistent store: a sign-in here is this page's sign-in. Never a new store.
+        config.websiteDataStore = webView.configuration.websiteDataStore
+        #if !os(macOS)
+        config.allowsInlineMediaPlayback = true
+        #endif
+        let view = WKWebView(frame: .zero, configuration: config)
+        guard let tab = addTab(view, kind: kind, parentID: nil) else { return false }
+        if kind == .authentication {
+            AuthLog.auth(platform.id, method: LoginMethod.newTab.rawValue, url: url)
+            authStatus = .authenticating
+        }
+        tab.load(url)
+        return true
+    }
+
+    func selectTab(_ id: UUID?) {
+        activeTabID = id.flatMap { id in tabs.contains { $0.id == id } ? id : nil }
+        AuthLog.tab(platform.id, event: id == nil ? "show-page" : "switch", kind: activeTab?.kind ?? .page, count: tabs.count)
+    }
+
+    /// Closes the tab and any tab it opened. Website data stays: closing is never signing out.
+    func closeTab(_ id: UUID) {
+        guard let closing = tabs.first(where: { $0.id == id }) else { return }
+        let removed = tabList.remove(id)
+        for tab in tabs where removed.contains(tab.id) { tab.tearDown() }
+        tabs.removeAll { removed.contains($0.id) }
+        if let active = activeTabID, removed.contains(active) {
+            activeTabID = closing.parentID.flatMap { parent in tabs.contains { $0.id == parent } ? parent : nil }
+        }
+        AuthLog.tab(platform.id, event: "close", kind: closing.kind, count: tabs.count)
+        if closing.kind != .page { finishSignInCheck(reloadIfNeeded: false) }
+    }
+
+    func closeAllTabs(recheck: Bool = true) {
+        guard !tabs.isEmpty else { return }
+        let hadSignIn = tabs.contains { $0.kind != .page }
+        tabList.removeAll()
+        tabs.forEach { $0.tearDown() }
+        tabs.removeAll()
+        activeTabID = nil
+        AuthLog.tab(platform.id, event: "close-all", kind: .page, count: 0)
+        if recheck && hadSignIn { finishSignInCheck(reloadIfNeeded: false) }
+    }
+
+    private func closeBackgroundTabs() {
+        for tab in tabs where tab.id != activeTabID && tab.kind == .page { closeTab(tab.id) }
+    }
+
+    private func addTab(_ view: WKWebView, kind: BrowserTabKind, parentID: UUID?) -> BrowserTab? {
+        let tab = BrowserTab(kind: kind, parentID: parentID, platformID: platform.id, webView: view, owner: self)
+        guard tabList.add(tab.id, parent: parentID, kind: kind) else {
+            tab.tearDown()
+            AuthLog.tab(platform.id, event: "limit", kind: kind, count: tabs.count)
+            return nil
+        }
+        tabs.append(tab)
+        activeTabID = tab.id
+        AuthLog.tab(platform.id, event: "open", kind: kind, count: tabs.count)
+        return tab
+    }
+
+    /// A pop-up keeps WebKit's related configuration (same data store and process, and `window.opener`),
+    /// so a provider's pop-up sign-in can hand its result back to the page that opened it. Only the
+    /// script controller is replaced, with an empty one: no QuietFeed script runs in the pop-up.
+    private func makePopup(configuration: WKWebViewConfiguration, navigationAction: WKNavigationAction,
+                           parentID: UUID?) -> WKWebView? {
+        let url = navigationAction.request.url
+        if let url, url.absoluteString != "about:blank", !url.absoluteString.isEmpty {
             switch navGuard.decide(url: url, isMainFrame: true) {
-            case .allow: webView.load(URLRequest(url: url))
-            case .redirect(let destination): webView.load(URLRequest(url: destination))
+            case .allow, .authentication, .redirect:
+                break
             case .external(let outside):
                 // Scripted pop-ups must not be able to move the person into another app.
                 if navigationAction.navigationType == .linkActivated {
+                    AuthLog.popup(platform.id, url: outside, decision: "external")
                     openExternally(outside)
+                } else {
+                    AuthLog.popup(platform.id, url: outside, decision: "blocked")
                 }
-            case .cancel: break
+                return nil
+            case .cancel:
+                AuthLog.popup(platform.id, url: url, decision: "cancel")
+                return nil
             }
         }
-        return nil
+        guard !tabList.isFull else {
+            AuthLog.popup(platform.id, url: url, decision: "limit")
+            return nil
+        }
+        configuration.userContentController = WKUserContentController()
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        guard addTab(view, kind: .popup, parentID: parentID) != nil else { return nil }
+        AuthLog.popup(platform.id, url: url, decision: "tab")
+        if let url, AuthenticationRoutes.isSignInPage(url, platformID: platform.id) { authStatus = .authenticating }
+        // WebKit loads the pop-up's request itself into the returned view.
+        return view
+    }
+
+    func tabDecision(for url: URL) -> NavigationGuard.Decision {
+        navGuard.decide(url: url, isMainFrame: true)
+    }
+
+    func tabRequestsPopup(_ tab: BrowserTab, configuration: WKWebViewConfiguration,
+                          navigationAction: WKNavigationAction) -> WKWebView? {
+        makePopup(configuration: configuration, navigationAction: navigationAction, parentID: tab.id)
+    }
+
+    /// A sign-in tab that has left the sign-in pages for the platform's own page is done with: it closes,
+    /// and the page rechecks its own status. Arriving there is not taken as proof of sign-in.
+    func tabDidFinishLoad(_ tab: BrowserTab) {
+        guard tab.kind == .authentication, tab.reachedPlatform else { return }
+        AuthLog.result(platform.id, kind: tab.kind, outcome: "returned-to-platform")
+        let removed = tabList.remove(tab.id)
+        for closing in tabs where removed.contains(closing.id) { closing.tearDown() }
+        tabs.removeAll { removed.contains($0.id) }
+        if let active = activeTabID, removed.contains(active) { activeTabID = nil }
+        finishSignInCheck(reloadIfNeeded: true)
+    }
+
+    func tabDidClose(_ tab: BrowserTab) {
+        AuthLog.result(platform.id, kind: tab.kind, outcome: "window-closed")
+        closeTab(tab.id)
+    }
+
+    func openOutsideApp(_ url: URL) {
+        openExternally(url)
+    }
+
+    /// After a sign-in tab or pop-up ends. A pop-up hands its result to the page itself, so the page is
+    /// only checked. A separate sign-in tab can't tell the page, so the page reloads to read the new
+    /// session, unless something is playing; then it is only checked and keeps its playback.
+    private func finishSignInCheck(reloadIfNeeded: Bool) {
+        if authStatus == .authenticating { authStatus = .unknown }
+        if reloadIfNeeded && !playbackWasPlaying {
+            AuthLog.result(platform.id, kind: .authentication, outcome: "reload-page")
+            reload()
+        } else {
+            authCheckGeneration += 1
+            checkProviderAuthStatus(webView)
+        }
     }
 }
 

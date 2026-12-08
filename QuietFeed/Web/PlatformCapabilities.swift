@@ -203,6 +203,9 @@ enum ProviderAuthStatus: String, Equatable, Sendable {
     case signedIn
     case signedOut
     case authenticationRequired
+    /// A QuietFeed sign-in tab is open for this page (QF-AUTH-BROWSER-001). Cleared when it closes,
+    /// and replaced by whatever the page's own check then reports; never assumed to be success.
+    case authenticating
     case unknown
 
     /// Short wording for the compact header, under the platform title.
@@ -211,6 +214,7 @@ enum ProviderAuthStatus: String, Equatable, Sendable {
         case .signedIn: return "Signed in"
         case .signedOut: return "Signed out"
         case .authenticationRequired: return "Sign-in needed"
+        case .authenticating: return "Signing in"
         case .unknown: return "Status unknown"
         }
     }
@@ -429,6 +433,10 @@ enum ProviderSignInRoute {
     static func url(for platformID: String) -> URL? {
         switch platformID {
         case "youtube": return URL(string: "https://m.youtube.com/signin")
+        // The providers' own sign-in pages (QF-AUTH-BROWSER-001); elsewhere sign-in starts from home.
+        case "netflix": return URL(string: "https://www.netflix.com/login")
+        case "instagram": return URL(string: "https://www.instagram.com/accounts/login/")
+        case "spotify": return URL(string: "https://accounts.spotify.com/login")
         default: return nil
         }
     }

@@ -7,6 +7,9 @@ struct NavigationGuard {
         case allow
         case redirect(URL)
         case external(URL)
+        /// The platform's own sign-in handing off to its identity provider (QF-AUTH-BROWSER-001).
+        /// It stays inside QuietFeed, in the same account's website data, rather than going to Safari.
+        case authentication(URL)
         case cancel
     }
 
@@ -20,7 +23,10 @@ struct NavigationGuard {
         // Platform sessions and credentials must never be sent over a downgraded connection.
         guard scheme == "https" else { return .cancel }
         guard isMainFrame else { return .allow }
-        guard let host = url.host?.lowercased(), isAllowed(host: host) else { return .external(url) }
+        guard let host = url.host?.lowercased() else { return .external(url) }
+        guard isAllowed(host: host) else {
+            return AuthenticationRoutes.isIdentityHost(host, platformID: platform.id) ? .authentication(url) : .external(url)
+        }
         guard isPlatformHost(host) else { return .allow }
 
         let path = Self.pathAndQuery(of: url)
