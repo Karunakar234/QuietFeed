@@ -50,6 +50,9 @@ const ALLOWED_LAYOUT = {
   // QF-OBSIDIAN-SKIN-005: symbol-only logo; the signed-out pill (sign-in moves to the account panel).
   'ytm-mobile-topbar-renderer ytm-home-logo': ['width', 'overflow'],
   '.mobile-topbar-header-sign-in-button': ['display'],
+  // Search results and related videos (media-item cards) get the same inset as the feed.
+  'ytm-media-item': ['margin', 'max-width'],
+  'ytm-media-item .media-item-thumbnail-container': ['overflow'],
   'ytm-rich-item-renderer': ['margin', 'max-width'],
   'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model': ['max-width'],
   'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage': ['overflow']

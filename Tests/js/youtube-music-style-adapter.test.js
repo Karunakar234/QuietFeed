@@ -49,7 +49,7 @@ test('layout changes are limited to the collapsed mini player inset', () => {
 test('the provider search box is back: it is restyled, not hidden', () => {
   const dom = open('https://music.youtube.com/');
   const sheet = css(dom);
-  assert.doesNotMatch(sheet, /display/);
+  assert.doesNotMatch(sheet, /search-box[^{]*\{[^}]*display/, 'the search box is never hidden');
   assert.match(sheet, /ytmusic-search-box \.search-box \{ background: var\(--qf-panel\)/);
   assert.match(sheet, /ytmusic-nav-bar \{ background: var\(--qf-bg\)/);
   // Search mode is ytmusic-nav-bar[is-search-page] (captured); there is no [opened] attribute.
@@ -116,5 +116,13 @@ test('evaluating the skin again does not duplicate the style or listeners', () =
   dom.window.eval(SOURCE);
   dom.window.eval(SOURCE);
   assert.equal(styles(dom).length, 1);
+  dom.window.close();
+});
+
+// Hiding the landscape rail (#mini-guide) stopped the ☰ drawer from opening in portrait (simulator,
+// 2026-12-07), so the rail stays even though it repeats QuietFeed's tabs in landscape.
+test('the guide rail and the ☰ drawer are never hidden', () => {
+  const dom = open('https://music.youtube.com/');
+  assert.doesNotMatch(css(dom), /(#mini-guide|tp-yt-app-drawer|#guide)[^{]*\{[^}]*display/);
   dom.window.close();
 });

@@ -916,12 +916,17 @@ private struct PlatformNavigationBar: View {
 
     let items: [Item]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Compact height (iPhone landscape): a shorter row, icon beside label, and a capped width, so the bar
+    /// takes less of the short screen.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var isShort: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         HStack(spacing: Space.s4) {
             ForEach(items) { item in
                 Button(action: item.action) {
-                    VStack(spacing: 3) {
+                    let layout = isShort ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 3))
+                    layout {
                         Image(systemName: item.symbol)
                             .font(.system(size: 20, weight: .semibold))
                             .shadow(color: item.isActive ? ObsidianGlass.cyan.opacity(0.55) : .clear, radius: 6)
@@ -933,7 +938,7 @@ private struct PlatformNavigationBar: View {
                         }
                     }
                     .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 52)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -958,6 +963,7 @@ private struct PlatformNavigationBar: View {
                 .strokeBorder(ObsidianGlass.cyan.opacity(0.22), lineWidth: 0.8)
         }
         .shadow(color: ObsidianGlass.restrainedShadow, radius: 7, y: 4)
+        .frame(maxWidth: isShort ? 520 : .infinity)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
     }

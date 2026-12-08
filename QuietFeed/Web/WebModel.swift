@@ -99,7 +99,7 @@ final class WebModel: NSObject {
     /// cards, search, menus, sheets, buttons, and player progress. Layout changes are limited to an
     /// allowlist checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider bottom bar,
     /// which QuietFeed's own navigation replaces. Sign-in, account, and consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 6
+    static let youTubeStyleVersion = 7
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -131,6 +131,9 @@ final class WebModel: NSObject {
             'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model { max-width: 100% !important; }',
             'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage { border-radius: var(--qf-radius) !important; overflow: hidden; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
             'ytm-rich-item-renderer img, ytm-thumbnail-cover img { border-radius: 14px; }',
+            // Search results and related videos use the older media-item card (captured on the simulator).
+            'ytm-media-item { margin: 0 12px 18px !important; max-width: calc(100% - 24px) !important; }',
+            'ytm-media-item .media-item-thumbnail-container { border-radius: var(--qf-radius) !important; overflow: hidden; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
             'yt-thumbnail-badge-view-model [class*="BadgeShape"] { background: rgba(5, 8, 15, 0.78) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: 8px !important; }',
             '.ytLockupMetadataViewModelTitle { color: var(--qf-text) !important; }',
             'ytm-searchbox input, input.searchbox-input { background: var(--qf-panel) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; caret-color: var(--qf-cyan); }',
@@ -194,7 +197,7 @@ final class WebModel: NSObject {
     /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
     /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
     /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
-    static let youTubeMusicStyleVersion = 5
+    static let youTubeMusicStyleVersion = 6
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -233,6 +236,7 @@ final class WebModel: NSObject {
             'ytmusic-responsive-list-item-renderer img { border-radius: 8px; }',
             'ytmusic-responsive-list-item-renderer:active, ytmusic-two-row-item-renderer:active { background-color: var(--qf-pressed); }',
             'ytmusic-guide-renderer { background: var(--qf-raised) !important; }',
+
             'ytmusic-guide-entry-renderer[active] { background: var(--qf-selected-fill) !important; }',
             'ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-listbox { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             'ytmusic-player-bar { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-border); box-shadow: 0 -6px 18px var(--qf-shadow); color: var(--qf-text); }',
