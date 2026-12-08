@@ -197,7 +197,7 @@ final class WebModel: NSObject {
     /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
     /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
     /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
-    static let youTubeMusicStyleVersion = 6
+    static let youTubeMusicStyleVersion = 8
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -231,10 +231,15 @@ final class WebModel: NSObject {
             'ytmusic-chip-cloud-chip-renderer[is-selected] a, ytmusic-chip-cloud-chip-renderer.iron-selected a, ytmusic-chip-cloud-chip-renderer[is-selected] yt-formatted-string, ytmusic-chip-cloud-chip-renderer.iron-selected yt-formatted-string { color: var(--qf-bg) !important; }',
             'ytmusic-two-row-item-renderer img { border-radius: 14px; }',
             'ytmusic-two-row-item-renderer ytmusic-thumbnail-renderer { border-radius: 14px; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
-            'ytmusic-carousel ytmusic-responsive-list-item-renderer, ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-border); border-radius: var(--qf-radius) !important; }',
+            'ytmusic-carousel ytmusic-responsive-list-item-renderer, ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer, ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-border); border-radius: var(--qf-radius) !important; }',
+            // Search result rows sit in a vertical list with its own 16pt leading padding (captured); a matching
+            // trailing margin and a gap make them even cards.
+            'ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer { margin: 0 16px 8px 0 !important; max-width: calc(100% - 16px) !important; }',
             'ytmusic-carousel-shelf-renderer #previous-items-button, ytmusic-carousel-shelf-renderer #next-items-button { background: var(--qf-chip) !important; border: 1px solid var(--qf-border); border-radius: var(--qf-radius-pill) !important; color: var(--qf-text) !important; }',
             'ytmusic-responsive-list-item-renderer img { border-radius: 8px; }',
             'ytmusic-responsive-list-item-renderer:active, ytmusic-two-row-item-renderer:active { background-color: var(--qf-pressed); }',
+            // Explore tiles (captured). The edge is an inset shadow, so a genre tile's coloured border stays.
+            'ytmusic-navigation-button-renderer button { background: var(--qf-surface) !important; box-shadow: inset 0 0 0 1px var(--qf-border); border-radius: var(--qf-radius) !important; }',
             'ytmusic-guide-renderer { background: var(--qf-raised) !important; }',
 
             'ytmusic-guide-entry-renderer[active] { background: var(--qf-selected-fill) !important; }',

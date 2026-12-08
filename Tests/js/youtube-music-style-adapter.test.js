@@ -37,7 +37,8 @@ test('sign-in and other hosts are left untouched', () => {
 // expanded Now Playing controls (marked player-page-open); insetting it there blanked that page.
 const ALLOWED_LAYOUT = {
   'ytmusic-player-bar:not([player-page-open])': ['left', 'right', 'width', 'bottom', 'overflow'],
-  'ytmusic-nav-bar:not([is-search-page]) a.ytmusic-logo': ['width', 'overflow']
+  'ytmusic-nav-bar:not([is-search-page]) a.ytmusic-logo': ['width', 'overflow'],
+  'ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer': ['margin', 'max-width']
 };
 
 test('layout changes are limited to the collapsed mini player inset', () => {
@@ -124,5 +125,14 @@ test('evaluating the skin again does not duplicate the style or listeners', () =
 test('the guide rail and the ☰ drawer are never hidden', () => {
   const dom = open('https://music.youtube.com/');
   assert.doesNotMatch(css(dom), /(#mini-guide|tp-yt-app-drawer|#guide)[^{]*\{[^}]*display/);
+  dom.window.close();
+});
+
+test('Explore tiles are glass without overriding a genre tile\'s coloured border', () => {
+  const dom = open('https://music.youtube.com/explore');
+  const rule = css(dom).split('\n').find(line => line.startsWith('ytmusic-navigation-button-renderer button'));
+  assert.ok(rule, 'tile rule present');
+  assert.match(rule, /background: var\(--qf-surface\)/);
+  assert.doesNotMatch(rule, /(^|[^-])border(-left)?(-color)?:/, 'no border declaration, so the genre colour stays');
   dom.window.close();
 });
