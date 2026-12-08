@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-07 — Internal pages pass, continued (QF-OBSIDIAN-SKIN-004)
+
+- YouTube search results and related videos (`ytm-media-item` cards) get the feed's inset and rounded bordered thumbnails.
+- QuietFeed's bottom bar is shorter and narrower in iPhone landscape.
+- Tried and removed: YouTube Music section spacing rules (no visible effect) and a landscape offset rule (no effect).
+- Tried and reverted: hiding YouTube Music's landscape rail; it broke the ☰ drawer in portrait. A test now guards the rail and drawer.
+- Results: full Swift suite 214/215 (1 skipped by design), JS 99/99, build passes.
+
 ## 2026-12-07 — Buffering banner removed
 
 - The "The provider is buffering. Back and Close remain available." banner no longer shows over the page. The provider's player shows its own buffering state, and Back and Close are always available. The buffering state still reaches playback diagnostics.

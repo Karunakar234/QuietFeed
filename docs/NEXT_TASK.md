@@ -14,9 +14,12 @@ Open and capture, on the simulator, each "styled, not seen" and "pending" surfac
 3. YouTube Music landscape; fullscreen video entry and exit; a shorter bottom bar in landscape.
 Save screenshots under `artifacts/screenshots/obsidian-glass/deep-skin-audit/`.
 
+## Done in pass 2 (2026-12-07)
+Search and related cards inset; landscape bottom bar shorter; YouTube Music rail kept (hiding broke ☰). See PLATFORM_SKIN.
+
 ## Then
 - QF-SKIN-004: keep the integrated header during YouTube search (anchor to the row, not the logo).
-- YouTube Music section spacing and row inset (carousel-safe).
+- YouTube Music section gaps (inside `ytmusic-carousel-shelf-renderer`; capture its fixed height), row inset, and glass search rows.
 - Signed-in device check (Cast, Notifications, profile avatar), and the PERFORMANCE.md scroll measurement.
 
 ## Known Constraints

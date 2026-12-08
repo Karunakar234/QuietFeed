@@ -140,8 +140,11 @@ Counts (updated 2026-12-07, QF-OBSIDIAN-SKIN-004 pass): 34 surfaces identified. 
 | iPad | Pending |
 | Fullscreen video | Pending |
 | Keyboard-visible search | Pending |
-| YouTube Music section spacing | Pending (not changed) |
+| YouTube Music section spacing | Unsupported for now: the gap is inside the carousel shelf; spacing rules had no effect |
 | YouTube Music rows inset from the screen edge | Pending (carousel paging) |
+| YouTube search results and related cards inset | Verified on search results (radio card partial) |
+| Bottom bar in landscape | Verified (shorter, capped width) |
+| YouTube Music landscape rail duplicates the tabs | Kept by decision (hiding broke the ☰ drawer) |
 | Loading and error states | Loading seen; error pending |
 | Google sign-in, account, consent pages | Excluded by design |
 | Video content, artwork, logos' colours | Unchanged by design |
@@ -153,3 +156,10 @@ Captured with the DEBUG tap logger and a temporary attribute probe (both removed
 - YouTube wraps each card's ⋮ in `ytm-bottom-sheet-renderer.media-item-menu`; the open sheet is `.ytSpecBottomSheetLayoutContainer` inside `bottom-sheet-container`. The skin now styles only the layout container; styling the wrapper had drawn a bubble behind every ⋮.
 - Provider sheets dim the page and cover its bar. The anchor no longer treats a covered bar as missing in trailing mode, so the header stays one row while a sheet is open.
 - YouTube Music search mode is `ytmusic-nav-bar[is-search-page]` (the box gains `has-query`; there is no `[opened]`). The transparent-search and logo-clip rules are scoped to `:not([is-search-page])`, and `SiteBarSlot.hidesSlotWhen` hides Close while searching (the provider's clear × is there).
+
+## QF-OBSIDIAN-SKIN-004, continued (2026-12-07)
+
+- YouTube search results and watch-page related videos use the older `ytm-media-item` card (captured). They now get the feed's inset: 12pt sides, `max-width` cap, rounded bordered thumbnail container. Seen on search results; the radio mix card sits further in, with a faint outline.
+- QuietFeed's bottom bar is shorter in compact height (iPhone landscape): 44pt row, icon beside label, width capped at 520pt. Seen.
+- Tried and removed, because they changed nothing on screen: YouTube Music section spacing (`ytmusic-section-list-renderer` children margins, carousel shelf padding) and the landscape content offset. The gap belongs to `ytmusic-carousel-shelf-renderer` and is not its padding.
+- Tried and reverted: hiding YouTube Music's landscape rail (`#mini-guide`, captured). It repeats QuietFeed's tabs, but hiding it stopped the ☰ drawer from opening in portrait (compared with and without the rule). A test now guards the rail and drawer.
