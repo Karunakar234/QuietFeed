@@ -1,6 +1,19 @@
 # Next Task
 
 ## Current Phase
+QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
+
+## Next
+Priority 2: shared platform registry. Extend `Platform` and rules.json with category, regions, and capability fields (auth method, search, PiP, background audio, ad handling, compatibility status), validated by tests. Duplicate IDs and non-HTTPS URLs fail. Home and views read capabilities instead of hard-coded platform IDs. No new platforms in this step.
+
+## Queue (QF-STREAMING-EXPANSION-001)
+- P3: US movies and free streaming (Apple TV, discovery+, STARZ, AMC+, BET+, Tubi, Pluto TV, Roku Channel, Plex, Xumo Play). Each verified by loading its official site in the simulator before it is registered; compatibility starts UNVERIFIED.
+- P4: Indian and regional (aha, Sun NXT, ZEE5, SonyLIV, YuppTV, JioHotstar, Hoichoi, ETV Win). Check US availability; never bypass geo restrictions.
+- P5: music and audio. P6: live TV and sports. P7: social, anime, other.
+- P8: Discover Platforms and Custom Platform. P9: per-provider auth and playback checks. P10: performance and security audits.
+- Ad statistics split by provider (detected, filtered, skipped, failed, unsupported). Spotify 100-transition regression test.
+
+## Earlier Phase
 QF-AUTH-BROWSER-001 (partial, 2026-12-08): in-app sign-in tabs, pop-ups and the login chooser are in. Remaining: sign-in persistence checks per platform on a real account, iPad and landscape, Retry in the chooser, memory-pressure and MFA checks, and screenshots of tab switching.
 
 ## Previous Phase (kept for reference)

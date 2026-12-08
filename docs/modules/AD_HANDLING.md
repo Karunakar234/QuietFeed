@@ -56,6 +56,24 @@ DRM-stream ads (Netflix, HBO Max, Disney+, Hulu, Paramount+, Peacock, and Prime'
 
 Statistics: the weekly total counts elements actually hidden. Ad skips, mutes, and clicks never add to it (fixture-tested for Prime and Spotify). A separate "ads skipped" statistic would need a new store field and Stats row.
 
+## Prime Video live check (QF-PRIME-AD-002, 2026-12-08)
+
+- **Code cause found and fixed:**
+  - The engine searched shadow roots for Prime's player and ad UI. But the gate in front of the check (`mightBePlayingAd`) used `getElementsByTagName('video')`, which never sees inside a shadow root.
+  - The `play()` hook now also runs on Prime hosts and opens the gate.
+  - Fixtures with the player in a shadow root fail on the old engine (5 of 5) and pass now.
+- **First live Prime ad seen in QuietFeed** (simulator, signed out, a free title):
+  - Logged `ad=yes signal=player kind=provider-enforced skip=none reason=no-skip-control` (`docs/artifacts/screenshots/ad-handling/prime-live-ad-provider-enforced.png`).
+  - Prime offered no Skip control. This ad is provider-enforced: QuietFeed leaves it playing and does not seek, mute, hide, or remove it.
+  - Removing it would mean altering Prime's protected stream, which the project rules exclude.
+- **Playback in the simulator does not progress:** the ad countdown stayed at 0:29. With filters paused (no QuietFeed engine), it froze the same way (`prime-ad-frozen-with-filters-paused.png`). The stall is the simulator's, not the engine's. Prime playback, and any Skip control Prime offers, need a physical device.
+- **Diagnostics added:**
+  - `kind` (skippable or provider-enforced).
+  - `recovery=ad-continues` when a pressed Skip leaves the ad on screen, with a retry after the 3 s cooldown.
+  - `since` (detection-to-press seconds) and `lasted` (seconds the ad was on screen).
+  - `observer=started|stopped`.
+- **Known limit:** changes inside a shadow root don't trigger the page observer, so Prime checks run on the 1 s timer (up to about 1 s latency).
+
 ## Provider capability matrix
 
 Status meanings: **Built** = code path exists in the shipped rules; **Unverified live** = no live ad was observed in a signed-in session; **Pending capture** = no verified markup, so no rule is shipped.
@@ -65,7 +83,7 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 | YouTube | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (seek to end, 16x, mute) | Unverified live. Simulator fixtures only. Selectors come from the existing skip-control and ad-overlay classes |
 | YouTube Music | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (same as YouTube) | Unverified live. Shares YouTube's skip-control selectors |
 | Spotify | Generic playback; ad found from the bar's labels, an exact "Advertisement" tab title, or the Media Session entry | Seeks to end and mutes the page's detached player; no speed change | Unverified live. The detached player is confirmed on the simulator (`played=detached`); no ad seen yet (QF-019) |
-| Prime Video | Generic path, skip-UI only for media; one press per control; never intro/recap | No | Unverified live; 6 fixture tests (2026-12-07) |
+| Prime Video | Generic path, skip-UI only for media; one press per control; never intro/recap; shadow-root player | No | Live ad detected on the simulator (2026-12-08), provider-enforced, no Skip offered; Skip pressing unverified live; 11 fixture tests |
 | Instagram | None | — | Pending capture |
 | Netflix | None | — | Pending capture |
 | HBO Max | None | — | Pending capture |

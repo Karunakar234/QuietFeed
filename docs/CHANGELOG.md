@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-08 — Prime Video ad check fix (QF-PRIME-AD-002, QF-STREAMING-EXPANSION-001 priority 1)
+
+- Fixed: the ad check could skip every pass on Prime. Its gate looked for `<video>` only in the document, and Prime's player sits in shadow roots. The `play()` hook now opens the gate on Prime hosts.
+- Live on the simulator (signed out, a free title): a Prime ad was detected (`ad=yes signal=player`). Prime offered no Skip control, so it is provider-enforced and plays normally. QuietFeed cannot remove it without altering the protected stream.
+- Ad playback does not progress in the simulator even with filters paused, so playback and Skip need a device.
+- Diagnostics: kind, ad-continues after a failed press, latency, duration, and loop start and stop.
+- Results: JS 119/119 (5 new Prime shadow-root fixtures, all failing on the previous engine); RuleStore, decode, and skip-rule tests 11/11; build passes.
+
 ## 2026-12-08 — In-app sign-in and tabs (QF-AUTH-BROWSER-001, partial)
 
 - Root cause: identity-provider hosts (Google, Apple, Facebook, Disney) were sent to Safari; pop-ups never opened in the app. Identity hosts are now exact per-platform allowances that stay in the app.
