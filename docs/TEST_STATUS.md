@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Skin pass 3: YouTube Music search rows and Explore tiles (QF-OBSIDIAN-SKIN-004) | `cd Tests/js && npm test` (100/100); Xcode `BuildProject(buildForTesting: true)`; `RunAllTests` (214 passed, 1 skipped); manual `DeviceInteractionSynthesize` on iPhone 18 Pro simulator | 2026-12-07 | Working tree on `7bfe755` | 315 | 314 | 0 | 1 | Simulator, logged out: music search rows, album, Explore, YouTube fullscreen entry and exit seen. Screenshots in deep-skin-audit. Not a device check |
 | Build | Xcode `BuildProject` | 2026-12-04 | `bb3b0fd` | 1 | 1 | 0 | 0 | Active Xcode destination |
 | Adaptive build-for-testing | Xcode `BuildProject(buildForTesting: true)` | 2026-12-04 | Working tree on `8517284` | 1 | 1 | 0 | 0 | Active Xcode destination |
 | Mini-player adaptive geometry | Xcode `RunSomeTests` | 2026-12-04 | `0399005` source | 2 | 2 | 0 | 0 | iOS simulator |

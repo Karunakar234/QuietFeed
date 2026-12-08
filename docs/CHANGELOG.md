@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-07 — Internal pages pass 3 (QF-OBSIDIAN-SKIN-004)
+
+- YouTube Music skin v8: search result rows are glass with an even 16pt inset; Explore genre tiles get a glass fill and edge while keeping their colours.
+- Verified on the simulator (logged out): YouTube Music album and Explore; YouTube fullscreen video (no QuietFeed chrome) and exit (header and bottom bar return); related cards inset on the watch page.
+- Results: full Swift suite 214/215 (1 skipped by design), JS 100/100, build passes.
+
 ## 2026-12-07 — Internal pages pass, continued (QF-OBSIDIAN-SKIN-004)
 
 - YouTube search results and related videos (`ytm-media-item` cards) get the feed's inset and rounded bordered thumbnails.

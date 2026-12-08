@@ -106,7 +106,7 @@ Known gaps: the provider logos include their wordmarks ("YouTube", "Music"); the
 
 ## Coverage matrix (2026-12-07, simulator, logged out, portrait)
 
-Counts (updated 2026-12-07, QF-OBSIDIAN-SKIN-004 pass): 34 surfaces identified. Visually and functionally verified: 18. Partly verified: 3. Styled but not seen: 4. Pending: 6. Unsupported or excluded: 3. Physical device: 0.
+Counts (updated 2026-12-07, QF-OBSIDIAN-SKIN-004 pass): 34 surfaces identified. Visually and functionally verified: 19. Partly verified: 4. Styled but not seen: 4. Pending: 4. Unsupported or excluded: 3. Physical device: 0.
 
 | Surface | Status |
 |---|---|
@@ -123,7 +123,7 @@ Counts (updated 2026-12-07, QF-OBSIDIAN-SKIN-004 pass): 34 surfaces identified. 
 | YouTube Music mini player (collapsed inset) | Verified |
 | YouTube Music Now Playing (progress, controls) | Verified (playback works) |
 | Seamless background, both platforms | Verified |
-| YouTube watch page (title, Subscribe, actions) | Verified (Subscribe cyan); related cards stay edge to edge (other markup) |
+| YouTube watch page (title, Subscribe, actions) | Verified (Subscribe cyan); related cards inset (`youtube/watch-after-fullscreen.png`) |
 | YouTube player progress | Seen on feed previews only |
 | YouTube search and results | Verified (integrated header holds during search); result cards edge to edge |
 | YouTube bottom sheet (card ⋮) | Verified (glass sheet, header stays one row); dialogs and toasts not opened |
@@ -131,14 +131,14 @@ Counts (updated 2026-12-07, QF-OBSIDIAN-SKIN-004 pass): 34 surfaces identified. 
 | YouTube Music menus, guide, dialogs | Styled, not opened |
 | YouTube Music album and artist artwork borders | Styled, not seen |
 | YouTube Music carousel arrows and Play all | Seen (inherit outline style) |
-| YouTube Music search and results | Verified after a fix (opaque search field, one clear ×, Close hidden while searching); result rows plain; faint frame around the field |
+| YouTube Music search and results | Verified after a fix (opaque search field, one clear ×, Close hidden while searching); result rows glass with an even 16pt inset (`youtube-music/search-rows.png`); faint frame around the field |
 | YouTube Music queue, lyrics, related tabs | Styled (tab colour), not opened |
 | YouTube channel, playlists, library, history | Pending (variables only) |
-| YouTube Music explore, library, album, artist pages | Pending |
+| YouTube Music explore, library, album, artist pages | Partly verified: album rows glass (`album.png`), Explore tiles glass with genre colours kept (`explore.png`); library and artist pending |
 | Signed-in states (Cast, Notifications, profile avatar) | Pending (device) |
 | Landscape, iPhone (YouTube home) | Verified (header, chips, two-column inset cards); bottom bar is tall in landscape |
 | iPad | Pending |
-| Fullscreen video | Pending |
+| Fullscreen video | Verified: native fullscreen with no QuietFeed chrome; exit restores the header and bottom bar |
 | Keyboard-visible search | Pending |
 | YouTube Music section spacing | Unsupported for now: the gap is inside the carousel shelf; spacing rules had no effect |
 | YouTube Music rows inset from the screen edge | Pending (carousel paging) |
@@ -163,3 +163,4 @@ Captured with the DEBUG tap logger and a temporary attribute probe (both removed
 - QuietFeed's bottom bar is shorter in compact height (iPhone landscape): 44pt row, icon beside label, width capped at 520pt. Seen.
 - Tried and removed, because they changed nothing on screen: YouTube Music section spacing (`ytmusic-section-list-renderer` children margins, carousel shelf padding) and the landscape content offset. The gap belongs to `ytmusic-carousel-shelf-renderer` and is not its padding.
 - Tried and reverted: hiding YouTube Music's landscape rail (`#mini-guide`, captured). It repeats QuietFeed's tabs, but hiding it stopped the ☰ drawer from opening in portrait (compared with and without the rule). A test now guards the rail and drawer.
+- YouTube Music search result rows (`ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer`) get the glass row surface, 16pt on both sides with a `max-width` cap. Explore genre tiles (`ytmusic-navigation-button-renderer button`) get a glass fill and an inset-shadow edge, so their colour strips stay. YouTube Music skin v8.
