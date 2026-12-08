@@ -36,7 +36,10 @@
     playedMedia: null,
     playHooked: false,
     // When the current ad was first detected (0 when none); only used for elapsed seconds in diagnostics.
-    adStartedAt: 0
+    adStartedAt: 0,
+    // Strict Ad-Free Mode (QF-ZERO-ADS-001): pause the page when an ad has no Skip control to press.
+    strictAdFree: false,
+    strictReported: false
   };
 
   function post(msg) {
@@ -59,6 +62,8 @@
         adSelectors: (r.ad_selectors || []).filter(validSelector),
         adHideSelectors: (r.ad_hide_selectors || []).filter(validSelector),
         adResponseKeys: (r.ad_response_keys || []).filter(function (k) { return typeof k === 'string' && k; }),
+        // Press-only: the provider's Skip control is pressed, but its media is never seeked, muted, or sped up.
+        mediaUntouched: r.media_untouched === true,
         url: compile(r.url_patterns),
         text: compile(r.text_matches, 'i'),
         redirectTo: r.redirect_to || '/'
@@ -295,9 +300,9 @@
   // Spotify plays from a media element it never adds to the page, and Prime Video's player keeps its
   // video inside shadow roots; document lookups miss both. Recording the element on play() lets the ad
   // check run at all (QF-PRIME-AD-002). The page's own play() is always called, unchanged.
-  var PLAYED_MEDIA_HOSTS = /(^|\.)(spotify\.com|primevideo\.com|amazon\.[a-z.]+)$/;
+  // Every platform with the generic ad rule: players can keep media in shadow roots or off the page.
   function hookPlayedMedia() {
-    if (state.playHooked || !PLAYED_MEDIA_HOSTS.test(location.hostname)) return;
+    if (state.playHooked) return;
     var proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
     if (!proto || typeof proto.play !== 'function') return;
     state.playHooked = true;
@@ -366,6 +371,19 @@
   }
   function hasSkipAdsRule() {
     return state.rules.some(function (r) { return r.action === 'skip_ads'; });
+  }
+  function isPressOnly() {
+    return state.rules.some(function (r) { return r.action === 'skip_ads' && r.mediaUntouched; });
+  }
+  // Media the page is playing right now, wherever it lives (document, shadow root, or off the page).
+  function playingMedia() {
+    var candidates = Array.prototype.slice.call(document.querySelectorAll('video, audio'));
+    if (state.playedMedia) candidates.push(state.playedMedia);
+    for (var i = 0; i < candidates.length; i++) {
+      var m = candidates[i];
+      if (m && !m.paused && !m.ended) return m;
+    }
+    return null;
   }
   function platformId() {
     return state.rules.length && state.rules[0].platformId ? state.rules[0].platformId : 'unknown';
@@ -459,7 +477,10 @@
     var isAd = !!(classes && (classes.contains('ad-showing') ||
       classes.contains('ad-interrupting'))) || isVisible(adControl);
     var signal = isAd ? 'player' : 'none';
+    var pressOnly = isPrimeVideo || isPressOnly();
     if (!isAd && isPrimeVideo && findPrimeAdLabel(scope)) { isAd = true; signal = 'label'; }
+    // Platforms on the global rule: an exact ad label ("Ad", "Ad 1 of 2 0:15") counts only while media plays.
+    if (!isAd && pressOnly && !isPrimeVideo && playingMedia() && findPrimeAdLabel(document)) { isAd = true; signal = 'label'; }
     var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (!isAd && isSpotify) {
       // The bar's labels are missing on some layouts (QF-019), so the title and Media Session also count.
@@ -474,6 +495,7 @@
       // How long the ad was on screen, in whole seconds; no clock time or media position.
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
       state.adStartedAt = 0;
+      state.strictReported = false;
       // Whether the play() hook has seen Spotify's player, and where it lives (no names or sources).
       if (isSpotify) noAd.played = !state.playedMedia ? 'none' : state.playedMedia.isConnected ? 'page' : 'detached';
       adLog(noAd);
@@ -497,7 +519,7 @@
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
     var press = enabled && !duplicate;
-    var media = isPrimeVideo ? null : (find('video, audio', scope) || find('video, audio') ||
+    var media = pressOnly ? null : (find('video, audio', scope) || find('video, audio') ||
       (isSpotify ? state.playedMedia : null));
     if (!state.adStartedAt) state.adStartedAt = now;
     // A pressed Skip that left the ad on screen past the suppression window did not work.
@@ -505,7 +527,7 @@
     var fields = { mode: 'generic', ad: 'yes', signal: signal,
       // Provider-enforced: no Skip offered, so the ad plays normally (never seeked or hidden on Prime).
       kind: skip ? 'skippable' : 'provider-enforced',
-      media: isPrimeVideo ? 'untouched' : !media ? 'none' : media.isConnected ? 'page' : 'detached',
+      media: pressOnly ? 'untouched' : !media ? 'none' : media.isConnected ? 'page' : 'detached',
       skip: skip ? 'visible' : 'none', enabled: enabled ? 'yes' : 'no',
       attempted: press ? 'yes' : 'no', outcome: press ? 'clicked' : 'none',
       recovery: continues ? 'ad-continues' : 'none',
@@ -522,9 +544,25 @@
       state.awaitingRecovery = true;
     }
 
-    if (isPrimeVideo) {
+    // Strict Ad-Free Mode: an ad with nothing to press is not watched. The page is paused (a person's own
+    // action, never a change to the stream) and the app offers to leave. Resuming during the ad pauses again.
+    if (state.strictAdFree && !press && !skip) {
+      var playing = playingMedia();
+      if (playing) {
+        playing.pause();
+        if (!state.strictReported) {
+          state.strictReported = true;
+          post({ type: 'strictAdStop' });
+          adLog({ mode: 'generic', ad: 'yes', strict: 'paused' });
+        }
+      }
+      return;
+    }
+
+    if (pressOnly) {
       // Prime owns the ad-to-content handoff. Muting, play(), seeking, or changing the rate on
       // its media element can freeze the countdown in WKWebView, so only press its real skip UI.
+      // The global rule for every other platform treats media the same way: press only.
       restoreMedia();
       return;
     }
@@ -1011,6 +1049,10 @@
     setAdDiagnostics: function (on) {
       state.adDiagnostics = !!on;
       state.lastAdLog = '';
+    },
+    setStrictAdFree: function (on) {
+      state.strictAdFree = !!on;
+      state.strictReported = false;
     },
     boot: function (raw) {
       apply(raw);

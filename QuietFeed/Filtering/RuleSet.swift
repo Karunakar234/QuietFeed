@@ -68,6 +68,8 @@ struct FilterRule: Codable, Hashable {
     var adHideSelectors: [String]? = nil
     /// Keys removed from the provider's player response while this rule is on, so no ad is scheduled (YouTube).
     var adResponseKeys: [String]? = nil
+    /// For skip_ads: press the provider's Skip control only; never seek, mute, or speed up its media.
+    var mediaUntouched: Bool? = nil
 }
 
 struct RuleSet: Codable {
@@ -76,6 +78,22 @@ struct RuleSet: Codable {
     let rules: [FilterRule]
 
     static let empty = RuleSet(version: 0, platforms: [], rules: [])
+
+    /// Global ad protection (QF-ZERO-ADS-001): every platform without its own ad rule, including any added
+    /// later, gets the generic check in press-only mode. It presses a Skip control the provider shows during an
+    /// ad and otherwise leaves the ad playing, or stops playback in Strict Ad-Free Mode. It never seeks,
+    /// mutes, hides, or alters a stream, so DRM services and subscriptions are untouched.
+    func withGlobalAdProtection() -> RuleSet {
+        let adActions: Set = [FilterRule.Action.skipAds, FilterRule.Action.skipAdButton]
+        let covered = Set(rules.filter { adActions.contains($0.action) }.map(\.platformId))
+        let added = platforms.filter { !covered.contains($0.id) }.map { platform in
+            FilterRule(platformId: platform.id, key: "skip_ads", title: "Skip ads",
+                       detail: "Presses \(platform.name)'s own Skip control when an ad offers one. Ads without one play normally, or stop playback in Strict Ad-Free Mode.",
+                       action: FilterRule.Action.skipAds, selectors: [], urlPatterns: [], textMatches: [],
+                       redirectTo: nil, isPro: false, defaultOn: true, mediaUntouched: true)
+        }
+        return RuleSet(version: version, platforms: platforms, rules: rules + added)
+    }
 
     /// Structural release checks. DOM selectors are exercised by the JavaScript fixture suite.
     var validationIssues: [String] {

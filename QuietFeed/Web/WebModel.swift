@@ -30,6 +30,8 @@ final class WebModel: NSObject {
     /// True while the person is scrolling down through the page: the screen hides its own bar
     /// and margins so the site gets the whole screen, leaving just a Close button.
     private(set) var isImmersive = false
+    /// Bumped each time Strict Ad-Free Mode stops playback for an ad with no Skip control (QF-ZERO-ADS-001).
+    private(set) var strictAdStops = 0
     /// The page's extra tabs: pop-ups it opened, sign-in tabs, and Open in New Tab (QF-AUTH-BROWSER-001).
     private(set) var tabs: [BrowserTab] = []
     /// The tab on screen over the page; nil shows the page itself.
@@ -494,6 +496,15 @@ final class WebModel: NSObject {
     private static let macSafariUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+    /// Strict Ad-Free Mode (QF-ZERO-ADS-001): off by default. When on, an ad with no Skip control pauses the page.
+    static let strictAdFreeKey = "strictAdFreeMode"
+    static var strictAdFree: Bool { UserDefaults.standard.bool(forKey: strictAdFreeKey) }
+
+    /// Applies a change to Strict Ad-Free Mode to the open page now; new pages read it when their scripts install.
+    func setStrictAdFree(_ on: Bool) {
+        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setStrictAdFree(\(on));")
+    }
 
     /// Platforms whose pages play video: full screen and Picture in Picture.
     static let videoPlatformIDs: Set<String> = [
@@ -1068,6 +1079,7 @@ final class WebModel: NSObject {
         // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
         let source = Self.engineSource
             + "\nwindow.__stillfeed && window.__stillfeed.setAdDiagnostics(\(Self.adDiagnosticsEnabled));"
+            + "\nwindow.__stillfeed && window.__stillfeed.setStrictAdFree(\(Self.strictAdFree));"
             + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
         // Most rules only need the main document. Child-frame injection is reserved for the
         // playback rule because some streaming players host their media controls in a frame.
@@ -1658,6 +1670,9 @@ final class WebModel: NSObject {
         case "hidden":
             guard let count = body["count"] as? NSNumber else { return }
             insights.recordHidden(min(max(count.intValue, 0), Self.maxHiddenPerMessage))
+        case "strictAdStop":
+            guard message.frameInfo.isMainFrame else { return }
+            strictAdStops += 1
         case "videoFullscreen":
             let active = (body["active"] as? Bool) ?? false
             if active != isVideoFullscreen { isVideoFullscreen = active }

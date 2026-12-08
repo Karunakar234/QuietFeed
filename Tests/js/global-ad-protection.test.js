@@ -1,0 +1,126 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { load, defaultRules, tick } = require('./harness');
+
+// QF-ZERO-ADS-001. Every platform without its own ad rule gets RuleSet.withGlobalAdProtection(): the generic
+// check in press-only mode. These fixtures build that rule as the app does. The markup is illustrative (an
+// exact "Ad 0:15" label beside a player), not a capture from any provider.
+const globalRule = id => ({ platform_id: id, key: 'skip_ads', title: 'Skip ads', action: 'skip_ads', selectors: [],
+  url_patterns: [], text_matches: [], is_pro: false, default_on: true, media_untouched: true });
+
+// jsdom media never plays; `paused` is driven by hand, and pause() is recorded.
+function controllable(media) {
+  let paused = true, pauses = 0;
+  Object.defineProperty(media, 'paused', { get: () => paused, configurable: true });
+  media.play = () => { paused = false; return Promise.resolve(); };
+  media.pause = () => { paused = true; pauses++; };
+  return { pauses: () => pauses, resume: () => { paused = false; } };
+}
+
+function boot({ url = 'https://www.twitch.tv/somechannel', id = 'twitch', html, strict = false, rules } = {}) {
+  const pressed = {};
+  const page = load({
+    url, html, rules: rules || [globalRule(id)],
+    beforeBoot: w => w.document.addEventListener('click', e => {
+      if (e.target.id) pressed[e.target.id] = (pressed[e.target.id] || 0) + 1;
+    }, true),
+    afterEngine: w => { w.__stillfeed.setAdDiagnostics(true); w.__stillfeed.setStrictAdFree(strict); }
+  });
+  page.presses = id => pressed[id] || 0;
+  return page;
+}
+
+const player = ({ label = true, skip = false } = {}) => `<div class="player"><video id="v"></video>
+  ${label ? '<span id="label">Ad 0:15</span>' : ''}
+  ${skip ? '<button id="skip" aria-label="Skip Ad">Skip Ad</button>' : ''}</div>`;
+const lines = page => page.messages.filter(m => m.type === 'debug').map(m => m.message);
+
+test('global rule: a provider Skip control during a playing ad is pressed once; media is untouched', async () => {
+  const page = boot({ html: player({ skip: true }) });
+  const video = page.document.getElementById('v');
+  const media = controllable(video);
+  media.resume();
+  await tick(1300);
+  assert.equal(page.presses('skip'), 1);
+  assert.equal(video.muted, false);
+  assert.equal(video.playbackRate, 1);
+  assert.equal(video.currentTime, 0);
+  assert.ok(lines(page).some(l => l.includes('platform=twitch') && l.includes('signal=label') && l.includes('media=untouched')));
+  page.close();
+});
+
+test('global rule: an "Ad" label with nothing playing is not an ad (a sponsored badge on a card, say)', async () => {
+  const page = boot({ html: player({ skip: true }) });
+  controllable(page.document.getElementById('v'));
+  await tick(1300);
+  assert.equal(page.presses('skip'), 0);
+  assert.ok(!lines(page).some(l => l.includes('ad=yes')));
+  page.close();
+});
+
+test('global rule: an ad without Skip plays normally when Strict Ad-Free Mode is off', async () => {
+  const page = boot({ html: player() });
+  const media = controllable(page.document.getElementById('v'));
+  media.resume();
+  await tick(1300);
+  assert.equal(media.pauses(), 0);
+  assert.equal(page.messages.filter(m => m.type === 'strictAdStop').length, 0);
+  assert.ok(lines(page).some(l => l.includes('kind=provider-enforced')));
+  page.close();
+});
+
+test('Strict Ad-Free Mode: an ad without Skip pauses the page and is reported once per ad', async () => {
+  const page = boot({ html: player(), strict: true });
+  const media = controllable(page.document.getElementById('v'));
+  media.resume();
+  await tick(1300);
+  assert.ok(media.pauses() >= 1, 'paused');
+  media.resume(); // the person presses play during the same ad
+  await tick(1200);
+  assert.ok(media.pauses() >= 2, 'paused again while the ad lasts');
+  assert.equal(page.messages.filter(m => m.type === 'strictAdStop').length, 1, 'one report per ad');
+  // The ad ends; the next ad is reported again.
+  page.document.getElementById('label').remove();
+  await tick(1200);
+  const next = page.document.createElement('span');
+  next.textContent = 'Ad 0:10';
+  page.document.querySelector('.player').append(next);
+  media.resume();
+  await tick(1200);
+  assert.equal(page.messages.filter(m => m.type === 'strictAdStop').length, 2);
+  page.close();
+});
+
+test('Strict Ad-Free Mode: a provider Skip control is pressed instead of pausing', async () => {
+  const page = boot({ html: player({ skip: true }), strict: true });
+  const media = controllable(page.document.getElementById('v'));
+  media.resume();
+  await tick(1300);
+  assert.equal(page.presses('skip'), 1);
+  assert.equal(media.pauses(), 0);
+  page.close();
+});
+
+test('Strict Ad-Free Mode: no ad means playback is never paused', async () => {
+  const page = boot({ html: player({ label: false }), strict: true });
+  const media = controllable(page.document.getElementById('v'));
+  media.resume();
+  await tick(1300);
+  assert.equal(media.pauses(), 0);
+  page.close();
+});
+
+test('Strict Ad-Free Mode on Spotify: an ad named in the tab title is paused rather than muted', async () => {
+  const page = boot({ url: 'https://open.spotify.com/', id: 'spotify', html: '<main></main>', strict: true,
+    rules: defaultRules('spotify') });
+  const audio = new page.window.Audio();
+  const media = controllable(audio);
+  // Through the page's (hooked) HTMLMediaElement.prototype.play, as Spotify's own player calls it.
+  page.window.HTMLMediaElement.prototype.play.call(audio);
+  media.resume();
+  page.document.title = 'Advertisement';
+  await tick(1300);
+  assert.ok(media.pauses() >= 1);
+  assert.equal(audio.muted, false, 'Strict mode pauses; it does not also mute');
+  page.close();
+});

@@ -25,7 +25,7 @@ struct BundledRuleProvider: RuleProviding {
             assertionFailure("rules.json validation failed: \(set.validationIssues.joined(separator: "; "))")
             return .empty
         }
-        return set
+        return set.withGlobalAdProtection()
     }
 }
 

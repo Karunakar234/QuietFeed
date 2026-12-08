@@ -1077,9 +1077,32 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(try #require(platforms.first { $0.id == id }).preferredLaunchMethod == .websiteWithAppFallback)
         }
         #expect(try #require(platforms.first { $0.id == "twitch" }).preferredLaunchMethod == .embeddedWebsite)
-        // New platforms get no provider rules yet: nothing is hidden or skipped until it is captured and tested.
-        let rules = BundledRuleProvider.loadNow().rules
-        #expect(rules.filter { added.contains($0.platformId) }.isEmpty)
+        // New platforms get no provider-specific rules: only the global press-only ad rule (QF-ZERO-ADS-001).
+        let rules = BundledRuleProvider.loadNow().rules.filter { added.contains($0.platformId) }
+        #expect(rules.count == added.count)
+        #expect(rules.allSatisfy { $0.action == FilterRule.Action.skipAds && $0.mediaUntouched == true })
+    }
+
+    /// QF-ZERO-ADS-001: every platform without its own ad rule, including one added later, gets the press-only
+    /// global rule; platforms with their own rule keep exactly those.
+    @Test func everyPlatformGetsGlobalAdProtectionWithoutDuplicates() throws {
+        let set = BundledRuleProvider.loadNow()
+        let adActions: Set = [FilterRule.Action.skipAds, FilterRule.Action.skipAdButton]
+        for platform in set.platforms {
+            #expect(set.rules.contains { $0.platformId == platform.id && adActions.contains($0.action) }, "\(platform.id) is protected")
+        }
+        // Own rules win: YouTube keeps its button-mode rules and gets no press-only duplicate.
+        #expect(!set.rules.contains { $0.platformId == "youtube" && $0.mediaUntouched == true })
+        #expect(!set.rules.contains { $0.platformId == "spotify" && $0.mediaUntouched == true })
+        #expect(set.validationIssues.isEmpty)
+
+        let later = try #require(set.platforms.first)
+        let future = Platform(id: "future_service", name: "Future", baseUrl: later.baseUrl, allowedHosts: later.allowedHosts,
+                              symbol: "play", tagline: nil, isPro: false)
+        let extended = RuleSet(version: set.version, platforms: [future], rules: []).withGlobalAdProtection()
+        let rule = try #require(extended.rules.first)
+        #expect(rule.platformId == "future_service" && rule.key == "skip_ads" && rule.defaultOn && rule.mediaUntouched == true)
+        #expect(extended.withGlobalAdProtection().rules.count == 1, "applying twice adds nothing")
     }
 
     @Test func launchMetadataUsesSafeWebFirstBehavior() throws {

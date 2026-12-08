@@ -8,6 +8,7 @@ struct FiltersScreen: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
+    @AppStorage(WebModel.strictAdFreeKey) private var strictAdFree = false
     @State private var query = ""
     @State private var presetToPreview: FilterPresetKind?
 
@@ -45,6 +46,11 @@ struct FiltersScreen: View {
                     GlassSectionCard("Home", symbol: "house") {
                         ToggleRow(title: "Show Focus Mode card", subtitle: "Controls only the Focus card on Home.",
                                   isOn: $showFocusModeCard)
+                    }
+                    GlassSectionCard("Ads", symbol: "rectangle.slash") {
+                        ToggleRow(title: "Strict Ad-Free Mode",
+                                  subtitle: "When an ad can't be skipped, pause instead of watching it. Every platform presses a provider's own Skip button when one appears.",
+                                  isOn: $strictAdFree)
                     }
                     if !quickControls.isEmpty {
                         GlassSectionCard("Quick controls", symbol: "slider.horizontal.3") {

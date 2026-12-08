@@ -58,6 +58,8 @@ struct PlatformScreen: View {
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
+    @State private var showStrictAdStop = false
+    @AppStorage(WebModel.strictAdFreeKey) private var strictAdFree = false
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -320,6 +322,24 @@ struct PlatformScreen: View {
                 if id != platform.id { intentRouter.pendingPlatformID = id }
             }
         }
+        // Strict Ad-Free Mode stopped an ad with no Skip control: say so and offer to leave the platform.
+        .overlay(alignment: .bottom) {
+            if !session.isMinimized, showStrictAdStop, saveFeedback == nil {
+                Banner(kind: .info, text: "Ad stopped. Strict Ad-Free Mode paused \(platform.name) because this ad can't be skipped.",
+                       actionTitle: "Leave", action: { showStrictAdStop = false; close() })
+                    .padding(.bottom, Space.s8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .onChange(of: model?.strictAdStops ?? 0) { _, stops in
+            guard stops > 0 else { return }
+            withAnimation(Motion.gentle) { showStrictAdStop = true }
+            Task {
+                try? await Task.sleep(for: .seconds(8))
+                withAnimation(Motion.gentle) { showStrictAdStop = false }
+            }
+        }
+        .onChange(of: strictAdFree) { _, on in model?.setStrictAdFree(on) }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {
                 Banner(
