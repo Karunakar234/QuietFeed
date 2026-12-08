@@ -1,5 +1,20 @@
 # Development Changelog
 
+## 2026-12-08 — Shared floating header (QF-UNIFIED-HEADER-010)
+
+- YouTube and YouTube Music now use Instagram's floating Obsidian Glass capsule (`WebTopBar` + `PlatformHeaderStyle`).
+  - YouTube: Back, symbol, Search, page actions, Close.
+  - YouTube Music: adds its own profile control before Close.
+  - No name, Main label, status line, local avatar, or status dot.
+- The account panel and Sign In open from page actions, in the same sheet.
+- The provider's top bars are hidden (skins YouTube v8, YouTube Music v9), with the space they reserved closed. Their own menus are in page actions.
+- Removed: the integrated header path and the anchor script's trailing-row mode.
+- Landscape iPhone: 40pt capsule capped at 560pt, for every platform.
+- Results:
+  - Full Swift suite 217/218 (1 skipped by design), with 3 new header tests.
+  - JS 114/114, with the skin guard tests updated to the new header.
+  - Build passes. Simulator checks are listed in PLATFORM_SKIN.
+
 ## 2026-12-07 — Spotify long-session ads and 11-platform audit (QF-GLOBAL-AD-002)
 
 - Found on the simulator: Spotify plays from a media element outside the page (`played=detached`), so its ad seek-and-mute never ran. The engine now records the played element; the page's `play()` is unchanged and playback continued.

@@ -170,3 +170,32 @@ Captured with the DEBUG tap logger and a temporary attribute probe (both removed
 - YouTube's header is logo, Search, Close: `SiteBarSlot.trailingWidth` is 44 for YouTube too, so QuietFeed's "M" avatar and its status dot are gone. The account panel (with Sign In) and Page Actions open from Close's long press and VoiceOver actions, as on YouTube Music. Seen in portrait and landscape (`media-final/`).
 - YouTube Music: the ☰ guide's "Open App" entry (`ytmusic-guide-entry-renderer`, captured) is hidden by exact label under "Stay in QuietFeed". Guide and pivot entries labelled exactly "Upgrade" are hidden under Skip ads; signed out the provider shows no Upgrade entry, so this is fixture-tested only. The landscape rail shows Home, Explore, Library, Sign in.
 - Kept: the provider's ⋮ menu (YouTube Music; YouTube on some pages), which holds provider settings. Signed out, YouTube Music's profile control is its Sign in button.
+
+## QF-UNIFIED-HEADER-010: shared floating capsule (2026-12-08)
+
+Supersedes the integrated header (QF-OBSIDIAN-SKIN-003 phase 3, QF-MEDIA-FINAL-001 part 1).
+
+- **Header:** YouTube and YouTube Music use Instagram's `WebTopBar` capsule, configured by `PlatformHeaderStyle`. The integrated path (`WebTopBar(isIntegrated:)`, `SiteBarSlot.trailingRow`, the anchor's trailing-row mode) is removed. YouTube and YouTube Music have no `SiteBarSlot`.
+- **Skins** (YouTube v8, YouTube Music v9):
+  - Hidden: `ytm-mobile-topbar-renderer`, `ytmusic-nav-bar`, and `#nav-bar-background`.
+  - The space the pages reserved for their bars is closed. YouTube: `ytm-app` padding-top, the chip bar's `top`, and the sticky watch player's `top`. YouTube Music: `--ytmusic-nav-bar-height: 0`, kept at 64px inside the ☰ guide, whose items otherwise slid over its header. All were captured with the DEBUG tap logger on the simulator.
+- **Provider controls** are pressed by `WebModel.pressProviderHeaderControl` with fixed selectors captured on the simulator:
+  - YouTube menu: the bar's ⋮, or the avatar when signed in. On Home, signed out, there is no ⋮, so the hidden Sign in pill is pressed.
+  - YouTube Music: `#guide-button` for ☰ and `#menu-button` for ⋮.
+  - YouTube Music profile: `a.sign-in-link` first. Signed out, an inert `ytmusic-settings-button` is also present. Then `ytmusic-settings-button`.
+- **Seen on the simulator** (iPhone 18 Pro, signed out; screenshots in `artifacts/screenshots/obsidian-glass/unified-header/`):
+  - Both headers in portrait and landscape, and Instagram unchanged in both.
+  - Search loads YouTube results.
+  - Page actions → Account and Status → account panel with Sign In.
+  - YouTube Menu opens YouTube's sheet on a watch page.
+  - The YouTube Music guide opens with its header intact.
+  - The YouTube Music profile button opens Google's sign-in, unmodified, and Back returns.
+  - Fullscreen hides the capsule, and exiting restores it.
+  - The mini player keeps playing over QuietFeed Home.
+  - Rotation kept the same page content (no reload seen).
+- **Not seen:**
+  - Signed-in avatars (YouTube account sheet, YouTube Music account menu).
+  - YouTube's Home ⋮ fallback after the change.
+  - YouTube's search-results filter control, which lived in the hidden bar.
+  - iPad.
+  - YouTube Music's ⋮ (Options) entry; only Provider Settings, which uses the same button, was checked earlier.
