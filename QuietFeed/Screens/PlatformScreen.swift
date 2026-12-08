@@ -94,13 +94,8 @@ struct PlatformScreen: View {
     /// instead of a strip of their own.
     private var usesSiteBarLayout: Bool { hidesHeader && SiteBarSlot.forPlatform(platform.id) != nil }
 
-    /// YouTube and YouTube Music use one header row: the provider's own top bar, with QuietFeed's account
-    /// button and Close in a slot the bar keeps free at its end (QF-OBSIDIAN-SKIN-003). QuietFeed's capsule
-    /// returns only if that bar can't be found once the page has loaded.
-    private var usesIntegratedHeader: Bool { SiteBarSlot.forPlatform(platform.id)?.trailingRow != nil }
-    private var integratedHeaderFallback: Bool {
-        usesIntegratedHeader && model?.siteNavAnchor == .missing && !isPageLoading
-    }
+    /// Which of the shared capsule's parts this platform shows (QF-UNIFIED-HEADER-010).
+    private var headerStyle: PlatformHeaderStyle { PlatformHeaderStyle.forPlatform(platform.id) }
 
     /// True until the page has finished its first load (or after a reload starts).
     private var isPageLoading: Bool {
@@ -125,18 +120,10 @@ struct PlatformScreen: View {
             // Only true fullscreen video hides app chrome.
             let barHidden = !minimized && videoFullscreen
             VStack(spacing: 0) {
-                if !minimized && !barHidden && (!usesIntegratedHeader || integratedHeaderFallback) {
+                if !minimized && !barHidden {
                     browserTopBar
                     .accessibilityFocused($accessibilityFocus, equals: .browserControls)
                     .gesture(swipeDownToMinimize)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                } else if usesIntegratedHeader && !minimized && showSearch {
-                    // Search opened from Page Actions keeps its own row under the provider's bar.
-                    PlatformSearchBar(platform: platform) { url in
-                        session.open(platform, at: url)
-                    } onClose: {
-                        withAnimation(Motion.gentle) { showSearch = false }
-                    }
                     .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 // With QuietFeed's header hidden, Back and Close sit centred in a slim strip of their
@@ -175,24 +162,6 @@ struct PlatformScreen: View {
                     if !platformTabs.isEmpty && !minimized && !videoFullscreen {
                         PlatformNavigationBar(items: platformTabs)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
-                // The integrated header: account and Close in the slot at the end of the provider's bar,
-                // which the page reports frame by frame, so they move with the bar.
-                .overlay(alignment: .topLeading) {
-                    if usesIntegratedHeader && !minimized && !videoFullscreen,
-                       case .visible(let slot) = model?.siteNavAnchor {
-                        platformWebTopBar(integrated: true)
-                            .frame(width: slot.width, height: slot.height)
-                            .offset(x: slot.minX, y: slot.minY)
-                    }
-                }
-                // While the page loads, Close stays reachable at the top trailing edge.
-                .overlay(alignment: .topTrailing) {
-                    if usesIntegratedHeader && !minimized && !videoFullscreen && isPageLoading
-                        && (model?.siteNavAnchor ?? .missing) == .missing {
-                        platformWebTopBar(integrated: true)
-                            .padding(.trailing, Space.s4)
                     }
                 }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
@@ -251,10 +220,6 @@ struct PlatformScreen: View {
         .background {
             if session.isMinimized {
                 EmptyView()
-            } else if usesIntegratedHeader {
-                // One flat Obsidian background behind the status bar, the provider's bar, and the page,
-                // so there is no band between them.
-                ObsidianGlass.background.ignoresSafeArea()
             } else if usesSiteBarLayout {
                 Color.black.ignoresSafeArea()
             } else {
@@ -384,7 +349,7 @@ struct PlatformScreen: View {
     /// One compact platform toolbar. QuietFeed's own branding stays on Home, not inside a platform.
     private var browserTopBar: some View {
         VStack(spacing: 0) {
-            platformWebTopBar(integrated: false)
+            platformWebTopBar
             if showSearch {
                 PlatformSearchBar(platform: platform) { url in
                     session.open(platform, at: url)
@@ -397,15 +362,18 @@ struct PlatformScreen: View {
         .sensoryFeedback(.selection, trigger: showSearch)
     }
 
-    private func platformWebTopBar(integrated: Bool) -> some View {
-        WebTopBar(
+    /// The shared floating capsule, configured per platform. YouTube and YouTube Music show only their
+    /// symbol, Search, and Close (plus YouTube Music's own profile control); the provider's hidden top-bar
+    /// menus are offered in page actions, and the account panel opens from there (QF-UNIFIED-HEADER-010).
+    private var platformWebTopBar: some View {
+        let style = headerStyle
+        return WebTopBar(
             title: platform.name,
             platformID: platform.id,
             accountLabel: accountLabel,
-            isCompact: !integrated && (model?.isImmersive ?? false),
-            isIntegrated: integrated,
-            // One avatar in the bar: where the provider's slot is Close-only, its own profile control stays.
-            showsAccountAvatar: (SiteBarSlot.forPlatform(platform.id)?.trailingWidth ?? SiteNavAnchor.slotWidth) > Layout.minTap,
+            isCompact: model?.isImmersive ?? false,
+            showsTitle: !style.logoOnly,
+            showsAccountAvatar: style.showsLocalAvatar,
             hasProviderSignInRoute: ProviderSignInRoute.url(for: platform.id) != nil,
             showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
             showsForward: model?.canGoForward ?? false,
@@ -432,7 +400,14 @@ struct PlatformScreen: View {
             onSwitchPlatform: { showPlatformSwitcher = true },
             onProviderSettings: platform.id == "youtube_music" ? { model?.clickProviderMenuItem(labelled: "Settings") } : nil,
             onLanguageRegion: platform.id == "youtube_music" ? { model?.openProviderSettingsRow(labelled: "Language & location") } : nil,
-            currentURL: model?.currentURL
+            currentURL: model?.currentURL,
+            showsInlineSearch: style.showsSearch,
+            onProviderProfile: style.showsProviderProfile ? { model?.pressProviderHeaderControl(.profile) } : nil,
+            providerMenuEntries: style.providerMenus.map { control in
+                let item = control.menuItem(platformName: platform.name)
+                return OverflowEntry(id: "provider-\(control.rawValue)", title: item.title, subtitle: item.subtitle,
+                                     symbol: item.symbol) { model?.pressProviderHeaderControl(control) }
+            }
         )
     }
 

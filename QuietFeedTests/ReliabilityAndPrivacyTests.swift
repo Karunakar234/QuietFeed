@@ -1556,10 +1556,28 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(ProviderSignInRoute.url(for: "youtube_music") == nil, "YouTube Music keeps its own Sign in control")
     }
 
-    @Test func integratedHeadersKeepOnlyCloseWithNoQuietFeedAvatar() {
-        // Close alone (44pt) hides QuietFeed's avatar; the account panel stays on Close's long press.
-        #expect(SiteBarSlot.forPlatform("youtube")?.trailingWidth == 44)
-        #expect(SiteBarSlot.forPlatform("youtube_music")?.trailingWidth == 44)
+    @Test func youTubeHeadersUseTheSharedCapsuleLogoOnlyWithoutTheLocalAvatar() {
+        // QF-UNIFIED-HEADER-010: Back | symbol | Search | page actions | Close, plus YouTube Music's profile.
+        let youtube = PlatformHeaderStyle.forPlatform("youtube")
+        #expect(youtube.logoOnly && !youtube.showsLocalAvatar && youtube.showsSearch && !youtube.showsProviderProfile)
+        #expect(youtube.providerMenus == [.menu])
+        let music = PlatformHeaderStyle.forPlatform("youtube_music")
+        #expect(music.logoOnly && !music.showsLocalAvatar && music.showsSearch && music.showsProviderProfile)
+        #expect(music.providerMenus == [.menu, .moreMenu])
+        // Their top bars are hidden, so no logo slot is anchored there.
+        #expect(SiteBarSlot.forPlatform("youtube") == nil)
+        #expect(SiteBarSlot.forPlatform("youtube_music") == nil)
+    }
+
+    @Test func instagramKeepsItsCapsuleUnchanged() {
+        #expect(PlatformHeaderStyle.forPlatform("instagram") == PlatformHeaderStyle())
+        #expect(PlatformHeaderStyle().showsLocalAvatar && !PlatformHeaderStyle().logoOnly)
+    }
+
+    @Test func providerMenuLabelsCarryNoProviderData() {
+        #expect(ProviderHeaderControl.menu.menuItem(platformName: "YouTube").title == "YouTube Menu")
+        #expect(ProviderHeaderControl.menu.menuItem(platformName: "YouTube Music").title == "YouTube Music Menu")
+        #expect(ProviderHeaderControl.profile.menuItem(platformName: "YouTube Music").title == "YouTube Music Account")
     }
 
     @Test func borderTokenIsTheGlassSurfaceEdge() {

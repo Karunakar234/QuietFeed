@@ -37,7 +37,8 @@ test('sign-in and other hosts are left untouched', () => {
 // expanded Now Playing controls (marked player-page-open); insetting it there blanked that page.
 const ALLOWED_LAYOUT = {
   'ytmusic-player-bar:not([player-page-open])': ['left', 'right', 'width', 'bottom', 'overflow'],
-  'ytmusic-nav-bar:not([is-search-page]) a.ytmusic-logo': ['width', 'overflow'],
+  // QF-UNIFIED-HEADER-010: QuietFeed's capsule is the only header row; the bar and its background layer go.
+  'ytmusic-nav-bar, ytmusic-app-layout > #nav-bar-background': ['display'],
   'ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer': ['margin', 'max-width']
 };
 
@@ -47,15 +48,16 @@ test('layout changes are limited to the collapsed mini player inset', () => {
   dom.window.close();
 });
 
-test('the provider search box is back: it is restyled, not hidden', () => {
+test('the provider nav bar gives way to QuietFeed\'s capsule; the guide keeps its own header row', () => {
   const dom = open('https://music.youtube.com/');
   const sheet = css(dom);
-  assert.doesNotMatch(sheet, /search-box[^{]*\{[^}]*display/, 'the search box is never hidden');
-  assert.match(sheet, /ytmusic-search-box \.search-box \{ background: var\(--qf-panel\)/);
-  assert.match(sheet, /ytmusic-nav-bar \{ background: var\(--qf-bg\)/);
-  // Search mode is ytmusic-nav-bar[is-search-page] (captured); there is no [opened] attribute.
-  assert.match(sheet, /ytmusic-nav-bar:not\(\[is-search-page\]\) ytmusic-search-box \.search-box \{ background: transparent/);
-  assert.doesNotMatch(sheet, /\[opened\]/);
+  // The guide, ⋮, and profile controls are pressed from the capsule; search uses QuietFeed's search.
+  assert.match(sheet, /ytmusic-nav-bar, ytmusic-app-layout > #nav-bar-background \{ display: none !important; \}/);
+  assert.match(sheet, /ytmusic-app-layout \{ --ytmusic-nav-bar-height: 0px !important; \}/);
+  // Without this the guide's items slide over its close button and logo (seen on the simulator).
+  assert.match(sheet, /tp-yt-app-drawer#guide \{ --ytmusic-nav-bar-height: 64px !important; \}/);
+  // The drawer itself is never hidden.
+  assert.doesNotMatch(sheet, /(#guide|#mini-guide|tp-yt-app-drawer)[^{]*\{[^}]*display: none/);
   dom.window.close();
 });
 

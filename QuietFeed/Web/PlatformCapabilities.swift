@@ -424,12 +424,65 @@ enum PlatformTabs {
 
 /// Where the account panel's Sign In goes (QF-OBSIDIAN-SKIN-005). YouTube's signed-out header pill is
 /// hidden by the skin, so Sign In opens YouTube's own sign-in route, which hands off to Google's page.
-/// YouTube Music keeps its own Sign in control in the bar, so it has no override.
+/// YouTube Music's own Sign in control is pressed from the capsule's profile button, so it has no override.
 enum ProviderSignInRoute {
     static func url(for platformID: String) -> URL? {
         switch platformID {
         case "youtube": return URL(string: "https://m.youtube.com/signin")
         default: return nil
+        }
+    }
+}
+
+/// One of the provider's own header controls, pressed from QuietFeed's capsule while the provider's
+/// top bar is hidden (QF-UNIFIED-HEADER-010). Each maps to fixed selectors in `WebModel`; nothing is read back.
+enum ProviderHeaderControl: String, CaseIterable {
+    /// YouTube: the top bar's ⋮ (or the signed-in avatar) sheet. YouTube Music: the ☰ guide.
+    case menu
+    /// YouTube Music's ⋮ menu (settings, help, terms).
+    case moreMenu
+    /// YouTube Music's own profile control: Sign in while signed out, the account menu once signed in.
+    case profile
+
+    /// How the control is offered in page actions. Plain labels; no provider data.
+    func menuItem(platformName: String) -> (title: String, subtitle: String, symbol: String) {
+        switch self {
+        case .menu where platformName == "YouTube":
+            return ("YouTube Menu", "Sign in, settings, your data, and help", "line.3.horizontal.circle")
+        case .menu:
+            return ("\(platformName) Menu", "The page's own navigation drawer", "sidebar.left")
+        case .moreMenu:
+            return ("\(platformName) Options", "The page's own settings, help, and terms", "ellipsis")
+        case .profile:
+            return ("\(platformName) Account", "Sign in or manage the account on the page", "person.crop.circle")
+        }
+    }
+}
+
+/// How the shared floating capsule (`WebTopBar`) is configured for a platform (QF-UNIFIED-HEADER-010).
+/// Instagram and every other platform keep the default: name, account, avatar, page actions.
+struct PlatformHeaderStyle: Equatable {
+    /// Only the platform's symbol: no name, local account label, or status line.
+    var logoOnly = false
+    /// QuietFeed's local account avatar and status dot. Without it, the account panel opens from page actions.
+    var showsLocalAvatar = true
+    /// A Search button in the capsule, before page actions.
+    var showsSearch = false
+    /// The provider's own profile control, placed just before Close.
+    var showsProviderProfile = false
+    /// The provider's top bar is hidden by the skin, so its menus are offered in page actions instead.
+    var providerMenus: [ProviderHeaderControl] = []
+
+    static func forPlatform(_ id: String) -> PlatformHeaderStyle {
+        switch id {
+        case "youtube":
+            return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
+                                       providerMenus: [.menu])
+        case "youtube_music":
+            return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
+                                       showsProviderProfile: true, providerMenus: [.menu, .moreMenu])
+        default:
+            return PlatformHeaderStyle()
         }
     }
 }

@@ -95,11 +95,12 @@ final class WebModel: NSObject {
     }()
 
     /// Versioned YouTube skin (QF-PLATFORM-SKIN-002, QF-OBSIDIAN-SKIN-003). It maps YouTube's own
-    /// theme variables to the `--qf-*` Obsidian Glass tokens and restyles the original header, chips,
-    /// cards, search, menus, sheets, buttons, and player progress. Layout changes are limited to an
-    /// allowlist checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider bottom bar,
-    /// which QuietFeed's own navigation replaces. Sign-in, account, and consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 7
+    /// theme variables to the `--qf-*` Obsidian Glass tokens and restyles the original chips, cards,
+    /// search, menus, sheets, buttons, and player progress. Layout changes are limited to an allowlist
+    /// checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider's top and bottom bars,
+    /// which QuietFeed's capsule and navigation replace (QF-UNIFIED-HEADER-010). Sign-in, account, and
+    /// consent pages keep YouTube's look.
+    static let youTubeStyleVersion = 8
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -118,9 +119,14 @@ final class WebModel: NSObject {
             '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
             'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
             'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
-            'ytm-mobile-topbar-renderer, header.mobile-topbar-header { background: var(--qf-bg) !important; border-bottom: 1px solid var(--qf-hairline); }',
-            'ytm-mobile-topbar-renderer ytm-home-logo { width: 42px !important; overflow: hidden !important; }',
-            '.mobile-topbar-header-sign-in-button { display: none !important; }',
+            // QuietFeed's capsule is the only header row (QF-UNIFIED-HEADER-010). The bar's ⋮ and avatar still
+            // respond to clicks from the capsule's page actions, and their sheets are YouTube's own.
+            'ytm-mobile-topbar-renderer { display: none !important; }',
+            // The page keeps the bar's height free at its top (captured: ytm-app); without the bar it is a gap.
+            'ytm-app { padding-top: 0 !important; }',
+            'ytm-feed-filter-chip-bar-renderer, .chip-bar { top: 0 !important; }',
+            // The watch page's sticky player is fixed below the bar; its placeholder starts at the top (captured).
+            '.sticky-player #player-container-id, .sticky-player .player-container { top: 0 !important; }',
             'ytm-feed-filter-chip-bar-renderer, ytm-chip-cloud-renderer, .chip-bar-contents { background: var(--qf-bg) !important; }',
             'ytm-pivot-bar-renderer { display: none !important; }',
             '.ytChipShapeChip { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
@@ -192,12 +198,13 @@ final class WebModel: NSObject {
     })();
     """
 
-    /// Versioned YouTube Music skin (QF-PLATFORM-SKIN-002, QF-OBSIDIAN-SKIN-003). It restyles the
-    /// original nav bar, search box, chips, rows, artwork, menus, guide, Now Playing progress, and the
+    /// Versioned YouTube Music skin (QF-PLATFORM-SKIN-002, QF-OBSIDIAN-SKIN-003). Its nav bar is hidden
+    /// under QuietFeed's capsule (QF-UNIFIED-HEADER-010). It restyles the original search box, chips,
+    /// rows, artwork, menus, guide, Now Playing progress, and the
     /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
     /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
     /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
-    static let youTubeMusicStyleVersion = 8
+    static let youTubeMusicStyleVersion = 9
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -216,11 +223,15 @@ final class WebModel: NSObject {
             '.yt-spec-button-shape-next:active { background-color: var(--qf-pressed); }',
             'tp-yt-paper-dialog, yt-dialog-view-model { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius-large) !important; }',
             'tp-yt-paper-toast { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
-            'ytmusic-nav-bar { background: var(--qf-bg) !important; border-bottom: 1px solid var(--qf-hairline); }',
-            'ytmusic-nav-bar:not([is-search-page]) a.ytmusic-logo { width: 25px !important; overflow: hidden !important; }',
+            // QuietFeed's capsule is the only header row (QF-UNIFIED-HEADER-010). The guide, ⋮, and profile controls
+            // are pressed from the capsule; search uses QuietFeed's search, which loads YouTube Music's results.
+            'ytmusic-nav-bar, ytmusic-app-layout > #nav-bar-background { display: none !important; }',
+            // Content is offset by the bar's height (a variable on the layout); without the bar it is a gap.
+            'ytmusic-app-layout { --ytmusic-nav-bar-height: 0px !important; }',
+            // The ☰ guide lays its items out under its own header row with the same variable.
+            'ytmusic-app-layout tp-yt-app-drawer#guide { --ytmusic-nav-bar-height: 64px !important; }',
             'ytmusic-browse-response .background-gradient { background: var(--qf-bg) !important; }',
             'ytmusic-search-box .search-box { background: var(--qf-panel) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; }',
-            'ytmusic-nav-bar:not([is-search-page]) ytmusic-search-box .search-box { background: transparent !important; border-color: transparent !important; }',
             'ytmusic-search-box input { color: var(--qf-text) !important; caret-color: var(--qf-cyan); }',
             'ytmusic-pivot-bar-renderer { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-hairline); }',
             'ytmusic-pivot-bar-item-renderer { color: var(--qf-text2); }',
@@ -629,6 +640,44 @@ final class WebModel: NSObject {
             }
           }, 150);
         })(\(encoded));
+        """)
+    }
+
+    /// Presses one of the provider's own header controls (QF-UNIFIED-HEADER-010). The provider's top bar is
+    /// hidden under QuietFeed's capsule, but its controls still respond to a click, and the menus they open
+    /// (sheets, the guide drawer, the account menu) are the provider's own. Selectors are fixed in the app
+    /// (captured on the simulator, 2026-12-08); nothing is read back or logged.
+    func pressProviderHeaderControl(_ control: ProviderHeaderControl) {
+        let selectors: [String]
+        switch (platform.id, control) {
+        case ("youtube", .menu):
+            // The last control in the bar's row that is not Search: ⋮ signed out, the avatar signed in.
+            // Signed out on Home there is no ⋮, only the (hidden) Sign in pill, which is used then.
+            selectors = [".mobile-topbar-header-content ytm-topbar-menu-button-renderer button",
+                         ".mobile-topbar-header-content > button:not([aria-label*=\"earch\"])",
+                         ".mobile-topbar-header-sign-in-button button", ".mobile-topbar-header-sign-in-button a",
+                         ".mobile-topbar-header-sign-in-button"]
+        case ("youtube_music", .menu):
+            selectors = ["ytmusic-nav-bar #guide-button button", "ytmusic-nav-bar #guide-button"]
+        case ("youtube_music", .moreMenu):
+            selectors = ["ytmusic-nav-bar #menu-button button", "ytmusic-nav-bar #menu-button"]
+        case ("youtube_music", .profile):
+            // Signed out the bar keeps an inert settings button too, so Sign in is tried first.
+            selectors = ["ytmusic-nav-bar a.sign-in-link",
+                         "ytmusic-nav-bar ytmusic-settings-button button",
+                         "ytmusic-nav-bar ytmusic-settings-button tp-yt-paper-icon-button",
+                         "ytmusic-nav-bar ytmusic-settings-button"]
+        default:
+            return
+        }
+        guard let data = try? JSONEncoder().encode(selectors), let list = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("""
+        (function (selectors) {
+          for (var i = 0; i < selectors.length; i++) {
+            var found = document.querySelectorAll(selectors[i]);
+            if (found.length) { found[found.length - 1].click(); return; }
+          }
+        })(\(list));
         """)
     }
 
@@ -1256,9 +1305,9 @@ final class WebModel: NSObject {
         rules.contains { $0.key == "hide_header" }
     }
 
-    /// The anchor runs for the integrated header always, and elsewhere only with the header filter on.
+    /// The anchor runs only with the header filter on.
     private func anchorEnabled(_ rules: [FilterRule]) -> Bool {
-        SiteBarSlot.forPlatform(platform.id)?.trailingRow != nil || Self.hidesHeader(rules)
+        Self.hidesHeader(rules)
     }
 
     /// YouTube Music's top bar has no free space when signed out (search sits mid-bar), so
@@ -1280,11 +1329,7 @@ final class WebModel: NSObject {
           var MARK = 'data-quietfeed-slot';
           var LOGOS = \(jsonLiteral(slot.logo));
           var BAR = \(jsonLiteral(slot.bar ?? ""));
-          // Integrated header: keep the logo, and keep a slot free at the end of this row instead.
-          var TRAILING_ROW = \(jsonLiteral(slot.trailingRow ?? ""));
-          var ROW_MARK = 'data-quietfeed-row';
-          var HIDES_WHEN = \(jsonLiteral(slot.hidesSlotWhen ?? ""));
-          var SLOT = \(Int(slot.trailingRow == nil ? SiteNavAnchor.slotWidth : slot.trailingWidth));
+          var SLOT = \(Int(SiteNavAnchor.slotWidth));
           var enabled = \(enabled);
           var last = null, frame = null, followUntil = 0;
 
@@ -1292,10 +1337,7 @@ final class WebModel: NSObject {
             var style = document.getElementById(STYLE_ID);
             if (!enabled) {
               if (style) style.remove();
-              document.querySelectorAll('[' + MARK + '], [' + ROW_MARK + ']').forEach(function (el) {
-                el.removeAttribute(MARK);
-                el.removeAttribute(ROW_MARK);
-              });
+              document.querySelectorAll('[' + MARK + ']').forEach(function (el) { el.removeAttribute(MARK); });
               return;
             }
             if (style || !document.documentElement) return;
@@ -1303,9 +1345,7 @@ final class WebModel: NSObject {
             style.id = STYLE_ID;
             // YouTube Music's 1px divider sits below the screen edge, so it isn't slid away with
             // the bar; the app has none, so it's simply removed.
-            style.textContent = (TRAILING_ROW
-              ? '[' + ROW_MARK + ']{padding-inline-end:' + SLOT + 'px!important;box-sizing:border-box!important;}'
-              : '[' + MARK + ']{visibility:hidden!important;min-width:' + SLOT + 'px!important;flex-shrink:0!important;}') +
+            style.textContent = '[' + MARK + ']{visibility:hidden!important;min-width:' + SLOT + 'px!important;flex-shrink:0!important;}' +
               '#nav-bar-divider{display:none!important;}';
             (document.head || document.documentElement).appendChild(style);
           }
@@ -1329,8 +1369,7 @@ final class WebModel: NSObject {
             // controls there; the buttons would cover them. The hidden logo itself can't be hit,
             // so what's normally under its middle is the bar. Off screen counts as not covered.
             var x = slot.left + slot.width / 2, y = slot.top + slot.height / 2;
-            // The integrated header keeps its slot under a provider sheet's dimming, so the header doesn't jump.
-            if (!TRAILING_ROW && y >= 0 && y < window.innerHeight) {
+            if (y >= 0 && y < window.innerHeight) {
               var hit = document.elementFromPoint(x, y);
               if (hit && !bar.contains(hit) && !hit.contains(bar)) return null;
             }
@@ -1381,9 +1420,7 @@ final class WebModel: NSObject {
             setStyle();
             if (!enabled) return;
             var found = findSlot();
-            if (found && HIDES_WHEN && document.querySelector(HIDES_WHEN)) {
-              post({ type: 'navAnchor', state: 'offscreen' });
-            } else if (!found) {
+            if (!found) {
               post({ type: 'navAnchor', state: 'missing' });
             } else {
               var slot = found.slot, box = found.box;
@@ -1396,20 +1433,9 @@ final class WebModel: NSObject {
                 var image = found.logo.matches('svg,img') ? found.logo : found.logo.querySelector('svg,img');
                 var art = image && image.getBoundingClientRect();
                 var middle = art && art.height > 0 ? art.top + art.height / 2 : box.top + box.height / 2;
-                if (TRAILING_ROW) {
-                  // The slot is the end of the row, which the style keeps free.
-                  var bar = findBar(found.logo);
-                  var row = bar && ((bar.matches(TRAILING_ROW) ? bar : bar.querySelector(TRAILING_ROW)) || bar);
-                  if (row && !row.hasAttribute(ROW_MARK)) row.setAttribute(ROW_MARK, '');
-                  var rowBox = row ? row.getBoundingClientRect() : box;
-                  post({ type: 'navAnchor', state: 'visible',
-                         x: Math.round(rowBox.right - SLOT), y: Math.round(middle - box.height / 2),
-                         width: SLOT, height: Math.round(box.height) });
-                } else {
-                  post({ type: 'navAnchor', state: 'visible',
-                         x: Math.round(slot.left), y: Math.round(middle - box.height / 2),
-                         width: Math.round(slot.width), height: Math.round(box.height) });
-                }
+                post({ type: 'navAnchor', state: 'visible',
+                       x: Math.round(slot.left), y: Math.round(middle - box.height / 2),
+                       width: Math.round(slot.width), height: Math.round(box.height) });
               }
             }
             if (Date.now() < followUntil) schedule();
@@ -1976,33 +2002,9 @@ struct SiteBarSlot {
     let logo: [String]
     /// The bar the logo sits in, when the site names it; otherwise the logo's pinned ancestor.
     var bar: String? = nil
-    /// The integrated header (QF-OBSIDIAN-SKIN-003): the row inside the bar that keeps a trailing
-    /// slot free for QuietFeed's account button and Close. The logo then stays visible.
-    var trailingRow: String? = nil
-    /// Width of that trailing slot: account and Close (88pt), or Close alone (44pt), which opens the
-    /// account panel from its long press.
-    var trailingWidth: CGFloat = SiteNavAnchor.slotWidth
-    /// While this matches, the slot is reported off screen, so QuietFeed's Close does not sit beside the
-    /// provider's own search controls (YouTube Music's search mode has its own clear ×).
-    var hidesSlotWhen: String? = nil
-
     static func forPlatform(_ id: String) -> SiteBarSlot? {
         switch id {
-        case "youtube_music":
-            return SiteBarSlot(
-                logo: ["ytmusic-nav-bar a.ytmusic-logo", "ytmusic-nav-bar a[title=\"Home\"]", "ytmusic-nav-bar a[aria-label=\"Home\"]"],
-                bar: "ytmusic-nav-bar",
-                trailingRow: "ytmusic-nav-bar",
-                trailingWidth: 44,
-                hidesSlotWhen: "ytmusic-nav-bar[is-search-page]")
-        case "youtube":
-            return SiteBarSlot(
-                logo: ["ytm-mobile-topbar-renderer ytm-home-logo", "ytm-mobile-topbar-renderer #home-icon",
-                       "header.mobile-topbar-header a[aria-label*=\"YouTube\"]"],
-                bar: "ytm-mobile-topbar-renderer, header.mobile-topbar-header",
-                trailingRow: ".mobile-topbar-header-content",
-                // Close alone (QF-MEDIA-FINAL-001): the account panel opens from Close's long press.
-                trailingWidth: 44)
+        // YouTube and YouTube Music have no slot: their top bars are hidden under the capsule (QF-UNIFIED-HEADER-010).
         case "instagram":
             // Signed out, the wordmark sits mid-page rather than in a bar, so this falls back.
             return SiteBarSlot(logo: ["svg[aria-label=\"Instagram\"]", "a[href=\"/\"] i[aria-label=\"Instagram\"]"])

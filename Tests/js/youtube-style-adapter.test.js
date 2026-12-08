@@ -47,9 +47,12 @@ test('other hosts never receive the YouTube skin', () => {
 // QF-OBSIDIAN-SKIN-003 allows exactly these layout changes; everything else stays YouTube's.
 const ALLOWED_LAYOUT = {
   'ytm-pivot-bar-renderer': ['display'],
-  // QF-OBSIDIAN-SKIN-005: symbol-only logo; the signed-out pill (sign-in moves to the account panel).
-  'ytm-mobile-topbar-renderer ytm-home-logo': ['width', 'overflow'],
-  '.mobile-topbar-header-sign-in-button': ['display'],
+  // QF-UNIFIED-HEADER-010: QuietFeed's capsule is the only header row. The bar is hidden, and the space
+  // the page kept for it (ytm-app padding, the sticky chip bar and watch player offsets) is closed.
+  'ytm-mobile-topbar-renderer': ['display'],
+  'ytm-app': ['padding-top'],
+  'ytm-feed-filter-chip-bar-renderer, .chip-bar': ['top'],
+  '.sticky-player #player-container-id, .sticky-player .player-container': ['top'],
   // Search results and related videos (media-item cards) get the same inset as the feed.
   'ytm-media-item': ['margin', 'max-width'],
   'ytm-media-item .media-item-thumbnail-container': ['overflow'],
@@ -64,14 +67,15 @@ test('layout changes are limited to the allowlist', () => {
   dom.window.close();
 });
 
-test('the header is restyled in place; the provider bottom bar gives way to QuietFeed\'s navigation', () => {
+test('QuietFeed\'s capsule and bottom bar replace the provider\'s bars, with no gap left behind', () => {
   const dom = open('https://m.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /ytm-pivot-bar-renderer \{ display: none !important; \}/);
-  // The signed-out pill is hidden only because the account panel's Sign In opens YouTube's sign-in route.
-  assert.match(sheet, /\.mobile-topbar-header-sign-in-button \{ display: none !important; \}/);
-  assert.match(sheet, /ytm-mobile-topbar-renderer ytm-home-logo \{ width: 42px !important; overflow: hidden !important; \}/);
-  assert.match(sheet, /ytm-mobile-topbar-renderer, header\.mobile-topbar-header \{ background: var\(--qf-bg\)/, 'one continuous background');
+  // The bar's ⋮ and avatar are pressed from the capsule's page actions; their sheets are YouTube's own.
+  assert.match(sheet, /ytm-mobile-topbar-renderer \{ display: none !important; \}/);
+  assert.match(sheet, /ytm-app \{ padding-top: 0 !important; \}/);
+  // Only the bar goes: chips, search results, and sign-in are untouched.
+  assert.doesNotMatch(sheet, /chip[^{]*\{[^}]*display: none/);
   dom.window.close();
 });
 
@@ -102,12 +106,14 @@ test('YouTube\'s theme variables map to the shared Obsidian Glass tokens; no col
   dom.window.close();
 });
 
-test('the player keeps its video untouched; only progress and popovers are restyled', () => {
+test('the player keeps its video untouched; only progress, popovers, and its top offset change', () => {
   const dom = open('https://m.youtube.com/watch?v=abc');
   const sheet = css(dom);
   assert.match(sheet, /\.ytp-play-progress[^{]*\{ background: var\(--qf-cyan\)/);
   assert.doesNotMatch(sheet, /(^|[\s,])video[\s,{]/m, 'the video element is never styled');
-  assert.doesNotMatch(sheet, /#player-container/, 'the player container keeps its layout');
+  // The sticky player sat below the hidden bar; only its top moves, never its size or fit.
+  const player = sheet.split('\n').filter(line => line.includes('#player-container'));
+  assert.deepEqual(player, ['.sticky-player #player-container-id, .sticky-player .player-container { top: 0 !important; }']);
   dom.window.close();
 });
 
