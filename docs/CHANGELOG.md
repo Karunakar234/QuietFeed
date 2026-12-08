@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-08 — Logo-only capsule on every platform (QF-GLOBAL-SKIN-004, header)
+
+- Every platform's header: logo, Search where supported, page actions, Close. The M avatar, Main label, status dot, and status line are gone everywhere; the account is in page actions. Future platforms inherit this.
+- The compact scrolling capsule is logo-only. The Filters paused badge is icon-only (fixes QF-UI-012).
+- Results: full Swift suite 232/233 (1 skipped by design); new inheritance test covers all 22 platforms plus an unregistered ID. Seen on the simulator: Instagram, Prime Video, ETV Win in landscape.
+
 ## 2026-12-08 — 11 new platforms (QF-STREAMING-EXPANSION-001)
 
 - Added, in your priority order: aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch, Crunchyroll. Registry version 15, 22 platforms.

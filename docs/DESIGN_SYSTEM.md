@@ -67,6 +67,8 @@ Respect Reduce Motion, Reduce Transparency, Increase Contrast, VoiceOver, safe a
 
 ## Unified floating header (QF-UNIFIED-HEADER-010, 2026-12-08)
 
+QF-GLOBAL-SKIN-004 (2026-12-08): the logo-only, avatar-free capsule is now the default for every platform. Search appears only where a search route is verified.
+
 - Every platform uses the same `WebTopBar` capsule Instagram uses: 48pt high (40pt in compact height, capped at 560pt and centred), radius 24, ultra-thin material under a highlight-to-panel gradient, a 0.8pt reflective border with the platform accent, a faint accent underline, accent shadow, 12pt side margins, 4pt top padding.
 - `PlatformHeaderStyle` sets what each platform shows. YouTube is Back | symbol | Search | page actions | Close. YouTube Music is Back | symbol | Search | page actions | its own profile | Close. Neither shows a name, account label, status line, local avatar, or status dot. Instagram keeps the default.
 - Without the avatar, the "Account and Status" entry in page actions opens the account panel inside the same sheet, and Sign In stays there.

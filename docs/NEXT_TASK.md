@@ -3,7 +3,11 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
+## Current task: QF-GLOBAL-SKIN-004, in-page skins
+The header part is done for every platform (logo-only capsule; account in page actions). Next: a scoped, versioned Obsidian Glass page skin for the platforms whose own pages clash most, starting with Tubi, Twitch, and ETV Win. Capture their markup with the DEBUG tap logger first, reuse the `--qf-*` tokens and the YouTube skin's structure, keep the provider's layout, and guard each with a skin-rules test.
+
 ## Done 2026-12-08
+- QF-GLOBAL-SKIN-004 header: logo-only capsule on every platform; see CHANGELOG.
 11 platforms added (aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch, Crunchyroll); see CHANGELOG.
 
 ## Next (for the new platforms)
