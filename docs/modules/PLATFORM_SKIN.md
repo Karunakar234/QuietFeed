@@ -199,3 +199,22 @@ Supersedes the integrated header (QF-OBSIDIAN-SKIN-003 phase 3, QF-MEDIA-FINAL-0
   - YouTube's search-results filter control, which lived in the hidden bar.
   - iPad.
   - YouTube Music's ⋮ (Options) entry; only Provider Settings, which uses the same button, was checked earlier.
+
+## QF-AUTH-BROWSER-001: in-app sign-in and tabs (2026-12-08)
+
+Root cause: sign-in links left the app. `NavigationGuard` sent every host outside a platform's `allowed_hosts` to Safari, including identity providers the platform signs in through. Pop-ups (`target="_blank"`, `window.open`) were routed the same way and never opened in the app.
+
+Status per platform (verified on the simulator, signed out; no account was signed in):
+
+| Platform | In-app sign-in page | Identity hosts kept in app | Verified |
+|---|---|---|---|
+| Netflix | netflix.com/login (sign-in tab) | none | Sign-in page opens in a tab; returned to page after closing |
+| YouTube, YouTube Music | m.youtube.com/signin; YouTube Music profile button | accounts.google.com | Not run this pass |
+| Spotify | accounts.spotify.com/login | Google, Facebook, Apple | Fixture only |
+| Instagram | accounts/login | Facebook | Fixture only |
+| Disney+, Hulu | home page | registerdisney.go.com | Fixture only |
+| Prime Video, HBO Max, Paramount+, Peacock | home page | none | Not run |
+
+Not implemented: Secure System Sign-In (ASWebAuthenticationSession). It needs an OAuth client and registered callback per provider, and none exist in this repository. The sheet says so. Not claimed: successful signed-in sessions, MFA, passkeys, CAPTCHA, and the physical-device checks.
+
+Tabs: `BrowserTab` (one `WKWebView` each, the page's account data store, no QuietFeed scripts), `BrowserTabList` (bounded at 4, children close with parents), `BrowserTabsScreen` (Obsidian Glass header and footer on the shared capsule glass).

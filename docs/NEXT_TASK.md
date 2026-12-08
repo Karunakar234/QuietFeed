@@ -1,6 +1,9 @@
 # Next Task
 
 ## Current Phase
+QF-AUTH-BROWSER-001 (partial, 2026-12-08): in-app sign-in tabs, pop-ups and the login chooser are in. Remaining: sign-in persistence checks per platform on a real account, iPad and landscape, Retry in the chooser, memory-pressure and MFA checks, and screenshots of tab switching.
+
+## Previous Phase (kept for reference)
 QF-MEDIA-FINAL-001: final media pass for YouTube and YouTube Music in Obsidian Glass. Done: shared floating capsule header for YouTube and YouTube Music (QF-UNIFIED-HEADER-010, portrait and landscape), no Open App or Upgrade, fullscreen entry and exit. YouTube minimize to Home was seen playing in the mini player (see PLATFORM_SKIN).
 
 ## Task ID

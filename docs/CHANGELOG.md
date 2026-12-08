@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-08 — In-app sign-in and tabs (QF-AUTH-BROWSER-001, partial)
+
+- Root cause: identity-provider hosts (Google, Apple, Facebook, Disney) were sent to Safari; pop-ups never opened in the app. Identity hosts are now exact per-platform allowances that stay in the app.
+- New-window requests open as in-app tabs with WebKit's related configuration and the page's account data store.
+- Sign In shows a login method chooser (in-app, new tab, Safari); the choice is remembered per platform. Secure System Sign-In is listed as unavailable.
+- Sign In is reachable while the status is unknown on every platform.
+- Sanitised `[QF-AUTH*]` and `[QF-TAB]` debug logs record origins only.
+- Not done: ASWebAuthenticationSession (no OAuth client or callback exists), physical-device login checks, signed-in session persistence, MFA, iPad and landscape checks, memory-pressure test, Retry in the chooser.
+- Results: Swift 231/232 (1 skipped by design; 14 new tests), JS 114/114, build passes. Netflix sign-in tab and return checked on the simulator.
+
 ## 2026-12-08 — Shared floating header (QF-UNIFIED-HEADER-010)
 
 - YouTube and YouTube Music now use Instagram's floating Obsidian Glass capsule (`WebTopBar` + `PlatformHeaderStyle`).
