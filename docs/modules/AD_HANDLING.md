@@ -74,6 +74,20 @@ Statistics: the weekly total counts elements actually hidden. Ad skips, mutes, a
   - `observer=started|stopped`.
 - **Known limit:** changes inside a shadow root don't trigger the page observer, so Prime checks run on the 1 s timer (up to about 1 s latency).
 
+## Global protection and Strict Ad-Free Mode (QF-ZERO-ADS-001, 2026-12-08)
+
+- **Global rule:** `RuleSet.withGlobalAdProtection()` adds a press-only `skip_ads` rule (`media_untouched`) to every platform without its own ad rule, including any registered later.
+  - Detects ads from the player's ad classes, or an exact "Ad" / "Ad 1 of 2 0:15" label while media is playing.
+  - Presses only a Skip control the provider shows.
+  - Never seeks, mutes, hides, or alters media.
+- **Strict Ad-Free Mode** (Filters > Ads; off by default):
+  - An ad with no Skip control pauses the page.
+  - Pressing play during the same ad pauses it again.
+  - The app is told once per ad and shows "Ad stopped" with Leave.
+  - On Spotify it pauses instead of muting.
+- **Live (simulator, Prime free title):** the ad was detected and `strict=paused` was logged. The pause was sent; whether Prime's player stayed paused was not confirmed on screen.
+- **Not possible:** making ads that have no Skip control disappear while still watching. That would mean altering the provider's stream.
+
 ## Provider capability matrix
 
 Status meanings: **Built** = code path exists in the shipped rules; **Unverified live** = no live ad was observed in a signed-in session; **Pending capture** = no verified markup, so no rule is shipped.
@@ -139,3 +153,12 @@ How to run (needs your signed-in session):
 - Restoring media after an ad depends on a child-list change or the one-second safety check. On a page with no DOM change, restoring can take up to about two seconds after the ad ends.
 - Spotify keeps the generic seek-and-mute path (QF-024 decision "a" applies to it only once a verified indicator exists). Its live ads have not been reproduced (QF-019).
 - Physical-device verification is pending. Simulator results are not device results.
+
+## Ad coverage matrix (2026-12-08)
+
+| Platform | Detection | Skip | Unskippable ad | Strict mode | Live evidence |
+|---|---|---|---|---|---|
+| YouTube, YouTube Music | Own rules + schedule removal | Skip Ad pressed | Hidden and fast-forwarded | Pauses | YouTube schedule removal seen on the simulator |
+| Spotify | Labels, title, Media Session | Pressed | Seek and mute (detached player) | Pauses instead | Detached player seen; no live ad |
+| Prime Video | Player classes, labels (shadow root) | Pressed if offered | Plays normally | Pause sent | Live ad detected; no Skip offered |
+| 18 other platforms (incl. all 11 new) | Global rule: player classes, exact "Ad" label while playing | Pressed if offered | Plays normally | Pauses | Fixture only |

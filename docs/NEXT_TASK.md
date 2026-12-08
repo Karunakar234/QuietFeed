@@ -3,7 +3,13 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
-## Current task: QF-GLOBAL-SKIN-004, in-page skins
+## Current task: QF-ZERO-ADS-001, next steps
+- Confirm Strict mode holds Prime's player paused and capture the "Ad stopped" banner on the simulator (add a DEBUG log when the pause takes).
+- Spotify 100-transition regression fixture (the long-session check from QF-GLOBAL-AD-002).
+- Per-provider ad statistics (detected, skipped, stopped) instead of hidden items only.
+- Device: signed-in Prime and Spotify runs with `[QF-AD]` lines.
+
+## Queued: QF-GLOBAL-SKIN-004, in-page skins
 The header part is done for every platform (logo-only capsule; account in page actions). Next: a scoped, versioned Obsidian Glass page skin for the platforms whose own pages clash most, starting with Tubi, Twitch, and ETV Win. Capture their markup with the DEBUG tap logger first, reuse the `--qf-*` tokens and the YouTube skin's structure, keep the provider's layout, and guard each with a skin-rules test.
 
 ## Done 2026-12-08

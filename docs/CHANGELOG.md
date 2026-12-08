@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-08 — Global ad protection and Strict Ad-Free Mode (QF-ZERO-ADS-001)
+
+- Every platform without its own ad rule, now and in future, gets press-only ad protection: provider Skip controls are pressed and media is never altered.
+- Strict Ad-Free Mode (Filters > Ads, off by default) pauses playback when an ad can't be skipped and offers Leave.
+- Live on the simulator: a Prime ad was detected and the Strict pause was sent.
+- Results: JS 126/126 (7 new global-protection fixtures), Swift 233/234 (1 skipped by design; 1 new), build passes.
+
 ## 2026-12-08 — Logo-only capsule on every platform (QF-GLOBAL-SKIN-004, header)
 
 - Every platform's header: logo, Search where supported, page actions, Close. The M avatar, Main label, status dot, and status line are gone everywhere; the account is in page actions. Future platforms inherit this.
