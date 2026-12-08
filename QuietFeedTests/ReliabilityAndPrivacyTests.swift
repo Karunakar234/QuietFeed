@@ -1594,9 +1594,19 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(SiteBarSlot.forPlatform("youtube_music") == nil)
     }
 
-    @Test func instagramKeepsItsCapsuleUnchanged() {
-        #expect(PlatformHeaderStyle.forPlatform("instagram") == PlatformHeaderStyle())
-        #expect(PlatformHeaderStyle().showsLocalAvatar && !PlatformHeaderStyle().logoOnly)
+    /// QF-GLOBAL-SKIN-004: every other platform, and any added later, gets the logo-only capsule with no
+    /// local avatar or status, and Search only where a verified search route exists.
+    @Test func everyPlatformInheritsTheLogoOnlyCapsule() {
+        let ids = BundledRuleProvider.loadNow().platforms.map(\.id) + ["a_platform_added_later"]
+        for id in ids {
+            let style = PlatformHeaderStyle.forPlatform(id)
+            #expect(style.logoOnly, "\(id) shows only its symbol")
+            #expect(!style.showsLocalAvatar, "\(id) has no M avatar or status dot")
+            #expect(style.showsSearch == PlatformSearchRoute.supports(id), "\(id) search only where verified")
+        }
+        #expect(PlatformHeaderStyle.forPlatform("amazon_prime").showsSearch)
+        #expect(!PlatformHeaderStyle.forPlatform("instagram").showsSearch)
+        #expect(PlatformHeaderStyle.forPlatform("instagram").providerMenus.isEmpty)
     }
 
     @Test func providerMenuLabelsCarryNoProviderData() {

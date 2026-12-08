@@ -712,7 +712,9 @@ struct WebTopBar: View {
 
             if filtersPaused {
                 Button(action: onToggleFilters) {
+                    // Icon only, so it never wraps inside the capsule (QF-UI-012); VoiceOver still reads the label.
                     Label("Filters paused", systemImage: "pause.circle.fill")
+                        .labelStyle(.iconOnly)
                         .font(TypeRole.caption)
                         .foregroundStyle(.orange)
                         .padding(.horizontal, Space.s8)
@@ -824,9 +826,11 @@ struct WebTopBar: View {
         Button(action: onExpand) {
             HStack(spacing: 8) {
                 PlatformBrandIcon(platformID: platformID, size: 24)
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                if showsTitle {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                }
                 Image(systemName: "chevron.down.circle.fill")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(ObsidianGlass.secondaryText)

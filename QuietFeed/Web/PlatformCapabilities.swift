@@ -467,13 +467,14 @@ enum ProviderHeaderControl: String, CaseIterable {
     }
 }
 
-/// How the shared floating capsule (`WebTopBar`) is configured for a platform (QF-UNIFIED-HEADER-010).
-/// Instagram and every other platform keep the default: name, account, avatar, page actions.
+/// How the shared floating capsule (`WebTopBar`) is configured for a platform (QF-UNIFIED-HEADER-010,
+/// QF-GLOBAL-SKIN-004). Every platform, including ones added later, gets the default: the platform's
+/// symbol, Search where a verified route exists, page actions (with the account panel), and Close.
 struct PlatformHeaderStyle: Equatable {
     /// Only the platform's symbol: no name, local account label, or status line.
-    var logoOnly = false
-    /// QuietFeed's local account avatar and status dot. Without it, the account panel opens from page actions.
-    var showsLocalAvatar = true
+    var logoOnly = true
+    /// QuietFeed's local account avatar and status dot. Off everywhere: the account panel opens from page actions.
+    var showsLocalAvatar = false
     /// A Search button in the capsule, before page actions.
     var showsSearch = false
     /// The provider's own profile control, placed just before Close.
@@ -490,7 +491,7 @@ struct PlatformHeaderStyle: Equatable {
             return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
                                        showsProviderProfile: true, providerMenus: [.menu, .moreMenu])
         default:
-            return PlatformHeaderStyle()
+            return PlatformHeaderStyle(showsSearch: PlatformSearchRoute.supports(id))
         }
     }
 }
