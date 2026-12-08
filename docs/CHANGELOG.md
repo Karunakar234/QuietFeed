@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-07 — Prime Video ad audit (QF-PRIME-AD-001)
+
+- Generic skip path (Prime Video, Spotify): presses each Skip control once instead of on every check. Ignores disabled controls. Never presses Skip Intro, Recap, Credits, or Next Episode. Logs when the ad ends after a press. Prime media is still never seeked, muted, or sped up.
+- The Prime "Skip ads" switch description no longer claims it advances ad segments.
+- Not changed: no Prime promotion rule (none captured); ad skips are not counted in Stats (hidden items only).
+- Results: JS 108/108 (6 new Prime fixtures; 4 fail on the previous engine). Full Swift suite 215/216 (1 skipped by design). Build passes. No live Prime ad seen.
+
 ## 2026-12-07 — Final media headers (QF-MEDIA-FINAL-001, part 1)
 
 - YouTube header: logo, Search, Close. QuietFeed's avatar and status dot are removed; the account panel and Sign In open from Close's long press.

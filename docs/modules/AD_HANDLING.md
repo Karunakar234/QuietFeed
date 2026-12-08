@@ -15,6 +15,18 @@
 
 Prime Video's `skip_ads` path uses its skip UI only, and does not seek, mute, or change speed (the engine returns before touching media).
 
+**Prime Video audit (QF-PRIME-AD-001, 2026-12-07).**
+- Fixed in the generic path, so Spotify gets the same fixes:
+  - Each skip control is pressed once (3 s suppression, as in button mode). Before, it was pressed on every check.
+  - Disabled controls are not pressed.
+  - Controls labelled intro, recap, credits, opening, preview, or next episode are never pressed. Prime's Skip Intro and Skip Recap share the `skipelement` classes, so an ad detected while one was on screen would jump the episode.
+  - Diagnostics add `recovery=ad-ended` after a press and `reason=skip-disabled` or `duplicate-suppressed`.
+- Detection is unchanged and still not seen live: the player classes, ad timer classes, and exact "Ad", "Ad 1 of 2 0:15" style labels.
+- Promotional filtering: no Prime promotion rule is shipped. Signed out, the whole page is sign-up content, and signed-in promotions (channel upsells, "ad-free" offers) have not been captured.
+- Statistics: ad skips are not counted. The weekly total counts hidden items only, and click actions never add to it (fixture-tested). Counting skips would need a new statistic.
+- Cost: on Prime, each check walks shadow roots, and checks run only while a `video` element exists (at most every 0.5 s after page changes, plus a 1 s safety timer). Not measured.
+- Not done: no live Prime ad has been seen in QuietFeed. Signed-in device playback is needed to confirm the selectors, the Skip control, and stream quality and stability during ads.
+
 ## Provider capability matrix
 
 Status meanings: **Built** = code path exists in the shipped rules; **Unverified live** = no live ad was observed in a signed-in session; **Pending capture** = no verified markup, so no rule is shipped.
@@ -24,7 +36,7 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 | YouTube | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (seek to end, 16x, mute) | Unverified live. Simulator fixtures only. Selectors come from the existing skip-control and ad-overlay classes |
 | YouTube Music | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (same as YouTube) | Unverified live. Shares YouTube's skip-control selectors |
 | Spotify | Generic playback + label detection | Seeks to end and mutes; no speed change | Unverified live. Still generic: no verified structural ad indicator, so it cannot move to skip-button mode yet (QF-019) |
-| Prime Video | Generic path, skip-UI only for media | No | Unverified live |
+| Prime Video | Generic path, skip-UI only for media; one press per control; never intro/recap | No | Unverified live; 6 fixture tests (2026-12-07) |
 | Instagram | None | — | Pending capture |
 | Netflix | None | — | Pending capture |
 | HBO Max | None | — | Pending capture |
