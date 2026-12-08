@@ -1,5 +1,13 @@
 # Development Changelog
 
+## 2026-12-07 — Spotify long-session ads and 11-platform audit (QF-GLOBAL-AD-002)
+
+- Found on the simulator: Spotify plays from a media element outside the page (`played=detached`), so its ad seek-and-mute never ran. The engine now records the played element; the page's `play()` is unchanged and playback continued.
+- Spotify ads are also detected from an exact "Advertisement" tab title or Media Session entry, independent of the layout's test IDs (QF-019).
+- DEBUG diagnostics add `signal`, `media`, and `played`, with no titles or URLs. The Spotify switch description now matches its behaviour.
+- Audit of all 11 platforms recorded in `modules/AD_HANDLING.md`. Streaming ads in DRM streams stay untouched. Statistics count hidden items only.
+- Results: JS 114/114 (6 new Spotify fixtures, 3 fail on the previous engine). Full Swift suite 215/216 (1 skipped by design); RuleStore and rule decode 8/8 after the description change. No live Spotify ad seen.
+
 ## 2026-12-07 — Prime Video ad audit (QF-PRIME-AD-001)
 
 - Generic skip path (Prime Video, Spotify): presses each Skip control once instead of on every check. Ignores disabled controls. Never presses Skip Intro, Recap, Credits, or Next Episode. Logs when the ad ends after a press. Prime media is still never seeked, muted, or sped up.

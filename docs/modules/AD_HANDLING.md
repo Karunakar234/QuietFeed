@@ -27,6 +27,35 @@ Prime Video's `skip_ads` path uses its skip UI only, and does not seek, mute, or
 - Cost: on Prime, each check walks shadow roots, and checks run only while a `video` element exists (at most every 0.5 s after page changes, plus a 1 s safety timer). Not measured.
 - Not done: no live Prime ad has been seen in QuietFeed. Signed-in device playback is needed to confirm the selectors, the Skip control, and stream quality and stability during ads.
 
+## Spotify long-session failure (QF-GLOBAL-AD-002, 2026-12-07)
+
+You reported ads getting through after about 15 songs or several skips. Two causes were found in the code. Neither has been confirmed against a live ad.
+1. **No media to act on.** Spotify plays from a media element it never adds to the page. On the simulator, signed in and playing, the new diagnostics logged `played=detached` (`docs/artifacts/screenshots/ad-handling/spotify-playing-detached-media.png`). The engine looked for media only in the page, so on Spotify its seek-and-mute never ran, however many songs played. It now records the element the page plays (the page's `play()` runs unchanged) and uses it.
+2. **Detection depended on layout test IDs.** QF-019's log showed no now-playing test IDs on the mobile layout. Two layout-independent signals are added:
+   - the tab title, exactly "Advertisement" or "Spotify – Advertisement";
+   - the Media Session entry, titled exactly "Advertisement" with no artist, or with "Spotify" or "Advertisement" as the artist.
+   Songs called "Advertisement" by real artists are not matched. The wording Spotify uses during a live ad has not been captured, so these may need adjusting from a device log.
+
+Fixtures (`spotify-ads.test.js`, 6): title ad muted, seeked, and restored on the next song; Media Session ad; a real song named "Advertisement" left alone; 20 songs with an ad after each, all 20 muted and every song aloud; diagnostics free of titles and URLs; page `play()` still returns its promise and nothing counts as hidden. The previous engine fails 3 of these.
+
+Not addressed: Spotify's free-tier skip limit. After repeated skips Spotify refuses the skip and shows its own prompt. That is a provider restriction, not an ad, and QuietFeed does not work around it.
+
+## 11-platform audit (2026-12-07)
+
+| Platform | Ads in the player | Promotions (optional switch) | Statistics |
+|---|---|---|---|
+| YouTube | Schedule removed from the player response; hiding, Skip Ad, fast-forward as fallbacks | Shorts and player-control switches; no upsell rule | Hidden items only |
+| YouTube Music | Same as YouTube | Open App and Upgrade entries hidden ("Stay in QuietFeed", Skip ads) | Hidden items only |
+| Spotify | Generic: labels, title, Media Session; seek and mute on the detached player | "Hide Premium prompts" (4 rules) | Hidden items only |
+| Prime Video | Generic: provider Skip control only, once each; media untouched | None captured | Hidden items only |
+| Instagram | No video-ad rule. Sponsored posts are not matched (only "Suggested for you"); markup not captured | Suggested, Reels, Explore switches | Hidden items only |
+| Netflix | None: ads are in the DRM stream | None | — |
+| HBO Max, Disney+, Hulu, Paramount+, Peacock | None: ads are in the DRM stream | "Block ad banners" (labelled banners only) | Hidden items only |
+
+DRM-stream ads (Netflix, HBO Max, Disney+, Hulu, Paramount+, Peacock, and Prime's own ads) are not seeked, muted, or removed. Pressing a Skip control the provider offers is the only action.
+
+Statistics: the weekly total counts elements actually hidden. Ad skips, mutes, and clicks never add to it (fixture-tested for Prime and Spotify). A separate "ads skipped" statistic would need a new store field and Stats row.
+
 ## Provider capability matrix
 
 Status meanings: **Built** = code path exists in the shipped rules; **Unverified live** = no live ad was observed in a signed-in session; **Pending capture** = no verified markup, so no rule is shipped.
@@ -35,7 +64,7 @@ Status meanings: **Built** = code path exists in the shipped rules; **Unverified
 |---|---|---|---|
 | YouTube | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (seek to end, 16x, mute) | Unverified live. Simulator fixtures only. Selectors come from the existing skip-control and ad-overlay classes |
 | YouTube Music | Skip-button (`skip_ad_button`) with fast-forward fallback and visual hiding | Only when no Skip Ad control is visible (same as YouTube) | Unverified live. Shares YouTube's skip-control selectors |
-| Spotify | Generic playback + label detection | Seeks to end and mutes; no speed change | Unverified live. Still generic: no verified structural ad indicator, so it cannot move to skip-button mode yet (QF-019) |
+| Spotify | Generic playback; ad found from the bar's labels, an exact "Advertisement" tab title, or the Media Session entry | Seeks to end and mutes the page's detached player; no speed change | Unverified live. The detached player is confirmed on the simulator (`played=detached`); no ad seen yet (QF-019) |
 | Prime Video | Generic path, skip-UI only for media; one press per control; never intro/recap | No | Unverified live; 6 fixture tests (2026-12-07) |
 | Instagram | None | — | Pending capture |
 | Netflix | None | — | Pending capture |
