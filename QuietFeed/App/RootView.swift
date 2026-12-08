@@ -346,8 +346,14 @@ struct RootView: View {
     /// Makes sure every platform has a settings row, so screens never meet a missing one.
     private func seedSettings() {
         let existing = Set(settings.map(\.platformID))
+        // On a set-up install, platforms added to the registry since (QF-STREAMING-EXPANSION-001) appear on
+        // Home after the current ones; Edit Home can hide them. A first launch leaves the choice to onboarding.
+        let isUpgrade = !existing.isEmpty
+        var nextOrder = (settings.map(\.sortOrder).max() ?? -1) + 1
         for (index, platform) in ruleStore.platforms.enumerated() where !existing.contains(platform.id) {
-            context.insert(PlatformSetting(platformID: platform.id, sortOrder: index))
+            context.insert(PlatformSetting(platformID: platform.id, isEnabled: isUpgrade,
+                                           sortOrder: isUpgrade ? nextOrder : index))
+            nextOrder += 1
         }
     }
 }

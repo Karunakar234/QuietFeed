@@ -1057,6 +1057,31 @@ private func makeDefaults() -> (UserDefaults, String) {
         }
     }
 
+    /// QF-STREAMING-EXPANSION-001: the 11 services added 2026-12-08. Each base URL was fetched before
+    /// it was registered (ZEE5 and Crunchyroll answered 403 to a command-line fetch and were opened in the app).
+    @Test func expansionPlatformsAreRegisteredOnceOverHTTPS() throws {
+        let platforms = BundledRuleProvider.loadNow().platforms
+        let added = ["aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5",
+                     "pandora", "amazon_music", "twitch", "crunchyroll"]
+        for id in added {
+            let platform = try #require(platforms.first { $0.id == id }, "\(id) is registered")
+            #expect(platform.baseUrl.scheme == "https")
+            #expect(platforms.filter { $0.id == id }.count == 1)
+            #expect(!platform.isPro)
+        }
+        let video: Set = ["aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5", "twitch", "crunchyroll"]
+        #expect(video.isSubset(of: WebModel.videoPlatformIDs))
+        #expect(!WebModel.videoPlatformIDs.contains("pandora") && !WebModel.videoPlatformIDs.contains("amazon_music"))
+        // Paid and protected video services say their official app may be needed; Twitch is open web video.
+        for id in ["aha", "etv_win", "sun_nxt", "apple_tv", "zee5", "crunchyroll"] {
+            #expect(try #require(platforms.first { $0.id == id }).preferredLaunchMethod == .websiteWithAppFallback)
+        }
+        #expect(try #require(platforms.first { $0.id == "twitch" }).preferredLaunchMethod == .embeddedWebsite)
+        // New platforms get no provider rules yet: nothing is hidden or skipped until it is captured and tested.
+        let rules = BundledRuleProvider.loadNow().rules
+        #expect(rules.filter { added.contains($0.platformId) }.isEmpty)
+    }
+
     @Test func launchMetadataUsesSafeWebFirstBehavior() throws {
         let platforms = BundledRuleProvider.loadNow().platforms
         let prime = try #require(platforms.first { $0.id == "amazon_prime" })

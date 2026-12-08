@@ -18,6 +18,12 @@ enum AuthenticationRoutes {
             return google.union(facebook).union(apple)
         case "instagram":
             return facebook
+        case "tubi":
+            // Tubi's own page offers "Sign in to Tubi with Google" (seen on the simulator, 2026-12-08).
+            return google
+        case "apple_tv":
+            // tv.apple.com signs in with an Apple Account.
+            return apple
         case "disney_plus", "hulu":
             // The Disney account used by Disney+ and the Hulu bundle.
             return ["registerdisney.go.com"]

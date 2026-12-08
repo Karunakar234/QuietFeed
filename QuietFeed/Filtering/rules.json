@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "platforms": [
     {"id": "instagram", "name": "Instagram", "base_url": "https://www.instagram.com/", "allowed_hosts": ["instagram.com", "facebook.com"], "symbol": "camera", "is_pro": false},
     {"id": "youtube", "name": "YouTube", "base_url": "https://m.youtube.com/", "allowed_hosts": ["youtube.com", "accounts.google.com"], "symbol": "play.rectangle", "is_pro": false},
@@ -11,7 +11,18 @@
     {"id": "disney_plus", "name": "Disney+", "base_url": "https://www.disneyplus.com/", "allowed_hosts": ["disneyplus.com", "disney.com"], "symbol": "sparkles.tv.fill", "is_pro": false},
     {"id": "hulu", "name": "Hulu", "base_url": "https://www.hulu.com/", "allowed_hosts": ["hulu.com", "disneyplus.com", "disney.com"], "symbol": "play.tv", "is_pro": false},
     {"id": "paramount_plus", "name": "Paramount+", "base_url": "https://www.paramountplus.com/", "allowed_hosts": ["paramountplus.com", "cbs.com"], "symbol": "mountain.2.fill", "is_pro": false},
-    {"id": "peacock", "name": "Peacock", "base_url": "https://www.peacocktv.com/", "allowed_hosts": ["peacocktv.com", "nbc.com", "nbcu.com"], "symbol": "play.square.fill", "is_pro": false}
+    {"id": "peacock", "name": "Peacock", "base_url": "https://www.peacocktv.com/", "allowed_hosts": ["peacocktv.com", "nbc.com", "nbcu.com"], "symbol": "play.square.fill", "is_pro": false},
+    {"id": "aha", "name": "aha", "base_url": "https://www.aha.video/", "allowed_hosts": ["aha.video"], "symbol": "film", "is_pro": false},
+    {"id": "etv_win", "name": "ETV Win", "base_url": "https://www.etvwin.com/", "allowed_hosts": ["etvwin.com"], "symbol": "tv", "is_pro": false},
+    {"id": "sun_nxt", "name": "Sun NXT", "base_url": "https://www.sunnxt.com/", "allowed_hosts": ["sunnxt.com"], "symbol": "sun.max.fill", "is_pro": false},
+    {"id": "apple_tv", "name": "Apple TV", "base_url": "https://tv.apple.com/", "allowed_hosts": ["tv.apple.com"], "symbol": "appletv.fill", "is_pro": false},
+    {"id": "tubi", "name": "Tubi", "base_url": "https://tubitv.com/", "allowed_hosts": ["tubitv.com"], "symbol": "play.tv", "is_pro": false},
+    {"id": "pluto_tv", "name": "Pluto TV", "base_url": "https://pluto.tv/", "allowed_hosts": ["pluto.tv"], "symbol": "antenna.radiowaves.left.and.right", "is_pro": false},
+    {"id": "zee5", "name": "ZEE5", "base_url": "https://www.zee5.com/", "allowed_hosts": ["zee5.com"], "symbol": "play.rectangle.on.rectangle", "is_pro": false},
+    {"id": "pandora", "name": "Pandora", "base_url": "https://www.pandora.com/", "allowed_hosts": ["pandora.com"], "symbol": "radio", "is_pro": false},
+    {"id": "amazon_music", "name": "Amazon Music", "base_url": "https://music.amazon.com/", "allowed_hosts": ["music.amazon.com", "amazon.com"], "symbol": "music.quarternote.3", "is_pro": false},
+    {"id": "twitch", "name": "Twitch", "base_url": "https://www.twitch.tv/", "allowed_hosts": ["twitch.tv"], "symbol": "dot.radiowaves.left.and.right", "is_pro": false},
+    {"id": "crunchyroll", "name": "Crunchyroll", "base_url": "https://www.crunchyroll.com/", "allowed_hosts": ["crunchyroll.com"], "symbol": "sparkles.tv", "is_pro": false}
   ],
   "rules": [
     {"platform_id": "instagram", "key": "hide_reels", "title": "Hide Reels", "detail": "Removes the Reels tab and keeps you out of the Reels feed.", "action": "hide", "selectors": ["a[href=\"/reels/\"]", "a[href^=\"/reels/\"]"], "url_patterns": [], "text_matches": [], "is_pro": false, "default_on": true},

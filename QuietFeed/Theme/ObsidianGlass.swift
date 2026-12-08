@@ -112,6 +112,16 @@ enum PlatformAccentProvider {
         case "hulu": return Color(red: 0.11, green: 0.90, blue: 0.40)
         case "paramount_plus": return Color(red: 0.16, green: 0.48, blue: 0.96)
         case "peacock": return Color(red: 0.97, green: 0.70, blue: 0.14)
+        case "aha": return Color(red: 1, green: 0.40, blue: 0)
+        case "etv_win": return Color(red: 0.93, green: 0.11, blue: 0.14)
+        case "sun_nxt": return Color(red: 1, green: 0.55, blue: 0.05)
+        case "apple_tv": return Color(red: 0.86, green: 0.88, blue: 0.92)
+        case "tubi": return Color(red: 1, green: 0.84, blue: 0.10)
+        case "pluto_tv": return Color(red: 0.98, green: 0.85, blue: 0.10)
+        case "zee5": return Color(red: 0.51, green: 0.16, blue: 0.86)
+        case "amazon_music": return Color(red: 0.15, green: 0.85, blue: 0.85)
+        case "twitch": return Color(red: 0.57, green: 0.27, blue: 1)
+        case "crunchyroll": return Color(red: 0.96, green: 0.46, blue: 0.13)
         default: return ObsidianGlass.cyan
         }
     }
@@ -231,6 +241,37 @@ struct PlatformBrandIcon: View {
             brandLetter("N", color: Color(red: 0.90, green: 0.04, blue: 0.08), background: .black)
         case "amazon_prime":
             brandLetter("prime", color: Color(red: 0.10, green: 0.66, blue: 0.94), fontScale: 0.28)
+        // Lettermarks in each service's colour; no provider logo artwork is bundled.
+        case "aha":
+            brandLetter("aha", color: .white, background: Color(red: 1, green: 0.40, blue: 0), fontScale: 0.34)
+        case "etv_win":
+            brandLetter("ETV", color: .white, background: Color(red: 0.93, green: 0.11, blue: 0.14), fontScale: 0.32)
+        case "sun_nxt":
+            brandLetter("SUN", color: .white, background: Color(red: 1, green: 0.55, blue: 0.05), fontScale: 0.30)
+        case "apple_tv":
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.24).fill(.black)
+                Image(systemName: "appletv.fill").font(.system(size: size * 0.46)).foregroundStyle(.white)
+            }
+        case "tubi":
+            brandLetter("tubi", color: .black, background: Color(red: 1, green: 0.84, blue: 0.10), fontScale: 0.32)
+        case "pluto_tv":
+            brandLetter("P", color: .black, background: Color(red: 0.98, green: 0.85, blue: 0.10))
+        case "zee5":
+            brandLetter("Z5", color: .white, background: Color(red: 0.51, green: 0.16, blue: 0.86), fontScale: 0.42)
+        case "amazon_music":
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.24).fill(Color(red: 0.05, green: 0.10, blue: 0.20))
+                Image(systemName: "music.note").font(.system(size: size * 0.50, weight: .bold))
+                    .foregroundStyle(Color(red: 0.15, green: 0.85, blue: 0.85))
+            }
+        case "twitch":
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.24).fill(Color(red: 0.57, green: 0.27, blue: 1))
+                Image(systemName: "bubble.left.fill").font(.system(size: size * 0.46)).foregroundStyle(.white)
+            }
+        case "crunchyroll":
+            brandLetter("CR", color: .white, background: Color(red: 0.96, green: 0.46, blue: 0.13), fontScale: 0.42)
         default:
             ZStack {
                 RoundedRectangle(cornerRadius: size * 0.24).fill(ObsidianGlass.highlight)

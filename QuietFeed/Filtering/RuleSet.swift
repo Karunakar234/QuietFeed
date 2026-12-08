@@ -25,7 +25,8 @@ struct Platform: Codable, Identifiable, Hashable {
     var preferredLaunchMethod: LaunchMethod {
         let appFallbackPlatforms: Set<String> = [
             "netflix", "amazon_prime", "hbo_max", "disney_plus", "hulu",
-            "paramount_plus", "peacock"
+            "paramount_plus", "peacock",
+            "aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5", "crunchyroll"
         ]
         return appFallbackPlatforms.contains(id) ? .websiteWithAppFallback : .embeddedWebsite
     }

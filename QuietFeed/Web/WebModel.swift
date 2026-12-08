@@ -498,7 +498,8 @@ final class WebModel: NSObject {
     /// Platforms whose pages play video: full screen and Picture in Picture.
     static let videoPlatformIDs: Set<String> = [
         "youtube", "youtube_music", "netflix", "amazon_prime", "hbo_max",
-        "disney_plus", "hulu", "paramount_plus", "peacock"
+        "disney_plus", "hulu", "paramount_plus", "peacock",
+        "aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5", "twitch", "crunchyroll"
     ]
 
     func loadHome() {

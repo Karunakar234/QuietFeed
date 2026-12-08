@@ -337,6 +337,36 @@ struct PlatformArt {
         case "peacock":
             return PlatformArt(highlights: "Shows\u{00A0}• Sports", iconColor: Neon.orange,
                                artColors: [Neon.orange, Neon.violet])
+        case "aha":
+            return PlatformArt(highlights: "Telugu\u{00A0}• Tamil", iconColor: Neon.orange,
+                               artColors: [Neon.orange, Neon.red])
+        case "etv_win":
+            return PlatformArt(highlights: "Telugu movies\u{00A0}• Shows", iconColor: Neon.red,
+                               artColors: [Neon.red, Neon.navy])
+        case "sun_nxt":
+            return PlatformArt(highlights: "South Indian\u{00A0}• Live TV", iconColor: Neon.orange,
+                               artColors: [Neon.orange, Neon.violet])
+        case "apple_tv":
+            return PlatformArt(highlights: "Movies\u{00A0}• Originals", iconColor: Neon.glow,
+                               artColors: [Neon.navy, Neon.blue])
+        case "tubi":
+            return PlatformArt(highlights: "Free movies\u{00A0}• TV", iconColor: Neon.orange,
+                               artColors: [Neon.orange, Neon.violet])
+        case "pluto_tv":
+            return PlatformArt(highlights: "Free live TV", iconColor: Neon.glow,
+                               artColors: [Neon.violet, Neon.navy])
+        case "zee5":
+            return PlatformArt(highlights: "Indian movies\u{00A0}• Shows", iconColor: Neon.violet,
+                               artColors: [Neon.violet, Neon.magenta])
+        case "amazon_music":
+            return PlatformArt(highlights: "Music & podcasts", iconColor: Neon.teal,
+                               artColors: [Neon.teal, Neon.blue])
+        case "twitch":
+            return PlatformArt(highlights: "Live streams", iconColor: Neon.violet,
+                               artColors: [Neon.violet, Neon.navy])
+        case "crunchyroll":
+            return PlatformArt(highlights: "Anime", iconColor: Neon.orange,
+                               artColors: [Neon.orange, Neon.navy])
         default:
             return PlatformArt(highlights: "", iconColor: Neon.glow,
                                artColors: [Neon.violet, Neon.blue])
