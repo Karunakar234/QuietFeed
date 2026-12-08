@@ -31,7 +31,10 @@
     lastAdLog: '',
     lastSkipTarget: null,
     lastSkipAt: 0,
-    awaitingRecovery: false
+    awaitingRecovery: false,
+    // The media element the page last played, even when it is not in the document (Spotify).
+    playedMedia: null,
+    playHooked: false
   };
 
   function post(msg) {
@@ -287,6 +290,31 @@
     return null;
   }
 
+  // Spotify plays from a media element it never adds to the page, so document lookups and media
+  // events miss it. Recording the element on play() lets an ad be muted. The page's own play() is
+  // always called, unchanged.
+  function hookPlayedMedia() {
+    if (state.playHooked || !/(^|\.)spotify\.com$/.test(location.hostname)) return;
+    var proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+    if (!proto || typeof proto.play !== 'function') return;
+    state.playHooked = true;
+    var nativePlay = proto.play;
+    proto.play = function () {
+      state.playedMedia = this;
+      return nativePlay.apply(this, arguments);
+    };
+  }
+
+  // Layout-independent Spotify ad signals: the tab title and the Media Session (lock screen) entry.
+  // Exact matches only, so a song called "Advertisement" by a real artist is not taken for an ad.
+  function spotifyAdSignal() {
+    if (/^\s*(advertisement|spotify\s*[–—-]\s*advertisement)\s*$/i.test(document.title || '')) return 'title';
+    var meta = navigator.mediaSession && navigator.mediaSession.metadata;
+    if (meta && /^\s*advertisement\s*$/i.test(meta.title || '') &&
+        /^\s*(|spotify|advertisement)\s*$/i.test(meta.artist || '')) return 'session';
+    return '';
+  }
+
   function findSpotifyAdLabel(root) {
     root = root || document;
     var candidates = root.querySelectorAll(
@@ -427,13 +455,22 @@
     var classes = player && player.classList;
     var isAd = !!(classes && (classes.contains('ad-showing') ||
       classes.contains('ad-interrupting'))) || isVisible(adControl);
-    if (!isAd && isPrimeVideo) isAd = !!findPrimeAdLabel(scope);
-    if (!isAd && /(^|\.)spotify\.com$/.test(location.hostname)) isAd = !!findSpotifyAdLabel(scope);
+    var signal = isAd ? 'player' : 'none';
+    if (!isAd && isPrimeVideo && findPrimeAdLabel(scope)) { isAd = true; signal = 'label'; }
+    var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
+    if (!isAd && isSpotify) {
+      // The bar's labels are missing on some layouts (QF-019), so the title and Media Session also count.
+      if (findSpotifyAdLabel(scope)) { isAd = true; signal = 'label'; }
+      else { signal = spotifyAdSignal() || 'none'; isAd = signal !== 'none'; }
+    }
 
     if (!isAd) {
       var ended = state.awaitingRecovery;
       state.awaitingRecovery = false;
-      adLog({ mode: 'generic', ad: 'no', recovery: ended ? 'ad-ended' : 'none', reason: 'no-ad' });
+      var noAd = { mode: 'generic', ad: 'no', recovery: ended ? 'ad-ended' : 'none', reason: 'no-ad' };
+      // Whether the play() hook has seen Spotify's player, and where it lives (no names or sources).
+      if (isSpotify) noAd.played = !state.playedMedia ? 'none' : state.playedMedia.isConnected ? 'page' : 'detached';
+      adLog(noAd);
       restoreMedia();
       return;
     }
@@ -454,7 +491,11 @@
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
     var press = enabled && !duplicate;
-    adLog({ mode: 'generic', ad: 'yes', skip: skip ? 'visible' : 'none', enabled: enabled ? 'yes' : 'no',
+    var media = isPrimeVideo ? null : (find('video, audio', scope) || find('video, audio') ||
+      (isSpotify ? state.playedMedia : null));
+    adLog({ mode: 'generic', ad: 'yes', signal: signal,
+      media: isPrimeVideo ? 'untouched' : !media ? 'none' : media.isConnected ? 'page' : 'detached',
+      skip: skip ? 'visible' : 'none', enabled: enabled ? 'yes' : 'no',
       attempted: press ? 'yes' : 'no', outcome: press ? 'clicked' : 'none',
       reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : 'clicked' });
     if (press) {
@@ -472,9 +513,9 @@
       return;
     }
 
-    var media = find('video, audio', scope) || find('video, audio');
     if (!media) return;
     fastForwardAdMedia(media);
+    state.awaitingRecovery = true;
   }
 
   // Seeks an ad to its end, then plays it silently and fast. The original state is saved once
@@ -936,6 +977,7 @@
   function apply(raw) {
     state.rules = normalise(raw);
     if (adResponseKeys()) hookPlayerResponses();
+    if (hasSkipAdsRule()) hookPlayedMedia();
     hookProbe();
     writeStyle();
     checkLocation();
