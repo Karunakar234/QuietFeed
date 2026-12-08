@@ -1979,8 +1979,8 @@ struct SiteBarSlot {
     /// The integrated header (QF-OBSIDIAN-SKIN-003): the row inside the bar that keeps a trailing
     /// slot free for QuietFeed's account button and Close. The logo then stays visible.
     var trailingRow: String? = nil
-    /// Width of that trailing slot: account and Close (88pt), or Close alone (44pt) where the
-    /// provider's own profile control already sits in the bar.
+    /// Width of that trailing slot: account and Close (88pt), or Close alone (44pt), which opens the
+    /// account panel from its long press.
     var trailingWidth: CGFloat = SiteNavAnchor.slotWidth
     /// While this matches, the slot is reported off screen, so QuietFeed's Close does not sit beside the
     /// provider's own search controls (YouTube Music's search mode has its own clear ×).
@@ -2000,7 +2000,9 @@ struct SiteBarSlot {
                 logo: ["ytm-mobile-topbar-renderer ytm-home-logo", "ytm-mobile-topbar-renderer #home-icon",
                        "header.mobile-topbar-header a[aria-label*=\"YouTube\"]"],
                 bar: "ytm-mobile-topbar-renderer, header.mobile-topbar-header",
-                trailingRow: ".mobile-topbar-header-content")
+                trailingRow: ".mobile-topbar-header-content",
+                // Close alone (QF-MEDIA-FINAL-001): the account panel opens from Close's long press.
+                trailingWidth: 44)
         case "instagram":
             // Signed out, the wordmark sits mid-page rather than in a bar, so this falls back.
             return SiteBarSlot(logo: ["svg[aria-label=\"Instagram\"]", "a[href=\"/\"] i[aria-label=\"Instagram\"]"])

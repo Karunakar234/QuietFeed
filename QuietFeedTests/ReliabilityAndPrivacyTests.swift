@@ -1556,6 +1556,12 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(ProviderSignInRoute.url(for: "youtube_music") == nil, "YouTube Music keeps its own Sign in control")
     }
 
+    @Test func integratedHeadersKeepOnlyCloseWithNoQuietFeedAvatar() {
+        // Close alone (44pt) hides QuietFeed's avatar; the account panel stays on Close's long press.
+        #expect(SiteBarSlot.forPlatform("youtube")?.trailingWidth == 44)
+        #expect(SiteBarSlot.forPlatform("youtube_music")?.trailingWidth == 44)
+    }
+
     @Test func borderTokenIsTheGlassSurfaceEdge() {
         #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false).contains("--qf-border: rgba(104, 234, 245, 0.22);"))
         #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(104, 234, 245, 0.45);"))
