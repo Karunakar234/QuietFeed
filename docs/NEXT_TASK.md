@@ -3,7 +3,15 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
-## Next
+## Done 2026-12-08
+11 platforms added (aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch, Crunchyroll); see CHANGELOG.
+
+## Next (for the new platforms)
+- Pluto TV: auto-press "Continue On Web" (a click rule like Prime's "play here"), after capturing the button.
+- Per platform: sign-in through the in-app flow, then playback of one free title (Tubi, Pluto TV, Twitch need no subscription) on the simulator, recording fullscreen and mini-player behavior.
+- Obsidian Glass skins only where a platform keeps its own dark layout readable; start with Tubi and Twitch.
+
+## Then
 Priority 2: shared platform registry. Extend `Platform` and rules.json with category, regions, and capability fields (auth method, search, PiP, background audio, ad handling, compatibility status), validated by tests. Duplicate IDs and non-HTTPS URLs fail. Home and views read capabilities instead of hard-coded platform IDs. No new platforms in this step.
 
 ## Queue (QF-STREAMING-EXPANSION-001)

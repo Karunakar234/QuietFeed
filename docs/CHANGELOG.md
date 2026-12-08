@@ -1,5 +1,15 @@
 # Development Changelog
 
+## 2026-12-08 — 11 new platforms (QF-STREAMING-EXPANSION-001)
+
+- Added, in your priority order: aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch, Crunchyroll. Registry version 15, 22 platforms.
+- Each loads inside QuietFeed on the simulator (signed out). Home shows each with a lettermark icon, accent, and Obsidian Glass card.
+- Video services get full screen and PiP eligibility; paid and protected ones show the existing "official app may be needed" fallback.
+- Sign-in stays in the app for Apple TV (Apple Account) and Tubi (Google).
+- On a set-up install, newly registered platforms now appear on Home instead of arriving switched off.
+- No filter, skin, or ad rules for the new platforms yet. Not verified: sign-in, playback, PiP, background audio, device.
+- Results: full Swift suite 232/233 (1 skipped by design; 1 new registry test), build passes.
+
 ## 2026-12-08 — Prime Video ad check fix (QF-PRIME-AD-002, QF-STREAMING-EXPANSION-001 priority 1)
 
 - Fixed: the ad check could skip every pass on Prime. Its gate looked for `<video>` only in the document, and Prime's player sits in shadow roots. The `play()` hook now opens the gate on Prime hosts.

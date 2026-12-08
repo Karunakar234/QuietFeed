@@ -15,6 +15,27 @@ Legend: **I** implemented in QuietFeed, **P** partial/provider-dependent, **U** 
 | Hulu | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
 | Paramount+ | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
 | Peacock | I | I/U | P | I/P | P/U | P/U (PiP —) | — | P/U | I (1 switch) |
+| aha | I | U | P | I/P | U | U | — | U | — |
+| ETV Win | I | U | P | I/P | U | U | — | U | — |
+| Sun NXT | I | U | P | I/P | U | U | — | U | — |
+| Apple TV | I | U (Apple Account in app) | P | I/P | U | U | — | U | — |
+| Tubi | I | U (Google in app) | P | I/P | U | U | — | U | — |
+| Pluto TV | I | U | P | I/P | U | U | — | U | — |
+| ZEE5 | I | U | P | I/P | U | U | — | U | — |
+| Pandora | I | U | P | I/P | — | U | U | U | — |
+| Amazon Music | I | U | P | I/P | — | U | U | U | — |
+| Twitch | I | U | P | I/P | U | U | — | U | — |
+| Crunchyroll | I | U | P | I/P | U | U | — | U | — |
+
+Added 2026-12-08 (QF-STREAMING-EXPANSION-001), registry version 15, 22 platforms:
+- Each official URL was fetched first; ZEE5 and Crunchyroll answer 403 to command-line fetches.
+- All 11 were opened inside QuietFeed on the simulator, signed out, and each home page loaded (screenshots in `artifacts/screenshots/obsidian-glass/new-platforms/`).
+- No sign-in, playback, PiP, background audio, or filter rule has been checked for them yet. "I" under Browser means the home page loads; it does not mean streaming works.
+- Regional availability:
+  - aha, ETV Win, Sun NXT, and ZEE5 opened their home pages from the simulator's US network.
+  - Subscription availability in the US is not verified.
+  - No geographic restriction is bypassed.
+
 
 Current bundled registry contains exactly the eleven platforms above (`Filtering/rules.json`, version 14, 39 rules, verified 2026-12-05). The in-app capability sheet (`Web/PlatformCapabilities.swift`) derives its Picture in Picture row from `PlatformPlaybackCapabilities`, so only YouTube reports PiP as available. Facebook, Reddit, and Pandora have design/capability fallbacks in some components but are not currently registry platforms; do not present them as enabled support without updating and validating the registry.
 
