@@ -244,13 +244,18 @@
     return null;
   }
 
+  function controlLabel(node) {
+    return (node.getAttribute('aria-label') || node.textContent || '').trim();
+  }
+  // Skip controls for programme content, not ads. Pressing one would jump the episode itself.
+  var NON_AD_SKIP = /\b(intro|recap|credits|opening|preview|next episode)\b/i;
+
   function findVisibleControlByText(pattern, root) {
     root = root || document;
     var controls = root.querySelectorAll('button, [role="button"]');
     for (var i = 0; i < controls.length; i++) {
       var control = controls[i];
-      var label = (control.getAttribute('aria-label') || control.textContent || '').trim();
-      if (pattern.test(label) && isVisible(control)) return control;
+      if (pattern.test(controlLabel(control)) && isVisible(control)) return control;
     }
     var elements = root.querySelectorAll('*');
     for (var j = 0; j < elements.length; j++) {
@@ -425,7 +430,13 @@
     if (!isAd && isPrimeVideo) isAd = !!findPrimeAdLabel(scope);
     if (!isAd && /(^|\.)spotify\.com$/.test(location.hostname)) isAd = !!findSpotifyAdLabel(scope);
 
-    if (!isAd) { adLog({ mode: 'generic', ad: 'no', reason: 'no-ad' }); restoreMedia(); return; }
+    if (!isAd) {
+      var ended = state.awaitingRecovery;
+      state.awaitingRecovery = false;
+      adLog({ mode: 'generic', ad: 'no', recovery: ended ? 'ad-ended' : 'none', reason: 'no-ad' });
+      restoreMedia();
+      return;
+    }
 
     var skipSelector =
       '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, ' +
@@ -435,11 +446,24 @@
       '[role="button"][aria-label*="skip ad" i], button[aria-label*="skip advertisement" i], ' +
       '[data-testid*="skip-button" i], [data-testid*="skipButton"], ' +
       '[class*="skipElement" i] button, [class*="skipElement" i][role="button"]';
-    var skip = queryDeepVisible(skipSelector, scope) ||
+    // Prime's Skip Intro and Skip Recap share the skip-element classes; they are never ad controls.
+    var isAdSkip = function (node) { return isVisible(node) && !NON_AD_SKIP.test(controlLabel(node)); };
+    var skip = queryDeepVisible(skipSelector, scope, isAdSkip) ||
       findVisibleControlByText(/^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
-    adLog({ mode: 'generic', ad: 'yes', skip: skip ? 'visible' : 'none', enabled: skip ? 'yes' : 'no',
-      attempted: skip ? 'yes' : 'no', outcome: skip ? 'clicked' : 'none', reason: skip ? 'clicked' : 'no-skip-control' });
-    if (skip) skip.click();
+    var enabled = !!skip && !skip.disabled && skip.getAttribute('aria-disabled') !== 'true';
+    var now = Date.now();
+    var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
+    var press = enabled && !duplicate;
+    adLog({ mode: 'generic', ad: 'yes', skip: skip ? 'visible' : 'none', enabled: enabled ? 'yes' : 'no',
+      attempted: press ? 'yes' : 'no', outcome: press ? 'clicked' : 'none',
+      reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : 'clicked' });
+    if (press) {
+      // Each control is pressed once; the ad check runs every half second while the ad is up.
+      skip.click();
+      state.lastSkipTarget = skip;
+      state.lastSkipAt = now;
+      state.awaitingRecovery = true;
+    }
 
     if (isPrimeVideo) {
       // Prime owns the ad-to-content handoff. Muting, play(), seeking, or changing the rate on
