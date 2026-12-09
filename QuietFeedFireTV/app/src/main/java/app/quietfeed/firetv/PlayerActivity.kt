@@ -94,6 +94,15 @@ class PlayerActivity : Activity() {
     private var touchDownTime = 0L
     private var rendererGone = false
     private var selectionPending = false
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val splashTimeout = Runnable { if (!rendererGone && !isFinishing && !isDestroyed) hideSplash() }
+    private var initialHighlightPending = false
+    private val initialHighlight = Runnable {
+        if (activityResumed && !rendererGone && !isFinishing && !isDestroyed && menu == null && fullscreenView == null && errorView == null) {
+            initialHighlightPending = false
+            js("window.__qfTv && window.__qfTv.move('down');")
+        }
+    }
 
     private var playbackGeneration = 0
     private var activityResumed = false
@@ -283,8 +292,11 @@ class PlayerActivity : Activity() {
         "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion()} Safari/537.36 WebAppManager"
 
     private fun js(source: String, result: ((String?) -> Unit)? = null) {
+        if (!::webView.isInitialized || rendererGone || isDestroyed || isFinishing) return
         if (result == null) webView.evaluateJavascript(source, null)
-        else webView.evaluateJavascript(source) { value -> result(value) }
+        else webView.evaluateJavascript(source) { value ->
+            if (!rendererGone && !isDestroyed && !isFinishing) result(value)
+        }
     }
 
     /** evaluateJavascript hands back the JSON encoding of the result; our helpers return JSON strings. */
@@ -579,16 +591,22 @@ class PlayerActivity : Activity() {
         splash = view
         root.addView(view, FrameLayout.LayoutParams(match(), match()))
         // Never leave someone stuck on the loading screen if the page is slow to say it's done.
-        view.postDelayed({ hideSplash() }, 15000)
+        uiHandler.removeCallbacks(splashTimeout)
+        uiHandler.postDelayed(splashTimeout, 15000)
     }
 
     private fun hideSplash() {
         val view = splash ?: return
+        uiHandler.removeCallbacks(splashTimeout)
         splash = null
         firstLoadDone = true
         view.animate().alpha(0f).setDuration(250).withEndAction { root.removeView(view) }.start()
         // Start with something selected, as a TV app does.
-        if (!experience.tvInterface) webView.postDelayed({ js("window.__qfTv && window.__qfTv.move('down');") }, 700)
+        if (!experience.tvInterface) {
+            initialHighlightPending = true
+            uiHandler.removeCallbacks(initialHighlight)
+            if (activityResumed) uiHandler.postDelayed(initialHighlight, 700)
+        }
         if (!prefs.sawTvTip) {
             prefs.sawTvTip = true
             showTip(if (experience.tvInterface) "≡  QuietFeed menu: filters, reload, close" else "◀ ▲ ▼ ▶ move  ·  OK select  ·  ≡ menu  ·  Back go back")
@@ -881,7 +899,10 @@ class PlayerActivity : Activity() {
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
-            if (splash != null) view.postDelayed({ hideSplash() }, 400)
+            if (splash != null) {
+                uiHandler.removeCallbacks(splashTimeout)
+                uiHandler.postDelayed(splashTimeout, 400)
+            }
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -894,6 +915,8 @@ class PlayerActivity : Activity() {
         /** A crashed renderer cannot be reused. Return to Home instead of looping on a bad page. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             rendererGone = true
+            uiHandler.removeCallbacksAndMessages(null)
+            initialHighlightPending = false
             activityResumed = false
             playbackGeneration++
             selectionPending = false
@@ -922,10 +945,14 @@ class PlayerActivity : Activity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
-        if (::webView.isInitialized && !rendererGone) webView.onResume()
+        if (::webView.isInitialized && !rendererGone) {
+            webView.onResume()
+            if (initialHighlightPending) uiHandler.postDelayed(initialHighlight, 700)
+        }
     }
 
     override fun onPause() {
+        uiHandler.removeCallbacks(initialHighlight)
         activityResumed = false
         playbackGeneration++
         statusPending = false
@@ -944,6 +971,8 @@ class PlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacksAndMessages(null)
+        initialHighlightPending = false
         activityResumed = false
         playbackGeneration++
         statusPending = false

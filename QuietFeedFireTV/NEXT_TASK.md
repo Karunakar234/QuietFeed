@@ -52,3 +52,6 @@ Owner requested no intermediate builds. Both Fire TV workflows are now manual-on
 
 ## QF-FIRETV-027
 Added local D-pad search keyboard with letters/digits, space/delete/clear, system keyboard fallback, recent query shortcuts and enabled-app suggestions. Query editing preserves text when retrying. No voice permissions or unsupported provider search routes. Both Fire TV workflows remain manual-only; no build dispatched. Next: startup and memory optimization.
+
+## QF-FIRETV-028
+Reduced repeated icon package lookups with a per-screen constant-state cache, cached recents timestamps during sorting, and bounded player splash/initial-highlight callbacks with lifecycle cancellation and destroyed-renderer guards. No performance benchmark or build executed. Next: add launcher/remote instrumentation tests (no build), then final validation.

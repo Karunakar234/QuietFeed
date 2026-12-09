@@ -80,12 +80,20 @@ object Ui {
 }
 
 /** Local artwork, not downloaded logos. Use installed application icons where available. */
-fun Context.platformArtwork(platformId: String): View {
+fun Context.platformArtwork(platformId: String, cache: MutableMap<String, Drawable.ConstantState?>? = null): View {
     val native = Experience.of(platformId) as? Experience.NativeApp
     val installed = native?.let {
-        try { packageManager.getApplicationIcon(it.packageName) }
-        catch (_: android.content.pm.PackageManager.NameNotFoundException) { null }
-        catch (_: SecurityException) { null }
+        val pkg = it.packageName
+        if (cache != null && cache.containsKey(pkg)) {
+            cache[pkg]?.newDrawable(resources)?.mutate()
+        } else {
+            val icon = try { packageManager.getApplicationIcon(pkg) }
+            catch (_: android.content.pm.PackageManager.NameNotFoundException) { null }
+            catch (_: SecurityException) { null }
+            // Never share a Drawable instance across ImageViews. Cache only reusable constant state.
+            if (icon == null || icon.constantState != null) cache?.put(pkg, icon?.constantState)
+            icon
+        }
     }
     return if (installed != null) {
         android.widget.ImageView(this).apply {

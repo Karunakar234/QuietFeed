@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private var activeTab: View? = null
     private var lastPlatformId: String? = null
     private var returningToHome = false
+    private val iconCache = mutableMapOf<String, android.graphics.drawable.Drawable.ConstantState?>()
     private enum class SettingsSection { ROOT, APPS, FAVORITES, ACCOUNTS, HISTORY, ABOUT }
     private var settingsSection = SettingsSection.ROOT
     private var settingsReturn: SettingsSection? = null
@@ -116,6 +117,7 @@ class MainActivity : Activity() {
     private fun show(next: Screen) {
         if (next != Screen.SETTINGS) { settingsSection = SettingsSection.ROOT; settingsReturn = null }
         screen = next
+        iconCache.clear()
         preferredFocus = null
         activeTab = null
         val content = when (next) {
@@ -366,8 +368,8 @@ class MainActivity : Activity() {
             add(selectedTitle)
             add(selectedDetail)
         })
-        val recent = enabled.filter { prefs.lastOpened(it.id) > 0 }
-            .sortedByDescending { prefs.lastOpened(it.id) }.take(8)
+        val recent = enabled.map { it to prefs.lastOpened(it.id) }.filter { it.second > 0 }
+            .sortedByDescending { it.second }.take(8).map { it.first }
         if (favorites.isNotEmpty()) add(appShelf("Favorites", favorites, onSelected = ::selected))
         if (recent.isNotEmpty()) add(appShelf("Recently opened", recent, onSelected = ::selected))
         if (enabled.isEmpty()) {
@@ -598,7 +600,7 @@ class MainActivity : Activity() {
         val pad = if (compact) 12 else 16
         setPadding(dp(22), dp(pad), dp(22), dp(pad))
         val top = horizontal {
-            add(platformArtwork(platform.id), dp(if (compact) 52 else 64), dp(if (compact) 42 else 48))
+            add(platformArtwork(platform.id, iconCache), dp(if (compact) 52 else 64), dp(if (compact) 42 else 48))
             add(View(context), 0, 1, 1f)
             if (!selectable && prefs.isFavorite(platform.id)) add(text("★", 18f, Ui.ACCENT), wrap())
             if (selectable) {

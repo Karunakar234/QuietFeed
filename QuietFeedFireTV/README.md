@@ -157,3 +157,7 @@ First launch now has TV remote instructions, app selection count, Select all and
 ### Remote search keyboard
 
 Local search now offers a remote-operated character grid, editing actions, recent searches, quick app search and an optional system keyboard. The existing local search engine and launch path remain unchanged. No microphone permission or network search is added. Build and runtime testing deferred to Phase 30.
+
+### Performance and lifecycle
+
+Launcher icon lookup is reused within a screen render, without sharing mutable drawable instances. Recents sorting reads each timestamp once. Player splash and initial highlight work uses a dedicated main-thread handler with cleanup on destruction/renderer failure and pause-aware highlight scheduling. JavaScript callbacks reject destroyed or finishing activities. Actual startup latency, memory and Fire Stick responsiveness are not yet measured. No intermediate Fire TV builds dispatched.
