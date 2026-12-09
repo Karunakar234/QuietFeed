@@ -5,9 +5,15 @@
 Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
 
 
-## Next phase: QF-ADS-003 — sponsored posts, banners and promotions
+## Next phase: QF-ADS-005 — music and audio advertisement handling
 
-Audit existing Instagram and other non-YouTube feed/banner rules; add only evidence-backed selectors and fixtures, preserve playback and sign-in. Continue on deferred-build branch without build or PR. Follow with streaming and audio coverage, per-provider statistics, performance and consolidated final validation. Provider-specific signed-in captures remain pending.
+Audit Spotify and other audio providers; improve detection and restoration using existing evidence. Keep YouTube and YouTube Music untouched; no builds or PR until final validation.
+
+## QF-ADS-004 — Prime playback recovery (2026-12-09)
+Source d88f412; fixtures 54efb12. Preserve volume changes, restore replaced media, handle delayed Strict pause and resume only the stopped media. No tests or builds run. Other streaming providers still need live player markup and playback verification.
+
+## QF-ADS-003 — banner safety (2026-12-09)
+Source 0ffa045; fixtures fe4d1db. Existing banner filters protect media and controls for five providers. No tests or builds run; Instagram signed-in markup pending.
 
 ## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
 
