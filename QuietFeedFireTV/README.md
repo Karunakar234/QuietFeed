@@ -89,3 +89,7 @@ Remote selection now allows one activation request at a time, rejects stale/inva
 ### API 25 regression gates
 
 CI now builds the instrumentation APK and executes JVM playback-progress tests before publishing the debug APK. Instrumentation tests cover registry loading, canonical media links, navigation and external-provider filter capabilities. Run `./gradlew connectedDebugAndroidTest` on an API 25 device or emulator; compiling the test APK is not execution. Physical Fire OS validation and all live provider checks remain pending. The 11 new registry entries are experimental embedded routes, not verified TV integrations.
+
+### Release verification
+
+Main-branch CI assigns version 1.1.<run number> and versionCode 100 + run number, validates the APK signature for API 25, checks application ID/minimum SDK, and compares bundled shared filter assets byte-for-byte. The fixed release link also publishes SHA-256 and build-info sidecars identifying the source commit. The public debug signing key is retained for in-place upgrades, not production distribution. Branch builds cannot replace the main release. Phase 9 build step succeeded in run 48232569068; instrumentation tests were compiled, not executed. Phase 10 CI and physical-device verification remain pending.

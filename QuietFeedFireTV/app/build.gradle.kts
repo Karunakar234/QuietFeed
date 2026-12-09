@@ -13,8 +13,8 @@ android {
         minSdk = 25
         targetSdk = 34
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("qfVersionCode").orNull?.toInt() ?: 1
+        versionName = providers.gradleProperty("qfVersionName").orNull ?: "1.1-dev"
     }
 
     signingConfigs {
