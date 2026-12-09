@@ -215,3 +215,86 @@ test('Prime: repeated ad checks do not re-walk the whole page each time', { time
   assert.ok(walks <= 6, `full-page walks: ${walks}`);
   page.close();
 });
+
+// QF-PRIME-ADS-DEBUG-001: the [QF-PRIME-ADS] trace and the four ad shapes seen on the iPhone.
+const primeLines = page => page.messages
+  .filter(m => m.type === 'debug' && m.message.startsWith('[QF-PRIME-ADS]')).map(m => m.message);
+function at(media, seconds) {
+  Object.defineProperty(media, 'currentTime', { value: seconds, writable: true, configurable: true });
+  Object.defineProperty(media, 'paused', { value: false, writable: true, configurable: true });
+}
+
+test('Prime trace: a pre-roll with no Skip is logged with its countdown, and content resumes after it', async () => {
+  const page = shadowPlayer({ skip: false });
+  at(page.media, 0);
+  page.media.play();
+  await tick(1300);
+  const start = primeLines(page).find(l => l.includes('event=ad-start'));
+  assert.ok(start, 'ad start traced');
+  assert.match(start, /position=pre-roll/);
+  assert.match(start, /countdown=15s/);
+  assert.match(start, /skip=none/);
+  page.root.getElementById('label').remove();
+  await tick(1300);
+  assert.ok(primeLines(page).some(l => l.includes('event=ad-end') && l.includes('content=playing')));
+  assert.equal(page.media.muted, false);
+  assert.equal(page.media.playbackRate, 1);
+  page.close();
+});
+
+test('Prime trace: a mid-roll is told apart from a pre-roll by the playback position', async () => {
+  const page = shadowPlayer({ ad: false, skip: false });
+  at(page.media, 1260); // 21 minutes in, as on the device
+  page.media.play();
+  await tick(400);
+  const label = page.document.createElement('span');
+  label.textContent = 'Ad 1 of 3 1:45';
+  page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+  await tick(2300); // shadow-root changes are picked up by the 1 s timer, not the page observer
+  const start = primeLines(page).find(l => l.includes('event=ad-start'));
+  assert.match(start, /position=mid-roll/);
+  assert.match(start, /countdown=105s/);
+  page.close();
+});
+
+test('Prime trace: an enabled Skip is reported in the trace and pressed once', async () => {
+  const page = shadowPlayer();
+  at(page.media, 0);
+  page.media.play();
+  await tick(1300);
+  assert.ok(primeLines(page).some(l => l.includes('event=ad-start') && l.includes('skip=enabled')));
+  assert.equal(page.presses(), 1);
+  page.close();
+});
+
+test('Prime trace: no false positives from "Ad" text outside the player or with nothing playing', async () => {
+  const page = load({
+    url: URL, rules: defaultRules('amazon_prime'),
+    html: '<main><span>Ad</span><p>Advertisement-free with Prime</p><a>Add to Watchlist</a></main><video id="v"></video>',
+    afterEngine: w => w.__stillfeed.setAdDiagnostics(true)
+  });
+  await tick(1300);
+  // The bare "Ad" label sits outside any player and nothing is playing: the trace must stay silent.
+  assert.equal(primeLines(page).filter(l => l.includes('event=ad-start')).length, 0);
+  assert.ok(!adLines(page).some(l => l.includes('ad=yes')), 'the detector itself does not report an ad');
+  page.close();
+});
+
+test('Prime trace: media stuck waiting for 10 s is reported as a suspected deadlock', { timeout: 20000 }, async () => {
+  const page = shadowPlayer({ ad: false, skip: false });
+  at(page.media, 30);
+  page.media.play();
+  page.media.dispatchEvent(new page.window.Event('waiting'));
+  await tick(11500);
+  assert.ok(primeLines(page).some(l => l.includes('event=deadlock-suspect')));
+  page.close();
+});
+
+test('Prime trace: lines carry no URLs, titles, or page text', async () => {
+  const page = shadowPlayer({ skip: false });
+  at(page.media, 0);
+  page.media.play();
+  await tick(1300);
+  for (const line of primeLines(page)) assert.ok(!/http|primevideo|detail|0ABC|Ad 1 of/.test(line), line);
+  page.close();
+});

@@ -321,8 +321,51 @@
     var nativePlay = proto.play;
     proto.play = function () {
       state.playedMedia = this;
+      tracePrimeMedia(this);
       return nativePlay.apply(this, arguments);
     };
+  }
+
+  // [QF-PRIME-ADS] (QF-PRIME-ADS-DEBUG-001): Prime Video only, DEBUG diagnostics only. Records each played
+  // element's state transitions around ads, so a stall or deadlock shows up as a line, not a guess. Only event
+  // names, whole seconds, and ad state are logged: never URLs, titles, page text, or account data.
+  var PRIME_HOST = /(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/;
+  var traced = typeof WeakSet === 'function' ? new WeakSet() : null;
+  var lastPrimeLine = '';
+  function primeLog(fields) {
+    if (!state.adDiagnostics || !PRIME_HOST.test(location.hostname)) return;
+    var parts = [];
+    Object.keys(fields).forEach(function (key) { parts.push(key + '=' + fields[key]); });
+    var line = parts.join(' ');
+    if (line === lastPrimeLine) return;
+    lastPrimeLine = line;
+    post({ type: 'debug', message: '[QF-PRIME-ADS] ' + line });
+  }
+  function tracePrimeMedia(media) {
+    if (!traced || traced.has(media) || !PRIME_HOST.test(location.hostname)) return;
+    traced.add(media);
+    var waitingSince = 0;
+    ['playing', 'pause', 'waiting', 'stalled', 'ended', 'error'].forEach(function (name) {
+      media.addEventListener(name, function () {
+        var ad = state.adStartedAt ? 'yes' : 'no';
+        if (name === 'waiting' || name === 'stalled') waitingSince = waitingSince || Date.now();
+        var waited = name === 'playing' && waitingSince ? Math.round((Date.now() - waitingSince) / 1000) : null;
+        if (name === 'playing') waitingSince = 0;
+        var fields = { event: name, ad: ad, t: Math.round(media.currentTime || 0) + 's' };
+        if (waited !== null) fields.waited = waited + 's';
+        if (name === 'error' && media.error) fields.code = media.error.code;
+        primeLog(fields);
+      });
+    });
+    // A playback deadlock is media that stays waiting; checked on the engine's own 1 s timer (no new timer).
+    state.primeWaiting = function () {
+      return waitingSince && !media.paused ? Math.round((Date.now() - waitingSince) / 1000) : 0;
+    };
+  }
+  // Seconds left on Prime's own ad countdown ("Ad 0:29"), read from the label the detector already found.
+  function primeCountdown(label) {
+    var match = label && /(\d{1,2}):(\d{2})/.exec(label.getAttribute('aria-label') || label.textContent || '');
+    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
   }
 
   // Layout-independent Spotify ad signals: the tab title and the Media Session (lock screen) entry.
@@ -490,7 +533,13 @@
       classes.contains('ad-interrupting'))) || isVisible(adControl);
     var signal = isAd ? 'player' : 'none';
     var pressOnly = isPrimeVideo || isPressOnly();
-    if (!isAd && isPrimeVideo && findPrimeAdLabel(scope)) { isAd = true; signal = 'label'; }
+    // Only inside Prime's player: an "Ad" text elsewhere on the page (a badge, a card) is not an ad break.
+    var primeLabel = isPrimeVideo && player ? findPrimeAdLabel(scope) : null;
+    if (!isAd && primeLabel) { isAd = true; signal = 'label'; }
+    if (isPrimeVideo) {
+      var stuck = state.primeWaiting ? state.primeWaiting() : 0;
+      if (stuck >= 10) primeLog({ event: 'deadlock-suspect', ad: isAd ? 'yes' : 'no', waiting: stuck + 's' });
+    }
     // Platforms on the global rule: an exact ad label ("Ad", "Ad 1 of 2 0:15") counts only while media plays.
     if (!isAd && pressOnly && !isPrimeVideo && playingMedia() && findPrimeAdLabel(document)) { isAd = true; signal = 'label'; }
     var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
@@ -506,6 +555,10 @@
       var noAd = { mode: 'generic', ad: 'no', recovery: ended ? 'ad-ended' : 'none', reason: 'no-ad' };
       // How long the ad was on screen, in whole seconds; no clock time or media position.
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
+      if (isPrimeVideo && state.adStartedAt) {
+        var resumed = playingMedia();
+        primeLog({ event: 'ad-end', lasted: noAd.lasted, content: resumed ? 'playing' : 'not-playing' });
+      }
       state.adStartedAt = 0;
       // The notice closes with the ad, including between consecutive breaks, so each break is reported fresh.
       if (state.strictReported) post({ type: 'adNotice', active: false });
@@ -535,7 +588,16 @@
     var press = enabled && !duplicate;
     var media = pressOnly ? null : (find('video, audio', scope) || find('video, audio') ||
       (isSpotify ? state.playedMedia : null));
-    if (!state.adStartedAt) state.adStartedAt = now;
+    if (!state.adStartedAt) {
+      state.adStartedAt = now;
+      if (isPrimeVideo) {
+        var media0 = playingMedia() || state.playedMedia;
+        var left = primeCountdown(primeLabel);
+        primeLog({ event: 'ad-start', signal: signal, skip: skip ? (enabled ? 'enabled' : 'disabled') : 'none',
+          countdown: left === null ? 'none' : left + 's', t: media0 ? Math.round(media0.currentTime || 0) + 's' : 'none',
+          position: media0 && media0.currentTime > 5 ? 'mid-roll' : 'pre-roll' });
+      }
+    }
     // A pressed Skip that left the ad on screen past the suppression window did not work.
     var continues = state.awaitingRecovery && state.lastSkipAt && now - state.lastSkipAt > AD_SKIP_SUPPRESS_MS;
     var fields = { mode: 'generic', ad: 'yes', signal: signal,
