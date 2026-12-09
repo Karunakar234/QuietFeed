@@ -98,11 +98,20 @@
   }
 
   // CSS for plain hide rules. Injected first so nothing flashes on screen.
+  // Banner rules must not hide the player, its controls, or an ancestor containing media.
+  // Use reversible DOM markers rather than unconditional CSS for these existing selectors.
+  function isBannerRule(r) {
+    return r.key === 'block_ad_banners' && r.platformId !== 'youtube' && r.platformId !== 'youtube_music';
+  }
+  function safeBanner(node) {
+    var protectedSelector = 'video, audio, [role="dialog"], [role="button"], button, form, .player, [role="region"]';
+    return !node.closest(protectedSelector) && !node.querySelector(protectedSelector);
+  }
   function writeStyle() {
     var css = '[' + HIDDEN + ']{display:none!important}' +
       'html.' + SINGLE + ',html.' + SINGLE + ' body{overscroll-behavior:none!important}';
     state.rules.forEach(function (r) {
-      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length) {
+      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length && !isBannerRule(r)) {
         css += r.selectors.join(',') + '{display:none!important}';
       }
       // Ad hiding keeps the element in layout and only makes it invisible, so playback is untouched.
@@ -140,7 +149,7 @@
   // whole document: a reused pop-up's button, or a container whose text changes, isn't a new
   // subtree. Every other hide/remove rule only needs the subtrees that were just added.
   function needsDocumentScope(r) {
-    if (r.action === 'click') return true;
+    if (r.action === 'click' || isBannerRule(r)) return true;
     return r.text.length > 0 && r.selectors.some(function (s) { return s.indexOf(':has(') !== -1; });
   }
   function scan() {
@@ -177,6 +186,21 @@
       var documentScope = full || needsDocumentScope(r);
       if (!documentScope && !roots.length) return;
       var nodes = candidates(r.selectors.join(','), documentScope ? null : roots);
+      if (isBannerRule(r)) {
+        // Reused nodes can become player controls; release only markers owned by this rule.
+        document.querySelectorAll('[' + HIDDEN + '="block_ad_banners"]').forEach(function (node) {
+          if (!node.matches(r.selectors.join(',')) || !safeBanner(node)) node.removeAttribute(HIDDEN);
+        });
+        for (var k = 0; k < nodes.length; k++) {
+          var banner = nodes[k];
+          if (!safeBanner(banner) || banner.hasAttribute(HIDDEN)) continue;
+          var counted = banner.hasAttribute(COUNTED) || (banner.parentElement && banner.parentElement.closest('[' + COUNTED + ']'));
+          banner.setAttribute(HIDDEN, r.key);
+          banner.setAttribute(COUNTED, '');
+          if (!counted) hidden++;
+        }
+        return;
+      }
       if (!r.text.length) {
         // Plain CSS already hides these (writeStyle); count each one once for weekly insights.
         // Results come in document order, so an outer match is marked before anything inside it,
@@ -1329,6 +1353,12 @@
         if (state.adTimer !== null) scheduleAdCheck();
       });
       state.observer.observe(document.documentElement, { childList: true, subtree: true });
+      // Existing banners may be relabelled without a DOM insertion. Observe only the
+      // attributes used by the banner rules, and only on pages that enable them.
+      if (state.rules.some(isBannerRule)) {
+        state.observer.observe(document.documentElement, { childList: true, subtree: true,
+          attributes: true, attributeFilter: ['aria-label', 'data-testid', 'class', 'role'] });
+      }
       document.addEventListener('DOMContentLoaded', function () { writeStyle(); scheduleScan(); });
     },
     update: function (raw) { unhideAll(); apply(raw); }
