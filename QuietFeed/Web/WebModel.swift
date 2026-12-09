@@ -48,6 +48,35 @@ final class WebModel: NSObject {
     @ObservationIgnored private var primeFrameExpiryTask: Task<Void, Never>?
     @ObservationIgnored private var primeMainCovered = false
     @ObservationIgnored private var primeMainStopped = false
+    @ObservationIgnored private var primeKnownFrames: [UUID: WKFrameInfo] = [:]
+    @ObservationIgnored private var primeSettingsRevision = 0
+
+    private func syncPrimeFrame(_ frame: WKFrameInfo, id: UUID) {
+        let revision = primeSettingsRevision
+        Task { @MainActor [weak self] in
+            guard let self, self.primeSettingsRevision == revision,
+                  self.primeKnownFrames[id] != nil else { return }
+            let mode = Self.primeAdMode.rawValue
+            let enabled = self.navGuard.rules.contains { $0.action == FilterRule.Action.skipAds }
+            do {
+                _ = try await self.webView.callAsyncJavaScript(
+                    "window.__stillfeed && window.__stillfeed.syncPrimeSettings(mode, enabled, revision);",
+                    arguments: ["mode": mode, "enabled": enabled, "revision": revision],
+                    in: frame, contentWorld: .page)
+            } catch {
+                if self.primeSettingsRevision == revision {
+                    self.primeKnownFrames.removeValue(forKey: id)
+                    self.primeFrameAds.removeValue(forKey: id)
+                    self.refreshPrimeFrameState()
+                }
+            }
+        }
+    }
+
+    private func syncKnownPrimeFrames() {
+        primeSettingsRevision += 1
+        for (id, frame) in primeKnownFrames { syncPrimeFrame(frame, id: id) }
+    }
 
     private func refreshPrimeFrameState() {
         primeAdCovered = primeMainCovered || primeFrameAds.values.contains { $0.covered }
@@ -58,6 +87,8 @@ final class WebModel: NSObject {
         primeFrameExpiryTask?.cancel()
         primeFrameExpiryTask = nil
         primeFrameAds.removeAll()
+        primeKnownFrames.removeAll()
+        primeSettingsRevision += 1
         primeMainCovered = false
         primeMainStopped = false
         refreshPrimeFrameState()
@@ -578,6 +609,11 @@ final class WebModel: NSObject {
     func setPrimeAdMode(_ mode: PrimeAdMode) {
         guard platform.id == "amazon_prime" else { return }
         webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('\(mode.rawValue)');")
+        syncKnownPrimeFrames()
+        // Future child documents should also receive the current mode.
+        let controller = webView.configuration.userContentController
+        controller.removeAllUserScripts()
+        installScripts(navGuard.rules, into: controller)
     }
 
     /// "Watch ad" after a Strict stop: Prime's player plays again, and this ad is not paused a second time.
@@ -1152,8 +1188,16 @@ final class WebModel: NSObject {
 
     /// Called when a switch changes on the Filters screen. Applies to the open page at once.
     func updateRules(_ rules: [FilterRule]) {
-        if platform.id == "amazon_prime", !rules.contains(where: { $0.action == FilterRule.Action.skipAds }) { clearPrimeFrameState() }
         navGuard = NavigationGuard(platform: platform, rules: rules)
+        if platform.id == "amazon_prime" {
+            syncKnownPrimeFrames()
+            if !rules.contains(where: { $0.action == FilterRule.Action.skipAds }) {
+                primeFrameAds.removeAll()
+                primeMainCovered = false
+                primeMainStopped = false
+                refreshPrimeFrameState()
+            }
+        }
         diagnostics.enabledFilterNames = rules.map(\.title)
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
@@ -1176,7 +1220,7 @@ final class WebModel: NSObject {
             + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
         // Most rules only need the main document. Child-frame injection is reserved for the
         // playback rule because some streaming players host their media controls in a frame.
-        let mainFrameOnly = !rules.contains { $0.action == FilterRule.Action.skipAds || $0.action == FilterRule.Action.skipAdButton }
+        let mainFrameOnly = platform.id != "amazon_prime" && !rules.contains { $0.action == FilterRule.Action.skipAds || $0.action == FilterRule.Action.skipAdButton }
         controller.addUserScript(WKUserScript(
             source: source,
             injectionTime: .atDocumentStart,
@@ -1757,14 +1801,22 @@ final class WebModel: NSObject {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let host = message.frameInfo.securityOrigin.host
         // Narrow exception: only Prime ad UI state, never other bridge capabilities.
-        if type == "primeFrameAdState" {
+        if type == "primeFrameAdState" || type == "primeFrameReady" {
             guard message.webView === webView,
                   !message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.protocol == "https",
                   navGuard.isTrustedPrimeFrameOrigin(host: host),
                   let topHost = webView.url?.host,
-                  navGuard.isTrustedMessageOrigin(host: topHost, isMainFrame: true),
-                  navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
+                  navGuard.isTrustedMessageOrigin(host: topHost, isMainFrame: true) else { return }
+            guard let raw = body["frameID"] as? String, raw.count == 36,
+                  let id = UUID(uuidString: raw) else { return }
+            if type == "primeFrameReady" {
+                guard primeKnownFrames[id] != nil || primeKnownFrames.count < 16 else { return }
+                primeKnownFrames[id] = message.frameInfo
+                syncPrimeFrame(message.frameInfo, id: id)
+                return
+            }
+            guard navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
             receivePrimeFrameState(body, frame: message.frameInfo)
             return
         }

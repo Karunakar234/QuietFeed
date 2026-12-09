@@ -1,5 +1,10 @@
 # Ad Handling
 
+## QF-PRIME-ADS-009 / Phase 6 — active frame settings (2026-12-09)
+
+Register trusted Prime child documents with bounded ephemeral frame references, synchronize revisioned mode and enabled state with targeted WebKit calls, reinstall future document scripts when mode changes, and clear presentation state when filtering is disabled. Keep the Prime engine available in future child documents even when initially disabled. Reject older settings revisions; no page reload. No builds/tests executed. Live frame registration, mode races, rule re-enable and strict pause recovery need validation; no protected stream changes.
+
+
 ## QF-PRIME-ADS-008 / Phase 5 — presentation reliability (2026-12-09)
 
 Prime concealment now covers the app-owned inline and compact mini-player WebView surfaces. Compact cover is icon-only, underlying web accessibility content is hidden while covered, and existing mini controls stay above it. Strict stop expands the mini-player to expose Leave/Watch and prevents minimizing while stopped, including an asynchronous minimize race. Cover copy no longer guarantees mute; Filters explicitly warns that system fullscreen and PiP cannot be guaranteed covered. No attempt to override native fullscreen or provider restrictions. No builds/tests executed; layering, accessibility, fullscreen and real device transitions unverified.

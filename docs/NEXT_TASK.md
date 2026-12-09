@@ -1,8 +1,12 @@
 # Next Task
 
-## Next phase: QF-PRIME-ADS-009 — active player mode synchronization
+## Next phase: QF-PRIME-ADS-010 — diagnostics and regression coverage
 
-Synchronize Prime settings to trusted active child frames and future documents, handle rule disable and stale frame state without disrupting sessions. Builds/tests deferred until phase 8.
+Review all six Prime phases for correctness, add fixtures for settings revisions and frame lifecycle, sanitize diagnostics and document physical-device validation. Defer builds/tests until phase 8.
+
+## QF-PRIME-ADS-009 / Phase 6 — active frame settings (2026-12-09)
+
+Register trusted Prime child documents with bounded ephemeral frame references, synchronize revisioned mode and enabled state with targeted WebKit calls, reinstall future document scripts when mode changes, and clear presentation state when filtering is disabled. Keep the Prime engine available in future child documents even when initially disabled. Reject older settings revisions; no page reload. No builds/tests executed. Live frame registration, mode races, rule re-enable and strict pause recovery need validation; no protected stream changes.
 
 ## QF-PRIME-ADS-008 / Phase 5 — presentation reliability (2026-12-09)
 

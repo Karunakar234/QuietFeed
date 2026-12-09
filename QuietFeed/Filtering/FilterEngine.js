@@ -46,6 +46,8 @@
     primeAdMode: 'standard',
     primeAd: null,
     primeFrameID: null,
+    primeSettingsRevision: -1,
+    primeEnabledOverride: null,
     primePlayer: null,
     primeMedia: null,
     primeFrameLastReport: 0,
@@ -477,8 +479,16 @@
   var MUTE_STALL_MS = 6000;
   // An ephemeral document identifier is used only for native overlay aggregation.
   // Do not send media URLs, identifiers, page content or account details.
+  function primeFrameReady() {
+    if (window === window.top || !PRIME_HOST.test(location.hostname)) return;
+    if (!state.primeFrameID && window.crypto && typeof window.crypto.randomUUID === 'function') {
+      state.primeFrameID = window.crypto.randomUUID();
+    }
+    if (state.primeFrameID) post({ type: 'primeFrameReady', frameID: state.primeFrameID });
+  }
+
   function reportPrimeFrame(force) {
-    if (window === window.top || platformId() !== 'amazon_prime') return;
+    if (window === window.top || !PRIME_HOST.test(location.hostname)) return;
     var now = Date.now();
     if (!force && now - state.primeFrameLastReport < 2000) return;
     if (!state.primeFrameID) {
@@ -647,6 +657,7 @@
     return null;
   }
   function hasSkipAdsRule() {
+    if (state.primeEnabledOverride !== null && PRIME_HOST.test(location.hostname)) return state.primeEnabledOverride;
     return state.rules.some(function (r) { return r.action === 'skip_ads'; });
   }
   function isPressOnly() {
@@ -1468,6 +1479,16 @@
       if (mode !== state.primeAdMode) primeEndAd('mode-changed');
       state.primeAdMode = mode;
     },
+    // Native settings are revisioned so a delayed frame command cannot override a newer choice.
+    syncPrimeSettings: function (mode, enabled, revision) {
+      if (!PRIME_HOST.test(location.hostname) || typeof enabled !== 'boolean' ||
+          !Number.isSafeInteger(revision) || revision < state.primeSettingsRevision) return;
+      state.primeSettingsRevision = revision;
+      state.primeEnabledOverride = enabled;
+      window.__stillfeed.setPrimeAdMode(mode);
+      if (!enabled) primeEndAd('rule-disabled');
+      updateAdSkipping();
+    },
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
     primeResume: function () {
       var ad = state.primeAd;
@@ -1490,6 +1511,8 @@
     },
     boot: function (raw) {
       apply(raw);
+      primeFrameReady();
+      window.addEventListener('pageshow', primeFrameReady);
       hookHistory();
       window.addEventListener('wheel', blockScroll, { capture: true, passive: false });
       window.addEventListener('touchmove', blockScroll, { capture: true, passive: false });
