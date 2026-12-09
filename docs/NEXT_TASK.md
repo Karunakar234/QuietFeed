@@ -5,9 +5,12 @@
 Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
 
 
-## Next phase: QF-ADS-005 — music and audio advertisement handling
+## Next phase: QF-ADS-006 — per-provider statistics and diagnostics
 
-Audit Spotify and other audio providers; improve detection and restoration using existing evidence. Keep YouTube and YouTube Music untouched; no builds or PR until final validation.
+Separate detected, official Skip attempts, confirmed outcomes, concealed ads and unsupported ads. Reuse existing stores and bridge; preserve YouTube and YouTube Music dedicated handling. No build or PR until final validation.
+
+## QF-ADS-005 — audio session safety (2026-12-09)
+Source fd54e75; fixtures f713e06. Spotify prefers its tracked audio player over unrelated previews, avoids automatic resume and playback-rate restoration it does not need, restores mute on page exit, and isolates restoration errors. Amazon Music and Pandora live player evidence pending; no invented selectors or verified removal claim. No builds or tests executed.
 
 ## QF-ADS-004 — Prime playback recovery (2026-12-09)
 Source d88f412; fixtures 54efb12. Preserve volume changes, restore replaced media, handle delayed Strict pause and resume only the stopped media. No tests or builds run. Other streaming providers still need live player markup and playback verification.
