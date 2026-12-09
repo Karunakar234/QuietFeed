@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-08 — Strict Ad-Free Mode no longer pauses (QF-ZERO-ADS-001)
+
+- Pausing could leave a provider's player frozen. Strict mode now only shows "This ad can't be skipped" with Leave while the ad plays, and clears it when the ad ends. Nothing is paused, muted, or hidden, and the ad is never counted as removed.
+- Audit: the app has no network blocking; none added (ads on the DRM streaming services are stitched into the stream, and a blocked ad SDK can stall a player).
+- Results: JS 127/127, Swift 233/234 (1 skipped by design), build passes. Not run on a physical iPhone.
+
 ## 2026-12-08 — Strict mode confirmed on Prime; Spotify 100-transition test (QF-ZERO-ADS-001)
 
 - Live on the simulator: Strict Ad-Free Mode paused a Prime ad and it stayed paused for the whole ad (`held=yes`, then `strict=held`). The "Ad stopped" banner showed.

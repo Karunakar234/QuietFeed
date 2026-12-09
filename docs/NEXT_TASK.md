@@ -3,7 +3,10 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
-## Current task: QF-ZERO-ADS-001, next steps
+## Current task: QF-ZERO-ADS-001, device run (blocker)
+Physical-iPhone Prime Video diagnostics are required and cannot be done from this environment. On your iPhone: run a DEBUG build, play a Prime title with ads, and send the `[QF-AD]` lines. Look for `kind=skippable` or `skip=visible` (a real Skip appeared), `strict=notice outcome=not-removed` (an enforced ad), and `recovery=ad-ended`. Also check the new notice and Leave on that ad.
+
+## Next steps
 Done 2026-12-08: Strict hold on Prime confirmed on the simulator; Spotify 100-transition fixture.
 - Per-provider ad statistics (detected, skipped, stopped) instead of hidden items only.
 - Device: signed-in Prime and Spotify runs with `[QF-AD]` lines.

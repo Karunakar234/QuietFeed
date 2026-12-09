@@ -80,15 +80,14 @@ Statistics: the weekly total counts elements actually hidden. Ad skips, mutes, a
   - Detects ads from the player's ad classes, or an exact "Ad" / "Ad 1 of 2 0:15" label while media is playing.
   - Presses only a Skip control the provider shows.
   - Never seeks, mutes, hides, or alters media.
-- **Strict Ad-Free Mode** (Filters > Ads; off by default):
-  - An ad with no Skip control pauses the page.
-  - Pressing play during the same ad pauses it again.
-  - The app is told once per ad and shows "Ad stopped" with Leave.
-  - On Spotify it pauses instead of muting.
-- **Live (simulator, Prime free title), confirmed 2026-12-08:**
-  - Logged `strict=paused held=yes`, then only `strict=held` for the rest of the ad. Prime did not resume itself.
-  - The "Ad stopped" banner showed (`prime-strict-ad-stopped-banner.png`), and the player showed its paused state with the ad at 0:45 (`prime-strict-player-paused.png`).
-  - Leave was not tapped live; it calls the same close as the header's Close.
+- **Strict Ad-Free Mode** (Filters > Ads; off by default), revised 2026-12-08:
+  - It no longer pauses. The earlier pause could leave a provider's player frozen.
+  - An ad with no Skip control posts one notice. The screen shows "This ad can't be skipped" with Leave until the ad ends.
+  - The notice clears when the ad ends, and a consecutive break is reported again.
+  - Playback is never paused, muted, or hidden, so no pause/resume loop exists.
+  - The ad is logged `outcome=not-removed`, and never counted as removed.
+  - Spotify keeps its mute-and-skip handling.
+- **Earlier live result (superseded):** the pause held on a Prime ad in the simulator, which is exactly the frozen behavior that was removed.
 - **Not possible:** making ads that have no Skip control disappear while still watching. That would mean altering the provider's stream.
 
 ## Provider capability matrix
@@ -161,7 +160,15 @@ How to run (needs your signed-in session):
 
 | Platform | Detection | Skip | Unskippable ad | Strict mode | Live evidence |
 |---|---|---|---|---|---|
-| YouTube, YouTube Music | Own rules + schedule removal | Skip Ad pressed | Hidden and fast-forwarded | Pauses | YouTube schedule removal seen on the simulator |
-| Spotify | Labels, title, Media Session | Pressed | Seek and mute (detached player) | Pauses instead | Detached player seen; no live ad; 100-transition fixture passes |
-| Prime Video | Player classes, labels (shadow root) | Pressed if offered | Plays normally | Pauses and holds (seen) | Live ad detected; no Skip offered; Strict pause held |
-| 18 other platforms (incl. all 11 new) | Global rule: player classes, exact "Ad" label while playing | Pressed if offered | Plays normally | Pauses | Fixture only |
+| YouTube, YouTube Music | Own rules + schedule removal | Skip Ad pressed | Hidden and fast-forwarded | Notice with Leave | YouTube schedule removal seen on the simulator |
+| Spotify | Labels, title, Media Session | Pressed | Seek and mute (detached player) | Notice with Leave | Detached player seen; no live ad; 100-transition fixture passes |
+| Prime Video | Player classes, labels (shadow root) | Pressed if offered | Plays normally | Notice with Leave | Live ad detected on the simulator; no Skip offered |
+| 18 other platforms (incl. all 11 new) | Global rule: player classes, exact "Ad" label while playing | Pressed if offered | Plays normally | Notice with Leave | Fixture only |
+
+## Network blocking audit (2026-12-08)
+
+- The app has no `WKContentRuleList` or other network blocking. Ad handling is DOM and script only.
+- Not added: a domain block list.
+  - On Prime Video, Netflix, Disney+, Hulu, HBO Max, Paramount+, and Peacock, ads are stitched into the provider's own stream, so blocking third-party ad domains does not remove them.
+  - A blocked ad SDK can stall a player, the failure this change removes.
+- Possible later, only per provider and only after a device capture shows a separate, non-DRM ad request that playback does not wait on.
