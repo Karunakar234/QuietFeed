@@ -542,12 +542,12 @@
   function restoreMedia() {
     if (!state.adMedia) return;
     var saved = state.adMedia;
-    if (saved.media) {
-      saved.media.defaultPlaybackRate = saved.defaultRate;
-      saved.media.playbackRate = saved.rate;
-      saved.media.muted = saved.muted;
-    }
     state.adMedia = null;
+    if (saved.media) {
+      try { if (!saved.spotify) saved.media.defaultPlaybackRate = saved.defaultRate; } catch (e) {}
+      try { if (!saved.spotify) saved.media.playbackRate = saved.rate; } catch (e) {}
+      try { saved.media.muted = saved.muted; } catch (e) {}
+    }
   }
 
   // Sanitised [QF-AD] diagnostics. Only short codes are logged: never URLs, page text, or account data.
@@ -753,8 +753,8 @@
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
     var press = enabled && !duplicate;
-    var media = pressOnly ? null : (find('video, audio', scope) || find('video, audio') ||
-      (isSpotify ? state.playedMedia : null));
+    var media = pressOnly ? null : (isSpotify && state.playedMedia && !state.playedMedia.ended ? state.playedMedia :
+      (find('video, audio', scope) || find('video, audio')));
     if (!state.adStartedAt) {
       state.adStartedAt = now;
       if (isPrimeVideo) {
@@ -812,7 +812,7 @@
       return;
     }
 
-    if (!media) return;
+    if (!media) { restoreMedia(); return; }
     fastForwardAdMedia(media);
     state.awaitingRecovery = true;
   }
@@ -820,18 +820,19 @@
   // Seeks an ad to its end, then plays it silently and fast. The original state is saved once
   // per media element and restored by restoreMedia when the ad ends.
   function fastForwardAdMedia(media) {
+    var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (!state.adMedia || state.adMedia.media !== media) {
       restoreMedia();
       state.adMedia = {
         media: media,
         defaultRate: media.defaultPlaybackRate,
         rate: media.playbackRate,
-        muted: media.muted
+        muted: media.muted,
+        spotify: isSpotify
       };
     }
     // Seeking removes most ads immediately. Fast, silent playback is the fallback for
     // streams that reject seeking until their skip threshold has elapsed.
-    var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (isFinite(media.duration) && media.duration > 0) {
       try { media.currentTime = Math.max(0, media.duration - 0.05); } catch (e) {}
     }
@@ -839,7 +840,7 @@
     if (!isSpotify) {
       try { media.playbackRate = 16; } catch (e) { media.playbackRate = 2; }
     }
-    if (media.paused) media.play().catch(function () {});
+    if (!isSpotify && media.paused) media.play().catch(function () {});
   }
 
   // Ads only play through a media element, so with none on the page there is nothing to check.
@@ -1341,7 +1342,10 @@
       window.addEventListener('keydown', blockKeys, true);
       document.addEventListener('click', interceptClick, true);
       // Leaving the page mid-ad restores audio and tells the app to drop any cover (QF-PRIME-ADS-003).
-      window.addEventListener('pagehide', function () { primeEndAd('leave'); });
+      window.addEventListener('pagehide', function () {
+        primeEndAd('leave');
+        if (/(^|\.)spotify\.com$/.test(location.hostname)) restoreMedia();
+      });
       // Scroll does not bubble, so capture on document to see the nested scrollers used by
       // YouTube, YouTube Music, Instagram, and Prime Video.
       document.addEventListener('scroll', chromeScrolled, { capture: true, passive: true });
