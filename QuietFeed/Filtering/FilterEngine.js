@@ -458,24 +458,32 @@
     var ad = state.primeAd;
     if (ad && now - ad.startedAt > STALE_AD_MS) { primeEndAd('stale'); state.primeAd = { startedAt: now, released: true }; return; }
     if (ad && ad.released) return;
-    var media = playingMedia() || state.playedMedia;
+    var media = playingMedia() || (state.playedMedia && state.playedMedia.isConnected && !state.playedMedia.ended ? state.playedMedia : null);
     if (!ad) {
       ad = state.primeAd = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false };
       if (ad.mode === 'conceal') {
         post({ type: 'primeAdCover', active: true, seconds: countdown === null ? 0 : countdown });
         primeLog({ event: 'conceal-start', countdown: countdown === null ? 'none' : countdown + 's' });
-      } else if (ad.mode === 'strict' && media && !media.paused) {
-        // Paused once. If the person resumes, this ad is never paused again: no loop.
-        media.pause();
-        ad.stopped = true;
-        post({ type: 'primeAdStop', active: true });
-        primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
-      }
+            }
+    }
+    // An ad may be detected before the player starts. Wait for actual playback,
+    // and remember the exact element paused by this mode.
+    if (ad.mode === 'strict' && !ad.stopped && media && !media.paused) {
+      media.pause();
+      ad.stopped = true;
+      ad.stoppedMedia = media;
+      post({ type: 'primeAdStop', active: true });
+      primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
     }
     if (ad.mode === 'conceal' && media && !ad.muteReverted) {
-      // The element can be replaced mid-break; each one is muted once and restored at the end.
+      // Release inactive elements immediately instead of retaining every replacement.
+      ad.saved = ad.saved.filter(function (x) {
+        if (x.media === media) return true;
+        try { x.media.muted = x.muted; } catch (e) {}
+        return false;
+      });
       if (!ad.saved.some(function (x) { return x.media === media; })) {
-        ad.saved.push({ media: media, muted: media.muted, volume: media.volume });
+        ad.saved.push({ media: media, muted: media.muted });
         media.muted = true;
       }
       // If muting freezes Prime's ad (recorded in WKWebView before), undo it and keep only the cover.
@@ -489,7 +497,7 @@
   }
   function primeRestoreAudio(ad) {
     (ad.saved || []).forEach(function (x) {
-      try { x.media.muted = x.muted; x.media.volume = x.volume; } catch (e) {}
+      try { x.media.muted = x.muted; } catch (e) {}
     });
     ad.saved = [];
   }
@@ -1309,8 +1317,9 @@
     },
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
     primeResume: function () {
-      var media = state.playedMedia;
-      if (media && media.paused) {
+      var ad = state.primeAd;
+      var media = ad && ad.stoppedMedia;
+      if (media && media.isConnected && !media.ended && media.paused) {
         media.play().then(function () { primeLog({ event: 'strict-resume', result: 'played' }); },
           function (e) { primeLog({ event: 'strict-resume', result: 'failed', error: (e && e.name) || 'unknown' }); });
       } else {
