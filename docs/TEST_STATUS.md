@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Consolidated JS CI | npm test | 2026-12-09 | 0eedc5e | 126 | 123 | 0 | 3 cancelled | GitHub Actions run 48335600337; file timeout and teardown observer errors; iOS job cancelled |
 | Prime ad modes (QF-PRIME-ADS-003) | `cd Tests/js && npm test` (147/147); Xcode `BuildProject`; `RunProject` on Karunakar's iPhone (DEBUG) | 2026-12-09 | see CHANGELOG | 148 | 148 | 0 | 0 | Physical iPhone, signed in: Conceal cover and mute during a 90 s mid-roll (`conceal-start`, sound off per owner), undone on mode change; Strict paused once (`strict-stop held=yes`) and Leave closed the page. Pending on device: sound back after a natural ad end, Watch Ad, fullscreen, consecutive ads |
 | Prime ad delivery on device (QF-PRIME-AD-003) | Xcode `RunProject` on Karunakar's iPhone (DEBUG), `GetConsoleOutput` | 2026-12-08 | `971ceba` | 1 | 1 | 0 | 0 | Physical iPhone, signed in: ad detected `kind=provider-enforced skip=none`; stitched HLS (`iad_2`) confirmed. Ad not removable |
 | Strict mode notice, no pause (QF-ZERO-ADS-001) | `cd Tests/js && npm test` (127/127); Xcode `BuildProject(buildForTesting: true)`; `RunAllTests` (233 passed, 1 skipped) | 2026-12-08 | see CHANGELOG | 361 | 360 | 0 | 1 | Fixtures only. The new notice banner was not re-seen on the simulator and nothing was run on a physical iPhone |

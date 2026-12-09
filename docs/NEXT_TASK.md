@@ -5,7 +5,11 @@
 Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
 
 
-## Next phase: QF-ADS-008 — consolidated validation
+## Next phase: QF-ADS-009 — consolidated validation retry
+
+First CI run 48335600337: 123 passed, 3 cancelled, no assertion failures; iOS cancelled. Increase file-level test timeout to 120 seconds and guard the location read during teardown. Inspect retry results before merging.
+
+## QF-ADS-008 — consolidated validation
 
 Implementation phases 1–7 committed. Draft PR #3 opened for validation. The previous head included a CI skip marker; this documentation commit deliberately omits it to request the PR workflow. Review branch diff against main, run JS regression tests and fix failures, then run one consolidated iOS build and Swift suite on a compatible Xcode runner. Keep YouTube and YouTube Music regression coverage. Do not merge unverified changes. Signed-in physical-device verification remains separate; do not claim protected stream ad removal or measured performance without evidence.
 

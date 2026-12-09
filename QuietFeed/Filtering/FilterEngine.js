@@ -232,7 +232,7 @@
   // Called without roots for a full pass (boot, rule changes, DOMContentLoaded); with roots
   // for a mutation batch, which may be empty when only click rules need a look.
   function dedicatedYouTube() {
-    return /(^|\.)youtube\.com$/.test(location.hostname) || platformId() === 'youtube' || platformId() === 'youtube_music';
+    return /(^|\.)youtube\.com$/.test(typeof location === 'undefined' ? '' : location.hostname) || platformId() === 'youtube' || platformId() === 'youtube_music';
   }
   function scheduleScan(roots) {
     if (!hasScanRules()) return;
