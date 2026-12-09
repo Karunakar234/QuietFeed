@@ -3,13 +3,11 @@
 name: Fire TV APK
 
 on:
-  push:
-    branches: [fire-tv, main]
-    paths:
-      - "QuietFeedFireTV/**"
-      - "QuietFeed/Filtering/**"
-      - ".github/workflows/firetv-apk.yml"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/firetv-apk.yml'
 
 permissions:
   contents: write
@@ -19,7 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  runtime:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'QF-FIRETV-030 final validation and APK release'
+    uses: ./.github/workflows/firetv-runtime.yml
+    permissions:
+      contents: read
   build:
+    needs: runtime
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -65,3 +69,17 @@ jobs:
               --prerelease --target "$GITHUB_SHA"
           fi
           gh release upload firetv-latest QuietFeed-FireTV.apk QuietFeed-FireTV.apk.sha256 build-info.txt --clobber
+
+      - name: Commit verified APK to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          mkdir -p releases
+          cp QuietFeed-FireTV.apk QuietFeed-FireTV.apk.sha256 build-info.txt releases/
+          (cd releases && sha256sum -c QuietFeed-FireTV.apk.sha256)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f releases/QuietFeed-FireTV.apk releases/QuietFeed-FireTV.apk.sha256 releases/build-info.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore(firetv): archive verified APK for run $GITHUB_RUN_NUMBER"
+          git push origin HEAD:main

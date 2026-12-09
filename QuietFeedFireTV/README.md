@@ -56,15 +56,15 @@ Fire OS 6 and newer (Android 7.1+, `minSdk 25`): every Fire TV Stick, Cube and F
 
 ## iOS parity — first port
 
-Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recently requested platform launches, local timed Focus launcher blocking (15/25/50 minutes), and Monday–Sunday filter statistics. Focus does not affect external apps or an already-open player. Launch recents record requests, not successful playback. Timers use the device wall clock. Search routes, media library, account isolation, mini-player, and detailed usage remain pending. Android build and physical-device validation are required before claiming parity.
+Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recently requested platform launches, Monday–Sunday filter statistics. Launch recents record requests, not successful playback. Search routes, media library, account isolation, mini-player, and detailed usage remain pending. Android build and physical-device validation are required before claiming parity.
 
 ### Launcher search
 
-Home now searches enabled platform names, with a ten-query local history and a Settings clear action. History records a selected launch request (not confirmed playback); Focus-blocked requests are excluded. Provider content search remains in the provider UI: iOS mobile YouTube and Prime routes are not assumed compatible with Fire TV's TV interface or external apps. No provider query URLs are stored. Device keyboard and remote validation pending.
+Home now searches enabled platform names, with a ten-query local history and a Settings clear action. History records a selected launch request (not confirmed playback). Provider content search remains in the provider UI: iOS mobile YouTube and Prime routes are not assumed compatible with Fire TV's TV interface or external apps. No provider query URLs are stored. Device keyboard and remote validation pending.
 
 ### Saved library
 
-Save a supported media page from the remote Menu, then open, move to a named collection, or remove it from Home > Saved library. Stores at most 200 local canonical YouTube TV or Instagram media links, strips unrelated query parameters, deduplicates per platform, and honors enabled-platform and Focus checks when reopening. No external app media capture, automatic metadata, or playback progress. Live TV URL and remote behavior need device verification.
+Save a supported media page from the remote Menu, then open, move to a named collection, or remove it from Home > Saved library. Stores at most 200 local canonical YouTube TV or Instagram media links, strips unrelated query parameters, deduplicates per platform, and honors enabled-platform checks when reopening. No external app media capture, automatic metadata, or playback progress. Live TV URL and remote behavior need device verification.
 
 ### Continue Watching
 
@@ -113,3 +113,59 @@ For non-YouTube embedded providers that supply a WebChromeClient custom fullscre
 ### Playback continuity
 
 Continue Watching shows recorded time, offers explicit reopening and individual record removal, and the player menu exposes the last recorded position for the current canonical media page. Async history capture rejects stale lifecycle callbacks. No automatic seek or background tracking is added: the user resumes through provider controls after identifying the intended video. Phase 14 APK workflow passed (48235073263); Phase 15 CI and hardware validation pending.
+
+### Unified local search
+
+Home Search now matches enabled platforms, saved titles/collections and playback history titles using case-insensitive multiword matching. Results reopen through the existing launcher. Recent queries remain bounded and stored only after a launch request. No network search or voice permission is added; use provider-owned search for online content. Three JVM tests cover normalization and matching. Phase 16 CI pending.
+
+### APK in Git
+
+Successful main-branch APK builds also commit the verified binary, SHA-256 checksum and source build metadata to `QuietFeedFireTV/releases/`. The workflow excludes that directory from its push trigger; the bot push is non-force and fails safely if main has advanced. Git history will retain older APK versions. Phase 16 APK workflow succeeded (48235520573); the first archive commit requires the new workflow to finish.
+
+### Content blocking (current)
+
+Focus timers, per-platform launch restrictions and daily quotas are removed at the owner's request. Legacy restriction keys are cleared without deleting filter preferences, favorites, history or cookies. Blocking now exposes existing compatible ad/content filter toggles using the same preferences as Filters. No new ad interception, system-wide filtering or guaranteed removal of provider-enforced ads is introduced.
+
+### Filter reporting
+
+New bridge reports are attributed to the current embedded provider and stored in weekly per-provider counters. Historical totals remain intact; older reports are not retroactively assigned. Counts describe reported filtered items, not verified ads removed. External native apps remain unfiltered. Phase 19 APK passed; Phase 20 CI pending.
+
+### Remote-first TV interface
+
+Home uses adaptive 2/3/4-column app cards, a persistent remote hint row, large buttons, and a Menu quick-action dialog. Tab navigation has explicit horizontal focus links and the last opened platform is selected again when returning to Home. Existing media and filtering settings are preserved. Three layout-boundary tests added; real remote behavior and screenshots remain unverified.
+
+### TV app shelves
+
+Home now organizes enabled platforms into horizontal Favorites, Recently opened (up to eight), and All apps shelves. Left/right navigation stays within each shelf; up/down uses native focus search and scrolling. Empty state links to Settings, and returning from a provider restores its All apps card. Card widths adapt to logical TV width. No new remote data, content recommendations or provider restrictions are added. Physical D-pad testing remains pending.
+
+### Provider artwork and selection
+
+Native app icons are loaded from the installed package when available; otherwise local glyphs and provider accent colors are used. Home shelves update a selected-app detail panel on focus, with capability text and an OK-to-open hint. Favorite cards show a star. This is not official artwork for every provider, and no network image downloads are required. Phase 22 APK archive is present at c95a92e; Phase 23 device and build checks pending.
+
+### TV transport controls
+
+Compatible non-YouTube fullscreen custom views display larger elapsed/total time, progress, playback state and remote shortcuts. The overlay remains while reported paused and hides after inactivity during playback. Missing duration or position is displayed as unknown. The shortcuts are labels for remote keys, not clickable buttons. Provider-owned YouTube and external native players are unchanged. Fixed the Phase 23 compile regression caused by positional callback arguments; new CI and physical verification pending.
+
+### TV Settings categories
+
+Settings opens a five-category menu instead of one long list. Each category has a breadcrumb and back action; remote Back returns to the originating category row. App and favorite settings remain persistent. Account actions use existing provider session management and destructive data actions retain confirmation dialogs. About shows the installed package version and provider compatibility. No Focus controls added.
+
+### Setup and release policy
+
+First launch now has TV remote instructions, app selection count, Select all and Skip for now; selection survives activity recreation. Settings > Accounts opens enabled providers for their own sign-in. No credentials are collected or device-code flows invented. Both Fire TV workflows are manual-only during phases 26–30 per owner request. Preserve the last verified APK (run 35) and dispatch final validation only after all phases are implemented.
+
+### Remote search keyboard
+
+Local search now offers a remote-operated character grid, editing actions, recent searches, quick app search and an optional system keyboard. The existing local search engine and launch path remain unchanged. No microphone permission or network search is added. Build and runtime testing deferred to Phase 30.
+
+### Performance and lifecycle
+
+Launcher icon lookup is reused within a screen render, without sharing mutable drawable instances. Recents sorting reads each timestamp once. Player splash and initial highlight work uses a dedicated main-thread handler with cleanup on destruction/renderer failure and pause-aware highlight scheduling. JavaScript callbacks reject destroyed or finishing activities. Actual startup latency, memory and Fire Stick responsiveness are not yet measured. No intermediate Fire TV builds dispatched.
+
+### Remote regression coverage
+
+Five emulator instrumentation cases cover tabs, horizontal shelves, settings Back, onboarding selection restoration and local keyboard editing. These tests do not verify physical Fire TV remote behavior, live provider playback or sign-in. Phase 29 tests are authored but not executed; both Fire TV workflows remain manual-only until final validation.
+
+### Final release validation
+
+The final release workflow runs API 25 instrumentation before the APK build and publication. Normal source commits do not trigger a build. The explicitly named Phase 30 workflow-file commit triggers this final run; later releases can be manually dispatched. Until the new run succeeds, the previously published APK remains the verified build. Physical device and provider playback remain separate checks.

@@ -33,6 +33,22 @@ object Ui {
         "netflix" -> Color.parseColor("#E50914")
         "amazon_prime" -> Color.parseColor("#1FB6FF")
         "spotify" -> Color.parseColor("#1ED760")
+        "hbo_max" -> Color.parseColor("#B9A8FF")
+        "disney_plus" -> Color.parseColor("#92B8FF")
+        "hulu" -> Color.parseColor("#1CE783")
+        "paramount_plus" -> Color.parseColor("#82AFFF")
+        "peacock" -> Color.parseColor("#F4C65C")
+        "aha" -> Color.parseColor("#FF925E")
+        "etv_win" -> Color.parseColor("#8AC6FF")
+        "sun_nxt" -> Color.parseColor("#FF9B65")
+        "apple_tv" -> TEXT
+        "tubi" -> Color.parseColor("#C9A4FF")
+        "pluto_tv" -> Color.parseColor("#FFE06B")
+        "zee5" -> Color.parseColor("#C7A7FF")
+        "pandora" -> Color.parseColor("#79ACFF")
+        "amazon_music" -> Color.parseColor("#78D8F5")
+        "twitch" -> Color.parseColor("#BB99FF")
+        "crunchyroll" -> Color.parseColor("#FF9C51")
         else -> ACCENT
     }
 
@@ -60,6 +76,38 @@ object Ui {
         "twitch" -> "T"
         "crunchyroll" -> "C"
         else -> "●"
+    }
+}
+
+/** Local artwork, not downloaded logos. Use installed application icons where available. */
+fun Context.platformArtwork(platformId: String, cache: MutableMap<String, Drawable.ConstantState?>? = null): View {
+    val native = Experience.of(platformId) as? Experience.NativeApp
+    val installed = native?.let {
+        val pkg = it.packageName
+        if (cache != null && cache.containsKey(pkg)) {
+            cache[pkg]?.newDrawable(resources)?.mutate()
+        } else {
+            val icon = try { packageManager.getApplicationIcon(pkg) }
+            catch (_: android.content.pm.PackageManager.NameNotFoundException) { null }
+            catch (_: SecurityException) { null }
+            // Never share a Drawable instance across ImageViews. Cache only reusable constant state.
+            if (icon == null || icon.constantState != null) cache?.put(pkg, icon?.constantState)
+            icon
+        }
+    }
+    return if (installed != null) {
+        android.widget.ImageView(this).apply {
+            setImageDrawable(installed)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+    } else {
+        text(Ui.glyph(platformId), 30f, Ui.tint(platformId), bold = true).apply {
+            gravity = Gravity.CENTER
+            setSingleLine(true)
+            background = rounded(Ui.SURFACE_RAISED, 14)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
     }
 }
 
@@ -92,21 +140,25 @@ fun Context.focusBackground(radiusDp: Int, fill: Int = Ui.SURFACE, focusFill: In
     }
 
 /** Makes a view selectable with the remote, growing slightly when it has focus. */
-fun View.makeFocusable(scale: Float = 1.04f, onClick: () -> Unit) {
+fun View.makeFocusable(scale: Float = 1.04f, onFocused: (() -> Unit)? = null, onClick: () -> Unit) {
     isFocusable = true
     isClickable = true
+    if (id == View.NO_ID) id = View.generateViewId()
     setOnClickListener { onClick() }
     setOnFocusChangeListener { v, hasFocus ->
         val target = if (hasFocus) scale else 1f
-        v.animate().scaleX(target).scaleY(target).setDuration(120).start()
+        v.animate().cancel()
+        v.animate().scaleX(target).scaleY(target).setDuration(100).start()
         v.elevation = if (hasFocus) v.context.dp(8).toFloat() else 0f
+        if (hasFocus) onFocused?.invoke()
     }
 }
 
 fun Context.pillButton(label: String, primary: Boolean = false, onClick: () -> Unit): TextView =
     text(label, 18f, if (primary) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
         gravity = Gravity.CENTER
-        setPadding(dp(28), dp(12), dp(28), dp(12))
+        minimumHeight = dp(48)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
         background = if (primary) {
             StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_focused), rounded(Ui.ACCENT, 999, Ui.TEXT, 3))
@@ -115,7 +167,7 @@ fun Context.pillButton(label: String, primary: Boolean = false, onClick: () -> U
         } else {
             focusBackground(999)
         }
-        makeFocusable(1.06f, onClick)
+        makeFocusable(1.06f, onClick = onClick)
     }
 
 fun Context.vertical(spacingDp: Int = 0, block: LinearLayout.() -> Unit = {}): LinearLayout =
@@ -161,6 +213,7 @@ fun Context.switchRow(title: String, detail: String?, isOn: () -> Boolean, onCha
     val row = horizontal(16) {
         gravity = Gravity.CENTER_VERTICAL
         background = focusBackground(16)
+        minimumHeight = dp(64)
         setPadding(dp(24), dp(16), dp(24), dp(16))
         add(vertical {
             add(text(title, 20f, bold = true))

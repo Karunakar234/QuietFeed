@@ -40,8 +40,7 @@ class Prefs(context: Context) {
     }
 
     fun recordLauncherSearch(raw: String) {
-        val query = raw.trim()
-        if (query.isEmpty() || query.length > 200) return
+        val query = LocalSearch.normalize(raw) ?: return
         val previous = try { JSONArray(prefs.getString("search.launcher", "[]")) } catch (_: org.json.JSONException) { JSONArray() }
         val next = JSONArray().put(JSONObject().put("query", query).put("timestamp", System.currentTimeMillis()))
         for (index in 0 until minOf(previous.length(), 10)) {
@@ -150,19 +149,14 @@ class Prefs(context: Context) {
         prefs.edit().putLong("opened.$platformId", System.currentTimeMillis()).apply()
     }
 
-    var blocksPlatforms: Boolean
-        get() = prefs.getBoolean("focus.blocks", true)
-        set(value) = prefs.edit().putBoolean("focus.blocks", value).apply()
-
-    fun focusRemaining(): Long = (prefs.getLong("focus.end", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
-
-    fun startFocus(minutes: Int) {
-        require(minutes in listOf(15, 25, 50))
-        prefs.edit().putLong("focus.end", System.currentTimeMillis() + minutes * 60_000L).apply()
-    }
-
-    fun endFocus() {
-        prefs.edit().remove("focus.end").apply()
+    /** Remove obsolete restrictions without touching media history, filters or provider sessions. */
+    fun removeLegacyFocusSettings() {
+        val keys = prefs.all.keys.filter { it.startsWith("focus.") || it.startsWith("launch.day.") || it.startsWith("launch.count.") || it.startsWith("launch.limit.") }
+        if (keys.isNotEmpty()) {
+            val editor = prefs.edit()
+            keys.forEach { editor.remove(it) }
+            editor.apply()
+        }
     }
 
     fun isEnabled(platformId: String): Boolean = prefs.getBoolean("enabled.$platformId", false)
@@ -188,26 +182,42 @@ class Prefs(context: Context) {
     fun dailyHidden(): IntArray {
         val counts = IntArray(7)
         if (prefs.getString("insights.week", null) != currentWeekStart()) return counts
-        val saved = JSONArray(prefs.getString("insights.counts", "[]"))
-        for (i in 0 until minOf(7, saved.length())) counts[i] = saved.getInt(i)
+        val saved = try { JSONArray(prefs.getString("insights.counts", "[]")) } catch (_: org.json.JSONException) { return counts }
+        for (i in 0 until minOf(7, saved.length())) counts[i] = saved.optInt(i, 0).coerceIn(0, Int.MAX_VALUE / 7)
         return counts
     }
 
     fun totalHidden(): Int = dailyHidden().sum()
 
+    fun providerHidden(platformId: String): Int {
+        if (prefs.getString("insights.provider.week", null) != currentWeekStart()) return 0
+        val saved = try { JSONObject(prefs.getString("insights.providers", "{}") ?: "{}") } catch (_: org.json.JSONException) { return 0 }
+        return saved.optInt(platformId, 0).coerceAtLeast(0)
+    }
+
     @Synchronized
-    fun recordHidden(count: Int) {
-        if (count <= 0) return
+    fun recordHidden(count: Int, platformId: String? = null) {
+        if (count !in 1..10000) return
+        val week = currentWeekStart()
         val counts = dailyHidden()
-        counts[todayIndex()] += count
-        prefs.edit()
-            .putString("insights.week", currentWeekStart())
+        val day = todayIndex()
+        counts[day] = (counts[day].toLong() + count).coerceAtMost((Int.MAX_VALUE / 7).toLong()).toInt()
+        val editor = prefs.edit()
+            .putString("insights.week", week)
             .putString("insights.counts", JSONArray(counts.toList()).toString())
-            .apply()
+        if (platformId != null) {
+            val saved = if (prefs.getString("insights.provider.week", null) == week) {
+                try { JSONObject(prefs.getString("insights.providers", "{}") ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
+            } else JSONObject()
+            saved.put(platformId, (saved.optInt(platformId, 0).coerceAtLeast(0).toLong() + count).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            editor.putString("insights.provider.week", week).putString("insights.providers", saved.toString())
+        }
+        editor.apply()
     }
 
     fun resetInsights() {
-        prefs.edit().remove("insights.week").remove("insights.counts").apply()
+        prefs.edit().remove("insights.week").remove("insights.counts")
+            .remove("insights.provider.week").remove("insights.providers").apply()
     }
 
     /** Back to first launch: every switch, every platform, onboarding and insights. */

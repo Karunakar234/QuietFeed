@@ -1,11 +1,7 @@
 name: Fire TV API 25 runtime
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'QuietFeedFireTV/**'
-      - '.github/workflows/firetv-runtime.yml'
+  workflow_call:
 permissions:
   contents: read
 jobs:
