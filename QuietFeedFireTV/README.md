@@ -93,3 +93,7 @@ CI now builds the instrumentation APK and executes JVM playback-progress tests b
 ### Release verification
 
 Main-branch CI assigns version 1.1.<run number> and versionCode 100 + run number, validates the APK signature for API 25, checks application ID/minimum SDK, and compares bundled shared filter assets byte-for-byte. The fixed release link also publishes SHA-256 and build-info sidecars identifying the source commit. The public debug signing key is retained for in-place upgrades, not production distribution. Branch builds cannot replace the main release. Phase 9 build step succeeded in run 48232569068; instrumentation tests were compiled, not executed. Phase 10 CI and physical-device verification remain pending.
+
+### Adaptive TV launcher
+
+The onboarding picker now scrolls with a fixed Continue action, and Home cards use equal-weight rows instead of fixed widths. Compact header and shortcuts reduce overflow. Glass gradients use the existing palette. Release workflow quote syntax corrected after Phase 10 CI failure. Screenshot and physical remote validation remain pending.
