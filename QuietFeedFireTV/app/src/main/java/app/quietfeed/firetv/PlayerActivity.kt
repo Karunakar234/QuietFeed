@@ -53,6 +53,7 @@ class PlayerActivity : Activity() {
 
     companion object {
         const val EXTRA_PLATFORM = "platform"
+        const val EXTRA_SAVED_URL = "saved_url"
         private const val SEEK_SECONDS = 10
         private const val MOVE_INTERVAL_MS = 90L
     }
@@ -128,7 +129,8 @@ class PlayerActivity : Activity() {
 
         configure(webView)
         webView.requestFocus()
-        webView.loadUrl(home)
+        val saved = intent.getStringExtra(EXTRA_SAVED_URL)?.let { SavedLink.canonical(platform.id, it) }
+        webView.loadUrl(saved?.takeIf { guard.decide(Uri.parse(it), true) == NavigationGuard.Decision.Allow } ?: home)
     }
 
     private val home: String get() = experience.startUrl ?: platform.baseUrl
@@ -534,6 +536,7 @@ class PlayerActivity : Activity() {
             add(View(context), match(), dp(8))
             add(menuRow("Home") { closeMenu(); webView.loadUrl(home) })
             add(menuRow("Reload") { closeMenu(); reload() })
+            add(menuRow("Save to Watch Later") { saveCurrentLink() })
             add(sizeRow())
             val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
             if (toggles.isNotEmpty()) {
@@ -561,6 +564,19 @@ class PlayerActivity : Activity() {
         menu = scrim
         root.addView(scrim, FrameLayout.LayoutParams(match(), match()))
         list.post { list.getChildAt(2).requestFocus() }
+    }
+
+    private fun saveCurrentLink() {
+        val url = webView.url?.let { SavedLink.canonical(platform.id, it) }
+        if (url == null) {
+            Toast.makeText(this, "Open a supported media page first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val title = webView.title?.trim()?.takeIf { it.isNotEmpty() && !it.equals(platform.name, true) }
+            ?: "${platform.name} saved video"
+        val ok = prefs.saveLink(SavedLink(platform.id, url, title))
+        Toast.makeText(this, if (ok) "Saved to library" else "Library is full", Toast.LENGTH_SHORT).show()
+        closeMenu()
     }
 
     private fun sizeLabel() = "Size: " + when (prefs.pageSize(platform.id)) { -1 -> "Smaller"; 1 -> "Larger"; else -> "Standard" }

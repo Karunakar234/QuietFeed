@@ -58,6 +58,43 @@ class Prefs(context: Context) {
         prefs.edit().remove("search.launcher").apply()
     }
 
+    fun savedLinks(): List<SavedLink> {
+        val array = try { JSONArray(prefs.getString("library.links", "[]")) } catch (_: org.json.JSONException) { return emptyList() }
+        return (0 until minOf(array.length(), 200)).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val platform = item.optString("platform")
+            val url = SavedLink.canonical(platform, item.optString("url")) ?: return@mapNotNull null
+            SavedLink(platform, url, item.optString("title").take(180), item.optString("collection", "Watch Later").take(60))
+        }.distinctBy { it.platformId to it.url }
+    }
+
+    private fun writeLinks(items: List<SavedLink>) {
+        val array = JSONArray()
+        items.take(200).forEach { item ->
+            array.put(JSONObject().put("platform", item.platformId).put("url", item.url)
+                .put("title", item.title).put("collection", item.collection))
+        }
+        prefs.edit().putString("library.links", array.toString()).apply()
+    }
+
+    fun saveLink(item: SavedLink): Boolean {
+        val url = SavedLink.canonical(item.platformId, item.url) ?: return false
+        val existing = savedLinks()
+        if (existing.any { it.platformId == item.platformId && it.url == url }) return true
+        if (existing.size >= 200) return false
+        writeLinks(listOf(item.copy(url = url, title = item.title.take(180))) + existing)
+        return true
+    }
+
+    fun removeLink(item: SavedLink) {
+        writeLinks(savedLinks().filterNot { it.platformId == item.platformId && it.url == item.url })
+    }
+
+    fun moveLink(item: SavedLink, name: String) {
+        val collection = name.trim().take(60).ifEmpty { "Watch Later" }
+        writeLinks(savedLinks().map { if (it.platformId == item.platformId && it.url == item.url) it.copy(collection = collection) else it })
+    }
+
     fun isFavorite(platformId: String): Boolean = prefs.getBoolean("favorite.$platformId", false)
 
     fun setFavorite(platformId: String, favorite: Boolean) {

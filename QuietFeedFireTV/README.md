@@ -61,3 +61,7 @@ Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recentl
 ### Launcher search
 
 Home now searches enabled platform names, with a ten-query local history and a Settings clear action. History records a selected launch request (not confirmed playback); Focus-blocked requests are excluded. Provider content search remains in the provider UI: iOS mobile YouTube and Prime routes are not assumed compatible with Fire TV's TV interface or external apps. No provider query URLs are stored. Device keyboard and remote validation pending.
+
+### Saved library
+
+Save a supported media page from the remote Menu, then open, move to a named collection, or remove it from Home > Saved library. Stores at most 200 local canonical YouTube TV or Instagram media links, strips unrelated query parameters, deduplicates per platform, and honors enabled-platform and Focus checks when reopening. No external app media capture, automatic metadata, or playback progress. Live TV URL and remote behavior need device verification.

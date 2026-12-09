@@ -160,6 +160,48 @@ class MainActivity : Activity() {
             }
         }
 
+    private fun showLibrary() {
+        val items = prefs.savedLinks()
+        if (items.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Saved library").setMessage("Save a supported media page from the player menu.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val collections = items.map { it.collection }.distinct().sorted()
+        AlertDialog.Builder(this).setTitle("Saved library")
+            .setItems(collections.toTypedArray()) { _, index ->
+                val group = items.filter { it.collection == collections[index] }
+                AlertDialog.Builder(this).setTitle(collections[index])
+                    .setItems(group.map { it.title }.toTypedArray()) { _, position -> showSavedActions(group[position]) }.show()
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun showSavedActions(item: SavedLink) {
+        AlertDialog.Builder(this).setTitle(item.title)
+            .setItems(arrayOf("Open", "Move to collection", "Remove")) { _, index ->
+                when (index) {
+                    0 -> {
+                        val platform = store.platform(item.platformId)
+                        if (platform != null && prefs.isEnabled(platform.id)) open(platform, item.url)
+                        else AlertDialog.Builder(this).setMessage("Enable this platform in Settings first.").setPositiveButton("OK", null).show()
+                    }
+                    1 -> {
+                        val input = android.widget.EditText(this).apply {
+                            setSingleLine(true)
+                            filters = arrayOf(android.text.InputFilter.LengthFilter(60))
+                            setText(item.collection)
+                        }
+                        AlertDialog.Builder(this).setTitle("Collection name").setView(input)
+                            .setPositiveButton("Save") { _, _ -> prefs.moveLink(item, input.text.toString()); showLibrary() }
+                            .setNegativeButton("Cancel", null).show()
+                    }
+                    2 -> AlertDialog.Builder(this).setTitle("Remove saved item?")
+                        .setPositiveButton("Remove") { _, _ -> prefs.removeLink(item); showLibrary() }
+                        .setNegativeButton("Cancel", null).show()
+                }
+            }.setNegativeButton("Back") { _, _ -> showLibrary() }.show()
+    }
+
     private fun showSearch() {
         val input = android.widget.EditText(this).apply {
             hint = "Platform name"
@@ -200,7 +242,10 @@ class MainActivity : Activity() {
 
     private fun home(): View = vertical(28) {
         add(text("Your calmer entertainment hub", 32f, bold = true))
-        add(pillButton("Search platforms") { showSearch() }, wrap())
+        add(horizontal(12) {
+            add(pillButton("Search platforms") { showSearch() }, wrap())
+            add(pillButton("Saved library") { showLibrary() }, wrap())
+        })
         val enabled = store.platforms.filter { prefs.isEnabled(it.id) }.sortedByDescending { prefs.isFavorite(it.id) }
         val recent = enabled.sortedByDescending { prefs.lastOpened(it.id) }.filter { prefs.lastOpened(it.id) > 0 }.take(4)
         if (recent.isNotEmpty()) {
@@ -364,7 +409,7 @@ class MainActivity : Activity() {
         return null
     }
 
-    private fun open(platform: Platform): Boolean {
+    private fun open(platform: Platform, savedUrl: String? = null): Boolean {
         if (prefs.blocksPlatforms && prefs.focusRemaining() > 0) {
             AlertDialog.Builder(this).setTitle("Focus session active")
                 .setMessage("End your Focus session in Blocking before opening a platform.")
@@ -377,7 +422,8 @@ class MainActivity : Activity() {
             NativeApps.open(this, platform, experience.packageName)
             return true
         }
-        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_PLATFORM, platform.id))
+        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_PLATFORM, platform.id)
+            .putExtra(PlayerActivity.EXTRA_SAVED_URL, savedUrl))
         return true
     }
 
