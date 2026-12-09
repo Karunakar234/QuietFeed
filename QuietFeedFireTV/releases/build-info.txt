@@ -1,5 +1,5 @@
-commit=8ca872904c789792c896e4fdbb020a385051c320
-run=48235707009
-version=1.1.27
-versionCode=127
+commit=26e1b1bceb761638f8a8239a0b9d155a8962af2a
+run=48236679967
+version=1.1.28
+versionCode=128
 minSdk=25
