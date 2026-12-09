@@ -1,5 +1,10 @@
 # Development Changelog
 
+## QF-PRIME-ADS-006 / Phase 3 — Skip outcome and concealment reliability (2026-12-09)
+
+Prime Conceal gives an initial official Skip a three-second grace interval; persistent ad signals trigger concealment after an unconfirmed attempt. An existing cover stays active while the detected break persists, even if a Skip appears. Official Skip attempts are bounded to two per detected break and reset on signal clear. Strict does not fight an enabled Skip or automatically resume a paused player. Two synthetic regression fixtures added; no builds or tests executed. Actual provider outcome, brief signal loss and retry timing remain unverified. No protected stream changes.
+
+
 ## QF-PRIME-ADS-005 / Phase 2 — trusted player-frame lifecycle (2026-12-09)
 
 Prime-only HTTPS child-frame ad presentation messages are origin-gated against the active platform, main page and enabled skip rule. Native overlay state aggregates independent main/child reports; child reports use ephemeral UUIDs, bounded storage and heartbeat expiry. Explicit Watch ad routes to reporting stopped frames. Navigation, process termination, rule disable and shutdown clear native state. Existing main-frame-only policy remains for every other bridge message. No build or tests executed. Live frame origin, background heartbeat, fullscreen and cross-frame mode updates remain unverified.

@@ -47,6 +47,8 @@
     primeAd: null,
     primeFrameID: null,
     primeFrameLastReport: 0,
+    primeSkipUnconfirmed: false,
+    primeSkipAttempts: 0,
     strictReported: false
   };
 
@@ -483,7 +485,16 @@
   }
 
   function primeHandleAd(skipVisible, countdown) {
-    if (state.primeAdMode === 'standard' || skipVisible) { primeEndAd('skip-available'); return; }
+    if (state.primeAdMode === 'standard') { primeEndAd('standard'); return; }
+    // Give an official Skip a short opportunity to succeed before starting a new cover.
+    // Once covered, keep the cover until the ad signal clears (not merely a visible Skip).
+    if (skipVisible && !state.primeAd && state.lastSkipAt &&
+        Date.now() - state.lastSkipAt < AD_SKIP_SUPPRESS_MS && !state.primeSkipUnconfirmed) return;
+    if (skipVisible && state.primeAdMode === 'strict') {
+      // Do not fight the provider's control or automatically resume a paused player.
+      reportPrimeFrame(false);
+      return;
+    }
     var now = Date.now();
     var ad = state.primeAd;
     if (ad && now - ad.startedAt > STALE_AD_MS) { primeEndAd('stale'); state.primeAd = { startedAt: now, released: true }; return; }
@@ -758,7 +769,13 @@
       var noAd = { mode: 'generic', ad: 'no', recovery: ended ? 'ad-ended' : 'none', reason: 'no-ad' };
       // How long the ad was on screen, in whole seconds; no clock time or media position.
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
-      if (isPrimeVideo) primeEndAd('ad-ended');
+      if (isPrimeVideo) {
+        primeEndAd('ad-ended');
+        state.primeSkipUnconfirmed = false;
+        state.primeSkipAttempts = 0;
+        state.lastSkipTarget = null;
+        state.lastSkipAt = 0;
+      }
       if (isPrimeVideo && state.adStartedAt) {
         var resumed = playingMedia();
         primeLog({ event: 'ad-end', lasted: noAd.lasted, content: resumed ? 'playing' : 'not-playing' });
@@ -796,7 +813,7 @@
     var enabled = !!skip && !skip.disabled && skip.getAttribute('aria-disabled') !== 'true';
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
-    var press = enabled && !duplicate;
+    var press = enabled && !duplicate && (!isPrimeVideo || state.primeSkipAttempts < 2);
     var media = pressOnly ? null : (isSpotify && state.playedMedia && !state.playedMedia.ended ? state.playedMedia :
       (find('video, audio', scope) || find('video, audio')));
     if (!state.adStartedAt) {
@@ -822,10 +839,14 @@
       skip: skip ? 'visible' : 'none', enabled: enabled ? 'yes' : 'no',
       attempted: press ? 'yes' : 'no', outcome: press ? 'clicked' : 'none',
       recovery: continues ? 'ad-continues' : 'none',
-      reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : 'clicked' };
+      reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : !press ? 'retry-limit' : 'clicked' };
     // Detection-to-press latency, and how long a pressed Skip failed to end the ad, in whole seconds.
     if (press || continues) fields.since = Math.round((now - state.adStartedAt) / 1000) + 's';
     if (continues) {
+      if (isPrimeVideo) {
+        state.primeSkipUnconfirmed = true;
+        primeLog({ event: 'skip-unconfirmed', attempts: state.primeSkipAttempts });
+      }
       if (pressOnly) adMetric('skipUnconfirmed', false);
       state.awaitingRecovery = false;
     }
@@ -834,6 +855,7 @@
     if (press) {
       adMetric('skipAttempt', false);
       // Each control is pressed once; the ad check runs every half second while the ad is up.
+      if (isPrimeVideo) state.primeSkipAttempts++;
       skip.click();
       state.lastSkipTarget = skip;
       state.lastSkipAt = now;

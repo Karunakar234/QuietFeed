@@ -1,8 +1,12 @@
 # Next Task
 
-## Next phase: QF-PRIME-ADS-006 — Skip outcome and concealment reliability
+## Next phase: QF-PRIME-ADS-007 — shadow DOM and media discovery
 
-Keep confirmed ad concealment until the official Skip outcome is observed; review disabled/delayed controls, retries, recovery and mode changes without altering protected streams. Add focused fixtures. Builds/tests deferred until phase 8.
+Review Prime-only player discovery, late media initialization, open shadow roots and stale media references. Preserve player boundaries and avoid unsupported detection claims. Builds/tests deferred until phase 8.
+
+## QF-PRIME-ADS-006 / Phase 3 — Skip outcome and concealment reliability (2026-12-09)
+
+Prime Conceal gives an initial official Skip a three-second grace interval; persistent ad signals trigger concealment after an unconfirmed attempt. An existing cover stays active while the detected break persists, even if a Skip appears. Official Skip attempts are bounded to two per detected break and reset on signal clear. Strict does not fight an enabled Skip or automatically resume a paused player. Two synthetic regression fixtures added; no builds or tests executed. Actual provider outcome, brief signal loss and retry timing remain unverified. No protected stream changes.
 
 ## QF-PRIME-ADS-005 / Phase 2 — trusted player-frame lifecycle (2026-12-09)
 

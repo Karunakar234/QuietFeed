@@ -519,3 +519,39 @@ test('Prime Conceal: a replaced player releases the original mute promptly', asy
     assert.equal(next.muted, true);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-ADS-006: a visible official Skip is not proof of an ended break.
+test('Prime Conceal: failed official Skip falls back to cover and bounded retry', async () => {
+  const page = modePlayer('conceal', { skip: true });
+  try {
+    await tick(1300);
+    assert.equal(page.presses(), 1);
+    assert.equal(page.msgs('primeAdCover').length, 0);
+    await tick(3500);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    await tick(3500);
+    assert.equal(page.presses(), 2);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: a delayed Skip does not release an existing cover', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    const skip = page.document.createElement('button');
+    skip.className = 'atvwebplayersdk-skipelement-button';
+    skip.textContent = 'Skip';
+    page.root.getElementById('label').after(skip);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
