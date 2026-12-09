@@ -38,6 +38,8 @@ sealed interface Experience {
             val experience = of(platformId)
             return if (experience is InApp && experience.tvInterface) {
                 toggles.filter { it.key in AD_KEYS || it.key == HIDE_SHORTS }
+            } else if (experience is NativeApp) {
+                emptyList()
             } else {
                 toggles
             }
@@ -47,6 +49,11 @@ sealed interface Experience {
             "netflix" -> NativeApp("com.netflix.ninja")
             "amazon_prime" -> NativeApp("com.amazon.avod")
             "spotify" -> NativeApp("com.spotify.tv.android")
+            "hbo_max" -> NativeApp("com.hbo.hbonow")
+            "disney_plus" -> NativeApp("com.disney.disneyplus")
+            "hulu" -> NativeApp("com.hulu.plus")
+            "paramount_plus" -> NativeApp("com.cbs.ott")
+            "peacock" -> NativeApp("com.peacocktv.peacockandroid")
             // On Fire TV, YouTube Music lives inside YouTube's TV interface (there's no separate TV app).
             "youtube", "youtube_music" -> InApp(startUrl = "https://www.youtube.com/tv", tvInterface = true)
             else -> InApp()

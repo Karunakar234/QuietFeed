@@ -644,7 +644,13 @@ class PlayerActivity : Activity() {
         guard = NavigationGuard(platform, rules)
         pageScript = buildPageScript(rules)
         installScript(webView)
-        js("window.__stillfeed && window.__stillfeed.update(${RuleStore.toEngineJson(rules)});")
+        if (experience.tvInterface) {
+            // TV data filters are installed at document start; a reload makes a toggle effective.
+            closeMenu()
+            webView.reload()
+        } else {
+            js("window.__stillfeed && window.__stillfeed.update(${RuleStore.toEngineJson(rules)});")
+        }
     }
 
     private fun reload() {

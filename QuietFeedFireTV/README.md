@@ -69,3 +69,7 @@ Save a supported media page from the remote Menu, then open, move to a named col
 ### Continue Watching
 
 Menu > Remember playback records a canonical media link and, for a non-TV embedded page with exactly one HTML video and finite duration, its exposed position. YouTube TV records links only because the active media element cannot reliably be distinguished from advertising or other content. Home > Continue Watching reopens the link, showing recorded percentage when available; it does not seek automatically. Up to 100 local entries, removable via Settings. This is opt-in history, not automatic background tracking. Device verification pending.
+
+### Provider capability alignment
+
+HBO Max, Disney+, Hulu, Paramount+ and Peacock now route to candidate native Android TV package IDs with an Appstore fallback, rather than claiming embedded DRM playback. Package availability and launch behavior on Amazon hardware remain unverified and may vary by region/device. All native-app providers explicitly show that QuietFeed cannot filter their content. The shared iOS filter assets remain the sole registry; TV-interface toggles reload the page to apply document-start settings. No new ad bypass or DRM changes. Existing filtering effectiveness remains provider-dependent.

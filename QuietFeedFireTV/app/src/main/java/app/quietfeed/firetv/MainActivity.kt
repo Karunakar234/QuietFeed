@@ -296,7 +296,10 @@ class MainActivity : Activity() {
 
     private fun filters(): View = vertical(32) {
         add(text("Filters", 32f, bold = true))
-        add(text("Choose what QuietFeed hides on each platform. You can also change them from a platform's menu (≡).", 18f, Ui.TEXT_MUTED))
+        add(text("Choose what QuietFeed hides on embedded pages. External apps are not filtered.", 18f, Ui.TEXT_MUTED))
+        store.platforms.filter { Experience.of(it.id) is Experience.NativeApp }.let { external ->
+            if (external.isNotEmpty()) add(text("External apps (no QuietFeed filtering): " + external.joinToString(", ") { it.name }, 16f, Ui.TEXT_MUTED))
+        }
         store.platforms.filter { Experience.of(it.id) is Experience.InApp }.forEach { platform ->
             val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
             if (toggles.isEmpty()) return@forEach
@@ -396,8 +399,8 @@ class MainActivity : Activity() {
         add(View(context), match(), 0, 1f)
         add(text(platform.name, if (compact) 22f else 26f, bold = true))
         val badge = when (Experience.of(platform.id)) {
-            is Experience.InApp -> "Filtered in QuietFeed"
-            is Experience.NativeApp -> "Opens the ${platform.name} app  ↗"
+            is Experience.InApp -> "Embedded • filters vary"
+            is Experience.NativeApp -> "External app • not filtered"
         }
         add(text(badge, 15f, Ui.TEXT_MUTED).apply { maxLines = 1 })
     }
