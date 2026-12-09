@@ -37,7 +37,7 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk QuietFeed-FireTV.apk
 
       - name: Publish to the firetv-latest release

@@ -12,6 +12,7 @@ android {
         // Fire OS 6 (Android 7.1) and newer: every Fire TV Stick still getting updates.
         minSdk = 25
         targetSdk = 34
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "1.0"
     }
@@ -46,6 +47,9 @@ android {
 dependencies {
     // Document-start script injection, the Android equivalent of WKUserScript(.atDocumentStart).
     implementation("androidx.webkit:webkit:1.12.1")
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 /**

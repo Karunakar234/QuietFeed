@@ -85,3 +85,7 @@ Embedded provider cookies persist through the existing WebView store; no account
 ### Performance and recovery
 
 Remote selection now allows one activation request at a time, rejects stale/invalid coordinates, and avoids delayed taps across pages. The selection ring tracks only during short movement windows, resuming on scroll/resize; pending delayed navigation scans are cancelled on new input or hidden documents. Renderer loss closes the affected player rather than auto-recreating it, avoiding a crash loop. No measured CPU, memory, latency or device results are claimed. Phase 7 APK build passed (run 48231828751); Phase 8 requires CI and physical Fire TV validation.
+
+### API 25 regression gates
+
+CI now builds the instrumentation APK and executes JVM playback-progress tests before publishing the debug APK. Instrumentation tests cover registry loading, canonical media links, navigation and external-provider filter capabilities. Run `./gradlew connectedDebugAndroidTest` on an API 25 device or emulator; compiling the test APK is not execution. Physical Fire OS validation and all live provider checks remain pending. The 11 new registry entries are experimental embedded routes, not verified TV integrations.
