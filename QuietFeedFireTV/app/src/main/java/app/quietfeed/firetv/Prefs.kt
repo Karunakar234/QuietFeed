@@ -87,6 +87,18 @@ class Prefs(context: Context) {
         prefs.edit().putString("history.media", array.toString()).apply()
     }
 
+    fun removePlayback(platformId: String, url: String) {
+        val canonical = SavedLink.canonical(platformId, url) ?: return
+        val remaining = playbackHistory().filterNot { it.platformId == platformId && it.url == canonical }
+        val array = JSONArray()
+        remaining.forEach {
+            array.put(JSONObject().put("platform", it.platformId).put("url", it.url).put("title", it.title)
+                .put("position", it.position ?: JSONObject.NULL).put("duration", it.duration ?: JSONObject.NULL)
+                .put("updated", it.updatedAt))
+        }
+        prefs.edit().putString("history.media", array.toString()).apply()
+    }
+
     fun clearPlaybackHistory() { prefs.edit().remove("history.media").apply() }
 
     fun savedLinks(): List<SavedLink> {

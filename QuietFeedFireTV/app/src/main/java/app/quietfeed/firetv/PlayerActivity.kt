@@ -610,6 +610,7 @@ class PlayerActivity : Activity() {
             add(menuRow("Reload") { closeMenu(); reload() })
             add(menuRow("Save to Watch Later") { saveCurrentLink() })
             add(menuRow("Remember playback") { rememberPlayback() })
+            add(menuRow("Recorded position") { showRecordedPosition() })
             add(sizeRow())
             val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
             if (toggles.isNotEmpty()) {
@@ -661,6 +662,17 @@ class PlayerActivity : Activity() {
             .setNegativeButton("Back", null).show()
     }
 
+    private fun showRecordedPosition() {
+        val canonical = webView.url?.let { SavedLink.canonical(platform.id, it) }
+        val record = prefs.playbackHistory().firstOrNull { it.platformId == platform.id && it.url == canonical }
+        val time = record?.recordedTimeLabel
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Recorded position")
+            .setMessage(if (time != null) "Last recorded: $time. Use the provider's controls to resume after the intended video starts." else "No recorded timestamp is available for this media.")
+            .setPositiveButton("Return to provider") { _, _ -> closeMenu() }
+            .setNegativeButton("Back", null).show()
+    }
+
     private fun rememberPlayback() {
         val url = webView.url?.let { SavedLink.canonical(platform.id, it) }
         if (url == null) {
@@ -669,8 +681,9 @@ class PlayerActivity : Activity() {
         }
         val title = webView.title?.trim()?.takeIf { it.isNotEmpty() && !it.equals(platform.name, true) }
             ?: "${platform.name} media"
+        val generation = playbackGeneration
         fun save(position: Double?, duration: Double?) {
-            if (isFinishing || isDestroyed || webView.url?.let { SavedLink.canonical(platform.id, it) } != url) return
+            if (rendererGone || !activityResumed || generation != playbackGeneration || isFinishing || isDestroyed || webView.url?.let { SavedLink.canonical(platform.id, it) } != url) return
             prefs.recordPlayback(PlaybackRecord(platform.id, url, title, position, duration, System.currentTimeMillis()))
             Toast.makeText(this, if (position != null) "Playback position recorded" else "Media link remembered; position unavailable", Toast.LENGTH_SHORT).show()
             closeMenu()

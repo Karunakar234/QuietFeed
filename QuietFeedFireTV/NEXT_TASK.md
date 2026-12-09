@@ -13,3 +13,6 @@ Added provider capability labels and API 25 emulator instrumentation workflow. N
 
 ## QF-FIRETV-014
 Experimental compact custom-view presentation and 3 geometry tests added. Not a browse-while-playing mini-player or system PiP. Next: verify CI and provider surface resize on hardware; investigate supported browse-while-playing presentation and automatic resume without cloning playback or guessing provider state.
+
+## QF-FIRETV-015
+Recorded timestamps and individual history removal added; resume remains provider-controlled because a verified content identity and seek capability are unavailable. Next: validate CI and physical compact view, then investigate provider-supported resume and browse-while-playing. Phase 14 APK workflow passed (48235073263).
