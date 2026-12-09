@@ -257,3 +257,23 @@ Prime video ads remain server-side inserted (device run, signed in): unsupported
 - **One ad-start line:** child frames no longer log.
 - **No false deadlock:** `stalled` events during the ad (t=928s, 941s) no longer produce `deadlock-suspect`.
 - **Not seen:** the ad's end. The log stopped about 16 s into the 90 s ad, so a single `ad-end` line still needs a run that reaches the end of a break.
+
+## Prime Video ad modes (QF-PRIME-ADS-003, 2026-12-09)
+
+Filters > Prime Video ads. Prime only; other providers are unchanged. In every mode the ad still plays in full in Prime's player and is never reported as removed (`outcome=not-removed`).
+
+| Mode | Ad with Skip | Ad without Skip |
+|---|---|---|
+| Standard (default) | Presses Prime's Skip | Plays normally |
+| Conceal | Presses Prime's Skip | Media muted and a native black cover ("Ad hidden and muted") until the ad ends; mute and volume restored afterwards |
+| Strict | Presses Prime's Skip | Paused once; Watch Ad resumes (never paused again for that ad) or Leave |
+
+- **Safety:** a muted ad that stops moving for 6 s gets its mute undone (cover stays); a confirmed ad over 5 min is released; leaving the page, a new document, or switching to Standard undoes everything. The current mode is re-applied whenever the platform screen appears, so a page kept from an earlier visit uses the new setting.
+
+| Check | Result |
+|---|---|
+| Fixtures (Standard, Conceal mute/restore, Skip instead, replaced element, mute reverted, Strict once, trailer, switch to Standard) | Passed (JS 147/147) |
+| Conceal cover on the iPhone | Passed, seen by the owner: black "Ad hidden and muted" screen during a Prime ad |
+| Conceal mute, sound restored after the ad, programme resumes | Pending: no log captured (the app was relaunched outside Xcode) and not reported on screen |
+| Strict on the iPhone | Pending |
+| Fullscreen and landscape cover, consecutive ads on the device | Pending |

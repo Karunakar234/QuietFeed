@@ -1,5 +1,11 @@
 # Development Changelog
 
+## 2026-12-09 — Prime Video ad modes (QF-PRIME-ADS-003)
+
+- Filters > Prime Video ads: Standard (Skip only), Conceal (mute and black cover until the ad ends), Strict (pause once; Watch Ad or Leave). Ads still play in full and are never counted as removed.
+- The current mode is re-applied when a Prime page kept from earlier is shown again.
+- Results: JS 147/147, build passes. iPhone: Conceal cover seen by the owner; mute/restore and Strict not yet confirmed on the device.
+
 ## 2026-12-08 — Prime Video ad delivery investigated (QF-PRIME-AD-003)
 
 - Probe: Prime's video ads are stitched into the same protected stream as the episode, with no separate ad request to block. They remain unsupported and are not counted as removed.

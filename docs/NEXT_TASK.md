@@ -3,6 +3,12 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
+## QF-PRIME-ADS-003 device follow-up (next)
+Modes are in (see AD_HANDLING). Conceal's cover was seen on the iPhone. Next, on the iPhone from an Xcode run, keep QuietFeed open and Auto-Lock on Never:
+1. Conceal: confirm `conceal-start`, sound off during the ad, then `ad-end` and sound back when the programme resumes. Also check landscape/fullscreen and a consecutive break.
+2. Strict: confirm one pause, the Watch Ad / Leave bar, and that Watch Ad plays the ad to the end without another pause.
+Record results in AD_HANDLING and TEST_STATUS.
+
 ## QF-PRIME-ADS-DEBUG-001 (2026-12-09)
 - **Findings:**
   - Prime ads are server-inserted and Prime offers no Skip.

@@ -235,6 +235,8 @@ struct PlatformScreen: View {
         }
         .task {
             start()
+            // A page kept from earlier still has the mode it loaded with; apply the current one now.
+            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? .standard)
             usage.begin(platformID: platform.id)
         }
         .onDisappear {
@@ -334,6 +336,7 @@ struct PlatformScreen: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .onAppear { model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? .standard) }
         .onChange(of: primeAdMode) { _, mode in
             model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: mode) ?? .standard)
         }
