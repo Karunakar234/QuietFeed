@@ -126,3 +126,93 @@ test('Strict Ad-Free Mode on Spotify: the existing mute-and-skip still applies a
   assert.ok(page.messages.some(m => m.type === 'adNotice' && m.active === true));
   page.close();
 });
+
+test('global rule: unrelated Skip control is not pressed during a detected ad', async () => {
+  const page = boot({ html: player().replace('</div>', '<button id="skip" class="skip-button">Skip</button></div>') });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+  } finally { page.close(); }
+});
+
+test('global rule: disabling filtering clears an active notice', async () => {
+  const page = boot({ html: player(), strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    page.window.__stillfeed.update([]);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true, false]);
+  } finally { page.close(); }
+});
+
+test('global rule: removing the video clears an active notice', async () => {
+  const page = boot({ html: player(), strict: true });
+  try {
+    const video = page.document.getElementById('v');
+    controllable(video).resume();
+    await tick(1300);
+    video.remove();
+    await tick(1300);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true, false]);
+  } finally { page.close(); }
+});
+
+test('global rule: disabled Skip reports notice and enabling it clears notice', async () => {
+  const page = boot({ html: player({ skip: true }).replace('id="skip"', 'id="skip" disabled'), strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true]);
+    page.document.getElementById('skip').disabled = false;
+    await tick(1300);
+    assert.equal(page.presses('skip'), 1);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true, false]);
+  } finally { page.close(); }
+});
+
+test('global rule: sponsored badge outside active player is not an ad', async () => {
+  const page = boot({ html: player({ label: false, skip: true }) + '<aside><span>Ad 0:15</span></aside>', strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.equal(page.messages.filter(m => m.type === 'adNotice').length, 0);
+  } finally { page.close(); }
+});
+
+test('global rule: ad timer outside active player is not an ad', async () => {
+  const page = boot({ html: player({ label: false, skip: true }) + '<aside class="ad-timer">0:15</aside>', strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.equal(page.messages.filter(m => m.type === 'adNotice').length, 0);
+  } finally { page.close(); }
+});
+
+test('global rule: player-local ad cannot activate a Skip outside player', async () => {
+  const page = boot({ html: player() + '<aside><button id="skip" aria-label="Skip Ad">Skip Ad</button></aside>', strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.ok(page.messages.some(m => m.type === 'adNotice' && m.active));
+  } finally { page.close(); }
+});
+
+test('global rule: detected and ended metrics are emitted once per observed break', async () => {
+  const page = boot({ html: player(), strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(2300);
+    const events = () => page.messages.filter(m => m.type === 'adMetric').map(m => m.event);
+    assert.equal(events().filter(e => e === 'detected').length, 1);
+    assert.equal(events().filter(e => e === 'noSkipAvailable').length, 1);
+    page.document.getElementById('label').remove();
+    await tick(1300);
+    assert.equal(events().filter(e => e === 'ended').length, 1);
+    assert.equal(events().filter(e => e === 'skipAttempt').length, 0);
+  } finally { page.close(); }
+});

@@ -1,5 +1,20 @@
 # Development Changelog
 
+## QF-ADS-007 — bounded filtering and diagnostics (2026-12-09)
+
+Source commit 67ccddef: bounded non-YouTube scan queues, stale media cleanup, idle Spotify gating, bounded diagnostic deduplication, response-size guard, one-time XHR listeners and banner observer configuration on rule updates. Added banner toggle regression fixture. No build, tests or profiling executed. Shared engine regression and signed-in provider captures remain pending.
+
+
+## QF-ADS-002 — player-scoped generic detection (2026-12-09)
+
+Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
+
+
+## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
+
+Source changes committed on `qf-ad-improvements-deferred-build`: generic press-only providers require explicitly labelled ad Skip controls; disabled controls surface a strict notice; notices and Prime cover/audio state clear on filter disable or missing media; an enabled Prime Skip releases concealment. Four global regression fixtures added. No build or tests run by owner request. Dedicated YouTube/YouTube Music paths unchanged; shared engine regression validation pending. No claim of server-inserted ad removal.
+
+
 ## 2026-12-09 — Prime Video ad modes (QF-PRIME-ADS-003)
 
 - Filters > Prime Video ads: Standard (Skip only), Conceal (mute and black cover until the ad ends), Strict (pause once; Watch Ad or Leave). Ads still play in full and are never counted as removed.

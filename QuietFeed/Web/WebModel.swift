@@ -1696,7 +1696,15 @@ final class WebModel: NSObject {
         switch type {
         case "hidden":
             guard let count = body["count"] as? NSNumber else { return }
-            insights.recordHidden(min(max(count.intValue, 0), Self.maxHiddenPerMessage))
+            let bounded = min(max(count.intValue, 0), Self.maxHiddenPerMessage)
+            insights.recordHidden(bounded)
+            if message.frameInfo.isMainFrame { insights.recordAd(.hidden, platformID: platform.id, count: bounded) }
+        case "adMetric":
+            guard message.frameInfo.isMainFrame,
+                  platform.id != "youtube", platform.id != "youtube_music",
+                  let raw = body["event"] as? String,
+                  let metric = ProviderAdMetric(rawValue: raw), metric != .hidden else { return }
+            insights.recordAd(metric, platformID: platform.id)
         case "primeAdCover":
             guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
             primeAdCovered = (body["active"] as? Bool) ?? false

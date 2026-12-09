@@ -37,6 +37,7 @@
     playHooked: false,
     // When the current ad was first detected (0 when none); only used for elapsed seconds in diagnostics.
     adStartedAt: 0,
+    adMetricFlags: {},
     // Strict Ad-Free Mode (QF-ZERO-ADS-001): pause the page when an ad has no Skip control to press.
     strictAdFree: false,
     // Prime Video ad mode (QF-PRIME-ADS-003): 'standard' presses Skip only; 'conceal' mutes the playing media and
@@ -98,11 +99,20 @@
   }
 
   // CSS for plain hide rules. Injected first so nothing flashes on screen.
+  // Banner rules must not hide the player, its controls, or an ancestor containing media.
+  // Use reversible DOM markers rather than unconditional CSS for these existing selectors.
+  function isBannerRule(r) {
+    return r.key === 'block_ad_banners' && r.platformId !== 'youtube' && r.platformId !== 'youtube_music';
+  }
+  function safeBanner(node) {
+    var protectedSelector = 'video, audio, [role="dialog"], [role="button"], button, form, .player, [role="region"]';
+    return !node.closest(protectedSelector) && !node.querySelector(protectedSelector);
+  }
   function writeStyle() {
     var css = '[' + HIDDEN + ']{display:none!important}' +
       'html.' + SINGLE + ',html.' + SINGLE + ' body{overscroll-behavior:none!important}';
     state.rules.forEach(function (r) {
-      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length) {
+      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length && !isBannerRule(r)) {
         css += r.selectors.join(',') + '{display:none!important}';
       }
       // Ad hiding keeps the element in layout and only makes it invisible, so playback is untouched.
@@ -140,7 +150,7 @@
   // whole document: a reused pop-up's button, or a container whose text changes, isn't a new
   // subtree. Every other hide/remove rule only needs the subtrees that were just added.
   function needsDocumentScope(r) {
-    if (r.action === 'click') return true;
+    if (r.action === 'click' || isBannerRule(r)) return true;
     return r.text.length > 0 && r.selectors.some(function (s) { return s.indexOf(':has(') !== -1; });
   }
   function scan() {
@@ -177,6 +187,21 @@
       var documentScope = full || needsDocumentScope(r);
       if (!documentScope && !roots.length) return;
       var nodes = candidates(r.selectors.join(','), documentScope ? null : roots);
+      if (isBannerRule(r)) {
+        // Reused nodes can become player controls; release only markers owned by this rule.
+        document.querySelectorAll('[' + HIDDEN + '="block_ad_banners"]').forEach(function (node) {
+          if (!node.matches(r.selectors.join(',')) || !safeBanner(node)) node.removeAttribute(HIDDEN);
+        });
+        for (var k = 0; k < nodes.length; k++) {
+          var banner = nodes[k];
+          if (!safeBanner(banner) || banner.hasAttribute(HIDDEN)) continue;
+          var counted = banner.hasAttribute(COUNTED) || (banner.parentElement && banner.parentElement.closest('[' + COUNTED + ']'));
+          banner.setAttribute(HIDDEN, r.key);
+          banner.setAttribute(COUNTED, '');
+          if (!counted) hidden++;
+        }
+        return;
+      }
       if (!r.text.length) {
         // Plain CSS already hides these (writeStyle); count each one once for weekly insights.
         // Results come in document order, so an outer match is marked before anything inside it,
@@ -206,10 +231,18 @@
   }
   // Called without roots for a full pass (boot, rule changes, DOMContentLoaded); with roots
   // for a mutation batch, which may be empty when only click rules need a look.
+  function dedicatedYouTube() {
+    return /(^|\.)youtube\.com$/.test(typeof location === 'undefined' ? '' : location.hostname) || platformId() === 'youtube' || platformId() === 'youtube_music';
+  }
   function scheduleScan(roots) {
     if (!hasScanRules()) return;
     if (roots && !roots.length && !state.rules.some(needsDocumentScope)) return;
-    if (roots) state.scanRoots.push.apply(state.scanRoots, roots); else state.scanFull = true;
+    if (roots) {
+      if (!dedicatedYouTube() && (state.scanFull || state.scanRoots.length + roots.length > 256)) {
+        state.scanRoots = [];
+        state.scanFull = true;
+      } else state.scanRoots.push.apply(state.scanRoots, roots);
+    } else state.scanFull = true;
     if (state.timer === null) state.timer = setTimeout(scan, 50);
   }
   function unhideAll() {
@@ -325,8 +358,10 @@
     state.playHooked = true;
     var nativePlay = proto.play;
     proto.play = function () {
-      state.playedMedia = this;
-      tracePrimeMedia(this);
+      if (hasSkipAdsRule()) {
+        state.playedMedia = this;
+        tracePrimeMedia(this);
+      }
       return nativePlay.apply(this, arguments);
     };
   }
@@ -429,29 +464,38 @@
   var STALE_AD_MS = 5 * 60 * 1000;
   var MUTE_STALL_MS = 6000;
   function primeHandleAd(skipVisible, countdown) {
-    if (state.primeAdMode === 'standard' || skipVisible) return;
+    if (state.primeAdMode === 'standard' || skipVisible) { primeEndAd('skip-available'); return; }
     var now = Date.now();
     var ad = state.primeAd;
     if (ad && now - ad.startedAt > STALE_AD_MS) { primeEndAd('stale'); state.primeAd = { startedAt: now, released: true }; return; }
     if (ad && ad.released) return;
-    var media = playingMedia() || state.playedMedia;
+    var media = playingMedia() || (state.playedMedia && state.playedMedia.isConnected && !state.playedMedia.ended ? state.playedMedia : null);
     if (!ad) {
       ad = state.primeAd = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false };
       if (ad.mode === 'conceal') {
+        adMetric('concealRequested', true);
         post({ type: 'primeAdCover', active: true, seconds: countdown === null ? 0 : countdown });
         primeLog({ event: 'conceal-start', countdown: countdown === null ? 'none' : countdown + 's' });
-      } else if (ad.mode === 'strict' && media && !media.paused) {
-        // Paused once. If the person resumes, this ad is never paused again: no loop.
-        media.pause();
-        ad.stopped = true;
-        post({ type: 'primeAdStop', active: true });
-        primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
-      }
+            }
+    }
+    // An ad may be detected before the player starts. Wait for actual playback,
+    // and remember the exact element paused by this mode.
+    if (ad.mode === 'strict' && !ad.stopped && media && !media.paused) {
+      media.pause();
+      ad.stopped = true;
+      ad.stoppedMedia = media;
+      post({ type: 'primeAdStop', active: true });
+      primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
     }
     if (ad.mode === 'conceal' && media && !ad.muteReverted) {
-      // The element can be replaced mid-break; each one is muted once and restored at the end.
+      // Release inactive elements immediately instead of retaining every replacement.
+      ad.saved = ad.saved.filter(function (x) {
+        if (x.media === media) return true;
+        try { x.media.muted = x.muted; } catch (e) {}
+        return false;
+      });
       if (!ad.saved.some(function (x) { return x.media === media; })) {
-        ad.saved.push({ media: media, muted: media.muted, volume: media.volume });
+        ad.saved.push({ media: media, muted: media.muted });
         media.muted = true;
       }
       // If muting freezes Prime's ad (recorded in WKWebView before), undo it and keep only the cover.
@@ -465,7 +509,7 @@
   }
   function primeRestoreAudio(ad) {
     (ad.saved || []).forEach(function (x) {
-      try { x.media.muted = x.muted; x.media.volume = x.volume; } catch (e) {}
+      try { x.media.muted = x.muted; } catch (e) {}
     });
     ad.saved = [];
   }
@@ -510,12 +554,12 @@
   function restoreMedia() {
     if (!state.adMedia) return;
     var saved = state.adMedia;
-    if (saved.media) {
-      saved.media.defaultPlaybackRate = saved.defaultRate;
-      saved.media.playbackRate = saved.rate;
-      saved.media.muted = saved.muted;
-    }
     state.adMedia = null;
+    if (saved.media) {
+      try { if (!saved.spotify) saved.media.defaultPlaybackRate = saved.defaultRate; } catch (e) {}
+      try { if (!saved.spotify) saved.media.playbackRate = saved.rate; } catch (e) {}
+      try { saved.media.muted = saved.muted; } catch (e) {}
+    }
   }
 
   // Sanitised [QF-AD] diagnostics. Only short codes are logged: never URLs, page text, or account data.
@@ -545,6 +589,15 @@
   function platformId() {
     return state.rules.length && state.rules[0].platformId ? state.rules[0].platformId : 'unknown';
   }
+  // Local weekly metrics are independent of DEBUG logging and never contain page data.
+  function adMetric(event, once) {
+    var id = platformId();
+    if (window !== window.top || id === 'youtube' || id === 'youtube_music' || id === 'unknown') return;
+    if (once && state.adMetricFlags[event]) return;
+    state.adMetricFlags[event] = true;
+    post({ type: 'adMetric', event: event });
+  }
+
   function adLog(fields) {
     if (!state.adDiagnostics) return;
     var parts = [];
@@ -612,6 +665,22 @@
     adLog(fields);
   }
 
+  // Generic providers have no captured player selectors yet. Use only a local,
+  // structural media boundary; never interpret a sponsored feed card as a playing ad.
+  function genericPlayerScope(media) {
+    if (!media || !media.isConnected) return null;
+    var node = media.parentElement;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (node.matches('.player, [role="region"], [role="group"]') &&
+          node.querySelectorAll('video, audio').length === 1) return node;
+      node = node.parentElement;
+    }
+    // Open shadow roots may themselves be the only player boundary.
+    var root = media.getRootNode();
+    if (root && root.host && root.querySelectorAll('video, audio').length === 1) return root;
+    return null;
+  }
+
   function skipPlaybackAd() {
     // Runs every 200ms. Walking every element (for shadow roots and text labels) is only
     // needed on Prime Video; on other sites a plain lookup finds the player and its ad UI.
@@ -621,8 +690,13 @@
       '#movie_player, .html5-video-player, #dv-web-player, ' +
       '[class*="atvwebplayersdk-player"], [class~="ad-showing"], [class~="ad-interrupting"]'
     );
+    var genericProvider = !isPrimeVideo && isPressOnly();
+    if (genericProvider) {
+      var activeMedia = playingMedia();
+      player = genericPlayerScope(activeMedia);
+    }
     var scope = player || document;
-    var adControl = find(
+    var adControl = genericProvider && !player ? null : find(
       '.ytp-ad-player-overlay, .ytp-ad-text, .ytp-ad-preview-text, ' +
       '.ytp-ad-simple-ad-badge, .ytp-ad-skip-button-container, ' +
       '[class*="adtimeindicator"], [class*="ad-time-indicator"], ' +
@@ -649,7 +723,7 @@
       }
     }
     // Platforms on the global rule: an exact ad label ("Ad", "Ad 1 of 2 0:15") counts only while media plays.
-    if (!isAd && pressOnly && !isPrimeVideo && playingMedia() && findPrimeAdLabel(document)) { isAd = true; signal = 'label'; }
+    if (!isAd && genericProvider && player && findPrimeAdLabel(player)) { isAd = true; signal = 'label'; }
     var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (!isAd && isSpotify) {
       // The bar's labels are missing on some layouts (QF-019), so the title and Media Session also count.
@@ -668,7 +742,9 @@
         var resumed = playingMedia();
         primeLog({ event: 'ad-end', lasted: noAd.lasted, content: resumed ? 'playing' : 'not-playing' });
       }
+      if (state.adStartedAt) adMetric('ended', true);
       state.adStartedAt = 0;
+      state.adMetricFlags = {};
       // The notice closes with the ad, including between consecutive breaks, so each break is reported fresh.
       if (state.strictReported) post({ type: 'adNotice', active: false });
       state.strictReported = false;
@@ -688,17 +764,24 @@
       '[data-testid*="skip-button" i], [data-testid*="skipButton"], ' +
       '[class*="skipElement" i] button, [class*="skipElement" i][role="button"]';
     // Prime's Skip Intro and Skip Recap share the skip-element classes; they are never ad controls.
-    var isAdSkip = function (node) { return isVisible(node) && !NON_AD_SKIP.test(controlLabel(node)); };
+    var explicitAdSkip = /^(skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i;
+    var isAdSkip = function (node) {
+      var label = controlLabel(node);
+      return isVisible(node) && !NON_AD_SKIP.test(label) &&
+        (!pressOnly || isPrimeVideo || explicitAdSkip.test(label));
+    };
     var skip = queryDeepVisible(skipSelector, scope, isAdSkip) ||
-      findVisibleControlByText(/^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
+      findVisibleControlByText(pressOnly && !isPrimeVideo ? explicitAdSkip : /^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
     var enabled = !!skip && !skip.disabled && skip.getAttribute('aria-disabled') !== 'true';
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
     var press = enabled && !duplicate;
-    var media = pressOnly ? null : (find('video, audio', scope) || find('video, audio') ||
-      (isSpotify ? state.playedMedia : null));
+    var media = pressOnly ? null : (isSpotify && state.playedMedia && !state.playedMedia.ended ? state.playedMedia :
+      (find('video, audio', scope) || find('video, audio')));
     if (!state.adStartedAt) {
       state.adStartedAt = now;
+      state.adMetricFlags = {};
+      adMetric('detected', true);
       if (isPrimeVideo) {
         var media0 = playingMedia() || state.playedMedia;
         var left = primeCountdown(primeLabel, scope);
@@ -721,9 +804,14 @@
       reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : 'clicked' };
     // Detection-to-press latency, and how long a pressed Skip failed to end the ad, in whole seconds.
     if (press || continues) fields.since = Math.round((now - state.adStartedAt) / 1000) + 's';
-    if (continues) state.awaitingRecovery = false;
+    if (continues) {
+      if (pressOnly) adMetric('skipUnconfirmed', false);
+      state.awaitingRecovery = false;
+    }
     adLog(fields);
+    if (pressOnly && !enabled) adMetric('noSkipAvailable', true);
     if (press) {
+      adMetric('skipAttempt', false);
       // Each control is pressed once; the ad check runs every half second while the ad is up.
       skip.click();
       state.lastSkipTarget = skip;
@@ -734,13 +822,17 @@
     // Strict Ad-Free Mode: an ad with nothing to press is reported to the app, which offers a way out for as
     // long as the ad lasts. Playback is never paused, muted, or hidden here: a paused player can stay frozen,
     // and a loop fighting the provider's player is worse. The ad is not counted as removed.
-    if (state.strictAdFree && !press && !skip && !state.strictReported) {
+    if (state.strictAdFree && !enabled && !state.strictReported) {
       state.strictReported = true;
       post({ type: 'adNotice', active: true });
       adLog({ mode: 'generic', ad: 'yes', strict: 'notice', outcome: 'not-removed' });
     }
 
-    if (isPrimeVideo) primeHandleAd(!!skip, primeCountdown(primeLabel, scope));
+    if (enabled && state.strictReported) {
+      post({ type: 'adNotice', active: false });
+      state.strictReported = false;
+    }
+    if (isPrimeVideo) primeHandleAd(enabled, primeCountdown(primeLabel, scope));
 
     if (pressOnly) {
       // Prime owns the ad-to-content handoff. Muting, play(), seeking, or changing the rate on
@@ -750,7 +842,7 @@
       return;
     }
 
-    if (!media) return;
+    if (!media) { restoreMedia(); return; }
     fastForwardAdMedia(media);
     state.awaitingRecovery = true;
   }
@@ -758,18 +850,19 @@
   // Seeks an ad to its end, then plays it silently and fast. The original state is saved once
   // per media element and restored by restoreMedia when the ad ends.
   function fastForwardAdMedia(media) {
+    var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (!state.adMedia || state.adMedia.media !== media) {
       restoreMedia();
       state.adMedia = {
         media: media,
         defaultRate: media.defaultPlaybackRate,
         rate: media.playbackRate,
-        muted: media.muted
+        muted: media.muted,
+        spotify: isSpotify
       };
     }
     // Seeking removes most ads immediately. Fast, silent playback is the fallback for
     // streams that reject seeking until their skip threshold has elapsed.
-    var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (isFinite(media.duration) && media.duration > 0) {
       try { media.currentTime = Math.max(0, media.duration - 0.05); } catch (e) {}
     }
@@ -777,14 +870,19 @@
     if (!isSpotify) {
       try { media.playbackRate = 16; } catch (e) { media.playbackRate = 2; }
     }
-    if (media.paused) media.play().catch(function () {});
+    if (!isSpotify && media.paused) media.play().catch(function () {});
   }
 
   // Ads only play through a media element, so with none on the page there is nothing to check.
   // Spotify is the exception: its player audio is not in the DOM, and its ads are found by
   // their labels. Both lookups are live collections, so this costs almost nothing.
   function mightBePlayingAd() {
-    if (/(^|\.)spotify\.com$/.test(location.hostname)) return true;
+    if (!dedicatedYouTube() && state.playedMedia &&
+        (state.playedMedia.ended || (!state.playedMedia.isConnected && !/(^|\.)spotify\.com$/.test(location.hostname)))) {
+      state.playedMedia = null;
+    }
+    if (/(^|\.)spotify\.com$/.test(location.hostname)) return !!state.playedMedia ||
+      document.getElementsByTagName('audio').length > 0 || document.getElementsByTagName('video').length > 0;
     if (document.getElementsByTagName('video').length > 0 || document.getElementsByTagName('audio').length > 0) return true;
     // getElementsByTagName does not look inside shadow roots, where Prime Video's player keeps its video.
     return !!(state.playedMedia && state.playedMedia.isConnected);
@@ -799,7 +897,16 @@
       if (skipButtonRule() && mightBePlayingAd()) checkSkipButtonAd();
       return;
     }
-    if (!mightBePlayingAd()) { restoreMedia(); return; }
+    if (!mightBePlayingAd()) {
+      primeEndAd('media-missing');
+      if (state.strictReported) post({ type: 'adNotice', active: false });
+      state.strictReported = false;
+      state.adStartedAt = 0;
+      state.awaitingRecovery = false;
+      state.lastSkipTarget = null;
+      restoreMedia();
+      return;
+    }
     skipPlaybackAd();
   }
   // Page changes ask for a check, at most once per AD_CHECK_INTERVAL. YouTube changes its DOM
@@ -827,6 +934,13 @@
       state.adTimer = null;
       if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
       state.adCheckTimer = null;
+      primeEndAd('filter-disabled');
+      if (state.strictReported) post({ type: 'adNotice', active: false });
+      state.strictReported = false;
+      state.adStartedAt = 0;
+      state.awaitingRecovery = false;
+      state.lastSkipTarget = null;
+      if (!dedicatedYouTube()) state.playedMedia = null;
       restoreMedia();
       setAdMarker(false);
     }
@@ -1101,7 +1215,8 @@
   // names, and ad-related key names. Never URLs, query values, IDs, response values, or account data.
   var PROBE_PLATFORMS = ['spotify', 'instagram', 'amazon_prime'];
   var probeInstalled = false;
-  var probeSeen = {};
+  var probeSeen = new Set();
+  var MAX_PROBE_LINES = 256;
   function probeHost(hostname) {
     var host = String(hostname || '').toLowerCase();
     var own = host.replace(/(^|\.)(spotify\.com|instagram\.com)$/, '');
@@ -1159,8 +1274,9 @@
   }
   function probeLog(source, ep, op, body, adKeys) {
     var line = [source, ep.host, ep.path, op, body, adKeys.join('+')].join('|');
-    if (probeSeen[line]) return;
-    probeSeen[line] = true;
+    if (!state.adDiagnostics || probeSeen.has(line)) return;
+    if (probeSeen.size >= MAX_PROBE_LINES) probeSeen.delete(probeSeen.values().next().value);
+    probeSeen.add(line);
     adLog({ mode: 'probe', source: source, host: ep.host, endpoint: ep.path, op: op || '-',
       body: body, adKeys: adKeys.join('+') || 'none' });
   }
@@ -1182,6 +1298,9 @@
         if (!ep) return request;
         var op = ep.op || probeFriendlyName(init && init.body);
         request.then(function (response) {
+          if (!state.adDiagnostics) return;
+          var length = Number(response.headers && response.headers.get('content-length'));
+          if (length > 2000000) return;
           var type = (response.headers && response.headers.get('content-type')) || '';
           if (!/json|javascript|text/i.test(type)) { probeLog('fetch', ep, op, 'media', []); return; }
           response.clone().text().then(function (text) { probeText('fetch', ep, op, text); }).catch(function () {});
@@ -1204,12 +1323,13 @@
       if (ep) {
         var op = ep.op || probeFriendlyName(body);
         xhr.addEventListener('load', function () {
+          if (!state.adDiagnostics) return;
           var type = xhr.responseType;
           if (type === 'json') { probeLog('xhr', ep, op, 'json', probeAdKeys(xhr.response)); return; }
           if (type && type !== 'text') { probeLog('xhr', ep, op, 'media', []); return; }
           if (!/json|javascript|text/i.test(xhr.getResponseHeader('content-type') || '')) { probeLog('xhr', ep, op, 'media', []); return; }
           probeText('xhr', ep, op, xhr.responseText);
-        });
+        }, { once: true });
       }
       return nativeSend.apply(this, arguments);
     };
@@ -1217,6 +1337,7 @@
 
   function apply(raw) {
     state.rules = normalise(raw);
+    if (state.observer && !dedicatedYouTube()) observePageChanges();
     if (adResponseKeys()) hookPlayerResponses();
     if (hasSkipAdsRule()) hookPlayedMedia();
     hookProbe();
@@ -1226,6 +1347,16 @@
     scheduleScan();
     // Separate header/footer scrolling modes start visible and react to the next scroll.
     if (chrome.hidden) showChrome();
+  }
+
+  function observePageChanges() {
+    if (!state.observer) return;
+    var options = { childList: true, subtree: true };
+    if (state.rules.some(isBannerRule)) {
+      options.attributes = true;
+      options.attributeFilter = ['aria-label', 'data-testid', 'class', 'role'];
+    }
+    state.observer.observe(document.documentElement, options);
   }
 
   window.__stillfeed = {
@@ -1240,8 +1371,9 @@
     },
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
     primeResume: function () {
-      var media = state.playedMedia;
-      if (media && media.paused) {
+      var ad = state.primeAd;
+      var media = ad && ad.stoppedMedia;
+      if (media && media.isConnected && !media.ended && media.paused) {
         media.play().then(function () { primeLog({ event: 'strict-resume', result: 'played' }); },
           function (e) { primeLog({ event: 'strict-resume', result: 'failed', error: (e && e.name) || 'unknown' }); });
       } else {
@@ -1250,7 +1382,9 @@
       post({ type: 'primeAdStop', active: false });
     },
     setStrictAdFree: function (on) {
+      if (state.strictAdFree === !!on) return;
       state.strictAdFree = !!on;
+      if (!on && state.strictReported) post({ type: 'adNotice', active: false });
       state.strictReported = false;
     },
     boot: function (raw) {
@@ -1261,7 +1395,10 @@
       window.addEventListener('keydown', blockKeys, true);
       document.addEventListener('click', interceptClick, true);
       // Leaving the page mid-ad restores audio and tells the app to drop any cover (QF-PRIME-ADS-003).
-      window.addEventListener('pagehide', function () { primeEndAd('leave'); });
+      window.addEventListener('pagehide', function () {
+        primeEndAd('leave');
+        if (/(^|\.)spotify\.com$/.test(location.hostname)) restoreMedia();
+      });
       // Scroll does not bubble, so capture on document to see the nested scrollers used by
       // YouTube, YouTube Music, Instagram, and Prime Video.
       document.addEventListener('scroll', chromeScrolled, { capture: true, passive: true });
@@ -1281,7 +1418,7 @@
         scheduleScan(roots);
         if (state.adTimer !== null) scheduleAdCheck();
       });
-      state.observer.observe(document.documentElement, { childList: true, subtree: true });
+      observePageChanges();
       document.addEventListener('DOMContentLoaded', function () { writeStyle(); scheduleScan(); });
     },
     update: function (raw) { unhideAll(); apply(raw); }

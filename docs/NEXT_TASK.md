@@ -1,5 +1,43 @@
 # Next Task
 
+## QF-ADS-002 — player-scoped generic detection (2026-12-09)
+
+Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
+
+
+## Next phase: QF-ADS-011 — complete remaining Prime fixtures
+
+Run 48339635932: 161 passed, 0 assertion failures, 1 file cancelled at 120 seconds. Prime fixtures passed through concealment stall recovery before the file deadline. Extend the file budget to 240 seconds without dropping fixtures; iOS job was queued at inspection. Verify fresh CI before merging.
+
+## QF-ADS-009 — consolidated validation retry
+
+First CI run 48335600337: 123 passed, 3 cancelled, no assertion failures; iOS cancelled. Increase file-level test timeout to 120 seconds and guard the location read during teardown. Inspect retry results before merging.
+
+## QF-ADS-008 — consolidated validation
+
+Implementation phases 1–7 committed. Draft PR #3 opened for validation. The previous head included a CI skip marker; this documentation commit deliberately omits it to request the PR workflow. Review branch diff against main, run JS regression tests and fix failures, then run one consolidated iOS build and Swift suite on a compatible Xcode runner. Keep YouTube and YouTube Music regression coverage. Do not merge unverified changes. Signed-in physical-device verification remains separate; do not claim protected stream ad removal or measured performance without evidence.
+
+## QF-ADS-007 — bounded filtering and diagnostics (2026-12-09)
+
+Source commit 67ccddef: bounded non-YouTube scan queues, stale media cleanup, idle Spotify gating, bounded diagnostic deduplication, response-size guard, one-time XHR listeners and banner observer configuration on rule updates. Added banner toggle regression fixture. No build, tests or profiling executed. Shared engine regression and signed-in provider captures remain pending.
+
+## QF-ADS-006 — local provider metrics (2026-12-09)
+Source 970c0f4. Weekly local counters distinguish observed breaks, attempts, unconfirmed attempts, unavailable Skip, conceal requests and filtered items. No verified removal metric. Main-frame bridge uses native platform identity; YouTube and YouTube Music excluded. Swift and JS fixtures added; no tests or builds executed.
+
+## QF-ADS-005 — audio session safety (2026-12-09)
+Source fd54e75; fixtures f713e06. Spotify prefers its tracked audio player over unrelated previews, avoids automatic resume and playback-rate restoration it does not need, restores mute on page exit, and isolates restoration errors. Amazon Music and Pandora live player evidence pending; no invented selectors or verified removal claim. No builds or tests executed.
+
+## QF-ADS-004 — Prime playback recovery (2026-12-09)
+Source d88f412; fixtures 54efb12. Preserve volume changes, restore replaced media, handle delayed Strict pause and resume only the stopped media. No tests or builds run. Other streaming providers still need live player markup and playback verification.
+
+## QF-ADS-003 — banner safety (2026-12-09)
+Source 0ffa045; fixtures fe4d1db. Existing banner filters protect media and controls for five providers. No tests or builds run; Instagram signed-in markup pending.
+
+## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
+
+Source changes committed on `qf-ad-improvements-deferred-build`: generic press-only providers require explicitly labelled ad Skip controls; disabled controls surface a strict notice; notices and Prime cover/audio state clear on filter disable or missing media; an enabled Prime Skip releases concealment. Four global regression fixtures added. No build or tests run by owner request. Dedicated YouTube/YouTube Music paths unchanged; shared engine regression validation pending. No claim of server-inserted ad removal.
+
+
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 

@@ -1,9 +1,15 @@
 import Foundation
 import Observation
 
+enum ProviderAdMetric: String, Codable, CaseIterable {
+    case detected, ended, skipAttempt, skipUnconfirmed, noSkipAvailable, concealRequested, hidden
+}
+
 struct WeeklyInsightSnapshot: Codable {
     var weekStart: Date
     var dailyHiddenCounts: [Int]
+    // Optional for compatibility with existing weekly-insights.json files.
+    var providerAdCounts: [String: [String: Int]]? = nil
 }
 
 /// Keeps only the current calendar week's filtering totals in a small JSON file.
@@ -71,6 +77,23 @@ final class WeeklyInsightsStore {
             dailyHiddenCounts: Array(repeating: 0, count: 7)
         )
         persist()
+    }
+
+    func adCount(_ metric: ProviderAdMetric, platformID: String) -> Int {
+        snapshot.providerAdCounts?[platformID]?[metric.rawValue] ?? 0
+    }
+
+    func recordAd(_ metric: ProviderAdMetric, platformID: String, count: Int = 1, at date: Date = .now) {
+        guard !platformID.isEmpty, platformID.count <= 64,
+              platformID != "youtube", platformID != "youtube_music", count > 0 else { return }
+        refresh(for: date)
+        var counts = snapshot.providerAdCounts ?? [:]
+        var provider = counts[platformID] ?? [:]
+        provider[metric.rawValue] = min(1_000_000, max(0, provider[metric.rawValue] ?? 0)) + min(count, 500)
+        provider[metric.rawValue] = min(1_000_000, provider[metric.rawValue] ?? 0)
+        counts[platformID] = provider
+        snapshot.providerAdCounts = counts
+        scheduleSave()
     }
 
     func recordHidden(_ count: Int, at date: Date = .now) {
