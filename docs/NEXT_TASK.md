@@ -3,6 +3,9 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
+## QF-PRIME-AD-005 (2026-12-08)
+Audit reconciled (see AD_HANDLING); deep-scan cache and rules.json network blocks done. Remaining: owner-run long Prime session on the iPhone for mid-roll and consecutive breaks (DEBUG build, `[QF-AD]` lines); push local HEAD to GitHub when the owner chooses (109 commits ahead).
+
 ## QF-PRIME-AD-003 (2026-12-08)
 Video ads are server-side inserted (unsupported); the trial promo is hidden. Next: run the same DEBUG probe on Netflix, Disney+, Hulu, HBO Max, Paramount+, Peacock, and the new services with ads (Tubi, Pluto TV), and record client- vs server-side delivery for each. Then block only independent ad requests that playback does not wait on, with a fixture per rule.
 

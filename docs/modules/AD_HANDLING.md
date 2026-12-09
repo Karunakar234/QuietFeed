@@ -201,3 +201,19 @@ DEBUG probe on Prime (simulator, signed out, free title); endpoint and key names
 - Probe: `playback/prs` had no ad keys, and the media came from one stitched HLS host (`…vod-hls…` with an `iad_2` segment). This is the same server-side insertion seen on the simulator, now confirmed on a device with a signed-in account.
 - The player config shows Prime manages ad breaks itself (`enableParallelAdManifestFetch`, `disableViewedAdBreakRemoval`, ad chaptering), with no separate ad request.
 - Result: Prime video ads on this account are provider-enforced and cannot be removed without altering Prime's stream. Unsupported; not counted as removed.
+
+## QF-PRIME-AD-005 audit reconciliation (2026-12-08)
+
+The audit was run against GitHub `main`, which is 109 commits behind local HEAD (nothing on `main` is missing locally). Status of each finding in local HEAD:
+
+| Finding (as audited on `main`) | Local HEAD |
+|---|---|
+| Prime returns right after attempting Skip | By design: Prime media is never seeked, muted, or sped up (it freezes). Skip is pressed once per control, with enabled-state and outcome checks (`skip-disabled`, `duplicate-suppressed`, `ad-continues`) |
+| Empty Prime `skip_ads` selectors | Prime uses the engine's built-in player and label detection. A `hide_upsells` rule hides the free-trial card |
+| No WKContentRuleList | `AdBlocker`, attached to every page. Block rules are now `network_blocks` in rules.json (v16), validated so none matches a platform's own site |
+| `mightBePlayingAd()` misses shadow-DOM media | Fixed: the `play()` hook opens the gate |
+| No enabled-state or outcome checks for Skip | Fixed: see the first row |
+| Deep DOM scanning overhead | Fixed now: a shared two-second shadow-root cache. 12 full-page walks during an ad before, at most 6 now (fixture) |
+| Strict mode pausing | Removed |
+
+Prime video ads remain server-side inserted (device run, signed in): unsupported, and not counted as removed. Pre-roll was seen on the device. Mid-roll, consecutive breaks, and long sessions on a device still need a longer run by the owner.
