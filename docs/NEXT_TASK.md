@@ -1,5 +1,9 @@
 # Next Task
 
+## Validation initiated
+
+Draft PR #4 opened. Trigger consolidated JavaScript and native CI with this commit; inspect actual results before merging. Native runner previously lacked compatible Xcode. Signed-in physical-device verification remains pending.
+
 ## Next phase: QF-PRIME-ADS-011 — consolidated validation
 
 Open validation PR, trigger one consolidated CI run, inspect actual results and correct failures. Native iOS requires compatible Xcode; record any runner blocker. Validate signed-in device separately. Do not claim that server-inserted ads are removed.
