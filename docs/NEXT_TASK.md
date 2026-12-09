@@ -5,9 +5,13 @@
 Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
 
 
-## Next phase: QF-ADS-007 — performance and memory optimization
+## Next phase: QF-ADS-008 — consolidated validation
 
-Review shared observer/timer lifecycles, stale media references, provider probe costs and regression coverage. Preserve dedicated YouTube and YouTube Music behavior; defer build and tests until final validation.
+Implementation phases 1–7 committed. Review branch diff against main, run JS regression tests and fix failures, then run one consolidated iOS build and Swift suite on a compatible Xcode runner. Keep YouTube and YouTube Music regression coverage. Do not merge unverified changes. Signed-in physical-device verification remains separate; do not claim protected stream ad removal or measured performance without evidence.
+
+## QF-ADS-007 — bounded filtering and diagnostics (2026-12-09)
+
+Source commit 67ccddef: bounded non-YouTube scan queues, stale media cleanup, idle Spotify gating, bounded diagnostic deduplication, response-size guard, one-time XHR listeners and banner observer configuration on rule updates. Added banner toggle regression fixture. No build, tests or profiling executed. Shared engine regression and signed-in provider captures remain pending.
 
 ## QF-ADS-006 — local provider metrics (2026-12-09)
 Source 970c0f4. Weekly local counters distinguish observed breaks, attempts, unconfirmed attempts, unavailable Skip, conceal requests and filtered items. No verified removal metric. Main-frame bridge uses native platform identity; YouTube and YouTube Music excluded. Swift and JS fixtures added; no tests or builds executed.

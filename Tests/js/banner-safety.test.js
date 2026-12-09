@@ -33,3 +33,20 @@ for (const id of ['hbo_max', 'disney_plus', 'hulu', 'paramount_plus', 'peacock']
     } finally { page.close(); }
   });
 }
+
+test('banner observer follows filter toggles without a reload', async () => {
+  const id = 'hulu';
+  const page = load({ url: 'https://www.hulu.com/', rules: defaultRules(id, { block_ad_banners: false }),
+    html: '<aside id="banner" aria-label="Programme information">Promotion</aside>' });
+  try {
+    const banner = page.document.getElementById('banner');
+    page.window.__stillfeed.update(defaultRules(id));
+    await tick(150);
+    banner.setAttribute('aria-label', 'Advertisement');
+    await tick(150);
+    assert.equal(banner.hasAttribute('data-stillfeed-hidden'), true);
+    page.window.__stillfeed.update(defaultRules(id, { block_ad_banners: false }));
+    await tick(150);
+    assert.equal(banner.hasAttribute('data-stillfeed-hidden'), false);
+  } finally { page.close(); }
+});
