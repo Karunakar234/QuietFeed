@@ -321,16 +321,6 @@ struct PlatformScreen: View {
                 if id != platform.id { intentRouter.pendingPlatformID = id }
             }
         }
-        // Strict Ad-Free Mode: an ad with no Skip control is playing. Playback is untouched; Leave stays up for as
-        // long as the ad lasts and clears when it ends, so there is always a way out of a frozen-looking player.
-        .overlay(alignment: .bottom) {
-            if !session.isMinimized, model?.adNoticeActive == true, saveFeedback == nil {
-                Banner(kind: .info, text: "This ad can't be skipped. Wait for it to finish, or leave \(platform.name).",
-                       actionTitle: "Leave", action: { close() })
-                    .padding(.bottom, Space.s8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
         .onChange(of: strictAdFree) { _, on in model?.setStrictAdFree(on) }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {
