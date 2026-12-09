@@ -43,3 +43,6 @@ Added provider accent palette, native installed app icons with local glyph fallb
 
 ## QF-FIRETV-024
 Fixed Phase 23 compile errors (named onClick argument in three call sites; failed run 48237998570). Added larger fullscreen transport status, visible remote hints, unknown-duration handling, paused control persistence and four presentation tests. Next: confirm new APK and runtime CI, then Settings redesign. No provider takeover or new Focus restrictions.
+
+## QF-FIRETV-025
+Settings is categorized into Manage apps, Favorites, Accounts and sessions, History and privacy, and About and compatibility. Back returns to categories with selection restoration; Home shortcuts open relevant categories. Existing confirmations and preferences preserved. Next: CI and device navigation checks, then simplified onboarding.

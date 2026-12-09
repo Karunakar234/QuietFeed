@@ -145,3 +145,7 @@ Native app icons are loaded from the installed package when available; otherwise
 ### TV transport controls
 
 Compatible non-YouTube fullscreen custom views display larger elapsed/total time, progress, playback state and remote shortcuts. The overlay remains while reported paused and hides after inactivity during playback. Missing duration or position is displayed as unknown. The shortcuts are labels for remote keys, not clickable buttons. Provider-owned YouTube and external native players are unchanged. Fixed the Phase 23 compile regression caused by positional callback arguments; new CI and physical verification pending.
+
+### TV Settings categories
+
+Settings opens a five-category menu instead of one long list. Each category has a breadcrumb and back action; remote Back returns to the originating category row. App and favorite settings remain persistent. Account actions use existing provider session management and destructive data actions retain confirmation dialogs. About shows the installed package version and provider compatibility. No Focus controls added.

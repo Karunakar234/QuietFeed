@@ -31,6 +31,9 @@ class MainActivity : Activity() {
     private var activeTab: View? = null
     private var lastPlatformId: String? = null
     private var returningToHome = false
+    private enum class SettingsSection { ROOT, APPS, FAVORITES, ACCOUNTS, HISTORY, ABOUT }
+    private var settingsSection = SettingsSection.ROOT
+    private var settingsReturn: SettingsSection? = null
 
     private fun <V : View> V.preferred(): V {
         if (preferredFocus == null) preferredFocus = this
@@ -42,13 +45,15 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         prefs.removeLegacyFocusSettings()
         store = RuleStore.get(this)
-        val saved = savedInstanceState?.getString("screen")?.let { Screen.valueOf(it) }
+        val saved = savedInstanceState?.getString("screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
+        settingsSection = savedInstanceState?.getString("settingsSection")?.let { runCatching { SettingsSection.valueOf(it) }.getOrNull() } ?: SettingsSection.ROOT
         show(saved ?: if (prefs.didOnboard) Screen.HOME else Screen.WELCOME)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("screen", screen.name)
+        outState.putString("settingsSection", settingsSection.name)
     }
 
     /** Coming back from a platform: refresh, so this week's count is current. */
@@ -94,13 +99,19 @@ class MainActivity : Activity() {
 
     private fun goBack() {
         when (screen) {
-            Screen.FILTERS, Screen.BLOCKING, Screen.STATS, Screen.SETTINGS -> show(Screen.HOME)
+            Screen.SETTINGS -> if (settingsSection != SettingsSection.ROOT) {
+                settingsReturn = settingsSection
+                settingsSection = SettingsSection.ROOT
+                show(Screen.SETTINGS)
+            } else show(Screen.HOME)
+            Screen.FILTERS, Screen.BLOCKING, Screen.STATS -> show(Screen.HOME)
             Screen.PICK -> show(Screen.WELCOME)
             else -> finish()
         }
     }
 
     private fun show(next: Screen) {
+        if (next != Screen.SETTINGS) { settingsSection = SettingsSection.ROOT; settingsReturn = null }
         screen = next
         preferredFocus = null
         activeTab = null
@@ -356,10 +367,10 @@ class MainActivity : Activity() {
         if (recent.isNotEmpty()) add(appShelf("Recently opened", recent, onSelected = ::selected))
         if (enabled.isEmpty()) {
             add(text("No apps enabled yet.", 20f, Ui.TEXT_MUTED))
-            add(pillButton("Choose apps") { show(Screen.SETTINGS) }, wrap())
+            add(pillButton("Choose apps") { openSettings(SettingsSection.APPS) }, wrap())
         } else {
             add(appShelf("All apps", enabled, restoreSelection = true, onSelected = ::selected))
-            if (favorites.isEmpty()) add(pillButton("Choose favorites") { show(Screen.SETTINGS) }, wrap())
+            if (favorites.isEmpty()) add(pillButton("Choose favorites") { openSettings(SettingsSection.FAVORITES) }, wrap())
         }
         add(insightsCard(), wrap())
         add(text("Inside a platform, the arrows move between videos and buttons, OK selects, and ≡ opens the menu.", 16f, Ui.TEXT_MUTED))
@@ -482,45 +493,94 @@ class MainActivity : Activity() {
             .setPositiveButton("Close", null).show()
     }
 
-    private fun settings(): View = vertical(32) {
-        add(text("Settings", 32f, bold = true))
-        add(pillButton("Provider compatibility") { showCompatibility() }, wrap())
-        add(vertical(12) {
-            add(text("Platforms on your home screen", 22f, bold = true))
-            store.platforms.forEach { platform ->
-                add(switchRow(platform.name, platform.tagline, { prefs.isEnabled(platform.id) }) { on ->
-                    prefs.setEnabled(platform.id, on)
-                }.preferred())
+    private fun openSettings(section: SettingsSection) {
+        settingsSection = section
+        settingsReturn = null
+        show(Screen.SETTINGS)
+    }
+
+    private fun settingsEntry(title: String, detail: String, action: () -> Unit): View = horizontal(16) {
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(76)
+        background = focusBackground(18)
+        setPadding(dp(24), dp(12), dp(24), dp(12))
+        add(vertical(4) {
+            add(text(title, 23f, bold = true))
+            add(text(detail, 16f, Ui.TEXT_MUTED))
+        }, 0, wrap(), 1f)
+        add(text("›", 28f, Ui.ACCENT), wrap())
+        makeFocusable(1.02f, onClick = action)
+    }
+
+    private fun settings(): View = vertical(16) {
+        val section = settingsSection
+        if (section == SettingsSection.ROOT) {
+            add(text("Settings", 32f, bold = true))
+            val enabled = store.platforms.count { prefs.isEnabled(it.id) }
+            val favorites = store.platforms.count { prefs.isEnabled(it.id) && prefs.isFavorite(it.id) }
+            val entries = listOf(
+                Triple(SettingsSection.APPS, "Manage apps", "$enabled enabled · choose what appears on Home"),
+                Triple(SettingsSection.FAVORITES, "Favorites", "$favorites favorites · organize your first shelf"),
+                Triple(SettingsSection.ACCOUNTS, "Accounts and sessions", "Provider sign-in and website session management"),
+                Triple(SettingsSection.HISTORY, "History and privacy", "Saved activity, statistics and local data"),
+                Triple(SettingsSection.ABOUT, "About and compatibility", "Version, provider support and remote help")
+            )
+            entries.forEach { (target, title, detail) ->
+                val row = settingsEntry(title, detail) { openSettings(target) }
+                if (settingsReturn == target) preferredFocus = row else row.preferred()
+                add(row)
             }
-        })
-        add(vertical(12) {
-            add(text("Favorite platforms", 22f, bold = true))
-            store.platforms.filter { prefs.isEnabled(it.id) }.forEach { platform ->
-                add(switchRow(platform.name, "Show first on Home", { prefs.isFavorite(platform.id) }) { on ->
-                    prefs.setFavorite(platform.id, on)
-                })
+            settingsReturn = null
+        } else {
+            val title = when (section) {
+                SettingsSection.APPS -> "Manage apps"
+                SettingsSection.FAVORITES -> "Favorites"
+                SettingsSection.ACCOUNTS -> "Accounts and sessions"
+                SettingsSection.HISTORY -> "History and privacy"
+                SettingsSection.ABOUT -> "About and compatibility"
+                SettingsSection.ROOT -> "Settings"
             }
-        })
-        add(vertical(12) {
-            add(text("Your data", 22f, bold = true))
-            add(text("Embedded providers share a website session store. External apps manage their own accounts.", 16f, Ui.TEXT_MUTED))
-            add(pillButton("Clear embedded provider sessions") { confirmClearSessions() }, wrap())
-            add(pillButton("Clear playback history") {
-                AlertDialog.Builder(this@MainActivity).setTitle("Clear playback history?")
-                    .setPositiveButton("Clear") { _, _ -> prefs.clearPlaybackHistory() }
-                    .setNegativeButton("Cancel", null).show()
-            }, wrap())
-            add(pillButton("Clear search history") {
-                AlertDialog.Builder(this@MainActivity).setTitle("Clear search history?")
-                    .setPositiveButton("Clear") { _, _ -> prefs.clearLauncherSearchHistory() }
-                    .setNegativeButton("Cancel", null).show()
-            }, wrap())
-            add(text("Resets the count of items filtered this week back to zero.", 16f, Ui.TEXT_MUTED))
-            add(horizontal { add(pillButton("Delete weekly insight data") { confirmResetInsights() }, wrap()) })
-            add(text("Signs you out of every platform in QuietFeed, clears your weekly insights and resets every switch, as on first launch.", 16f, Ui.TEXT_MUTED))
-            add(horizontal { add(pillButton("Delete my data") { confirmDeleteEverything() }.apply { setTextColor(Ui.DANGER) }, wrap()) })
-        })
-        add(text("QuietFeed is independent and not affiliated with Instagram, Meta, YouTube or Google.", 16f, Ui.TEXT_MUTED))
+            add(text("Settings  /  $title", 28f, bold = true))
+            add(pillButton("‹ All settings") { goBack() }, wrap())
+            when (section) {
+                SettingsSection.APPS -> store.platforms.forEach { platform ->
+                    add(switchRow(platform.name, Experience.compatibilityLabel(platform.id), { prefs.isEnabled(platform.id) }) { prefs.setEnabled(platform.id, it) }.preferred())
+                }
+                SettingsSection.FAVORITES -> {
+                    val enabled = store.platforms.filter { prefs.isEnabled(it.id) }
+                    if (enabled.isEmpty()) add(settingsEntry("Choose apps first", "Enable apps before adding favorites") { openSettings(SettingsSection.APPS) }.preferred())
+                    enabled.forEach { platform ->
+                        add(switchRow(platform.name, "Show on Favorites shelf", { prefs.isFavorite(platform.id) }) { prefs.setFavorite(platform.id, it) }.preferred())
+                    }
+                }
+                SettingsSection.ACCOUNTS -> {
+                    add(text("Sign in using each provider's own controls. Embedded providers share a website session store. External apps manage their own accounts.", 18f, Ui.TEXT_MUTED))
+                    add(settingsEntry("Clear embedded sessions", "Sign out of embedded sites; preserve saved library") { confirmClearSessions() }.preferred())
+                }
+                SettingsSection.HISTORY -> {
+                    add(settingsEntry("Clear playback history", "Remove recorded media positions") {
+                        AlertDialog.Builder(this@MainActivity).setTitle("Clear playback history?")
+                            .setPositiveButton("Clear") { _, _ -> prefs.clearPlaybackHistory() }
+                            .setNegativeButton("Cancel", null).show()
+                    }.preferred())
+                    add(settingsEntry("Clear search history", "Remove local recent search queries") {
+                        AlertDialog.Builder(this@MainActivity).setTitle("Clear search history?")
+                            .setPositiveButton("Clear") { _, _ -> prefs.clearLauncherSearchHistory() }
+                            .setNegativeButton("Cancel", null).show()
+                    })
+                    add(settingsEntry("Reset weekly statistics", "Clear reported filter counts") { confirmResetInsights() })
+                    add(settingsEntry("Delete my data", "Reset all local preferences and embedded sessions") { confirmDeleteEverything() })
+                }
+                SettingsSection.ABOUT -> {
+                    val version = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "Unknown" } catch (_: Exception) { "Unknown" }
+                    add(text("QuietFeed for Fire TV  •  $version", 22f, Ui.ACCENT, bold = true))
+                    add(settingsEntry("Provider compatibility", "View embedded, external and experimental routes") { showCompatibility() }.preferred())
+                    add(text("Use the direction buttons to navigate, OK to select, Menu for quick actions and Back to return.", 18f, Ui.TEXT_MUTED))
+                    add(text("QuietFeed is independent and not affiliated with its providers.", 16f, Ui.TEXT_MUTED))
+                }
+                SettingsSection.ROOT -> Unit
+            }
+        }
     }
 
     // MARK: Pieces
