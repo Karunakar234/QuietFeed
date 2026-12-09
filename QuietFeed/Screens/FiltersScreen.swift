@@ -49,7 +49,7 @@ struct FiltersScreen: View {
                     }
                     GlassSectionCard("Ads", symbol: "rectangle.slash") {
                         ToggleRow(title: "Strict Ad-Free Mode",
-                                  subtitle: "When an ad can't be skipped, pause instead of watching it. Every platform presses a provider's own Skip button when one appears.",
+                                  subtitle: "Every platform presses a provider's own Skip button when one appears. When an ad can't be skipped, QuietFeed says so and offers to leave. It never pauses, mutes, or hides it.",
                                   isOn: $strictAdFree)
                     }
                     if !quickControls.isEmpty {

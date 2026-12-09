@@ -495,8 +495,9 @@
       // How long the ad was on screen, in whole seconds; no clock time or media position.
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
       state.adStartedAt = 0;
+      // The notice closes with the ad, including between consecutive breaks, so each break is reported fresh.
+      if (state.strictReported) post({ type: 'adNotice', active: false });
       state.strictReported = false;
-      state.strictRepauses = 0;
       // Whether the play() hook has seen Spotify's player, and where it lives (no names or sources).
       if (isSpotify) noAd.played = !state.playedMedia ? 'none' : state.playedMedia.isConnected ? 'page' : 'detached';
       adLog(noAd);
@@ -545,26 +546,13 @@
       state.awaitingRecovery = true;
     }
 
-    // Strict Ad-Free Mode: an ad with nothing to press is not watched. The page is paused (a person's own
-    // action, never a change to the stream) and the app offers to leave. Resuming during the ad pauses again.
-    if (state.strictAdFree && !press && !skip) {
-      var playing = playingMedia();
-      if (playing) {
-        playing.pause();
-        // Whether the pause took: some players resume themselves, so this is checked, not assumed.
-        var held = playing.paused;
-        if (!state.strictReported) {
-          state.strictReported = true;
-          post({ type: 'strictAdStop' });
-          adLog({ mode: 'generic', ad: 'yes', strict: 'paused', held: held ? 'yes' : 'no' });
-        } else {
-          state.strictRepauses = (state.strictRepauses || 0) + 1;
-          adLog({ mode: 'generic', ad: 'yes', strict: 'repaused', held: held ? 'yes' : 'no', repauses: state.strictRepauses });
-        }
-      } else if (state.strictReported) {
-        adLog({ mode: 'generic', ad: 'yes', strict: 'held' });
-      }
-      return;
+    // Strict Ad-Free Mode: an ad with nothing to press is reported to the app, which offers a way out for as
+    // long as the ad lasts. Playback is never paused, muted, or hidden here: a paused player can stay frozen,
+    // and a loop fighting the provider's player is worse. The ad is not counted as removed.
+    if (state.strictAdFree && !press && !skip && !state.strictReported) {
+      state.strictReported = true;
+      post({ type: 'adNotice', active: true });
+      adLog({ mode: 'generic', ad: 'yes', strict: 'notice', outcome: 'not-removed' });
     }
 
     if (pressOnly) {

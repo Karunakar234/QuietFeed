@@ -69,25 +69,27 @@ test('global rule: an ad without Skip plays normally when Strict Ad-Free Mode is
   page.close();
 });
 
-test('Strict Ad-Free Mode: an ad without Skip pauses the page and is reported once per ad', async () => {
+test('Strict Ad-Free Mode: an ad without Skip is reported, never paused, and cleared when it ends', async () => {
   const page = boot({ html: player(), strict: true });
   const media = controllable(page.document.getElementById('v'));
   media.resume();
   await tick(1300);
-  assert.ok(media.pauses() >= 1, 'paused');
-  media.resume(); // the person presses play during the same ad
+  const notices = () => page.messages.filter(m => m.type === 'adNotice');
+  assert.equal(media.pauses(), 0, 'playback is never paused');
+  assert.deepEqual(notices().map(m => m.active), [true], 'one notice per ad, however long it lasts');
   await tick(1200);
-  assert.ok(media.pauses() >= 2, 'paused again while the ad lasts');
-  assert.equal(page.messages.filter(m => m.type === 'strictAdStop').length, 1, 'one report per ad');
-  // The ad ends; the next ad is reported again.
+  assert.equal(notices().length, 1, 'no repeat while the same ad plays');
+  assert.ok(lines(page).some(l => l.includes('strict=notice') && l.includes('outcome=not-removed')));
+  // The ad ends: the notice clears. A consecutive break is reported again.
   page.document.getElementById('label').remove();
   await tick(1200);
+  assert.deepEqual(notices().map(m => m.active), [true, false]);
   const next = page.document.createElement('span');
   next.textContent = 'Ad 0:10';
   page.document.querySelector('.player').append(next);
-  media.resume();
   await tick(1200);
-  assert.equal(page.messages.filter(m => m.type === 'strictAdStop').length, 2);
+  assert.deepEqual(notices().map(m => m.active), [true, false, true]);
+  assert.equal(media.pauses(), 0);
   page.close();
 });
 
@@ -110,17 +112,17 @@ test('Strict Ad-Free Mode: no ad means playback is never paused', async () => {
   page.close();
 });
 
-test('Strict Ad-Free Mode on Spotify: an ad named in the tab title is paused rather than muted', async () => {
+test('Strict Ad-Free Mode on Spotify: the existing mute-and-skip still applies and the ad is reported', async () => {
   const page = boot({ url: 'https://open.spotify.com/', id: 'spotify', html: '<main></main>', strict: true,
     rules: defaultRules('spotify') });
   const audio = new page.window.Audio();
   const media = controllable(audio);
-  // Through the page's (hooked) HTMLMediaElement.prototype.play, as Spotify's own player calls it.
   page.window.HTMLMediaElement.prototype.play.call(audio);
   media.resume();
   page.document.title = 'Advertisement';
   await tick(1300);
-  assert.ok(media.pauses() >= 1);
-  assert.equal(audio.muted, false, 'Strict mode pauses; it does not also mute');
+  assert.equal(media.pauses(), 0, 'never paused');
+  assert.equal(audio.muted, true, "Spotify's own handling is unchanged");
+  assert.ok(page.messages.some(m => m.type === 'adNotice' && m.active === true));
   page.close();
 });

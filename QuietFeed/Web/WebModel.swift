@@ -30,8 +30,9 @@ final class WebModel: NSObject {
     /// True while the person is scrolling down through the page: the screen hides its own bar
     /// and margins so the site gets the whole screen, leaving just a Close button.
     private(set) var isImmersive = false
-    /// Bumped each time Strict Ad-Free Mode stops playback for an ad with no Skip control (QF-ZERO-ADS-001).
-    private(set) var strictAdStops = 0
+    /// True while an ad with no Skip control is playing and Strict Ad-Free Mode is on (QF-ZERO-ADS-001).
+    /// Playback is never touched; the screen offers a way out until the ad ends.
+    private(set) var adNoticeActive = false
     /// The page's extra tabs: pop-ups it opened, sign-in tabs, and Open in New Tab (QF-AUTH-BROWSER-001).
     private(set) var tabs: [BrowserTab] = []
     /// The tab on screen over the page; nil shows the page itself.
@@ -1670,9 +1671,10 @@ final class WebModel: NSObject {
         case "hidden":
             guard let count = body["count"] as? NSNumber else { return }
             insights.recordHidden(min(max(count.intValue, 0), Self.maxHiddenPerMessage))
-        case "strictAdStop":
+        case "adNotice":
             guard message.frameInfo.isMainFrame else { return }
-            strictAdStops += 1
+            let active = (body["active"] as? Bool) ?? false
+            if active != adNoticeActive { adNoticeActive = active }
         case "videoFullscreen":
             let active = (body["active"] as? Bool) ?? false
             if active != isVideoFullscreen { isVideoFullscreen = active }
