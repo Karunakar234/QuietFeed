@@ -1,6 +1,7 @@
 name: Fire TV API 25 runtime
 on:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:

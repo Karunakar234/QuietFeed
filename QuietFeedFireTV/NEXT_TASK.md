@@ -58,3 +58,6 @@ Reduced repeated icon package lookups with a per-screen constant-state cache, ca
 
 ## QF-FIRETV-029
 Added five local Android instrumentation cases for tab D-pad links, shelf movement, settings Back restoration, onboarding recreation/skip, and keyboard editing/submission. Fixed disabled-view focus search and keyboard deletion cursor. Tests use isolated seeded preferences restored afterward. No builds or tests executed per owner direction. Next: Phase 30 final manual validation and verified APK publication.
+
+## QF-FIRETV-030 — Final validation
+All planned feature phases 21–29 implemented. A deliberately gated workflow-file push starts the final validation once; ordinary source commits do not build. API 25 runtime must pass before APK build, JVM tests, signature/shared-assets checks and publication. Manual dispatch remains available. Results and physical Fire TV validation are pending; do not mark them passed without evidence.

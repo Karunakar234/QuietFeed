@@ -165,3 +165,7 @@ Launcher icon lookup is reused within a screen render, without sharing mutable d
 ### Remote regression coverage
 
 Five emulator instrumentation cases cover tabs, horizontal shelves, settings Back, onboarding selection restoration and local keyboard editing. These tests do not verify physical Fire TV remote behavior, live provider playback or sign-in. Phase 29 tests are authored but not executed; both Fire TV workflows remain manual-only until final validation.
+
+### Final release validation
+
+The final release workflow runs API 25 instrumentation before the APK build and publication. Normal source commits do not trigger a build. The explicitly named Phase 30 workflow-file commit triggers this final run; later releases can be manually dispatched. Until the new run succeeds, the previously published APK remains the verified build. Physical device and provider playback remain separate checks.

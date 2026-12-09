@@ -4,6 +4,10 @@ name: Fire TV APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/firetv-apk.yml'
 
 permissions:
   contents: write
@@ -13,7 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  runtime:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'QF-FIRETV-030 final validation and APK release'
+    uses: ./.github/workflows/firetv-runtime.yml
+    permissions:
+      contents: read
   build:
+    needs: runtime
     runs-on: ubuntu-latest
     defaults:
       run:
