@@ -28,3 +28,6 @@ Per-platform Focus exceptions, custom duration, countdown, and local daily launc
 
 ## QF-FIRETV-019 — Owner direction: no Focus controls
 Removed timers, quotas, launch restrictions and obsolete policy tests. Blocking is now content-filter controls only. Do not reintroduce Focus or usage restrictions. Next: verify new APK and API 25 runtime, audit existing filter capabilities and improve provider compatibility without promising ad removal. Phase 18 APK passed (48236679967).
+
+## QF-FIRETV-020
+Added per-provider reported-filter counters and explicit external-app capability disclosure; preserved aggregate statistics and filter settings. Phase 19 APK passed (48237013226). Next: test new counters and audit live provider filtering, without Focus controls or unsupported guarantees.

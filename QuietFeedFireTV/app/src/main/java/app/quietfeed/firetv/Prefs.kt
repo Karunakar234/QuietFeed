@@ -182,26 +182,42 @@ class Prefs(context: Context) {
     fun dailyHidden(): IntArray {
         val counts = IntArray(7)
         if (prefs.getString("insights.week", null) != currentWeekStart()) return counts
-        val saved = JSONArray(prefs.getString("insights.counts", "[]"))
-        for (i in 0 until minOf(7, saved.length())) counts[i] = saved.getInt(i)
+        val saved = try { JSONArray(prefs.getString("insights.counts", "[]")) } catch (_: org.json.JSONException) { return counts }
+        for (i in 0 until minOf(7, saved.length())) counts[i] = saved.optInt(i, 0).coerceIn(0, Int.MAX_VALUE / 7)
         return counts
     }
 
     fun totalHidden(): Int = dailyHidden().sum()
 
+    fun providerHidden(platformId: String): Int {
+        if (prefs.getString("insights.provider.week", null) != currentWeekStart()) return 0
+        val saved = try { JSONObject(prefs.getString("insights.providers", "{}") ?: "{}") } catch (_: org.json.JSONException) { return 0 }
+        return saved.optInt(platformId, 0).coerceAtLeast(0)
+    }
+
     @Synchronized
-    fun recordHidden(count: Int) {
-        if (count <= 0) return
+    fun recordHidden(count: Int, platformId: String? = null) {
+        if (count !in 1..10000) return
+        val week = currentWeekStart()
         val counts = dailyHidden()
-        counts[todayIndex()] += count
-        prefs.edit()
-            .putString("insights.week", currentWeekStart())
+        val day = todayIndex()
+        counts[day] = (counts[day].toLong() + count).coerceAtMost((Int.MAX_VALUE / 7).toLong()).toInt()
+        val editor = prefs.edit()
+            .putString("insights.week", week)
             .putString("insights.counts", JSONArray(counts.toList()).toString())
-            .apply()
+        if (platformId != null) {
+            val saved = if (prefs.getString("insights.provider.week", null) == week) {
+                try { JSONObject(prefs.getString("insights.providers", "{}") ?: "{}") } catch (_: org.json.JSONException) { JSONObject() }
+            } else JSONObject()
+            saved.put(platformId, (saved.optInt(platformId, 0).coerceAtLeast(0).toLong() + count).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            editor.putString("insights.provider.week", week).putString("insights.providers", saved.toString())
+        }
+        editor.apply()
     }
 
     fun resetInsights() {
-        prefs.edit().remove("insights.week").remove("insights.counts").apply()
+        prefs.edit().remove("insights.week").remove("insights.counts")
+            .remove("insights.provider.week").remove("insights.providers").apply()
     }
 
     /** Back to first launch: every switch, every platform, onboarding and insights. */

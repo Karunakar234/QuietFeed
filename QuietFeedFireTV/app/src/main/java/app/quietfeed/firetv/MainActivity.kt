@@ -360,6 +360,11 @@ class MainActivity : Activity() {
                 }
             })
         }
+        val external = store.platforms.filter { prefs.isEnabled(it.id) && Experience.of(it.id) is Experience.NativeApp }
+        if (external.isNotEmpty()) {
+            add(text("External apps — filtering unavailable", 22f, bold = true))
+            add(text(external.joinToString(", ") { it.name }, 18f, Ui.TEXT_MUTED))
+        }
         add(text("Filters are provider-dependent. External apps and provider-enforced video ads cannot be blocked by this screen.", 16f, Ui.TEXT_MUTED))
         add(pillButton("All filters") { show(Screen.FILTERS) }, wrap())
     }
@@ -375,7 +380,14 @@ class MainActivity : Activity() {
             })
         }
         add(pillButton("Refresh") { show(Screen.STATS) }.preferred(), wrap())
-        add(text("Counts are reported by QuietFeed filters; external apps are not measured.", 16f, Ui.TEXT_MUTED))
+        add(text("By provider — reported filtered items", 24f, bold = true))
+        store.platforms.filter { Experience.of(it.id) is Experience.InApp }.forEach { platform ->
+            add(horizontal(12) {
+                add(text(platform.name, 18f), 0, wrap(), 1f)
+                add(text(prefs.providerHidden(platform.id).toString(), 18f, Ui.ACCENT), wrap())
+            })
+        }
+        add(text("Counts are reported by embedded filters, not verified ad removals. Earlier totals may lack provider attribution. Older WebViews may not report; external apps are not measured.", 16f, Ui.TEXT_MUTED))
     }
 
     private fun showCompatibility() {

@@ -114,8 +114,8 @@ class PlayerActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = RuleStore.get(this)
         prefs = Prefs(this)
-        bridge = PageBridge(prefs)
         platform = intent.getStringExtra(EXTRA_PLATFORM)?.let { store.platform(it) } ?: run { finish(); return }
+        bridge = PageBridge(prefs, platform.id)
         experience = Experience.of(platform.id) as? Experience.InApp ?: run { finish(); return }
         val rules = currentRules()
         guard = NavigationGuard(platform, rules)

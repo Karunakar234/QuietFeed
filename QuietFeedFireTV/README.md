@@ -125,3 +125,7 @@ Successful main-branch APK builds also commit the verified binary, SHA-256 check
 ### Content blocking (current)
 
 Focus timers, per-platform launch restrictions and daily quotas are removed at the owner's request. Legacy restriction keys are cleared without deleting filter preferences, favorites, history or cookies. Blocking now exposes existing compatible ad/content filter toggles using the same preferences as Filters. No new ad interception, system-wide filtering or guaranteed removal of provider-enforced ads is introduced.
+
+### Filter reporting
+
+New bridge reports are attributed to the current embedded provider and stored in weekly per-provider counters. Historical totals remain intact; older reports are not retroactively assigned. Counts describe reported filtered items, not verified ads removed. External native apps remain unfiltered. Phase 19 APK passed; Phase 20 CI pending.
