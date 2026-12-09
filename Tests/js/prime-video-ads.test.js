@@ -555,3 +555,49 @@ test('Prime Conceal: a delayed Skip does not release an existing cover', async (
     assert.equal(page.msgs('primeAdCover').at(-1).active, false);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-ADS-007: discovery must not depend on the page calling play().
+test('Prime Conceal: nested open shadow media discovered without a play hook', async () => {
+  const page = load({
+    url: URL, html: '<div id="outer"></div>', rules: defaultRules('amazon_prime'),
+    beforeBoot: w => {
+      const outer = w.document.getElementById('outer').attachShadow({ mode: 'open' });
+      outer.innerHTML = '<div id="inner"></div>';
+      const inner = outer.getElementById('inner').attachShadow({ mode: 'open' });
+      inner.innerHTML = player();
+      Object.defineProperty(inner.getElementById('media'), 'paused', { value: false, configurable: true });
+    },
+    afterEngine: w => w.__stillfeed.setPrimeAdMode('conceal')
+  });
+  try {
+    await tick(1300);
+    const media = page.document.getElementById('outer').shadowRoot.getElementById('inner').shadowRoot.getElementById('media');
+    assert.equal(media.muted, true);
+    assert.ok(page.messages.some(m => m.type === 'primeAdCover' && m.active));
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: unrelated preview media is never muted instead of the player', async () => {
+  const page = modePlayer('conceal');
+  try {
+    const preview = page.document.createElement('video');
+    Object.defineProperty(preview, 'paused', { value: false, configurable: true });
+    page.document.body.prepend(preview);
+    await preview.play();
+    await tick(1300);
+    assert.equal(preview.muted, false);
+    assert.equal(page.media.muted, true);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: unrelated ad timer outside a recognised player is ignored', async () => {
+  const page = load({
+    url: URL, html: '<video></video><div class="ad-timer">Ad 0:15</div>', rules: defaultRules('amazon_prime'),
+    afterEngine: w => w.__stillfeed.setPrimeAdMode('conceal')
+  });
+  try {
+    await tick(1300);
+    assert.equal(page.messages.filter(m => m.type === 'primeAdCover').length, 0);
+  } finally { page.close(); }
+});

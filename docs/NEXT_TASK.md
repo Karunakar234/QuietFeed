@@ -1,8 +1,12 @@
 # Next Task
 
-## Next phase: QF-PRIME-ADS-007 — shadow DOM and media discovery
+## Next phase: QF-PRIME-ADS-008 — fullscreen and mini-player presentation
 
-Review Prime-only player discovery, late media initialization, open shadow roots and stale media references. Preserve player boundaries and avoid unsupported detection claims. Builds/tests deferred until phase 8.
+Inspect native overlay layering and fullscreen/PiP behavior. Ensure unsupported presentation surfaces are clearly reported, keep normal provider controls, and avoid claiming full coverage without device evidence. Builds/tests deferred until phase 8.
+
+## QF-PRIME-ADS-007 / Phase 4 — scoped shadow media discovery (2026-12-09)
+
+Discover connected media inside recognised Prime player boundaries, including nested open shadow roots and media initialized without a play() call. Prefer active tracked Prime media over unrelated previews; never apply Prime concealment to unscoped media. Reset stale discovery and Skip state when media disappears and associate stall tracking with the selected media. Three synthetic fixtures added; no builds or tests executed. Closed shadow roots, unrecognised provider markup and actual signed-in player selection remain unverified. No protected stream changes.
 
 ## QF-PRIME-ADS-006 / Phase 3 — Skip outcome and concealment reliability (2026-12-09)
 
