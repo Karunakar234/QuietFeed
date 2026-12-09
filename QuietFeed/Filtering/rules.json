@@ -1,5 +1,6 @@
 {
-  "version": 15,
+  "version": 16,
+  "network_blocks": ["^https?://([a-z0-9-]+\\.)*doubleclick\\.net/", "^https?://([a-z0-9-]+\\.)*googlesyndication\\.com/", "^https?://([a-z0-9-]+\\.)*googleadservices\\.com/", "^https?://([a-z0-9-]+\\.)*youtube\\.com/pagead/", "^https?://([a-z0-9-]+\\.)*youtube\\.com/api/stats/ads"],
   "platforms": [
     {"id": "instagram", "name": "Instagram", "base_url": "https://www.instagram.com/", "allowed_hosts": ["instagram.com", "facebook.com"], "symbol": "camera", "is_pro": false},
     {"id": "youtube", "name": "YouTube", "base_url": "https://m.youtube.com/", "allowed_hosts": ["youtube.com", "accounts.google.com"], "symbol": "play.rectangle", "is_pro": false},

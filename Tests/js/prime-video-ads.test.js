@@ -197,3 +197,21 @@ test('Prime: free-trial sign-up cards are hidden; Play and "Watch for free" stay
   for (const id of ['play', 'free', 'mention']) assert.ok(!hidden(id), id);
   page.close();
 });
+
+// QF-PRIME-AD-005: the deep searches share a two-second shadow-root cache, so a playing ad no longer walks
+// every element of the page and of each shadow root on every check.
+test('Prime: repeated ad checks do not re-walk the whole page each time', { timeout: 20000 }, async () => {
+  const page = shadowPlayer({ skip: false });
+  let walks = 0;
+  for (const proto of [page.window.Document.prototype, page.window.Element.prototype, page.window.DocumentFragment.prototype]) {
+    const original = proto.querySelectorAll;
+    proto.querySelectorAll = function (selector) {
+      if (selector === '*') walks++;
+      return original.call(this, selector);
+    };
+  }
+  page.media.play();
+  await tick(3900); // about eight checks while the ad stays on screen
+  assert.ok(walks <= 6, `full-page walks: ${walks}`);
+  page.close();
+});

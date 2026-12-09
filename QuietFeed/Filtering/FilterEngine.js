@@ -219,14 +219,29 @@
     return !!(node && node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
   }
 
+  // Open shadow roots directly under a root, cached briefly per root. The ad check runs every half second
+  // on video pages, and walking every element of every shadow level each time was the main cost of the
+  // deep searches below. Players attach their shadow roots once, so a two-second cache misses nothing.
+  var SHADOW_CACHE_MS = 2000;
+  var shadowCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function childShadowRoots(root) {
+    var now = Date.now();
+    var cached = shadowCache && shadowCache.get(root);
+    if (cached && now - cached.at < SHADOW_CACHE_MS) return cached.roots;
+    var roots = [];
+    var elements = root.querySelectorAll('*');
+    for (var i = 0; i < elements.length; i++) if (elements[i].shadowRoot) roots.push(elements[i].shadowRoot);
+    if (shadowCache) shadowCache.set(root, { at: now, roots: roots });
+    return roots;
+  }
+
   function queryDeep(selector, root) {
     root = root || document;
     var match = root.querySelector(selector);
     if (match) return match;
-    var elements = root.querySelectorAll('*');
-    for (var i = 0; i < elements.length; i++) {
-      if (!elements[i].shadowRoot) continue;
-      match = queryDeep(selector, elements[i].shadowRoot);
+    var shadows = childShadowRoots(root);
+    for (var i = 0; i < shadows.length; i++) {
+      match = queryDeep(selector, shadows[i]);
       if (match) return match;
     }
     return null;
@@ -245,10 +260,9 @@
     for (var i = 0; i < matches.length; i++) {
       if (test(matches[i])) return matches[i];
     }
-    var elements = root.querySelectorAll('*');
-    for (var j = 0; j < elements.length; j++) {
-      if (!elements[j].shadowRoot) continue;
-      var match = queryDeepVisible(selector, elements[j].shadowRoot, test);
+    var shadows = childShadowRoots(root);
+    for (var j = 0; j < shadows.length; j++) {
+      var match = queryDeepVisible(selector, shadows[j], test);
       if (match) return match;
     }
     return null;
@@ -267,10 +281,9 @@
       var control = controls[i];
       if (pattern.test(controlLabel(control)) && isVisible(control)) return control;
     }
-    var elements = root.querySelectorAll('*');
-    for (var j = 0; j < elements.length; j++) {
-      if (!elements[j].shadowRoot) continue;
-      var match = findVisibleControlByText(pattern, elements[j].shadowRoot);
+    var shadows = childShadowRoots(root);
+    for (var j = 0; j < shadows.length; j++) {
+      var match = findVisibleControlByText(pattern, shadows[j]);
       if (match) return match;
     }
     return null;
@@ -288,10 +301,9 @@
         return candidate;
       }
     }
-    var elements = root.querySelectorAll('*');
-    for (var j = 0; j < elements.length; j++) {
-      if (!elements[j].shadowRoot) continue;
-      var match = findPrimeAdLabel(elements[j].shadowRoot);
+    var shadows = childShadowRoots(root);
+    for (var j = 0; j < shadows.length; j++) {
+      var match = findPrimeAdLabel(shadows[j]);
       if (match) return match;
     }
     return null;

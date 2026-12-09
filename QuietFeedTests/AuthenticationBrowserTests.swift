@@ -231,6 +231,11 @@ private final class StubNavigationAction: WKNavigationAction {
         #expect(list != nil, "the bundled block rules compile")
         let rules = try #require(try JSONSerialization.jsonObject(with: Data(AdBlocker.rules.utf8)) as? [[String: Any]])
         #expect(rules.count == 5)
+        #expect(BundledRuleProvider.loadNow().networkBlocks?.count == 5, "block rules come from rules.json")
+        // A block that would cut off a platform's own site is rejected by validation.
+        let set = BundledRuleProvider.loadNow()
+        let unsafe = RuleSet(version: 1, platforms: set.platforms, rules: [], networkBlocks: ["^https?://([a-z0-9-]+\\.)*youtube\\.com/"])
+        #expect(unsafe.validationIssues.contains { $0.contains("matches youtube") })
         let store = RuleStore(provider: BundledRuleProvider())
         await store.load()
         let platform = try #require(store.platform(id: "youtube"))

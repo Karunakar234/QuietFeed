@@ -17,15 +17,13 @@ enum AdBlocker {
     /// The compiled rules, kept after the first load so every page attaches them instantly.
     private(set) static var compiled: WKContentRuleList?
 
-    static let rules = #"""
-    [
-      {"trigger": {"url-filter": "^https?://([a-z0-9-]+\\.)*doubleclick\\.net/"}, "action": {"type": "block"}},
-      {"trigger": {"url-filter": "^https?://([a-z0-9-]+\\.)*googlesyndication\\.com/"}, "action": {"type": "block"}},
-      {"trigger": {"url-filter": "^https?://([a-z0-9-]+\\.)*googleadservices\\.com/"}, "action": {"type": "block"}},
-      {"trigger": {"url-filter": "^https?://([a-z0-9-]+\\.)*youtube\\.com/pagead/"}, "action": {"type": "block"}},
-      {"trigger": {"url-filter": "^https?://([a-z0-9-]+\\.)*youtube\\.com/api/stats/ads"}, "action": {"type": "block"}}
-    ]
-    """#
+    /// Built from `network_blocks` in rules.json, so block rules are reviewed with the other bundled rules.
+    static let rules: String = {
+        let filters = BundledRuleProvider.loadNow().networkBlocks ?? []
+        let list = filters.map { ["trigger": ["url-filter": $0], "action": ["type": "block"]] }
+        guard let data = try? JSONSerialization.data(withJSONObject: list, options: [.sortedKeys]) else { return "[]" }
+        return String(data: data, encoding: .utf8) ?? "[]"
+    }()
 
     /// Attaches the rules to a page's controller without holding up its load: at once when already
     /// compiled (the usual case, see `prepare`), otherwise as soon as they are, for the page's next requests.
