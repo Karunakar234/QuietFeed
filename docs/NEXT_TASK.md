@@ -1,8 +1,12 @@
 # Next Task
 
-## Next phase: QF-PRIME-ADS-005 — trusted frame lifecycle
+## Next phase: QF-PRIME-ADS-006 — Skip outcome and concealment reliability
 
-Coordinate trusted Prime player-frame events with native cover/stop state, safe origin checks and navigation cleanup. Preserve existing session and provider controls. Do not build, run tests or open a PR until all implementation phases finish.
+Keep confirmed ad concealment until the official Skip outcome is observed; review disabled/delayed controls, retries, recovery and mode changes without altering protected streams. Add focused fixtures. Builds/tests deferred until phase 8.
+
+## QF-PRIME-ADS-005 / Phase 2 — trusted player-frame lifecycle (2026-12-09)
+
+Prime-only HTTPS child-frame ad presentation messages are origin-gated against the active platform, main page and enabled skip rule. Native overlay state aggregates independent main/child reports; child reports use ephemeral UUIDs, bounded storage and heartbeat expiry. Explicit Watch ad routes to reporting stopped frames. Navigation, process termination, rule disable and shutdown clear native state. Existing main-frame-only policy remains for every other bridge message. No build or tests executed. Live frame origin, background heartbeat, fullscreen and cross-frame mode updates remain unverified.
 
 Prime reliability roadmap: 1 mode defaults; 2 frame-aware events; 3 Skip outcome and concealment; 4 shadow DOM/media discovery; 5 fullscreen/PiP UI; 6 mode synchronization; 7 sanitized diagnostics and regression fixtures; 8 consolidated validation.
 

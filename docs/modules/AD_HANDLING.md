@@ -1,5 +1,10 @@
 # Ad Handling
 
+## QF-PRIME-ADS-005 / Phase 2 — trusted player-frame lifecycle (2026-12-09)
+
+Prime-only HTTPS child-frame ad presentation messages are origin-gated against the active platform, main page and enabled skip rule. Native overlay state aggregates independent main/child reports; child reports use ephemeral UUIDs, bounded storage and heartbeat expiry. Explicit Watch ad routes to reporting stopped frames. Navigation, process termination, rule disable and shutdown clear native state. Existing main-frame-only policy remains for every other bridge message. No build or tests executed. Live frame origin, background heartbeat, fullscreen and cross-frame mode updates remain unverified.
+
+
 ## QF-PRIME-ADS-004 / Phase 1 — consistent mode defaults (2026-12-09)
 
 Conceal is the shared native fallback for absent or invalid Prime mode preferences. Explicit saved Standard, Conceal and Strict choices are preserved. Filters and player settings use the same fallback. UI and rule descriptions explain detection, audio and cover limitations, and the Skip ads prerequisite. No builds or tests executed; signed-in playback unverified. No provider stream changes.

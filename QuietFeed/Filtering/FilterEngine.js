@@ -45,6 +45,8 @@
     // The ad always plays in full in Prime's own player: nothing is seeked, skipped, sped up, or removed.
     primeAdMode: 'standard',
     primeAd: null,
+    primeFrameID: null,
+    primeFrameLastReport: 0,
     strictReported: false
   };
 
@@ -463,6 +465,23 @@
   // indicator must never hide the programme), or when the page leaves.
   var STALE_AD_MS = 5 * 60 * 1000;
   var MUTE_STALL_MS = 6000;
+  // An ephemeral document identifier is used only for native overlay aggregation.
+  // Do not send media URLs, identifiers, page content or account details.
+  function reportPrimeFrame(force) {
+    if (window === window.top || platformId() !== 'amazon_prime') return;
+    var now = Date.now();
+    if (!force && now - state.primeFrameLastReport < 2000) return;
+    if (!state.primeFrameID) {
+      if (!window.crypto || typeof window.crypto.randomUUID !== 'function') return;
+      state.primeFrameID = window.crypto.randomUUID();
+    }
+    var ad = state.primeAd;
+    state.primeFrameLastReport = now;
+    post({ type: 'primeFrameAdState', frameID: state.primeFrameID,
+      covered: !!(ad && ad.mode === 'conceal' && !ad.released),
+      stopped: !!(ad && ad.stopped && !ad.resumeRequested && !ad.released) });
+  }
+
   function primeHandleAd(skipVisible, countdown) {
     if (state.primeAdMode === 'standard' || skipVisible) { primeEndAd('skip-available'); return; }
     var now = Date.now();
@@ -506,6 +525,7 @@
         primeLog({ event: 'mute-reverted', reason: 'no-progress' });
       }
     }
+    reportPrimeFrame(false);
   }
   function primeRestoreAudio(ad) {
     (ad.saved || []).forEach(function (x) {
@@ -517,6 +537,7 @@
     var ad = state.primeAd;
     if (!ad) return;
     state.primeAd = null;
+    reportPrimeFrame(true);
     if (ad.released && reason !== 'leave') return;
     primeRestoreAudio(ad);
     if (ad.mode === 'conceal') post({ type: 'primeAdCover', active: false });
@@ -1373,6 +1394,8 @@
     primeResume: function () {
       var ad = state.primeAd;
       var media = ad && ad.stoppedMedia;
+      if (ad) ad.resumeRequested = true;
+      reportPrimeFrame(true);
       if (media && media.isConnected && !media.ended && media.paused) {
         media.play().then(function () { primeLog({ event: 'strict-resume', result: 'played' }); },
           function (e) { primeLog({ event: 'strict-resume', result: 'failed', error: (e && e.name) || 'unknown' }); });

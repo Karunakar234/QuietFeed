@@ -37,6 +37,58 @@ final class WebModel: NSObject {
     private(set) var primeAdCovered = false
     /// Strict mode: a Prime ad with no Skip control was paused once; the screen offers Leave or Watch ad.
     private(set) var primeAdStopped = false
+    // Child frame reports expire if the frame navigates or disappears without pagehide.
+    private struct PrimeFrameAd {
+        let frame: WKFrameInfo
+        let covered: Bool
+        let stopped: Bool
+        let updatedAt: Date
+    }
+    @ObservationIgnored private var primeFrameAds: [UUID: PrimeFrameAd] = [:]
+    @ObservationIgnored private var primeFrameExpiryTask: Task<Void, Never>?
+    @ObservationIgnored private var primeMainCovered = false
+    @ObservationIgnored private var primeMainStopped = false
+
+    private func refreshPrimeFrameState() {
+        primeAdCovered = primeMainCovered || primeFrameAds.values.contains { $0.covered }
+        primeAdStopped = primeMainStopped || primeFrameAds.values.contains { $0.stopped }
+    }
+
+    private func clearPrimeFrameState() {
+        primeFrameExpiryTask?.cancel()
+        primeFrameExpiryTask = nil
+        primeFrameAds.removeAll()
+        primeMainCovered = false
+        primeMainStopped = false
+        refreshPrimeFrameState()
+    }
+
+    private func receivePrimeFrameState(_ body: [String: Any], frame: WKFrameInfo) {
+        guard let raw = body["frameID"] as? String, raw.count == 36,
+              let id = UUID(uuidString: raw),
+              let covered = body["covered"] as? Bool,
+              let stopped = body["stopped"] as? Bool else { return }
+        if !covered && !stopped {
+            primeFrameAds.removeValue(forKey: id)
+        } else {
+            guard primeFrameAds[id] != nil || primeFrameAds.count < 16 else { return }
+            primeFrameAds[id] = PrimeFrameAd(frame: frame, covered: covered, stopped: stopped, updatedAt: .now)
+        }
+        refreshPrimeFrameState()
+        guard !primeFrameAds.isEmpty, primeFrameExpiryTask == nil else { return }
+        primeFrameExpiryTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, let self else { return }
+                self.primeFrameAds = self.primeFrameAds.filter { Date.now.timeIntervalSince($0.value.updatedAt) < 7 }
+                self.refreshPrimeFrameState()
+                if self.primeFrameAds.isEmpty {
+                    self.primeFrameExpiryTask = nil
+                    return
+                }
+            }
+        }
+    }
     /// The page's extra tabs: pop-ups it opened, sign-in tabs, and Open in New Tab (QF-AUTH-BROWSER-001).
     private(set) var tabs: [BrowserTab] = []
     /// The tab on screen over the page; nil shows the page itself.
@@ -530,7 +582,18 @@ final class WebModel: NSObject {
 
     /// "Watch ad" after a Strict stop: Prime's player plays again, and this ad is not paused a second time.
     func resumePrimeAd() {
-        primeAdStopped = false
+        primeMainStopped = false
+        let stoppedFrames = primeFrameAds.filter { $0.value.stopped }
+        for (id, entry) in stoppedFrames {
+            primeFrameAds.removeValue(forKey: id)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                _ = try? await self.webView.callAsyncJavaScript(
+                    "window.__stillfeed && window.__stillfeed.primeResume();",
+                    arguments: [:], in: entry.frame, contentWorld: .page)
+            }
+        }
+        refreshPrimeFrameState()
         webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.primeResume();")
     }
 
@@ -587,6 +650,7 @@ final class WebModel: NSObject {
     /// Immediately silences the page before its SwiftUI container disappears. WebKit processes
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
+        clearPrimeFrameState()
         closeAllTabs(recheck: false)
         isVideoFullscreen = false
         retryTask?.cancel()
@@ -1088,6 +1152,7 @@ final class WebModel: NSObject {
 
     /// Called when a switch changes on the Filters screen. Applies to the open page at once.
     func updateRules(_ rules: [FilterRule]) {
+        if platform.id == "amazon_prime", !rules.contains(where: { $0.action == FilterRule.Action.skipAds }) { clearPrimeFrameState() }
         navGuard = NavigationGuard(platform: platform, rules: rules)
         diagnostics.enabledFilterNames = rules.map(\.title)
         let controller = webView.configuration.userContentController
@@ -1691,6 +1756,18 @@ final class WebModel: NSObject {
     fileprivate func handleMessage(_ message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let host = message.frameInfo.securityOrigin.host
+        // Narrow exception: only Prime ad UI state, never other bridge capabilities.
+        if type == "primeFrameAdState" {
+            guard message.webView === webView,
+                  !message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  navGuard.isTrustedPrimeFrameOrigin(host: host),
+                  let topHost = webView.url?.host,
+                  navGuard.isTrustedMessageOrigin(host: topHost, isMainFrame: true),
+                  navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
+            receivePrimeFrameState(body, frame: message.frameInfo)
+            return
+        }
         guard navGuard.isTrustedMessageOrigin(host: host, isMainFrame: message.frameInfo.isMainFrame) else {
             return
         }
@@ -1708,10 +1785,12 @@ final class WebModel: NSObject {
             insights.recordAd(metric, platformID: platform.id)
         case "primeAdCover":
             guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
-            primeAdCovered = (body["active"] as? Bool) ?? false
+            primeMainCovered = (body["active"] as? Bool) ?? false
+            refreshPrimeFrameState()
         case "primeAdStop":
             guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
-            primeAdStopped = (body["active"] as? Bool) ?? false
+            primeMainStopped = (body["active"] as? Bool) ?? false
+            refreshPrimeFrameState()
         case "adNotice":
             guard message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false
@@ -1901,8 +1980,7 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         isVideoFullscreen = false
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
-        primeAdCovered = false
-        primeAdStopped = false
+        clearPrimeFrameState()
         siteNavAnchor = .missing
         // A page restored from the back-forward cache keeps its scripts; ask it to report again.
         webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.resend();")
@@ -1990,6 +2068,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        clearPrimeFrameState()
         cancelLoadWatchdog()
         isVideoFullscreen = false
         diagnostics.record(.processTerminated)
