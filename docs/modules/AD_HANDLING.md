@@ -188,3 +188,9 @@ DEBUG probe on Prime (simulator, signed out, free title); endpoint and key names
 - **Not done: physical iPhone.** The connected iPhone cannot be driven by the automation tools here, so a device run needs the owner.
 - The same conclusion applies to Netflix, Disney+, Hulu, HBO Max, Paramount+, and Peacock until a probe shows otherwise. Their probes are not run yet.
 - Strict Ad-Free Mode was removed at the owner's request, so no message appears during an ad.
+
+## Network ad blocker restored (2026-12-08)
+
+- History check: versions 1 to 7 had `AdBlocker.swift`, a `WKContentRuleList` blocking doubleclick.net, googlesyndication.com, googleadservices.com, youtube.com/pagead, and youtube.com/api/stats/ads. Commit `df4aecf` ("version 9") removed it. It is restored, with the same rules, on every platform page.
+- The rules compile at launch; pages are no longer held until compiling finishes.
+- No commit ever removed Prime Video's video ads. Version 7 already handled Prime by pressing Skip only, and Prime's ads come from its own stitched stream, not these domains.
