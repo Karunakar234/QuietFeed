@@ -145,8 +145,28 @@ class Prefs(context: Context) {
 
     fun lastOpened(platformId: String): Long = prefs.getLong("opened.$platformId", 0L)
 
+    private fun launchDay(): String {
+        val day = Calendar.getInstance()
+        return String.format(Locale.US, "%04d-%02d-%02d", day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH))
+    }
+
+    fun dailyLaunchCount(platformId: String): Int =
+        if (prefs.getString("launch.day.$platformId", "") == launchDay()) prefs.getInt("launch.count.$platformId", 0).coerceAtLeast(0) else 0
+
+    fun dailyLaunchLimit(platformId: String): Int = prefs.getInt("launch.limit.$platformId", 0).coerceIn(0, 100)
+    fun setDailyLaunchLimit(platformId: String, limit: Int) {
+        prefs.edit().putInt("launch.limit.$platformId", limit.coerceIn(0, 100)).apply()
+    }
+
     fun recordOpened(platformId: String) {
-        prefs.edit().putLong("opened.$platformId", System.currentTimeMillis()).apply()
+        prefs.edit().putLong("opened.$platformId", System.currentTimeMillis())
+            .putString("launch.day.$platformId", launchDay())
+            .putInt("launch.count.$platformId", (dailyLaunchCount(platformId).coerceAtMost(Int.MAX_VALUE - 1) + 1)).apply()
+    }
+
+    fun blocksDuringFocus(platformId: String): Boolean = prefs.getBoolean("focus.platform.$platformId", true)
+    fun setBlocksDuringFocus(platformId: String, blocked: Boolean) {
+        prefs.edit().putBoolean("focus.platform.$platformId", blocked).apply()
     }
 
     var blocksPlatforms: Boolean
@@ -156,7 +176,7 @@ class Prefs(context: Context) {
     fun focusRemaining(): Long = (prefs.getLong("focus.end", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
 
     fun startFocus(minutes: Int) {
-        require(minutes in listOf(15, 25, 50))
+        require(minutes in 1..180)
         prefs.edit().putLong("focus.end", System.currentTimeMillis() + minutes * 60_000L).apply()
     }
 

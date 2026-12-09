@@ -22,3 +22,6 @@ Unified local search across enabled platform names, library titles/collections, 
 
 ## APK archive request
 Main release workflow now commits verified APK bytes and metadata to `QuietFeedFireTV/releases/`. Verify the bot commit and checksum before claiming the file is present. Phase 16 APK workflow succeeded; next feature remains QF-FIRETV-017 Focus controls.
+
+## QF-FIRETV-018
+Per-platform Focus exceptions, custom duration, countdown, and local daily launch quotas added. APK archive confirmed in main at ef8c5c5; APK and API 25 workflows passed (48235707009, 48235706903). Next: verify new CI, add scheduled Focus and foreground usage accounting only where observable. Existing launch quotas are not time limits.

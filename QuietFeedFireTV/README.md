@@ -121,3 +121,7 @@ Home Search now matches enabled platforms, saved titles/collections and playback
 ### APK in Git
 
 Successful main-branch APK builds also commit the verified binary, SHA-256 checksum and source build metadata to `QuietFeedFireTV/releases/`. The workflow excludes that directory from its push trigger; the bot push is non-force and fails safely if main has advanced. Git history will retain older APK versions. Phase 16 APK workflow succeeded (48235520573); the first archive commit requires the new workflow to finish.
+
+### Advanced Focus controls
+
+Blocking now supports per-platform Focus switches, custom sessions of 1–180 minutes, a live countdown while the screen is attached, and daily launch request quotas (unlimited, 1, 3, 5, 10 or 20). Existing users keep the original all-platform Focus behavior by default. Quotas apply only to launches through QuietFeed, reset according to the device local calendar day, and count requests rather than verified viewing or successful native-app launches. No external application enforcement or automatic schedule is added. Three pure JVM tests cover policy boundaries. Previous APK archive and API 25 workflow confirmed; new CI pending.
