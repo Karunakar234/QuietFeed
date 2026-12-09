@@ -194,3 +194,10 @@ DEBUG probe on Prime (simulator, signed out, free title); endpoint and key names
 - History check: versions 1 to 7 had `AdBlocker.swift`, a `WKContentRuleList` blocking doubleclick.net, googlesyndication.com, googleadservices.com, youtube.com/pagead, and youtube.com/api/stats/ads. Commit `df4aecf` ("version 9") removed it. It is restored, with the same rules, on every platform page.
 - The rules compile at launch; pages are no longer held until compiling finishes.
 - No commit ever removed Prime Video's video ads. Version 7 already handled Prime by pressing Skip only, and Prime's ads come from its own stitched stream, not these domains.
+
+## Physical iPhone run (2026-12-08, Karunakar's iPhone, signed in, DEBUG build)
+
+- `[QF-AD] platform=amazon_prime mode=generic ad=yes signal=player kind=provider-enforced media=untouched skip=none reason=no-skip-control`: the ad was detected, and Prime offered no Skip control.
+- Probe: `playback/prs` had no ad keys, and the media came from one stitched HLS host (`…vod-hls…` with an `iad_2` segment). This is the same server-side insertion seen on the simulator, now confirmed on a device with a signed-in account.
+- The player config shows Prime manages ad breaks itself (`enableParallelAdManifestFetch`, `disableViewedAdBreakRemoval`, ad chaptering), with no separate ad request.
+- Result: Prime video ads on this account are provider-enforced and cannot be removed without altering Prime's stream. Unsupported; not counted as removed.
