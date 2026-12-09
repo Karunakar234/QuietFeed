@@ -231,10 +231,18 @@
   }
   // Called without roots for a full pass (boot, rule changes, DOMContentLoaded); with roots
   // for a mutation batch, which may be empty when only click rules need a look.
+  function dedicatedYouTube() {
+    return /(^|\.)youtube\.com$/.test(location.hostname) || platformId() === 'youtube' || platformId() === 'youtube_music';
+  }
   function scheduleScan(roots) {
     if (!hasScanRules()) return;
     if (roots && !roots.length && !state.rules.some(needsDocumentScope)) return;
-    if (roots) state.scanRoots.push.apply(state.scanRoots, roots); else state.scanFull = true;
+    if (roots) {
+      if (!dedicatedYouTube() && (state.scanFull || state.scanRoots.length + roots.length > 256)) {
+        state.scanRoots = [];
+        state.scanFull = true;
+      } else state.scanRoots.push.apply(state.scanRoots, roots);
+    } else state.scanFull = true;
     if (state.timer === null) state.timer = setTimeout(scan, 50);
   }
   function unhideAll() {
@@ -350,8 +358,10 @@
     state.playHooked = true;
     var nativePlay = proto.play;
     proto.play = function () {
-      state.playedMedia = this;
-      tracePrimeMedia(this);
+      if (hasSkipAdsRule()) {
+        state.playedMedia = this;
+        tracePrimeMedia(this);
+      }
       return nativePlay.apply(this, arguments);
     };
   }
@@ -867,7 +877,12 @@
   // Spotify is the exception: its player audio is not in the DOM, and its ads are found by
   // their labels. Both lookups are live collections, so this costs almost nothing.
   function mightBePlayingAd() {
-    if (/(^|\.)spotify\.com$/.test(location.hostname)) return true;
+    if (!dedicatedYouTube() && state.playedMedia &&
+        (state.playedMedia.ended || (!state.playedMedia.isConnected && !/(^|\.)spotify\.com$/.test(location.hostname)))) {
+      state.playedMedia = null;
+    }
+    if (/(^|\.)spotify\.com$/.test(location.hostname)) return !!state.playedMedia ||
+      document.getElementsByTagName('audio').length > 0 || document.getElementsByTagName('video').length > 0;
     if (document.getElementsByTagName('video').length > 0 || document.getElementsByTagName('audio').length > 0) return true;
     // getElementsByTagName does not look inside shadow roots, where Prime Video's player keeps its video.
     return !!(state.playedMedia && state.playedMedia.isConnected);
@@ -925,6 +940,7 @@
       state.adStartedAt = 0;
       state.awaitingRecovery = false;
       state.lastSkipTarget = null;
+      if (!dedicatedYouTube()) state.playedMedia = null;
       restoreMedia();
       setAdMarker(false);
     }
@@ -1199,7 +1215,8 @@
   // names, and ad-related key names. Never URLs, query values, IDs, response values, or account data.
   var PROBE_PLATFORMS = ['spotify', 'instagram', 'amazon_prime'];
   var probeInstalled = false;
-  var probeSeen = {};
+  var probeSeen = new Set();
+  var MAX_PROBE_LINES = 256;
   function probeHost(hostname) {
     var host = String(hostname || '').toLowerCase();
     var own = host.replace(/(^|\.)(spotify\.com|instagram\.com)$/, '');
@@ -1257,8 +1274,9 @@
   }
   function probeLog(source, ep, op, body, adKeys) {
     var line = [source, ep.host, ep.path, op, body, adKeys.join('+')].join('|');
-    if (probeSeen[line]) return;
-    probeSeen[line] = true;
+    if (!state.adDiagnostics || probeSeen.has(line)) return;
+    if (probeSeen.size >= MAX_PROBE_LINES) probeSeen.delete(probeSeen.values().next().value);
+    probeSeen.add(line);
     adLog({ mode: 'probe', source: source, host: ep.host, endpoint: ep.path, op: op || '-',
       body: body, adKeys: adKeys.join('+') || 'none' });
   }
@@ -1280,6 +1298,9 @@
         if (!ep) return request;
         var op = ep.op || probeFriendlyName(init && init.body);
         request.then(function (response) {
+          if (!state.adDiagnostics) return;
+          var length = Number(response.headers && response.headers.get('content-length'));
+          if (length > 2000000) return;
           var type = (response.headers && response.headers.get('content-type')) || '';
           if (!/json|javascript|text/i.test(type)) { probeLog('fetch', ep, op, 'media', []); return; }
           response.clone().text().then(function (text) { probeText('fetch', ep, op, text); }).catch(function () {});
@@ -1302,12 +1323,13 @@
       if (ep) {
         var op = ep.op || probeFriendlyName(body);
         xhr.addEventListener('load', function () {
+          if (!state.adDiagnostics) return;
           var type = xhr.responseType;
           if (type === 'json') { probeLog('xhr', ep, op, 'json', probeAdKeys(xhr.response)); return; }
           if (type && type !== 'text') { probeLog('xhr', ep, op, 'media', []); return; }
           if (!/json|javascript|text/i.test(xhr.getResponseHeader('content-type') || '')) { probeLog('xhr', ep, op, 'media', []); return; }
           probeText('xhr', ep, op, xhr.responseText);
-        });
+        }, { once: true });
       }
       return nativeSend.apply(this, arguments);
     };
@@ -1315,6 +1337,7 @@
 
   function apply(raw) {
     state.rules = normalise(raw);
+    if (state.observer && !dedicatedYouTube()) observePageChanges();
     if (adResponseKeys()) hookPlayerResponses();
     if (hasSkipAdsRule()) hookPlayedMedia();
     hookProbe();
@@ -1324,6 +1347,16 @@
     scheduleScan();
     // Separate header/footer scrolling modes start visible and react to the next scroll.
     if (chrome.hidden) showChrome();
+  }
+
+  function observePageChanges() {
+    if (!state.observer) return;
+    var options = { childList: true, subtree: true };
+    if (state.rules.some(isBannerRule)) {
+      options.attributes = true;
+      options.attributeFilter = ['aria-label', 'data-testid', 'class', 'role'];
+    }
+    state.observer.observe(document.documentElement, options);
   }
 
   window.__stillfeed = {
@@ -1385,13 +1418,7 @@
         scheduleScan(roots);
         if (state.adTimer !== null) scheduleAdCheck();
       });
-      state.observer.observe(document.documentElement, { childList: true, subtree: true });
-      // Existing banners may be relabelled without a DOM insertion. Observe only the
-      // attributes used by the banner rules, and only on pages that enable them.
-      if (state.rules.some(isBannerRule)) {
-        state.observer.observe(document.documentElement, { childList: true, subtree: true,
-          attributes: true, attributeFilter: ['aria-label', 'data-testid', 'class', 'role'] });
-      }
+      observePageChanges();
       document.addEventListener('DOMContentLoaded', function () { writeStyle(); scheduleScan(); });
     },
     update: function (raw) { unhideAll(); apply(raw); }
