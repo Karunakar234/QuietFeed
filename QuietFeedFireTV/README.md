@@ -153,3 +153,7 @@ Settings opens a five-category menu instead of one long list. Each category has 
 ### Setup and release policy
 
 First launch now has TV remote instructions, app selection count, Select all and Skip for now; selection survives activity recreation. Settings > Accounts opens enabled providers for their own sign-in. No credentials are collected or device-code flows invented. Both Fire TV workflows are manual-only during phases 26–30 per owner request. Preserve the last verified APK (run 35) and dispatch final validation only after all phases are implemented.
+
+### Remote search keyboard
+
+Local search now offers a remote-operated character grid, editing actions, recent searches, quick app search and an optional system keyboard. The existing local search engine and launch path remain unchanged. No microphone permission or network search is added. Build and runtime testing deferred to Phase 30.

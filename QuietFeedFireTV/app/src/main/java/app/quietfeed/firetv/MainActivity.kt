@@ -308,27 +308,11 @@ class MainActivity : Activity() {
             }.setNegativeButton("Back") { _, _ -> showLibrary() }.show()
     }
 
-    private fun showSearch() {
-        val input = android.widget.EditText(this).apply {
-            hint = "Platform, saved title or collection"
-            setSingleLine(true)
-            filters = arrayOf(android.text.InputFilter.LengthFilter(200))
-        }
-        AlertDialog.Builder(this).setTitle("Search QuietFeed")
-            .setView(input)
-            .setPositiveButton("Search") { _, _ ->
-                LocalSearch.normalize(input.text.toString())?.let { showSearchResults(it) }
-            }
-            .setNeutralButton("Recent searches") { _, _ ->
-                val history = prefs.launcherSearchHistory()
-                if (history.isEmpty()) {
-                    AlertDialog.Builder(this).setMessage("No recent searches").setPositiveButton("OK", null).show()
-                } else {
-                    AlertDialog.Builder(this).setTitle("Recent searches")
-                        .setItems(history.toTypedArray()) { _, index -> showSearchResults(history[index]) }.show()
-                }
-            }
-            .setNegativeButton("Cancel", null).show()
+    private fun showSearch(initial: String = "") {
+        RemoteSearchKeyboard(this, initial, prefs.launcherSearchHistory(),
+            store.platforms.filter { prefs.isEnabled(it.id) }.map { it.name }) { query ->
+            showSearchResults(query)
+        }.show()
     }
 
     private fun showSearchResults(query: String) {
@@ -352,13 +336,13 @@ class MainActivity : Activity() {
         if (labels.isEmpty()) {
             AlertDialog.Builder(this).setTitle("No local matches")
                 .setMessage("Search enabled platforms, saved titles or collections. For online content, open a provider and use its search.")
-                .setPositiveButton("Search again") { _, _ -> showSearch() }.setNegativeButton("Close", null).show()
+                .setPositiveButton("Search again") { _, _ -> showSearch(valid) }.setNegativeButton("Close", null).show()
             return
         }
         AlertDialog.Builder(this).setTitle("Local search results")
             .setItems(labels.toTypedArray()) { _, index ->
                 if (actions[index]()) prefs.recordLauncherSearch(valid)
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Close", null).setNeutralButton("Edit search") { _, _ -> showSearch(valid) }.show()
     }
 
     private fun home(): View = vertical(28) {

@@ -49,3 +49,6 @@ Settings is categorized into Manage apps, Favorites, Accounts and sessions, Hist
 
 ## QF-FIRETV-026
 Owner requested no intermediate builds. Both Fire TV workflows are now manual-only; do not dispatch until phases 26–30 are complete. Simplified welcome and app selection, select all/skip, restored in-progress selections, accessible selection labels and direct provider account launch entries. Phase 25 APK archived at 50e5304 (run 35). Next: remote keyboard and input usability, no build.
+
+## QF-FIRETV-027
+Added local D-pad search keyboard with letters/digits, space/delete/clear, system keyboard fallback, recent query shortcuts and enabled-app suggestions. Query editing preserves text when retrying. No voice permissions or unsupported provider search routes. Both Fire TV workflows remain manual-only; no build dispatched. Next: startup and memory optimization.
