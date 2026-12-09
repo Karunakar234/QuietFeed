@@ -1,12 +1,12 @@
 # Next Task
 
-## Validation initiated
+## QF-PRIME-ADS-014 — native validation and merge decision
 
-Draft PR #4 opened. Trigger consolidated JavaScript and native CI with this commit; inspect actual results before merging. Native runner previously lacked compatible Xcode. Signed-in physical-device verification remains pending.
+JavaScript validation passed 174/174 on 9366d22. Both hosted native jobs cancelled without steps; no logs. Use compatible Xcode with the repository's MyApp scheme to build, test and run on a signed-in iPhone. Verify inline/mini-player concealment, natural audio restoration, delayed/failed Skip, Strict Watch/Leave, settings changes and session preservation. System fullscreen and PiP are not guaranteed covered. Do not retry identical CI indefinitely; keep PR #4 draft unless native verification succeeds or owner explicitly directs merge despite blocker.
 
-## Next phase: QF-PRIME-ADS-011 — consolidated validation
+## QF-PRIME-ADS-013 — validation checkpoint (2026-12-09)
 
-Open validation PR, trigger one consolidated CI run, inspect actual results and correct failures. Native iOS requires compatible Xcode; record any runner blocker. Validate signed-in device separately. Do not claim that server-inserted ads are removed.
+PR #4, tested source 9366d22: GitHub Actions run 48354344739 JavaScript suite passed 174/174, zero failures, cancellations or skips (job 148483273049; retry job 148495568926 also returned the same totals). Native jobs 148483272998 and 148495566027 both cancelled without recorded steps; logs unavailable (404). No native compilation result or cancellation cause established. Previous Xcode mismatch is historical, not a confirmed cause here. Preserve draft PR until compatible local/native validation or explicit owner merge decision. Current signed-in device verification remains pending. No source changes or further build requested by this documentation-only checkpoint.
 
 ## QF-PRIME-ADS-010 / Phase 7 — diagnostics and regression preparation (2026-12-09)
 
