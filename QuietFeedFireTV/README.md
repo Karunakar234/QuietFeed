@@ -81,3 +81,7 @@ Separate play and pause remote commands now work for the non-TV embedded media c
 ### Session security
 
 Embedded provider cookies persist through the existing WebView store; no account identity or credential inspection is added. Settings can clear shared embedded cookies and website storage independently of saved items. External apps are unaffected. File/content access and mixed content are disabled, document-start injection is origin-scoped, and old WebViews without an origin-aware bridge no longer report native filter counts. Filtering itself may still run. Account status is explicitly unknown. Per-provider isolation and live authentication tests remain pending.
+
+### Performance and recovery
+
+Remote selection now allows one activation request at a time, rejects stale/invalid coordinates, and avoids delayed taps across pages. The selection ring tracks only during short movement windows, resuming on scroll/resize; pending delayed navigation scans are cancelled on new input or hidden documents. Renderer loss closes the affected player rather than auto-recreating it, avoiding a crash loop. No measured CPU, memory, latency or device results are claimed. Phase 7 APK build passed (run 48231828751); Phase 8 requires CI and physical Fire TV validation.

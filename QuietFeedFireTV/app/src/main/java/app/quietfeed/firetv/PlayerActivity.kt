@@ -88,6 +88,8 @@ class PlayerActivity : Activity() {
     private var firstLoadDone = false
     private var lastMoveAt = 0L
     private var touchDownTime = 0L
+    private var rendererGone = false
+    private var selectionPending = false
 
     private var playbackGeneration = 0
     private var activityResumed = false
@@ -365,14 +367,20 @@ class PlayerActivity : Activity() {
 
     /** Taps the highlighted item, natively, so the site sees a real gesture. */
     private fun select() {
+        if (selectionPending || rendererGone || !activityResumed) return
+        selectionPending = true
+        val generation = playbackGeneration
         js("window.__qfTv ? window.__qfTv.activate() : null") { raw ->
+            if (generation != playbackGeneration || rendererGone || !activityResumed || isDestroyed || isFinishing) return@js
+            selectionPending = false
             val target = decodeJsonString(raw) ?: return@js
             @Suppress("DEPRECATION")
             val scale = webView.scale
             val x = (target.optDouble("x") * scale).toFloat()
             val y = (target.optDouble("y") * scale).toFloat()
+            if (!x.isFinite() || !y.isFinite() || x < 0 || y < 0 || x >= webView.width || y >= webView.height) return@js
             touch(MotionEvent.ACTION_DOWN, x, y)
-            webView.postDelayed({ touch(MotionEvent.ACTION_UP, x, y) }, 60)
+            touch(MotionEvent.ACTION_UP, x, y)
         }
     }
 
@@ -763,6 +771,7 @@ class PlayerActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             playbackGeneration++
             statusPending = false
+            selectionPending = false
             if (usesFallbackInjection && url != null && guard.decide(Uri.parse(url), true) == NavigationGuard.Decision.Allow && Uri.parse(url).scheme == "https") view.evaluateJavascript(pageScript, null)
         }
 
@@ -777,9 +786,20 @@ class PlayerActivity : Activity() {
             showError(offline)
         }
 
-        /** The page's renderer crashed: start the screen again rather than show a dead page. */
+        /** A crashed renderer cannot be reused. Return to Home instead of looping on a bad page. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            recreate() // onDestroy releases the dead web view
+            rendererGone = true
+            activityResumed = false
+            playbackGeneration++
+            selectionPending = false
+            statusPending = false
+            osd.removeCallbacks(pollOsd)
+            osd.removeCallbacks(hideOsd)
+            scriptHandler = null
+            root.removeView(view)
+            view.destroy()
+            Toast.makeText(this@PlayerActivity, "Player closed after a browser error. Reopen it from Home.", Toast.LENGTH_LONG).show()
+            finish()
             return true
         }
     }
@@ -797,7 +817,7 @@ class PlayerActivity : Activity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
-        if (::webView.isInitialized) webView.onResume()
+        if (::webView.isInitialized && !rendererGone) webView.onResume()
     }
 
     override fun onPause() {
@@ -810,7 +830,8 @@ class PlayerActivity : Activity() {
             osd.animate().cancel()
             osd.visibility = View.GONE
         }
-        if (::webView.isInitialized) webView.onPause()
+        selectionPending = false
+        if (::webView.isInitialized && !rendererGone) webView.onPause()
         CookieManager.getInstance().flush()
         super.onPause()
     }
@@ -819,7 +840,7 @@ class PlayerActivity : Activity() {
         activityResumed = false
         playbackGeneration++
         statusPending = false
-        if (::webView.isInitialized) {
+        if (::webView.isInitialized && !rendererGone) {
             if (::osd.isInitialized) {
                 osd.removeCallbacks(pollOsd)
                 osd.removeCallbacks(hideOsd)
