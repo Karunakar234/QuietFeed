@@ -171,3 +171,33 @@ test('global rule: disabled Skip reports notice and enabling it clears notice', 
     assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true, false]);
   } finally { page.close(); }
 });
+
+test('global rule: sponsored badge outside active player is not an ad', async () => {
+  const page = boot({ html: player({ label: false, skip: true }) + '<aside><span>Ad 0:15</span></aside>', strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.equal(page.messages.filter(m => m.type === 'adNotice').length, 0);
+  } finally { page.close(); }
+});
+
+test('global rule: ad timer outside active player is not an ad', async () => {
+  const page = boot({ html: player({ label: false, skip: true }) + '<aside class="ad-timer">0:15</aside>', strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.equal(page.messages.filter(m => m.type === 'adNotice').length, 0);
+  } finally { page.close(); }
+});
+
+test('global rule: player-local ad cannot activate a Skip outside player', async () => {
+  const page = boot({ html: player() + '<aside><button id="skip" aria-label="Skip Ad">Skip Ad</button></aside>', strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.ok(page.messages.some(m => m.type === 'adNotice' && m.active));
+  } finally { page.close(); }
+});
