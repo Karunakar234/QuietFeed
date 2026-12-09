@@ -429,7 +429,7 @@
   var STALE_AD_MS = 5 * 60 * 1000;
   var MUTE_STALL_MS = 6000;
   function primeHandleAd(skipVisible, countdown) {
-    if (state.primeAdMode === 'standard' || skipVisible) return;
+    if (state.primeAdMode === 'standard' || skipVisible) { primeEndAd('skip-available'); return; }
     var now = Date.now();
     var ad = state.primeAd;
     if (ad && now - ad.startedAt > STALE_AD_MS) { primeEndAd('stale'); state.primeAd = { startedAt: now, released: true }; return; }
@@ -688,9 +688,14 @@
       '[data-testid*="skip-button" i], [data-testid*="skipButton"], ' +
       '[class*="skipElement" i] button, [class*="skipElement" i][role="button"]';
     // Prime's Skip Intro and Skip Recap share the skip-element classes; they are never ad controls.
-    var isAdSkip = function (node) { return isVisible(node) && !NON_AD_SKIP.test(controlLabel(node)); };
+    var explicitAdSkip = /^(skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i;
+    var isAdSkip = function (node) {
+      var label = controlLabel(node);
+      return isVisible(node) && !NON_AD_SKIP.test(label) &&
+        (!pressOnly || isPrimeVideo || explicitAdSkip.test(label));
+    };
     var skip = queryDeepVisible(skipSelector, scope, isAdSkip) ||
-      findVisibleControlByText(/^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
+      findVisibleControlByText(pressOnly && !isPrimeVideo ? explicitAdSkip : /^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
     var enabled = !!skip && !skip.disabled && skip.getAttribute('aria-disabled') !== 'true';
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
@@ -734,13 +739,17 @@
     // Strict Ad-Free Mode: an ad with nothing to press is reported to the app, which offers a way out for as
     // long as the ad lasts. Playback is never paused, muted, or hidden here: a paused player can stay frozen,
     // and a loop fighting the provider's player is worse. The ad is not counted as removed.
-    if (state.strictAdFree && !press && !skip && !state.strictReported) {
+    if (state.strictAdFree && !enabled && !state.strictReported) {
       state.strictReported = true;
       post({ type: 'adNotice', active: true });
       adLog({ mode: 'generic', ad: 'yes', strict: 'notice', outcome: 'not-removed' });
     }
 
-    if (isPrimeVideo) primeHandleAd(!!skip, primeCountdown(primeLabel, scope));
+    if (enabled && state.strictReported) {
+      post({ type: 'adNotice', active: false });
+      state.strictReported = false;
+    }
+    if (isPrimeVideo) primeHandleAd(enabled, primeCountdown(primeLabel, scope));
 
     if (pressOnly) {
       // Prime owns the ad-to-content handoff. Muting, play(), seeking, or changing the rate on
@@ -799,7 +808,16 @@
       if (skipButtonRule() && mightBePlayingAd()) checkSkipButtonAd();
       return;
     }
-    if (!mightBePlayingAd()) { restoreMedia(); return; }
+    if (!mightBePlayingAd()) {
+      primeEndAd('media-missing');
+      if (state.strictReported) post({ type: 'adNotice', active: false });
+      state.strictReported = false;
+      state.adStartedAt = 0;
+      state.awaitingRecovery = false;
+      state.lastSkipTarget = null;
+      restoreMedia();
+      return;
+    }
     skipPlaybackAd();
   }
   // Page changes ask for a check, at most once per AD_CHECK_INTERVAL. YouTube changes its DOM
@@ -827,6 +845,12 @@
       state.adTimer = null;
       if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
       state.adCheckTimer = null;
+      primeEndAd('filter-disabled');
+      if (state.strictReported) post({ type: 'adNotice', active: false });
+      state.strictReported = false;
+      state.adStartedAt = 0;
+      state.awaitingRecovery = false;
+      state.lastSkipTarget = null;
       restoreMedia();
       setAdMarker(false);
     }
@@ -1250,7 +1274,9 @@
       post({ type: 'primeAdStop', active: false });
     },
     setStrictAdFree: function (on) {
+      if (state.strictAdFree === !!on) return;
       state.strictAdFree = !!on;
+      if (!on && state.strictReported) post({ type: 'adNotice', active: false });
       state.strictReported = false;
     },
     boot: function (raw) {
