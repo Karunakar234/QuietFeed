@@ -7,7 +7,7 @@ Audited 22 registered platforms; YouTube and YouTube Music dedicated paths exclu
 
 ## Next phase: QF-ADS-008 — consolidated validation
 
-Implementation phases 1–7 committed. Review branch diff against main, run JS regression tests and fix failures, then run one consolidated iOS build and Swift suite on a compatible Xcode runner. Keep YouTube and YouTube Music regression coverage. Do not merge unverified changes. Signed-in physical-device verification remains separate; do not claim protected stream ad removal or measured performance without evidence.
+Implementation phases 1–7 committed. Draft PR #3 opened for validation. The previous head included a CI skip marker; this documentation commit deliberately omits it to request the PR workflow. Review branch diff against main, run JS regression tests and fix failures, then run one consolidated iOS build and Swift suite on a compatible Xcode runner. Keep YouTube and YouTube Music regression coverage. Do not merge unverified changes. Signed-in physical-device verification remains separate; do not claim protected stream ad removal or measured performance without evidence.
 
 ## QF-ADS-007 — bounded filtering and diagnostics (2026-12-09)
 
