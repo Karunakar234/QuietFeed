@@ -68,4 +68,20 @@ import Testing
         #expect(store.totalHidden == 0)
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
+    @Test func providerMetricsRemainSeparateAndPersist() {
+        let first = WeeklyInsightsStore(directory: folder, now: wednesday)
+        first.recordAd(.detected, platformID: "spotify", at: wednesday)
+        first.recordAd(.skipAttempt, platformID: "spotify", count: 2, at: wednesday)
+        first.recordAd(.noSkipAvailable, platformID: "amazon_prime", at: wednesday)
+        first.recordAd(.detected, platformID: "youtube", at: wednesday)
+        first.flush()
+        let second = WeeklyInsightsStore(directory: folder, now: wednesday)
+        #expect(second.adCount(.detected, platformID: "spotify") == 1)
+        #expect(second.adCount(.skipAttempt, platformID: "spotify") == 2)
+        #expect(second.adCount(.noSkipAvailable, platformID: "amazon_prime") == 1)
+        #expect(second.adCount(.detected, platformID: "youtube") == 0)
+        #expect(second.totalHidden == 0)
+        second.refresh(for: day(7))
+        #expect(second.adCount(.detected, platformID: "spotify") == 0)
+    }
 }

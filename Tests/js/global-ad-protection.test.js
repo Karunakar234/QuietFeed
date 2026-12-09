@@ -201,3 +201,18 @@ test('global rule: player-local ad cannot activate a Skip outside player', async
     assert.ok(page.messages.some(m => m.type === 'adNotice' && m.active));
   } finally { page.close(); }
 });
+
+test('global rule: detected and ended metrics are emitted once per observed break', async () => {
+  const page = boot({ html: player(), strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(2300);
+    const events = () => page.messages.filter(m => m.type === 'adMetric').map(m => m.event);
+    assert.equal(events().filter(e => e === 'detected').length, 1);
+    assert.equal(events().filter(e => e === 'noSkipAvailable').length, 1);
+    page.document.getElementById('label').remove();
+    await tick(1300);
+    assert.equal(events().filter(e => e === 'ended').length, 1);
+    assert.equal(events().filter(e => e === 'skipAttempt').length, 0);
+  } finally { page.close(); }
+});
