@@ -105,3 +105,7 @@ Remote Menu now keeps a compact provider glyph, Account and Close actions above 
 ### Provider compatibility audit
 
 22 registry entries: 2 TV web routes (YouTube and YouTube Music), 1 embedded Instagram route, 8 external app routes, 11 experimental web routes (aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch, Crunchyroll). Settings exposes these classifications. API 25 emulator CI executes instrumentation tests independently from APK publication. Generic Android emulator is not Fire OS hardware. Phase 12 APK workflow passed (48233727682).
+
+### Experimental video-only compact presentation
+
+For non-YouTube embedded providers that supply a WebChromeClient custom fullscreen view, press Menu while fullscreen to resize that same surface to the bottom-right of the player activity; Menu or Back restores fullscreen. No metadata, second player, overlay permission or background playback is added. The underlying WebView remains hidden, so this is a compact presentation over a blank activity, not browsing with a floating mini-player. Provider rendering and uninterrupted playback require device verification. YouTube TV retains its own controls. Phase 13 API 25 emulator and APK workflows both passed (48234344516, 48234344494).

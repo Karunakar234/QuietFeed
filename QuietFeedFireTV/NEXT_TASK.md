@@ -10,3 +10,6 @@ Provider action capsule added inside the remote menu; account/search help return
 
 ## QF-FIRETV-013
 Added provider capability labels and API 25 emulator instrumentation workflow. Next: inspect actual runtime results and fix failures; physical Amazon hardware and live providers remain distinct gates.
+
+## QF-FIRETV-014
+Experimental compact custom-view presentation and 3 geometry tests added. Not a browse-while-playing mini-player or system PiP. Next: verify CI and provider surface resize on hardware; investigate supported browse-while-playing presentation and automatic resume without cloning playback or guessing provider state.

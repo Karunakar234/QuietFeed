@@ -82,6 +82,7 @@ class PlayerActivity : Activity() {
     private lateinit var osdBar: ProgressBar
 
     private var fullscreenView: View? = null
+    private var minimized = false
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var scriptHandler: ScriptHandler? = null
     private var usesFallbackInjection = false
@@ -303,6 +304,15 @@ class PlayerActivity : Activity() {
             return super.dispatchKeyEvent(event)
         }
         if (fullscreenView != null) {
+            // Only the provider-supplied fullscreen surface is resized; never clone a player.
+            if (!experience.tvInterface && code == KeyEvent.KEYCODE_MENU) {
+                if (up) toggleMiniPlayer()
+                return true
+            }
+            if (minimized && code == KeyEvent.KEYCODE_BACK) {
+                if (up) toggleMiniPlayer()
+                return true
+            }
             // YouTube's TV interface drives its own player; only Back is ours, to leave full screen.
             if (experience.tvInterface && code != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
             return fullscreenKey(event)
@@ -451,7 +461,7 @@ class PlayerActivity : Activity() {
                 add(osdBar, 0, dp(6), 1f)
                 add(osdTime, wrap())
             })
-            add(text("OK  play / pause    ◀ ▶  10 seconds    Back  leave full screen", 15f, Ui.TEXT_MUTED))
+            add(text("OK  play / pause    ◀ ▶  10 seconds    ≡  mini-player    Back  exit", 15f, Ui.TEXT_MUTED))
         }
     }
 
@@ -471,7 +481,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun showOsd() {
-        if (!activityResumed || experience.tvInterface || osd.parent == null) return
+        if (!activityResumed || experience.tvInterface || minimized || osd.parent == null) return
         osd.bringToFront()
         osd.animate().cancel()
         osd.alpha = 1f
@@ -483,6 +493,30 @@ class PlayerActivity : Activity() {
         osd.postDelayed(hideOsd, 4000)
     }
 
+    private fun toggleMiniPlayer() {
+        val surface = fullscreenView ?: return
+        if (experience.tvInterface || rendererGone || !activityResumed) return
+        if (minimized) {
+            minimized = false
+            surface.layoutParams = FrameLayout.LayoutParams(match(), match())
+            surface.requestFocus()
+            showOsd()
+        } else {
+            val bounds = MiniPlayerLayout.fit(root.width, root.height, dp(24))
+            if (bounds == null) return
+            minimized = true
+            osd.removeCallbacks(pollOsd)
+            osd.removeCallbacks(hideOsd)
+            osd.visibility = View.GONE
+            // Keep the original custom view attached; a provider may decline to render at this size.
+            surface.layoutParams = FrameLayout.LayoutParams(bounds.first, bounds.second, Gravity.BOTTOM or Gravity.END).apply {
+                rightMargin = dp(24)
+                bottomMargin = dp(24)
+            }
+            surface.requestFocus()
+        }
+    }
+
     private fun exitFullscreen() {
         js("window.__qfTv && window.__qfTv.exitFullscreen();")
         val callback = fullscreenCallback
@@ -491,6 +525,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun leaveFullscreenViews() {
+        minimized = false
         playbackGeneration++
         statusPending = false
         osd.removeCallbacks(pollOsd)
@@ -761,6 +796,7 @@ class PlayerActivity : Activity() {
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
             if (fullscreenView != null) { callback.onCustomViewHidden(); return }
             fullscreenView = view
+            minimized = false
             fullscreenCallback = callback
             root.addView(view, FrameLayout.LayoutParams(match(), match()))
             playbackGeneration++
