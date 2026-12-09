@@ -345,21 +345,29 @@
     if (!traced || traced.has(media) || !PRIME_HOST.test(location.hostname)) return;
     traced.add(media);
     var waitingSince = 0;
+    // Progress, not events, decides a deadlock: on the device Prime fires 'stalled' (a fetch hiccup) and then
+    // keeps playing without another 'playing' event, so event pairs alone reported false stalls.
+    var progressAt = Date.now(), progressT = media.currentTime || 0;
+    media.addEventListener('timeupdate', function () {
+      if (media.currentTime !== progressT) { progressT = media.currentTime; progressAt = Date.now(); }
+    });
     ['playing', 'pause', 'waiting', 'stalled', 'ended', 'error'].forEach(function (name) {
       media.addEventListener(name, function () {
         var ad = state.adStartedAt ? 'yes' : 'no';
-        if (name === 'waiting' || name === 'stalled') waitingSince = waitingSince || Date.now();
+        if (name === 'waiting') waitingSince = waitingSince || Date.now();
         var waited = name === 'playing' && waitingSince ? Math.round((Date.now() - waitingSince) / 1000) : null;
-        if (name === 'playing') waitingSince = 0;
+        if (name === 'playing' || name === 'pause') { waitingSince = 0; progressAt = Date.now(); }
         var fields = { event: name, ad: ad, t: Math.round(media.currentTime || 0) + 's' };
         if (waited !== null) fields.waited = waited + 's';
         if (name === 'error' && media.error) fields.code = media.error.code;
         primeLog(fields);
       });
     });
-    // A playback deadlock is media that stays waiting; checked on the engine's own 1 s timer (no new timer).
+    // A deadlock is media that should be playing but has not moved for this long; checked on the engine's own
+    // 1 s timer (no new timer). Reported once per stall, not every second.
     state.primeWaiting = function () {
-      return waitingSince && !media.paused ? Math.round((Date.now() - waitingSince) / 1000) : 0;
+      if (media.paused || media.ended) return 0;
+      return Math.round((Date.now() - progressAt) / 1000);
     };
   }
   // Seconds left on Prime's own ad countdown ("Ad 0:29"), read from the label the detector already found.
@@ -538,7 +546,13 @@
     if (!isAd && primeLabel) { isAd = true; signal = 'label'; }
     if (isPrimeVideo) {
       var stuck = state.primeWaiting ? state.primeWaiting() : 0;
-      if (stuck >= 10) primeLog({ event: 'deadlock-suspect', ad: isAd ? 'yes' : 'no', waiting: stuck + 's' });
+      if (stuck >= 10 && !state.primeStuckReported) {
+        state.primeStuckReported = true;
+        primeLog({ event: 'deadlock-suspect', ad: isAd ? 'yes' : 'no', still: stuck + 's' });
+      } else if (stuck < 10 && state.primeStuckReported) {
+        state.primeStuckReported = false;
+        primeLog({ event: 'deadlock-cleared', ad: isAd ? 'yes' : 'no' });
+      }
     }
     // Platforms on the global rule: an exact ad label ("Ad", "Ad 1 of 2 0:15") counts only while media plays.
     if (!isAd && pressOnly && !isPrimeVideo && playingMedia() && findPrimeAdLabel(document)) { isAd = true; signal = 'label'; }

@@ -286,7 +286,8 @@ test('Prime trace: media stuck waiting for 10 s is reported as a suspected deadl
   page.media.play();
   page.media.dispatchEvent(new page.window.Event('waiting'));
   await tick(11500);
-  assert.ok(primeLines(page).some(l => l.includes('event=deadlock-suspect')));
+  // Reported once, not every second.
+  assert.equal(primeLines(page).filter(l => l.includes('event=deadlock-suspect')).length, 1);
   page.close();
 });
 
@@ -296,5 +297,19 @@ test('Prime trace: lines carry no URLs, titles, or page text', async () => {
   page.media.play();
   await tick(1300);
   for (const line of primeLines(page)) assert.ok(!/http|primevideo|detail|0ABC|Ad 1 of/.test(line), line);
+  page.close();
+});
+
+test('Prime trace: a stall while the position keeps moving is not a deadlock (seen on the iPhone)', { timeout: 20000 }, async () => {
+  const page = shadowPlayer({ ad: false, skip: false });
+  at(page.media, 1297);
+  page.media.play();
+  page.media.dispatchEvent(new page.window.Event('stalled'));
+  for (let i = 0; i < 12; i++) {
+    page.media.currentTime += 1;
+    page.media.dispatchEvent(new page.window.Event('timeupdate'));
+    await tick(1000);
+  }
+  assert.equal(primeLines(page).filter(l => l.includes('deadlock-suspect')).length, 0);
   page.close();
 });
