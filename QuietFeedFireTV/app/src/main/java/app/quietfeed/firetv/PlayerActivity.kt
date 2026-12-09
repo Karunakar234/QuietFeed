@@ -89,12 +89,19 @@ class PlayerActivity : Activity() {
     private var lastMoveAt = 0L
     private var touchDownTime = 0L
 
-    private val hideOsd = Runnable { osd.animate().alpha(0f).setDuration(300).withEndAction { osd.visibility = View.GONE }.start() }
+    private var playbackGeneration = 0
+    private var activityResumed = false
+    private var statusPending = false
+    private val hideOsd = Runnable {
+        osd.visibility = View.GONE
+        osd.alpha = 1f
+        osd.removeCallbacks(pollOsd)
+    }
     private val pollOsd = object : Runnable {
         override fun run() {
-            if (osd.visibility != View.VISIBLE) return
-            media("status")
-            osd.postDelayed(this, 500)
+            if (!activityResumed || fullscreenView == null || osd.visibility != View.VISIBLE) return
+            if (!statusPending) media("status")
+            osd.postDelayed(this, 1000)
         }
     }
 
@@ -316,9 +323,9 @@ class PlayerActivity : Activity() {
                 if (up) { if (webView.canGoBack()) webView.goBack() else finish() }
                 return true
             }
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                if (up) media("toggle"); return true
-            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (up) media("toggle"); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (up) media("play"); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (up) media("pause"); return true }
             KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) media("seek:-$SEEK_SECONDS"); return true }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) media("seek:$SEEK_SECONDS"); return true }
         }
@@ -386,9 +393,9 @@ class PlayerActivity : Activity() {
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> { if (up) exitFullscreen(); return true }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                if (up) media("toggle"); return true
-            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (up) media("toggle"); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (up) media("play"); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (up) media("pause"); return true }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) media("seek:-$SEEK_SECONDS"); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) media("seek:$SEEK_SECONDS"); return true }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MENU -> { if (up) showOsd(); return true }
@@ -398,7 +405,13 @@ class PlayerActivity : Activity() {
 
     /** Runs a playback command on the main video and shows the controls if it's full screen. */
     private fun media(cmd: String) {
+        if (!activityResumed || experience.tvInterface || isDestroyed || isFinishing) return
+        if (cmd == "status" && statusPending) return
+        val generation = playbackGeneration
+        if (cmd == "status") statusPending = true
         js("window.__qfTv ? window.__qfTv.media('$cmd') : null") { raw ->
+            if (generation != playbackGeneration || !activityResumed || isDestroyed || isFinishing) return@js
+            if (cmd == "status") statusPending = false
             val status = decodeJsonString(raw) ?: return@js
             if (fullscreenView != null) {
                 renderOsd(status)
@@ -432,12 +445,12 @@ class PlayerActivity : Activity() {
     }
 
     private fun renderOsd(status: JSONObject) {
-        val t = status.optDouble("t", 0.0)
-        val d = status.optDouble("d", 0.0)
+        val t = status.optDouble("t", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0
+        val d = status.optDouble("d", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
         osdTitle.text = status.optString("title")
         osdState.text = if (status.optBoolean("paused")) "❚❚" else "▶"
         osdTime.text = if (d > 0) "${clock(t)} / ${clock(d)}" else clock(t)
-        osdBar.progress = if (d > 0) ((t / d) * 1000).toInt() else 0
+        osdBar.progress = if (d > 0) ((t / d) * 1000).toInt().coerceIn(0, 1000) else 0
     }
 
     private fun clock(seconds: Double): String {
@@ -447,7 +460,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun showOsd() {
-        if (osd.parent == null) return
+        if (!activityResumed || experience.tvInterface || osd.parent == null) return
         osd.bringToFront()
         osd.animate().cancel()
         osd.alpha = 1f
@@ -461,11 +474,16 @@ class PlayerActivity : Activity() {
 
     private fun exitFullscreen() {
         js("window.__qfTv && window.__qfTv.exitFullscreen();")
-        fullscreenCallback?.onCustomViewHidden()
+        val callback = fullscreenCallback
         leaveFullscreenViews()
+        callback?.onCustomViewHidden()
     }
 
     private fun leaveFullscreenViews() {
+        playbackGeneration++
+        statusPending = false
+        osd.removeCallbacks(pollOsd)
+        osd.animate().cancel()
         fullscreenView?.let { root.removeView(it) }
         fullscreenView = null
         fullscreenCallback = null
@@ -702,10 +720,18 @@ class PlayerActivity : Activity() {
             fullscreenView = view
             fullscreenCallback = callback
             root.addView(view, FrameLayout.LayoutParams(match(), match()))
-            root.addView(osd, FrameLayout.LayoutParams(match(), wrap(), Gravity.BOTTOM))
+            playbackGeneration++
+            statusPending = false
             webView.visibility = View.INVISIBLE
-            media("status")
-            showOsd()
+            view.requestFocus()
+            if (!experience.tvInterface) {
+                root.addView(osd, FrameLayout.LayoutParams(match(), wrap(), Gravity.BOTTOM))
+                osdTitle.text = ""
+                osdTime.text = ""
+                osdBar.progress = 0
+                media("status")
+                showOsd()
+            }
         }
 
         override fun onHideCustomView() {
@@ -731,6 +757,8 @@ class PlayerActivity : Activity() {
             }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            playbackGeneration++
+            statusPending = false
             if (usesFallbackInjection) view.evaluateJavascript(pageScript, null)
         }
 
@@ -764,17 +792,38 @@ class PlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         if (::webView.isInitialized) webView.onResume()
     }
 
     override fun onPause() {
+        activityResumed = false
+        playbackGeneration++
+        statusPending = false
+        if (::osd.isInitialized) {
+            osd.removeCallbacks(pollOsd)
+            osd.removeCallbacks(hideOsd)
+            osd.animate().cancel()
+            osd.visibility = View.GONE
+        }
         if (::webView.isInitialized) webView.onPause()
         CookieManager.getInstance().flush()
         super.onPause()
     }
 
     override fun onDestroy() {
+        activityResumed = false
+        playbackGeneration++
+        statusPending = false
         if (::webView.isInitialized) {
+            if (::osd.isInitialized) {
+                osd.removeCallbacks(pollOsd)
+                osd.removeCallbacks(hideOsd)
+                osd.animate().cancel()
+                if (fullscreenView != null) leaveFullscreenViews()
+            }
+            scriptHandler?.remove()
+            scriptHandler = null
             root.removeView(webView)
             webView.destroy()
         }

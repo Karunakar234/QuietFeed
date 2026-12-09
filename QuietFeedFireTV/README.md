@@ -73,3 +73,7 @@ Menu > Remember playback records a canonical media link and, for a non-TV embedd
 ### Provider capability alignment
 
 HBO Max, Disney+, Hulu, Paramount+ and Peacock now route to candidate native Android TV package IDs with an Appstore fallback, rather than claiming embedded DRM playback. Package availability and launch behavior on Amazon hardware remain unverified and may vary by region/device. All native-app providers explicitly show that QuietFeed cannot filter their content. The shared iOS filter assets remain the sole registry; TV-interface toggles reload the page to apply document-start settings. No new ad bypass or DRM changes. Existing filtering effectiveness remains provider-dependent.
+
+### Playback lifecycle alignment
+
+Separate play and pause remote commands now work for the non-TV embedded media controller. Fullscreen controls use one lifecycle-scoped status poll (one second, no overlapping status requests), ignore stale page/lifecycle callbacks, and clear controls when exiting or pausing. YouTube TV retains its provider-owned controls without a redundant QuietFeed overlay. No second WebView or system PiP has been added; video-only mini-player remains pending, especially on API 25. Physical remote/fullscreen testing is required.
