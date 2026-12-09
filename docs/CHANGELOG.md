@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-08 — Prime Video ad delivery investigated (QF-PRIME-AD-003)
+
+- Probe: Prime's video ads are stitched into the same protected stream as the episode, with no separate ad request to block. They remain unsupported and are not counted as removed.
+- Hidden: the detail page's free-trial sign-up card (seen on the simulator).
+- Removed: the "ad can't be skipped" banner, the Strict toggle, and its leftover wiring.
+- Results: JS 128/128, Swift 233/234 (1 skipped by design), build passes. No physical-iPhone run.
+
 ## 2026-12-08 — Strict Ad-Free Mode no longer pauses (QF-ZERO-ADS-001)
 
 - Pausing could leave a provider's player frozen. Strict mode now only shows "This ad can't be skipped" with Leave while the ad plays, and clears it when the ad ends. Nothing is paused, muted, or hidden, and the ad is never counted as removed.

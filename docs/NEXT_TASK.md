@@ -3,7 +3,10 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
-## Current task: QF-ZERO-ADS-001, device run (blocker)
+## QF-PRIME-AD-003 (2026-12-08)
+Video ads are server-side inserted (unsupported); the trial promo is hidden. Next: run the same DEBUG probe on Netflix, Disney+, Hulu, HBO Max, Paramount+, Peacock, and the new services with ads (Tubi, Pluto TV), and record client- vs server-side delivery for each. Then block only independent ad requests that playback does not wait on, with a fixture per rule.
+
+## Earlier: QF-ZERO-ADS-001, device run (blocker)
 Physical-iPhone Prime Video diagnostics are required and cannot be done from this environment. On your iPhone: run a DEBUG build, play a Prime title with ads, and send the `[QF-AD]` lines. Look for `kind=skippable` or `skip=visible` (a real Skip appeared), `strict=notice outcome=not-removed` (an enforced ad), and `recovery=ad-ended`. Also check the new notice and Leave on that ad.
 
 ## Next steps

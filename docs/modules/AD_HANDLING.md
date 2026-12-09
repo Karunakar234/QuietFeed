@@ -162,7 +162,7 @@ How to run (needs your signed-in session):
 |---|---|---|---|---|---|
 | YouTube, YouTube Music | Own rules + schedule removal | Skip Ad pressed | Hidden and fast-forwarded | Notice with Leave | YouTube schedule removal seen on the simulator |
 | Spotify | Labels, title, Media Session | Pressed | Seek and mute (detached player) | Notice with Leave | Detached player seen; no live ad; 100-transition fixture passes |
-| Prime Video | Player classes, labels (shadow root) | Pressed if offered | Plays normally | Notice with Leave | Live ad detected on the simulator; no Skip offered |
+| Prime Video | Player classes, labels (shadow root) | Pressed if offered | Plays normally (server-side inserted; unsupported) | — | Live ad detected; delivery probed; trial promo hidden |
 | 18 other platforms (incl. all 11 new) | Global rule: player classes, exact "Ad" label while playing | Pressed if offered | Plays normally | Notice with Leave | Fixture only |
 
 ## Network blocking audit (2026-12-08)
@@ -172,3 +172,19 @@ How to run (needs your signed-in session):
   - On Prime Video, Netflix, Disney+, Hulu, HBO Max, Paramount+, and Peacock, ads are stitched into the provider's own stream, so blocking third-party ad domains does not remove them.
   - A blocked ad SDK can stall a player, the failure this change removes.
 - Possible later, only per provider and only after a device capture shows a separate, non-DRM ad request that playback does not wait on.
+
+## Prime Video ad delivery (QF-PRIME-AD-003, 2026-12-08)
+
+DEBUG probe on Prime (simulator, signed out, free title); endpoint and key names only.
+- **Video ads are server-side inserted.** The episode and its ad come from one stitched HLS manifest (`…pop-vod-hls…`, with an `iad` segment).
+  - There is no separate ad-server, VAST, or ad-SDK request.
+  - `playback/prs` carries no ad keys.
+  - Nothing independent can be blocked in front of the ad: blocking the manifest stops the episode, and rewriting it would alter Prime's protected stream.
+  - **Status: unsupported.** These ads are not removed and are not counted as removed.
+- **Page promotions are supported.**
+  - The detail page's "30-day free trial" card, which opens Amazon sign-in, is hidden by text match (`hide_upsells`; classes are generated hashes). Seen hidden on the simulator (`prime-trial-card-hidden.png`).
+  - Responses also carry `productPromotionMessage`, `promotedAcquisitionGroup`, and a sponsored-label flag. Further promo surfaces can be hidden the same way once seen.
+- Skip controls are still pressed when Prime offers one. None was offered on the ads seen.
+- **Not done: physical iPhone.** The connected iPhone cannot be driven by the automation tools here, so a device run needs the owner.
+- The same conclusion applies to Netflix, Disney+, Hulu, HBO Max, Paramount+, and Peacock until a probe shows otherwise. Their probes are not run yet.
+- Strict Ad-Free Mode was removed at the owner's request, so no message appears during an ad.
