@@ -39,6 +39,11 @@
     adStartedAt: 0,
     // Strict Ad-Free Mode (QF-ZERO-ADS-001): pause the page when an ad has no Skip control to press.
     strictAdFree: false,
+    // Prime Video ad mode (QF-PRIME-ADS-003): 'standard' presses Skip only; 'conceal' mutes the playing media and
+    // asks the app to cover the player until the ad ends; 'strict' pauses once and asks the app to offer Leave.
+    // The ad always plays in full in Prime's own player: nothing is seeked, skipped, sped up, or removed.
+    primeAdMode: 'standard',
+    primeAd: null,
     strictReported: false
   };
 
@@ -418,6 +423,63 @@
     return '';
   }
 
+  // Prime ad handling beyond Skip, only in 'conceal' or 'strict' mode, only while an ad with no Skip control is
+  // confirmed. Every change is undone by primeEndAd: when the ad ends, when it outlasts STALE_AD_MS (a stuck
+  // indicator must never hide the programme), or when the page leaves.
+  var STALE_AD_MS = 5 * 60 * 1000;
+  var MUTE_STALL_MS = 6000;
+  function primeHandleAd(skipVisible, countdown) {
+    if (state.primeAdMode === 'standard' || skipVisible) return;
+    var now = Date.now();
+    var ad = state.primeAd;
+    if (ad && now - ad.startedAt > STALE_AD_MS) { primeEndAd('stale'); state.primeAd = { startedAt: now, released: true }; return; }
+    if (ad && ad.released) return;
+    var media = playingMedia() || state.playedMedia;
+    if (!ad) {
+      ad = state.primeAd = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false };
+      if (ad.mode === 'conceal') {
+        post({ type: 'primeAdCover', active: true, seconds: countdown === null ? 0 : countdown });
+        primeLog({ event: 'conceal-start', countdown: countdown === null ? 'none' : countdown + 's' });
+      } else if (ad.mode === 'strict' && media && !media.paused) {
+        // Paused once. If the person resumes, this ad is never paused again: no loop.
+        media.pause();
+        ad.stopped = true;
+        post({ type: 'primeAdStop', active: true });
+        primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
+      }
+    }
+    if (ad.mode === 'conceal' && media && !ad.muteReverted) {
+      // The element can be replaced mid-break; each one is muted once and restored at the end.
+      if (!ad.saved.some(function (x) { return x.media === media; })) {
+        ad.saved.push({ media: media, muted: media.muted, volume: media.volume });
+        media.muted = true;
+      }
+      // If muting freezes Prime's ad (recorded in WKWebView before), undo it and keep only the cover.
+      var stuck = state.primeWaiting ? state.primeWaiting() * 1000 : 0;
+      if (stuck >= MUTE_STALL_MS) {
+        primeRestoreAudio(ad);
+        ad.muteReverted = true;
+        primeLog({ event: 'mute-reverted', reason: 'no-progress' });
+      }
+    }
+  }
+  function primeRestoreAudio(ad) {
+    (ad.saved || []).forEach(function (x) {
+      try { x.media.muted = x.muted; x.media.volume = x.volume; } catch (e) {}
+    });
+    ad.saved = [];
+  }
+  function primeEndAd(reason) {
+    var ad = state.primeAd;
+    if (!ad) return;
+    state.primeAd = null;
+    if (ad.released && reason !== 'leave') return;
+    primeRestoreAudio(ad);
+    if (ad.mode === 'conceal') post({ type: 'primeAdCover', active: false });
+    if (ad.stopped) post({ type: 'primeAdStop', active: false });
+    primeLog({ event: 'handling-end', mode: ad.mode, reason: reason, outcome: 'not-removed' });
+  }
+
   function findSpotifyAdLabel(root) {
     root = root || document;
     var candidates = root.querySelectorAll(
@@ -601,6 +663,7 @@
       var noAd = { mode: 'generic', ad: 'no', recovery: ended ? 'ad-ended' : 'none', reason: 'no-ad' };
       // How long the ad was on screen, in whole seconds; no clock time or media position.
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
+      if (isPrimeVideo) primeEndAd('ad-ended');
       if (isPrimeVideo && state.adStartedAt) {
         var resumed = playingMedia();
         primeLog({ event: 'ad-end', lasted: noAd.lasted, content: resumed ? 'playing' : 'not-playing' });
@@ -676,6 +739,8 @@
       post({ type: 'adNotice', active: true });
       adLog({ mode: 'generic', ad: 'yes', strict: 'notice', outcome: 'not-removed' });
     }
+
+    if (isPrimeVideo) primeHandleAd(!!skip, primeCountdown(primeLabel, scope));
 
     if (pressOnly) {
       // Prime owns the ad-to-content handoff. Muting, play(), seeking, or changing the rate on
@@ -1168,6 +1233,17 @@
       state.adDiagnostics = !!on;
       state.lastAdLog = '';
     },
+    setPrimeAdMode: function (mode) {
+      if (mode !== 'conceal' && mode !== 'strict') mode = 'standard';
+      if (mode !== state.primeAdMode) primeEndAd('mode-changed');
+      state.primeAdMode = mode;
+    },
+    // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
+    primeResume: function () {
+      var media = state.playedMedia;
+      if (media && media.paused) media.play().catch(function () {});
+      post({ type: 'primeAdStop', active: false });
+    },
     setStrictAdFree: function (on) {
       state.strictAdFree = !!on;
       state.strictReported = false;
@@ -1179,6 +1255,8 @@
       window.addEventListener('touchmove', blockScroll, { capture: true, passive: false });
       window.addEventListener('keydown', blockKeys, true);
       document.addEventListener('click', interceptClick, true);
+      // Leaving the page mid-ad restores audio and tells the app to drop any cover (QF-PRIME-ADS-003).
+      window.addEventListener('pagehide', function () { primeEndAd('leave'); });
       // Scroll does not bubble, so capture on document to see the nested scrollers used by
       // YouTube, YouTube Music, Instagram, and Prime Video.
       document.addEventListener('scroll', chromeScrolled, { capture: true, passive: true });

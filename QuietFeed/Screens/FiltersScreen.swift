@@ -8,6 +8,7 @@ struct FiltersScreen: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
+    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.PrimeAdMode.standard.rawValue
     @State private var query = ""
     @State private var presetToPreview: FilterPresetKind?
 
@@ -37,6 +38,14 @@ struct FiltersScreen: View {
         }
     }
 
+    private var primeAdModeDetail: String {
+        switch WebModel.PrimeAdMode(rawValue: primeAdMode) ?? .standard {
+        case .standard: return "Presses Prime's Skip button when one appears. Other ads play normally."
+        case .conceal: return "Ads without Skip still play in full, hidden and muted. They are not removed."
+        case .strict: return "Ads without Skip are paused once, with a choice to leave or watch them."
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -45,6 +54,17 @@ struct FiltersScreen: View {
                     GlassSectionCard("Home", symbol: "house") {
                         ToggleRow(title: "Show Focus Mode card", subtitle: "Controls only the Focus card on Home.",
                                   isOn: $showFocusModeCard)
+                    }
+                    GlassSectionCard("Prime Video ads", symbol: "rectangle.slash") {
+                        VStack(alignment: .leading, spacing: Space.s8) {
+                            Picker("Prime Video ads", selection: $primeAdMode) {
+                                ForEach(WebModel.PrimeAdMode.allCases) { Text($0.title).tag($0.rawValue) }
+                            }
+                            .pickerStyle(.segmented)
+                            Text(primeAdModeDetail)
+                                .font(TypeRole.footnote)
+                                .foregroundStyle(ObsidianGlass.secondaryText)
+                        }
                     }
                     if !quickControls.isEmpty {
                         GlassSectionCard("Quick controls", symbol: "slider.horizontal.3") {

@@ -33,6 +33,10 @@ final class WebModel: NSObject {
     /// True while an ad with no Skip control is playing and Strict Ad-Free Mode is on (QF-ZERO-ADS-001).
     /// Playback is never touched; the screen offers a way out until the ad ends.
     private(set) var adNoticeActive = false
+    /// Conceal mode: a confirmed Prime ad with no Skip control is playing, muted; the screen covers the player.
+    private(set) var primeAdCovered = false
+    /// Strict mode: a Prime ad with no Skip control was paused once; the screen offers Leave or Watch ad.
+    private(set) var primeAdStopped = false
     /// The page's extra tabs: pop-ups it opened, sign-in tabs, and Open in New Tab (QF-AUTH-BROWSER-001).
     private(set) var tabs: [BrowserTab] = []
     /// The tab on screen over the page; nil shows the page itself.
@@ -499,6 +503,35 @@ final class WebModel: NSObject {
     private static let macSafariUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+    /// How Prime Video ads without a Skip control are handled (QF-PRIME-ADS-003). Standard by default.
+    enum PrimeAdMode: String, CaseIterable, Identifiable {
+        case standard, conceal, strict
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .standard: return "Standard"
+            case .conceal: return "Conceal"
+            case .strict: return "Strict"
+            }
+        }
+    }
+    static let primeAdModeKey = "primeAdMode"
+    static var primeAdMode: PrimeAdMode {
+        PrimeAdMode(rawValue: UserDefaults.standard.string(forKey: primeAdModeKey) ?? "") ?? .standard
+    }
+
+    /// Applies a mode change to the open Prime page now; new pages read it when their scripts install.
+    func setPrimeAdMode(_ mode: PrimeAdMode) {
+        guard platform.id == "amazon_prime" else { return }
+        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('\(mode.rawValue)');")
+    }
+
+    /// "Watch ad" after a Strict stop: Prime's player plays again, and this ad is not paused a second time.
+    func resumePrimeAd() {
+        primeAdStopped = false
+        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.primeResume();")
+    }
 
     /// Platforms whose pages play video: full screen and Picture in Picture.
     static let videoPlatformIDs: Set<String> = [
@@ -1073,6 +1106,7 @@ final class WebModel: NSObject {
         // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
         let source = Self.engineSource
             + "\nwindow.__stillfeed && window.__stillfeed.setAdDiagnostics(\(Self.adDiagnosticsEnabled));"
+            + "\nwindow.__stillfeed && window.__stillfeed.setPrimeAdMode('\(Self.primeAdMode.rawValue)');"
             + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
         // Most rules only need the main document. Child-frame injection is reserved for the
         // playback rule because some streaming players host their media controls in a frame.
@@ -1663,6 +1697,12 @@ final class WebModel: NSObject {
         case "hidden":
             guard let count = body["count"] as? NSNumber else { return }
             insights.recordHidden(min(max(count.intValue, 0), Self.maxHiddenPerMessage))
+        case "primeAdCover":
+            guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
+            primeAdCovered = (body["active"] as? Bool) ?? false
+        case "primeAdStop":
+            guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
+            primeAdStopped = (body["active"] as? Bool) ?? false
         case "adNotice":
             guard message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false
@@ -1851,6 +1891,9 @@ extension WebModel: WKNavigationDelegate {
     /// the app's bar and Close button must come back rather than stay hidden for good.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         isVideoFullscreen = false
+        // A new document has no ad in progress; never leave a cover or stop from the previous page.
+        primeAdCovered = false
+        primeAdStopped = false
         siteNavAnchor = .missing
         // A page restored from the back-forward cache keeps its scripts; ask it to report again.
         webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.resend();")

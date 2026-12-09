@@ -58,6 +58,7 @@ struct PlatformScreen: View {
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
+    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.PrimeAdMode.standard.rawValue
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -150,6 +151,11 @@ struct PlatformScreen: View {
                     if let model {
                         WebViewContainer(model: model, colorScheme: colorScheme)
                             .accessibilityHidden(minimized)
+                        // Conceal mode: the ad keeps playing in Prime's player, muted, under this cover.
+                        if model.primeAdCovered && !minimized {
+                            PrimeAdCover()
+                                .transition(.opacity)
+                        }
                         if !minimized { overlay(for: model) }
                     } else {
                         ProgressView().accessibilityLabel("Loading")
@@ -319,6 +325,17 @@ struct PlatformScreen: View {
                 // Handed to RootView, which applies the Focus block and opens the platform.
                 if id != platform.id { intentRouter.pendingPlatformID = id }
             }
+        }
+        // Strict mode stopped a Prime ad with no Skip control: Leave, or watch it (never paused twice).
+        .overlay(alignment: .bottom) {
+            if !session.isMinimized, model?.primeAdStopped == true, saveFeedback == nil {
+                PrimeAdStopBar(onLeave: { close() }, onWatch: { model?.resumePrimeAd() })
+                    .padding(.bottom, Space.s8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .onChange(of: primeAdMode) { _, mode in
+            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: mode) ?? .standard)
         }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {
@@ -1257,5 +1274,42 @@ struct QuickPostSheet: View {
         }
         .padding(Layout.screenPadding)
         .presentationDetents([.medium])
+    }
+}
+
+/// Conceal mode's cover over Prime's player while a confirmed ad plays muted (QF-PRIME-ADS-003).
+private struct PrimeAdCover: View {
+    var body: some View {
+        ZStack {
+            Color.black
+            Label("Ad hidden and muted. The programme returns when it ends.", systemImage: "eye.slash")
+                .font(TypeRole.footnote)
+                .foregroundStyle(ObsidianGlass.secondaryText)
+                .padding(Space.s16)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Strict mode's choice after a Prime ad with no Skip control was paused once.
+private struct PrimeAdStopBar: View {
+    let onLeave: () -> Void
+    let onWatch: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.s12) {
+            Text("Ad paused. It can't be skipped.")
+                .font(TypeRole.footnote)
+                .foregroundStyle(ObsidianGlass.primaryText)
+            Spacer(minLength: 0)
+            Button("Watch Ad", action: onWatch)
+                .buttonStyle(.bordered)
+            Button("Leave", action: onLeave)
+                .buttonStyle(.borderedProminent)
+                .tint(ObsidianGlass.cyan)
+        }
+        .padding(Space.s12)
+        .obsidianGlassSurface(cornerRadius: Radius.lg)
+        .padding(.horizontal, Space.s16)
     }
 }

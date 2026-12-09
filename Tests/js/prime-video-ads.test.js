@@ -354,3 +354,126 @@ test('Prime countdown: when none is read, only class names of time-like leaves a
   assert.ok(!/0:12/.test(start));
   page.close();
 });
+
+// QF-PRIME-ADS-003: Standard, Conceal, Strict. In every mode the ad plays in full in Prime's player.
+function modePlayer(mode, { ad = true, skip = false } = {}) {
+  const pressed = { skip: 0 };
+  const page = load({
+    url: URL, html: '<div id="host"></div>', rules: defaultRules('amazon_prime'),
+    beforeBoot: w => {
+      const root = w.document.getElementById('host').attachShadow({ mode: 'open' });
+      root.innerHTML = player({ ad, skip: skip ? '<button id="skip" class="atvwebplayersdk-skipelement-button">Skip</button>' : '' });
+      const b = root.getElementById('skip');
+      if (b) b.addEventListener('click', () => { pressed.skip++; });
+    },
+    afterEngine: w => { w.__stillfeed.setAdDiagnostics(true); w.__stillfeed.setPrimeAdMode(mode); }
+  });
+  page.root = page.document.getElementById('host').shadowRoot;
+  page.media = page.root.getElementById('media');
+  let pauses = 0;
+  Object.defineProperty(page.media, 'paused', { value: false, writable: true, configurable: true });
+  page.media.pause = () => { page.media.paused = true; pauses++; };
+  page.pauses = () => pauses;
+  page.presses = () => pressed.skip;
+  page.msgs = type => page.messages.filter(m => m.type === type);
+  page.media.play();
+  return page;
+}
+const endAd = page => page.root.getElementById('label').remove();
+
+test('Prime Standard: an ad without Skip is left alone: no mute, no cover, no pause', async () => {
+  const page = modePlayer('standard');
+  await tick(1300);
+  assert.equal(page.media.muted, false);
+  assert.equal(page.msgs('primeAdCover').length, 0);
+  assert.equal(page.pauses(), 0);
+  page.close();
+});
+
+test('Prime Conceal: a confirmed ad is muted and covered, then audio and view are restored when it ends', async () => {
+  const page = modePlayer('conceal');
+  page.media.volume = 0.6;
+  await tick(1300);
+  assert.equal(page.media.muted, true);
+  assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true]);
+  assert.equal(page.pauses(), 0, 'the ad keeps playing');
+  assert.equal(page.media.currentTime, 0, 'never seeked');
+  endAd(page);
+  await tick(1300);
+  assert.equal(page.media.muted, false);
+  assert.equal(page.media.volume, 0.6);
+  assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true, false]);
+  assert.ok(primeLines(page).some(l => l.includes('handling-end') && l.includes('outcome=not-removed')));
+  page.close();
+});
+
+test('Prime Conceal: a Skip control is pressed instead, with no cover or mute', async () => {
+  const page = modePlayer('conceal', { skip: true });
+  await tick(1300);
+  assert.equal(page.presses(), 1);
+  assert.equal(page.media.muted, false);
+  assert.equal(page.msgs('primeAdCover').length, 0);
+  page.close();
+});
+
+test('Prime Conceal: a replaced video element mid-break is muted too, and both are restored', async () => {
+  const page = modePlayer('conceal');
+  await tick(1300);
+  const next = page.document.createElement('video');
+  Object.defineProperty(next, 'paused', { value: false, writable: true, configurable: true });
+  page.root.querySelector('.atvwebplayersdk-player-container').append(next);
+  page.media.paused = true; // the old element stops; the new one plays
+  next.play();
+  await tick(1300);
+  assert.equal(next.muted, true);
+  endAd(page);
+  await tick(1300);
+  assert.equal(next.muted, false);
+  assert.equal(page.media.muted, false);
+  page.close();
+});
+
+test('Prime Conceal: if the muted ad stops moving, the mute is undone and only the cover stays', { timeout: 20000 }, async () => {
+  const page = modePlayer('conceal');
+  await tick(8500); // no timeupdate progress in jsdom: past the 6 s stall limit
+  assert.equal(page.media.muted, false);
+  assert.ok(primeLines(page).some(l => l.includes('event=mute-reverted')));
+  assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true], 'cover stays until the ad ends');
+  page.close();
+});
+
+test('Prime Strict: an ad without Skip is paused once; resuming never pauses it again', async () => {
+  const page = modePlayer('strict');
+  await tick(1300);
+  assert.equal(page.pauses(), 1);
+  assert.deepEqual(page.msgs('primeAdStop').map(m => m.active), [true]);
+  page.window.__stillfeed.primeResume();
+  page.media.paused = false;
+  await tick(2300);
+  assert.equal(page.pauses(), 1, 'no pause loop');
+  endAd(page);
+  await tick(1300);
+  assert.equal(page.media.muted, false);
+  page.close();
+});
+
+test('Prime modes: a trailer (video playing, no ad state or label) is never treated as an ad', async () => {
+  for (const mode of ['conceal', 'strict']) {
+    const page = modePlayer(mode, { ad: false });
+    await tick(1300);
+    assert.equal(page.media.muted, false, mode);
+    assert.equal(page.pauses(), 0, mode);
+    assert.equal(page.msgs('primeAdCover').length + page.msgs('primeAdStop').length, 0, mode);
+    page.close();
+  }
+});
+
+test('Prime modes: switching back to Standard mid-ad restores audio and drops the cover at once', async () => {
+  const page = modePlayer('conceal');
+  await tick(1300);
+  assert.equal(page.media.muted, true);
+  page.window.__stillfeed.setPrimeAdMode('standard');
+  assert.equal(page.media.muted, false);
+  assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true, false]);
+  page.close();
+});
