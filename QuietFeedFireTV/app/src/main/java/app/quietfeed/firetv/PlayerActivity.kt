@@ -555,15 +555,22 @@ class PlayerActivity : Activity() {
 
     private fun openMenu() {
         if (menu != null) return
+        val account = pillButton("Account") { showAccountHelp() }
+        val close = pillButton("Close") { finish() }.apply { contentDescription = "Close ${platform.name}" }
+        val header = horizontal(8) {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = rounded(Ui.SURFACE_RAISED, 28, Ui.BORDER, 1)
+            add(text(Ui.glyph(platform.id), 30f, Ui.tint(platform.id), bold = true).apply {
+                contentDescription = platform.name
+                gravity = Gravity.CENTER
+            }, 0, wrap(), 1f)
+            add(account, wrap())
+            add(close, wrap())
+        }
         val list = vertical(10) {
-            setPadding(dp(32), dp(36), dp(32), dp(36))
-            add(horizontal(14) {
-                gravity = Gravity.CENTER_VERTICAL
-                add(text(Ui.glyph(platform.id), 30f, Ui.tint(platform.id), bold = true), wrap())
-                add(text(platform.name, 28f, bold = true), wrap())
-            })
-            add(View(context), match(), dp(8))
-            add(text("Account status unknown — manage sign-in on the provider page.", 15f, Ui.TEXT_MUTED))
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            add(menuRow("Search help") { showProviderSearchHelp() })
             add(menuRow("Home") { closeMenu(); webView.loadUrl(home) })
             add(menuRow("Reload") { closeMenu(); reload() })
             add(menuRow("Save to Watch Later") { saveCurrentLink() })
@@ -579,22 +586,44 @@ class PlayerActivity : Activity() {
                     })
                 }
             }
-            add(View(context), match(), dp(8))
-            add(menuRow("Close ${platform.name}") { finish() })
         }
-        val panel = ScrollView(this).apply {
-            isFillViewport = true
-            background = GradientDrawable().apply { setColor(Ui.SURFACE) }
-            addView(list)
+        val panel = vertical(12) {
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Ui.SURFACE, Ui.BG))
+            add(header)
+            add(ScrollView(this@PlayerActivity).apply {
+                isFillViewport = true
+                addView(list)
+            }, match(), 0, 1f)
         }
         val scrim = FrameLayout(this).apply {
             setBackgroundColor(0x99000000.toInt())
             isClickable = true
-            addView(panel, FrameLayout.LayoutParams(dp(440), match(), Gravity.START))
+            addView(panel, FrameLayout.LayoutParams(minOf(dp(440), resources.displayMetrics.widthPixels), match(), Gravity.START))
         }
+        webView.isFocusable = false
+        webView.isFocusableInTouchMode = false
         menu = scrim
         root.addView(scrim, FrameLayout.LayoutParams(match(), match()))
-        list.post { list.getChildAt(3).requestFocus() }
+        account.requestFocus()
+    }
+
+    private fun showAccountHelp() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Provider account")
+            .setMessage("Account status unknown. Use the provider's own sign-in or profile controls. QuietFeed does not read account credentials.")
+            .setPositiveButton("Return to provider") { _, _ -> closeMenu() }
+            .setNegativeButton("Back", null).show()
+    }
+
+    private fun showProviderSearchHelp() {
+        val message = if (experience.tvInterface)
+            "Use the provider's Search section with your remote. Direct search links are not verified for the TV interface."
+        else "Use the search control on the provider's page when available. QuietFeed does not send queries to unsupported search routes."
+        android.app.AlertDialog.Builder(this).setTitle("Search ${platform.name}")
+            .setMessage(message)
+            .setPositiveButton("Return to provider") { _, _ -> closeMenu() }
+            .setNegativeButton("Back", null).show()
     }
 
     private fun rememberPlayback() {
@@ -665,6 +694,8 @@ class PlayerActivity : Activity() {
     private fun closeMenu() {
         menu?.let { root.removeView(it) }
         menu = null
+        webView.isFocusable = true
+        webView.isFocusableInTouchMode = true
         webView.requestFocus()
     }
 

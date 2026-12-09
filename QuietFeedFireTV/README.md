@@ -97,3 +97,7 @@ Main-branch CI assigns version 1.1.<run number> and versionCode 100 + run number
 ### Adaptive TV launcher
 
 The onboarding picker now scrolls with a fixed Continue action, and Home cards use equal-weight rows instead of fixed widths. Compact header and shortcuts reduce overflow. Glass gradients use the existing palette. Release workflow quote syntax corrected after Phase 10 CI failure. Screenshot and physical remote validation remain pending.
+
+### Provider action capsule
+
+Remote Menu now keeps a compact provider glyph, Account and Close actions above a scrollable action list. Search help directs users to provider-owned search rather than an unverified route. WebView focus is disabled while the menu is open and restored on close. Provider page headers are unchanged; glyphs are text identifiers rather than official logo assets. Phase 11 APK workflow succeeded (48233158697); device validation pending.

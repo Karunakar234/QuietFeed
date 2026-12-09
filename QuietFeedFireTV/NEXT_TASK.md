@@ -4,3 +4,6 @@ Install the latest verified main APK on Fire OS 6/API 25. Run connectedDebugAndr
 
 ## QF-FIRETV-011
 Adaptive launcher and scrollable onboarding implemented; fixed malformed release workflow quote escaping. Next: verify CI, then run API 25 instrumentation and physical remote layout checks. Preserve all pending device gates above.
+
+## QF-FIRETV-012
+Provider action capsule added inside the remote menu; account/search help returns to provider without guessing routes. Next: API 25 runtime instrumentation and provider-by-provider evidence. Actual provider top bars and fullscreen controls remain untouched. Phase 11 CI succeeded (48233158697).
