@@ -202,7 +202,7 @@ class MainActivity : Activity() {
             minimumHeight = dp(48)
             setPadding(dp(6), dp(10), dp(6), dp(10))
             background = if (selected) rounded(Ui.ACCENT, 999) else focusBackground(999)
-            makeFocusable(1.06f, onClick)
+            makeFocusable(1.06f, onClick = onClick)
             if (selected) setOnFocusChangeListener { v, has ->
                 background = if (has) rounded(Ui.ACCENT, 999, Ui.TEXT, 3) else rounded(Ui.ACCENT, 999)
                 v.animate().scaleX(if (has) 1.06f else 1f).scaleY(if (has) 1.06f else 1f).setDuration(120).start()

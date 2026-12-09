@@ -141,3 +141,7 @@ Home now organizes enabled platforms into horizontal Favorites, Recently opened 
 ### Provider artwork and selection
 
 Native app icons are loaded from the installed package when available; otherwise local glyphs and provider accent colors are used. Home shelves update a selected-app detail panel on focus, with capability text and an OK-to-open hint. Favorite cards show a star. This is not official artwork for every provider, and no network image downloads are required. Phase 22 APK archive is present at c95a92e; Phase 23 device and build checks pending.
+
+### TV transport controls
+
+Compatible non-YouTube fullscreen custom views display larger elapsed/total time, progress, playback state and remote shortcuts. The overlay remains while reported paused and hides after inactivity during playback. Missing duration or position is displayed as unknown. The shortcuts are labels for remote keys, not clickable buttons. Provider-owned YouTube and external native players are unchanged. Fixed the Phase 23 compile regression caused by positional callback arguments; new CI and physical verification pending.

@@ -80,6 +80,9 @@ class PlayerActivity : Activity() {
     private lateinit var osdState: TextView
     private lateinit var osdTime: TextView
     private lateinit var osdBar: ProgressBar
+    private lateinit var osdAction: TextView
+    private var osdPaused = false
+    private var osdHasStatus = false
 
     private var fullscreenView: View? = null
     private var minimized = false
@@ -96,9 +99,11 @@ class PlayerActivity : Activity() {
     private var activityResumed = false
     private var statusPending = false
     private val hideOsd = Runnable {
-        osd.visibility = View.GONE
-        osd.alpha = 1f
-        osd.removeCallbacks(pollOsd)
+        if (!osdPaused || !osdHasStatus) {
+            osd.visibility = View.GONE
+            osd.alpha = 1f
+            osd.removeCallbacks(pollOsd)
+        }
     }
     private val pollOsd = object : Runnable {
         override fun run() {
@@ -426,14 +431,18 @@ class PlayerActivity : Activity() {
 
     /** Runs a playback command on the main video and shows the controls if it's full screen. */
     private fun media(cmd: String) {
-        if (!activityResumed || experience.tvInterface || isDestroyed || isFinishing) return
+        if (!activityResumed || experience.tvInterface || rendererGone || isDestroyed || isFinishing) return
         if (cmd == "status" && statusPending) return
         val generation = playbackGeneration
         if (cmd == "status") statusPending = true
         js("window.__qfTv ? window.__qfTv.media('$cmd') : null") { raw ->
             if (generation != playbackGeneration || !activityResumed || isDestroyed || isFinishing) return@js
             if (cmd == "status") statusPending = false
-            val status = decodeJsonString(raw) ?: return@js
+            val status = decodeJsonString(raw)
+            if (status == null) {
+                if (fullscreenView != null) { osdHasStatus = false; osdPaused = false; osdAction.text = "Playback status unavailable" }
+                return@js
+            }
             if (fullscreenView != null) {
                 renderOsd(status)
                 if (cmd != "status") showOsd()
@@ -442,9 +451,10 @@ class PlayerActivity : Activity() {
     }
 
     private fun buildOsd() {
-        osdTitle = text("", 22f, bold = true).apply { maxLines = 1 }
-        osdState = text("▶", 26f, Ui.ACCENT, bold = true)
-        osdTime = text("", 18f, Ui.TEXT_MUTED)
+        osdTitle = text("", 28f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        osdState = text("—", 32f, Ui.ACCENT, bold = true)
+        osdTime = text("—", 20f, Ui.TEXT_MUTED)
+        osdAction = text("Playback status unavailable", 18f, Ui.ACCENT, bold = true)
         osdBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             progressTintList = ColorStateList.valueOf(Ui.ACCENT)
@@ -455,29 +465,37 @@ class PlayerActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xF0000000.toInt(), 0x00000000))
             setPadding(dp(56), dp(48), dp(56), dp(36))
             add(osdTitle)
+            add(osdAction)
             add(horizontal(20) {
                 gravity = Gravity.CENTER_VERTICAL
                 add(osdState, wrap())
-                add(osdBar, 0, dp(6), 1f)
+                add(osdBar, 0, dp(10), 1f)
                 add(osdTime, wrap())
             })
-            add(text("OK  play / pause    ◀ ▶  10 seconds    ≡  mini-player    Back  exit", 15f, Ui.TEXT_MUTED))
+            add(horizontal(12) {
+                listOf("◀  10 sec", "OK  Play / pause", "10 sec  ▶", "≡  Compact", "Back  Exit").forEach { label ->
+                    add(text(label, 16f, Ui.TEXT, bold = true).apply {
+                        gravity = Gravity.CENTER
+                        background = rounded(Ui.SURFACE, 12, Ui.BORDER, 1)
+                        setPadding(dp(8), dp(12), dp(8), dp(12))
+                    }, 0, wrap(), 1f)
+                }
+            })
         }
     }
 
     private fun renderOsd(status: JSONObject) {
-        val t = status.optDouble("t", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0
-        val d = status.optDouble("d", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
-        osdTitle.text = status.optString("title")
-        osdState.text = if (status.optBoolean("paused")) "❚❚" else "▶"
-        osdTime.text = if (d > 0) "${clock(t)} / ${clock(d)}" else clock(t)
-        osdBar.progress = if (d > 0) ((t / d) * 1000).toInt().coerceIn(0, 1000) else 0
-    }
-
-    private fun clock(seconds: Double): String {
-        val s = seconds.toLong()
-        return if (s >= 3600) String.format(java.util.Locale.US, "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-        else String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
+        val transport = TransportStatus.from(status.optDouble("t"), status.optDouble("d"))
+        val wasPaused = osdPaused
+        osdHasStatus = true
+        osdPaused = status.optBoolean("paused")
+        osdTitle.text = status.optString("title").take(180).ifBlank { platform.name }
+        osdState.text = if (osdPaused) "▶" else "❚❚"
+        osdAction.text = if (osdPaused) "Paused" else "Playing"
+        osdTime.text = transport.label
+        osdBar.progress = transport.progress
+        osdBar.visibility = if (transport.durationKnown) View.VISIBLE else View.INVISIBLE
+        if (wasPaused && !osdPaused) showOsd()
     }
 
     private fun showOsd() {
@@ -526,6 +544,8 @@ class PlayerActivity : Activity() {
 
     private fun leaveFullscreenViews() {
         minimized = false
+        osdPaused = false
+        osdHasStatus = false
         playbackGeneration++
         statusPending = false
         osd.removeCallbacks(pollOsd)
@@ -736,7 +756,7 @@ class PlayerActivity : Activity() {
         text(label, 20f, bold = true).apply {
             setPadding(dp(24), dp(16), dp(24), dp(16))
             background = focusBackground(16)
-            makeFocusable(1.02f, onClick)
+            makeFocusable(1.02f, onClick = onClick)
         }
 
     private fun closeMenu() {
@@ -818,9 +838,14 @@ class PlayerActivity : Activity() {
             view.requestFocus()
             if (!experience.tvInterface) {
                 root.addView(osd, FrameLayout.LayoutParams(match(), wrap(), Gravity.BOTTOM))
-                osdTitle.text = ""
-                osdTime.text = ""
+                osdPaused = false
+                osdHasStatus = false
+                osdTitle.text = platform.name
+                osdTime.text = "—"
+                osdState.text = "—"
+                osdAction.text = "Loading playback status"
                 osdBar.progress = 0
+                osdBar.visibility = View.INVISIBLE
                 media("status")
                 showOsd()
             }
@@ -909,6 +934,8 @@ class PlayerActivity : Activity() {
             osd.removeCallbacks(hideOsd)
             osd.animate().cancel()
             osd.visibility = View.GONE
+            osdPaused = false
+            osdHasStatus = false
         }
         selectionPending = false
         if (::webView.isInitialized && !rendererGone) webView.onPause()

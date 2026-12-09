@@ -40,3 +40,6 @@ Home now has D-pad horizontal Favorites, Recently opened and All apps shelves wi
 
 ## QF-FIRETV-023
 Added provider accent palette, native installed app icons with local glyph fallback, favorite markers, and a selected-app detail panel driven by D-pad focus. No remote image fetches, fabricated content recommendations or Focus restrictions. Next: CI, physical screenshot verification and TV player controls.
+
+## QF-FIRETV-024
+Fixed Phase 23 compile errors (named onClick argument in three call sites; failed run 48237998570). Added larger fullscreen transport status, visible remote hints, unknown-duration handling, paused control persistence and four presentation tests. Next: confirm new APK and runtime CI, then Settings redesign. No provider takeover or new Focus restrictions.

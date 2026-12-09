@@ -159,7 +159,7 @@ fun Context.pillButton(label: String, primary: Boolean = false, onClick: () -> U
         } else {
             focusBackground(999)
         }
-        makeFocusable(1.06f, onClick)
+        makeFocusable(1.06f, onClick = onClick)
     }
 
 fun Context.vertical(spacingDp: Int = 0, block: LinearLayout.() -> Unit = {}): LinearLayout =
