@@ -3,13 +3,6 @@
 name: Fire TV APK
 
 on:
-  push:
-    branches: [fire-tv, main]
-    paths:
-      - "QuietFeedFireTV/**"
-      - "!QuietFeedFireTV/releases/**"
-      - "QuietFeed/Filtering/**"
-      - ".github/workflows/firetv-apk.yml"
   workflow_dispatch:
 
 permissions:

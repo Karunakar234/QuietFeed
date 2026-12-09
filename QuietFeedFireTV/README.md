@@ -149,3 +149,7 @@ Compatible non-YouTube fullscreen custom views display larger elapsed/total time
 ### TV Settings categories
 
 Settings opens a five-category menu instead of one long list. Each category has a breadcrumb and back action; remote Back returns to the originating category row. App and favorite settings remain persistent. Account actions use existing provider session management and destructive data actions retain confirmation dialogs. About shows the installed package version and provider compatibility. No Focus controls added.
+
+### Setup and release policy
+
+First launch now has TV remote instructions, app selection count, Select all and Skip for now; selection survives activity recreation. Settings > Accounts opens enabled providers for their own sign-in. No credentials are collected or device-code flows invented. Both Fire TV workflows are manual-only during phases 26–30 per owner request. Preserve the last verified APK (run 35) and dispatch final validation only after all phases are implemented.

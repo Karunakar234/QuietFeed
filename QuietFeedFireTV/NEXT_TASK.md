@@ -46,3 +46,6 @@ Fixed Phase 23 compile errors (named onClick argument in three call sites; faile
 
 ## QF-FIRETV-025
 Settings is categorized into Manage apps, Favorites, Accounts and sessions, History and privacy, and About and compatibility. Back returns to categories with selection restoration; Home shortcuts open relevant categories. Existing confirmations and preferences preserved. Next: CI and device navigation checks, then simplified onboarding.
+
+## QF-FIRETV-026
+Owner requested no intermediate builds. Both Fire TV workflows are now manual-only; do not dispatch until phases 26–30 are complete. Simplified welcome and app selection, select all/skip, restored in-progress selections, accessible selection labels and direct provider account launch entries. Phase 25 APK archived at 50e5304 (run 35). Next: remote keyboard and input usability, no build.

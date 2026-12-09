@@ -47,6 +47,8 @@ class MainActivity : Activity() {
         store = RuleStore.get(this)
         val saved = savedInstanceState?.getString("screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() }
         settingsSection = savedInstanceState?.getString("settingsSection")?.let { runCatching { SettingsSection.valueOf(it) }.getOrNull() } ?: SettingsSection.ROOT
+        val available = store.platforms.map { it.id }.toSet()
+        picked.addAll(savedInstanceState?.getStringArrayList("picked")?.filter { it in available }.orEmpty())
         show(saved ?: if (prefs.didOnboard) Screen.HOME else Screen.WELCOME)
     }
 
@@ -54,6 +56,7 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
         outState.putString("screen", screen.name)
         outState.putString("settingsSection", settingsSection.name)
+        outState.putStringArrayList("picked", ArrayList(picked))
     }
 
     /** Coming back from a platform: refresh, so this week's count is current. */
@@ -132,35 +135,53 @@ class MainActivity : Activity() {
     // MARK: Onboarding
 
     private fun welcome(): View = centered {
-        add(text("QuietFeed", 22f, Ui.ACCENT, bold = true))
-        add(text("Keep your people. Skip the pull.", 44f, bold = true).apply { setPadding(0, dp(12), 0, dp(12)) })
-        add(text("Instagram and YouTube, without Reels, Shorts or the feed of strangers.", 22f, Ui.TEXT_MUTED))
-        add(horizontal { setPadding(0, dp(40), 0, 0); add(pillButton("Get started", primary = true) { show(Screen.PICK) }, wrap()) })
+        add(text("QuietFeed for Fire TV", 30f, Ui.ACCENT, bold = true))
+        add(text("Your apps. One remote.", 42f, bold = true))
+        add(text("Choose your entertainment apps. Sign in on each provider when you open it.", 22f, Ui.TEXT_MUTED))
+        add(text("▲ ▼ ◀ ▶  Move     OK  Select     Back  Return", 18f, Ui.TEXT_MUTED))
+        add(horizontal { setPadding(0, dp(28), 0, 0); add(pillButton("Get started", primary = true) { show(Screen.PICK) }.preferred(), wrap()) })
     }
 
-    private fun pickPlatforms(): View = vertical(16) {
+    private fun pickPlatforms(): View = vertical(12) {
         setBackgroundColor(Ui.BG)
-        setPadding(dp(32), dp(24), dp(32), dp(24))
-        add(text("Choose your platforms", 34f, bold = true))
-        add(text("You can change this any time.", 20f, Ui.TEXT_MUTED).apply { setPadding(0, dp(6), 0, dp(24)) })
-        val continueButton = pillButton("Continue", primary = true) {
-            if (picked.isEmpty()) return@pillButton
+        setPadding(dp(32), dp(20), dp(32), dp(20))
+        add(text("Choose your apps", 32f, bold = true))
+        val count = text("", 18f, Ui.TEXT_MUTED)
+        add(count)
+        fun finishSetup() {
             store.platforms.forEach { prefs.setEnabled(it.id, it.id in picked) }
             prefs.didOnboard = true
             show(Screen.HOME)
         }
-        fun refreshContinue() { continueButton.alpha = if (picked.isEmpty()) 0.4f else 1f }
+        val continueButton = pillButton("Continue", primary = true) {
+            if (picked.isNotEmpty()) finishSetup()
+        }
+        fun refreshContinue() {
+            count.text = "${picked.size} selected · OK to toggle an app"
+            continueButton.alpha = if (picked.isEmpty()) 0.4f else 1f
+            continueButton.isEnabled = picked.isNotEmpty()
+        }
         val picker = grid(store.platforms, columns = TvLayout.columns(resources.configuration.screenWidthDp), spacingDp = 16) { platform ->
             val card = platformCard(platform, selectable = true, selected = platform.id in picked, compact = true)
             card.makeFocusable {
                 if (!picked.add(platform.id)) picked.remove(platform.id)
                 (card.tag as TextView).text = checkLabel(platform.id in picked)
+                card.contentDescription = platform.name + if (platform.id in picked) ", selected" else ", not selected"
                 refreshContinue()
             }
-            card to Pair(0, dp(128))
+            card.contentDescription = platform.name + if (platform.id in picked) ", selected" else ", not selected"
+            card.preferred()
+            card to Pair(0, dp(136))
         }
         add(ScrollView(this@MainActivity).apply { isFillViewport = true; addView(picker) }, match(), 0, 1f)
-        add(horizontal { add(continueButton, wrap()) })
+        add(horizontal(12) {
+            add(continueButton, 0, wrap(), 1f)
+            add(pillButton("Select all") {
+                picked.addAll(store.platforms.map { it.id })
+                show(Screen.PICK)
+            }, 0, wrap(), 1f)
+            add(pillButton("Skip for now") { picked.clear(); finishSetup() }, 0, wrap(), 1f)
+        })
         refreshContinue()
     }
 
@@ -555,6 +576,9 @@ class MainActivity : Activity() {
                 }
                 SettingsSection.ACCOUNTS -> {
                     add(text("Sign in using each provider's own controls. Embedded providers share a website session store. External apps manage their own accounts.", 18f, Ui.TEXT_MUTED))
+                    store.platforms.filter { prefs.isEnabled(it.id) }.forEach { platform ->
+                        add(settingsEntry(platform.name, "Open provider to manage account") { open(platform) }.preferred())
+                    }
                     add(settingsEntry("Clear embedded sessions", "Sign out of embedded sites; preserve saved library") { confirmClearSessions() }.preferred())
                 }
                 SettingsSection.HISTORY -> {

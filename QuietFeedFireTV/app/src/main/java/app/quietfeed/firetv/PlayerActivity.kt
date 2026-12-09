@@ -667,7 +667,7 @@ class PlayerActivity : Activity() {
     private fun showAccountHelp() {
         android.app.AlertDialog.Builder(this)
             .setTitle("Provider account")
-            .setMessage("Account status unknown. Use the provider's own sign-in or profile controls. QuietFeed does not read account credentials.")
+            .setMessage("Account status unknown. Return to the provider and select its Sign in or Profile option. If a code is displayed, follow the provider's own instructions. QuietFeed does not read account credentials.")
             .setPositiveButton("Return to provider") { _, _ -> closeMenu() }
             .setNegativeButton("Back", null).show()
     }
