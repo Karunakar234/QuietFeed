@@ -151,6 +151,18 @@ struct StatsScreen: View {
         case .all: return usage.records.map(\.startedAt).min() ?? .now
         }
     }
+    private func metricLabel(_ metric: ProviderAdMetric) -> String {
+        switch metric {
+        case .detected: "Detected breaks"
+        case .ended: "Breaks ended"
+        case .skipAttempt: "Skip attempts"
+        case .skipUnconfirmed: "Skip not confirmed"
+        case .noSkipAvailable: "No enabled Skip"
+        case .concealRequested: "Conceal requested"
+        case .hidden: "Filtered items"
+        }
+    }
+
     private var records: [PlatformUsageRecord] { usage.records.filter { $0.endedAt >= startDate } }
     private var total: TimeInterval { usage.duration(since: startDate) }
     private var platformRows: [PlatformUsageSummary] {
@@ -205,6 +217,28 @@ struct StatsScreen: View {
                 } else {
                     ForEach(platformRows) { row in
                         PlatformUsageRow(row: row, total: total)
+                    }
+                }
+            }
+
+            GlassSectionCard("Ad activity this week", symbol: "shield") {
+                Text("Observed events, not verified ad removals. Filtered items can include non-ad content.")
+                    .font(.footnote).foregroundStyle(ObsidianGlass.secondaryText)
+                let rows = ruleStore.platforms.filter { platform in
+                    ProviderAdMetric.allCases.contains { insights.adCount($0, platformID: platform.id) > 0 }
+                }
+                if rows.isEmpty {
+                    Text("No ad activity recorded yet.").font(.footnote).foregroundStyle(ObsidianGlass.secondaryText)
+                }
+                ForEach(rows) { platform in
+                    VStack(alignment: .leading, spacing: Space.s4) {
+                        Text(platform.name).font(.headline)
+                        ForEach(ProviderAdMetric.allCases, id: \.self) { metric in
+                            let count = insights.adCount(metric, platformID: platform.id)
+                            if count > 0 {
+                                LabeledContent(metricLabel(metric), value: count.formatted()).font(.footnote)
+                            }
+                        }
                     }
                 }
             }

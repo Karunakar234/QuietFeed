@@ -37,6 +37,7 @@
     playHooked: false,
     // When the current ad was first detected (0 when none); only used for elapsed seconds in diagnostics.
     adStartedAt: 0,
+    adMetricFlags: {},
     // Strict Ad-Free Mode (QF-ZERO-ADS-001): pause the page when an ad has no Skip control to press.
     strictAdFree: false,
     // Prime Video ad mode (QF-PRIME-ADS-003): 'standard' presses Skip only; 'conceal' mutes the playing media and
@@ -462,6 +463,7 @@
     if (!ad) {
       ad = state.primeAd = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false };
       if (ad.mode === 'conceal') {
+        adMetric('concealRequested', true);
         post({ type: 'primeAdCover', active: true, seconds: countdown === null ? 0 : countdown });
         primeLog({ event: 'conceal-start', countdown: countdown === null ? 'none' : countdown + 's' });
             }
@@ -577,6 +579,15 @@
   function platformId() {
     return state.rules.length && state.rules[0].platformId ? state.rules[0].platformId : 'unknown';
   }
+  // Local weekly metrics are independent of DEBUG logging and never contain page data.
+  function adMetric(event, once) {
+    var id = platformId();
+    if (window !== window.top || id === 'youtube' || id === 'youtube_music' || id === 'unknown') return;
+    if (once && state.adMetricFlags[event]) return;
+    state.adMetricFlags[event] = true;
+    post({ type: 'adMetric', event: event });
+  }
+
   function adLog(fields) {
     if (!state.adDiagnostics) return;
     var parts = [];
@@ -721,7 +732,9 @@
         var resumed = playingMedia();
         primeLog({ event: 'ad-end', lasted: noAd.lasted, content: resumed ? 'playing' : 'not-playing' });
       }
+      if (state.adStartedAt) adMetric('ended', true);
       state.adStartedAt = 0;
+      state.adMetricFlags = {};
       // The notice closes with the ad, including between consecutive breaks, so each break is reported fresh.
       if (state.strictReported) post({ type: 'adNotice', active: false });
       state.strictReported = false;
@@ -757,6 +770,8 @@
       (find('video, audio', scope) || find('video, audio')));
     if (!state.adStartedAt) {
       state.adStartedAt = now;
+      state.adMetricFlags = {};
+      adMetric('detected', true);
       if (isPrimeVideo) {
         var media0 = playingMedia() || state.playedMedia;
         var left = primeCountdown(primeLabel, scope);
@@ -779,9 +794,14 @@
       reason: !skip ? 'no-skip-control' : !enabled ? 'skip-disabled' : duplicate ? 'duplicate-suppressed' : 'clicked' };
     // Detection-to-press latency, and how long a pressed Skip failed to end the ad, in whole seconds.
     if (press || continues) fields.since = Math.round((now - state.adStartedAt) / 1000) + 's';
-    if (continues) state.awaitingRecovery = false;
+    if (continues) {
+      if (pressOnly) adMetric('skipUnconfirmed', false);
+      state.awaitingRecovery = false;
+    }
     adLog(fields);
+    if (pressOnly && !enabled) adMetric('noSkipAvailable', true);
     if (press) {
+      adMetric('skipAttempt', false);
       // Each control is pressed once; the ad check runs every half second while the ad is up.
       skip.click();
       state.lastSkipTarget = skip;
