@@ -169,3 +169,7 @@ Five emulator instrumentation cases cover tabs, horizontal shelves, settings Bac
 ### Final release validation
 
 The final release workflow runs API 25 instrumentation before the APK build and publication. Normal source commits do not trigger a build. The explicitly named Phase 30 workflow-file commit triggers this final run; later releases can be manually dispatched. Until the new run succeeds, the previously published APK remains the verified build. Physical device and provider playback remain separate checks.
+
+### Embedded navigation safety
+
+YouTube and YouTube Music remain in the TV web player for allowed HTTPS destinations. External redirects and app-specific URI schemes are refused, rather than handed to the system resolver. Other embedded sites require an explicit gesture and confirmation to open an external HTTPS link. Provider sign-in allowlists and native-app launcher entries are unchanged. Provider availability and device behavior still require physical testing.

@@ -61,3 +61,6 @@ Added five local Android instrumentation cases for tab D-pad links, shelf moveme
 
 ## QF-FIRETV-030 — Final validation
 All planned feature phases 21–29 implemented. A deliberately gated workflow-file push starts the final validation once; ordinary source commits do not build. API 25 runtime must pass before APK build, JVM tests, signature/shared-assets checks and publication. Manual dispatch remains available. Results and physical Fire TV validation are pending; do not mark them passed without evidence.
+
+## QF-FIRETV-031 — unintended external YouTube launch
+Owner reported YouTube opening the installed app. TV-interface routes now cancel untrusted top-level destinations rather than dispatching external intents. Other embedded routes require a user gesture and confirmation before external HTTPS launch. Allowed YouTube and Google sign-in hosts unchanged. Added route policy tests. Device reproduction and release verification pending; no changes to ad filtering or provider restrictions.

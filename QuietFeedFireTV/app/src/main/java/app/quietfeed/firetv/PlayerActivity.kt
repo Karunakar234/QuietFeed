@@ -887,7 +887,10 @@ class PlayerActivity : Activity() {
             when (val decision = guard.decide(request.url, request.isForMainFrame)) {
                 NavigationGuard.Decision.Allow -> false
                 is NavigationGuard.Decision.Redirect -> { view.loadUrl(decision.url); true }
-                is NavigationGuard.Decision.External -> { openOutside(decision.url); true }
+                is NavigationGuard.Decision.External -> {
+                    if (request.isForMainFrame && request.hasGesture() && !experience.tvInterface) confirmOpenOutside(decision.url)
+                    true
+                }
                 NavigationGuard.Decision.Cancel -> true
             }
 
@@ -932,12 +935,26 @@ class PlayerActivity : Activity() {
         }
     }
 
-    private fun openOutside(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "That link opens outside ${platform.name}.", Toast.LENGTH_SHORT).show()
-        }
+    private var externalLinkDialog: android.app.AlertDialog? = null
+
+    private fun confirmOpenOutside(url: String) {
+        if (!activityResumed || rendererGone || isFinishing || isDestroyed || externalLinkDialog?.isShowing == true) return
+        val uri = Uri.parse(url)
+        if (uri.scheme != "https" || uri.host.isNullOrBlank() || uri.userInfo != null) return
+        externalLinkDialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Leave QuietFeed?")
+            .setMessage("Open ${uri.host} in an external app? QuietFeed controls will not apply there.")
+            .setNegativeButton("Stay here", null)
+            .setPositiveButton("Open externally") { _, _ ->
+                if (!isFinishing && !isDestroyed && !rendererGone) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this, "No app available to open this link.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .show()
     }
 
     // MARK: Lifecycle
@@ -971,6 +988,8 @@ class PlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        externalLinkDialog?.dismiss()
+        externalLinkDialog = null
         uiHandler.removeCallbacksAndMessages(null)
         initialHighlightPending = false
         activityResumed = false

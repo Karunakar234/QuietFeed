@@ -34,6 +34,29 @@ class CompatibilityTest {
         assertFalse(guard.isTrustedMessageOrigin("youtube.com.evil.test", true))
         assertFalse(guard.isTrustedMessageOrigin("youtube.com", false))
     }
+    @Test fun tvProvidersStayEmbedded() {
+        listOf("youtube", "youtube_music").forEach { id ->
+            val route = Experience.of(id) as Experience.InApp
+            assertTrue(route.tvInterface)
+            val guard = NavigationGuard(requireNotNull(RuleStore.get(context).platform(id)), emptyList())
+            assertEquals(NavigationGuard.Decision.Allow, guard.decide(Uri.parse("https://www.youtube.com/tv"), true))
+            assertEquals(NavigationGuard.Decision.Allow, guard.decide(Uri.parse("https://accounts.google.com/"), true))
+            listOf("https://youtu.be/abcdefghijk", "https://app.example.org/launch",
+                "https://youtube.com.evil.test/tv", "https://user@youtube.com/tv",
+                "intent://www.youtube.com/tv#Intent;scheme=https;end",
+                "vnd.youtube://abcdefghijk", "market://details?id=com.google.android.youtube.tv",
+                "amzn://apps/android?p=com.google.android.youtube.tv").forEach { url ->
+                assertEquals(url, NavigationGuard.Decision.Cancel, guard.decide(Uri.parse(url), true))
+            }
+        }
+    }
+
+    @Test fun nonTvExternalLinksRemainExplicit() {
+        val guard = NavigationGuard(requireNotNull(RuleStore.get(context).platform("instagram")), emptyList())
+        assertTrue(guard.decide(Uri.parse("https://example.org/"), true) is NavigationGuard.Decision.External)
+        assertEquals(NavigationGuard.Decision.Cancel, guard.decide(Uri.parse("https://user@example.org/"), true))
+    }
+
     @Test fun allProvidersHaveCapabilityLabels() {
         val platforms = RuleStore.get(context).platforms
         assertEquals(8, platforms.count { Experience.of(it.id) is Experience.NativeApp })

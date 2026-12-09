@@ -25,8 +25,14 @@ class NavigationGuard(private val platform: Platform, private val rules: List<Fi
         // Platform sessions and credentials must never be sent over a downgraded connection.
         if (scheme != "https") return Decision.Cancel
         if (!isMainFrame) return Decision.Allow
-        val host = url.host?.lowercase() ?: return Decision.External(url.toString())
-        if (!isAllowed(host)) return Decision.External(url.toString())
+        if (url.userInfo != null || (url.port != -1 && url.port != 443)) return Decision.Cancel
+        val host = url.host?.lowercase() ?: return Decision.Cancel
+        if (!isAllowed(host)) {
+            // Keep the TV web player in this Activity; never hand provider redirects
+            // to Android's app-link resolver.
+            if ((Experience.of(platform.id) as? Experience.InApp)?.tvInterface == true) return Decision.Cancel
+            return Decision.External(url.toString())
+        }
         if (!isPlatformHost(host)) return Decision.Allow
 
         val path = pathAndQuery(url)
