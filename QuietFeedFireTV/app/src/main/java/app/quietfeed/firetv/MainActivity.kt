@@ -175,10 +175,18 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this).setTitle("Continue Watching — reopen media")
             .setItems(records.map { record ->
-                record.title + (record.percent?.let { " — $it% recorded" } ?: " — position unknown")
+                record.title + (record.recordedTimeLabel?.let { " — $it recorded" } ?: " — position unknown")
             }.toTypedArray()) { _, index ->
                 val record = records[index]
-                store.platform(record.platformId)?.let { open(it, record.url) }
+                val time = record.recordedTimeLabel
+                AlertDialog.Builder(this).setTitle(record.title)
+                    .setMessage(if (time != null) "Last recorded position: $time. Reopen the video and use the provider's playback controls to resume. QuietFeed does not seek automatically." else "Playback position unavailable. Reopen the media using the provider's controls.")
+                    .setPositiveButton("Reopen") { _, _ -> store.platform(record.platformId)?.let { open(it, record.url) } }
+                    .setNeutralButton("Remove") { _, _ ->
+                        AlertDialog.Builder(this).setTitle("Remove this playback record?")
+                            .setPositiveButton("Remove") { _, _ -> prefs.removePlayback(record.platformId, record.url); showPlaybackHistory() }
+                            .setNegativeButton("Cancel", null).show()
+                    }.setNegativeButton("Back") { _, _ -> showPlaybackHistory() }.show()
             }.setNegativeButton("Close", null).show()
     }
 

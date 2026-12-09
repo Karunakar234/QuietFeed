@@ -109,3 +109,7 @@ Remote Menu now keeps a compact provider glyph, Account and Close actions above 
 ### Experimental video-only compact presentation
 
 For non-YouTube embedded providers that supply a WebChromeClient custom fullscreen view, press Menu while fullscreen to resize that same surface to the bottom-right of the player activity; Menu or Back restores fullscreen. No metadata, second player, overlay permission or background playback is added. The underlying WebView remains hidden, so this is a compact presentation over a blank activity, not browsing with a floating mini-player. Provider rendering and uninterrupted playback require device verification. YouTube TV retains its own controls. Phase 13 API 25 emulator and APK workflows both passed (48234344516, 48234344494).
+
+### Playback continuity
+
+Continue Watching shows recorded time, offers explicit reopening and individual record removal, and the player menu exposes the last recorded position for the current canonical media page. Async history capture rejects stale lifecycle callbacks. No automatic seek or background tracking is added: the user resumes through provider controls after identifying the intended video. Phase 14 APK workflow passed (48235073263); Phase 15 CI and hardware validation pending.
