@@ -66,6 +66,12 @@ struct NavigationGuard {
         isMainFrame && isAllowed(host: host.lowercased())
     }
 
+    /// Only Prime ad presentation messages may use the platform's allowed HTTPS child frames.
+    /// All other script message types retain their main-frame-only policy.
+    func isTrustedPrimeFrameOrigin(host: String) -> Bool {
+        platform.id == "amazon_prime" && isAllowed(host: host.lowercased())
+    }
+
     private func isPlatformHost(_ host: String) -> Bool {
         guard let own = platform.allowedHosts.first else { return false }
         return host == own || host.hasSuffix("." + own)

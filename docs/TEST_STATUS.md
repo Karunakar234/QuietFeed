@@ -4,6 +4,8 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Prime reliability consolidated JS | npm test | 2026-12-09 | 9366d22 | 174 | 174 | 0 | 0 | GitHub Actions 48354344739; both reported JS jobs successful |
+| Prime reliability native CI | GitHub Actions | 2026-12-09 | 9366d22 | — | — | — | Not executed | Both native jobs cancelled before recorded steps; logs unavailable |
 | Consolidated JS retry | npm test | 2026-12-09 | aa31111 | 162 | 161 | 0 | 1 cancelled | GitHub Actions run 48339635932; Prime file timed out at 120 seconds |
 | Consolidated JS CI | npm test | 2026-12-09 | 0eedc5e | 126 | 123 | 0 | 3 cancelled | GitHub Actions run 48335600337; file timeout and teardown observer errors; iOS job cancelled |
 | Prime ad modes (QF-PRIME-ADS-003) | `cd Tests/js && npm test` (147/147); Xcode `BuildProject`; `RunProject` on Karunakar's iPhone (DEBUG) | 2026-12-09 | see CHANGELOG | 148 | 148 | 0 | 0 | Physical iPhone, signed in: Conceal cover and mute during a 90 s mid-roll (`conceal-start`, sound off per owner), undone on mode change; Strict paused once (`strict-stop held=yes`) and Leave closed the page. Pending on device: sound back after a natural ad end, Watch Ad, fullscreen, consecutive ads |
