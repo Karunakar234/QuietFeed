@@ -224,3 +224,15 @@ Prime video ads remain server-side inserted (device run, signed in): unsupported
 - Ad 1 (pre-roll): `kind=provider-enforced skip=none`. It ended after `lasted=25s` and playback continued (`ad=no`). No freeze.
 - Ad 2: a new playback session started about 60 s later (a second `playback/drm` request, likely another title or a restart), and another provider-enforced ad followed with no Skip. The log ends there.
 - Pre-roll confirmed on the device. Mid-roll, consecutive breaks within one title, and long sessions are still unverified.
+
+## Physical iPhone run 3 (2026-12-08, signed in, one title, about 21 minutes)
+
+| Break | When | Length | Skip | After |
+|---|---|---|---|---|
+| 1 | Start (pre-roll) | 106 s (a multi-ad pod) | None offered | Playback continued (`ad=no`) |
+| 2 | Shortly after | 105 s | None offered | Playback continued |
+| 3 | About 21 min in (mid-roll) | Still playing when the log was read | None offered | — |
+
+- Every break was detected (`signal=player kind=provider-enforced`) and none froze or stalled playback.
+- Prime never offered a Skip control, so nothing was pressed. No ad was removed or counted as removed.
+- Pre-roll, consecutive breaks, and mid-roll on a long session are now confirmed on the device. All are server-side inserted and unsupported.
