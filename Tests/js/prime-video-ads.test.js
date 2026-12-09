@@ -313,3 +313,44 @@ test('Prime trace: a stall while the position keeps moving is not a deadlock (se
   assert.equal(primeLines(page).filter(l => l.includes('deadlock-suspect')).length, 0);
   page.close();
 });
+
+// Prime draws the countdown as a pill with "Ad" and "0:29" in separate pieces (seen on the device).
+function pillPlayer(pill) {
+  return load({
+    url: URL, html: '<div id="host"></div>', rules: defaultRules('amazon_prime'),
+    beforeBoot: w => {
+      w.document.getElementById('host').attachShadow({ mode: 'open' }).innerHTML =
+        `<div class="atvwebplayersdk-player-container"><video id="media"></video>${pill}</div>`;
+    },
+    afterEngine: w => w.__stillfeed.setAdDiagnostics(true)
+  });
+}
+async function startOf(page) {
+  const media = page.document.getElementById('host').shadowRoot.getElementById('media');
+  at(media, 0);
+  media.play();
+  await tick(1300);
+  return primeLines(page).find(l => l.includes('event=ad-start'));
+}
+
+test('Prime countdown: read from a pill whose "Ad" and time are separate pieces', async () => {
+  const page = pillPlayer('<div class="pill"><span>Ad</span><span>0:29</span></div>');
+  assert.match(await startOf(page), /countdown=29s/);
+  page.close();
+});
+
+test('Prime countdown: read from Prime\'s ad-timer element when the label has no time', async () => {
+  const page = pillPlayer('<span>Ad</span><div class="atvwebplayersdk-ad-timer-text">1:45</div>');
+  assert.match(await startOf(page), /countdown=105s/);
+  page.close();
+});
+
+test('Prime countdown: when none is read, only class names of time-like leaves are logged', async () => {
+  const page = pillPlayer('<p>Season 1 Episode 1 title</p><span>Ad</span><div class="hud"><span class="t-remaining x">0:12</span></div>');
+  const start = await startOf(page);
+  // Not inside the label's pill and no ad-timer class: the capture names where it is, without the time itself.
+  assert.match(start, /countdown=none/);
+  assert.match(start, /timeLeaves=span\.t-remaining\.x<div\.hud/);
+  assert.ok(!/0:12/.test(start));
+  page.close();
+});

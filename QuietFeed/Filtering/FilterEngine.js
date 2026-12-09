@@ -333,7 +333,8 @@
   var traced = typeof WeakSet === 'function' ? new WeakSet() : null;
   var lastPrimeLine = '';
   function primeLog(fields) {
-    if (!state.adDiagnostics || !PRIME_HOST.test(location.hostname)) return;
+    // Main page only: the engine also runs in Prime's child frames, which logged every ad end twice.
+    if (!state.adDiagnostics || !PRIME_HOST.test(location.hostname) || window !== window.top) return;
     var parts = [];
     Object.keys(fields).forEach(function (key) { parts.push(key + '=' + fields[key]); });
     var line = parts.join(' ');
@@ -370,10 +371,41 @@
       return Math.round((Date.now() - progressAt) / 1000);
     };
   }
-  // Seconds left on Prime's own ad countdown ("Ad 0:29"), read from the label the detector already found.
-  function primeCountdown(label) {
-    var match = label && /(\d{1,2}):(\d{2})/.exec(label.getAttribute('aria-label') || label.textContent || '');
+  // Seconds left on Prime's own ad countdown. Prime draws it as a pill ("Ad" and "0:29" in separate pieces),
+  // so the time is read from the label and its short surrounding text, or from Prime's ad-timer element.
+  var COUNTDOWN = /(?:^|\s|ad)(\d{1,2}):(\d{2})\s*$/i;
+  function countdownSeconds(text) {
+    var match = COUNTDOWN.exec((text || '').trim());
     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+  }
+  function primeCountdown(label, scope) {
+    for (var el = label, depth = 0; el && depth < 3; el = el.parentElement, depth++) {
+      var text = (el.getAttribute && el.getAttribute('aria-label')) || el.textContent || '';
+      if (text.trim().length > 24) break; // a whole control bar, not the pill
+      var seconds = countdownSeconds(text);
+      if (seconds !== null) return seconds;
+    }
+    var timer = scope && queryDeep('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [data-testid*="ad-timer" i]', scope);
+    return timer ? countdownSeconds(timer.textContent) : null;
+  }
+  // DEBUG capture for when no countdown is read: the class names (never text) of short time-like leaves in the
+  // player, so the next device run shows where Prime keeps its countdown.
+  function primeCountdownClasses(scope) {
+    var found = [];
+    (function walk(root) {
+      var leaves = root.querySelectorAll('span, div, p');
+      for (var i = 0; i < leaves.length && found.length < 4; i++) {
+        var el = leaves[i];
+        if (el.children.length || !/^\d{1,2}:\d{2}$/.test((el.textContent || '').trim())) continue;
+        var chain = [];
+        for (var n = el; n && chain.length < 3; n = n.parentElement) {
+          chain.push((n.tagName || '').toLowerCase() + (typeof n.className === 'string' && n.className ? '.' + n.className.trim().split(/\s+/).slice(0, 2).join('.') : ''));
+        }
+        found.push(chain.join('<'));
+      }
+      childShadowRoots(root).forEach(walk);
+    })(scope || document);
+    return found.length ? found.join('|') : 'none';
   }
 
   // Layout-independent Spotify ad signals: the tab title and the Media Session (lock screen) entry.
@@ -606,10 +638,12 @@
       state.adStartedAt = now;
       if (isPrimeVideo) {
         var media0 = playingMedia() || state.playedMedia;
-        var left = primeCountdown(primeLabel);
-        primeLog({ event: 'ad-start', signal: signal, skip: skip ? (enabled ? 'enabled' : 'disabled') : 'none',
+        var left = primeCountdown(primeLabel, scope);
+        var startFields = { event: 'ad-start', signal: signal, skip: skip ? (enabled ? 'enabled' : 'disabled') : 'none',
           countdown: left === null ? 'none' : left + 's', t: media0 ? Math.round(media0.currentTime || 0) + 's' : 'none',
-          position: media0 && media0.currentTime > 5 ? 'mid-roll' : 'pre-roll' });
+          position: media0 && media0.currentTime > 5 ? 'mid-roll' : 'pre-roll' };
+        if (left === null) startFields.timeLeaves = primeCountdownClasses(scope);
+        primeLog(startFields);
       }
     }
     // A pressed Skip that left the ad on screen past the suppression window did not work.
