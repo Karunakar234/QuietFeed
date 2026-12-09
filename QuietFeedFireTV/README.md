@@ -77,3 +77,7 @@ HBO Max, Disney+, Hulu, Paramount+ and Peacock now route to candidate native And
 ### Playback lifecycle alignment
 
 Separate play and pause remote commands now work for the non-TV embedded media controller. Fullscreen controls use one lifecycle-scoped status poll (one second, no overlapping status requests), ignore stale page/lifecycle callbacks, and clear controls when exiting or pausing. YouTube TV retains its provider-owned controls without a redundant QuietFeed overlay. No second WebView or system PiP has been added; video-only mini-player remains pending, especially on API 25. Physical remote/fullscreen testing is required.
+
+### Session security
+
+Embedded provider cookies persist through the existing WebView store; no account identity or credential inspection is added. Settings can clear shared embedded cookies and website storage independently of saved items. External apps are unaffected. File/content access and mixed content are disabled, document-start injection is origin-scoped, and old WebViews without an origin-aware bridge no longer report native filter counts. Filtering itself may still run. Account status is explicitly unknown. Per-provider isolation and live authentication tests remain pending.

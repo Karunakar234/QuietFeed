@@ -209,6 +209,9 @@ class PlayerActivity : Activity() {
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             mediaPlaybackRequiresUserGesture = false
             setSupportMultipleWindows(false) // target=_blank links load here, through the guard
             // YouTube serves its TV interface to TVs; the shared rules are written for mobile sites.
@@ -231,7 +234,7 @@ class PlayerActivity : Activity() {
     /**
      * As on iOS since the bridge was hardened, only the platform's own top-level page may report
      * to the app. The web message listener tells us the sender's origin; very old WebViews fall
-     * back to a plain interface.
+     * run without native statistics reporting.
      */
     @SuppressLint("RequiresFeature", "JavascriptInterface")
     private fun installBridge(view: WebView) {
@@ -244,10 +247,10 @@ class PlayerActivity : Activity() {
                 }
                 return
             } catch (e: IllegalArgumentException) {
-                // Fall through to the interface.
+                // No unscoped bridge fallback: older WebViews can still render and filter.
             }
         }
-        view.addJavascriptInterface(bridge, PageBridge.NAME)
+        // An unrestricted JavaScript interface cannot authenticate its calling frame.
     }
 
     /** Before the page's own scripts, as on iOS; very old WebViews get it as the page starts. */
@@ -255,7 +258,7 @@ class PlayerActivity : Activity() {
     private fun installScript(view: WebView) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             scriptHandler?.remove()
-            scriptHandler = WebViewCompat.addDocumentStartJavaScript(view, pageScript, setOf("*"))
+            scriptHandler = WebViewCompat.addDocumentStartJavaScript(view, pageScript, guard.messageOriginRules())
         } else {
             usesFallbackInjection = true
         }
@@ -552,6 +555,7 @@ class PlayerActivity : Activity() {
                 add(text(platform.name, 28f, bold = true), wrap())
             })
             add(View(context), match(), dp(8))
+            add(text("Account status unknown — manage sign-in on the provider page.", 15f, Ui.TEXT_MUTED))
             add(menuRow("Home") { closeMenu(); webView.loadUrl(home) })
             add(menuRow("Reload") { closeMenu(); reload() })
             add(menuRow("Save to Watch Later") { saveCurrentLink() })
@@ -582,7 +586,7 @@ class PlayerActivity : Activity() {
         }
         menu = scrim
         root.addView(scrim, FrameLayout.LayoutParams(match(), match()))
-        list.post { list.getChildAt(2).requestFocus() }
+        list.post { list.getChildAt(3).requestFocus() }
     }
 
     private fun rememberPlayback() {
@@ -759,7 +763,7 @@ class PlayerActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             playbackGeneration++
             statusPending = false
-            if (usesFallbackInjection) view.evaluateJavascript(pageScript, null)
+            if (usesFallbackInjection && url != null && guard.decide(Uri.parse(url), true) == NavigationGuard.Decision.Allow && Uri.parse(url).scheme == "https") view.evaluateJavascript(pageScript, null)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {

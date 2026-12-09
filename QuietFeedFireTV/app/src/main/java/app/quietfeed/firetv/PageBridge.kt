@@ -1,6 +1,5 @@
 package app.quietfeed.firetv
 
-import android.webkit.JavascriptInterface
 import org.json.JSONObject
 
 /**
@@ -9,15 +8,13 @@ import org.json.JSONObject
  * Only the "hidden" count is acted on, as in the iOS app.
  */
 class PageBridge(private val prefs: Prefs) {
-    /** Older WebViews: called through addJavascriptInterface. */
-    @JavascriptInterface
-    fun postMessage(json: String) = handle(json)
-
     /** Newer WebViews deliver through a web message listener, which has already checked the origin. */
     fun handle(json: String) {
+        if (json.length > 4096) return
         val message = try { JSONObject(json) } catch (e: Exception) { return }
         if (message.optString("type") == "hidden") {
-            prefs.recordHidden(message.optInt("count", 0))
+            val count = message.optInt("count", 0)
+            if (count in 1..10000) prefs.recordHidden(count)
         }
     }
 

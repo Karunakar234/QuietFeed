@@ -363,6 +363,8 @@ class MainActivity : Activity() {
         })
         add(vertical(12) {
             add(text("Your data", 22f, bold = true))
+            add(text("Embedded providers share a website session store. External apps manage their own accounts.", 16f, Ui.TEXT_MUTED))
+            add(pillButton("Clear embedded provider sessions") { confirmClearSessions() }, wrap())
             add(pillButton("Clear playback history") {
                 AlertDialog.Builder(this@MainActivity).setTitle("Clear playback history?")
                     .setPositiveButton("Clear") { _, _ -> prefs.clearPlaybackHistory() }
@@ -464,17 +466,34 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun clearEmbeddedSessions(onComplete: () -> Unit) {
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+            WebStorage.getInstance().deleteAllData()
+            if (!isFinishing && !isDestroyed) onComplete()
+        }
+    }
+
+    private fun confirmClearSessions() {
+        AlertDialog.Builder(this).setTitle("Clear embedded provider sessions?")
+            .setMessage("Removes shared website cookies and storage. Saved library, preferences and external app accounts stay unchanged.")
+            .setPositiveButton("Clear") { _, _ ->
+                clearEmbeddedSessions {
+                    android.widget.Toast.makeText(this, "Website session clear requested", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun confirmDeleteEverything() {
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Delete everything QuietFeed has stored on this device?")
             .setMessage("You'll be signed out of every platform.")
             .setPositiveButton("Delete my data") { _, _ ->
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-                WebStorage.getInstance().deleteAllData()
-                prefs.resetAll()
-                picked.clear()
-                show(Screen.WELCOME)
+                clearEmbeddedSessions {
+                    prefs.resetAll()
+                    picked.clear()
+                    show(Screen.WELCOME)
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()
