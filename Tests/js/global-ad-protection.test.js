@@ -126,3 +126,48 @@ test('Strict Ad-Free Mode on Spotify: the existing mute-and-skip still applies a
   assert.ok(page.messages.some(m => m.type === 'adNotice' && m.active === true));
   page.close();
 });
+
+test('global rule: unrelated Skip control is not pressed during a detected ad', async () => {
+  const page = boot({ html: player().replace('</div>', '<button id="skip" class="skip-button">Skip</button></div>') });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+  } finally { page.close(); }
+});
+
+test('global rule: disabling filtering clears an active notice', async () => {
+  const page = boot({ html: player(), strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    page.window.__stillfeed.update([]);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true, false]);
+  } finally { page.close(); }
+});
+
+test('global rule: removing the video clears an active notice', async () => {
+  const page = boot({ html: player(), strict: true });
+  try {
+    const video = page.document.getElementById('v');
+    controllable(video).resume();
+    await tick(1300);
+    video.remove();
+    await tick(1300);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true, false]);
+  } finally { page.close(); }
+});
+
+test('global rule: disabled Skip reports notice and enabling it clears notice', async () => {
+  const page = boot({ html: player({ skip: true }).replace('id="skip"', 'id="skip" disabled'), strict: true });
+  try {
+    controllable(page.document.getElementById('v')).resume();
+    await tick(1300);
+    assert.equal(page.presses('skip'), 0);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true]);
+    page.document.getElementById('skip').disabled = false;
+    await tick(1300);
+    assert.equal(page.presses('skip'), 1);
+    assert.deepEqual(page.messages.filter(m => m.type === 'adNotice').map(m => m.active), [true, false]);
+  } finally { page.close(); }
+});
