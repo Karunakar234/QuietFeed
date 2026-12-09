@@ -1,5 +1,10 @@
 # Ad Handling
 
+## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
+
+Source changes committed on `qf-ad-improvements-deferred-build`: generic press-only providers require explicitly labelled ad Skip controls; disabled controls surface a strict notice; notices and Prime cover/audio state clear on filter disable or missing media; an enabled Prime Skip releases concealment. Four global regression fixtures added. No build or tests run by owner request. Dedicated YouTube/YouTube Music paths unchanged; shared engine regression validation pending. No claim of server-inserted ad removal.
+
+
 **Purpose:** Skip provider ads only through the provider's own Skip Ad control, when the user has enabled ad skipping for that platform. Keep normal playback, buffering, authentication, and navigation unchanged.
 
 **Implementation:** `QuietFeed/Filtering/FilterEngine.js` runs both paths. `QuietFeed/Filtering/RuleSet.swift` defines the actions (`skip_ads`, `skip_ad_button`) and validates them. `QuietFeed/Filtering/rules.json` carries per-platform rules. `WebModel.swift` injects the engine in all frames for either action and passes the DEBUG-only diagnostics switch.

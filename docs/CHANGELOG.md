@@ -1,5 +1,10 @@
 # Development Changelog
 
+## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
+
+Source changes committed on `qf-ad-improvements-deferred-build`: generic press-only providers require explicitly labelled ad Skip controls; disabled controls surface a strict notice; notices and Prime cover/audio state clear on filter disable or missing media; an enabled Prime Skip releases concealment. Four global regression fixtures added. No build or tests run by owner request. Dedicated YouTube/YouTube Music paths unchanged; shared engine regression validation pending. No claim of server-inserted ad removal.
+
+
 ## 2026-12-09 — Prime Video ad modes (QF-PRIME-ADS-003)
 
 - Filters > Prime Video ads: Standard (Skip only), Conceal (mute and black cover until the ad ends), Strict (pause once; Watch Ad or Leave). Ads still play in full and are never counted as removed.

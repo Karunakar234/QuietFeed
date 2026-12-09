@@ -1,5 +1,10 @@
 # Project State
 
+## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
+
+Source changes committed on `qf-ad-improvements-deferred-build`: generic press-only providers require explicitly labelled ad Skip controls; disabled controls surface a strict notice; notices and Prime cover/audio state clear on filter disable or missing media; an enabled Prime Skip releases concealment. Four global regression fixtures added. No build or tests run by owner request. Dedicated YouTube/YouTube Music paths unchanged; shared engine regression validation pending. No claim of server-inserted ad removal.
+
+
 Updated: 2026-12-06 from working tree based on commit `e1d5b55` (ad handling QF-023/QF-024 uncommitted).
 
 | Area | Status | Evidence / limitation |

@@ -1,5 +1,17 @@
 # Next Task
 
+## Next phase: QF-ADS-002 — provider-specific detection
+
+- Preserve YouTube and YouTube Music behavior and Obsidian Glass. Work on the deferred-build branch; no build or PR until final validation is requested.
+- Audit Spotify, Instagram, Netflix, Disney+, Hulu, Max, Paramount+, Peacock, Tubi, Pluto TV and remaining registered platforms against existing rules. Use captured markup before adding selectors; distinguish sponsored feed cards from player ads. Keep official controls and protected playback intact.
+- Then QF-ADS-003: per-provider statistics and diagnostics; QF-ADS-004: session/observer performance and regression coverage; QF-ADS-005: consolidated final build and signed-in verification after owner approval.
+- Existing physical-device follow-ups below remain open.
+
+## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
+
+Source changes committed on `qf-ad-improvements-deferred-build`: generic press-only providers require explicitly labelled ad Skip controls; disabled controls surface a strict notice; notices and Prime cover/audio state clear on filter disable or missing media; an enabled Prime Skip releases concealment. Four global regression fixtures added. No build or tests run by owner request. Dedicated YouTube/YouTube Music paths unchanged; shared engine regression validation pending. No claim of server-inserted ad removal.
+
+
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
