@@ -1801,22 +1801,38 @@ final class WebModel: NSObject {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let host = message.frameInfo.securityOrigin.host
         // Narrow exception: only Prime ad UI state, never other bridge capabilities.
-        if type == "primeFrameAdState" || type == "primeFrameReady" {
+        if ["primeFrameAdState", "primeFrameReady", "primeFrameGone", "primeFrameDiagnostic"].contains(type) {
             guard message.webView === webView,
                   !message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.protocol == "https",
                   navGuard.isTrustedPrimeFrameOrigin(host: host),
                   let topHost = webView.url?.host,
                   navGuard.isTrustedMessageOrigin(host: topHost, isMainFrame: true) else { return }
+            if type == "primeFrameDiagnostic" {
+                #if DEBUG
+                let allowed = ["ad-start", "ad-end", "conceal-start", "strict-stop", "strict-resume", "skip-unconfirmed", "handling-end", "mute-reverted", "deadlock-suspect", "deadlock-cleared", "playing", "pause", "waiting", "stalled", "ended", "error"]
+                if let event = body["event"] as? String, allowed.contains(event) {
+                    print("[QF-PRIME-ADS] frame=child event=\(event)")
+                }
+                #endif
+                return
+            }
             guard let raw = body["frameID"] as? String, raw.count == 36,
                   let id = UUID(uuidString: raw) else { return }
+            if type == "primeFrameGone" {
+                primeKnownFrames.removeValue(forKey: id)
+                primeFrameAds.removeValue(forKey: id)
+                refreshPrimeFrameState()
+                return
+            }
             if type == "primeFrameReady" {
                 guard primeKnownFrames[id] != nil || primeKnownFrames.count < 16 else { return }
                 primeKnownFrames[id] = message.frameInfo
                 syncPrimeFrame(message.frameInfo, id: id)
                 return
             }
-            guard navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
+            guard navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }),
+                  primeKnownFrames[id] != nil else { return }
             receivePrimeFrameState(body, frame: message.frameInfo)
             return
         }

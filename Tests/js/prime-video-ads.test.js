@@ -601,3 +601,31 @@ test('Prime Conceal: unrelated ad timer outside a recognised player is ignored',
     assert.equal(page.messages.filter(m => m.type === 'primeAdCover').length, 0);
   } finally { page.close(); }
 });
+
+
+test('Prime settings: older revision cannot re-enable a disabled filter', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    assert.equal(page.media.muted, true);
+    page.window.__stillfeed.syncPrimeSettings('standard', false, 5);
+    page.window.__stillfeed.syncPrimeSettings('conceal', true, 4);
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+    page.window.__stillfeed.syncPrimeSettings('conceal', true, 6);
+    await tick(1300);
+    assert.equal(page.media.muted, true);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+  } finally { page.close(); }
+});
+
+test('Prime settings: disabling restores a previously muted media element', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    page.window.__stillfeed.syncPrimeSettings('conceal', false, 1);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});

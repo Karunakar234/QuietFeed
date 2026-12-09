@@ -1,5 +1,10 @@
 # Project State
 
+## QF-PRIME-ADS-010 / Phase 7 — diagnostics and regression preparation (2026-12-09)
+
+Added trusted DEBUG-only child-frame event codes (native allowlist, no URLs or page text), explicit frame disposal on pagehide, registered-frame check for presentation messages, teardown guards, immediate mode recheck and filter re-enable play hook. Added two synthetic settings regression fixtures. All seven implementation phases committed; no builds or tests executed. Phase 8 must verify JavaScript fixtures and native compilation, then signed-in iPhone inline, mini-player, fullscreen, delayed Skip, consecutive breaks, mode changes, child-frame navigation and audio restoration. Hosted Xcode previously incompatible; do not downgrade or claim live ad removal. No stream modification.
+
+
 ## QF-PRIME-ADS-009 / Phase 6 — active frame settings (2026-12-09)
 
 Register trusted Prime child documents with bounded ephemeral frame references, synchronize revisioned mode and enabled state with targeted WebKit calls, reinstall future document scripts when mode changes, and clear presentation state when filtering is disabled. Keep the Prime engine available in future child documents even when initially disabled. Reject older settings revisions; no page reload. No builds/tests executed. Live frame registration, mode races, rule re-enable and strict pause recovery need validation; no protected stream changes.

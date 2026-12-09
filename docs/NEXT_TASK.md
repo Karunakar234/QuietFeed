@@ -1,8 +1,12 @@
 # Next Task
 
-## Next phase: QF-PRIME-ADS-010 — diagnostics and regression coverage
+## Next phase: QF-PRIME-ADS-011 — consolidated validation
 
-Review all six Prime phases for correctness, add fixtures for settings revisions and frame lifecycle, sanitize diagnostics and document physical-device validation. Defer builds/tests until phase 8.
+Open validation PR, trigger one consolidated CI run, inspect actual results and correct failures. Native iOS requires compatible Xcode; record any runner blocker. Validate signed-in device separately. Do not claim that server-inserted ads are removed.
+
+## QF-PRIME-ADS-010 / Phase 7 — diagnostics and regression preparation (2026-12-09)
+
+Added trusted DEBUG-only child-frame event codes (native allowlist, no URLs or page text), explicit frame disposal on pagehide, registered-frame check for presentation messages, teardown guards, immediate mode recheck and filter re-enable play hook. Added two synthetic settings regression fixtures. All seven implementation phases committed; no builds or tests executed. Phase 8 must verify JavaScript fixtures and native compilation, then signed-in iPhone inline, mini-player, fullscreen, delayed Skip, consecutive breaks, mode changes, child-frame navigation and audio restoration. Hosted Xcode previously incompatible; do not downgrade or claim live ad removal. No stream modification.
 
 ## QF-PRIME-ADS-009 / Phase 6 — active frame settings (2026-12-09)
 

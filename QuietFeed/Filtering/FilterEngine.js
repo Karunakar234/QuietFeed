@@ -383,13 +383,14 @@
   var primeProgress = new WeakMap();
   function primeLog(fields) {
     // Main page only: the engine also runs in Prime's child frames, which logged every ad end twice.
-    if (!state.adDiagnostics || !PRIME_HOST.test(location.hostname) || window !== window.top) return;
+    if (!state.adDiagnostics || typeof location === 'undefined' || !PRIME_HOST.test(location.hostname)) return;
     var parts = [];
     Object.keys(fields).forEach(function (key) { parts.push(key + '=' + fields[key]); });
     var line = parts.join(' ');
     if (line === lastPrimeLine) return;
     lastPrimeLine = line;
-    post({ type: 'debug', message: '[QF-PRIME-ADS] ' + line });
+    if (window === window.top) post({ type: 'debug', message: '[QF-PRIME-ADS] ' + line });
+    else post({ type: 'primeFrameDiagnostic', event: fields.event || 'unknown' });
   }
   function tracePrimeMedia(media) {
     if (!traced || !PRIME_HOST.test(location.hostname)) return;
@@ -657,7 +658,7 @@
     return null;
   }
   function hasSkipAdsRule() {
-    if (state.primeEnabledOverride !== null && PRIME_HOST.test(location.hostname)) return state.primeEnabledOverride;
+    if (state.primeEnabledOverride !== null && typeof location !== 'undefined' && PRIME_HOST.test(location.hostname)) return state.primeEnabledOverride;
     return state.rules.some(function (r) { return r.action === 'skip_ads'; });
   }
   function isPressOnly() {
@@ -976,6 +977,7 @@
   // Spotify is the exception: its player audio is not in the DOM, and its ads are found by
   // their labels. Both lookups are live collections, so this costs almost nothing.
   function mightBePlayingAd() {
+    if (typeof location === 'undefined' || typeof document === 'undefined') return false;
     if (PRIME_HOST.test(location.hostname)) return !!primeDiscoverPlayer();
     if (!dedicatedYouTube() && state.playedMedia &&
         (state.playedMedia.ended || (!state.playedMedia.isConnected && !/(^|\.)spotify\.com$/.test(location.hostname)))) {
@@ -991,6 +993,7 @@
   var lastAdCheck = 0;
   function checkForAd() {
     state.adCheckTimer = null;
+    if (typeof document === 'undefined' || typeof location === 'undefined') return;
     lastAdCheck = Date.now();
     if (!hasSkipAdsRule()) {
       // Button mode uses the same media gate: no video or audio on the page means no ad to check.
@@ -1476,8 +1479,10 @@
     },
     setPrimeAdMode: function (mode) {
       if (mode !== 'conceal' && mode !== 'strict') mode = 'standard';
-      if (mode !== state.primeAdMode) primeEndAd('mode-changed');
+      if (mode === state.primeAdMode) return;
+      primeEndAd('mode-changed');
       state.primeAdMode = mode;
+      if (typeof location !== 'undefined' && PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
     },
     // Native settings are revisioned so a delayed frame command cannot override a newer choice.
     syncPrimeSettings: function (mode, enabled, revision) {
@@ -1486,7 +1491,12 @@
       state.primeSettingsRevision = revision;
       state.primeEnabledOverride = enabled;
       window.__stillfeed.setPrimeAdMode(mode);
-      if (!enabled) primeEndAd('rule-disabled');
+      if (!enabled) {
+        primeEndAd('rule-disabled');
+        state.primeSkipAttempts = 0;
+        state.primeSkipUnconfirmed = false;
+        state.lastSkipAt = 0;
+      } else hookPlayedMedia();
       updateAdSkipping();
     },
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
@@ -1521,6 +1531,7 @@
       // Leaving the page mid-ad restores audio and tells the app to drop any cover (QF-PRIME-ADS-003).
       window.addEventListener('pagehide', function () {
         primeEndAd('leave');
+        if (window !== window.top && state.primeFrameID && PRIME_HOST.test(location.hostname)) post({ type: 'primeFrameGone', frameID: state.primeFrameID });
         if (/(^|\.)spotify\.com$/.test(location.hostname)) restoreMedia();
       });
       // Scroll does not bubble, so capture on document to see the nested scrollers used by
