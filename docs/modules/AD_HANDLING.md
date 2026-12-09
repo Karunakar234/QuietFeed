@@ -217,3 +217,10 @@ The audit was run against GitHub `main`, which is 109 commits behind local HEAD 
 | Strict mode pausing | Removed |
 
 Prime video ads remain server-side inserted (device run, signed in): unsupported, and not counted as removed. Pre-roll was seen on the device. Mid-roll, consecutive breaks, and long sessions on a device still need a longer run by the owner.
+
+## Physical iPhone run 2 (2026-12-08, signed in, DEBUG build `a165f41`)
+
+- The log covers about 75 seconds after launch; no mid-roll or long session was captured.
+- Ad 1 (pre-roll): `kind=provider-enforced skip=none`. It ended after `lasted=25s` and playback continued (`ad=no`). No freeze.
+- Ad 2: a new playback session started about 60 s later (a second `playback/drm` request, likely another title or a restart), and another provider-enforced ad followed with no Skip. The log ends there.
+- Pre-roll confirmed on the device. Mid-roll, consecutive breaks within one title, and long sessions are still unverified.
