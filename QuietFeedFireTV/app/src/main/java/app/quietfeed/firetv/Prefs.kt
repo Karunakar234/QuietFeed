@@ -31,6 +31,33 @@ class Prefs(context: Context) {
         prefs.edit().putInt("size.$platformId", size.coerceIn(-1, 1)).apply()
     }
 
+    fun isFavorite(platformId: String): Boolean = prefs.getBoolean("favorite.$platformId", false)
+
+    fun setFavorite(platformId: String, favorite: Boolean) {
+        prefs.edit().putBoolean("favorite.$platformId", favorite).apply()
+    }
+
+    fun lastOpened(platformId: String): Long = prefs.getLong("opened.$platformId", 0L)
+
+    fun recordOpened(platformId: String) {
+        prefs.edit().putLong("opened.$platformId", System.currentTimeMillis()).apply()
+    }
+
+    var blocksPlatforms: Boolean
+        get() = prefs.getBoolean("focus.blocks", true)
+        set(value) = prefs.edit().putBoolean("focus.blocks", value).apply()
+
+    fun focusRemaining(): Long = (prefs.getLong("focus.end", 0L) - System.currentTimeMillis()).coerceAtLeast(0L)
+
+    fun startFocus(minutes: Int) {
+        require(minutes in listOf(15, 25, 50))
+        prefs.edit().putLong("focus.end", System.currentTimeMillis() + minutes * 60_000L).apply()
+    }
+
+    fun endFocus() {
+        prefs.edit().remove("focus.end").apply()
+    }
+
     fun isEnabled(platformId: String): Boolean = prefs.getBoolean("enabled.$platformId", false)
 
     fun setEnabled(platformId: String, enabled: Boolean) {

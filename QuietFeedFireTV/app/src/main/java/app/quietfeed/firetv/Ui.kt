@@ -15,13 +15,13 @@ import android.widget.TextView
 
 /** A small view kit for a 10-foot screen: big type, and an obvious focus ring on everything. */
 object Ui {
-    val BG = Color.parseColor("#0C1112")
-    val SURFACE = Color.parseColor("#151C1D")
-    val SURFACE_RAISED = Color.parseColor("#1D2627")
-    val BORDER = Color.parseColor("#2A3536")
-    val TEXT = Color.parseColor("#EEF5F4")
-    val TEXT_MUTED = Color.parseColor("#A0B0AE")
-    val ACCENT = Color.parseColor("#5CC6C4")
+    val BG = Color.parseColor("#05080F")
+    val SURFACE = Color.parseColor("#101C2B")
+    val SURFACE_RAISED = Color.parseColor("#263B50")
+    val BORDER = Color.parseColor("#354354")
+    val TEXT = Color.parseColor("#F5F7FA")
+    val TEXT_MUTED = Color.parseColor("#A7B2C0")
+    val ACCENT = Color.parseColor("#68EAF5")
     val ON_ACCENT = Color.parseColor("#06201F")
     val DANGER = Color.parseColor("#FF7070")
 

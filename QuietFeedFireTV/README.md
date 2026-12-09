@@ -53,3 +53,7 @@ To publish on the Amazon Appstore, build a signed release (`./gradlew assembleRe
 ## Supported devices
 
 Fire OS 6 and newer (Android 7.1+, `minSdk 25`): every Fire TV Stick, Cube and Fire TV Edition TV that still gets updates.
+
+## iOS parity — first port
+
+Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recently requested platform launches, local timed Focus launcher blocking (15/25/50 minutes), and Monday–Sunday filter statistics. Focus does not affect external apps or an already-open player. Launch recents record requests, not successful playback. Timers use the device wall clock. Search routes, media library, account isolation, mini-player, and detailed usage remain pending. Android build and physical-device validation are required before claiming parity.
