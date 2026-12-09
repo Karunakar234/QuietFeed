@@ -75,10 +75,12 @@ fun Context.focusBackground(radiusDp: Int, fill: Int = Ui.SURFACE, focusFill: In
 fun View.makeFocusable(scale: Float = 1.04f, onClick: () -> Unit) {
     isFocusable = true
     isClickable = true
+    if (id == View.NO_ID) id = View.generateViewId()
     setOnClickListener { onClick() }
     setOnFocusChangeListener { v, hasFocus ->
         val target = if (hasFocus) scale else 1f
-        v.animate().scaleX(target).scaleY(target).setDuration(120).start()
+        v.animate().cancel()
+        v.animate().scaleX(target).scaleY(target).setDuration(100).start()
         v.elevation = if (hasFocus) v.context.dp(8).toFloat() else 0f
     }
 }
@@ -86,6 +88,7 @@ fun View.makeFocusable(scale: Float = 1.04f, onClick: () -> Unit) {
 fun Context.pillButton(label: String, primary: Boolean = false, onClick: () -> Unit): TextView =
     text(label, 18f, if (primary) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
         gravity = Gravity.CENTER
+        minimumHeight = dp(48)
         setPadding(dp(28), dp(12), dp(28), dp(12))
         background = if (primary) {
             StateListDrawable().apply {
@@ -141,6 +144,7 @@ fun Context.switchRow(title: String, detail: String?, isOn: () -> Boolean, onCha
     val row = horizontal(16) {
         gravity = Gravity.CENTER_VERTICAL
         background = focusBackground(16)
+        minimumHeight = dp(64)
         setPadding(dp(24), dp(16), dp(24), dp(16))
         add(vertical {
             add(text(title, 20f, bold = true))

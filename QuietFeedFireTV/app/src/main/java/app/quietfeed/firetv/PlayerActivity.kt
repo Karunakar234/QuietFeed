@@ -549,6 +549,8 @@ class PlayerActivity : Activity() {
             add(menuRow("Close ${platform.name}") { finish() })
         }
         val panel = ScrollView(this).apply {
+            isFocusable = false
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isFillViewport = true
             background = GradientDrawable().apply { setColor(Ui.SURFACE) }
             addView(list)
@@ -559,8 +561,16 @@ class PlayerActivity : Activity() {
             addView(panel, FrameLayout.LayoutParams(dp(440), match(), Gravity.START))
         }
         menu = scrim
+        webView.isFocusable = false
         root.addView(scrim, FrameLayout.LayoutParams(match(), match()))
-        list.post { list.getChildAt(2).requestFocus() }
+        val actions = (0 until list.childCount).map { list.getChildAt(it) }.filter { it.isFocusable && it.isEnabled }
+        actions.forEachIndexed { index, action ->
+            action.nextFocusUpId = actions.getOrNull(index - 1)?.id ?: action.id
+            action.nextFocusDownId = actions.getOrNull(index + 1)?.id ?: action.id
+            action.nextFocusLeftId = action.id
+            action.nextFocusRightId = action.id
+        }
+        list.post { if (menu === scrim) actions.firstOrNull()?.requestFocus() }
     }
 
     private fun sizeLabel() = "Size: " + when (prefs.pageSize(platform.id)) { -1 -> "Smaller"; 1 -> "Larger"; else -> "Standard" }
@@ -592,6 +602,8 @@ class PlayerActivity : Activity() {
     private fun closeMenu() {
         menu?.let { root.removeView(it) }
         menu = null
+        webView.isFocusable = true
+        webView.isFocusableInTouchMode = true
         webView.requestFocus()
     }
 

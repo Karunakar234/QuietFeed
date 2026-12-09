@@ -56,3 +56,6 @@ Fire OS 6 and newer (Android 7.1+, `minSdk 25`): every Fire TV Stick, Cube and F
 
 ## December 5 rollback
 Fire TV source restored from 4512b2803de633f63cfe32204d2602321bded20a at owner request. Historical shared assets are pinned in legacy-filter-assets so iOS is unaffected. Version metadata remains monotonic for update installation. The archived APK remains the prior build until this rollback compiles and is verified. The historical source has no modern instrumentation suite; live device playback and behavior are not yet verified.
+
+## Remote button polish only
+Keep December 5 provider behavior, assets and layout. Native controls now have stable focus IDs, cancelled focus animations, explicit grid and tab links, scrollable onboarding, and return-to-last-platform focus. The player menu confines native focus while open and returns it on close; provider key dispatch and playback/filter scripts are unchanged. Device smoothness remains to be checked. Build once for this completed patch.

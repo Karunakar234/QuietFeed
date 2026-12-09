@@ -28,6 +28,8 @@ class MainActivity : Activity() {
     private val picked = mutableSetOf<String>()
     /** Where focus starts on the screen being built: content first, as TV apps do, not the tab bar. */
     private var preferredFocus: View? = null
+    private var lastOpenedPlatformId: String? = null
+    private var restoringHome = false
 
     private fun <V : View> V.preferred(): V {
         if (preferredFocus == null) preferredFocus = this
@@ -50,7 +52,11 @@ class MainActivity : Activity() {
     /** Coming back from a platform: refresh, so this week's count is current. */
     override fun onRestart() {
         super.onRestart()
-        if (screen == Screen.HOME) show(Screen.HOME)
+        if (screen == Screen.HOME) {
+            restoringHome = true
+            show(Screen.HOME)
+            restoringHome = false
+        }
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
@@ -85,7 +91,8 @@ class MainActivity : Activity() {
             Screen.SETTINGS -> page(Screen.SETTINGS, settings())
         }
         setContentView(content)
-        content.post { (preferredFocus ?: firstFocusable(content))?.requestFocus() }
+        val initial = preferredFocus ?: firstFocusable(content)
+        content.post { if (content.isAttachedToWindow) initial?.requestFocus() }
     }
 
     // MARK: Onboarding
@@ -97,7 +104,9 @@ class MainActivity : Activity() {
         add(horizontal { setPadding(0, dp(40), 0, 0); add(pillButton("Get started", primary = true) { show(Screen.PICK) }, wrap()) })
     }
 
-    private fun pickPlatforms(): View = centered {
+    private fun pickPlatforms(): View = vertical(12) {
+        setBackgroundColor(Ui.BG)
+        setPadding(dp(40), dp(20), dp(40), dp(20))
         add(text("Choose your platforms", 34f, bold = true))
         add(text("You can change this any time.", 20f, Ui.TEXT_MUTED).apply { setPadding(0, dp(6), 0, dp(24)) })
         val continueButton = pillButton("Continue", primary = true) {
@@ -106,17 +115,27 @@ class MainActivity : Activity() {
             prefs.didOnboard = true
             show(Screen.HOME)
         }
-        fun refreshContinue() { continueButton.alpha = if (picked.isEmpty()) 0.4f else 1f }
-        add(grid(store.platforms, columns = 3, spacingDp = 24) { platform ->
+        fun refreshContinue() {
+            continueButton.alpha = if (picked.isEmpty()) 0.4f else 1f
+            continueButton.isEnabled = picked.isNotEmpty()
+        }
+        val picker = grid(store.platforms, columns = 3, spacingDp = 24) { platform ->
             val card = platformCard(platform, selectable = true, selected = platform.id in picked, compact = true)
             card.makeFocusable {
                 if (!picked.add(platform.id)) picked.remove(platform.id)
                 (card.tag as TextView).text = checkLabel(platform.id in picked)
                 refreshContinue()
             }
+            card.preferred()
             card to Pair(dp(250), dp(128))
-        })
-        add(horizontal { setPadding(0, dp(28), 0, 0); add(continueButton, wrap()) })
+        }
+        add(ScrollView(this@MainActivity).apply {
+            isFocusable = false
+            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isFillViewport = true
+            addView(picker)
+        }, match(), 0, 1f)
+        add(horizontal { setPadding(0, dp(12), 0, 0); add(continueButton, wrap()) })
         refreshContinue()
     }
 
@@ -128,14 +147,25 @@ class MainActivity : Activity() {
             setBackgroundColor(Ui.BG)
             setPadding(dp(56), dp(32), dp(56), 0)
         }
+        var currentTab: View? = null
         root.add(horizontal(16) {
             gravity = Gravity.CENTER_VERTICAL
             add(text("QuietFeed", 26f, Ui.ACCENT, bold = true).apply { setPadding(0, 0, dp(24), 0) }, wrap())
-            listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.SETTINGS to "Settings").forEach { (tab, label) ->
-                add(tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }, wrap())
+            val tabs = listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.SETTINGS to "Settings").map { (tab, label) ->
+                tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }.also {
+                    add(it, wrap())
+                    if (tab == current) currentTab = it
+                }
+            }
+            tabs.forEachIndexed { index, button ->
+                button.nextFocusLeftId = tabs.getOrNull(index - 1)?.id ?: button.id
+                button.nextFocusRightId = tabs.getOrNull(index + 1)?.id ?: button.id
+                button.nextFocusUpId = button.id
             }
         })
         val scroll = ScrollView(this).apply {
+            isFocusable = false
+            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
             isFillViewport = true
             clipToPadding = false
             setPadding(0, dp(28), 0, dp(40))
@@ -144,16 +174,20 @@ class MainActivity : Activity() {
         // Room for focused cards to grow without being clipped.
         body.setPadding(dp(8), dp(8), dp(8), dp(8))
         root.add(scroll, match(), 0, 1f)
+        val first = firstFocusable(body)
+        if (first != null) currentTab?.let { tab -> tab.nextFocusDownId = first.id; first.nextFocusUpId = tab.id }
         return root
     }
 
     private fun tabButton(label: String, selected: Boolean, onClick: () -> Unit): TextView =
         text(label, 18f, if (selected) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
+            minimumHeight = dp(48)
             setPadding(dp(22), dp(10), dp(22), dp(10))
             background = if (selected) rounded(Ui.ACCENT, 999) else focusBackground(999)
             makeFocusable(1.06f, onClick)
             if (selected) setOnFocusChangeListener { v, has ->
                 background = if (has) rounded(Ui.ACCENT, 999, Ui.TEXT, 3) else rounded(Ui.ACCENT, 999)
+                v.animate().cancel()
                 v.animate().scaleX(if (has) 1.06f else 1f).scaleY(if (has) 1.06f else 1f).setDuration(120).start()
             }
         }
@@ -167,6 +201,7 @@ class MainActivity : Activity() {
             add(grid(enabled, columns = 3, spacingDp = 28) { platform ->
                 val card = platformCard(platform, selectable = false, selected = false).preferred()
                 card.makeFocusable { open(platform) }
+                if (restoringHome && lastOpenedPlatformId == platform.id) preferredFocus = card
                 card to Pair(dp(270), dp(170))
             })
         }
@@ -249,14 +284,35 @@ class MainActivity : Activity() {
     /** Lays items out in rows of [columns]; [make] returns each view and its size. */
     private fun <T> grid(items: List<T>, columns: Int, spacingDp: Int, make: (T) -> Pair<View, Pair<Int, Int>>): View =
         vertical(spacingDp) {
-            items.chunked(columns).forEach { row ->
+            val usableWidth = (resources.configuration.screenWidthDp - 144).coerceAtLeast(180)
+            val count = if (usableWidth < 560) minOf(columns, 2) else columns
+            val width = dp(((usableWidth - spacingDp * (count - 1)) / count).coerceAtLeast(72))
+            val rows = mutableListOf<List<View>>()
+            items.chunked(count).forEach { row ->
+                val views = mutableListOf<View>()
                 add(horizontal(spacingDp) {
+                    clipChildren = false
+                    clipToPadding = false
                     row.forEach { item ->
                         val (view, size) = make(item)
-                        add(view, size.first, size.second)
+                        add(view, minOf(size.first, width), size.second)
+                        views.add(view)
                     }
                 }, wrap())
+                views.forEachIndexed { index, view ->
+                    view.nextFocusLeftId = views.getOrNull(index - 1)?.id ?: view.id
+                    view.nextFocusRightId = views.getOrNull(index + 1)?.id ?: view.id
+                    rows.lastOrNull()?.let { previous ->
+                        view.nextFocusUpId = previous[minOf(index, previous.lastIndex)].id
+                    }
+                }
+                rows.lastOrNull()?.forEachIndexed { index, view ->
+                    view.nextFocusDownId = views[minOf(index, views.lastIndex)].id
+                }
+                rows.add(views)
             }
+            clipChildren = false
+            clipToPadding = false
         }
 
     private fun checkLabel(selected: Boolean) = if (selected) "✓ On" else "Off"
@@ -269,7 +325,8 @@ class MainActivity : Activity() {
     }
 
     private fun firstFocusable(view: View): View? {
-        if (view.isFocusable && view.visibility == View.VISIBLE) return view
+        if (view.visibility != View.VISIBLE || !view.isEnabled) return null
+        if (view.isFocusable) return view
         if (view is android.view.ViewGroup) {
             for (i in 0 until view.childCount) firstFocusable(view.getChildAt(i))?.let { return it }
         }
@@ -277,6 +334,7 @@ class MainActivity : Activity() {
     }
 
     private fun open(platform: Platform) {
+        lastOpenedPlatformId = platform.id
         val experience = Experience.of(platform.id)
         if (experience is Experience.NativeApp) {
             NativeApps.open(this, platform, experience.packageName)

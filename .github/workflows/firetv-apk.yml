@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Restore December 5 Fire TV source and rebuild legacy APK'
+    if: github.event_name == 'workflow_dispatch' || (github.event.head_commit.message == 'Restore December 5 Fire TV source and rebuild legacy APK' || github.event.head_commit.message == 'Polish legacy Fire TV remote buttons without changing provider behavior')
     runs-on: ubuntu-latest
     defaults:
       run:
