@@ -2,6 +2,6 @@
   "name": "quietfeed-engine-tests",
   "private": true,
   "description": "Tests for QuietFeed/Filtering/FilterEngine.js and rules.json. Not part of the app bundle.",
-  "scripts": { "test": "node --test --test-force-exit --test-timeout=120000" },
+  "scripts": { "test": "node --test --test-force-exit --test-timeout=240000" },
   "devDependencies": { "jsdom": "^24.0.0" }
 }

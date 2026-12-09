@@ -5,7 +5,11 @@
 Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
 
 
-## Next phase: QF-ADS-009 — consolidated validation retry
+## Next phase: QF-ADS-011 — complete remaining Prime fixtures
+
+Run 48339635932: 161 passed, 0 assertion failures, 1 file cancelled at 120 seconds. Prime fixtures passed through concealment stall recovery before the file deadline. Extend the file budget to 240 seconds without dropping fixtures; iOS job was queued at inspection. Verify fresh CI before merging.
+
+## QF-ADS-009 — consolidated validation retry
 
 First CI run 48335600337: 123 passed, 3 cancelled, no assertion failures; iOS cancelled. Increase file-level test timeout to 120 seconds and guard the location read during teardown. Inspect retry results before merging.
 
