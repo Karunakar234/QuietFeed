@@ -8,7 +8,7 @@ struct FiltersScreen: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
-    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.PrimeAdMode.standard.rawValue
+    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.defaultPrimeAdMode.rawValue
     @State private var query = ""
     @State private var presetToPreview: FilterPresetKind?
 
@@ -39,10 +39,10 @@ struct FiltersScreen: View {
     }
 
     private var primeAdModeDetail: String {
-        switch WebModel.PrimeAdMode(rawValue: primeAdMode) ?? .standard {
+        switch WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode {
         case .standard: return "Presses Prime's Skip button when one appears. Other ads play normally."
-        case .conceal: return "Ads without Skip still play in full, hidden and muted. They are not removed."
-        case .strict: return "Ads without Skip are paused once, with a choice to leave or watch them."
+        case .conceal: return "Detected ads without Skip still play in full behind a cover when supported. Audio is muted when playback permits; ads are not removed."
+        case .strict: return "Detected ads without Skip are paused once when possible, with a choice to leave or watch them."
         }
     }
 
@@ -61,6 +61,9 @@ struct FiltersScreen: View {
                                 ForEach(WebModel.PrimeAdMode.allCases) { Text($0.title).tag($0.rawValue) }
                             }
                             .pickerStyle(.segmented)
+                            Text("Requires Prime Video → Skip ads to be enabled. Saved mode choices are preserved.")
+                                .font(TypeRole.footnote)
+                                .foregroundStyle(ObsidianGlass.secondaryText)
                             Text(primeAdModeDetail)
                                 .font(TypeRole.footnote)
                                 .foregroundStyle(ObsidianGlass.secondaryText)

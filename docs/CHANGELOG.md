@@ -1,5 +1,10 @@
 # Development Changelog
 
+## QF-PRIME-ADS-004 / Phase 1 — consistent mode defaults (2026-12-09)
+
+Conceal is the shared native fallback for absent or invalid Prime mode preferences. Explicit saved Standard, Conceal and Strict choices are preserved. Filters and player settings use the same fallback. UI and rule descriptions explain detection, audio and cover limitations, and the Skip ads prerequisite. No builds or tests executed; signed-in playback unverified. No provider stream changes.
+
+
 ## QF-ADS-007 — bounded filtering and diagnostics (2026-12-09)
 
 Source commit 67ccddef: bounded non-YouTube scan queues, stale media cleanup, idle Spotify gating, bounded diagnostic deduplication, response-size guard, one-time XHR listeners and banner observer configuration on rule updates. Added banner toggle regression fixture. No build, tests or profiling executed. Shared engine regression and signed-in provider captures remain pending.

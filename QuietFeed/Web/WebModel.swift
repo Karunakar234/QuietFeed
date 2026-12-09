@@ -504,7 +504,7 @@ final class WebModel: NSObject {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    /// How Prime Video ads without a Skip control are handled (QF-PRIME-ADS-003). Standard by default.
+    /// How Prime Video ads without a Skip control are handled (QF-PRIME-ADS-003). Conceal by default for users without a saved choice.
     enum PrimeAdMode: String, CaseIterable, Identifiable {
         case standard, conceal, strict
         var id: String { rawValue }
@@ -517,8 +517,9 @@ final class WebModel: NSObject {
         }
     }
     static let primeAdModeKey = "primeAdMode"
+    static let defaultPrimeAdMode: PrimeAdMode = .conceal
     static var primeAdMode: PrimeAdMode {
-        PrimeAdMode(rawValue: UserDefaults.standard.string(forKey: primeAdModeKey) ?? "") ?? .standard
+        PrimeAdMode(rawValue: UserDefaults.standard.string(forKey: primeAdModeKey) ?? "") ?? defaultPrimeAdMode
     }
 
     /// Applies a mode change to the open Prime page now; new pages read it when their scripts install.

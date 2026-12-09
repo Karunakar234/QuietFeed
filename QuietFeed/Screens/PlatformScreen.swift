@@ -58,7 +58,7 @@ struct PlatformScreen: View {
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
-    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.PrimeAdMode.standard.rawValue
+    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.defaultPrimeAdMode.rawValue
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -236,7 +236,7 @@ struct PlatformScreen: View {
         .task {
             start()
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
-            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? .standard)
+            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode)
             usage.begin(platformID: platform.id)
         }
         .onDisappear {
@@ -336,9 +336,9 @@ struct PlatformScreen: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .onAppear { model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? .standard) }
+        .onAppear { model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode) }
         .onChange(of: primeAdMode) { _, mode in
-            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: mode) ?? .standard)
+            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: mode) ?? WebModel.defaultPrimeAdMode)
         }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {

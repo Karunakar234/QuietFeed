@@ -1,5 +1,16 @@
 # Next Task
 
+## Next phase: QF-PRIME-ADS-005 — trusted frame lifecycle
+
+Coordinate trusted Prime player-frame events with native cover/stop state, safe origin checks and navigation cleanup. Preserve existing session and provider controls. Do not build, run tests or open a PR until all implementation phases finish.
+
+Prime reliability roadmap: 1 mode defaults; 2 frame-aware events; 3 Skip outcome and concealment; 4 shadow DOM/media discovery; 5 fullscreen/PiP UI; 6 mode synchronization; 7 sanitized diagnostics and regression fixtures; 8 consolidated validation.
+
+## QF-PRIME-ADS-004 / Phase 1 — consistent mode defaults (2026-12-09)
+
+Conceal is the shared native fallback for absent or invalid Prime mode preferences. Explicit saved Standard, Conceal and Strict choices are preserved. Filters and player settings use the same fallback. UI and rule descriptions explain detection, audio and cover limitations, and the Skip ads prerequisite. No builds or tests executed; signed-in playback unverified. No provider stream changes.
+
+
 ## QF-ADS-002 — player-scoped generic detection (2026-12-09)
 
 Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
