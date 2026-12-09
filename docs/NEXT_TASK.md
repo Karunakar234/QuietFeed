@@ -13,7 +13,8 @@ QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigatio
   - Ad removal is not possible (provider-enforced).
   - The countdown label is not read inside the player.
   - Duplicate `ad-end` lines from the child frame.
-- **Next:** read Prime's countdown from the element that shows it (capture first); dedupe child-frame trace lines.
+- **Done 2026-12-09:** countdown read on the device (`countdown=90s`), child-frame lines removed, false deadlock gone.
+- **Next:** confirm one `ad-end` line on a run that reaches the end of a break.
 
 ## QF-PRIME-AD-005 (2026-12-08)
 Audit reconciled (see AD_HANDLING); deep-scan cache and rules.json network blocks done. Device run done (pre-roll, consecutive, mid-roll over about 21 min; all provider-enforced, no Skip, no stalls). Remaining: push local HEAD to GitHub when the owner chooses (109 commits ahead).

@@ -250,3 +250,10 @@ Prime video ads remain server-side inserted (device run, signed in): unsupported
 - **Known gaps:**
   - Prime's countdown text was not found inside the player scope (`countdown=none`). Detection used the player state.
   - `ad-end` is logged twice because the engine runs in Prime's main frame and a child frame.
+
+## Countdown and single-frame trace on the iPhone (2026-12-09, `d506e5d`)
+
+- **Countdown read:** `event=ad-start signal=player skip=none countdown=90s t=925s position=mid-roll`. Prime's own countdown is now read.
+- **One ad-start line:** child frames no longer log.
+- **No false deadlock:** `stalled` events during the ad (t=928s, 941s) no longer produce `deadlock-suspect`.
+- **Not seen:** the ad's end. The log stopped about 16 s into the 90 s ad, so a single `ad-end` line still needs a run that reaches the end of a break.
