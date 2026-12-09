@@ -54,7 +54,11 @@ class RemoteSearchKeyboard(
             val start = input.selectionStart.coerceIn(0, input.length())
             val end = input.selectionEnd.coerceIn(0, input.length())
             if (start != end) input.text.delete(minOf(start, end), maxOf(start, end))
-            else if (start > 0) input.text.delete(Character.offsetByCodePoints(input.text, start, -1), start)
+            else if (start > 0) {
+                val previous = Character.offsetByCodePoints(input.text, start, -1)
+                input.text.delete(previous, start)
+                input.setSelection(previous)
+            }
         }
         input.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
@@ -106,5 +110,6 @@ class RemoteSearchKeyboard(
             first?.requestFocus()
         }
         dialog.show()
+        dialog
     }
 }

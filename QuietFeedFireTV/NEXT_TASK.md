@@ -55,3 +55,6 @@ Added local D-pad search keyboard with letters/digits, space/delete/clear, syste
 
 ## QF-FIRETV-028
 Reduced repeated icon package lookups with a per-screen constant-state cache, cached recents timestamps during sorting, and bounded player splash/initial-highlight callbacks with lifecycle cancellation and destroyed-renderer guards. No performance benchmark or build executed. Next: add launcher/remote instrumentation tests (no build), then final validation.
+
+## QF-FIRETV-029
+Added five local Android instrumentation cases for tab D-pad links, shelf movement, settings Back restoration, onboarding recreation/skip, and keyboard editing/submission. Fixed disabled-view focus search and keyboard deletion cursor. Tests use isolated seeded preferences restored afterward. No builds or tests executed per owner direction. Next: Phase 30 final manual validation and verified APK publication.

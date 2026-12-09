@@ -644,7 +644,8 @@ class MainActivity : Activity() {
     }
 
     private fun firstFocusable(view: View): View? {
-        if (view.isFocusable && view.visibility == View.VISIBLE) return view
+        if (view.visibility != View.VISIBLE || !view.isEnabled) return null
+        if (view.isFocusable) return view
         if (view is android.view.ViewGroup) {
             for (i in 0 until view.childCount) firstFocusable(view.getChildAt(i))?.let { return it }
         }

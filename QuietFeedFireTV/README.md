@@ -161,3 +161,7 @@ Local search now offers a remote-operated character grid, editing actions, recen
 ### Performance and lifecycle
 
 Launcher icon lookup is reused within a screen render, without sharing mutable drawable instances. Recents sorting reads each timestamp once. Player splash and initial highlight work uses a dedicated main-thread handler with cleanup on destruction/renderer failure and pause-aware highlight scheduling. JavaScript callbacks reject destroyed or finishing activities. Actual startup latency, memory and Fire Stick responsiveness are not yet measured. No intermediate Fire TV builds dispatched.
+
+### Remote regression coverage
+
+Five emulator instrumentation cases cover tabs, horizontal shelves, settings Back, onboarding selection restoration and local keyboard editing. These tests do not verify physical Fire TV remote behavior, live provider playback or sign-in. Phase 29 tests are authored but not executed; both Fire TV workflows remain manual-only until final validation.
