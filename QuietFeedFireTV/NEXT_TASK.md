@@ -19,3 +19,6 @@ Recorded timestamps and individual history removal added; resume remains provide
 
 ## QF-FIRETV-016
 Unified local search across enabled platform names, library titles/collections, and history titles. Direct provider content search remains unverified; use provider UI. Next: verify CI and device keyboard, audit supported provider routes. Phase 15 APK run was cancelled by a newer push; do not claim a pass for that commit.
+
+## APK archive request
+Main release workflow now commits verified APK bytes and metadata to `QuietFeedFireTV/releases/`. Verify the bot commit and checksum before claiming the file is present. Phase 16 APK workflow succeeded; next feature remains QF-FIRETV-017 Focus controls.

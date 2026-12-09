@@ -117,3 +117,7 @@ Continue Watching shows recorded time, offers explicit reopening and individual 
 ### Unified local search
 
 Home Search now matches enabled platforms, saved titles/collections and playback history titles using case-insensitive multiword matching. Results reopen through the existing Focus guard. Recent queries remain bounded and stored only after a launch request. No network search or voice permission is added; use provider-owned search for online content. Three JVM tests cover normalization and matching. Phase 16 CI pending.
+
+### APK in Git
+
+Successful main-branch APK builds also commit the verified binary, SHA-256 checksum and source build metadata to `QuietFeedFireTV/releases/`. The workflow excludes that directory from its push trigger; the bot push is non-force and fails safely if main has advanced. Git history will retain older APK versions. Phase 16 APK workflow succeeded (48235520573); the first archive commit requires the new workflow to finish.
