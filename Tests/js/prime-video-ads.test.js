@@ -477,3 +477,45 @@ test('Prime modes: switching back to Standard mid-ad restores audio and drops th
   assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true, false]);
   page.close();
 });
+
+test('Prime Conceal: a user volume change during an ad survives restoration', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    page.media.volume = 0.35;
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.volume, 0.35);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime Strict: a paused player detected before playback is stopped once when it starts', async () => {
+  const page = modePlayer('strict');
+  try {
+    page.media.paused = true;
+    await tick(1300);
+    assert.equal(page.pauses(), 0);
+    page.media.paused = false;
+    await tick(1300);
+    assert.equal(page.pauses(), 1);
+    page.media.paused = false;
+    await tick(1300);
+    assert.equal(page.pauses(), 1);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: a replaced player releases the original mute promptly', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    const next = page.document.createElement('video');
+    Object.defineProperty(next, 'paused', { value: false, writable: true, configurable: true });
+    page.media.paused = true;
+    page.media.replaceWith(next);
+    next.play();
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    assert.equal(next.muted, true);
+  } finally { page.close(); }
+});
