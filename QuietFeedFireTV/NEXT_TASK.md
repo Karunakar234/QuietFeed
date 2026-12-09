@@ -25,3 +25,6 @@ Main release workflow now commits verified APK bytes and metadata to `QuietFeedF
 
 ## QF-FIRETV-018
 Per-platform Focus exceptions, custom duration, countdown, and local daily launch quotas added. APK archive confirmed in main at ef8c5c5; APK and API 25 workflows passed (48235707009, 48235706903). Next: verify new CI, add scheduled Focus and foreground usage accounting only where observable. Existing launch quotas are not time limits.
+
+## QF-FIRETV-019 — Owner direction: no Focus controls
+Removed timers, quotas, launch restrictions and obsolete policy tests. Blocking is now content-filter controls only. Do not reintroduce Focus or usage restrictions. Next: verify new APK and API 25 runtime, audit existing filter capabilities and improve provider compatibility without promising ad removal. Phase 18 APK passed (48236679967).

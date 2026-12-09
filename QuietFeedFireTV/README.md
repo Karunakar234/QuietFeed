@@ -56,15 +56,15 @@ Fire OS 6 and newer (Android 7.1+, `minSdk 25`): every Fire TV Stick, Cube and F
 
 ## iOS parity — first port
 
-Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recently requested platform launches, local timed Focus launcher blocking (15/25/50 minutes), and Monday–Sunday filter statistics. Focus does not affect external apps or an already-open player. Launch recents record requests, not successful playback. Timers use the device wall clock. Search routes, media library, account isolation, mini-player, and detailed usage remain pending. Android build and physical-device validation are required before claiming parity.
+Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recently requested platform launches, Monday–Sunday filter statistics. Launch recents record requests, not successful playback. Search routes, media library, account isolation, mini-player, and detailed usage remain pending. Android build and physical-device validation are required before claiming parity.
 
 ### Launcher search
 
-Home now searches enabled platform names, with a ten-query local history and a Settings clear action. History records a selected launch request (not confirmed playback); Focus-blocked requests are excluded. Provider content search remains in the provider UI: iOS mobile YouTube and Prime routes are not assumed compatible with Fire TV's TV interface or external apps. No provider query URLs are stored. Device keyboard and remote validation pending.
+Home now searches enabled platform names, with a ten-query local history and a Settings clear action. History records a selected launch request (not confirmed playback). Provider content search remains in the provider UI: iOS mobile YouTube and Prime routes are not assumed compatible with Fire TV's TV interface or external apps. No provider query URLs are stored. Device keyboard and remote validation pending.
 
 ### Saved library
 
-Save a supported media page from the remote Menu, then open, move to a named collection, or remove it from Home > Saved library. Stores at most 200 local canonical YouTube TV or Instagram media links, strips unrelated query parameters, deduplicates per platform, and honors enabled-platform and Focus checks when reopening. No external app media capture, automatic metadata, or playback progress. Live TV URL and remote behavior need device verification.
+Save a supported media page from the remote Menu, then open, move to a named collection, or remove it from Home > Saved library. Stores at most 200 local canonical YouTube TV or Instagram media links, strips unrelated query parameters, deduplicates per platform, and honors enabled-platform checks when reopening. No external app media capture, automatic metadata, or playback progress. Live TV URL and remote behavior need device verification.
 
 ### Continue Watching
 
@@ -116,12 +116,12 @@ Continue Watching shows recorded time, offers explicit reopening and individual 
 
 ### Unified local search
 
-Home Search now matches enabled platforms, saved titles/collections and playback history titles using case-insensitive multiword matching. Results reopen through the existing Focus guard. Recent queries remain bounded and stored only after a launch request. No network search or voice permission is added; use provider-owned search for online content. Three JVM tests cover normalization and matching. Phase 16 CI pending.
+Home Search now matches enabled platforms, saved titles/collections and playback history titles using case-insensitive multiword matching. Results reopen through the existing launcher. Recent queries remain bounded and stored only after a launch request. No network search or voice permission is added; use provider-owned search for online content. Three JVM tests cover normalization and matching. Phase 16 CI pending.
 
 ### APK in Git
 
 Successful main-branch APK builds also commit the verified binary, SHA-256 checksum and source build metadata to `QuietFeedFireTV/releases/`. The workflow excludes that directory from its push trigger; the bot push is non-force and fails safely if main has advanced. Git history will retain older APK versions. Phase 16 APK workflow succeeded (48235520573); the first archive commit requires the new workflow to finish.
 
-### Advanced Focus controls
+### Content blocking (current)
 
-Blocking now supports per-platform Focus switches, custom sessions of 1–180 minutes, a live countdown while the screen is attached, and daily launch request quotas (unlimited, 1, 3, 5, 10 or 20). Existing users keep the original all-platform Focus behavior by default. Quotas apply only to launches through QuietFeed, reset according to the device local calendar day, and count requests rather than verified viewing or successful native-app launches. No external application enforcement or automatic schedule is added. Three pure JVM tests cover policy boundaries. Previous APK archive and API 25 workflow confirmed; new CI pending.
+Focus timers, per-platform launch restrictions and daily quotas are removed at the owner's request. Legacy restriction keys are cleared without deleting filter preferences, favorites, history or cookies. Blocking now exposes existing compatible ad/content filter toggles using the same preferences as Filters. No new ad interception, system-wide filtering or guaranteed removal of provider-enforced ads is introduced.

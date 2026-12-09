@@ -15,7 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /**
- * Onboarding, then the three tabs the iOS app has room for on a TV: Home, Filters and Settings.
+ * Onboarding and five TV tabs: Home, Filters, Blocking, Stats and Settings.
  * Each screen is rebuilt when shown, so it always reflects the saved switches.
  */
 class MainActivity : Activity() {
@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        prefs.removeLegacyFocusSettings()
         store = RuleStore.get(this)
         val saved = savedInstanceState?.getString("screen")?.let { Screen.valueOf(it) }
         show(saved ?: if (prefs.didOnboard) Screen.HOME else Screen.WELCOME)
@@ -345,60 +346,22 @@ class MainActivity : Activity() {
     }
 
     private fun blocking(): View = vertical(24) {
-        add(text("Blocking", 32f, bold = true))
-        add(text("Local Focus controls for QuietFeed launchers only.", 18f, Ui.TEXT_MUTED))
-        val remaining = prefs.focusRemaining()
-        val countdown = text(if (remaining > 0) "Focus active — ${(remaining + 59999) / 60000} min remaining" else "Focus ready", 26f, Ui.ACCENT, bold = true)
-        add(countdown)
-        val ticker = object : Runnable {
-            override fun run() {
-                if (!countdown.isAttachedToWindow || isFinishing || isDestroyed) return
-                val left = prefs.focusRemaining()
-                countdown.text = if (left > 0) "Focus active — ${(left + 999) / 1000 / 60} min ${(left + 999) / 1000 % 60} sec remaining" else "Focus ready"
-                if (left > 0) countdown.postDelayed(this, 1000)
-            }
-        }
-        countdown.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(view: View) { view.post(ticker) }
-            override fun onViewDetachedFromWindow(view: View) { view.removeCallbacks(ticker) }
-        })
-        add(switchRow("Block QuietFeed platforms", "Only while a Focus session is active", { prefs.blocksPlatforms }) { prefs.blocksPlatforms = it })
-        add(horizontal(16) {
-            listOf(15, 25, 50).forEach { minutes ->
-                add(pillButton("$minutes min") { prefs.startFocus(minutes); show(Screen.BLOCKING) }, wrap())
-            }
-        })
-        add(pillButton("Custom duration") {
-            val input = android.widget.EditText(this@MainActivity).apply {
-                hint = "1–180 minutes"
-                inputType = android.text.InputType.TYPE_CLASS_NUMBER
-                filters = arrayOf(android.text.InputFilter.LengthFilter(3))
-            }
-            val dialog = AlertDialog.Builder(this@MainActivity).setTitle("Focus duration")
-                .setView(input).setPositiveButton("Start", null).setNegativeButton("Cancel", null).create()
-            dialog.setOnShowListener {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    val value = input.text.toString().toIntOrNull()
-                    if (value == null || value !in 1..180) input.error = "Enter 1–180 minutes"
-                    else { prefs.startFocus(value); dialog.dismiss(); show(Screen.BLOCKING) }
+        add(text("Content blocking", 32f, bold = true))
+        add(text("Manage available ad and unwanted-content filters. These switches share the same settings as Filters.", 18f, Ui.TEXT_MUTED))
+        val keys = setOf("skip_ads", "block_ad_banners", "hide_upsells", "hide_open_app_prompt", "hide_shorts", "hide_reels", "hide_suggested", "hide_explore")
+        store.platforms.filter { prefs.isEnabled(it.id) && Experience.of(it.id) is Experience.InApp }.forEach { platform ->
+            val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id)).filter { it.key in keys }
+            if (toggles.isNotEmpty()) add(vertical(12) {
+                add(text(platform.name, 24f, Ui.tint(platform.id), bold = true))
+                toggles.forEach { toggle ->
+                    add(switchRow(toggle.title, toggle.detail, { prefs.toggles(platform.id)[toggle.key] ?: toggle.defaultOn }) { on ->
+                        prefs.setToggle(platform.id, toggle.key, on)
+                    }.preferred())
                 }
-            }
-            dialog.show()
-        }, wrap())
-        add(pillButton("End focus session") { prefs.endFocus(); show(Screen.BLOCKING) }.preferred(), wrap())
-        add(text("Per-platform controls", 24f, bold = true))
-        store.platforms.filter { prefs.isEnabled(it.id) }.forEach { platform ->
-            add(switchRow(platform.name, "Block new launches during Focus", { prefs.blocksDuringFocus(platform.id) }) { prefs.setBlocksDuringFocus(platform.id, it) })
-            val limit = prefs.dailyLaunchLimit(platform.id)
-            add(pillButton("Daily launches: ${prefs.dailyLaunchCount(platform.id)} / ${if (limit == 0) "unlimited" else limit.toString()}") {
-                val choices = listOf(0, 1, 3, 5, 10, 20)
-                AlertDialog.Builder(this@MainActivity).setTitle("${platform.name} daily launch limit")
-                    .setItems(choices.map { if (it == 0) "Unlimited" else "$it launches" }.toTypedArray()) { _, index ->
-                        prefs.setDailyLaunchLimit(platform.id, choices[index]); show(Screen.BLOCKING)
-                    }.setNegativeButton("Cancel", null).show()
-            }, wrap())
+            })
         }
-        add(text("Limits count requested QuietFeed launches, reset by local calendar day, and do not measure viewing time or block apps opened outside QuietFeed.", 16f, Ui.TEXT_MUTED))
+        add(text("Filters are provider-dependent. External apps and provider-enforced video ads cannot be blocked by this screen.", 16f, Ui.TEXT_MUTED))
+        add(pillButton("All filters") { show(Screen.FILTERS) }, wrap())
     }
 
     private fun stats(): View = vertical(20) {
@@ -516,16 +479,6 @@ class MainActivity : Activity() {
     }
 
     private fun open(platform: Platform, savedUrl: String? = null): Boolean {
-        if (FocusPolicy.focusBlocked(prefs.blocksPlatforms, prefs.blocksDuringFocus(platform.id), prefs.focusRemaining())) {
-            AlertDialog.Builder(this).setTitle("Focus session active")
-                .setMessage("End your Focus session in Blocking before opening a platform.")
-                .setPositiveButton("OK", null).show()
-            return false
-        }
-        if (FocusPolicy.limitReached(prefs.dailyLaunchLimit(platform.id), prefs.dailyLaunchCount(platform.id))) {
-            AlertDialog.Builder(this).setTitle("Daily launch limit reached").setMessage("Change the limit in Blocking or return tomorrow.").setPositiveButton("OK", null).show()
-            return false
-        }
         prefs.recordOpened(platform.id)
         val experience = Experience.of(platform.id)
         if (experience is Experience.NativeApp) {
