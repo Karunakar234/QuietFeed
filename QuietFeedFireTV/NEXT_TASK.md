@@ -67,3 +67,6 @@ Owner reported YouTube opening the installed app. TV-interface routes now cancel
 
 ## QF-FIRETV-032 — shelf navigation regression
 Run 48369519322 failed one of 13 API 25 tests (shelfCardsHaveBoundariesAndSelectionDetails); last archived APK 1.1.36. Exact failing assertion was not exposed in job logs. Explicit shelf-only horizontal D-pad dispatch, edge retention and scrolling added. Strengthened test to verify exact card IDs, both boundaries and actual selected-title view instead of a generic label. One gated release-validation run requested; runtime must pass before APK publication. Physical Fire TV validation pending.
+
+## APK rollback — owner request
+Restored exact archived v1.1.35 APK, checksum and build metadata from 50e5304 (source 2c0726b, run 48238423990). User reported newer builds did not work. Current source retained; no build dispatched. Raw main APK is the rollback; GitHub release assets are not changed by this commit. Physical verification remains user-side.
