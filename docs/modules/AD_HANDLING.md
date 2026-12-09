@@ -85,7 +85,10 @@ Statistics: the weekly total counts elements actually hidden. Ad skips, mutes, a
   - Pressing play during the same ad pauses it again.
   - The app is told once per ad and shows "Ad stopped" with Leave.
   - On Spotify it pauses instead of muting.
-- **Live (simulator, Prime free title):** the ad was detected and `strict=paused` was logged. The pause was sent; whether Prime's player stayed paused was not confirmed on screen.
+- **Live (simulator, Prime free title), confirmed 2026-12-08:**
+  - Logged `strict=paused held=yes`, then only `strict=held` for the rest of the ad. Prime did not resume itself.
+  - The "Ad stopped" banner showed (`prime-strict-ad-stopped-banner.png`), and the player showed its paused state with the ad at 0:45 (`prime-strict-player-paused.png`).
+  - Leave was not tapped live; it calls the same close as the header's Close.
 - **Not possible:** making ads that have no Skip control disappear while still watching. That would mean altering the provider's stream.
 
 ## Provider capability matrix
@@ -159,6 +162,6 @@ How to run (needs your signed-in session):
 | Platform | Detection | Skip | Unskippable ad | Strict mode | Live evidence |
 |---|---|---|---|---|---|
 | YouTube, YouTube Music | Own rules + schedule removal | Skip Ad pressed | Hidden and fast-forwarded | Pauses | YouTube schedule removal seen on the simulator |
-| Spotify | Labels, title, Media Session | Pressed | Seek and mute (detached player) | Pauses instead | Detached player seen; no live ad |
-| Prime Video | Player classes, labels (shadow root) | Pressed if offered | Plays normally | Pause sent | Live ad detected; no Skip offered |
+| Spotify | Labels, title, Media Session | Pressed | Seek and mute (detached player) | Pauses instead | Detached player seen; no live ad; 100-transition fixture passes |
+| Prime Video | Player classes, labels (shadow root) | Pressed if offered | Plays normally | Pauses and holds (seen) | Live ad detected; no Skip offered; Strict pause held |
 | 18 other platforms (incl. all 11 new) | Global rule: player classes, exact "Ad" label while playing | Pressed if offered | Plays normally | Pauses | Fixture only |

@@ -4,8 +4,7 @@
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
 ## Current task: QF-ZERO-ADS-001, next steps
-- Confirm Strict mode holds Prime's player paused and capture the "Ad stopped" banner on the simulator (add a DEBUG log when the pause takes).
-- Spotify 100-transition regression fixture (the long-session check from QF-GLOBAL-AD-002).
+Done 2026-12-08: Strict hold on Prime confirmed on the simulator; Spotify 100-transition fixture.
 - Per-provider ad statistics (detected, skipped, stopped) instead of hidden items only.
 - Device: signed-in Prime and Spotify runs with `[QF-AD]` lines.
 

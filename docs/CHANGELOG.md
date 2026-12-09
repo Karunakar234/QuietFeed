@@ -1,5 +1,12 @@
 # Development Changelog
 
+## 2026-12-08 — Strict mode confirmed on Prime; Spotify 100-transition test (QF-ZERO-ADS-001)
+
+- Live on the simulator: Strict Ad-Free Mode paused a Prime ad and it stayed paused for the whole ad (`held=yes`, then `strict=held`). The "Ad stopped" banner showed.
+- Diagnostics: `held`, `strict=repaused`, `strict=held`.
+- New fixture: 100 Spotify track changes with skips; all 6 ads caught and every song after them audible.
+- Results: JS 127/127, build passes.
+
 ## 2026-12-08 — Global ad protection and Strict Ad-Free Mode (QF-ZERO-ADS-001)
 
 - Every platform without its own ad rule, now and in future, gets press-only ad protection: provider Skip controls are pressed and media is never altered.
