@@ -104,3 +104,35 @@ test('Spotify: the page still plays normally through the play() hook, and nothin
   assert.equal(adLines(page).length, 0);
   page.close();
 });
+
+// QF-ZERO-ADS-001 / QF-GLOBAL-AD-002: the reported failure came "after about 15 songs or repeated skips".
+// 100 track changes, mostly quick skips, an ad after every 15th song, and a new player element every 25
+// tracks (the page swapping its audio element). Every ad must be caught and every song after it restored.
+test('Spotify: 100 track transitions with skips keep catching ads and restoring songs', { timeout: 90000 }, async () => {
+  const { page } = boot();
+  let audio = new page.window.Audio();
+  Object.defineProperty(audio, 'duration', { value: 30, configurable: true });
+  page.window.HTMLMediaElement.prototype.play.call(audio);
+  let ads = 0, caught = 0;
+  for (let i = 1; i <= 100; i++) {
+    if (i % 25 === 0) {
+      audio = new page.window.Audio();
+      Object.defineProperty(audio, 'duration', { value: 30, configurable: true });
+      page.window.HTMLMediaElement.prototype.play.call(audio);
+    }
+    song(page, `Track ${i}`, 'Artist');
+    await tick(120); // a skip
+    if (i % 15 === 0) {
+      ads++;
+      page.document.title = 'Advertisement';
+      await tick(600);
+      if (audio.muted) caught++;
+      song(page, `Track ${i} after ad`, 'Artist');
+      await tick(600);
+      assert.equal(audio.muted, false, `song after ad ${ads} is audible`);
+    }
+  }
+  assert.equal(ads, 6);
+  assert.equal(caught, 6, 'every ad in the session was muted');
+  page.close();
+});

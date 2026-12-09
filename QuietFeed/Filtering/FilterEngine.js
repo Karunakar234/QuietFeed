@@ -496,6 +496,7 @@
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
       state.adStartedAt = 0;
       state.strictReported = false;
+      state.strictRepauses = 0;
       // Whether the play() hook has seen Spotify's player, and where it lives (no names or sources).
       if (isSpotify) noAd.played = !state.playedMedia ? 'none' : state.playedMedia.isConnected ? 'page' : 'detached';
       adLog(noAd);
@@ -550,11 +551,18 @@
       var playing = playingMedia();
       if (playing) {
         playing.pause();
+        // Whether the pause took: some players resume themselves, so this is checked, not assumed.
+        var held = playing.paused;
         if (!state.strictReported) {
           state.strictReported = true;
           post({ type: 'strictAdStop' });
-          adLog({ mode: 'generic', ad: 'yes', strict: 'paused' });
+          adLog({ mode: 'generic', ad: 'yes', strict: 'paused', held: held ? 'yes' : 'no' });
+        } else {
+          state.strictRepauses = (state.strictRepauses || 0) + 1;
+          adLog({ mode: 'generic', ad: 'yes', strict: 'repaused', held: held ? 'yes' : 'no', repauses: state.strictRepauses });
         }
+      } else if (state.strictReported) {
+        adLog({ mode: 'generic', ad: 'yes', strict: 'held' });
       }
       return;
     }
