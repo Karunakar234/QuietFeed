@@ -1,11 +1,13 @@
 # Next Task
 
-## Next phase: QF-ADS-002 — provider-specific detection
+## QF-ADS-002 — player-scoped generic detection (2026-12-09)
 
-- Preserve YouTube and YouTube Music behavior and Obsidian Glass. Work on the deferred-build branch; no build or PR until final validation is requested.
-- Audit Spotify, Instagram, Netflix, Disney+, Hulu, Max, Paramount+, Peacock, Tubi, Pluto TV and remaining registered platforms against existing rules. Use captured markup before adding selectors; distinguish sponsored feed cards from player ads. Keep official controls and protected playback intact.
-- Then QF-ADS-003: per-provider statistics and diagnostics; QF-ADS-004: session/observer performance and regression coverage; QF-ADS-005: consolidated final build and signed-in verification after owner approval.
-- Existing physical-device follow-ups below remain open.
+Audited 22 registered platforms; YouTube and YouTube Music dedicated paths excluded. Generic press-only detection now requires an active connected media element in a local structural player boundary (`.player`, region/group with exactly one media element, or open shadow root); ad indicators and Skip controls are scoped to that boundary. Added three illustrative regression fixtures for unrelated feed badges, timers and controls. No live provider markup was captured, so provider-specific selectors are not verified; unknown layouts fail open and may miss ads. No build or tests executed. Source commits de139c2 and 417e790.
+
+
+## Next phase: QF-ADS-003 — sponsored posts, banners and promotions
+
+Audit existing Instagram and other non-YouTube feed/banner rules; add only evidence-backed selectors and fixtures, preserve playback and sign-in. Continue on deferred-build branch without build or PR. Follow with streaming and audio coverage, per-provider statistics, performance and consolidated final validation. Provider-specific signed-in captures remain pending.
 
 ## QF-ADS-001 — non-YouTube ad lifecycle (2026-12-09)
 
