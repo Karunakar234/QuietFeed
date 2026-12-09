@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   runtime:
-    if: github.event_name == 'workflow_dispatch' || (github.event.head_commit.message == 'QF-FIRETV-030 final validation and APK release' || github.event.head_commit.message == 'QF-FIRETV-031 keep YouTube embedded and validate APK')
+    if: github.event_name == 'workflow_dispatch' || (github.event.head_commit.message == 'QF-FIRETV-030 final validation and APK release' || github.event.head_commit.message == 'QF-FIRETV-031 keep YouTube embedded and validate APK' || github.event.head_commit.message == 'QF-FIRETV-032 stabilize shelf navigation and validate APK')
     uses: ./.github/workflows/firetv-runtime.yml
     permissions:
       contents: read

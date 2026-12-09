@@ -85,6 +85,8 @@ class RemoteNavigationTest {
 
     @Test fun shelfCardsHaveBoundariesAndSelectionDetails() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            var firstId = View.NO_ID
+            var lastId = View.NO_ID
             instrumentation.waitForIdleSync()
             scenario.onActivity { activity ->
                 val shelves = descendants(root(activity)).filterIsInstance<HorizontalScrollView>().toList()
@@ -94,14 +96,23 @@ class RemoteNavigationTest {
                 assertEquals(cards.first().id, cards.first().nextFocusLeftId)
                 assertEquals(cards.last().id, cards.first().nextFocusRightId)
                 assertEquals(cards.last().id, cards.last().nextFocusRightId)
-                assertTrue(cards.first().requestFocus())
+                firstId = cards.first().id
+                lastId = cards.last().id
+                assertTrue("First shelf card accepts focus", cards.first().requestFocus())
             }
             key(KeyEvent.KEYCODE_DPAD_RIGHT)
             scenario.onActivity { activity ->
-                assertTrue(activity.currentFocus?.contentDescription.toString().contains("Web player"))
+                assertEquals("Right moves to the next shelf card", lastId, activity.currentFocus?.id)
                 val selected = activity.currentFocus!!.contentDescription.toString().substringBefore(",")
-                assertNotNull(label(root(activity), selected))
+                val heading = descendants(root(activity)).filterIsInstance<TextView>().first { it.tag == "home-selected-title" }
+                assertEquals("Selected app panel updates", selected, heading.text.toString())
             }
+            key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            scenario.onActivity { activity -> assertEquals("Right edge stays on the shelf", lastId, activity.currentFocus?.id) }
+            key(KeyEvent.KEYCODE_DPAD_LEFT)
+            scenario.onActivity { activity -> assertEquals("Left returns to first card", firstId, activity.currentFocus?.id) }
+            key(KeyEvent.KEYCODE_DPAD_LEFT)
+            scenario.onActivity { activity -> assertEquals("Left edge stays on the shelf", firstId, activity.currentFocus?.id) }
         }
     }
 

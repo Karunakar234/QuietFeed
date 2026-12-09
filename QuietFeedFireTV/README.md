@@ -173,3 +173,5 @@ The final release workflow runs API 25 instrumentation before the APK build and 
 ### Embedded navigation safety
 
 YouTube and YouTube Music remain in the TV web player for allowed HTTPS destinations. External redirects and app-specific URI schemes are refused, rather than handed to the system resolver. Other embedded sites require an explicit gesture and confirmation to open an external HTTPS link. Provider sign-in allowlists and native-app launcher entries are unchanged. Provider availability and device behavior still require physical testing.
+
+Shelf cards explicitly handle left/right remote navigation within the current shelf and scroll the selected card into view. Up/down and provider player controls remain unchanged. Release validation checks actual card selection and the selected-app detail heading. Physical Fire TV checks remain necessary.

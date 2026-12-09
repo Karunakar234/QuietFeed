@@ -70,6 +70,23 @@ class MainActivity : Activity() {
         }
     }
 
+    // Keep horizontal remote movement within the current shelf, including its endpoints.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val current = currentFocus
+        if (screen == Screen.HOME && current != null && current.tag == "home-shelf-card" &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                val targetId = if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) current.nextFocusLeftId else current.nextFocusRightId
+                val target = window.decorView.findViewById<View>(targetId)
+                if (target != null && target.tag == "home-shelf-card" && target !== current && target.requestFocus()) {
+                    target.requestRectangleOnScreen(android.graphics.Rect(0, 0, target.width, target.height), false)
+                }
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU && prefs.didOnboard) {
             showQuickActions()
@@ -356,7 +373,7 @@ class MainActivity : Activity() {
         })
         val enabled = store.platforms.filter { prefs.isEnabled(it.id) }
         val favorites = enabled.filter { prefs.isFavorite(it.id) }
-        val selectedTitle = text("Choose an app", 24f, bold = true)
+        val selectedTitle = text("Choose an app", 24f, bold = true).apply { tag = "home-selected-title" }
         val selectedDetail = text("Use the remote arrows to browse.", 16f, Ui.TEXT_MUTED)
         fun selected(platform: Platform) {
             selectedTitle.text = platform.name
@@ -391,6 +408,7 @@ class MainActivity : Activity() {
         })
         val cards = platforms.map { platform ->
             platformCard(platform, selectable = false, selected = false).apply {
+                tag = "home-shelf-card"
                 makeFocusable(onFocused = { onSelected(platform) }) { open(platform) }
                 if (restoreSelection && returningToHome && platform.id == lastPlatformId) preferredFocus = this
             }
