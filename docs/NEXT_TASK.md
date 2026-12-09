@@ -3,6 +3,18 @@
 ## Current Phase
 QF-STREAMING-EXPANSION-001, in priority order. Priority 1 (Prime ad investigation) is done as far as the simulator allows; QF-PRIME-AD-002 stays open for the device run.
 
+## QF-PRIME-ADS-DEBUG-001 (2026-12-09)
+- **Findings:**
+  - Prime ads are server-inserted and Prime offers no Skip.
+  - On the iPhone: two mid-roll breaks of 90 s, content resumed after each, and no deadlock. The earlier deadlock lines were a trace bug, now fixed.
+  - Detector false positive fixed (an "Ad" text outside the player).
+- **Tests:** JS 136/136 (pre-roll, mid-roll, enabled Skip once, false positive, deadlock, stall with progress, sanitised lines).
+- **Unresolved:**
+  - Ad removal is not possible (provider-enforced).
+  - The countdown label is not read inside the player.
+  - Duplicate `ad-end` lines from the child frame.
+- **Next:** read Prime's countdown from the element that shows it (capture first); dedupe child-frame trace lines.
+
 ## QF-PRIME-AD-005 (2026-12-08)
 Audit reconciled (see AD_HANDLING); deep-scan cache and rules.json network blocks done. Device run done (pre-roll, consecutive, mid-roll over about 21 min; all provider-enforced, no Skip, no stalls). Remaining: push local HEAD to GitHub when the owner chooses (109 commits ahead).
 

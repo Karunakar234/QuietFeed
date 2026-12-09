@@ -236,3 +236,17 @@ Prime video ads remain server-side inserted (device run, signed in): unsupported
 - Every break was detected (`signal=player kind=provider-enforced`) and none froze or stalled playback.
 - Prime never offered a Skip control, so nothing was pressed. No ad was removed or counted as removed.
 - Pre-roll, consecutive breaks, and mid-roll on a long session are now confirmed on the device. All are server-side inserted and unsupported.
+
+## QF-PRIME-ADS-DEBUG-001: `[QF-PRIME-ADS]` trace on the iPhone (2026-12-09, signed in)
+
+| Break | Position | Length | Skip | Countdown read | Afterwards |
+|---|---|---|---|---|---|
+| 1 | Mid-roll, 1287 s | 90 s | None | No | Content playing |
+| 2 | Mid-roll, 2193 s | 90 s | None | No | Content playing |
+
+- **No playback deadlock.** Prime fires `stalled` during and after ads while the position keeps advancing. The first trace counted that as a deadlock; it now measures progress instead (fixed in the same task).
+- **Why ads are not removed:** they are stitched into Prime's stream (earlier probe) and Prime offers no Skip control. Nothing fails in QuietFeed: there is no separate ad to block and no button to press.
+- **Detector fix:** an "Ad" text outside Prime's player no longer counts as an ad break.
+- **Known gaps:**
+  - Prime's countdown text was not found inside the player scope (`countdown=none`). Detection used the player state.
+  - `ad-end` is logged twice because the engine runs in Prime's main frame and a child frame.
