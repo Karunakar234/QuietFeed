@@ -234,15 +234,14 @@ class MainActivity : Activity() {
 
     private fun showSearch() {
         val input = android.widget.EditText(this).apply {
-            hint = "Platform name"
+            hint = "Platform, saved title or collection"
             setSingleLine(true)
             filters = arrayOf(android.text.InputFilter.LengthFilter(200))
         }
         AlertDialog.Builder(this).setTitle("Search QuietFeed")
             .setView(input)
             .setPositiveButton("Search") { _, _ ->
-                val query = input.text.toString().trim()
-                if (query.isNotEmpty()) showSearchResults(query)
+                LocalSearch.normalize(input.text.toString())?.let { showSearchResults(it) }
             }
             .setNeutralButton("Recent searches") { _, _ ->
                 val history = prefs.launcherSearchHistory()
@@ -257,16 +256,32 @@ class MainActivity : Activity() {
     }
 
     private fun showSearchResults(query: String) {
-        val matches = store.platforms.filter { prefs.isEnabled(it.id) && it.name.contains(query, ignoreCase = true) }
-        if (matches.isEmpty()) {
-            AlertDialog.Builder(this).setTitle("No matching enabled platforms")
-                .setMessage("Search by platform name or enable more platforms in Settings.")
-                .setPositiveButton("OK", null).show()
+        val valid = LocalSearch.normalize(query) ?: return
+        val labels = mutableListOf<String>()
+        val actions = mutableListOf<() -> Boolean>()
+        store.platforms.filter { prefs.isEnabled(it.id) && LocalSearch.matches(valid, it.name) }.forEach { platform ->
+            labels.add("Platform · ${platform.name}")
+            actions.add { open(platform) }
+        }
+        prefs.savedLinks().filter { prefs.isEnabled(it.platformId) && LocalSearch.matches(valid, it.title, it.collection) }.forEach { item ->
+            val platform = store.platform(item.platformId) ?: return@forEach
+            labels.add("Library · ${item.title}")
+            actions.add { open(platform, item.url) }
+        }
+        prefs.playbackHistory().filter { prefs.isEnabled(it.platformId) && LocalSearch.matches(valid, it.title) }.forEach { item ->
+            val platform = store.platform(item.platformId) ?: return@forEach
+            labels.add("History · ${item.title}")
+            actions.add { open(platform, item.url) }
+        }
+        if (labels.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("No local matches")
+                .setMessage("Search enabled platforms, saved titles or collections. For online content, open a provider and use its search.")
+                .setPositiveButton("Search again") { _, _ -> showSearch() }.setNegativeButton("Close", null).show()
             return
         }
-        AlertDialog.Builder(this).setTitle("Matching platforms")
-            .setItems(matches.map { it.name }.toTypedArray()) { _, index ->
-                if (open(matches[index])) prefs.recordLauncherSearch(query)
+        AlertDialog.Builder(this).setTitle("Local search results")
+            .setItems(labels.toTypedArray()) { _, index ->
+                if (actions[index]()) prefs.recordLauncherSearch(valid)
             }.setNegativeButton("Cancel", null).show()
     }
 

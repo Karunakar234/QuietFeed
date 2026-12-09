@@ -40,8 +40,7 @@ class Prefs(context: Context) {
     }
 
     fun recordLauncherSearch(raw: String) {
-        val query = raw.trim()
-        if (query.isEmpty() || query.length > 200) return
+        val query = LocalSearch.normalize(raw) ?: return
         val previous = try { JSONArray(prefs.getString("search.launcher", "[]")) } catch (_: org.json.JSONException) { JSONArray() }
         val next = JSONArray().put(JSONObject().put("query", query).put("timestamp", System.currentTimeMillis()))
         for (index in 0 until minOf(previous.length(), 10)) {

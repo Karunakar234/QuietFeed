@@ -113,3 +113,7 @@ For non-YouTube embedded providers that supply a WebChromeClient custom fullscre
 ### Playback continuity
 
 Continue Watching shows recorded time, offers explicit reopening and individual record removal, and the player menu exposes the last recorded position for the current canonical media page. Async history capture rejects stale lifecycle callbacks. No automatic seek or background tracking is added: the user resumes through provider controls after identifying the intended video. Phase 14 APK workflow passed (48235073263); Phase 15 CI and hardware validation pending.
+
+### Unified local search
+
+Home Search now matches enabled platforms, saved titles/collections and playback history titles using case-insensitive multiword matching. Results reopen through the existing Focus guard. Recent queries remain bounded and stored only after a launch request. No network search or voice permission is added; use provider-owned search for online content. Three JVM tests cover normalization and matching. Phase 16 CI pending.

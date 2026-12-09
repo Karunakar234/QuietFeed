@@ -16,3 +16,6 @@ Experimental compact custom-view presentation and 3 geometry tests added. Not a 
 
 ## QF-FIRETV-015
 Recorded timestamps and individual history removal added; resume remains provider-controlled because a verified content identity and seek capability are unavailable. Next: validate CI and physical compact view, then investigate provider-supported resume and browse-while-playing. Phase 14 APK workflow passed (48235073263).
+
+## QF-FIRETV-016
+Unified local search across enabled platform names, library titles/collections, and history titles. Direct provider content search remains unverified; use provider UI. Next: verify CI and device keyboard, audit supported provider routes. Phase 15 APK run was cancelled by a newer push; do not claim a pass for that commit.
