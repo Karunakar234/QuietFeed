@@ -336,27 +336,55 @@ class MainActivity : Activity() {
             add(pillButton("Library") { showLibrary() }, 0, wrap(), 1f)
             add(pillButton("Continue") { showPlaybackHistory() }, 0, wrap(), 1f)
         })
-        val enabled = store.platforms.filter { prefs.isEnabled(it.id) }.sortedByDescending { prefs.isFavorite(it.id) }
-        val recent = enabled.sortedByDescending { prefs.lastOpened(it.id) }.filter { prefs.lastOpened(it.id) > 0 }.take(4)
-        if (recent.isNotEmpty()) {
-            add(text("Recently opened", 22f, bold = true))
-            add(grid(recent, columns = 2, spacingDp = 12) { platform ->
-                pillButton(platform.name) { open(platform) } to Pair(0, wrap())
-            })
-        }
+        val enabled = store.platforms.filter { prefs.isEnabled(it.id) }
+        val favorites = enabled.filter { prefs.isFavorite(it.id) }
+        val recent = enabled.filter { prefs.lastOpened(it.id) > 0 }
+            .sortedByDescending { prefs.lastOpened(it.id) }.take(8)
+        if (favorites.isNotEmpty()) add(appShelf("Favorites", favorites))
+        if (recent.isNotEmpty()) add(appShelf("Recently opened", recent))
         if (enabled.isEmpty()) {
-            add(text("No platforms on your home screen yet. Turn some on in Settings.", 20f, Ui.TEXT_MUTED))
+            add(text("No apps enabled yet.", 20f, Ui.TEXT_MUTED))
+            add(pillButton("Choose apps") { show(Screen.SETTINGS) }, wrap())
         } else {
-            add(text("All apps", 24f, bold = true))
-            add(grid(enabled, columns = TvLayout.columns(resources.configuration.screenWidthDp), spacingDp = 20) { platform ->
-                val card = platformCard(platform, selectable = false, selected = false)
-                if (returningToHome && platform.id == lastPlatformId) preferredFocus = card
-                card.makeFocusable { open(platform) }
-                card to Pair(0, dp(148))
-            })
+            add(appShelf("All apps", enabled, restoreSelection = true))
+            if (favorites.isEmpty()) add(pillButton("Choose favorites") { show(Screen.SETTINGS) }, wrap())
         }
         add(insightsCard(), wrap())
         add(text("Inside a platform, the arrows move between videos and buttons, OK selects, and ≡ opens the menu.", 16f, Ui.TEXT_MUTED))
+    }
+
+    private fun appShelf(label: String, platforms: List<Platform>, restoreSelection: Boolean = false): View = vertical(8) {
+        add(horizontal(8) {
+            gravity = Gravity.CENTER_VERTICAL
+            add(text(label, 24f, bold = true), 0, wrap(), 1f)
+            add(text("${platforms.size} apps  •  ◀ ▶", 15f, Ui.TEXT_MUTED), wrap())
+        })
+        val cards = platforms.map { platform ->
+            platformCard(platform, selectable = false, selected = false).apply {
+                makeFocusable { open(platform) }
+                if (restoreSelection && returningToHome && platform.id == lastPlatformId) preferredFocus = this
+            }
+        }
+        val width = dp(TvLayout.shelfCardWidth(resources.configuration.screenWidthDp))
+        val strip = horizontal(16) {
+            clipChildren = false
+            clipToPadding = false
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            cards.forEach { add(it, width, dp(148)) }
+        }
+        val shelf = android.widget.HorizontalScrollView(this@MainActivity).apply {
+            isFocusable = false
+            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            clipChildren = false
+            addView(strip, android.widget.FrameLayout.LayoutParams(wrap(), wrap()))
+        }
+        cards.forEachIndexed { index, card ->
+            card.nextFocusLeftId = cards.getOrNull(index - 1)?.id ?: card.id
+            card.nextFocusRightId = cards.getOrNull(index + 1)?.id ?: card.id
+        }
+        add(shelf)
     }
 
     private fun insightsCard(): View = vertical {

@@ -133,3 +133,7 @@ New bridge reports are attributed to the current embedded provider and stored in
 ### Remote-first TV interface
 
 Home uses adaptive 2/3/4-column app cards, a persistent remote hint row, large buttons, and a Menu quick-action dialog. Tab navigation has explicit horizontal focus links and the last opened platform is selected again when returning to Home. Existing media and filtering settings are preserved. Three layout-boundary tests added; real remote behavior and screenshots remain unverified.
+
+### TV app shelves
+
+Home now organizes enabled platforms into horizontal Favorites, Recently opened (up to eight), and All apps shelves. Left/right navigation stays within each shelf; up/down uses native focus search and scrolling. Empty state links to Settings, and returning from a provider restores its All apps card. Card widths adapt to logical TV width. No new remote data, content recommendations or provider restrictions are added. Physical D-pad testing remains pending.

@@ -34,3 +34,6 @@ Added per-provider reported-filter counters and explicit external-app capability
 
 ## QF-FIRETV-021 — Remote-first launcher
 Added adaptive 2/3/4-column cards, fixed remote hints, menu quick actions, explicit horizontal tab links, and return-to-platform focus restoration. Next: verify APK and API 25 CI, then exercise D-pad navigation on actual Fire TV. No Focus restriction features.
+
+## QF-FIRETV-022
+Home now has D-pad horizontal Favorites, Recently opened and All apps shelves with explicit left/right boundaries and automatic native focus scrolling. Existing launch path and settings preserved; no Focus controls. Next: verify CI and actual horizontal/vertical navigation, improve provider icon artwork.
