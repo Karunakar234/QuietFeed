@@ -160,6 +160,23 @@ class MainActivity : Activity() {
             }
         }
 
+    private fun showPlaybackHistory() {
+        val records = prefs.playbackHistory().filter { prefs.isEnabled(it.platformId) }
+        if (records.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Continue Watching")
+                .setMessage("Open a supported media page and use Menu > Remember playback.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Continue Watching — reopen media")
+            .setItems(records.map { record ->
+                record.title + (record.percent?.let { " — $it% recorded" } ?: " — position unknown")
+            }.toTypedArray()) { _, index ->
+                val record = records[index]
+                store.platform(record.platformId)?.let { open(it, record.url) }
+            }.setNegativeButton("Close", null).show()
+    }
+
     private fun showLibrary() {
         val items = prefs.savedLinks()
         if (items.isEmpty()) {
@@ -245,6 +262,7 @@ class MainActivity : Activity() {
         add(horizontal(12) {
             add(pillButton("Search platforms") { showSearch() }, wrap())
             add(pillButton("Saved library") { showLibrary() }, wrap())
+            add(pillButton("Continue Watching") { showPlaybackHistory() }, wrap())
         })
         val enabled = store.platforms.filter { prefs.isEnabled(it.id) }.sortedByDescending { prefs.isFavorite(it.id) }
         val recent = enabled.sortedByDescending { prefs.lastOpened(it.id) }.filter { prefs.lastOpened(it.id) > 0 }.take(4)
@@ -342,6 +360,11 @@ class MainActivity : Activity() {
         })
         add(vertical(12) {
             add(text("Your data", 22f, bold = true))
+            add(pillButton("Clear playback history") {
+                AlertDialog.Builder(this@MainActivity).setTitle("Clear playback history?")
+                    .setPositiveButton("Clear") { _, _ -> prefs.clearPlaybackHistory() }
+                    .setNegativeButton("Cancel", null).show()
+            }, wrap())
             add(pillButton("Clear search history") {
                 AlertDialog.Builder(this@MainActivity).setTitle("Clear search history?")
                     .setPositiveButton("Clear") { _, _ -> prefs.clearLauncherSearchHistory() }

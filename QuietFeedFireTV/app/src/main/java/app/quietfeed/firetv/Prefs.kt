@@ -58,6 +58,37 @@ class Prefs(context: Context) {
         prefs.edit().remove("search.launcher").apply()
     }
 
+    fun playbackHistory(): List<PlaybackRecord> {
+        val array = try { JSONArray(prefs.getString("history.media", "[]")) } catch (_: org.json.JSONException) { return emptyList() }
+        return (0 until minOf(array.length(), 100)).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val platform = item.optString("platform")
+            val url = SavedLink.canonical(platform, item.optString("url")) ?: return@mapNotNull null
+            val duration = item.optDouble("duration").takeIf { it.isFinite() && it > 0 }
+            val position = item.optDouble("position").takeIf { it.isFinite() && it >= 0 && duration != null && it <= duration }
+            PlaybackRecord(platform, url, item.optString("title").take(180), position, duration, item.optLong("updated"))
+        }.distinctBy { it.platformId to it.url }
+    }
+
+    fun recordPlayback(record: PlaybackRecord) {
+        val url = SavedLink.canonical(record.platformId, record.url) ?: return
+        val previous = playbackHistory()
+        val old = previous.firstOrNull { it.platformId == record.platformId && it.url == url }
+        val duration = record.duration?.takeIf { it.isFinite() && it > 0 }
+        val position = record.position?.takeIf { it.isFinite() && it >= 0 && duration != null && it <= duration }
+        val next = record.copy(url = url, title = record.title.take(180),
+            position = position ?: old?.position, duration = if (position != null) duration else old?.duration)
+        val array = JSONArray()
+        (listOf(next) + previous.filterNot { it.platformId == next.platformId && it.url == url }).take(100).forEach {
+            array.put(JSONObject().put("platform", it.platformId).put("url", it.url).put("title", it.title)
+                .put("position", it.position ?: JSONObject.NULL).put("duration", it.duration ?: JSONObject.NULL)
+                .put("updated", it.updatedAt))
+        }
+        prefs.edit().putString("history.media", array.toString()).apply()
+    }
+
+    fun clearPlaybackHistory() { prefs.edit().remove("history.media").apply() }
+
     fun savedLinks(): List<SavedLink> {
         val array = try { JSONArray(prefs.getString("library.links", "[]")) } catch (_: org.json.JSONException) { return emptyList() }
         return (0 until minOf(array.length(), 200)).mapNotNull { index ->

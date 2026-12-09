@@ -537,6 +537,7 @@ class PlayerActivity : Activity() {
             add(menuRow("Home") { closeMenu(); webView.loadUrl(home) })
             add(menuRow("Reload") { closeMenu(); reload() })
             add(menuRow("Save to Watch Later") { saveCurrentLink() })
+            add(menuRow("Remember playback") { rememberPlayback() })
             add(sizeRow())
             val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
             if (toggles.isNotEmpty()) {
@@ -564,6 +565,32 @@ class PlayerActivity : Activity() {
         menu = scrim
         root.addView(scrim, FrameLayout.LayoutParams(match(), match()))
         list.post { list.getChildAt(2).requestFocus() }
+    }
+
+    private fun rememberPlayback() {
+        val url = webView.url?.let { SavedLink.canonical(platform.id, it) }
+        if (url == null) {
+            Toast.makeText(this, "Open a supported media page first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val title = webView.title?.trim()?.takeIf { it.isNotEmpty() && !it.equals(platform.name, true) }
+            ?: "${platform.name} media"
+        fun save(position: Double?, duration: Double?) {
+            if (isFinishing || isDestroyed || webView.url?.let { SavedLink.canonical(platform.id, it) } != url) return
+            prefs.recordPlayback(PlaybackRecord(platform.id, url, title, position, duration, System.currentTimeMillis()))
+            Toast.makeText(this, if (position != null) "Playback position recorded" else "Media link remembered; position unavailable", Toast.LENGTH_SHORT).show()
+            closeMenu()
+        }
+        // A TV provider may expose an ad or a different video element. Only record a link there.
+        if (experience.tvInterface) { save(null, null); return }
+        js("""(function(){var v=document.querySelectorAll('video');if(v.length!==1)return null;
+            var e=v[0];if(!Number.isFinite(e.duration)||e.duration<=0||!Number.isFinite(e.currentTime))return null;
+            return JSON.stringify({t:e.currentTime,d:e.duration});})()""") { raw ->
+            val status = decodeJsonString(raw)
+            val duration = status?.optDouble("d")?.takeIf { it.isFinite() && it > 0 }
+            val position = status?.optDouble("t")?.takeIf { it.isFinite() && it >= 0 && duration != null && it <= duration }
+            save(position, duration)
+        }
     }
 
     private fun saveCurrentLink() {

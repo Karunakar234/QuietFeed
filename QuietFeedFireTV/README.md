@@ -65,3 +65,7 @@ Home now searches enabled platform names, with a ten-query local history and a S
 ### Saved library
 
 Save a supported media page from the remote Menu, then open, move to a named collection, or remove it from Home > Saved library. Stores at most 200 local canonical YouTube TV or Instagram media links, strips unrelated query parameters, deduplicates per platform, and honors enabled-platform and Focus checks when reopening. No external app media capture, automatic metadata, or playback progress. Live TV URL and remote behavior need device verification.
+
+### Continue Watching
+
+Menu > Remember playback records a canonical media link and, for a non-TV embedded page with exactly one HTML video and finite duration, its exposed position. YouTube TV records links only because the active media element cannot reliably be distinguished from advertising or other content. Home > Continue Watching reopens the link, showing recorded percentage when available; it does not seek automatically. Up to 100 local entries, removable via Settings. This is opt-in history, not automatic background tracking. Device verification pending.
