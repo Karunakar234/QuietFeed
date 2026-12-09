@@ -8,11 +8,6 @@
         <package android:name="com.netflix.ninja" />
         <package android:name="com.amazon.avod" />
         <package android:name="com.spotify.tv.android" />
-        <package android:name="com.hbo.hbonow" />
-        <package android:name="com.disney.disneyplus" />
-        <package android:name="com.hulu.plus" />
-        <package android:name="com.cbs.ott" />
-        <package android:name="com.peacocktv.peacockandroid" />
     </queries>
 
     <!-- A TV app: no touchscreen, works with the remote. -->

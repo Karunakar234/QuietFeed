@@ -17,13 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  runtime:
-    if: github.event_name == 'workflow_dispatch' || (github.event.head_commit.message == 'QF-FIRETV-030 final validation and APK release' || github.event.head_commit.message == 'QF-FIRETV-031 keep YouTube embedded and validate APK' || github.event.head_commit.message == 'QF-FIRETV-032 stabilize shelf navigation and validate APK')
-    uses: ./.github/workflows/firetv-runtime.yml
-    permissions:
-      contents: read
   build:
-    needs: runtime
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Restore December 5 Fire TV source and rebuild legacy APK'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,7 +36,7 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest -PqfVersionCode="$((GITHUB_RUN_NUMBER + 100))" -PqfVersionName="1.1.${GITHUB_RUN_NUMBER}" --stacktrace
+          ./gradlew assembleDebug -PqfVersionCode="$((GITHUB_RUN_NUMBER + 100))" -PqfVersionName="1.1.${GITHUB_RUN_NUMBER}" --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk QuietFeed-FireTV.apk
 
       - name: Verify APK and write release metadata
@@ -52,10 +47,10 @@ jobs:
           "$TOOLS/aapt" dump badging QuietFeed-FireTV.apk > apk-badging.txt
           grep -Fxq "sdkVersion:'25'" apk-badging.txt
           grep -q "package: name='app.quietfeed.firetv'" apk-badging.txt
-          unzip -p QuietFeed-FireTV.apk assets/rules.json | cmp - ../QuietFeed/Filtering/rules.json
-          unzip -p QuietFeed-FireTV.apk assets/FilterEngine.js | cmp - ../QuietFeed/Filtering/FilterEngine.js
+          unzip -p QuietFeed-FireTV.apk assets/rules.json | cmp - legacy-filter-assets/rules.json
+          unzip -p QuietFeed-FireTV.apk assets/FilterEngine.js | cmp - legacy-filter-assets/FilterEngine.js
           sha256sum QuietFeed-FireTV.apk > QuietFeed-FireTV.apk.sha256
-          printf "commit=%s\nrun=%s\nversion=1.1.%s\nversionCode=%s\nminSdk=25\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$((GITHUB_RUN_NUMBER + 100))" > build-info.txt
+          printf "commit=%s\nrun=%s\nversion=1.1.%s\nlegacySource=4512b2803de633f63cfe32204d2602321bded20a\nversionCode=%s\nminSdk=25\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$((GITHUB_RUN_NUMBER + 100))" > build-info.txt
 
       - name: Publish to the firetv-latest release
         if: github.ref == 'refs/heads/main'

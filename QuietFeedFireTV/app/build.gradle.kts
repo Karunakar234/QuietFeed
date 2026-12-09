@@ -12,9 +12,8 @@ android {
         // Fire OS 6 (Android 7.1) and newer: every Fire TV Stick still getting updates.
         minSdk = 25
         targetSdk = 34
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = providers.gradleProperty("qfVersionCode").orNull?.toInt() ?: 1
-        versionName = providers.gradleProperty("qfVersionName").orNull ?: "1.1-dev"
+        versionName = providers.gradleProperty("qfVersionName").orNull ?: "1.0"
     }
 
     signingConfigs {
@@ -47,15 +46,10 @@ android {
 dependencies {
     // Document-start script injection, the Android equivalent of WKUserScript(.atDocumentStart).
     implementation("androidx.webkit:webkit:1.12.1")
-    testImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:core:1.6.1")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 /**
- * The filter rules and the page engine are shared with the iOS app: they are copied from
- * ../QuietFeed/Filtering at build time, so a rule change ships to both apps from one file.
+ * The December 5 asset snapshot is pinned for the Fire TV rollback; iOS assets remain independent.
  */
 abstract class CopySharedFilters : DefaultTask() {
     @get:InputFiles
@@ -74,7 +68,7 @@ abstract class CopySharedFilters : DefaultTask() {
 }
 
 val copySharedFilters = tasks.register<CopySharedFilters>("copySharedFilters") {
-    val shared = rootProject.file("../QuietFeed/Filtering")
+    val shared = rootProject.file("legacy-filter-assets")
     sources.from(shared.resolve("rules.json"), shared.resolve("FilterEngine.js"))
     outputDir.set(layout.buildDirectory.dir("generated/sharedFilters"))
 }
