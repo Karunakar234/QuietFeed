@@ -136,3 +136,44 @@ test('Spotify: 100 track transitions with skips keep catching ads and restoring 
   assert.equal(caught, 6, 'every ad in the session was muted');
   page.close();
 });
+
+test('Spotify: detached active audio takes precedence over unrelated preview media', async () => {
+  const { page, audio } = boot();
+  try {
+    const preview = page.document.createElement('video');
+    page.document.body.append(preview);
+    page.document.title = 'Advertisement';
+    await tick(1300);
+    assert.equal(audio.muted, true);
+    assert.equal(preview.muted, false);
+    assert.equal(preview.currentTime, 0);
+  } finally { page.close(); }
+});
+
+test('Spotify: ad handling does not resume paused audio or overwrite playback speed', async () => {
+  const { page, audio } = boot();
+  try {
+    let plays = 0;
+    audio.play = () => { plays++; return Promise.resolve(); };
+    Object.defineProperty(audio, 'paused', { value: true, configurable: true });
+    page.document.title = 'Advertisement';
+    await tick(1300);
+    assert.equal(plays, 0);
+    audio.playbackRate = 1.25;
+    song(page, 'Next track', 'Artist');
+    await tick(1300);
+    assert.equal(audio.playbackRate, 1.25);
+    assert.equal(audio.muted, false);
+  } finally { page.close(); }
+});
+
+test('Spotify: leaving the page restores detached audio mute state', async () => {
+  const { page, audio } = boot();
+  try {
+    page.document.title = 'Advertisement';
+    await tick(1300);
+    assert.equal(audio.muted, true);
+    page.window.dispatchEvent(new page.window.Event('pagehide'));
+    assert.equal(audio.muted, false);
+  } finally { page.close(); }
+});
