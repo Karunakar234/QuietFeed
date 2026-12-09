@@ -53,6 +53,7 @@ class PlayerActivity : Activity() {
 
     companion object {
         const val EXTRA_PLATFORM = "platform"
+        const val EXTRA_SAVED_URL = "saved_url"
         private const val SEEK_SECONDS = 10
         private const val MOVE_INTERVAL_MS = 90L
     }
@@ -88,12 +89,19 @@ class PlayerActivity : Activity() {
     private var lastMoveAt = 0L
     private var touchDownTime = 0L
 
-    private val hideOsd = Runnable { osd.animate().alpha(0f).setDuration(300).withEndAction { osd.visibility = View.GONE }.start() }
+    private var playbackGeneration = 0
+    private var activityResumed = false
+    private var statusPending = false
+    private val hideOsd = Runnable {
+        osd.visibility = View.GONE
+        osd.alpha = 1f
+        osd.removeCallbacks(pollOsd)
+    }
     private val pollOsd = object : Runnable {
         override fun run() {
-            if (osd.visibility != View.VISIBLE) return
-            media("status")
-            osd.postDelayed(this, 500)
+            if (!activityResumed || fullscreenView == null || osd.visibility != View.VISIBLE) return
+            if (!statusPending) media("status")
+            osd.postDelayed(this, 1000)
         }
     }
 
@@ -128,7 +136,8 @@ class PlayerActivity : Activity() {
 
         configure(webView)
         webView.requestFocus()
-        webView.loadUrl(home)
+        val saved = intent.getStringExtra(EXTRA_SAVED_URL)?.let { SavedLink.canonical(platform.id, it) }
+        webView.loadUrl(saved?.takeIf { guard.decide(Uri.parse(it), true) == NavigationGuard.Decision.Allow } ?: home)
     }
 
     private val home: String get() = experience.startUrl ?: platform.baseUrl
@@ -314,9 +323,9 @@ class PlayerActivity : Activity() {
                 if (up) { if (webView.canGoBack()) webView.goBack() else finish() }
                 return true
             }
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                if (up) media("toggle"); return true
-            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (up) media("toggle"); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (up) media("play"); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (up) media("pause"); return true }
             KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) media("seek:-$SEEK_SECONDS"); return true }
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) media("seek:$SEEK_SECONDS"); return true }
         }
@@ -384,9 +393,9 @@ class PlayerActivity : Activity() {
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> { if (up) exitFullscreen(); return true }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                if (up) media("toggle"); return true
-            }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (up) media("toggle"); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (up) media("play"); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (up) media("pause"); return true }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) media("seek:-$SEEK_SECONDS"); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) media("seek:$SEEK_SECONDS"); return true }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MENU -> { if (up) showOsd(); return true }
@@ -396,7 +405,13 @@ class PlayerActivity : Activity() {
 
     /** Runs a playback command on the main video and shows the controls if it's full screen. */
     private fun media(cmd: String) {
+        if (!activityResumed || experience.tvInterface || isDestroyed || isFinishing) return
+        if (cmd == "status" && statusPending) return
+        val generation = playbackGeneration
+        if (cmd == "status") statusPending = true
         js("window.__qfTv ? window.__qfTv.media('$cmd') : null") { raw ->
+            if (generation != playbackGeneration || !activityResumed || isDestroyed || isFinishing) return@js
+            if (cmd == "status") statusPending = false
             val status = decodeJsonString(raw) ?: return@js
             if (fullscreenView != null) {
                 renderOsd(status)
@@ -430,12 +445,12 @@ class PlayerActivity : Activity() {
     }
 
     private fun renderOsd(status: JSONObject) {
-        val t = status.optDouble("t", 0.0)
-        val d = status.optDouble("d", 0.0)
+        val t = status.optDouble("t", 0.0).takeIf { it.isFinite() && it >= 0 } ?: 0.0
+        val d = status.optDouble("d", 0.0).takeIf { it.isFinite() && it > 0 } ?: 0.0
         osdTitle.text = status.optString("title")
         osdState.text = if (status.optBoolean("paused")) "❚❚" else "▶"
         osdTime.text = if (d > 0) "${clock(t)} / ${clock(d)}" else clock(t)
-        osdBar.progress = if (d > 0) ((t / d) * 1000).toInt() else 0
+        osdBar.progress = if (d > 0) ((t / d) * 1000).toInt().coerceIn(0, 1000) else 0
     }
 
     private fun clock(seconds: Double): String {
@@ -445,7 +460,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun showOsd() {
-        if (osd.parent == null) return
+        if (!activityResumed || experience.tvInterface || osd.parent == null) return
         osd.bringToFront()
         osd.animate().cancel()
         osd.alpha = 1f
@@ -459,11 +474,16 @@ class PlayerActivity : Activity() {
 
     private fun exitFullscreen() {
         js("window.__qfTv && window.__qfTv.exitFullscreen();")
-        fullscreenCallback?.onCustomViewHidden()
+        val callback = fullscreenCallback
         leaveFullscreenViews()
+        callback?.onCustomViewHidden()
     }
 
     private fun leaveFullscreenViews() {
+        playbackGeneration++
+        statusPending = false
+        osd.removeCallbacks(pollOsd)
+        osd.animate().cancel()
         fullscreenView?.let { root.removeView(it) }
         fullscreenView = null
         fullscreenCallback = null
@@ -534,6 +554,8 @@ class PlayerActivity : Activity() {
             add(View(context), match(), dp(8))
             add(menuRow("Home") { closeMenu(); webView.loadUrl(home) })
             add(menuRow("Reload") { closeMenu(); reload() })
+            add(menuRow("Save to Watch Later") { saveCurrentLink() })
+            add(menuRow("Remember playback") { rememberPlayback() })
             add(sizeRow())
             val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
             if (toggles.isNotEmpty()) {
@@ -561,6 +583,45 @@ class PlayerActivity : Activity() {
         menu = scrim
         root.addView(scrim, FrameLayout.LayoutParams(match(), match()))
         list.post { list.getChildAt(2).requestFocus() }
+    }
+
+    private fun rememberPlayback() {
+        val url = webView.url?.let { SavedLink.canonical(platform.id, it) }
+        if (url == null) {
+            Toast.makeText(this, "Open a supported media page first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val title = webView.title?.trim()?.takeIf { it.isNotEmpty() && !it.equals(platform.name, true) }
+            ?: "${platform.name} media"
+        fun save(position: Double?, duration: Double?) {
+            if (isFinishing || isDestroyed || webView.url?.let { SavedLink.canonical(platform.id, it) } != url) return
+            prefs.recordPlayback(PlaybackRecord(platform.id, url, title, position, duration, System.currentTimeMillis()))
+            Toast.makeText(this, if (position != null) "Playback position recorded" else "Media link remembered; position unavailable", Toast.LENGTH_SHORT).show()
+            closeMenu()
+        }
+        // A TV provider may expose an ad or a different video element. Only record a link there.
+        if (experience.tvInterface) { save(null, null); return }
+        js("""(function(){var v=document.querySelectorAll('video');if(v.length!==1)return null;
+            var e=v[0];if(!Number.isFinite(e.duration)||e.duration<=0||!Number.isFinite(e.currentTime))return null;
+            return JSON.stringify({t:e.currentTime,d:e.duration});})()""") { raw ->
+            val status = decodeJsonString(raw)
+            val duration = status?.optDouble("d")?.takeIf { it.isFinite() && it > 0 }
+            val position = status?.optDouble("t")?.takeIf { it.isFinite() && it >= 0 && duration != null && it <= duration }
+            save(position, duration)
+        }
+    }
+
+    private fun saveCurrentLink() {
+        val url = webView.url?.let { SavedLink.canonical(platform.id, it) }
+        if (url == null) {
+            Toast.makeText(this, "Open a supported media page first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val title = webView.title?.trim()?.takeIf { it.isNotEmpty() && !it.equals(platform.name, true) }
+            ?: "${platform.name} saved video"
+        val ok = prefs.saveLink(SavedLink(platform.id, url, title))
+        Toast.makeText(this, if (ok) "Saved to library" else "Library is full", Toast.LENGTH_SHORT).show()
+        closeMenu()
     }
 
     private fun sizeLabel() = "Size: " + when (prefs.pageSize(platform.id)) { -1 -> "Smaller"; 1 -> "Larger"; else -> "Standard" }
@@ -601,7 +662,13 @@ class PlayerActivity : Activity() {
         guard = NavigationGuard(platform, rules)
         pageScript = buildPageScript(rules)
         installScript(webView)
-        js("window.__stillfeed && window.__stillfeed.update(${RuleStore.toEngineJson(rules)});")
+        if (experience.tvInterface) {
+            // TV data filters are installed at document start; a reload makes a toggle effective.
+            closeMenu()
+            webView.reload()
+        } else {
+            js("window.__stillfeed && window.__stillfeed.update(${RuleStore.toEngineJson(rules)});")
+        }
     }
 
     private fun reload() {
@@ -653,10 +720,18 @@ class PlayerActivity : Activity() {
             fullscreenView = view
             fullscreenCallback = callback
             root.addView(view, FrameLayout.LayoutParams(match(), match()))
-            root.addView(osd, FrameLayout.LayoutParams(match(), wrap(), Gravity.BOTTOM))
+            playbackGeneration++
+            statusPending = false
             webView.visibility = View.INVISIBLE
-            media("status")
-            showOsd()
+            view.requestFocus()
+            if (!experience.tvInterface) {
+                root.addView(osd, FrameLayout.LayoutParams(match(), wrap(), Gravity.BOTTOM))
+                osdTitle.text = ""
+                osdTime.text = ""
+                osdBar.progress = 0
+                media("status")
+                showOsd()
+            }
         }
 
         override fun onHideCustomView() {
@@ -682,6 +757,8 @@ class PlayerActivity : Activity() {
             }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            playbackGeneration++
+            statusPending = false
             if (usesFallbackInjection) view.evaluateJavascript(pageScript, null)
         }
 
@@ -715,17 +792,38 @@ class PlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         if (::webView.isInitialized) webView.onResume()
     }
 
     override fun onPause() {
+        activityResumed = false
+        playbackGeneration++
+        statusPending = false
+        if (::osd.isInitialized) {
+            osd.removeCallbacks(pollOsd)
+            osd.removeCallbacks(hideOsd)
+            osd.animate().cancel()
+            osd.visibility = View.GONE
+        }
         if (::webView.isInitialized) webView.onPause()
         CookieManager.getInstance().flush()
         super.onPause()
     }
 
     override fun onDestroy() {
+        activityResumed = false
+        playbackGeneration++
+        statusPending = false
         if (::webView.isInitialized) {
+            if (::osd.isInitialized) {
+                osd.removeCallbacks(pollOsd)
+                osd.removeCallbacks(hideOsd)
+                osd.animate().cancel()
+                if (fullscreenView != null) leaveFullscreenViews()
+            }
+            scriptHandler?.remove()
+            scriptHandler = null
             root.removeView(webView)
             webView.destroy()
         }

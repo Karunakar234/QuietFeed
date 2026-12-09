@@ -20,7 +20,7 @@ import android.widget.TextView
  */
 class MainActivity : Activity() {
 
-    private enum class Screen { WELCOME, PICK, HOME, FILTERS, SETTINGS }
+    private enum class Screen { WELCOME, PICK, HOME, FILTERS, BLOCKING, STATS, SETTINGS }
 
     private lateinit var prefs: Prefs
     private lateinit var store: RuleStore
@@ -68,7 +68,7 @@ class MainActivity : Activity() {
 
     private fun goBack() {
         when (screen) {
-            Screen.FILTERS, Screen.SETTINGS -> show(Screen.HOME)
+            Screen.FILTERS, Screen.BLOCKING, Screen.STATS, Screen.SETTINGS -> show(Screen.HOME)
             Screen.PICK -> show(Screen.WELCOME)
             else -> finish()
         }
@@ -82,6 +82,8 @@ class MainActivity : Activity() {
             Screen.PICK -> pickPlatforms()
             Screen.HOME -> page(Screen.HOME, home())
             Screen.FILTERS -> page(Screen.FILTERS, filters())
+            Screen.BLOCKING -> page(Screen.BLOCKING, blocking())
+            Screen.STATS -> page(Screen.STATS, stats())
             Screen.SETTINGS -> page(Screen.SETTINGS, settings())
         }
         setContentView(content)
@@ -131,7 +133,7 @@ class MainActivity : Activity() {
         root.add(horizontal(16) {
             gravity = Gravity.CENTER_VERTICAL
             add(text("QuietFeed", 26f, Ui.ACCENT, bold = true).apply { setPadding(0, 0, dp(24), 0) }, wrap())
-            listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.SETTINGS to "Settings").forEach { (tab, label) ->
+            listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.BLOCKING to "Blocking", Screen.STATS to "Stats", Screen.SETTINGS to "Settings").forEach { (tab, label) ->
                 add(tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }, wrap())
             }
         })
@@ -149,7 +151,7 @@ class MainActivity : Activity() {
 
     private fun tabButton(label: String, selected: Boolean, onClick: () -> Unit): TextView =
         text(label, 18f, if (selected) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
-            setPadding(dp(22), dp(10), dp(22), dp(10))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
             background = if (selected) rounded(Ui.ACCENT, 999) else focusBackground(999)
             makeFocusable(1.06f, onClick)
             if (selected) setOnFocusChangeListener { v, has ->
@@ -158,9 +160,116 @@ class MainActivity : Activity() {
             }
         }
 
+    private fun showPlaybackHistory() {
+        val records = prefs.playbackHistory().filter { prefs.isEnabled(it.platformId) }
+        if (records.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Continue Watching")
+                .setMessage("Open a supported media page and use Menu > Remember playback.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Continue Watching — reopen media")
+            .setItems(records.map { record ->
+                record.title + (record.percent?.let { " — $it% recorded" } ?: " — position unknown")
+            }.toTypedArray()) { _, index ->
+                val record = records[index]
+                store.platform(record.platformId)?.let { open(it, record.url) }
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun showLibrary() {
+        val items = prefs.savedLinks()
+        if (items.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("Saved library").setMessage("Save a supported media page from the player menu.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val collections = items.map { it.collection }.distinct().sorted()
+        AlertDialog.Builder(this).setTitle("Saved library")
+            .setItems(collections.toTypedArray()) { _, index ->
+                val group = items.filter { it.collection == collections[index] }
+                AlertDialog.Builder(this).setTitle(collections[index])
+                    .setItems(group.map { it.title }.toTypedArray()) { _, position -> showSavedActions(group[position]) }.show()
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun showSavedActions(item: SavedLink) {
+        AlertDialog.Builder(this).setTitle(item.title)
+            .setItems(arrayOf("Open", "Move to collection", "Remove")) { _, index ->
+                when (index) {
+                    0 -> {
+                        val platform = store.platform(item.platformId)
+                        if (platform != null && prefs.isEnabled(platform.id)) open(platform, item.url)
+                        else AlertDialog.Builder(this).setMessage("Enable this platform in Settings first.").setPositiveButton("OK", null).show()
+                    }
+                    1 -> {
+                        val input = android.widget.EditText(this).apply {
+                            setSingleLine(true)
+                            filters = arrayOf(android.text.InputFilter.LengthFilter(60))
+                            setText(item.collection)
+                        }
+                        AlertDialog.Builder(this).setTitle("Collection name").setView(input)
+                            .setPositiveButton("Save") { _, _ -> prefs.moveLink(item, input.text.toString()); showLibrary() }
+                            .setNegativeButton("Cancel", null).show()
+                    }
+                    2 -> AlertDialog.Builder(this).setTitle("Remove saved item?")
+                        .setPositiveButton("Remove") { _, _ -> prefs.removeLink(item); showLibrary() }
+                        .setNegativeButton("Cancel", null).show()
+                }
+            }.setNegativeButton("Back") { _, _ -> showLibrary() }.show()
+    }
+
+    private fun showSearch() {
+        val input = android.widget.EditText(this).apply {
+            hint = "Platform name"
+            setSingleLine(true)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        }
+        AlertDialog.Builder(this).setTitle("Search QuietFeed")
+            .setView(input)
+            .setPositiveButton("Search") { _, _ ->
+                val query = input.text.toString().trim()
+                if (query.isNotEmpty()) showSearchResults(query)
+            }
+            .setNeutralButton("Recent searches") { _, _ ->
+                val history = prefs.launcherSearchHistory()
+                if (history.isEmpty()) {
+                    AlertDialog.Builder(this).setMessage("No recent searches").setPositiveButton("OK", null).show()
+                } else {
+                    AlertDialog.Builder(this).setTitle("Recent searches")
+                        .setItems(history.toTypedArray()) { _, index -> showSearchResults(history[index]) }.show()
+                }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showSearchResults(query: String) {
+        val matches = store.platforms.filter { prefs.isEnabled(it.id) && it.name.contains(query, ignoreCase = true) }
+        if (matches.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("No matching enabled platforms")
+                .setMessage("Search by platform name or enable more platforms in Settings.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Matching platforms")
+            .setItems(matches.map { it.name }.toTypedArray()) { _, index ->
+                if (open(matches[index])) prefs.recordLauncherSearch(query)
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun home(): View = vertical(28) {
         add(text("Your calmer entertainment hub", 32f, bold = true))
-        val enabled = store.platforms.filter { prefs.isEnabled(it.id) }
+        add(horizontal(12) {
+            add(pillButton("Search platforms") { showSearch() }, wrap())
+            add(pillButton("Saved library") { showLibrary() }, wrap())
+            add(pillButton("Continue Watching") { showPlaybackHistory() }, wrap())
+        })
+        val enabled = store.platforms.filter { prefs.isEnabled(it.id) }.sortedByDescending { prefs.isFavorite(it.id) }
+        val recent = enabled.sortedByDescending { prefs.lastOpened(it.id) }.filter { prefs.lastOpened(it.id) > 0 }.take(4)
+        if (recent.isNotEmpty()) {
+            add(text("Recently opened", 22f, bold = true))
+            add(horizontal(12) { recent.forEach { platform -> add(pillButton(platform.name) { open(platform) }, wrap()) } })
+        }
         if (enabled.isEmpty()) {
             add(text("No platforms on your home screen yet. Turn some on in Settings.", 20f, Ui.TEXT_MUTED))
         } else {
@@ -187,7 +296,10 @@ class MainActivity : Activity() {
 
     private fun filters(): View = vertical(32) {
         add(text("Filters", 32f, bold = true))
-        add(text("Choose what QuietFeed hides on each platform. You can also change them from a platform's menu (≡).", 18f, Ui.TEXT_MUTED))
+        add(text("Choose what QuietFeed hides on embedded pages. External apps are not filtered.", 18f, Ui.TEXT_MUTED))
+        store.platforms.filter { Experience.of(it.id) is Experience.NativeApp }.let { external ->
+            if (external.isNotEmpty()) add(text("External apps (no QuietFeed filtering): " + external.joinToString(", ") { it.name }, 16f, Ui.TEXT_MUTED))
+        }
         store.platforms.filter { Experience.of(it.id) is Experience.InApp }.forEach { platform ->
             val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
             if (toggles.isEmpty()) return@forEach
@@ -202,6 +314,35 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun blocking(): View = vertical(24) {
+        add(text("Blocking", 32f, bold = true))
+        add(text("Local Focus controls for QuietFeed launchers only.", 18f, Ui.TEXT_MUTED))
+        val remaining = prefs.focusRemaining()
+        add(text(if (remaining > 0) "Focus active — ${(remaining + 59999) / 60000} min remaining" else "Focus ready", 26f, Ui.ACCENT, bold = true))
+        add(switchRow("Block QuietFeed platforms", "Only while a Focus session is active", { prefs.blocksPlatforms }) { prefs.blocksPlatforms = it })
+        add(horizontal(16) {
+            listOf(15, 25, 50).forEach { minutes ->
+                add(pillButton("$minutes min") { prefs.startFocus(minutes); show(Screen.BLOCKING) }, wrap())
+            }
+        })
+        add(pillButton("End focus session") { prefs.endFocus(); show(Screen.BLOCKING) }.preferred(), wrap())
+        add(text("Does not block other apps or system-wide websites. Reopen this screen to refresh the remaining time.", 16f, Ui.TEXT_MUTED))
+    }
+
+    private fun stats(): View = vertical(20) {
+        add(text("Statistics", 32f, bold = true))
+        add(insightsCard(), wrap())
+        val counts = prefs.dailyHidden()
+        listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday").forEachIndexed { index, day ->
+            add(horizontal(16) {
+                add(text(day, 20f), 0, wrap(), 1f)
+                add(text(counts[index].toString(), 20f, Ui.ACCENT, bold = true), wrap())
+            })
+        }
+        add(pillButton("Refresh") { show(Screen.STATS) }.preferred(), wrap())
+        add(text("Counts are reported by QuietFeed filters; external apps are not measured.", 16f, Ui.TEXT_MUTED))
+    }
+
     private fun settings(): View = vertical(32) {
         add(text("Settings", 32f, bold = true))
         add(vertical(12) {
@@ -213,7 +354,25 @@ class MainActivity : Activity() {
             }
         })
         add(vertical(12) {
+            add(text("Favorite platforms", 22f, bold = true))
+            store.platforms.filter { prefs.isEnabled(it.id) }.forEach { platform ->
+                add(switchRow(platform.name, "Show first on Home", { prefs.isFavorite(platform.id) }) { on ->
+                    prefs.setFavorite(platform.id, on)
+                })
+            }
+        })
+        add(vertical(12) {
             add(text("Your data", 22f, bold = true))
+            add(pillButton("Clear playback history") {
+                AlertDialog.Builder(this@MainActivity).setTitle("Clear playback history?")
+                    .setPositiveButton("Clear") { _, _ -> prefs.clearPlaybackHistory() }
+                    .setNegativeButton("Cancel", null).show()
+            }, wrap())
+            add(pillButton("Clear search history") {
+                AlertDialog.Builder(this@MainActivity).setTitle("Clear search history?")
+                    .setPositiveButton("Clear") { _, _ -> prefs.clearLauncherSearchHistory() }
+                    .setNegativeButton("Cancel", null).show()
+            }, wrap())
             add(text("Resets the count of items filtered this week back to zero.", 16f, Ui.TEXT_MUTED))
             add(horizontal { add(pillButton("Delete weekly insight data") { confirmResetInsights() }, wrap()) })
             add(text("Signs you out of every platform in QuietFeed, clears your weekly insights and resets every switch, as on first launch.", 16f, Ui.TEXT_MUTED))
@@ -240,8 +399,8 @@ class MainActivity : Activity() {
         add(View(context), match(), 0, 1f)
         add(text(platform.name, if (compact) 22f else 26f, bold = true))
         val badge = when (Experience.of(platform.id)) {
-            is Experience.InApp -> "Filtered in QuietFeed"
-            is Experience.NativeApp -> "Opens the ${platform.name} app  ↗"
+            is Experience.InApp -> "Embedded • filters vary"
+            is Experience.NativeApp -> "External app • not filtered"
         }
         add(text(badge, 15f, Ui.TEXT_MUTED).apply { maxLines = 1 })
     }
@@ -276,13 +435,22 @@ class MainActivity : Activity() {
         return null
     }
 
-    private fun open(platform: Platform) {
+    private fun open(platform: Platform, savedUrl: String? = null): Boolean {
+        if (prefs.blocksPlatforms && prefs.focusRemaining() > 0) {
+            AlertDialog.Builder(this).setTitle("Focus session active")
+                .setMessage("End your Focus session in Blocking before opening a platform.")
+                .setPositiveButton("OK", null).show()
+            return false
+        }
+        prefs.recordOpened(platform.id)
         val experience = Experience.of(platform.id)
         if (experience is Experience.NativeApp) {
             NativeApps.open(this, platform, experience.packageName)
-            return
+            return true
         }
-        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_PLATFORM, platform.id))
+        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_PLATFORM, platform.id)
+            .putExtra(PlayerActivity.EXTRA_SAVED_URL, savedUrl))
+        return true
     }
 
     // MARK: Data

@@ -53,3 +53,27 @@ To publish on the Amazon Appstore, build a signed release (`./gradlew assembleRe
 ## Supported devices
 
 Fire OS 6 and newer (Android 7.1+, `minSdk 25`): every Fire TV Stick, Cube and Fire TV Edition TV that still gets updates.
+
+## iOS parity — first port
+
+Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recently requested platform launches, local timed Focus launcher blocking (15/25/50 minutes), and Monday–Sunday filter statistics. Focus does not affect external apps or an already-open player. Launch recents record requests, not successful playback. Timers use the device wall clock. Search routes, media library, account isolation, mini-player, and detailed usage remain pending. Android build and physical-device validation are required before claiming parity.
+
+### Launcher search
+
+Home now searches enabled platform names, with a ten-query local history and a Settings clear action. History records a selected launch request (not confirmed playback); Focus-blocked requests are excluded. Provider content search remains in the provider UI: iOS mobile YouTube and Prime routes are not assumed compatible with Fire TV's TV interface or external apps. No provider query URLs are stored. Device keyboard and remote validation pending.
+
+### Saved library
+
+Save a supported media page from the remote Menu, then open, move to a named collection, or remove it from Home > Saved library. Stores at most 200 local canonical YouTube TV or Instagram media links, strips unrelated query parameters, deduplicates per platform, and honors enabled-platform and Focus checks when reopening. No external app media capture, automatic metadata, or playback progress. Live TV URL and remote behavior need device verification.
+
+### Continue Watching
+
+Menu > Remember playback records a canonical media link and, for a non-TV embedded page with exactly one HTML video and finite duration, its exposed position. YouTube TV records links only because the active media element cannot reliably be distinguished from advertising or other content. Home > Continue Watching reopens the link, showing recorded percentage when available; it does not seek automatically. Up to 100 local entries, removable via Settings. This is opt-in history, not automatic background tracking. Device verification pending.
+
+### Provider capability alignment
+
+HBO Max, Disney+, Hulu, Paramount+ and Peacock now route to candidate native Android TV package IDs with an Appstore fallback, rather than claiming embedded DRM playback. Package availability and launch behavior on Amazon hardware remain unverified and may vary by region/device. All native-app providers explicitly show that QuietFeed cannot filter their content. The shared iOS filter assets remain the sole registry; TV-interface toggles reload the page to apply document-start settings. No new ad bypass or DRM changes. Existing filtering effectiveness remains provider-dependent.
+
+### Playback lifecycle alignment
+
+Separate play and pause remote commands now work for the non-TV embedded media controller. Fullscreen controls use one lifecycle-scoped status poll (one second, no overlapping status requests), ignore stale page/lifecycle callbacks, and clear controls when exiting or pausing. YouTube TV retains its provider-owned controls without a redundant QuietFeed overlay. No second WebView or system PiP has been added; video-only mini-player remains pending, especially on API 25. Physical remote/fullscreen testing is required.

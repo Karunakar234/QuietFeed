@@ -234,6 +234,8 @@
     var v = mainVideo();
     if (!v) return null;
     if (cmd === 'toggle') { if (v.paused) v.play().catch(function () {}); else v.pause(); }
+    else if (cmd === 'play') { if (v.paused) v.play().catch(function () {}); }
+    else if (cmd === 'pause') { if (!v.paused) v.pause(); }
     else if (cmd.indexOf('seek:') === 0 && isFinite(v.duration)) {
       v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + Number(cmd.slice(5))));
     }
