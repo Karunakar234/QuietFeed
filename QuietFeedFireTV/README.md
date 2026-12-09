@@ -129,3 +129,7 @@ Focus timers, per-platform launch restrictions and daily quotas are removed at t
 ### Filter reporting
 
 New bridge reports are attributed to the current embedded provider and stored in weekly per-provider counters. Historical totals remain intact; older reports are not retroactively assigned. Counts describe reported filtered items, not verified ads removed. External native apps remain unfiltered. Phase 19 APK passed; Phase 20 CI pending.
+
+### Remote-first TV interface
+
+Home uses adaptive 2/3/4-column app cards, a persistent remote hint row, large buttons, and a Menu quick-action dialog. Tab navigation has explicit horizontal focus links and the last opened platform is selected again when returning to Home. Existing media and filtering settings are preserved. Three layout-boundary tests added; real remote behavior and screenshots remain unverified.

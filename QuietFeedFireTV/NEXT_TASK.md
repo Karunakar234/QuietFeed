@@ -31,3 +31,6 @@ Removed timers, quotas, launch restrictions and obsolete policy tests. Blocking 
 
 ## QF-FIRETV-020
 Added per-provider reported-filter counters and explicit external-app capability disclosure; preserved aggregate statistics and filter settings. Phase 19 APK passed (48237013226). Next: test new counters and audit live provider filtering, without Focus controls or unsupported guarantees.
+
+## QF-FIRETV-021 — Remote-first launcher
+Added adaptive 2/3/4-column cards, fixed remote hints, menu quick actions, explicit horizontal tab links, and return-to-platform focus restoration. Next: verify APK and API 25 CI, then exercise D-pad navigation on actual Fire TV. No Focus restriction features.

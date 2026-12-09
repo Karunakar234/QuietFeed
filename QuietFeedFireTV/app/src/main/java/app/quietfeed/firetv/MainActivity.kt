@@ -28,6 +28,9 @@ class MainActivity : Activity() {
     private val picked = mutableSetOf<String>()
     /** Where focus starts on the screen being built: content first, as TV apps do, not the tab bar. */
     private var preferredFocus: View? = null
+    private var activeTab: View? = null
+    private var lastPlatformId: String? = null
+    private var returningToHome = false
 
     private fun <V : View> V.preferred(): V {
         if (preferredFocus == null) preferredFocus = this
@@ -51,10 +54,18 @@ class MainActivity : Activity() {
     /** Coming back from a platform: refresh, so this week's count is current. */
     override fun onRestart() {
         super.onRestart()
-        if (screen == Screen.HOME) show(Screen.HOME)
+        if (screen == Screen.HOME) {
+            returningToHome = true
+            show(Screen.HOME)
+            returningToHome = false
+        }
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_MENU && prefs.didOnboard) {
+            showQuickActions()
+            return true
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             goBack()
             return true
@@ -65,6 +76,20 @@ class MainActivity : Activity() {
     @Deprecated("Kept for Fire OS versions that deliver Back here instead of as a key event.")
     override fun onBackPressed() {
         goBack()
+    }
+
+    private fun showQuickActions() {
+        AlertDialog.Builder(this).setTitle("Quick actions")
+            .setItems(arrayOf("Home", "Search", "Saved library", "Continue Watching", "Content blocking", "Settings")) { _, index ->
+                when (index) {
+                    0 -> show(Screen.HOME)
+                    1 -> showSearch()
+                    2 -> showLibrary()
+                    3 -> showPlaybackHistory()
+                    4 -> show(Screen.BLOCKING)
+                    5 -> show(Screen.SETTINGS)
+                }
+            }.setNegativeButton("Close", null).show()
     }
 
     private fun goBack() {
@@ -78,6 +103,7 @@ class MainActivity : Activity() {
     private fun show(next: Screen) {
         screen = next
         preferredFocus = null
+        activeTab = null
         val content = when (next) {
             Screen.WELCOME -> welcome()
             Screen.PICK -> pickPlatforms()
@@ -88,7 +114,8 @@ class MainActivity : Activity() {
             Screen.SETTINGS -> page(Screen.SETTINGS, settings())
         }
         setContentView(content)
-        content.post { (preferredFocus ?: firstFocusable(content))?.requestFocus() }
+        val initial = preferredFocus ?: firstFocusable(content)
+        content.post { if (content.isAttachedToWindow) initial?.requestFocus() }
     }
 
     // MARK: Onboarding
@@ -112,7 +139,7 @@ class MainActivity : Activity() {
             show(Screen.HOME)
         }
         fun refreshContinue() { continueButton.alpha = if (picked.isEmpty()) 0.4f else 1f }
-        val picker = grid(store.platforms, columns = 3, spacingDp = 16) { platform ->
+        val picker = grid(store.platforms, columns = TvLayout.columns(resources.configuration.screenWidthDp), spacingDp = 16) { platform ->
             val card = platformCard(platform, selectable = true, selected = platform.id in picked, compact = true)
             card.makeFocusable {
                 if (!picked.add(platform.id)) picked.remove(platform.id)
@@ -132,24 +159,39 @@ class MainActivity : Activity() {
     private fun page(current: Screen, body: View): View {
         val root = vertical {
             setBackgroundColor(Ui.BG)
-            setPadding(dp(56), dp(32), dp(56), 0)
+            setPadding(dp(32), dp(20), dp(32), dp(12))
         }
         root.add(horizontal(8) {
             gravity = Gravity.CENTER_VERTICAL
             add(text("QF", 22f, Ui.ACCENT, bold = true).apply { contentDescription = "QuietFeed" }, wrap())
-            listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.BLOCKING to "Blocking", Screen.STATS to "Stats", Screen.SETTINGS to "Settings").forEach { (tab, label) ->
-                add(tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }, 0, wrap(), 1f)
+            val buttons = listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.BLOCKING to "Blocking", Screen.STATS to "Stats", Screen.SETTINGS to "Settings").map { (tab, label) ->
+                tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }.apply {
+                    id = View.generateViewId()
+                    if (tab == current) activeTab = this
+                    add(this, 0, wrap(), 1f)
+                }
+            }
+            buttons.forEachIndexed { index, button ->
+                button.nextFocusLeftId = buttons.getOrNull(index - 1)?.id ?: button.id
+                button.nextFocusRightId = buttons.getOrNull(index + 1)?.id ?: button.id
+                button.nextFocusUpId = button.id
             }
         })
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
-            setPadding(0, dp(28), 0, dp(40))
+            setPadding(0, dp(16), 0, dp(16))
             addView(body)
         }
         // Room for focused cards to grow without being clipped.
         body.setPadding(dp(8), dp(8), dp(8), dp(8))
         root.add(scroll, match(), 0, 1f)
+        val first = firstFocusable(body)
+        if (first != null) {
+            if (first.id == View.NO_ID) first.id = View.generateViewId()
+            activeTab?.let { tab -> tab.nextFocusDownId = first.id; first.nextFocusUpId = tab.id }
+        }
+        root.add(text("▲ ▼ ◀ ▶  Navigate     OK  Select     ≡  Quick actions     Back  Return", 15f, Ui.TEXT_MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(4)) })
         return root
     }
 
@@ -157,6 +199,7 @@ class MainActivity : Activity() {
         text(label, 18f, if (selected) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
             gravity = Gravity.CENTER
             setSingleLine(true)
+            minimumHeight = dp(48)
             setPadding(dp(6), dp(10), dp(6), dp(10))
             background = if (selected) rounded(Ui.ACCENT, 999) else focusBackground(999)
             makeFocusable(1.06f, onClick)
@@ -287,9 +330,9 @@ class MainActivity : Activity() {
     }
 
     private fun home(): View = vertical(28) {
-        add(text("Your calmer entertainment hub", 32f, bold = true))
+        add(text("Your apps", 32f, bold = true))
         add(horizontal(8) {
-            add(pillButton("Search") { showSearch() }, 0, wrap(), 1f)
+            add(pillButton("Search") { showSearch() }.preferred(), 0, wrap(), 1f)
             add(pillButton("Library") { showLibrary() }, 0, wrap(), 1f)
             add(pillButton("Continue") { showPlaybackHistory() }, 0, wrap(), 1f)
         })
@@ -304,10 +347,12 @@ class MainActivity : Activity() {
         if (enabled.isEmpty()) {
             add(text("No platforms on your home screen yet. Turn some on in Settings.", 20f, Ui.TEXT_MUTED))
         } else {
-            add(grid(enabled, columns = 3, spacingDp = 28) { platform ->
-                val card = platformCard(platform, selectable = false, selected = false).preferred()
+            add(text("All apps", 24f, bold = true))
+            add(grid(enabled, columns = TvLayout.columns(resources.configuration.screenWidthDp), spacingDp = 20) { platform ->
+                val card = platformCard(platform, selectable = false, selected = false)
+                if (returningToHome && platform.id == lastPlatformId) preferredFocus = card
                 card.makeFocusable { open(platform) }
-                card to Pair(0, dp(170))
+                card to Pair(0, dp(148))
             })
         }
         add(insightsCard(), wrap())
@@ -442,7 +487,7 @@ class MainActivity : Activity() {
 
     private fun platformCard(platform: Platform, selectable: Boolean, selected: Boolean, compact: Boolean = false): LinearLayout = vertical {
         background = focusBackground(24)
-        val pad = if (compact) 16 else 22
+        val pad = if (compact) 12 else 16
         setPadding(dp(22), dp(pad), dp(22), dp(pad))
         val top = horizontal {
             add(text(Ui.glyph(platform.id), if (compact) 28f else 40f, Ui.tint(platform.id), bold = true), 0, wrap(), 1f)
@@ -455,7 +500,11 @@ class MainActivity : Activity() {
         add(top)
         add(View(context), match(), 0, 1f)
         add(text(platform.name, if (compact) 20f else 23f, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-        val badge = Experience.compatibilityLabel(platform.id)
+        val badge = when (val route = Experience.of(platform.id)) {
+            is Experience.NativeApp -> "External app"
+            is Experience.InApp -> if (route.tvInterface || platform.id == "instagram") "Web player" else "Experimental"
+        }
+        contentDescription = platform.name + ", " + badge
         add(text(badge, 15f, Ui.TEXT_MUTED).apply { maxLines = 1 })
     }
 
@@ -491,6 +540,7 @@ class MainActivity : Activity() {
     }
 
     private fun open(platform: Platform, savedUrl: String? = null): Boolean {
+        lastPlatformId = platform.id
         prefs.recordOpened(platform.id)
         val experience = Experience.of(platform.id)
         if (experience is Experience.NativeApp) {
