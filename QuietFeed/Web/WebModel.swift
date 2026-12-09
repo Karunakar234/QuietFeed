@@ -374,6 +374,8 @@ final class WebModel: NSObject {
             config.applicationNameForUserAgent = "Version/17.0 Mobile/15E148 Safari/604.1"
         }
         config.userContentController.add(WeakMessageHandler(target: self), name: "stillfeed")
+        // Network ad blocking (restored): known ad-network requests are blocked before they download.
+        AdBlocker.install(into: config.userContentController)
         installScripts(rules, into: config.userContentController)
 
         let view = WKWebView(frame: .zero, configuration: config)

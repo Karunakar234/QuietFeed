@@ -86,6 +86,7 @@ struct RootView: View {
         }
         .task {
             await ruleStore.load()
+            await AdBlocker.prepare()
             seedSettings()
             publishLauncher()
             updateNativeIntegrations()

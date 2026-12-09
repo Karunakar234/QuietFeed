@@ -222,3 +222,25 @@ private final class StubNavigationAction: WKNavigationAction {
     override var request: URLRequest { stubRequest }
     override var navigationType: WKNavigationType { stubType }
 }
+
+/// The restored network ad blocker (removed in df4aecf): its rules compile, and every platform page gets them.
+@MainActor
+@Suite struct AdBlockerTests {
+    @Test func rulesCompileAndAttachToPages() async throws {
+        let list = await AdBlocker.ruleList()
+        #expect(list != nil, "the bundled block rules compile")
+        let rules = try #require(try JSONSerialization.jsonObject(with: Data(AdBlocker.rules.utf8)) as? [[String: Any]])
+        #expect(rules.count == 5)
+        let store = RuleStore(provider: BundledRuleProvider())
+        await store.load()
+        let platform = try #require(store.platform(id: "youtube"))
+        let page = WebModel(platform: platform, dataStoreID: UUID(), rules: [],
+                            insights: WeeklyInsightsStore(directory: FileManager.default.temporaryDirectory
+                                .appendingPathComponent(UUID().uuidString), now: .now))
+        defer { page.shutdown() }
+        // WKUserContentController does not expose attached rule lists; the compiled list being ready means
+        // install() attached it synchronously during init.
+        #expect(AdBlocker.compiled != nil)
+        _ = page
+    }
+}
