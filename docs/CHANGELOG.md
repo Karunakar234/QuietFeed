@@ -4,7 +4,8 @@
 
 - Filters > Prime Video ads: Standard (Skip only), Conceal (mute and black cover until the ad ends), Strict (pause once; Watch Ad or Leave). Ads still play in full and are never counted as removed.
 - The current mode is re-applied when a Prime page kept from earlier is shown again.
-- Results: JS 147/147, build passes. iPhone: Conceal cover seen by the owner; mute/restore and Strict not yet confirmed on the device.
+- Watch Ad now logs `strict-resume result=played|failed`.
+- Results: JS 147/147, build passes. iPhone: Conceal cover and mute, Strict pause and Leave confirmed. Pending: sound back after a natural ad end, Watch Ad, fullscreen.
 
 ## 2026-12-08 — Prime Video ad delivery investigated (QF-PRIME-AD-003)
 

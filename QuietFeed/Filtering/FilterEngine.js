@@ -1241,7 +1241,12 @@
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
     primeResume: function () {
       var media = state.playedMedia;
-      if (media && media.paused) media.play().catch(function () {});
+      if (media && media.paused) {
+        media.play().then(function () { primeLog({ event: 'strict-resume', result: 'played' }); },
+          function (e) { primeLog({ event: 'strict-resume', result: 'failed', error: (e && e.name) || 'unknown' }); });
+      } else {
+        primeLog({ event: 'strict-resume', result: media ? 'already-playing' : 'no-media' });
+      }
       post({ type: 'primeAdStop', active: false });
     },
     setStrictAdFree: function (on) {

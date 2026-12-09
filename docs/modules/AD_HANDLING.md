@@ -274,6 +274,10 @@ Filters > Prime Video ads. Prime only; other providers are unchanged. In every m
 |---|---|
 | Fixtures (Standard, Conceal mute/restore, Skip instead, replaced element, mute reverted, Strict once, trailer, switch to Standard) | Passed (JS 147/147) |
 | Conceal cover on the iPhone | Passed, seen by the owner: black "Ad hidden and muted" screen during a Prime ad |
-| Conceal mute, sound restored after the ad, programme resumes | Pending: no log captured (the app was relaunched outside Xcode) and not reported on screen |
-| Strict on the iPhone | Pending |
+| Conceal start on the iPhone (run 2, mid-roll at 14:36, 90 s) | Passed: `conceal-start countdown=90s`; sound off behind the cover (owner); no `mute-reverted`, so muting did not freeze the ad |
+| Conceal undone on mode change | Passed: `handling-end mode=conceal reason=mode-changed outcome=not-removed` |
+| Conceal: sound back after the ad ends naturally | Pending: the ad was paused and the mode changed before it ended |
+| Strict stop on the iPhone (mid-roll at 12:47, 90 s) | Passed: `strict-stop held=yes`; one pause, stayed paused, no loop |
+| Strict Leave | Passed: owner tapped Leave; the page closed with the ad still paused |
+| Strict Watch Ad | Pending: not tapped. `strict-resume result=played|failed` is now logged |
 | Fullscreen and landscape cover, consecutive ads on the device | Pending |
