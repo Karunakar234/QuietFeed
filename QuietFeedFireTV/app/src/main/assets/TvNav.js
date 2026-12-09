@@ -18,7 +18,7 @@
   var FILTERED = '[data-stillfeed-hidden]';
   var RING_ID = 'qf-tv-ring';
   var options = { autoFullscreen: false };
-  var state = { el: null, last: null, ring: null, frame: 0, tappedAt: 0 };
+  var state = { el: null, last: null, ring: null, frame: 0, tappedAt: 0, retry: 0, trackUntil: 0 };
 
   // MARK: Finding what can be selected
 
@@ -93,6 +93,7 @@
   }
 
   function move(dir) {
+    if (state.retry) { clearTimeout(state.retry); state.retry = 0; }
     var list = candidates();
     var current = isUsable(state.el) ? state.el : null;
     if (!current) {
@@ -113,11 +114,14 @@
     if (best) { focus(best, dir); return true; }
     // Nothing further that way on screen: scroll, and pick up what appears.
     scrollPage(dir);
-    setTimeout(function () {
+    state.retry = setTimeout(function () {
+      state.retry = 0;
+      if (!isUsable(current) || state.el !== current || document.hidden) return;
+      var origin = rectOf(current);
       var again = candidates(), pick = null, s = Infinity;
       again.forEach(function (el) {
         if (el === current || el.contains(current) || current.contains(el)) return;
-        var sc = scoreFor(dir, rectOf(current), rectOf(el));
+        var sc = scoreFor(dir, origin, rectOf(el));
         if (sc < s) { s = sc; pick = el; }
       });
       if (pick) focus(pick, dir);
@@ -177,11 +181,13 @@
 
   // Follows the selected element while the page scrolls or animates.
   function track() {
+    if (document.hidden || !state.el) return;
+    state.trackUntil = Date.now() + 650;
     if (state.frame) return;
     var step = function () {
       state.frame = 0;
       var ring = state.ring;
-      if (!ring) return;
+      if (!ring || document.hidden) return;
       if (!isUsable(state.el) || document.fullscreenElement) { ring.style.opacity = '0'; return; }
       var r = rectOf(state.el);
       state.last = r;
@@ -190,10 +196,20 @@
       ring.style.width = (r.width + 12) + 'px';
       ring.style.height = (r.height + 12) + 'px';
       ring.style.opacity = '1';
-      state.frame = requestAnimationFrame(step);
+      if (Date.now() < state.trackUntil) state.frame = requestAnimationFrame(step);
     };
     state.frame = requestAnimationFrame(step);
   }
+
+  document.addEventListener("scroll", track, true);
+  window.addEventListener("resize", track);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (state.frame) cancelAnimationFrame(state.frame);
+      if (state.retry) clearTimeout(state.retry);
+      state.frame = 0; state.retry = 0;
+    } else { track(); }
+  });
 
   // MARK: Selecting
 
@@ -263,7 +279,7 @@
     activate: activate,
     media: media,
     configure: function (o) { for (var k in o) options[k] = o[k]; },
-    clear: function () { state.el = null; if (state.ring) state.ring.style.opacity = '0'; },
+    clear: function () { if (state.frame) cancelAnimationFrame(state.frame); if (state.retry) clearTimeout(state.retry); state.frame = 0; state.retry = 0; state.el = null; if (state.ring) state.ring.style.opacity = '0'; },
     exitFullscreen: function () {
       var exit = document.exitFullscreen || document.webkitExitFullscreen;
       if ((document.fullscreenElement || document.webkitFullscreenElement) && exit) exit.call(document);

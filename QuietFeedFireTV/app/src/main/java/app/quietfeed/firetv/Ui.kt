@@ -43,6 +43,22 @@ object Ui {
         "netflix" -> "N"
         "amazon_prime" -> "▷"
         "spotify" -> "≋"
+        "hbo_max" -> "MAX"
+        "disney_plus" -> "D+"
+        "hulu" -> "h"
+        "paramount_plus" -> "P+"
+        "peacock" -> "P"
+        "aha" -> "aha"
+        "etv_win" -> "ETV"
+        "sun_nxt" -> "SUN"
+        "apple_tv" -> "TV+"
+        "tubi" -> "tubi"
+        "pluto_tv" -> "Pluto"
+        "zee5" -> "Z5"
+        "pandora" -> "P"
+        "amazon_music" -> "♪"
+        "twitch" -> "T"
+        "crunchyroll" -> "C"
         else -> "●"
     }
 }
@@ -67,8 +83,12 @@ fun Context.rounded(fill: Int, radiusDp: Int, strokeColor: Int = Color.TRANSPARE
 /** Raised with an accent ring when focused, flat with a hairline otherwise. */
 fun Context.focusBackground(radiusDp: Int, fill: Int = Ui.SURFACE, focusFill: Int = Ui.SURFACE_RAISED): Drawable =
     StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_focused), rounded(focusFill, radiusDp, Ui.ACCENT, 3))
-        addState(intArrayOf(), rounded(fill, radiusDp, Ui.BORDER, 1))
+        fun glass(top: Int, bottom: Int, stroke: Int, width: Int) = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(width), stroke)
+        }
+        addState(intArrayOf(android.R.attr.state_focused), glass(focusFill, Ui.SURFACE, Ui.ACCENT, 3))
+        addState(intArrayOf(), glass(fill, Ui.BG, Ui.BORDER, 1))
     }
 
 /** Makes a view selectable with the remote, growing slightly when it has focus. */

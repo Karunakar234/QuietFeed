@@ -37,10 +37,24 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest -PqfVersionCode="$((GITHUB_RUN_NUMBER + 100))" -PqfVersionName="1.1.${GITHUB_RUN_NUMBER}" --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk QuietFeed-FireTV.apk
 
+      - name: Verify APK and write release metadata
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/apksigner" verify --min-sdk-version 25 --verbose QuietFeed-FireTV.apk
+          "$TOOLS/aapt" dump badging QuietFeed-FireTV.apk > apk-badging.txt
+          grep -Fxq "sdkVersion:'25'" apk-badging.txt
+          grep -q "package: name='app.quietfeed.firetv'" apk-badging.txt
+          unzip -p QuietFeed-FireTV.apk assets/rules.json | cmp - ../QuietFeed/Filtering/rules.json
+          unzip -p QuietFeed-FireTV.apk assets/FilterEngine.js | cmp - ../QuietFeed/Filtering/FilterEngine.js
+          sha256sum QuietFeed-FireTV.apk > QuietFeed-FireTV.apk.sha256
+          printf "commit=%s\nrun=%s\nversion=1.1.%s\nversionCode=%s\nminSdk=25\n" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" "$((GITHUB_RUN_NUMBER + 100))" > build-info.txt
+
       - name: Publish to the firetv-latest release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -50,4 +64,4 @@ jobs:
               --notes "Latest Fire TV build. Install with the Downloader app using the link to QuietFeed-FireTV.apk." \
               --prerelease --target "$GITHUB_SHA"
           fi
-          gh release upload firetv-latest QuietFeed-FireTV.apk --clobber
+          gh release upload firetv-latest QuietFeed-FireTV.apk QuietFeed-FireTV.apk.sha256 build-info.txt --clobber

@@ -99,7 +99,9 @@ class MainActivity : Activity() {
         add(horizontal { setPadding(0, dp(40), 0, 0); add(pillButton("Get started", primary = true) { show(Screen.PICK) }, wrap()) })
     }
 
-    private fun pickPlatforms(): View = centered {
+    private fun pickPlatforms(): View = vertical(16) {
+        setBackgroundColor(Ui.BG)
+        setPadding(dp(32), dp(24), dp(32), dp(24))
         add(text("Choose your platforms", 34f, bold = true))
         add(text("You can change this any time.", 20f, Ui.TEXT_MUTED).apply { setPadding(0, dp(6), 0, dp(24)) })
         val continueButton = pillButton("Continue", primary = true) {
@@ -109,16 +111,17 @@ class MainActivity : Activity() {
             show(Screen.HOME)
         }
         fun refreshContinue() { continueButton.alpha = if (picked.isEmpty()) 0.4f else 1f }
-        add(grid(store.platforms, columns = 3, spacingDp = 24) { platform ->
+        val picker = grid(store.platforms, columns = 3, spacingDp = 16) { platform ->
             val card = platformCard(platform, selectable = true, selected = platform.id in picked, compact = true)
             card.makeFocusable {
                 if (!picked.add(platform.id)) picked.remove(platform.id)
                 (card.tag as TextView).text = checkLabel(platform.id in picked)
                 refreshContinue()
             }
-            card to Pair(dp(250), dp(128))
-        })
-        add(horizontal { setPadding(0, dp(28), 0, 0); add(continueButton, wrap()) })
+            card to Pair(0, dp(128))
+        }
+        add(ScrollView(this@MainActivity).apply { isFillViewport = true; addView(picker) }, match(), 0, 1f)
+        add(horizontal { add(continueButton, wrap()) })
         refreshContinue()
     }
 
@@ -130,11 +133,11 @@ class MainActivity : Activity() {
             setBackgroundColor(Ui.BG)
             setPadding(dp(56), dp(32), dp(56), 0)
         }
-        root.add(horizontal(16) {
+        root.add(horizontal(8) {
             gravity = Gravity.CENTER_VERTICAL
-            add(text("QuietFeed", 26f, Ui.ACCENT, bold = true).apply { setPadding(0, 0, dp(24), 0) }, wrap())
+            add(text("QF", 22f, Ui.ACCENT, bold = true).apply { contentDescription = "QuietFeed" }, wrap())
             listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.BLOCKING to "Blocking", Screen.STATS to "Stats", Screen.SETTINGS to "Settings").forEach { (tab, label) ->
-                add(tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }, wrap())
+                add(tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }, 0, wrap(), 1f)
             }
         })
         val scroll = ScrollView(this).apply {
@@ -151,7 +154,9 @@ class MainActivity : Activity() {
 
     private fun tabButton(label: String, selected: Boolean, onClick: () -> Unit): TextView =
         text(label, 18f, if (selected) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            gravity = Gravity.CENTER
+            setSingleLine(true)
+            setPadding(dp(6), dp(10), dp(6), dp(10))
             background = if (selected) rounded(Ui.ACCENT, 999) else focusBackground(999)
             makeFocusable(1.06f, onClick)
             if (selected) setOnFocusChangeListener { v, has ->
@@ -259,16 +264,18 @@ class MainActivity : Activity() {
 
     private fun home(): View = vertical(28) {
         add(text("Your calmer entertainment hub", 32f, bold = true))
-        add(horizontal(12) {
-            add(pillButton("Search platforms") { showSearch() }, wrap())
-            add(pillButton("Saved library") { showLibrary() }, wrap())
-            add(pillButton("Continue Watching") { showPlaybackHistory() }, wrap())
+        add(horizontal(8) {
+            add(pillButton("Search") { showSearch() }, 0, wrap(), 1f)
+            add(pillButton("Library") { showLibrary() }, 0, wrap(), 1f)
+            add(pillButton("Continue") { showPlaybackHistory() }, 0, wrap(), 1f)
         })
         val enabled = store.platforms.filter { prefs.isEnabled(it.id) }.sortedByDescending { prefs.isFavorite(it.id) }
         val recent = enabled.sortedByDescending { prefs.lastOpened(it.id) }.filter { prefs.lastOpened(it.id) > 0 }.take(4)
         if (recent.isNotEmpty()) {
             add(text("Recently opened", 22f, bold = true))
-            add(horizontal(12) { recent.forEach { platform -> add(pillButton(platform.name) { open(platform) }, wrap()) } })
+            add(grid(recent, columns = 2, spacingDp = 12) { platform ->
+                pillButton(platform.name) { open(platform) } to Pair(0, wrap())
+            })
         }
         if (enabled.isEmpty()) {
             add(text("No platforms on your home screen yet. Turn some on in Settings.", 20f, Ui.TEXT_MUTED))
@@ -276,7 +283,7 @@ class MainActivity : Activity() {
             add(grid(enabled, columns = 3, spacingDp = 28) { platform ->
                 val card = platformCard(platform, selectable = false, selected = false).preferred()
                 card.makeFocusable { open(platform) }
-                card to Pair(dp(270), dp(170))
+                card to Pair(0, dp(170))
             })
         }
         add(insightsCard(), wrap())
@@ -343,8 +350,16 @@ class MainActivity : Activity() {
         add(text("Counts are reported by QuietFeed filters; external apps are not measured.", 16f, Ui.TEXT_MUTED))
     }
 
+    private fun showCompatibility() {
+        val entries = store.platforms.map { it.name + " — " + Experience.compatibilityLabel(it.id) }
+        AlertDialog.Builder(this).setTitle("Provider compatibility")
+            .setItems(entries.toTypedArray(), null)
+            .setPositiveButton("Close", null).show()
+    }
+
     private fun settings(): View = vertical(32) {
         add(text("Settings", 32f, bold = true))
+        add(pillButton("Provider compatibility") { showCompatibility() }, wrap())
         add(vertical(12) {
             add(text("Platforms on your home screen", 22f, bold = true))
             store.platforms.forEach { platform ->
@@ -363,6 +378,8 @@ class MainActivity : Activity() {
         })
         add(vertical(12) {
             add(text("Your data", 22f, bold = true))
+            add(text("Embedded providers share a website session store. External apps manage their own accounts.", 16f, Ui.TEXT_MUTED))
+            add(pillButton("Clear embedded provider sessions") { confirmClearSessions() }, wrap())
             add(pillButton("Clear playback history") {
                 AlertDialog.Builder(this@MainActivity).setTitle("Clear playback history?")
                     .setPositiveButton("Clear") { _, _ -> prefs.clearPlaybackHistory() }
@@ -397,11 +414,8 @@ class MainActivity : Activity() {
         }
         add(top)
         add(View(context), match(), 0, 1f)
-        add(text(platform.name, if (compact) 22f else 26f, bold = true))
-        val badge = when (Experience.of(platform.id)) {
-            is Experience.InApp -> "Embedded • filters vary"
-            is Experience.NativeApp -> "External app • not filtered"
-        }
+        add(text(platform.name, if (compact) 20f else 23f, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+        val badge = Experience.compatibilityLabel(platform.id)
         add(text(badge, 15f, Ui.TEXT_MUTED).apply { maxLines = 1 })
     }
 
@@ -412,9 +426,10 @@ class MainActivity : Activity() {
                 add(horizontal(spacingDp) {
                     row.forEach { item ->
                         val (view, size) = make(item)
-                        add(view, size.first, size.second)
+                        add(view, 0, size.second, 1f)
                     }
-                }, wrap())
+                    repeat(columns - row.size) { add(View(context), 0, 1, 1f) }
+                }, match())
             }
         }
 
@@ -464,17 +479,34 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun clearEmbeddedSessions(onComplete: () -> Unit) {
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+            WebStorage.getInstance().deleteAllData()
+            if (!isFinishing && !isDestroyed) onComplete()
+        }
+    }
+
+    private fun confirmClearSessions() {
+        AlertDialog.Builder(this).setTitle("Clear embedded provider sessions?")
+            .setMessage("Removes shared website cookies and storage. Saved library, preferences and external app accounts stay unchanged.")
+            .setPositiveButton("Clear") { _, _ ->
+                clearEmbeddedSessions {
+                    android.widget.Toast.makeText(this, "Website session clear requested", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun confirmDeleteEverything() {
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Delete everything QuietFeed has stored on this device?")
             .setMessage("You'll be signed out of every platform.")
             .setPositiveButton("Delete my data") { _, _ ->
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-                WebStorage.getInstance().deleteAllData()
-                prefs.resetAll()
-                picked.clear()
-                show(Screen.WELCOME)
+                clearEmbeddedSessions {
+                    prefs.resetAll()
+                    picked.clear()
+                    show(Screen.WELCOME)
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()

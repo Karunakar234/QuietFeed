@@ -77,3 +77,35 @@ HBO Max, Disney+, Hulu, Paramount+ and Peacock now route to candidate native And
 ### Playback lifecycle alignment
 
 Separate play and pause remote commands now work for the non-TV embedded media controller. Fullscreen controls use one lifecycle-scoped status poll (one second, no overlapping status requests), ignore stale page/lifecycle callbacks, and clear controls when exiting or pausing. YouTube TV retains its provider-owned controls without a redundant QuietFeed overlay. No second WebView or system PiP has been added; video-only mini-player remains pending, especially on API 25. Physical remote/fullscreen testing is required.
+
+### Session security
+
+Embedded provider cookies persist through the existing WebView store; no account identity or credential inspection is added. Settings can clear shared embedded cookies and website storage independently of saved items. External apps are unaffected. File/content access and mixed content are disabled, document-start injection is origin-scoped, and old WebViews without an origin-aware bridge no longer report native filter counts. Filtering itself may still run. Account status is explicitly unknown. Per-provider isolation and live authentication tests remain pending.
+
+### Performance and recovery
+
+Remote selection now allows one activation request at a time, rejects stale/invalid coordinates, and avoids delayed taps across pages. The selection ring tracks only during short movement windows, resuming on scroll/resize; pending delayed navigation scans are cancelled on new input or hidden documents. Renderer loss closes the affected player rather than auto-recreating it, avoiding a crash loop. No measured CPU, memory, latency or device results are claimed. Phase 7 APK build passed (run 48231828751); Phase 8 requires CI and physical Fire TV validation.
+
+### API 25 regression gates
+
+CI now builds the instrumentation APK and executes JVM playback-progress tests before publishing the debug APK. Instrumentation tests cover registry loading, canonical media links, navigation and external-provider filter capabilities. Run `./gradlew connectedDebugAndroidTest` on an API 25 device or emulator; compiling the test APK is not execution. Physical Fire OS validation and all live provider checks remain pending. The 11 new registry entries are experimental embedded routes, not verified TV integrations.
+
+### Release verification
+
+Main-branch CI assigns version 1.1.<run number> and versionCode 100 + run number, validates the APK signature for API 25, checks application ID/minimum SDK, and compares bundled shared filter assets byte-for-byte. The fixed release link also publishes SHA-256 and build-info sidecars identifying the source commit. The public debug signing key is retained for in-place upgrades, not production distribution. Branch builds cannot replace the main release. Phase 9 build step succeeded in run 48232569068; instrumentation tests were compiled, not executed. Phase 10 CI and physical-device verification remain pending.
+
+### Adaptive TV launcher
+
+The onboarding picker now scrolls with a fixed Continue action, and Home cards use equal-weight rows instead of fixed widths. Compact header and shortcuts reduce overflow. Glass gradients use the existing palette. Release workflow quote syntax corrected after Phase 10 CI failure. Screenshot and physical remote validation remain pending.
+
+### Provider action capsule
+
+Remote Menu now keeps a compact provider glyph, Account and Close actions above a scrollable action list. Search help directs users to provider-owned search rather than an unverified route. WebView focus is disabled while the menu is open and restored on close. Provider page headers are unchanged; glyphs are text identifiers rather than official logo assets. Phase 11 APK workflow succeeded (48233158697); device validation pending.
+
+### Provider compatibility audit
+
+22 registry entries: 2 TV web routes (YouTube and YouTube Music), 1 embedded Instagram route, 8 external app routes, 11 experimental web routes (aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch, Crunchyroll). Settings exposes these classifications. API 25 emulator CI executes instrumentation tests independently from APK publication. Generic Android emulator is not Fire OS hardware. Phase 12 APK workflow passed (48233727682).
+
+### Experimental video-only compact presentation
+
+For non-YouTube embedded providers that supply a WebChromeClient custom fullscreen view, press Menu while fullscreen to resize that same surface to the bottom-right of the player activity; Menu or Back restores fullscreen. No metadata, second player, overlay permission or background playback is added. The underlying WebView remains hidden, so this is a compact presentation over a blank activity, not browsing with a floating mini-player. Provider rendering and uninterrupted playback require device verification. YouTube TV retains its own controls. Phase 13 API 25 emulator and APK workflows both passed (48234344516, 48234344494).

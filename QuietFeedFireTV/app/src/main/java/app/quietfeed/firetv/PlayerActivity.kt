@@ -82,12 +82,15 @@ class PlayerActivity : Activity() {
     private lateinit var osdBar: ProgressBar
 
     private var fullscreenView: View? = null
+    private var minimized = false
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var scriptHandler: ScriptHandler? = null
     private var usesFallbackInjection = false
     private var firstLoadDone = false
     private var lastMoveAt = 0L
     private var touchDownTime = 0L
+    private var rendererGone = false
+    private var selectionPending = false
 
     private var playbackGeneration = 0
     private var activityResumed = false
@@ -209,6 +212,9 @@ class PlayerActivity : Activity() {
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             mediaPlaybackRequiresUserGesture = false
             setSupportMultipleWindows(false) // target=_blank links load here, through the guard
             // YouTube serves its TV interface to TVs; the shared rules are written for mobile sites.
@@ -231,7 +237,7 @@ class PlayerActivity : Activity() {
     /**
      * As on iOS since the bridge was hardened, only the platform's own top-level page may report
      * to the app. The web message listener tells us the sender's origin; very old WebViews fall
-     * back to a plain interface.
+     * run without native statistics reporting.
      */
     @SuppressLint("RequiresFeature", "JavascriptInterface")
     private fun installBridge(view: WebView) {
@@ -244,10 +250,10 @@ class PlayerActivity : Activity() {
                 }
                 return
             } catch (e: IllegalArgumentException) {
-                // Fall through to the interface.
+                // No unscoped bridge fallback: older WebViews can still render and filter.
             }
         }
-        view.addJavascriptInterface(bridge, PageBridge.NAME)
+        // An unrestricted JavaScript interface cannot authenticate its calling frame.
     }
 
     /** Before the page's own scripts, as on iOS; very old WebViews get it as the page starts. */
@@ -255,7 +261,7 @@ class PlayerActivity : Activity() {
     private fun installScript(view: WebView) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             scriptHandler?.remove()
-            scriptHandler = WebViewCompat.addDocumentStartJavaScript(view, pageScript, setOf("*"))
+            scriptHandler = WebViewCompat.addDocumentStartJavaScript(view, pageScript, guard.messageOriginRules())
         } else {
             usesFallbackInjection = true
         }
@@ -298,6 +304,15 @@ class PlayerActivity : Activity() {
             return super.dispatchKeyEvent(event)
         }
         if (fullscreenView != null) {
+            // Only the provider-supplied fullscreen surface is resized; never clone a player.
+            if (!experience.tvInterface && code == KeyEvent.KEYCODE_MENU) {
+                if (up) toggleMiniPlayer()
+                return true
+            }
+            if (minimized && code == KeyEvent.KEYCODE_BACK) {
+                if (up) toggleMiniPlayer()
+                return true
+            }
             // YouTube's TV interface drives its own player; only Back is ours, to leave full screen.
             if (experience.tvInterface && code != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
             return fullscreenKey(event)
@@ -362,14 +377,20 @@ class PlayerActivity : Activity() {
 
     /** Taps the highlighted item, natively, so the site sees a real gesture. */
     private fun select() {
+        if (selectionPending || rendererGone || !activityResumed) return
+        selectionPending = true
+        val generation = playbackGeneration
         js("window.__qfTv ? window.__qfTv.activate() : null") { raw ->
+            if (generation != playbackGeneration || rendererGone || !activityResumed || isDestroyed || isFinishing) return@js
+            selectionPending = false
             val target = decodeJsonString(raw) ?: return@js
             @Suppress("DEPRECATION")
             val scale = webView.scale
             val x = (target.optDouble("x") * scale).toFloat()
             val y = (target.optDouble("y") * scale).toFloat()
+            if (!x.isFinite() || !y.isFinite() || x < 0 || y < 0 || x >= webView.width || y >= webView.height) return@js
             touch(MotionEvent.ACTION_DOWN, x, y)
-            webView.postDelayed({ touch(MotionEvent.ACTION_UP, x, y) }, 60)
+            touch(MotionEvent.ACTION_UP, x, y)
         }
     }
 
@@ -440,7 +461,7 @@ class PlayerActivity : Activity() {
                 add(osdBar, 0, dp(6), 1f)
                 add(osdTime, wrap())
             })
-            add(text("OK  play / pause    ◀ ▶  10 seconds    Back  leave full screen", 15f, Ui.TEXT_MUTED))
+            add(text("OK  play / pause    ◀ ▶  10 seconds    ≡  mini-player    Back  exit", 15f, Ui.TEXT_MUTED))
         }
     }
 
@@ -460,7 +481,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun showOsd() {
-        if (!activityResumed || experience.tvInterface || osd.parent == null) return
+        if (!activityResumed || experience.tvInterface || minimized || osd.parent == null) return
         osd.bringToFront()
         osd.animate().cancel()
         osd.alpha = 1f
@@ -472,6 +493,30 @@ class PlayerActivity : Activity() {
         osd.postDelayed(hideOsd, 4000)
     }
 
+    private fun toggleMiniPlayer() {
+        val surface = fullscreenView ?: return
+        if (experience.tvInterface || rendererGone || !activityResumed) return
+        if (minimized) {
+            minimized = false
+            surface.layoutParams = FrameLayout.LayoutParams(match(), match())
+            surface.requestFocus()
+            showOsd()
+        } else {
+            val bounds = MiniPlayerLayout.fit(root.width, root.height, dp(24))
+            if (bounds == null) return
+            minimized = true
+            osd.removeCallbacks(pollOsd)
+            osd.removeCallbacks(hideOsd)
+            osd.visibility = View.GONE
+            // Keep the original custom view attached; a provider may decline to render at this size.
+            surface.layoutParams = FrameLayout.LayoutParams(bounds.first, bounds.second, Gravity.BOTTOM or Gravity.END).apply {
+                rightMargin = dp(24)
+                bottomMargin = dp(24)
+            }
+            surface.requestFocus()
+        }
+    }
+
     private fun exitFullscreen() {
         js("window.__qfTv && window.__qfTv.exitFullscreen();")
         val callback = fullscreenCallback
@@ -480,6 +525,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun leaveFullscreenViews() {
+        minimized = false
         playbackGeneration++
         statusPending = false
         osd.removeCallbacks(pollOsd)
@@ -544,14 +590,22 @@ class PlayerActivity : Activity() {
 
     private fun openMenu() {
         if (menu != null) return
+        val account = pillButton("Account") { showAccountHelp() }
+        val close = pillButton("Close") { finish() }.apply { contentDescription = "Close ${platform.name}" }
+        val header = horizontal(8) {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = rounded(Ui.SURFACE_RAISED, 28, Ui.BORDER, 1)
+            add(text(Ui.glyph(platform.id), 30f, Ui.tint(platform.id), bold = true).apply {
+                contentDescription = platform.name
+                gravity = Gravity.CENTER
+            }, 0, wrap(), 1f)
+            add(account, wrap())
+            add(close, wrap())
+        }
         val list = vertical(10) {
-            setPadding(dp(32), dp(36), dp(32), dp(36))
-            add(horizontal(14) {
-                gravity = Gravity.CENTER_VERTICAL
-                add(text(Ui.glyph(platform.id), 30f, Ui.tint(platform.id), bold = true), wrap())
-                add(text(platform.name, 28f, bold = true), wrap())
-            })
-            add(View(context), match(), dp(8))
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            add(menuRow("Search help") { showProviderSearchHelp() })
             add(menuRow("Home") { closeMenu(); webView.loadUrl(home) })
             add(menuRow("Reload") { closeMenu(); reload() })
             add(menuRow("Save to Watch Later") { saveCurrentLink() })
@@ -567,22 +621,44 @@ class PlayerActivity : Activity() {
                     })
                 }
             }
-            add(View(context), match(), dp(8))
-            add(menuRow("Close ${platform.name}") { finish() })
         }
-        val panel = ScrollView(this).apply {
-            isFillViewport = true
-            background = GradientDrawable().apply { setColor(Ui.SURFACE) }
-            addView(list)
+        val panel = vertical(12) {
+            setPadding(dp(20), dp(24), dp(20), dp(24))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Ui.SURFACE, Ui.BG))
+            add(header)
+            add(ScrollView(this@PlayerActivity).apply {
+                isFillViewport = true
+                addView(list)
+            }, match(), 0, 1f)
         }
         val scrim = FrameLayout(this).apply {
             setBackgroundColor(0x99000000.toInt())
             isClickable = true
-            addView(panel, FrameLayout.LayoutParams(dp(440), match(), Gravity.START))
+            addView(panel, FrameLayout.LayoutParams(minOf(dp(440), resources.displayMetrics.widthPixels), match(), Gravity.START))
         }
+        webView.isFocusable = false
+        webView.isFocusableInTouchMode = false
         menu = scrim
         root.addView(scrim, FrameLayout.LayoutParams(match(), match()))
-        list.post { list.getChildAt(2).requestFocus() }
+        account.requestFocus()
+    }
+
+    private fun showAccountHelp() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Provider account")
+            .setMessage("Account status unknown. Use the provider's own sign-in or profile controls. QuietFeed does not read account credentials.")
+            .setPositiveButton("Return to provider") { _, _ -> closeMenu() }
+            .setNegativeButton("Back", null).show()
+    }
+
+    private fun showProviderSearchHelp() {
+        val message = if (experience.tvInterface)
+            "Use the provider's Search section with your remote. Direct search links are not verified for the TV interface."
+        else "Use the search control on the provider's page when available. QuietFeed does not send queries to unsupported search routes."
+        android.app.AlertDialog.Builder(this).setTitle("Search ${platform.name}")
+            .setMessage(message)
+            .setPositiveButton("Return to provider") { _, _ -> closeMenu() }
+            .setNegativeButton("Back", null).show()
     }
 
     private fun rememberPlayback() {
@@ -653,6 +729,8 @@ class PlayerActivity : Activity() {
     private fun closeMenu() {
         menu?.let { root.removeView(it) }
         menu = null
+        webView.isFocusable = true
+        webView.isFocusableInTouchMode = true
         webView.requestFocus()
     }
 
@@ -718,6 +796,7 @@ class PlayerActivity : Activity() {
         override fun onShowCustomView(view: View, callback: CustomViewCallback) {
             if (fullscreenView != null) { callback.onCustomViewHidden(); return }
             fullscreenView = view
+            minimized = false
             fullscreenCallback = callback
             root.addView(view, FrameLayout.LayoutParams(match(), match()))
             playbackGeneration++
@@ -759,7 +838,8 @@ class PlayerActivity : Activity() {
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             playbackGeneration++
             statusPending = false
-            if (usesFallbackInjection) view.evaluateJavascript(pageScript, null)
+            selectionPending = false
+            if (usesFallbackInjection && url != null && guard.decide(Uri.parse(url), true) == NavigationGuard.Decision.Allow && Uri.parse(url).scheme == "https") view.evaluateJavascript(pageScript, null)
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
@@ -773,9 +853,20 @@ class PlayerActivity : Activity() {
             showError(offline)
         }
 
-        /** The page's renderer crashed: start the screen again rather than show a dead page. */
+        /** A crashed renderer cannot be reused. Return to Home instead of looping on a bad page. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            recreate() // onDestroy releases the dead web view
+            rendererGone = true
+            activityResumed = false
+            playbackGeneration++
+            selectionPending = false
+            statusPending = false
+            osd.removeCallbacks(pollOsd)
+            osd.removeCallbacks(hideOsd)
+            scriptHandler = null
+            root.removeView(view)
+            view.destroy()
+            Toast.makeText(this@PlayerActivity, "Player closed after a browser error. Reopen it from Home.", Toast.LENGTH_LONG).show()
+            finish()
             return true
         }
     }
@@ -793,7 +884,7 @@ class PlayerActivity : Activity() {
     override fun onResume() {
         super.onResume()
         activityResumed = true
-        if (::webView.isInitialized) webView.onResume()
+        if (::webView.isInitialized && !rendererGone) webView.onResume()
     }
 
     override fun onPause() {
@@ -806,7 +897,8 @@ class PlayerActivity : Activity() {
             osd.animate().cancel()
             osd.visibility = View.GONE
         }
-        if (::webView.isInitialized) webView.onPause()
+        selectionPending = false
+        if (::webView.isInitialized && !rendererGone) webView.onPause()
         CookieManager.getInstance().flush()
         super.onPause()
     }
@@ -815,7 +907,7 @@ class PlayerActivity : Activity() {
         activityResumed = false
         playbackGeneration++
         statusPending = false
-        if (::webView.isInitialized) {
+        if (::webView.isInitialized && !rendererGone) {
             if (::osd.isInitialized) {
                 osd.removeCallbacks(pollOsd)
                 osd.removeCallbacks(hideOsd)
