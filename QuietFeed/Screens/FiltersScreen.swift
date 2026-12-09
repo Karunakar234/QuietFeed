@@ -41,7 +41,7 @@ struct FiltersScreen: View {
     private var primeAdModeDetail: String {
         switch WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode {
         case .standard: return "Presses Prime's Skip button when one appears. Other ads play normally."
-        case .conceal: return "Detected ads without Skip still play in full behind a cover when supported. Audio is muted when playback permits; ads are not removed."
+        case .conceal: return "Detected ads still play behind a cover in QuietFeed's inline and in-app mini-player views. System fullscreen and Picture in Picture may show ads; return to inline playback for the cover. Audio may continue. Ads are not removed."
         case .strict: return "Detected ads without Skip are paused once when possible, with a choice to leave or watch them."
         }
     }

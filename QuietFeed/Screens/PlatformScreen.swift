@@ -150,10 +150,11 @@ struct PlatformScreen: View {
                 ZStack {
                     if let model {
                         WebViewContainer(model: model, colorScheme: colorScheme)
-                            .accessibilityHidden(minimized)
-                        // Conceal mode: the ad keeps playing in Prime's player, muted, under this cover.
-                        if model.primeAdCovered && !minimized {
-                            PrimeAdCover()
+                            .accessibilityHidden(minimized || model.primeAdCovered)
+                        // Cover both inline and in-app mini-player surfaces. System video fullscreen
+                        // is a separate presentation and is not guaranteed to show this SwiftUI view.
+                        if model.primeAdCovered {
+                            PrimeAdCover(compact: minimized)
                                 .transition(.opacity)
                         }
                         if !minimized { overlay(for: model) }
@@ -265,6 +266,10 @@ struct PlatformScreen: View {
         }
         .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
             session.setPictureInPicture(active)
+        }
+        .onChange(of: model?.primeAdStopped ?? false) { _, stopped in
+            // Strict's Leave / Watch choice needs the full page, not a hidden bar in the mini-player.
+            if stopped && session.isMinimized { expand() }
         }
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
@@ -527,8 +532,17 @@ struct PlatformScreen: View {
 
     private func minimize() {
         guard let model else { return }
+        if model.primeAdStopped {
+            miniPlayerExplanation = "Choose Watch Ad or Leave before minimizing a paused Prime Video advertisement."
+            return
+        }
         model.setMiniPlayerMode(true) { succeeded in
             if succeeded {
+                // A Strict stop may arrive while the asynchronous mini-player request is pending.
+                if model.primeAdStopped {
+                    model.setMiniPlayerMode(false)
+                    return
+                }
                 updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
                 accessibilityFocus = .miniPlayer
             } else {
@@ -1280,17 +1294,31 @@ struct QuickPostSheet: View {
     }
 }
 
-/// Conceal mode's cover over Prime's player while a confirmed ad plays muted (QF-PRIME-ADS-003).
+/// An app-owned cover, not a claim that the ad was removed or audio was muted.
 private struct PrimeAdCover: View {
+    let compact: Bool
+
     var body: some View {
         ZStack {
             Color.black
-            Label("Ad hidden and muted. The programme returns when it ends.", systemImage: "eye.slash")
-                .font(TypeRole.footnote)
+            if compact {
+                Image(systemName: "eye.slash")
+                    .font(.title3)
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+            } else {
+                VStack(spacing: Space.s8) {
+                    Label("Advertisement covered", systemImage: "eye.slash")
+                        .font(TypeRole.footnote)
+                    Text("The ad still plays. Audio may continue. The video returns when detection clears.")
+                        .font(TypeRole.footnote)
+                        .multilineTextAlignment(.center)
+                }
                 .foregroundStyle(ObsidianGlass.secondaryText)
                 .padding(Space.s16)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Advertisement covered. Audio may continue.")
     }
 }
 

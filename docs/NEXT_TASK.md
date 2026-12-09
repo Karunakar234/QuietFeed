@@ -1,8 +1,12 @@
 # Next Task
 
-## Next phase: QF-PRIME-ADS-008 — fullscreen and mini-player presentation
+## Next phase: QF-PRIME-ADS-009 — active player mode synchronization
 
-Inspect native overlay layering and fullscreen/PiP behavior. Ensure unsupported presentation surfaces are clearly reported, keep normal provider controls, and avoid claiming full coverage without device evidence. Builds/tests deferred until phase 8.
+Synchronize Prime settings to trusted active child frames and future documents, handle rule disable and stale frame state without disrupting sessions. Builds/tests deferred until phase 8.
+
+## QF-PRIME-ADS-008 / Phase 5 — presentation reliability (2026-12-09)
+
+Prime concealment now covers the app-owned inline and compact mini-player WebView surfaces. Compact cover is icon-only, underlying web accessibility content is hidden while covered, and existing mini controls stay above it. Strict stop expands the mini-player to expose Leave/Watch and prevents minimizing while stopped, including an asynchronous minimize race. Cover copy no longer guarantees mute; Filters explicitly warns that system fullscreen and PiP cannot be guaranteed covered. No attempt to override native fullscreen or provider restrictions. No builds/tests executed; layering, accessibility, fullscreen and real device transitions unverified.
 
 ## QF-PRIME-ADS-007 / Phase 4 — scoped shadow media discovery (2026-12-09)
 
