@@ -34,6 +34,12 @@ class CompatibilityTest {
         assertFalse(guard.isTrustedMessageOrigin("youtube.com.evil.test", true))
         assertFalse(guard.isTrustedMessageOrigin("youtube.com", false))
     }
+    @Test fun allProvidersHaveCapabilityLabels() {
+        val platforms = RuleStore.get(context).platforms
+        assertEquals(8, platforms.count { Experience.of(it.id) is Experience.NativeApp })
+        assertEquals(11, platforms.count { Experience.compatibilityLabel(it.id) == "Experimental web" })
+        assertTrue(platforms.all { Experience.compatibilityLabel(it.id).isNotBlank() })
+    }
     @Test fun externalProvidersExposeNoFilters() {
         assertTrue(Experience.visibleToggles("amazon_prime", RuleStore.get(context).toggles("amazon_prime")).isEmpty())
     }

@@ -45,6 +45,11 @@ sealed interface Experience {
             }
         }
 
+        fun compatibilityLabel(platformId: String): String = when (val route = of(platformId)) {
+            is NativeApp -> "External app • not filtered"
+            is InApp -> if (route.tvInterface) "TV web interface • unverified" else if (platformId == "instagram") "Embedded web • unverified" else "Experimental web"
+        }
+
         fun of(platformId: String): Experience = when (platformId) {
             "netflix" -> NativeApp("com.netflix.ninja")
             "amazon_prime" -> NativeApp("com.amazon.avod")

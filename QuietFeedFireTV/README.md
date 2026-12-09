@@ -101,3 +101,7 @@ The onboarding picker now scrolls with a fixed Continue action, and Home cards u
 ### Provider action capsule
 
 Remote Menu now keeps a compact provider glyph, Account and Close actions above a scrollable action list. Search help directs users to provider-owned search rather than an unverified route. WebView focus is disabled while the menu is open and restored on close. Provider page headers are unchanged; glyphs are text identifiers rather than official logo assets. Phase 11 APK workflow succeeded (48233158697); device validation pending.
+
+### Provider compatibility audit
+
+22 registry entries: 2 TV web routes (YouTube and YouTube Music), 1 embedded Instagram route, 8 external app routes, 11 experimental web routes (aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch, Crunchyroll). Settings exposes these classifications. API 25 emulator CI executes instrumentation tests independently from APK publication. Generic Android emulator is not Fire OS hardware. Phase 12 APK workflow passed (48233727682).

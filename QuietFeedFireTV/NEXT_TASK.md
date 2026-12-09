@@ -7,3 +7,6 @@ Adaptive launcher and scrollable onboarding implemented; fixed malformed release
 
 ## QF-FIRETV-012
 Provider action capsule added inside the remote menu; account/search help returns to provider without guessing routes. Next: API 25 runtime instrumentation and provider-by-provider evidence. Actual provider top bars and fullscreen controls remain untouched. Phase 11 CI succeeded (48233158697).
+
+## QF-FIRETV-013
+Added provider capability labels and API 25 emulator instrumentation workflow. Next: inspect actual runtime results and fix failures; physical Amazon hardware and live providers remain distinct gates.

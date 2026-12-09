@@ -350,8 +350,16 @@ class MainActivity : Activity() {
         add(text("Counts are reported by QuietFeed filters; external apps are not measured.", 16f, Ui.TEXT_MUTED))
     }
 
+    private fun showCompatibility() {
+        val entries = store.platforms.map { it.name + " — " + Experience.compatibilityLabel(it.id) }
+        AlertDialog.Builder(this).setTitle("Provider compatibility")
+            .setItems(entries.toTypedArray(), null)
+            .setPositiveButton("Close", null).show()
+    }
+
     private fun settings(): View = vertical(32) {
         add(text("Settings", 32f, bold = true))
+        add(pillButton("Provider compatibility") { showCompatibility() }, wrap())
         add(vertical(12) {
             add(text("Platforms on your home screen", 22f, bold = true))
             store.platforms.forEach { platform ->
@@ -407,10 +415,7 @@ class MainActivity : Activity() {
         add(top)
         add(View(context), match(), 0, 1f)
         add(text(platform.name, if (compact) 20f else 23f, bold = true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-        val badge = when (Experience.of(platform.id)) {
-            is Experience.InApp -> "Embedded • filters vary"
-            is Experience.NativeApp -> "External app • not filtered"
-        }
+        val badge = Experience.compatibilityLabel(platform.id)
         add(text(badge, 15f, Ui.TEXT_MUTED).apply { maxLines = 1 })
     }
 
