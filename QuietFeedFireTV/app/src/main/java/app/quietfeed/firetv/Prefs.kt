@@ -31,6 +31,33 @@ class Prefs(context: Context) {
         prefs.edit().putInt("size.$platformId", size.coerceIn(-1, 1)).apply()
     }
 
+    fun launcherSearchHistory(): List<String> {
+        val raw = prefs.getString("search.launcher", "[]") ?: "[]"
+        val array = try { JSONArray(raw) } catch (_: org.json.JSONException) { return emptyList() }
+        return (0 until minOf(array.length(), 10)).mapNotNull { index ->
+            array.optJSONObject(index)?.optString("query")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 200 }
+        }.distinct()
+    }
+
+    fun recordLauncherSearch(raw: String) {
+        val query = raw.trim()
+        if (query.isEmpty() || query.length > 200) return
+        val previous = try { JSONArray(prefs.getString("search.launcher", "[]")) } catch (_: org.json.JSONException) { JSONArray() }
+        val next = JSONArray().put(JSONObject().put("query", query).put("timestamp", System.currentTimeMillis()))
+        for (index in 0 until minOf(previous.length(), 10)) {
+            val item = previous.optJSONObject(index) ?: continue
+            val value = item.optString("query").trim()
+            if (value.isEmpty() || value.length > 200 || value.equals(query, ignoreCase = true)) continue
+            if (next.length() >= 10) break
+            next.put(JSONObject().put("query", value).put("timestamp", item.optLong("timestamp")))
+        }
+        prefs.edit().putString("search.launcher", next.toString()).apply()
+    }
+
+    fun clearLauncherSearchHistory() {
+        prefs.edit().remove("search.launcher").apply()
+    }
+
     fun isFavorite(platformId: String): Boolean = prefs.getBoolean("favorite.$platformId", false)
 
     fun setFavorite(platformId: String, favorite: Boolean) {

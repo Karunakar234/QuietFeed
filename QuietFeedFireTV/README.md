@@ -57,3 +57,7 @@ Fire OS 6 and newer (Android 7.1+, `minSdk 25`): every Fire TV Stick, Cube and F
 ## iOS parity — first port
 
 Ports the iOS Obsidian Glass palette, favorite-first Home ordering, four recently requested platform launches, local timed Focus launcher blocking (15/25/50 minutes), and Monday–Sunday filter statistics. Focus does not affect external apps or an already-open player. Launch recents record requests, not successful playback. Timers use the device wall clock. Search routes, media library, account isolation, mini-player, and detailed usage remain pending. Android build and physical-device validation are required before claiming parity.
+
+### Launcher search
+
+Home now searches enabled platform names, with a ten-query local history and a Settings clear action. History records a selected launch request (not confirmed playback); Focus-blocked requests are excluded. Provider content search remains in the provider UI: iOS mobile YouTube and Prime routes are not assumed compatible with Fire TV's TV interface or external apps. No provider query URLs are stored. Device keyboard and remote validation pending.

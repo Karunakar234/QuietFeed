@@ -160,8 +160,47 @@ class MainActivity : Activity() {
             }
         }
 
+    private fun showSearch() {
+        val input = android.widget.EditText(this).apply {
+            hint = "Platform name"
+            setSingleLine(true)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        }
+        AlertDialog.Builder(this).setTitle("Search QuietFeed")
+            .setView(input)
+            .setPositiveButton("Search") { _, _ ->
+                val query = input.text.toString().trim()
+                if (query.isNotEmpty()) showSearchResults(query)
+            }
+            .setNeutralButton("Recent searches") { _, _ ->
+                val history = prefs.launcherSearchHistory()
+                if (history.isEmpty()) {
+                    AlertDialog.Builder(this).setMessage("No recent searches").setPositiveButton("OK", null).show()
+                } else {
+                    AlertDialog.Builder(this).setTitle("Recent searches")
+                        .setItems(history.toTypedArray()) { _, index -> showSearchResults(history[index]) }.show()
+                }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showSearchResults(query: String) {
+        val matches = store.platforms.filter { prefs.isEnabled(it.id) && it.name.contains(query, ignoreCase = true) }
+        if (matches.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("No matching enabled platforms")
+                .setMessage("Search by platform name or enable more platforms in Settings.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Matching platforms")
+            .setItems(matches.map { it.name }.toTypedArray()) { _, index ->
+                if (open(matches[index])) prefs.recordLauncherSearch(query)
+            }.setNegativeButton("Cancel", null).show()
+    }
+
     private fun home(): View = vertical(28) {
         add(text("Your calmer entertainment hub", 32f, bold = true))
+        add(pillButton("Search platforms") { showSearch() }, wrap())
         val enabled = store.platforms.filter { prefs.isEnabled(it.id) }.sortedByDescending { prefs.isFavorite(it.id) }
         val recent = enabled.sortedByDescending { prefs.lastOpened(it.id) }.filter { prefs.lastOpened(it.id) > 0 }.take(4)
         if (recent.isNotEmpty()) {
@@ -258,6 +297,11 @@ class MainActivity : Activity() {
         })
         add(vertical(12) {
             add(text("Your data", 22f, bold = true))
+            add(pillButton("Clear search history") {
+                AlertDialog.Builder(this@MainActivity).setTitle("Clear search history?")
+                    .setPositiveButton("Clear") { _, _ -> prefs.clearLauncherSearchHistory() }
+                    .setNegativeButton("Cancel", null).show()
+            }, wrap())
             add(text("Resets the count of items filtered this week back to zero.", 16f, Ui.TEXT_MUTED))
             add(horizontal { add(pillButton("Delete weekly insight data") { confirmResetInsights() }, wrap()) })
             add(text("Signs you out of every platform in QuietFeed, clears your weekly insights and resets every switch, as on first launch.", 16f, Ui.TEXT_MUTED))
@@ -320,20 +364,21 @@ class MainActivity : Activity() {
         return null
     }
 
-    private fun open(platform: Platform) {
+    private fun open(platform: Platform): Boolean {
         if (prefs.blocksPlatforms && prefs.focusRemaining() > 0) {
             AlertDialog.Builder(this).setTitle("Focus session active")
                 .setMessage("End your Focus session in Blocking before opening a platform.")
                 .setPositiveButton("OK", null).show()
-            return
+            return false
         }
         prefs.recordOpened(platform.id)
         val experience = Experience.of(platform.id)
         if (experience is Experience.NativeApp) {
             NativeApps.open(this, platform, experience.packageName)
-            return
+            return true
         }
         startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_PLATFORM, platform.id))
+        return true
     }
 
     // MARK: Data
