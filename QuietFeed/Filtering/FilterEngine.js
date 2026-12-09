@@ -612,6 +612,22 @@
     adLog(fields);
   }
 
+  // Generic providers have no captured player selectors yet. Use only a local,
+  // structural media boundary; never interpret a sponsored feed card as a playing ad.
+  function genericPlayerScope(media) {
+    if (!media || !media.isConnected) return null;
+    var node = media.parentElement;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (node.matches('.player, [role="region"], [role="group"]') &&
+          node.querySelectorAll('video, audio').length === 1) return node;
+      node = node.parentElement;
+    }
+    // Open shadow roots may themselves be the only player boundary.
+    var root = media.getRootNode();
+    if (root && root.host && root.querySelectorAll('video, audio').length === 1) return root;
+    return null;
+  }
+
   function skipPlaybackAd() {
     // Runs every 200ms. Walking every element (for shadow roots and text labels) is only
     // needed on Prime Video; on other sites a plain lookup finds the player and its ad UI.
@@ -621,8 +637,13 @@
       '#movie_player, .html5-video-player, #dv-web-player, ' +
       '[class*="atvwebplayersdk-player"], [class~="ad-showing"], [class~="ad-interrupting"]'
     );
+    var genericProvider = !isPrimeVideo && isPressOnly();
+    if (genericProvider) {
+      var activeMedia = playingMedia();
+      player = genericPlayerScope(activeMedia);
+    }
     var scope = player || document;
-    var adControl = find(
+    var adControl = genericProvider && !player ? null : find(
       '.ytp-ad-player-overlay, .ytp-ad-text, .ytp-ad-preview-text, ' +
       '.ytp-ad-simple-ad-badge, .ytp-ad-skip-button-container, ' +
       '[class*="adtimeindicator"], [class*="ad-time-indicator"], ' +
@@ -649,7 +670,7 @@
       }
     }
     // Platforms on the global rule: an exact ad label ("Ad", "Ad 1 of 2 0:15") counts only while media plays.
-    if (!isAd && pressOnly && !isPrimeVideo && playingMedia() && findPrimeAdLabel(document)) { isAd = true; signal = 'label'; }
+    if (!isAd && genericProvider && player && findPrimeAdLabel(player)) { isAd = true; signal = 'label'; }
     var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (!isAd && isSpotify) {
       // The bar's labels are missing on some layouts (QF-019), so the title and Media Session also count.
