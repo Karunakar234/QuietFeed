@@ -180,3 +180,20 @@ test('Prime: the ad loop logs when it starts', async () => {
   assert.ok(adLines(page).some(l => l.includes('observer=started')));
   page.close();
 });
+
+// QF-PRIME-AD-003: the detail page's "30-day free trial" card is a link to Amazon's sign-in (seen on the
+// simulator). Its classes are generated hashes, so the rule matches the link's whole text instead.
+test('Prime: free-trial sign-up cards are hidden; Play and "Watch for free" stay', async () => {
+  const page = load({
+    url: 'https://www.primevideo.com/detail/0ABC/',
+    html: `<a id="trial" href="#"><svg><title>prime</title></svg><span>30-day free trial</span></a>
+      <a id="play" href="#">Resume Episode 1</a><a id="free" href="#">Watch for free</a>
+      <a id="mention" href="#">Start your 30-day free trial today and watch more</a>`,
+    rules: defaultRules('amazon_prime')
+  });
+  await tick();
+  const hidden = id => page.document.getElementById(id).hasAttribute('data-stillfeed-hidden');
+  assert.ok(hidden('trial'));
+  for (const id of ['play', 'free', 'mention']) assert.ok(!hidden(id), id);
+  page.close();
+});

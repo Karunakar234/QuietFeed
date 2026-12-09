@@ -58,7 +58,6 @@ struct PlatformScreen: View {
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
-    @AppStorage(WebModel.strictAdFreeKey) private var strictAdFree = false
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -321,7 +320,6 @@ struct PlatformScreen: View {
                 if id != platform.id { intentRouter.pendingPlatformID = id }
             }
         }
-        .onChange(of: strictAdFree) { _, on in model?.setStrictAdFree(on) }
         .overlay(alignment: .bottom) {
             if !session.isMinimized, let saveFeedback {
                 Banner(

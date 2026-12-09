@@ -912,7 +912,7 @@
   // DEBUG-only ad probe (Spotify, Instagram). Finds where a provider's ads arrive, so a removal rule
   // can be written from evidence. Logs only host labels, path names with IDs replaced, API operation
   // names, and ad-related key names. Never URLs, query values, IDs, response values, or account data.
-  var PROBE_PLATFORMS = ['spotify', 'instagram'];
+  var PROBE_PLATFORMS = ['spotify', 'instagram', 'amazon_prime'];
   var probeInstalled = false;
   var probeSeen = {};
   function probeHost(hostname) {
