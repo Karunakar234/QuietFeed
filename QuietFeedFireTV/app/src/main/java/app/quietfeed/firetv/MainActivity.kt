@@ -338,22 +338,34 @@ class MainActivity : Activity() {
         })
         val enabled = store.platforms.filter { prefs.isEnabled(it.id) }
         val favorites = enabled.filter { prefs.isFavorite(it.id) }
+        val selectedTitle = text("Choose an app", 24f, bold = true)
+        val selectedDetail = text("Use the remote arrows to browse.", 16f, Ui.TEXT_MUTED)
+        fun selected(platform: Platform) {
+            selectedTitle.text = platform.name
+            selectedDetail.text = Experience.compatibilityLabel(platform.id) + "  •  OK to open"
+        }
+        if (enabled.isNotEmpty()) add(vertical(4) {
+            background = rounded(Ui.SURFACE, 18, Ui.BORDER, 1)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            add(selectedTitle)
+            add(selectedDetail)
+        })
         val recent = enabled.filter { prefs.lastOpened(it.id) > 0 }
             .sortedByDescending { prefs.lastOpened(it.id) }.take(8)
-        if (favorites.isNotEmpty()) add(appShelf("Favorites", favorites))
-        if (recent.isNotEmpty()) add(appShelf("Recently opened", recent))
+        if (favorites.isNotEmpty()) add(appShelf("Favorites", favorites, onSelected = ::selected))
+        if (recent.isNotEmpty()) add(appShelf("Recently opened", recent, onSelected = ::selected))
         if (enabled.isEmpty()) {
             add(text("No apps enabled yet.", 20f, Ui.TEXT_MUTED))
             add(pillButton("Choose apps") { show(Screen.SETTINGS) }, wrap())
         } else {
-            add(appShelf("All apps", enabled, restoreSelection = true))
+            add(appShelf("All apps", enabled, restoreSelection = true, onSelected = ::selected))
             if (favorites.isEmpty()) add(pillButton("Choose favorites") { show(Screen.SETTINGS) }, wrap())
         }
         add(insightsCard(), wrap())
         add(text("Inside a platform, the arrows move between videos and buttons, OK selects, and ≡ opens the menu.", 16f, Ui.TEXT_MUTED))
     }
 
-    private fun appShelf(label: String, platforms: List<Platform>, restoreSelection: Boolean = false): View = vertical(8) {
+    private fun appShelf(label: String, platforms: List<Platform>, restoreSelection: Boolean = false, onSelected: (Platform) -> Unit): View = vertical(8) {
         add(horizontal(8) {
             gravity = Gravity.CENTER_VERTICAL
             add(text(label, 24f, bold = true), 0, wrap(), 1f)
@@ -361,7 +373,7 @@ class MainActivity : Activity() {
         })
         val cards = platforms.map { platform ->
             platformCard(platform, selectable = false, selected = false).apply {
-                makeFocusable { open(platform) }
+                makeFocusable(onFocused = { onSelected(platform) }) { open(platform) }
                 if (restoreSelection && returningToHome && platform.id == lastPlatformId) preferredFocus = this
             }
         }
@@ -518,7 +530,9 @@ class MainActivity : Activity() {
         val pad = if (compact) 12 else 16
         setPadding(dp(22), dp(pad), dp(22), dp(pad))
         val top = horizontal {
-            add(text(Ui.glyph(platform.id), if (compact) 28f else 40f, Ui.tint(platform.id), bold = true), 0, wrap(), 1f)
+            add(platformArtwork(platform.id), dp(if (compact) 52 else 64), dp(if (compact) 42 else 48))
+            add(View(context), 0, 1, 1f)
+            if (!selectable && prefs.isFavorite(platform.id)) add(text("★", 18f, Ui.ACCENT), wrap())
             if (selectable) {
                 val check = text(checkLabel(selected), 18f, Ui.ACCENT, bold = true)
                 add(check, wrap())

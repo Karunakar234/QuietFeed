@@ -37,3 +37,6 @@ Added adaptive 2/3/4-column cards, fixed remote hints, menu quick actions, expli
 
 ## QF-FIRETV-022
 Home now has D-pad horizontal Favorites, Recently opened and All apps shelves with explicit left/right boundaries and automatic native focus scrolling. Existing launch path and settings preserved; no Focus controls. Next: verify CI and actual horizontal/vertical navigation, improve provider icon artwork.
+
+## QF-FIRETV-023
+Added provider accent palette, native installed app icons with local glyph fallback, favorite markers, and a selected-app detail panel driven by D-pad focus. No remote image fetches, fabricated content recommendations or Focus restrictions. Next: CI, physical screenshot verification and TV player controls.
