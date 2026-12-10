@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-008 — observer and PiP shutdown guards
+
+Source `eabfed2` rejects post-shutdown KVO and notification updates, foreground/background entry points and delayed PiP results (completion reports false), and prevents late background audio-session activation. Existing provider filtering and account stores unchanged. Static review only; native compilation, fixtures and device validation pending.
+
 ## QF-GLOBAL-SKIPPER-007 — authentication tab callback guards
 
 Source `0979af3` rejects new tabs and popups after shutdown, popups from removed parent tabs, and finish/close callbacks from removed tabs. Sign-in rechecks cannot start after shutdown. Existing website data stores and provider filtering are unchanged. Static review only; no builds/tests manually executed; native regression fixtures and device verification pending.
