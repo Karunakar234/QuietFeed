@@ -910,14 +910,23 @@
       return !!node && !node.disabled && node.getAttribute('aria-disabled') !== 'true' &&
         (!isPrimeVideo || !node.closest('[disabled], [aria-disabled="true"], [inert]'));
     }
-    var skip = isPrimeVideo ? queryDeepVisible(skipSelector, scope, function (node) {
-      return isAdSkip(node) && explicitAdSkip.test(controlLabel(node)) && enabledSkip(node);
-    }) : null;
-    if (!skip && isPrimeVideo) skip = queryDeepVisible(skipSelector, scope, function (node) {
-      return isAdSkip(node) && enabledSkip(node);
-    });
-    skip = skip || queryDeepVisible(skipSelector, scope, isAdSkip) ||
-      findVisibleControlByText(pressOnly && !isPrimeVideo ? explicitAdSkip : /^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
+    // Prime: collect the best candidate in one traversal instead of scanning the
+    // same player and shadow roots up to three times per ad check.
+    var skip = null;
+    if (isPrimeVideo) {
+      var firstEligible = null, firstEnabled = null;
+      var explicitEnabled = queryDeepVisible(skipSelector, scope, function (node) {
+        if (!isAdSkip(node)) return false;
+        if (!firstEligible) firstEligible = node;
+        if (!enabledSkip(node)) return false;
+        if (!firstEnabled) firstEnabled = node;
+        return explicitAdSkip.test(controlLabel(node));
+      });
+      skip = explicitEnabled || firstEnabled || firstEligible;
+    } else {
+      skip = queryDeepVisible(skipSelector, scope, isAdSkip);
+    }
+    skip = skip || findVisibleControlByText(pressOnly && !isPrimeVideo ? explicitAdSkip : /^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
     var enabled = enabledSkip(skip);
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
