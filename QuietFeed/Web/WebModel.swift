@@ -42,7 +42,7 @@ final class WebModel: NSObject {
         Task { @MainActor [weak self] in
             guard let self, self.primeSettingsRevision == revision,
                   self.primeKnownFrames[id] != nil else { return }
-            let mode = "standard"
+            let mode = self.primeRequestedAdMode
             let enabled = self.navGuard.rules.contains { $0.action == FilterRule.Action.skipAds }
             do {
                 _ = try await self.webView.callAsyncJavaScript(
@@ -559,10 +559,10 @@ final class WebModel: NSObject {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    /// Keep existing and future Prime documents on official Skip only.
+    /// Keep official Skip as the default; allow an explicit DEBUG comparison.
     func configurePrimeSkipOnly() {
         guard platform.id == "amazon_prime", !primeUnfilteredComparison else { return }
-        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('standard');")
+        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('\(primeRequestedAdMode)');")
         syncKnownPrimeFrames()
     }
 
@@ -1174,6 +1174,10 @@ final class WebModel: NSObject {
     }
 
     // Launch-scoped diagnostic only. Existing navigation/account security remains in force.
+    private var primeRequestedAdMode: String {
+        Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeExperimentalAcceleration") ? "accelerate" : "standard"
+    }
+
     private var primeUnfilteredComparison: Bool {
         Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeUnfiltered")
     }
@@ -1195,7 +1199,7 @@ final class WebModel: NSObject {
         // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
         let source = Self.engineSource
             + "\nwindow.__stillfeed && window.__stillfeed.setAdDiagnostics(\(Self.adDiagnosticsEnabled));"
-            + "\nwindow.__stillfeed && window.__stillfeed.setPrimeAdMode('standard');"
+            + "\nwindow.__stillfeed && window.__stillfeed.setPrimeAdMode('\(primeRequestedAdMode)');"
             + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
         // Most rules only need the main document. Child-frame injection is reserved for the
         // playback rule because some streaming players host their media controls in a frame.
