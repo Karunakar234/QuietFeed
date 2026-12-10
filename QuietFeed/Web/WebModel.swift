@@ -47,6 +47,8 @@ final class WebModel: NSObject {
     @ObservationIgnored private var primeFrameAds: [UUID: PrimeFrameAd] = [:]
     @ObservationIgnored private var primeFrameExpiryTask: Task<Void, Never>?
     @ObservationIgnored private var primeMainCovered = false
+    @ObservationIgnored private var primeMainCoverRenewedAt: ContinuousClock.Instant?
+    private static let primeMainCoverLease: Duration = .seconds(7)
     @ObservationIgnored private var primeMainStopped = false
     @ObservationIgnored private var primeKnownFrames: [UUID: WKFrameInfo] = [:]
     @ObservationIgnored private var primeSettingsRevision = 0
@@ -90,6 +92,7 @@ final class WebModel: NSObject {
         primeKnownFrames.removeAll()
         primeSettingsRevision += 1
         primeMainCovered = false
+        primeMainCoverRenewedAt = nil
         primeMainStopped = false
         refreshPrimeFrameState()
     }
@@ -106,14 +109,28 @@ final class WebModel: NSObject {
             primeFrameAds[id] = PrimeFrameAd(frame: frame, covered: covered, stopped: stopped, updatedAt: .now)
         }
         refreshPrimeFrameState()
-        guard !primeFrameAds.isEmpty, primeFrameExpiryTask == nil else { return }
+        ensurePrimeCoverExpiry()
+    }
+
+    /// A lost end-of-ad message must not leave the main player behind a black screen.
+    /// The main document renews its cover only while its detection remains active.
+    private func ensurePrimeCoverExpiry() {
+        guard primeMainCovered || !primeFrameAds.isEmpty else { return }
+        guard primeFrameExpiryTask == nil else { return }
         primeFrameExpiryTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled, let self else { return }
                 self.primeFrameAds = self.primeFrameAds.filter { Date.now.timeIntervalSince($0.value.updatedAt) < 7 }
+                if self.primeMainCovered, let renewed = self.primeMainCoverRenewedAt,
+                   renewed.duration(to: .now) >= Self.primeMainCoverLease {
+                    self.primeMainCovered = false
+                    self.primeMainCoverRenewedAt = nil
+                    // Restore saved audio if the document is still alive; never seek or force play.
+                    self.webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.primeRevealPlayer();")
+                }
                 self.refreshPrimeFrameState()
-                if self.primeFrameAds.isEmpty {
+                if self.primeFrameAds.isEmpty && !self.primeMainCovered {
                     self.primeFrameExpiryTask = nil
                     return
                 }
@@ -621,6 +638,7 @@ final class WebModel: NSObject {
     func revealPrimePlayer() {
         guard platform.id == "amazon_prime" else { return }
         primeMainCovered = false
+        primeMainCoverRenewedAt = nil
         let coveredFrames = primeFrameAds.filter { $0.value.covered }
         for (id, entry) in coveredFrames {
             primeFrameAds.removeValue(forKey: id)
@@ -1213,6 +1231,7 @@ final class WebModel: NSObject {
             if !rules.contains(where: { $0.action == FilterRule.Action.skipAds }) {
                 primeFrameAds.removeAll()
                 primeMainCovered = false
+                primeMainCoverRenewedAt = nil
                 primeMainStopped = false
                 refreshPrimeFrameState()
             }
@@ -1871,9 +1890,25 @@ final class WebModel: NSObject {
                   let metric = ProviderAdMetric(rawValue: raw), metric != .hidden else { return }
             insights.recordAd(metric, platformID: platform.id)
         case "primeAdCover":
-            guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
-            primeMainCovered = (body["active"] as? Bool) ?? false
+            guard message.webView === webView, message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https", platform.id == "amazon_prime",
+                  let active = body["active"] as? Bool else { return }
+            if active {
+                guard Self.primeAdMode == .conceal,
+                      navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
+            }
+            primeMainCovered = active
+            primeMainCoverRenewedAt = active ? .now : nil
             refreshPrimeFrameState()
+            ensurePrimeCoverExpiry()
+        case "primeCoverHeartbeat":
+            guard message.webView === webView, message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https", platform.id == "amazon_prime",
+                  primeMainCovered, Self.primeAdMode == .conceal,
+                  navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
+            // Heartbeats may renew an active cover, but cannot recreate a released cover.
+            primeMainCoverRenewedAt = .now
+            ensurePrimeCoverExpiry()
         case "primeAdStop":
             guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
             primeMainStopped = (body["active"] as? Bool) ?? false

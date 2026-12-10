@@ -1,8 +1,12 @@
 # Next Task
 
-## Next phase: QF-PRIME-ADS-016 — bounded cover lifecycle
+## Next phase: QF-PRIME-ADS-017 — natural programme transition
 
-Review native/child cover expiry, stale state recovery, natural ad-to-programme transition and audio restoration. Preserve official Skip behavior and user control; never advance protected streams. Defer build/tests until planned implementation phases complete.
+Review current player signal scope, natural ad end and media replacement. Restore normal player visibility when reliable ad signals disappear; no protected stream advancement. Build/tests deferred until planned implementation is complete.
+
+## QF-PRIME-ADS-016 — bounded native cover lifecycle (2026-12-09)
+
+Main-document concealment now has a monotonic seven-second native lease checked by the existing two-second expiry task. Active concealment renews every two seconds; an expired cover clears and requests the existing reveal/audio-restore action without changing playback. Heartbeats cannot reopen a dismissed cover. Main cover events require the current Prime HTTPS WebView; activation and renewal require the enabled skip rule and Conceal preference. Reset lease on navigation, explicit reveal and filter disable. Child-frame expiry remains as before. Added two synthetic heartbeat fixtures; builds/tests deferred. Native timing, throttling, and actual provider playback remain unverified; expiry may reveal a non-skippable ad when reports stop. No stream changes.
 
 ## QF-PRIME-ADS-015 — playback-first cover recovery (2026-12-09)
 

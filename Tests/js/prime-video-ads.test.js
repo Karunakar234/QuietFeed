@@ -655,3 +655,34 @@ test('Prime Conceal: Show player restores audio for this break only', async () =
     assert.equal(page.msgs('primeAdCover').at(-1).active, true);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-ADS-016: the native cover lease is renewed only for an active concealed break.
+test('Prime Conceal: cover heartbeat stops after explicit reveal', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(3500);
+    assert.ok(page.msgs('primeCoverHeartbeat').length >= 1);
+    page.window.__stillfeed.primeRevealPlayer();
+    const count = page.msgs('primeCoverHeartbeat').length;
+    await tick(2600);
+    assert.equal(page.msgs('primeCoverHeartbeat').length, count);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: cover heartbeat stops when the ad signal clears', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(3500);
+    assert.ok(page.msgs('primeCoverHeartbeat').length >= 1);
+    endAd(page);
+    await tick(1300);
+    const count = page.msgs('primeCoverHeartbeat').length;
+    await tick(2200);
+    assert.equal(page.msgs('primeCoverHeartbeat').length, count);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});

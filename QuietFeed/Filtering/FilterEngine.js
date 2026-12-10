@@ -478,6 +478,7 @@
   // indicator must never hide the programme), or when the page leaves.
   var STALE_AD_MS = 5 * 60 * 1000;
   var MUTE_STALL_MS = 6000;
+  var PRIME_COVER_HEARTBEAT_MS = 2000;
   // An ephemeral document identifier is used only for native overlay aggregation.
   // Do not send media URLs, identifiers, page content or account details.
   function primeFrameReady() {
@@ -590,6 +591,11 @@
         ad.muteReverted = true;
         primeLog({ event: 'mute-reverted', reason: 'no-progress' });
       }
+    }
+    if (window === window.top && ad.mode === 'conceal' &&
+        now - (ad.lastCoverHeartbeat || ad.startedAt) >= PRIME_COVER_HEARTBEAT_MS) {
+      ad.lastCoverHeartbeat = now;
+      post({ type: 'primeCoverHeartbeat' });
     }
     reportPrimeFrame(false);
   }
