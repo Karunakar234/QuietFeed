@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-016 — mini-player hit areas, covered tab bar, Platforms Done (2026-12-10)
+
+QF-UI-020: mini-player Play/Pause, Expand and Close had 44 pt frames but no content shape, so only the glyph was tappable and near misses fell through to the reveal-controls layer; they now hit-test the full 44 pt square. The platform header's Back/Close already had 44 pt content shapes (the audit's small frames were the glyphs). QF-UI-021: `MainTabs` is hidden from accessibility while a full-screen platform covers it; the mini-player keeps the tabs accessible. QF-UI-022: the Platforms sheet's Done button moved from the end of the list to the toolbar. Build passed; native suite 250/251 (1 skipped live YouTube probe). Runtime hit testing and VoiceOver behavior not re-checked in the simulator.
+
 ## QF-GLOBAL-SKIPPER-015 — iPad runtime layout audit (QF-003, 2026-12-10)
 
 Owner-approved iPad Air 11-inch (M4) simulator run (iOS 27.2), signed out, portrait and landscape. Found the floating tab bar covering content and search results: tab content never received the bar's inset (only Home padded itself by 88 pt). Fixed: shared `Layout.floatingTabBarClearance` (88 pt) used by Home, Filters, `GlassScreen` (Blocking, Stats and other glass screens) and the Settings form. Re-run in landscape: every tab now ends 22–44 pt above the bar; Stats "Export usage as CSV" was fully hidden and is now tappable. Also: the tab bar steps aside while the software keyboard is shown (landscape search results were under bar + keyboard), and opening a platform from Home dismisses the search keyboard. Those two keyboard changes are unverified: the simulator used a hardware keyboard, so no software keyboard appeared. Native suite 250/251 (1 skipped live YouTube probe). Findings not fixed are listed in KNOWN_ISSUES (QF-UI-020..024).

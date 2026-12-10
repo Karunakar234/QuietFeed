@@ -58,6 +58,9 @@ struct RootView: View {
                     .accessibilityLabel("Loading")
                 } else if didOnboard {
                     MainTabs()
+                        // A full-screen platform covers the tabs; VoiceOver must not reach the hidden tab bar
+                        // through it. The mini-player leaves the tabs usable, so they stay accessible then.
+                        .accessibilityHidden(session.platform != nil && !session.isMinimized)
                         // The open platform sits above the tabs, full screen or as the mini-player.
                         // It lives here rather than in a cover so shrinking it keeps the same web view playing.
                         .overlay {

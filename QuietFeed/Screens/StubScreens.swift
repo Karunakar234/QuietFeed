@@ -905,8 +905,12 @@ struct PlatformsSettingsSheet: View {
             symbol: "square.grid.2x2.fill"
         ) {
             SettingsPlatformsCard(settings: settings)
-            Button("Done") { dismiss() }
-                .buttonStyle(.app(.primary, .md))
+                // In the toolbar so it's reachable without scrolling past every platform.
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
         }
     }
 }

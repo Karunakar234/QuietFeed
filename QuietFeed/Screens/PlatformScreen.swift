@@ -679,16 +679,21 @@ struct PlatformScreen: View {
             } label: {
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     .frame(width: Layout.minTap, height: Layout.minTap)
+                    // The whole 44 pt square is tappable, not just the glyph; a near miss otherwise
+                    // falls through to the reveal-controls layer underneath.
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(isPlaying ? "Pause" : "Play")
             Button(action: expand) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Expand video")
             Button(action: close) {
                 Image(systemName: "xmark")
                     .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Close video")
         }
