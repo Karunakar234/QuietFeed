@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-ADS-021 — consolidated validation (2026-12-09)
+
+Phases 015–020 committed on qf-prime-audio-reliability: audio reset/error fallback, countdown validation, page lifecycle cleanup, reuse of scoped player discovery, and five regression fixtures. No tests or builds executed on these commits yet. Run consolidated JS and native checks in a draft PR; check divergence from main before merging. Signed-in device testing remains required. No Prime acceleration, seeking or protected stream changes; no measured performance claims.
+
 ## QF-PRIME-ADS-014 — native validation and merge decision
 
 JavaScript validation passed 174/174 on 9366d22. Both hosted native jobs cancelled without steps; no logs. Use compatible Xcode with the repository's MyApp scheme to build, test and run on a signed-in iPhone. Verify inline/mini-player concealment, natural audio restoration, delayed/failed Skip, Strict Watch/Leave, settings changes and session preservation. System fullscreen and PiP are not guaranteed covered. Do not retry identical CI indefinitely; keep PR #4 draft unless native verification succeeds or owner explicitly directs merge despite blocker.
