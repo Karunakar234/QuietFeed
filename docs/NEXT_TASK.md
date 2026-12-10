@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-021 — network filtering compatibility audit
+## QF-PRIME-STALL-022 — performance audit
 
-Phase 020 source `43894b9` releases obsolete concealment audio references and avoids restoring over external unmute changes. Fixtures `6349f81` cover immediate reveal and media replacement with external unmute. No builds or tests executed by the agent; native cover timing and actual playback remain unverified.
+Phase 021 reviewed AdBlocker.swift, WebModel.swift and bundled rules.json. The five native network patterns target DoubleClick, Google Syndication, Google Ad Services and two YouTube ad paths; no explicit Prime playback/CDN endpoint is blocked. Prime DEBUG NoNetworkRules and Unfiltered configurations omit native rule installation; normal and Release behavior remains unchanged. Cold rule compilation attaches asynchronously, so the configuration flag records intent, not proof of attachment before the first request. No confirmed Prime-specific network defect was established by source inspection. Do not add speculative Amazon domain blocks. Signed-in A/B playback validation remains necessary.
 
-Next: inspect Prime-specific network rule installation, provider exceptions and debug isolation; fix only confirmed compatibility defects. Preserve provider playback and YouTube/YouTube Music. Defer builds and tests per owner; execute consolidated JS/native and physical-device A/B validation when authorized. Do not claim mandatory ad removal or freeze resolution without evidence.
+Next: inspect Prime observer scheduling, repeated DOM discovery and stale references for confirmed performance defects. Preserve provider playback and YouTube/YouTube Music. Defer builds and tests per owner; execute consolidated JS/native and physical-device A/B validation when authorized. No tests or builds executed during phase 021. Do not claim mandatory ad removal or freeze resolution without evidence.
