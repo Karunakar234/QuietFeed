@@ -4,7 +4,7 @@
 
 Native build and tests now pass locally (simulator 235/236, 1 skipped; JS 174/174). Remaining is the physical check, which needs the owner's signed-in iPhone. First free an app slot on the device (the free developer profile is at its installed-app limit) or use a paid team. Then, in a DEBUG build of `main`, play a Prime title with ads and record the `[QF-AD]` lines for: inline and mini-player concealment, sound returning after a natural ad end, delayed or failed Skip, Strict Watch and Leave, switching modes mid-break, and the session surviving a platform switch. System fullscreen and PiP are not guaranteed covered. Record only what is seen.
 
-Also on the device: confirm the YouTube portrait player no longer shows the "More videos" row and drawer, and that the full-screen button works (uncommitted `WebModel.swift` change, style version 9).
+Also on the device: confirm the YouTube portrait player no longer shows the "More videos" row and drawer, and that the full-screen button works (`WebModel.swift`, style version 9).
 
 ## QF-PRIME-ADS-013 — validation checkpoint (2026-12-09)
 

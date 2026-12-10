@@ -196,7 +196,7 @@ final class WebModel: NSObject {
     /// checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider's top and bottom bars,
     /// which QuietFeed's capsule and navigation replace (QF-UNIFIED-HEADER-010). Sign-in, account, and
     /// consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 8
+    static let youTubeStyleVersion = 9
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -223,6 +223,10 @@ final class WebModel: NSObject {
             'ytm-feed-filter-chip-bar-renderer, .chip-bar { top: 0 !important; }',
             // The watch page's sticky player is fixed below the bar; its placeholder starts at the top (captured).
             '.sticky-player #player-container-id, .sticky-player .player-container { top: 0 !important; }',
+            // YouTube's portrait-actions experiment puts its full-screen action row and "More videos" drawer on the
+            // inline player: the row covers the full-screen button and the drawer spills over the description.
+            // Hide both inline in portrait, as YouTube does without the experiment; real full screen keeps them.
+            '@media (orientation: portrait) { body:not([faux-fullscreen="true"]) .enable-fullscreen-controls-for-portrait .fullscreen-action-menu, body:not([faux-fullscreen="true"]) .enable-fullscreen-controls-for-portrait .fullscreen-controls, body:not([faux-fullscreen="true"]) .fullscreen-controls-always-on .fullscreen-action-menu, body:not([faux-fullscreen="true"]) .fullscreen-controls-always-on .fullscreen-controls { display: none !important; } }',
             'ytm-feed-filter-chip-bar-renderer, ytm-chip-cloud-renderer, .chip-bar-contents { background: var(--qf-bg) !important; }',
             'ytm-pivot-bar-renderer { display: none !important; }',
             '.ytChipShapeChip { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
