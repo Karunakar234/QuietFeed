@@ -58,7 +58,6 @@ struct PlatformScreen: View {
     @State private var pictureInPictureExplanation: String?
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
-    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.defaultPrimeAdMode.rawValue
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
 
     private enum BrowserAccessibilityFocus: Hashable {
@@ -148,18 +147,6 @@ struct PlatformScreen: View {
                     if id != platform.id { intentRouter.pendingPlatformID = id }
                 }
             }
-            // Strict mode stopped a Prime ad with no Skip control: Leave, or watch it (never paused twice).
-            .overlay(alignment: .bottom) {
-                if !session.isMinimized, model?.primeAdStopped == true, saveFeedback == nil {
-                    PrimeAdStopBar(onLeave: { close() }, onWatch: { model?.resumePrimeAd() })
-                        .padding(.bottom, Space.s8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .onAppear { model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode) }
-            .onChange(of: primeAdMode) { _, mode in
-                model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: mode) ?? WebModel.defaultPrimeAdMode)
-            }
             .overlay(alignment: .bottom) {
                 if !session.isMinimized, let saveFeedback {
                     Banner(
@@ -231,13 +218,7 @@ struct PlatformScreen: View {
                 ZStack {
                     if let model {
                         WebViewContainer(model: model, colorScheme: colorScheme)
-                            .accessibilityHidden(minimized || model.primeAdCovered)
-                        // Cover both inline and in-app mini-player surfaces. System video fullscreen
-                        // is a separate presentation and is not guaranteed to show this SwiftUI view.
-                        if model.primeAdCovered {
-                            PrimeAdCover(compact: minimized, onReveal: { model.revealPrimePlayer() })
-                                .transition(.opacity)
-                        }
+                            .accessibilityHidden(minimized)
                         if !minimized { overlay(for: model) }
                     } else {
                         ProgressView().accessibilityLabel("Loading")
@@ -323,7 +304,7 @@ struct PlatformScreen: View {
         .task {
             start()
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
-            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode)
+            model?.configurePrimeSkipOnly()
             usage.begin(platformID: platform.id)
         }
         .onDisappear {
@@ -352,10 +333,6 @@ struct PlatformScreen: View {
         }
         .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
             session.setPictureInPicture(active)
-        }
-        .onChange(of: model?.primeAdStopped ?? false) { _, stopped in
-            // Strict's Leave / Watch choice needs the full page, not a hidden bar in the mini-player.
-            if stopped && session.isMinimized { expand() }
         }
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
@@ -543,17 +520,8 @@ struct PlatformScreen: View {
 
     private func minimize() {
         guard let model else { return }
-        if model.primeAdStopped {
-            miniPlayerExplanation = "Choose Watch Ad or Leave before minimizing a paused Prime Video advertisement."
-            return
-        }
         model.setMiniPlayerMode(true) { succeeded in
             if succeeded {
-                // A Strict stop may arrive while the asynchronous mini-player request is pending.
-                if model.primeAdStopped {
-                    model.setMiniPlayerMode(false)
-                    return
-                }
                 updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
                 accessibilityFocus = .miniPlayer
             } else {
@@ -1305,58 +1273,3 @@ struct QuickPostSheet: View {
     }
 }
 
-/// An app-owned cover, not a claim that the ad was removed or audio was muted.
-private struct PrimeAdCover: View {
-    let compact: Bool
-    let onReveal: () -> Void
-
-    var body: some View {
-        ZStack {
-            Color.black
-            if compact {
-                Image(systemName: "eye.slash")
-                    .font(.title3)
-                    .foregroundStyle(ObsidianGlass.secondaryText)
-            } else {
-                VStack(spacing: Space.s8) {
-                    Label("Advertisement covered", systemImage: "eye.slash")
-                        .font(TypeRole.footnote)
-                    Text("Video returns when the ad ends. Audio may continue.")
-                        .font(TypeRole.footnote)
-                        .multilineTextAlignment(.center)
-                    Button("Show player", action: onReveal)
-                        .buttonStyle(.bordered)
-                        .tint(ObsidianGlass.cyan)
-                        .accessibilityHint("Reveals the current provider video, which may still be an advertisement.")
-                }
-                .foregroundStyle(ObsidianGlass.secondaryText)
-                .padding(Space.s16)
-            }
-        }
-        .accessibilityElement(children: compact ? .ignore : .contain)
-        .accessibilityLabel("Advertisement covered. Audio may continue.")
-    }
-}
-
-/// Strict mode's choice after a Prime ad with no Skip control was paused once.
-private struct PrimeAdStopBar: View {
-    let onLeave: () -> Void
-    let onWatch: () -> Void
-
-    var body: some View {
-        HStack(spacing: Space.s12) {
-            Text("Ad paused. It can't be skipped.")
-                .font(TypeRole.footnote)
-                .foregroundStyle(ObsidianGlass.primaryText)
-            Spacer(minLength: 0)
-            Button("Watch Ad", action: onWatch)
-                .buttonStyle(.bordered)
-            Button("Leave", action: onLeave)
-                .buttonStyle(.borderedProminent)
-                .tint(ObsidianGlass.cyan)
-        }
-        .padding(Space.s12)
-        .obsidianGlassSurface(cornerRadius: Radius.lg)
-        .padding(.horizontal, Space.s16)
-    }
-}

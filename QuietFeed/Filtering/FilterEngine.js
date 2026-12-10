@@ -883,11 +883,22 @@
     var isAdSkip = function (node) {
       var label = controlLabel(node);
       return isVisible(node) && !NON_AD_SKIP.test(label) &&
-        (!pressOnly || isPrimeVideo || explicitAdSkip.test(label));
+        (isPrimeVideo ? (explicitAdSkip.test(label) || /^skip$/i.test(label)) :
+          (!pressOnly || explicitAdSkip.test(label)));
     };
-    var skip = queryDeepVisible(skipSelector, scope, isAdSkip) ||
+    function enabledSkip(node) {
+      return !!node && !node.disabled && node.getAttribute('aria-disabled') !== 'true' &&
+        (!isPrimeVideo || !node.closest('[disabled], [aria-disabled="true"], [inert]'));
+    }
+    var skip = isPrimeVideo ? queryDeepVisible(skipSelector, scope, function (node) {
+      return isAdSkip(node) && explicitAdSkip.test(controlLabel(node)) && enabledSkip(node);
+    }) : null;
+    if (!skip && isPrimeVideo) skip = queryDeepVisible(skipSelector, scope, function (node) {
+      return isAdSkip(node) && enabledSkip(node);
+    });
+    skip = skip || queryDeepVisible(skipSelector, scope, isAdSkip) ||
       findVisibleControlByText(pressOnly && !isPrimeVideo ? explicitAdSkip : /^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
-    var enabled = !!skip && !skip.disabled && skip.getAttribute('aria-disabled') !== 'true';
+    var enabled = enabledSkip(skip);
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
     var press = enabled && !duplicate && (!isPrimeVideo || state.primeSkipAttempts < 2);
@@ -942,7 +953,7 @@
     // Strict Ad-Free Mode: an ad with nothing to press is reported to the app, which offers a way out for as
     // long as the ad lasts. Playback is never paused, muted, or hidden here: a paused player can stay frozen,
     // and a loop fighting the provider's player is worse. The ad is not counted as removed.
-    if (state.strictAdFree && !enabled && !state.strictReported) {
+    if (!isPrimeVideo && state.strictAdFree && !enabled && !state.strictReported) {
       state.strictReported = true;
       post({ type: 'adNotice', active: true });
       adLog({ mode: 'generic', ad: 'yes', strict: 'notice', outcome: 'not-removed' });

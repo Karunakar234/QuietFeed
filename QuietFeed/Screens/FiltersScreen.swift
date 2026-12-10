@@ -8,7 +8,6 @@ struct FiltersScreen: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
-    @AppStorage(WebModel.primeAdModeKey) private var primeAdMode = WebModel.defaultPrimeAdMode.rawValue
     @State private var query = ""
     @State private var presetToPreview: FilterPresetKind?
 
@@ -38,14 +37,6 @@ struct FiltersScreen: View {
         }
     }
 
-    private var primeAdModeDetail: String {
-        switch WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode {
-        case .standard: return "Presses Prime's Skip button when one appears. Other ads play normally."
-        case .conceal: return "Detected ads still play behind a cover in QuietFeed's inline and in-app mini-player views. System fullscreen and Picture in Picture may show ads; return to inline playback for the cover. Audio may continue. Ads are not removed."
-        case .strict: return "Detected ads without Skip are paused once when possible, with a choice to leave or watch them."
-        }
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -54,20 +45,6 @@ struct FiltersScreen: View {
                     GlassSectionCard("Home", symbol: "house") {
                         ToggleRow(title: "Show Focus Mode card", subtitle: "Controls only the Focus card on Home.",
                                   isOn: $showFocusModeCard)
-                    }
-                    GlassSectionCard("Prime Video ads", symbol: "rectangle.slash") {
-                        VStack(alignment: .leading, spacing: Space.s8) {
-                            Picker("Prime Video ads", selection: $primeAdMode) {
-                                ForEach(WebModel.PrimeAdMode.allCases) { Text($0.title).tag($0.rawValue) }
-                            }
-                            .pickerStyle(.segmented)
-                            Text("Requires Prime Video → Skip ads to be enabled. Saved mode choices are preserved.")
-                                .font(TypeRole.footnote)
-                                .foregroundStyle(ObsidianGlass.secondaryText)
-                            Text(primeAdModeDetail)
-                                .font(TypeRole.footnote)
-                                .foregroundStyle(ObsidianGlass.secondaryText)
-                        }
                     }
                     if !quickControls.isEmpty {
                         GlassSectionCard("Quick controls", symbol: "slider.horizontal.3") {
