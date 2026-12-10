@@ -1,5 +1,9 @@
 # Project State
 
+## QF-GLOBAL-SKIPPER-005 — authentication probe lifecycle
+
+Source `3141dbe` tracks the delayed authentication probe task, cancels and invalidates superseded work on navigation, process termination and shutdown, checks cancellation after JavaScript evaluation, and closes outstanding load signposts on shutdown. Account data and provider filter paths are unchanged. Static review only; no builds or tests manually executed. Native compilation and cancellation behavior remain unverified; no dedicated native fixture added in this phase.
+
 ## QF-GLOBAL-SKIPPER-004 — per-check player scope reuse
 
 Source `b10c527` resolves the generic press-only player once per synchronous ad check, avoids an unused document player lookup and drops disconnected/ended tracked media when scope is missing. No persistent scope cache introduced. Fixture `ca80450` covers player removal and rediscovery. No builds/tests manually executed, performance and live compatibility unmeasured. Prime and dedicated YouTube paths retained.
