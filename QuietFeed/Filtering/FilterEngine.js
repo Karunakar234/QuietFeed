@@ -615,13 +615,16 @@
       post({ type: 'primeAdStop', active: true });
       primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
     }
-    if (ad.mode === 'conceal' && media && !ad.muteReverted) {
-      // Release inactive elements immediately instead of retaining every replacement.
+    if (ad.mode === 'conceal') {
+      // Release inactive elements even if no replacement is currently eligible.
+      // Do not overwrite an external unmute that occurred before replacement.
       ad.saved = ad.saved.filter(function (x) {
         if (x.media === media) return true;
-        try { x.media.muted = x.muted; } catch (e) {}
+        try { if (x.media.muted) x.media.muted = x.muted; } catch (e) {}
         return false;
       });
+    }
+    if (ad.mode === 'conceal' && media && !ad.muteReverted) {
       if (!ad.saved.some(function (x) { return x.media === media; })) {
         ad.saved.push({ media: media, muted: media.muted });
         try { media.muted = true; } catch (e) {
@@ -651,7 +654,8 @@
   }
   function primeRestoreAudio(ad) {
     (ad.saved || []).forEach(function (x) {
-      try { x.media.muted = x.muted; } catch (e) {}
+      // Restore only the mute state still owned by this handler.
+      try { if (x.media.muted) x.media.muted = x.muted; } catch (e) {}
     });
     ad.saved = [];
   }
