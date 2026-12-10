@@ -59,3 +59,33 @@ test('generic: unscoped ad controls are ignored', async () => {
     assert.deepEqual(page.clicks, []);
   } finally { page.close(); }
 });
+
+
+// QF-GLOBAL-SKIPPER-003: bounded attempts per observed break.
+test('generic: a persistent ad receives only one Skip attempt across cooldowns', { timeout: 12000 }, async () => {
+  const page = setup('<div class="player"><video></video>' + ad + skip + '</div>');
+  try {
+    await tick(4500);
+    assert.deepEqual(page.clicks, ['skip']);
+    const old = page.document.getElementById('skip');
+    const replacement = old.cloneNode(true);
+    replacement.addEventListener('click', () => page.clicks.push('replacement'));
+    old.replaceWith(replacement);
+    await tick(1300);
+    assert.deepEqual(page.clicks, ['skip']);
+  } finally { page.close(); }
+});
+
+test('generic: a reused Skip control is eligible after an observed ad boundary', async () => {
+  const page = setup('<div class="player"><video></video>' + ad + skip + '</div>');
+  try {
+    await tick(1300);
+    assert.deepEqual(page.clicks, ['skip']);
+    const timer = page.document.querySelector('.ad-timer');
+    timer.remove();
+    await tick(700);
+    page.document.querySelector('.player').append(timer);
+    await tick(1300);
+    assert.deepEqual(page.clicks, ['skip', 'skip']);
+  } finally { page.close(); }
+});
