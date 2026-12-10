@@ -1,4 +1,5 @@
 import AVFAudio
+import CryptoKit
 import Foundation
 import Observation
 import os
@@ -133,6 +134,15 @@ final class WebModel: NSObject {
             assertionFailure("FilterEngine.js missing from the bundle")
             return ""
         }
+        #if DEBUG
+        #if targetEnvironment(simulator)
+        let environment = "simulator"
+        #else
+        let environment = "native"
+        #endif
+        let digest = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
+        print("[QF-ENGINE] environment=\(environment) sha256=\(digest) bytes=\(source.utf8.count)")
+        #endif
         return source
     }()
 

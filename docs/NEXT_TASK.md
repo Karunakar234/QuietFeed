@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-STALL-008 — simulator and engine identity
+
+Owner simulator capture confirms no Prime network probe output and a 30-second preroll stall at 1s with ready=4, network=2, paused=no, seeking=no, buffered=29s. Park occurs after suspected deadlock, not before. Root cause unresolved. DEBUG bundle loader now emits one QF-ENGINE environment, SHA256 of loaded UTF-8 engine and byte count. Compare with shasum -a 256 QuietFeed/Filtering/FilterEngine.js; test actual iPhone, then inspect WKWebView configuration if reproduced. No provider playback changes. Native compilation not executed for this commit.
+
 ## QF-PRIME-STALL-004 — native lifecycle isolation
 
 Prime now leaves recommended audio-interruption resumption to its provider player instead of calling play() on the first document media element or optimistically reporting playing. DEBUG fixed lifecycle markers record park, unpark, shutdown, audio interruption and app activation transitions. Other providers unchanged. No confirmed connection to the reported preroll stall; native compilation and device behavior not yet verified. Review polling overhead next, then consolidated validation. If an interruption leaves Prime paused, use its own Play control.
