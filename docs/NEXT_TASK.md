@@ -1,5 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-015 — consolidated regression preparation
+## QF-PRIME-STALL-VALIDATE — awaiting owner authorization
 
-Physical-device protocol prepared in docs/modules/PLAYBACK.md; not executed. Owner requests no builds. Review the cumulative Prime changes, prepare focused regression coverage for debug flag isolation and lifecycle/recovery behavior, and document outstanding verification. Do not trigger CI or build until owner authorizes. Device results remain pending.
+Consolidated the three Prime launch-flag checks in one nonisolated, pure provider-scoped helper and added a Swift regression covering absent/exact flags, provider isolation and Release behavior. Existing lifecycle/recovery checks remain device-validation items; no new runtime results. Reviewed cumulative source paths; no build or tests executed, CI deferred per owner. Prior JS result 186/186 applies only to f4d1ae2, not this head. Native Xcode compatibility and signed-in device playback remain pending.
+
+When authorized, run consolidated JS and native tests on compatible Xcode, then the physical-device protocol in docs/modules/PLAYBACK.md. Record actual outcomes in TEST_STATUS. Do not claim freeze resolution or mandatory ad removal. No further speculative implementation required before comparison.

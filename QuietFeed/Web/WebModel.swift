@@ -426,7 +426,7 @@ final class WebModel: NSObject {
         var installNetworkRules = true
         #if DEBUG
         if platform.id == "amazon_prime" {
-            installNetworkRules = !primeUnfilteredComparison && !ProcessInfo.processInfo.arguments.contains("-QFPrimeNoNetworkRules")
+            installNetworkRules = !primeUnfilteredComparison && !Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeNoNetworkRules")
             print("[QF-PRIME-CONFIG] networkRules=\(installNetworkRules) gestureMediaTypes=\(config.mediaTypesRequiringUserActionForPlayback.rawValue) airPlay=\(config.allowsAirPlayForMediaPlayback)")
             #if !os(macOS)
             print("[QF-PRIME-CONFIG] inline=\(config.allowsInlineMediaPlayback) pip=\(config.allowsPictureInPictureMediaPlayback)")
@@ -1175,8 +1175,12 @@ final class WebModel: NSObject {
 
     // Launch-scoped diagnostic only. Existing navigation/account security remains in force.
     private var primeUnfilteredComparison: Bool {
+        Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeUnfiltered")
+    }
+
+    nonisolated static func primeIsolationEnabled(platformID: String, arguments: [String], flag: String) -> Bool {
         #if DEBUG
-        return platform.id == "amazon_prime" && ProcessInfo.processInfo.arguments.contains("-QFPrimeUnfiltered")
+        return platformID == "amazon_prime" && arguments.contains(flag)
         #else
         return false
         #endif
@@ -1206,7 +1210,7 @@ final class WebModel: NSObject {
         var installPlaybackBridge = true
         #if DEBUG
         if platform.id == "amazon_prime" {
-            installPlaybackBridge = !ProcessInfo.processInfo.arguments.contains("-QFPrimeNoPlaybackBridge")
+            installPlaybackBridge = !Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeNoPlaybackBridge")
             print("[QF-PRIME-CONFIG] playbackBridge=\(installPlaybackBridge)")
         }
         #endif

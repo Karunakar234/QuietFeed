@@ -1,5 +1,10 @@
 # Playback
 
+## QF-PRIME-STALL-015 — regression preparation
+
+Consolidated the three Prime launch-flag checks in one nonisolated, pure provider-scoped helper and added a Swift regression covering absent/exact flags, provider isolation and Release behavior. Existing lifecycle/recovery checks remain device-validation items; no new runtime results. Reviewed cumulative source paths; no build or tests executed, CI deferred per owner. Prior JS result 186/186 applies only to f4d1ae2, not this head. Native Xcode compatibility and signed-in device playback remain pending.
+
+
 ## QF-PRIME-STALL-014 — physical-device comparison protocol (prepared, not executed)
 
 Use the same signed-in Prime account, title, network and device; ad creatives and durations may vary, so record actual break duration and repeat inconclusive cases. Preserve the account store and do not clear website data. Start a fresh app process for each configuration. Record device versus simulator, OS, app commit, engine fingerprint when available, QF-PRIME-CONFIG settings, whether the ad completes, whether content begins, stall position, buffering fields when available, and UI responsiveness. Never record account data, tokens, or private URLs.

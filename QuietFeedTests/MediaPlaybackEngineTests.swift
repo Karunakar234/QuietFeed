@@ -4,6 +4,23 @@ import Testing
 @testable import QuietFeed
 
 @Suite struct MediaPlaybackEngineTests {
+
+    @Test func primeIsolationFlagsAreExplicitAndProviderScoped() {
+        let flags = ["-QFPrimeUnfiltered", "-QFPrimeNoNetworkRules", "-QFPrimeNoPlaybackBridge"]
+        for flag in flags {
+            #expect(!WebModel.primeIsolationEnabled(platformID: "amazon_prime", arguments: [], flag: flag))
+            #expect(!WebModel.primeIsolationEnabled(platformID: "amazon_prime", arguments: [flag + "-other"], flag: flag))
+            for provider in ["youtube", "youtube_music", "netflix", "spotify"] {
+                #expect(!WebModel.primeIsolationEnabled(platformID: provider, arguments: flags, flag: flag))
+            }
+            #if DEBUG
+            #expect(WebModel.primeIsolationEnabled(platformID: "amazon_prime", arguments: [flag], flag: flag))
+            #else
+            #expect(!WebModel.primeIsolationEnabled(platformID: "amazon_prime", arguments: [flag], flag: flag))
+            #endif
+        }
+    }
+
     @Test func stalePlaybackEventsCannotReplaceTheActiveSession() {
         var machine = PlaybackStateMachine()
         let first = machine.begin(platformID: "youtube", mediaKey: "first")

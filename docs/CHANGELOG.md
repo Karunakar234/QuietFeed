@@ -1,5 +1,10 @@
 # Development Changelog
 
+## QF-PRIME-STALL-015 — regression preparation
+
+Consolidated the three Prime launch-flag checks in one nonisolated, pure provider-scoped helper and added a Swift regression covering absent/exact flags, provider isolation and Release behavior. Existing lifecycle/recovery checks remain device-validation items; no new runtime results. Reviewed cumulative source paths; no build or tests executed, CI deferred per owner. Prior JS result 186/186 applies only to f4d1ae2, not this head. Native Xcode compatibility and signed-in device playback remain pending.
+
+
 ## QF-PRIME-STALL-014 — validation preparation
 
 Prepared signed-in physical-device A/B comparison protocol in docs/modules/PLAYBACK.md, including configuration checks, sanitized observations, interpretation and recovery checks. No source changes, builds or tests. All device outcomes remain pending.
