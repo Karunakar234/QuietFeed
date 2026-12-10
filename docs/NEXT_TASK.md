@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-SKIP-ONLY — consolidated validation
+
+Five implementation phases and three additional synthetic regression tests are committed. Production uses official Skip only; the native mode picker, cover and pause controls, presentation bridge state and shared Prime Strict notices are removed. The legacy JS modes remain in the engine for fixture compatibility. Validate full JS suite, native compilation using compatible Xcode, filter toggles, mini-player and signed-in playback. Mandatory ads without Skip still play. No ad acceleration or protected stream modification. No tests or builds on this feature branch verified yet.
+
 ## QF-PRIME-SKIP-ONLY — validate single-mode Prime handling
 
 Owner requested removing Conceal and Strict modes. Native app always selects Standard, ignores saved legacy mode choices, removes mode picker and cover/stop UI, and retains the existing automatic official Skip rule. Mandatory ads still play; no acceleration or stream removal is claimed. Legacy engine modes remain for fixture compatibility. Validate native build, rule toggles, mini-player, and signed-in playback. No build or test executed for this change.
