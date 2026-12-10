@@ -802,13 +802,13 @@
   }
   // Media the page is playing right now, wherever it lives (document, shadow root, or off the page).
   function playingMedia() {
-    var candidates = Array.prototype.slice.call(document.querySelectorAll('video, audio'));
-    if (state.playedMedia) candidates.push(state.playedMedia);
-    for (var i = 0; i < candidates.length; i++) {
-      var m = candidates[i];
-      if (m && !m.paused && !m.ended) return m;
-    }
-    return null;
+    // Ignore feed previews without a local player boundary. Discover open shadow
+    // media even when the provider never invokes the JavaScript play hook.
+    var tracked = state.playedMedia;
+    if (tracked && tracked.isConnected && !tracked.paused && !tracked.ended && genericPlayerScope(tracked)) return tracked;
+    return queryDeepVisible('video, audio', document, function (media) {
+      return media.isConnected && !media.paused && !media.ended && !!genericPlayerScope(media);
+    });
   }
   function platformId() {
     return state.rules.length && state.rules[0].platformId ? state.rules[0].platformId : 'unknown';
@@ -914,7 +914,7 @@
       '#movie_player, .html5-video-player, #dv-web-player, ' +
       '[class*="atvwebplayersdk-player"], [class~="ad-showing"], [class~="ad-interrupting"]'
     );
-    var genericProvider = !isPrimeVideo && isPressOnly();
+    var genericProvider = !isPrimeVideo && !dedicatedYouTube() && isPressOnly();
     if (genericProvider) {
       var activeMedia = playingMedia();
       player = genericPlayerScope(activeMedia);
@@ -1144,6 +1144,7 @@
         (state.playedMedia.ended || (!state.playedMedia.isConnected && !/(^|\.)spotify\.com$/.test(location.hostname)))) {
       state.playedMedia = null;
     }
+    if (!dedicatedYouTube() && isPressOnly()) return !!playingMedia();
     if (/(^|\.)spotify\.com$/.test(location.hostname)) return !!state.playedMedia ||
       document.getElementsByTagName('audio').length > 0 || document.getElementsByTagName('video').length > 0;
     if (document.getElementsByTagName('video').length > 0 || document.getElementsByTagName('audio').length > 0) return true;
