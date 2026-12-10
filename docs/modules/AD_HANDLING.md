@@ -336,3 +336,7 @@ Filters > Prime Video ads. Prime only; other providers are unchanged. In every m
 | Strict Leave | Passed: owner tapped Leave; the page closed with the ad still paused |
 | Strict Watch Ad | Pending: not tapped. `strict-resume result=played|failed` is now logged |
 | Fullscreen and landscape cover, consecutive ads on the device | Pending |
+
+## Native validation (QF-PRIME-ADS-014, 2026-12-09)
+
+Prime reliability work (PR #4) is merged. Native build and unit tests pass on the simulator (235/236, 1 skipped by design); JS fixtures 174/174. Signed-in iPhone behavior is still UNVERIFIED — see NEXT_TASK.
