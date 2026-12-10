@@ -612,20 +612,31 @@
     if (ad.mode === 'accelerate') {
       // Experimental desktop-extension parity: a single public media-rate request,
       // never a seek, stream modification or retry against a provider reset.
-      if (ad.acceleratedMedia && ad.acceleratedMedia.media !== media) primeRestoreAcceleration(ad);
+      if (ad.acceleratedMedia && ad.acceleratedMedia.media !== media) {
+        primeRestoreAcceleration(ad);
+        // A player replacement is ambiguous: release ownership, never apply
+        // the old ad's media settings to a newly selected video.
+        ad.accelerationRejected = true;
+      }
+      if (ad.acceleratedMedia && (media.paused || media.readyState === 0 ||
+          media.playbackRate !== 16 || !media.muted || (state.primeWaiting && state.primeWaiting() >= 6))) {
+        primeRestoreAcceleration(ad);
+        ad.accelerationRejected = true;
+        primeLog({ event: 'acceleration-reverted' });
+      }
       if (!ad.accelerationRejected && media && !media.paused && media.readyState > 0) {
-        if (ad.acceleratedMedia) {
-          if (media.playbackRate !== 16 || !media.muted || (state.primeWaiting && state.primeWaiting() >= 6)) {
-            primeRestoreAcceleration(ad);
-            ad.accelerationRejected = true;
-            primeLog({ event: 'acceleration-reverted' });
-          }
-        } else if (!skipVisible || state.primeSkipUnconfirmed) {
-          ad.acceleratedMedia = { media: media, rate: media.playbackRate, muted: media.muted };
+        if (!ad.acceleratedMedia && (!skipVisible || state.primeSkipUnconfirmed)) {
+          ad.acceleratedMedia = { media: media, rate: media.playbackRate, muted: media.muted, rateOwned: false, muteOwned: false };
           try {
-            media.playbackRate = 16;
+            if (media.playbackRate !== 16) {
+              media.playbackRate = 16;
+              ad.acceleratedMedia.rateOwned = media.playbackRate === 16;
+            }
             if (media.playbackRate !== 16) throw new Error('unsupported rate');
-            media.muted = true;
+            if (!media.muted) {
+              media.muted = true;
+              ad.acceleratedMedia.muteOwned = media.muted;
+            }
             primeLog({ event: 'acceleration-requested' });
           } catch (e) {
             primeRestoreAcceleration(ad);
@@ -685,8 +696,8 @@
     var saved = ad.acceleratedMedia;
     if (!saved) return;
     ad.acceleratedMedia = null;
-    try { if (saved.media.playbackRate === 16) saved.media.playbackRate = saved.rate; } catch (e) {}
-    try { if (saved.media.muted) saved.media.muted = saved.muted; } catch (e) {}
+    try { if (saved.rateOwned && saved.media.playbackRate === 16) saved.media.playbackRate = saved.rate; } catch (e) {}
+    try { if (saved.muteOwned && saved.media.muted) saved.media.muted = saved.muted; } catch (e) {}
   }
   function primeRestoreAudio(ad) {
     (ad.saved || []).forEach(function (x) {
