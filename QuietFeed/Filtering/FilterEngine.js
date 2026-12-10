@@ -619,14 +619,15 @@
         ad.accelerationRejected = true;
       }
       if (ad.acceleratedMedia && (media.paused || media.readyState === 0 ||
-          media.playbackRate !== 16 || !media.muted || (state.primeWaiting && state.primeWaiting() >= 6))) {
+          media.playbackRate !== 16 || !media.muted || primeAccelerationStalled(ad.acceleratedMedia, now))) {
         primeRestoreAcceleration(ad);
         ad.accelerationRejected = true;
         primeLog({ event: 'acceleration-reverted' });
       }
       if (!ad.accelerationRejected && media && !media.paused && media.readyState > 0) {
         if (!ad.acceleratedMedia && (!skipVisible || state.primeSkipUnconfirmed)) {
-          ad.acceleratedMedia = { media: media, rate: media.playbackRate, muted: media.muted, rateOwned: false, muteOwned: false };
+          ad.acceleratedMedia = { media: media, rate: media.playbackRate, muted: media.muted, rateOwned: false, muteOwned: false,
+            progressAt: now, position: media.currentTime };
           try {
             if (media.playbackRate !== 16) {
               media.playbackRate = 16;
@@ -691,6 +692,15 @@
       post({ type: 'primeCoverHeartbeat' });
     }
     reportPrimeFrame(false);
+  }
+  // Measure the experiment from its own start, not from the player's earlier idle time.
+  function primeAccelerationStalled(saved, now) {
+    var position = saved.media.currentTime;
+    if (Number.isFinite(position) && position !== saved.position) {
+      saved.position = position;
+      saved.progressAt = now;
+    }
+    return now - saved.progressAt >= MUTE_STALL_MS;
   }
   function primeRestoreAcceleration(ad) {
     var saved = ad.acceleratedMedia;
