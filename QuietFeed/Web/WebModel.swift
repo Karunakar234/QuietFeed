@@ -1804,7 +1804,7 @@ final class WebModel: NSObject {
                   navGuard.isTrustedMessageOrigin(host: topHost, isMainFrame: true) else { return }
             if type == "primeFrameDiagnostic" {
                 #if DEBUG
-                let allowed = ["ad-start", "ad-end", "conceal-start", "strict-stop", "strict-resume", "skip-unconfirmed", "handling-end", "mute-reverted", "deadlock-suspect", "deadlock-cleared", "playing", "pause", "waiting", "stalled", "ended", "error"]
+                let allowed = ["ad-start", "ad-end", "conceal-start", "strict-stop", "strict-resume", "skip-unconfirmed", "handling-end", "mute-reverted", "deadlock-suspect", "deadlock-cleared", "playing", "pause", "waiting", "stalled", "ended", "error", "acceleration-requested", "acceleration-rejected", "acceleration-reverted", "acceleration-restored", "acceleration-restore-failed"]
                 if let event = body["event"] as? String, allowed.contains(event) {
                     print("[QF-PRIME-ADS] frame=child event=\(event)")
                 }
