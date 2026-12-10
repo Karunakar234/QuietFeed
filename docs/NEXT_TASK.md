@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-004 — generic player lifecycle and performance review
+## QF-GLOBAL-SKIPPER-005 — WebView and session lifecycle review
 
-Phase 002 regression fixtures `605125d` cover scoped player discovery and enabled controls. Phase 003 source `d70996b` bounds generic press-only Skip attempts to one per observed break, resets tracking when the ad ends or scoped media disappears, and leaves Prime and dedicated YouTube paths unchanged. Fixtures `663bc95` cover persistent ads, replacement controls and reuse after a detected boundary. No builds or tests manually executed; live behavior remains unverified. A continuous multi-ad pod may receive only one attempt by design.
+Phase 004 source `b10c527` reuses generic player scope within a synchronous check and avoids redundant document lookup; fixture `ca80450` covers replacement discovery. No builds or tests manually executed; runtime impact unmeasured.
 
-Next: inspect repeated generic player discovery and stale references, then review app-wide WebView/session lifecycle, memory, accessibility, navigation and Fire TV backlog. Implement only confirmed bounded improvements. Preserve Obsidian Glass, authentication, Prime DEBUG-only experimental mode and YouTube/YouTube Music. No builds, test execution or manual CI until authorized; automatic CI may run on pushes. Do not claim universal ad removal.
+Next: inspect WebModel and PlayerSession teardown, observer/task cancellation and bounded session ownership for confirmed lifecycle defects. Add focused regression fixtures and preserve account stores, Obsidian Glass, existing Prime DEBUG-only experimental mode, YouTube and YouTube Music. Continue application-wide accessibility, navigation, Fire TV and security backlog after lifecycle review. No builds/tests/manual CI until authorized; pushes may trigger automatic CI. Do not claim universal ad removal.
