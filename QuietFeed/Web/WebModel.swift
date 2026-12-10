@@ -33,23 +33,6 @@ final class WebModel: NSObject {
     /// True while an ad with no Skip control is playing and Strict Ad-Free Mode is on (QF-ZERO-ADS-001).
     /// Playback is never touched; the screen offers a way out until the ad ends.
     private(set) var adNoticeActive = false
-    /// Conceal mode: a confirmed Prime ad with no Skip control is playing, muted; the screen covers the player.
-    private(set) var primeAdCovered = false
-    /// Strict mode: a Prime ad with no Skip control was paused once; the screen offers Leave or Watch ad.
-    private(set) var primeAdStopped = false
-    // Child frame reports expire if the frame navigates or disappears without pagehide.
-    private struct PrimeFrameAd {
-        let frame: WKFrameInfo
-        let covered: Bool
-        let stopped: Bool
-        let updatedAt: Date
-    }
-    @ObservationIgnored private var primeFrameAds: [UUID: PrimeFrameAd] = [:]
-    @ObservationIgnored private var primeFrameExpiryTask: Task<Void, Never>?
-    @ObservationIgnored private var primeMainCovered = false
-    @ObservationIgnored private var primeMainCoverRenewedAt: ContinuousClock.Instant?
-    private static let primeMainCoverLease: Duration = .seconds(7)
-    @ObservationIgnored private var primeMainStopped = false
     @ObservationIgnored private var primeKnownFrames: [UUID: WKFrameInfo] = [:]
     @ObservationIgnored private var primeSettingsRevision = 0
 
@@ -58,7 +41,7 @@ final class WebModel: NSObject {
         Task { @MainActor [weak self] in
             guard let self, self.primeSettingsRevision == revision,
                   self.primeKnownFrames[id] != nil else { return }
-            let mode = Self.primeAdMode.rawValue
+            let mode = "standard"
             let enabled = self.navGuard.rules.contains { $0.action == FilterRule.Action.skipAds }
             do {
                 _ = try await self.webView.callAsyncJavaScript(
@@ -68,8 +51,6 @@ final class WebModel: NSObject {
             } catch {
                 if self.primeSettingsRevision == revision {
                     self.primeKnownFrames.removeValue(forKey: id)
-                    self.primeFrameAds.removeValue(forKey: id)
-                    self.refreshPrimeFrameState()
                 }
             }
         }
@@ -80,63 +61,11 @@ final class WebModel: NSObject {
         for (id, frame) in primeKnownFrames { syncPrimeFrame(frame, id: id) }
     }
 
-    private func refreshPrimeFrameState() {
-        primeAdCovered = primeMainCovered || primeFrameAds.values.contains { $0.covered }
-        primeAdStopped = primeMainStopped || primeFrameAds.values.contains { $0.stopped }
-    }
-
     private func clearPrimeFrameState() {
-        primeFrameExpiryTask?.cancel()
-        primeFrameExpiryTask = nil
-        primeFrameAds.removeAll()
         primeKnownFrames.removeAll()
         primeSettingsRevision += 1
-        primeMainCovered = false
-        primeMainCoverRenewedAt = nil
-        primeMainStopped = false
-        refreshPrimeFrameState()
     }
 
-    private func receivePrimeFrameState(_ body: [String: Any], frame: WKFrameInfo) {
-        guard let raw = body["frameID"] as? String, raw.count == 36,
-              let id = UUID(uuidString: raw),
-              let covered = body["covered"] as? Bool,
-              let stopped = body["stopped"] as? Bool else { return }
-        if !covered && !stopped {
-            primeFrameAds.removeValue(forKey: id)
-        } else {
-            guard primeFrameAds[id] != nil || primeFrameAds.count < 16 else { return }
-            primeFrameAds[id] = PrimeFrameAd(frame: frame, covered: covered, stopped: stopped, updatedAt: .now)
-        }
-        refreshPrimeFrameState()
-        ensurePrimeCoverExpiry()
-    }
-
-    /// A lost end-of-ad message must not leave the main player behind a black screen.
-    /// The main document renews its cover only while its detection remains active.
-    private func ensurePrimeCoverExpiry() {
-        guard primeMainCovered || !primeFrameAds.isEmpty else { return }
-        guard primeFrameExpiryTask == nil else { return }
-        primeFrameExpiryTask = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                guard !Task.isCancelled, let self else { return }
-                self.primeFrameAds = self.primeFrameAds.filter { Date.now.timeIntervalSince($0.value.updatedAt) < 7 }
-                if self.primeMainCovered, let renewed = self.primeMainCoverRenewedAt,
-                   renewed.duration(to: .now) >= Self.primeMainCoverLease {
-                    self.primeMainCovered = false
-                    self.primeMainCoverRenewedAt = nil
-                    // Restore saved audio if the document is still alive; never seek or force play.
-                    _ = try? await self.webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.primeRevealPlayer();")
-                }
-                self.refreshPrimeFrameState()
-                if self.primeFrameAds.isEmpty && !self.primeMainCovered {
-                    self.primeFrameExpiryTask = nil
-                    return
-                }
-            }
-        }
-    }
     /// The page's extra tabs: pop-ups it opened, sign-in tabs, and Open in New Tab (QF-AUTH-BROWSER-001).
     private(set) var tabs: [BrowserTab] = []
     /// The tab on screen over the page; nil shows the page itself.
@@ -608,70 +537,11 @@ final class WebModel: NSObject {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    /// Legacy mode values retained for compatibility; production uses only Standard (official Skip).
-    enum PrimeAdMode: String, CaseIterable, Identifiable {
-        case standard, conceal, strict
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .standard: return "Standard"
-            case .conceal: return "Conceal"
-            case .strict: return "Strict"
-            }
-        }
-    }
-    static let primeAdModeKey = "primeAdMode"
-    static let defaultPrimeAdMode: PrimeAdMode = .standard
-    static var primeAdMode: PrimeAdMode {
-        .standard
-    }
-
-    /// Applies a mode change to the open Prime page now; new pages read it when their scripts install.
-    func setPrimeAdMode(_ mode: PrimeAdMode) {
+    /// Keep existing and future Prime documents on official Skip only.
+    func configurePrimeSkipOnly() {
         guard platform.id == "amazon_prime" else { return }
         webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('standard');")
         syncKnownPrimeFrames()
-        // Future child documents should also receive the current mode.
-        let controller = webView.configuration.userContentController
-        controller.removeAllUserScripts()
-        installScripts(navGuard.rules, into: controller)
-    }
-
-    /// Explicitly reveal the provider player if its cover outlasts the visible ad.
-    /// No seeking, autoplay, or navigation: the provider owns playback.
-    func revealPrimePlayer() {
-        guard platform.id == "amazon_prime" else { return }
-        primeMainCovered = false
-        primeMainCoverRenewedAt = nil
-        let coveredFrames = primeFrameAds.filter { $0.value.covered }
-        for (id, entry) in coveredFrames {
-            primeFrameAds.removeValue(forKey: id)
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                _ = try? await self.webView.callAsyncJavaScript(
-                    "window.__stillfeed && window.__stillfeed.primeRevealPlayer();",
-                    arguments: [:], in: entry.frame, contentWorld: .page)
-            }
-        }
-        refreshPrimeFrameState()
-        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.primeRevealPlayer();")
-    }
-
-    /// "Watch ad" after a Strict stop: Prime's player plays again, and this ad is not paused a second time.
-    func resumePrimeAd() {
-        primeMainStopped = false
-        let stoppedFrames = primeFrameAds.filter { $0.value.stopped }
-        for (id, entry) in stoppedFrames {
-            primeFrameAds.removeValue(forKey: id)
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                _ = try? await self.webView.callAsyncJavaScript(
-                    "window.__stillfeed && window.__stillfeed.primeResume();",
-                    arguments: [:], in: entry.frame, contentWorld: .page)
-            }
-        }
-        refreshPrimeFrameState()
-        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.primeResume();")
     }
 
     /// Platforms whose pages play video: full screen and Picture in Picture.
@@ -1232,13 +1102,6 @@ final class WebModel: NSObject {
         navGuard = NavigationGuard(platform: platform, rules: rules)
         if platform.id == "amazon_prime" {
             syncKnownPrimeFrames()
-            if !rules.contains(where: { $0.action == FilterRule.Action.skipAds }) {
-                primeFrameAds.removeAll()
-                primeMainCovered = false
-                primeMainCoverRenewedAt = nil
-                primeMainStopped = false
-                refreshPrimeFrameState()
-            }
         }
         diagnostics.enabledFilterNames = rules.map(\.title)
         let controller = webView.configuration.userContentController
@@ -1258,7 +1121,7 @@ final class WebModel: NSObject {
         // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
         let source = Self.engineSource
             + "\nwindow.__stillfeed && window.__stillfeed.setAdDiagnostics(\(Self.adDiagnosticsEnabled));"
-            + "\nwindow.__stillfeed && window.__stillfeed.setPrimeAdMode('\(Self.primeAdMode.rawValue)');"
+            + "\nwindow.__stillfeed && window.__stillfeed.setPrimeAdMode('standard');"
             + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
         // Most rules only need the main document. Child-frame injection is reserved for the
         // playback rule because some streaming players host their media controls in a frame.
@@ -1843,7 +1706,7 @@ final class WebModel: NSObject {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let host = message.frameInfo.securityOrigin.host
         // Narrow exception: only Prime ad UI state, never other bridge capabilities.
-        if ["primeFrameAdState", "primeFrameReady", "primeFrameGone", "primeFrameDiagnostic"].contains(type) {
+        if ["primeFrameReady", "primeFrameGone", "primeFrameDiagnostic"].contains(type) {
             guard message.webView === webView,
                   !message.frameInfo.isMainFrame,
                   message.frameInfo.securityOrigin.protocol == "https",
@@ -1863,8 +1726,6 @@ final class WebModel: NSObject {
                   let id = UUID(uuidString: raw) else { return }
             if type == "primeFrameGone" {
                 primeKnownFrames.removeValue(forKey: id)
-                primeFrameAds.removeValue(forKey: id)
-                refreshPrimeFrameState()
                 return
             }
             if type == "primeFrameReady" {
@@ -1873,9 +1734,6 @@ final class WebModel: NSObject {
                 syncPrimeFrame(message.frameInfo, id: id)
                 return
             }
-            guard navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }),
-                  primeKnownFrames[id] != nil else { return }
-            receivePrimeFrameState(body, frame: message.frameInfo)
             return
         }
         guard navGuard.isTrustedMessageOrigin(host: host, isMainFrame: message.frameInfo.isMainFrame) else {
@@ -1893,30 +1751,6 @@ final class WebModel: NSObject {
                   let raw = body["event"] as? String,
                   let metric = ProviderAdMetric(rawValue: raw), metric != .hidden else { return }
             insights.recordAd(metric, platformID: platform.id)
-        case "primeAdCover":
-            guard message.webView === webView, message.frameInfo.isMainFrame,
-                  message.frameInfo.securityOrigin.protocol == "https", platform.id == "amazon_prime",
-                  let active = body["active"] as? Bool else { return }
-            if active {
-                guard Self.primeAdMode == .conceal,
-                      navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
-            }
-            primeMainCovered = active
-            primeMainCoverRenewedAt = active ? .now : nil
-            refreshPrimeFrameState()
-            ensurePrimeCoverExpiry()
-        case "primeCoverHeartbeat":
-            guard message.webView === webView, message.frameInfo.isMainFrame,
-                  message.frameInfo.securityOrigin.protocol == "https", platform.id == "amazon_prime",
-                  primeMainCovered, Self.primeAdMode == .conceal,
-                  navGuard.rules.contains(where: { $0.action == FilterRule.Action.skipAds }) else { return }
-            // Heartbeats may renew an active cover, but cannot recreate a released cover.
-            primeMainCoverRenewedAt = .now
-            ensurePrimeCoverExpiry()
-        case "primeAdStop":
-            guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
-            primeMainStopped = (body["active"] as? Bool) ?? false
-            refreshPrimeFrameState()
         case "adNotice":
             guard message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false

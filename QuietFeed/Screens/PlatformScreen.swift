@@ -304,7 +304,7 @@ struct PlatformScreen: View {
         .task {
             start()
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
-            model?.setPrimeAdMode(.standard)
+            model?.configurePrimeSkipOnly()
             usage.begin(platformID: platform.id)
         }
         .onDisappear {
