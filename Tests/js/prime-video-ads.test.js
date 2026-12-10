@@ -876,3 +876,45 @@ test('Prime countdown: accessible time remains preferred when both are present',
     assert.match(await startOf(page), /countdown=42s/);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-STALL-020: relinquish mute ownership without overwriting external audio changes.
+test('Prime Conceal: external unmute survives immediate reveal of originally muted media', async () => {
+  const page = modePlayer('conceal', { ad: false });
+  try {
+    page.media.muted = true;
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    page.media.muted = false;
+    page.window.__stillfeed.primeRevealPlayer();
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: replacement restores old media without overriding its external unmute', async () => {
+  const page = modePlayer('conceal', { ad: false });
+  try {
+    page.media.muted = true;
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    const replacement = page.document.createElement('video');
+    Object.defineProperty(replacement, 'paused', { value: false, configurable: true });
+    page.media.muted = false;
+    page.media.replaceWith(replacement);
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    assert.equal(replacement.muted, true);
+    endAd(page);
+    await tick(1300);
+    assert.equal(replacement.muted, false);
+  } finally { page.close(); }
+});
