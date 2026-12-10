@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-013 — media error code capture (QF-015 groundwork, 2026-12-10)
+
+The native playback bridge now sends the standard `MediaError.code` (1-4, never the message) with `error` status. `WebModel` records the existing `provider playback failed` outcome plus one detail outcome (`media error: aborted/network/decode/source not supported (n)`); other codes are ignored. Details appear in the copyable diagnostics summary but are not error outcomes, so Platform Health counts are unchanged, and user-facing text is unchanged until device signals justify classification. DRM refusals (EME) and provider-specific states are not captured by this. New `MediaErrorDiagnosticsTests` (9 cases). Validated (QF-GLOBAL-SKIPPER-014): build passed; MediaErrorDiagnosticsTests 9/9 and Platform Health suites pass (22/22).
+
 ## QF-GLOBAL-SKIPPER-011 — adaptive layout static audit (QF-003, 2026-12-10)
 
 Source audit for resizable windows: no `UIScreen.main`, idiom, orientation or key-window layout decisions on iOS (one macOS-only `NSApplication.keyWindow`). Content screens cap at 720 pt; tab and Prime strips use size classes. Fixed: the Home Watch Later card was a fixed 350×92 pt, wider than a 320 pt window and clipped under large Dynamic Type; it now takes `min(350, 88%)` of the carousel width and a 92 pt minimum height, stacks the thumbnail above the title (up to 4 lines) at accessibility sizes, and caps the duration badge at xLarge. Continue Watching (232 pt) and library cards (≤ 210 pt) fit all supported widths. Validated 2026-12-10 (QF-GLOBAL-SKIPPER-012): build passed; new `#Preview` rendered at 320 pt width at default size and AX3 — card fits with the next card peeking, title readable when stacked. No simulator UI run. Keyboard avoidance, landscape and split-width runtime checks remain.

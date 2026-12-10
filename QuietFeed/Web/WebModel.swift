@@ -999,6 +999,8 @@ final class WebModel: NSObject {
             position: media && isFinite(media.currentTime) ? media.currentTime : 0,
             duration: media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0,
             paused: media ? media.paused : true,
+            // Standard MediaError code (1-4) only; never the message, which can carry URLs.
+            errorCode: status === 'error' && media && media.error ? media.error.code : 0,
             metadata: pageMetadata
           });
         } catch (e) {}
@@ -1897,6 +1899,10 @@ final class WebModel: NSObject {
             case "error":
                 phase = .failed
                 diagnostics.record(.playbackFailed)
+                if let code = (body["errorCode"] as? NSNumber)?.intValue,
+                   let detail = PlaybackDiagnosticOutcome.mediaError(code: code) {
+                    diagnostics.record(detail)
+                }
                 state = .playbackError
             default:
                 phase = playbackWasPlaying ? .playing : .paused

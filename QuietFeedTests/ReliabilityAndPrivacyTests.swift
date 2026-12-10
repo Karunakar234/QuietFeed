@@ -1643,3 +1643,29 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(104, 234, 245, 0.45);"))
     }
 }
+
+/// QF-015 groundwork: a page-reported media error adds only its standard code to diagnostics,
+/// without counting as a second error or changing what people are shown.
+@Suite struct MediaErrorDiagnosticsTests {
+    @Test(arguments: [(1, "media error: aborted (1)"), (2, "media error: network (2)"),
+                      (3, "media error: decode (3)"), (4, "media error: source not supported (4)")])
+    func standardCodesMapToFixedNames(code: Int, name: String) {
+        #expect(PlaybackDiagnosticOutcome.mediaError(code: code)?.rawValue == name)
+    }
+
+    @Test(arguments: [0, -1, 5, 9999])
+    func otherCodesAreIgnored(code: Int) {
+        #expect(PlaybackDiagnosticOutcome.mediaError(code: code) == nil)
+    }
+
+    @Test func detailAppearsInTheSummaryButCountsAsOneError() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var diagnostics = PlaybackDiagnostics(platformName: "Prime Video", isOnline: true, enabledFilterNames: [])
+        diagnostics.record(.playbackFailed, at: start)
+        diagnostics.record(try #require(PlaybackDiagnosticOutcome.mediaError(code: 3)), at: start)
+        #expect(diagnostics.summary().contains("- media error: decode (3)"))
+        let report = PlatformHealthReport.make(capabilities: [], filterCount: 0, enabledFilterCount: 0,
+                                               isOnline: true, entries: diagnostics.entries)
+        #expect(report.rows.first { $0.id == "errors" }?.value == "1 in recent events")
+    }
+}

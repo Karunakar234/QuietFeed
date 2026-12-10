@@ -1,5 +1,9 @@
 # Playback
 
+## QF-GLOBAL-SKIPPER-013 — media error code capture (QF-015 groundwork, 2026-12-10)
+
+The native playback bridge now sends the standard `MediaError.code` (1-4, never the message) with `error` status. `WebModel` records the existing `provider playback failed` outcome plus one detail outcome (`media error: aborted/network/decode/source not supported (n)`); other codes are ignored. Details appear in the copyable diagnostics summary but are not error outcomes, so Platform Health counts are unchanged, and user-facing text is unchanged until device signals justify classification. DRM refusals (EME) and provider-specific states are not captured by this. New `MediaErrorDiagnosticsTests` (9 cases). Validated (QF-GLOBAL-SKIPPER-014): build passed; MediaErrorDiagnosticsTests 9/9 and Platform Health suites pass (22/22).
+
 ## QF-GLOBAL-SKIPPER-009 — Prime stall recovery strip (2026-12-10)
 
 The engine's existing Prime `deadlock-suspect` check (media playing but not advancing for 10 s) now also posts `primeStall` from the main frame, and `deadlock-cleared` posts it inactive. `WebModel.primePlaybackStalled` accepts it only from the main frame on Prime and resets on navigation, shutdown and process termination. The expanded Prime player shows the existing recovery strip ("Playback stuck": Reload page, Safari) for a stall as well as native buffering. Motivated by a simulator log with `stalled` but no `waiting`, where no recovery was offered. Nothing reloads, seeks or resumes automatically; the stall itself is not fixed. One JS fixture added; 4 related Prime fixtures pass locally. Xcode live diagnostics clean; no native build or test run (not authorized). Device behavior unverified.

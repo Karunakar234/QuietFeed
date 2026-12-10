@@ -16,6 +16,23 @@ enum PlaybackDiagnosticOutcome: String, Sendable {
     case audioInterrupted = "audio interrupted"
     case audioInterruptionEnded = "audio interruption ended"
     case audioRouteChanged = "audio route changed"
+    // Detail recorded after `playbackFailed`: the standard HTMLMediaElement `MediaError.code` only.
+    // Collected so failures can later be classified from observed signals (QF-015); not shown to people.
+    case mediaErrorAborted = "media error: aborted (1)"
+    case mediaErrorNetwork = "media error: network (2)"
+    case mediaErrorDecode = "media error: decode (3)"
+    case mediaErrorUnsupported = "media error: source not supported (4)"
+
+    /// Maps a page-reported `MediaError.code`; anything outside the four standard codes is ignored.
+    static func mediaError(code: Int) -> PlaybackDiagnosticOutcome? {
+        switch code {
+        case 1: .mediaErrorAborted
+        case 2: .mediaErrorNetwork
+        case 3: .mediaErrorDecode
+        case 4: .mediaErrorUnsupported
+        default: nil
+        }
+    }
 }
 
 struct PlaybackDiagnosticEntry: Sendable {

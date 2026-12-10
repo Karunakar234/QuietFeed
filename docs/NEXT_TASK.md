@@ -1,11 +1,13 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-013 — runtime adaptive checks or failure classification
+## QF-GLOBAL-SKIPPER-015 — QF-003 runtime layout checks (simulator)
 
-Watch Later card sizing (QF-003, partial) is validated by preview and committed. Remaining QF-003 runtime checks need a simulator run: iPad landscape, split widths, keyboard over search fields, mini-player/tab-bar overlap.
+Media error codes are now captured in diagnostics (validated, committed). User-facing QF-015 classification waits for device diagnostics summaries showing real codes per provider.
 
-Next, once a simulator UI run is authorized: perform those checks and fix confirmed issues with focused coverage. Without it: QF-015 — classify unsupported playback, DRM refusal, buffering and unavailable media instead of one generic recovery message, with unit coverage.
+Next: with owner approval for a simulator UI run, launch on an iPad simulator and check landscape, split widths (including 320 pt), keyboard over search fields, and mini-player/tab-bar overlap; fix confirmed issues with focused coverage. If simulator UI is not approved, take the next code-only backlog item from `docs/KNOWN_ISSUES.md`.
 
-Device checks still pending for Prime (frozen-ad cover release, "Playback stuck" strip).
+Still pending on device: Prime frozen-ad cover release and "Playback stuck" strip; media error codes from real failures.
 
-Preserve account data, Obsidian Glass, Prime DEBUG-only experimental behavior and dedicated YouTube/YouTube Music paths. No builds/tests/manual CI until authorized; automatic CI may run on pushes. Do not claim runtime fixes or universal ad removal without evidence.
+Validation rule (owner, 2026-12-10): builds and the relevant unit/JS tests may run on "next" without asking. Simulator UI runs, device runs and pushes still need approval; automatic CI may run on pushes.
+
+Preserve account data, Obsidian Glass, Prime DEBUG-only experimental behavior and dedicated YouTube/YouTube Music paths. Do not claim runtime fixes or universal ad removal without evidence.
