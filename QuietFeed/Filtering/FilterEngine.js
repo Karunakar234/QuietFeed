@@ -1005,7 +1005,7 @@
     };
     function enabledSkip(node) {
       return !!node && !node.disabled && node.getAttribute('aria-disabled') !== 'true' &&
-        (!isPrimeVideo || !node.closest('[disabled], [aria-disabled="true"], [inert]'));
+        (!(isPrimeVideo || genericProvider) || !node.closest('[disabled], [aria-disabled="true"], [inert]'));
     }
     // Prime: collect the best candidate in one traversal instead of scanning the
     // same player and shadow roots up to three times per ad check.
@@ -1020,6 +1020,14 @@
         return explicitAdSkip.test(controlLabel(node));
       });
       skip = explicitEnabled || firstEnabled || firstEligible;
+    } else if (genericProvider && player) {
+      // A disabled duplicate must not mask a usable provider control.
+      var disabledCandidate = null;
+      skip = queryDeepVisible(skipSelector, scope, function (node) {
+        if (!isAdSkip(node)) return false;
+        if (!disabledCandidate) disabledCandidate = node;
+        return enabledSkip(node);
+      }) || disabledCandidate;
     } else {
       skip = queryDeepVisible(skipSelector, scope, isAdSkip);
     }
