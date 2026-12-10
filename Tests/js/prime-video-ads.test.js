@@ -975,3 +975,44 @@ test('Prime trace: unrelated preview play cannot mask a stalled selected player'
     assert.ok(primeLines(page).some(l => l.includes('event=deadlock-cleared')));
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-SKIPPER-001: uploaded desktop skipper compatibility.
+test('Prime: alternate webPlayerSDKContainer and AdTimer markup is detected', async () => {
+  const page = load2('<div class="webPlayerSDKContainer"><video></video><div class="AdTimer">0:15</div><button aria-label="Skip Ad">Skip Ad</button></div>');
+  try {
+    await tick(1300);
+    assert.ok(adLines(page).some(l => l.includes('ad=yes')));
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: ready media is restored when the ad ends', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    page.media.playbackRate = 1.25;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    assert.equal(page.media.muted, true);
+    assert.equal(page.media.currentTime, 0);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: a player rate reset is respected for the break', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    page.media.playbackRate = 1;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+  } finally { page.close(); }
+});
