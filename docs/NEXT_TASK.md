@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-002 — scoped provider detection and regression coverage
+## QF-GLOBAL-SKIPPER-004 — generic player lifecycle and performance review
 
-Owner requested expansion of ad filtering to all 20 non-YouTube platforms. Phase 001 source `8ddaed6` improves existing generic press-only media discovery: connected active media within a local player boundary, including open shadow roots without a play hook; dedicated YouTube paths excluded. Existing Prime experimental DEBUG mode and Spotify-specific handling retained. No builds/tests executed. Prior Prime validation gate remains deferred.
+Phase 002 regression fixtures `605125d` cover scoped player discovery and enabled controls. Phase 003 source `d70996b` bounds generic press-only Skip attempts to one per observed break, resets tracking when the ad ends or scoped media disappears, and leaves Prime and dedicated YouTube paths unchanged. Fixtures `663bc95` cover persistent ads, replacement controls and reuse after a detected boundary. No builds or tests manually executed; live behavior remains unverified. A continuous multi-ad pod may receive only one attempt by design.
 
-Next: add synthetic regression fixtures for unrelated preview media, shadow players and explicit Skip controls. Audit provider detection boundaries; use confirmed indicators only. Do not assume 16x playback support across providers or bypass provider enforcement. Preserve authentication, Obsidian Glass, YouTube and YouTube Music. Defer builds/tests per owner; automatic CI may run on pushes. Live coverage and actual advertisement removal remain unverified.
+Next: inspect repeated generic player discovery and stale references, then review app-wide WebView/session lifecycle, memory, accessibility, navigation and Fire TV backlog. Implement only confirmed bounded improvements. Preserve Obsidian Glass, authentication, Prime DEBUG-only experimental mode and YouTube/YouTube Music. No builds, test execution or manual CI until authorized; automatic CI may run on pushes. Do not claim universal ad removal.
