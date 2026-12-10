@@ -682,6 +682,10 @@ final class WebModel: NSObject {
     /// the page stays loaded in the background.
     func park() {
         logPrimeLifecycle("park")
+        if platform.id == "amazon_prime" {
+            pictureInPictureCloseTask?.cancel()
+            pictureInPictureCloseTask = nil
+        }
         isVideoFullscreen = false
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) { media.pause(); });
@@ -692,6 +696,10 @@ final class WebModel: NSObject {
     /// Reopening a parked page lets it play again; nothing starts by itself.
     func unpark() {
         logPrimeLifecycle("unpark")
+        if platform.id == "amazon_prime" {
+            pictureInPictureCloseTask?.cancel()
+            pictureInPictureCloseTask = nil
+        }
         webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
     }
 
@@ -1077,6 +1085,12 @@ final class WebModel: NSObject {
     }
 
     private func pictureInPictureDidStop() {
+        // Prime has no app-initiated PiP support. Do not schedule a blanket
+        // pause in response to a provider presentation-mode transition.
+        if platform.id == "amazon_prime" {
+            logPrimeLifecycle("pip-stopped-provider-owned")
+            return
+        }
         guard !isApplicationActive else { return }
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = Task { @MainActor [weak self] in
