@@ -89,3 +89,23 @@ test('generic: a reused Skip control is eligible after an observed ad boundary',
     assert.deepEqual(page.clicks, ['skip', 'skip']);
   } finally { page.close(); }
 });
+
+
+// QF-GLOBAL-SKIPPER-004: scope must be resolved again after DOM replacement.
+test('generic: a replacement player is discovered after the original disappears', async () => {
+  const page = setup('<div class="player"><video></video>' + ad + skip + '</div>');
+  try {
+    await tick(1300);
+    assert.deepEqual(page.clicks, ['skip']);
+    page.document.querySelector('.player').remove();
+    await tick(1300);
+    const replacement = page.document.createElement('div');
+    replacement.className = 'player';
+    replacement.innerHTML = '<video></video>' + ad + '<button id="new-skip" aria-label="Skip Ad">Skip Ad</button>';
+    Object.defineProperty(replacement.querySelector('video'), 'paused', { value: false, configurable: true });
+    replacement.querySelector('button').addEventListener('click', () => page.clicks.push('new-skip'));
+    page.document.body.append(replacement);
+    await tick(1300);
+    assert.deepEqual(page.clicks, ['skip', 'new-skip']);
+  } finally { page.close(); }
+});
