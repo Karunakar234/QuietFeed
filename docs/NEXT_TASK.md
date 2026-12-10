@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-022 — performance audit
+## QF-PRIME-STALL-023 — consolidated regression checkpoint
 
-Phase 021 reviewed AdBlocker.swift, WebModel.swift and bundled rules.json. The five native network patterns target DoubleClick, Google Syndication, Google Ad Services and two YouTube ad paths; no explicit Prime playback/CDN endpoint is blocked. Prime DEBUG NoNetworkRules and Unfiltered configurations omit native rule installation; normal and Release behavior remains unchanged. Cold rule compilation attaches asynchronously, so the configuration flag records intent, not proof of attachment before the first request. No confirmed Prime-specific network defect was established by source inspection. Do not add speculative Amazon domain blocks. Signed-in A/B playback validation remains necessary.
+Phase 022 source `61567e8` shares initial Prime countdown results, avoids subsequent countdown searches when no new concealment cover or diagnostic start is needed, gates diagnostic-only countdown/class scans, and stops diagnostic shadow traversal at four results. Source inspection only; no measured CPU, memory or playback improvement and no tests or builds executed. Existing YouTube and YouTube Music paths unchanged.
 
-Next: inspect Prime observer scheduling, repeated DOM discovery and stale references for confirmed performance defects. Preserve provider playback and YouTube/YouTube Music. Defer builds and tests per owner; execute consolidated JS/native and physical-device A/B validation when authorized. No tests or builds executed during phase 021. Do not claim mandatory ad removal or freeze resolution without evidence.
+Next: review cumulative changes and regression fixtures, including countdown behavior with diagnostics disabled and delayed concealment. Add missing focused fixtures where justified. Run consolidated JS/native tests and physical-device A/B protocol only when owner authorizes builds/tests. Record actual results in TEST_STATUS.md. Do not claim mandatory ad removal or freeze resolution without device evidence.
