@@ -540,9 +540,11 @@
     }
     var ad = state.primeAd;
     state.primeFrameLastReport = now;
+    var seconds = ad && ad.mode === 'conceal' && !ad.released && typeof ad.seconds === 'number' ? ad.seconds : 0;
     post({ type: 'primeFrameAdState', frameID: state.primeFrameID,
       covered: !!(ad && ad.mode === 'conceal' && !ad.released),
-      stopped: !!(ad && ad.stopped && !ad.resumeRequested && !ad.released) });
+      stopped: !!(ad && ad.stopped && !ad.resumeRequested && !ad.released),
+      seconds: seconds });
   }
 
   // Prefer the actual Prime player boundary associated with the media. A preview
@@ -602,12 +604,15 @@
     if (ad && ad.released) return;
     var media = state.primeMedia && state.primeMedia.isConnected && !state.primeMedia.ended ? state.primeMedia : null;
     if (!ad) {
-      ad = state.primeAd = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false };
+      ad = state.primeAd = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false,
+        seconds: countdown === null ? 0 : countdown };
       if (ad.mode === 'conceal') {
         adMetric('concealRequested', true);
-        post({ type: 'primeAdCover', active: true, seconds: countdown === null ? 0 : countdown });
+        post({ type: 'primeAdCover', active: true, seconds: ad.seconds });
         primeLog({ event: 'conceal-start', countdown: countdown === null ? 'none' : countdown + 's' });
-            }
+      }
+    } else if (ad.mode === 'conceal' && countdown !== null) {
+      ad.seconds = countdown;
     }
     if (ad.mode === 'accelerate') {
       // Experimental desktop-extension parity: a single public media-rate request,
@@ -694,7 +699,7 @@
     if (window === window.top && ad.mode === 'conceal' &&
         now - (ad.lastCoverHeartbeat || ad.startedAt) >= PRIME_COVER_HEARTBEAT_MS) {
       ad.lastCoverHeartbeat = now;
-      post({ type: 'primeCoverHeartbeat' });
+      post({ type: 'primeCoverHeartbeat', seconds: typeof ad.seconds === 'number' ? ad.seconds : 0 });
     }
     reportPrimeFrame(false);
   }
@@ -1041,7 +1046,9 @@
       (find('video, audio', scope) || find('video, audio')));
     var startingPrimeAd = isPrimeVideo && !state.adStartedAt;
     var needsPrimeCountdown = startingPrimeAd && state.adDiagnostics ||
-      isPrimeVideo && state.primeAdMode === 'conceal' && !state.primeAd;
+      isPrimeVideo && state.primeAdMode === 'conceal' &&
+      (!state.primeAd || (!state.primeAd.released &&
+        Date.now() - (state.primeAd.lastCoverHeartbeat || state.primeAd.startedAt) >= PRIME_COVER_HEARTBEAT_MS));
     var primeSeconds = needsPrimeCountdown ? primeCountdown(primeLabel, scope) : null;
     if (!state.adStartedAt) {
       state.adStartedAt = now;
@@ -1691,7 +1698,10 @@
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
     primeResume: function () {
       var ad = state.primeAd;
-      var media = ad && ad.stoppedMedia;
+      var stopped = ad && ad.stoppedMedia;
+      var media = (stopped && stopped.isConnected && !stopped.ended)
+        ? stopped
+        : (state.primeMedia && state.primeMedia.isConnected && !state.primeMedia.ended ? state.primeMedia : null);
       if (ad) ad.resumeRequested = true;
       reportPrimeFrame(true);
       if (media && media.isConnected && !media.ended && media.paused) {
@@ -1707,6 +1717,7 @@
       state.strictAdFree = !!on;
       if (!on && state.strictReported) post({ type: 'adNotice', active: false });
       state.strictReported = false;
+      if (state.strictAdFree && hasSkipAdsRule()) scheduleAdCheck();
     },
     boot: function (raw) {
       apply(raw);
