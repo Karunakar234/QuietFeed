@@ -287,7 +287,9 @@ test('Prime trace: media stuck waiting for 10 s is reported as a suspected deadl
   page.media.dispatchEvent(new page.window.Event('waiting'));
   await tick(11500);
   // Reported once, not every second.
-  assert.equal(primeLines(page).filter(l => l.includes('event=deadlock-suspect')).length, 1);
+  const stalls = primeLines(page).filter(l => l.includes('event=deadlock-suspect'));
+  assert.equal(stalls.length, 1);
+  assert.match(stalls[0], /ready=\d+ network=\d+ paused=no seeking=no buffered=\d+s/);
   page.close();
 });
 
