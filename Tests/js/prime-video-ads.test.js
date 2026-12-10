@@ -629,3 +629,29 @@ test('Prime settings: disabling restores a previously muted media element', asyn
     assert.equal(page.msgs('primeAdCover').at(-1).active, false);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-ADS-015: explicit recovery never changes the provider timeline.
+test('Prime Conceal: Show player restores audio for this break only', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    assert.equal(page.media.muted, true);
+    page.window.__stillfeed.primeRevealPlayer();
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+    assert.equal(page.media.currentTime, 0);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.pauses(), 0);
+    endAd(page);
+    await tick(1300);
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+  } finally { page.close(); }
+});

@@ -1,5 +1,14 @@
 # Next Task
 
+## Next phase: QF-PRIME-ADS-016 — bounded cover lifecycle
+
+Review native/child cover expiry, stale state recovery, natural ad-to-programme transition and audio restoration. Preserve official Skip behavior and user control; never advance protected streams. Defer build/tests until planned implementation phases complete.
+
+## QF-PRIME-ADS-015 — playback-first cover recovery (2026-12-09)
+
+Owner screenshot shows the native advertisement cover, not proof of content playback. Prime ad detection now searches for a visible indicator instead of accepting the first matching element; a user-controlled Show player action releases the cover and restores saved audio for the current detected break, including known covered frames. The next break can be concealed normally. No seek, rate change, stream manipulation or forced playback. A non-skippable ad can still be visible after explicit reveal. Added one synthetic fixture; build and tests deferred. Actual recovery and signed-in playback remain unverified.
+
+
 ## QF-PRIME-ADS-014 — native validation and merge decision
 
 JavaScript validation passed 174/174 on 9366d22. Both hosted native jobs cancelled without steps; no logs. Use compatible Xcode with the repository's MyApp scheme to build, test and run on a signed-in iPhone. Verify inline/mini-player concealment, natural audio restoration, delayed/failed Skip, Strict Watch/Leave, settings changes and session preservation. System fullscreen and PiP are not guaranteed covered. Do not retry identical CI indefinitely; keep PR #4 draft unless native verification succeeds or owner explicitly directs merge despite blocker.

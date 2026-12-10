@@ -616,6 +616,25 @@ final class WebModel: NSObject {
         installScripts(navGuard.rules, into: controller)
     }
 
+    /// Explicitly reveal the provider player if its cover outlasts the visible ad.
+    /// No seeking, autoplay, or navigation: the provider owns playback.
+    func revealPrimePlayer() {
+        guard platform.id == "amazon_prime" else { return }
+        primeMainCovered = false
+        let coveredFrames = primeFrameAds.filter { $0.value.covered }
+        for (id, entry) in coveredFrames {
+            primeFrameAds.removeValue(forKey: id)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                _ = try? await self.webView.callAsyncJavaScript(
+                    "window.__stillfeed && window.__stillfeed.primeRevealPlayer();",
+                    arguments: [:], in: entry.frame, contentWorld: .page)
+            }
+        }
+        refreshPrimeFrameState()
+        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.primeRevealPlayer();")
+    }
+
     /// "Watch ad" after a Strict stop: Prime's player plays again, and this ad is not paused a second time.
     func resumePrimeAd() {
         primeMainStopped = false

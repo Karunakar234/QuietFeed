@@ -235,7 +235,7 @@ struct PlatformScreen: View {
                         // Cover both inline and in-app mini-player surfaces. System video fullscreen
                         // is a separate presentation and is not guaranteed to show this SwiftUI view.
                         if model.primeAdCovered {
-                            PrimeAdCover(compact: minimized)
+                            PrimeAdCover(compact: minimized, onReveal: { model.revealPrimePlayer() })
                                 .transition(.opacity)
                         }
                         if !minimized { overlay(for: model) }
@@ -1308,6 +1308,7 @@ struct QuickPostSheet: View {
 /// An app-owned cover, not a claim that the ad was removed or audio was muted.
 private struct PrimeAdCover: View {
     let compact: Bool
+    let onReveal: () -> Void
 
     var body: some View {
         ZStack {
@@ -1320,15 +1321,19 @@ private struct PrimeAdCover: View {
                 VStack(spacing: Space.s8) {
                     Label("Advertisement covered", systemImage: "eye.slash")
                         .font(TypeRole.footnote)
-                    Text("The ad still plays. Audio may continue. The video returns when detection clears.")
+                    Text("Video returns when the ad ends. Audio may continue.")
                         .font(TypeRole.footnote)
                         .multilineTextAlignment(.center)
+                    Button("Show player", action: onReveal)
+                        .buttonStyle(.bordered)
+                        .tint(ObsidianGlass.cyan)
+                        .accessibilityHint("Reveals the current provider video, which may still be an advertisement.")
                 }
                 .foregroundStyle(ObsidianGlass.secondaryText)
                 .padding(Space.s16)
             }
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: compact ? .ignore : .contain)
         .accessibilityLabel("Advertisement covered. Audio may continue.")
     }
 }
