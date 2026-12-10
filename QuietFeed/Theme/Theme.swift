@@ -53,6 +53,8 @@ enum Layout {
     static let maxReadableWidth: CGFloat = 640
     static let maxContentWidth: CGFloat = 960
     static let floatingTabBarMaxWidth: CGFloat = 640
+    /// Bottom space a tab's scroll content leaves for the floating tab bar, which the tab content does not inset for.
+    static let floatingTabBarClearance: CGFloat = 88
     static let minTap: CGFloat = 44
     static let webTopBar: CGFloat = 44
 }

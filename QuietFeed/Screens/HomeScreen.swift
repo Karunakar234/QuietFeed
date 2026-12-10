@@ -181,7 +181,7 @@ struct HomeScreen: View {
                     }
                 }
                 .padding(.horizontal, Layout.screenPadding)
-                .padding(.bottom, 88)
+                .padding(.bottom, Layout.floatingTabBarClearance)
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
@@ -566,6 +566,8 @@ struct HomeScreen: View {
             showBlockedMessage = true
             return
         }
+        // The search keyboard must not carry over onto the provider page, where it shrinks the web view.
+        isSearchFocused = false
         setting(for: platform)?.lastOpenedAt = .now
         let destination = url ?? (session.platform?.id == platform.id
             ? nil

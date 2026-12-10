@@ -1,10 +1,10 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-015 — QF-003 runtime layout checks (simulator)
+## QF-GLOBAL-SKIPPER-016 — accessibility hit areas and hidden tab bar (QF-UI-020, QF-UI-021)
 
-Media error codes are now captured in diagnostics (validated, committed). User-facing QF-015 classification waits for device diagnostics summaries showing real codes per provider.
+Phase 015 fixed tab-bar clearance on all tabs (simulator-verified) and added keyboard handling that still needs a software-keyboard run (disconnect the simulator hardware keyboard, owner approval for simulator UI).
 
-Next: with owner approval for a simulator UI run, launch on an iPad simulator and check landscape, split widths (including 320 pt), keyboard over search fields, and mini-player/tab-bar overlap; fix confirmed issues with focused coverage. If simulator UI is not approved, take the next code-only backlog item from `docs/KNOWN_ISSUES.md`.
+Next (code + unit/preview validation): give platform header Back/Close and mini-player controls 44 pt hit areas, and hide the floating tab bar from accessibility while a platform page covers it. Verify hit areas in the next approved simulator run, together with the keyboard checks. Then QF-UI-022 (Platforms sheet Done button).
 
 Still pending on device: Prime frozen-ad cover release and "Playback stuck" strip; media error codes from real failures.
 

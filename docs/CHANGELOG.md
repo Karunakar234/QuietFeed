@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-015 — iPad runtime layout audit (QF-003, 2026-12-10)
+
+Owner-approved iPad Air 11-inch (M4) simulator run (iOS 27.2), signed out, portrait and landscape. Found the floating tab bar covering content and search results: tab content never received the bar's inset (only Home padded itself by 88 pt). Fixed: shared `Layout.floatingTabBarClearance` (88 pt) used by Home, Filters, `GlassScreen` (Blocking, Stats and other glass screens) and the Settings form. Re-run in landscape: every tab now ends 22–44 pt above the bar; Stats "Export usage as CSV" was fully hidden and is now tappable. Also: the tab bar steps aside while the software keyboard is shown (landscape search results were under bar + keyboard), and opening a platform from Home dismisses the search keyboard. Those two keyboard changes are unverified: the simulator used a hardware keyboard, so no software keyboard appeared. Native suite 250/251 (1 skipped live YouTube probe). Findings not fixed are listed in KNOWN_ISSUES (QF-UI-020..024).
+
 ## QF-GLOBAL-SKIPPER-013 — media error code capture (QF-015 groundwork, 2026-12-10)
 
 The native playback bridge now sends the standard `MediaError.code` (1-4, never the message) with `error` status. `WebModel` records the existing `provider playback failed` outcome plus one detail outcome (`media error: aborted/network/decode/source not supported (n)`); other codes are ignored. Details appear in the copyable diagnostics summary but are not error outcomes, so Platform Health counts are unchanged, and user-facing text is unchanged until device signals justify classification. DRM refusals (EME) and provider-specific states are not captured by this. New `MediaErrorDiagnosticsTests` (9 cases). Validated (QF-GLOBAL-SKIPPER-014): build passed; MediaErrorDiagnosticsTests 9/9 and Platform Health suites pass (22/22).

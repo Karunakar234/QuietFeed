@@ -447,6 +447,9 @@ enum AppTab: Hashable {
 struct MainTabs: View {
     @Environment(IntentRouter.self) private var intentRouter
     @State private var selection: AppTab = .home
+    /// The floating bar is a bottom inset, so it would ride up on the keyboard and cover search results
+    /// (seen on iPad in landscape). It steps aside while the software keyboard is shown.
+    @State private var isKeyboardVisible = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -475,12 +478,24 @@ struct MainTabs: View {
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ObsidianFloatingTabBar(selection: $selection)
-                .frame(maxWidth: Layout.floatingTabBarMaxWidth)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, Space.s16)
-                .padding(.top, Space.s8)
-                .padding(.bottom, Space.s4)
+            if !isKeyboardVisible {
+                ObsidianFloatingTabBar(selection: $selection)
+                    .frame(maxWidth: Layout.floatingTabBarMaxWidth)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, Space.s16)
+                    .padding(.top, Space.s8)
+                    .padding(.bottom, Space.s4)
+            }
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillShowNotification) {
+                isKeyboardVisible = true
+            }
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillHideNotification) {
+                isKeyboardVisible = false
+            }
         }
         #endif
         .sensoryFeedback(.selection, trigger: selection)

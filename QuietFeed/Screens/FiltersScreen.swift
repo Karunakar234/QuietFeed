@@ -66,7 +66,8 @@ struct FiltersScreen: View {
                     }
                 }
                 .padding(.horizontal, Layout.screenPadding)
-                .padding(.vertical, Space.s16)
+                .padding(.top, Space.s16)
+                .padding(.bottom, Layout.floatingTabBarClearance)
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }

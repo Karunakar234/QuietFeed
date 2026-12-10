@@ -769,6 +769,7 @@ struct SettingsScreen: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, Layout.floatingTabBarClearance, for: .scrollContent)
             .background { ObsidianGlassBackground() }
             .navigationTitle("Settings")
         }
