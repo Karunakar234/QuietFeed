@@ -860,3 +860,19 @@ test('Prime trace: replacement owns diagnostics after original media disconnects
     assert.ok(lines.some(l => l.includes('event=waiting') && l.includes('t=17s')));
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-STALL-019: an accessible label must not mask the visible timer.
+test('Prime countdown: visible time survives an accessible label without time', async () => {
+  const page = pillPlayer('<span aria-label="Ad">Ad 0:37</span>');
+  try {
+    assert.match(await startOf(page), /countdown=37s/);
+  } finally { page.close(); }
+});
+
+test('Prime countdown: accessible time remains preferred when both are present', async () => {
+  const page = pillPlayer('<span aria-label="Ad 0:42">Ad 0:41</span>');
+  try {
+    assert.match(await startOf(page), /countdown=42s/);
+  } finally { page.close(); }
+});
