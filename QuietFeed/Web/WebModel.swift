@@ -95,6 +95,7 @@ final class WebModel: NSObject {
     private static let maxCrashReloads = 2
     /// Automatic retries used since the last successful load (see `LoadFailurePolicy`).
     @ObservationIgnored private var failedAttempts = 0
+    @ObservationIgnored private var hasShutdown = false
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
     @ObservationIgnored private var playbackPosition: Double?
@@ -575,6 +576,7 @@ final class WebModel: NSObject {
     ]
 
     func loadHome() {
+        guard !hasShutdown else { return }
         load(platform.baseUrl)
     }
 
@@ -586,6 +588,7 @@ final class WebModel: NSObject {
     }
 
     func reload() {
+        guard !hasShutdown else { return }
         recoveryGeneration.invalidate()
         state = .loading(progress: 0)
         isImmersive = false
@@ -620,6 +623,8 @@ final class WebModel: NSObject {
     /// Immediately silences the page before its SwiftUI container disappears. WebKit processes
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
+        guard !hasShutdown else { return }
+        hasShutdown = true
         logPrimeLifecycle("shutdown")
         cancelAuthCheck()
         endLoadInterval("shutdown")
@@ -660,6 +665,7 @@ final class WebModel: NSObject {
 
     #if canImport(UIKit)
     private func handleAudioResumption(_ notification: Notification) {
+        guard !hasShutdown else { return }
         diagnostics.record(.audioInterruptionEnded)
         logPrimeLifecycle("audio-interruption-ended")
         guard wasPlayingBeforeAudioInterruption else { return }
@@ -684,6 +690,7 @@ final class WebModel: NSObject {
     /// Closing keeps the page for an instant reopen: playback stops as it would on close, but
     /// the page stays loaded in the background.
     func park() {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("park")
         if platform.id == "amazon_prime" {
             pictureInPictureCloseTask?.cancel()
@@ -698,6 +705,7 @@ final class WebModel: NSObject {
 
     /// Reopening a parked page lets it play again; nothing starts by itself.
     func unpark() {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("unpark")
         if platform.id == "amazon_prime" {
             pictureInPictureCloseTask?.cancel()
@@ -1795,6 +1803,7 @@ final class WebModel: NSObject {
     private static let maxHiddenPerMessage = 500
 
     fileprivate func handleMessage(_ message: WKScriptMessage) {
+        guard !hasShutdown else { return }
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let host = message.frameInfo.securityOrigin.host
         // Narrow exception: only Prime ad UI state, never other bridge capabilities.
@@ -1944,6 +1953,7 @@ final class WebModel: NSObject {
     }
 
     private func fail(_ error: Error) {
+        guard !hasShutdown else { return }
         cancelLoadWatchdog()
         #if canImport(UIKit)
         refreshControl?.endRefreshing()
@@ -1990,6 +2000,7 @@ final class WebModel: NSObject {
 
 extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard !hasShutdown else { return .cancel }
         guard let url = navigationAction.request.url else { return .cancel }
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
         let decision = navGuard.decide(url: url, isMainFrame: isMainFrame)
@@ -2030,6 +2041,7 @@ extension WebModel: WKNavigationDelegate {
     /// A new document replaces the page's scripts, including any in-window full screen, so
     /// the app's bar and Close button must come back rather than stay hidden for good.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard !hasShutdown else { return }
         isVideoFullscreen = false
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
         clearPrimeFrameState()
@@ -2039,6 +2051,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard !hasShutdown else { return }
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
         cancelAuthCheck()
@@ -2052,6 +2065,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard !hasShutdown else { return }
         cancelLoadWatchdog()
         state = .loaded
         endLoadInterval("finished")
@@ -2129,6 +2143,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard !hasShutdown else { return }
         clearPrimeFrameState()
         cancelAuthCheck()
         cancelLoadWatchdog()
