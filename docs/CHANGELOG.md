@@ -1,5 +1,10 @@
 # Development Changelog
 
+## QF-PRIME-STALL-VALIDATE — automated validation
+
+Fixed a compile error: the Prime "Playback waiting" bar now shows Safari only when `openInSafari` is available. JS 186/186 and native 236 passed, 1 skipped, on simulator at afcc142 + fix. Signed-in physical-device comparison remains pending; simulator Prime playback still stalls, a known simulator limit.
+
+
 ## QF-PRIME-STALL-015 — regression preparation
 
 Consolidated the three Prime launch-flag checks in one nonisolated, pure provider-scoped helper and added a Swift regression covering absent/exact flags, provider isolation and Release behavior. Existing lifecycle/recovery checks remain device-validation items; no new runtime results. Reviewed cumulative source paths; no build or tests executed, CI deferred per owner. Prior JS result 186/186 applies only to f4d1ae2, not this head. Native Xcode compatibility and signed-in device playback remain pending.

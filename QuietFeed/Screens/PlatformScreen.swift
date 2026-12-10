@@ -238,8 +238,10 @@ struct PlatformScreen: View {
                             Spacer()
                             Button("Reload page") { model.reload() }
                                 .accessibilityHint("Reloads Prime Video. You may need to start playback again.")
-                            Button("Safari", action: openInSafari)
-                                .accessibilityLabel("Open in Safari")
+                            if let openInSafari {
+                                Button("Safari", action: openInSafari)
+                                    .accessibilityLabel("Open in Safari")
+                            }
                         }
                         .font(.footnote)
                         .padding(12)
