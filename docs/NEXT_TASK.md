@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-019 — countdown reliability audit
+## QF-PRIME-STALL-020 — advertisement lifecycle recovery audit
 
-Phase 018 added two synthetic diagnostic ownership regressions in `be4e67d`: unrelated preview playback and disconnected/replacement media events. Tests have not been executed. Direct timing coverage of cached-selection stall detection remains pending.
+Phase 019 source `38b9ec2` independently reads short accessible and visible countdown labels, preserving accessible precedence and the control-bar boundary. Regression fixtures `cd0a5d8` cover fallback and precedence. Existing invalid-seconds and continuous ad-pod fixtures were reviewed. No tests or builds executed by the agent; direct cached-selection stall timing and physical-device validation remain pending.
 
-Next: inspect existing countdown parsing and continuous ad-pod fixtures before making any changes. Fix only confirmed defects; preserve the provider timeline and YouTube/YouTube Music. Defer builds and tests per owner. Physical-device A/B validation in docs/modules/PLAYBACK.md remains required; do not claim mandatory ad removal or freeze resolution.
+Next: audit media replacement, concealment lease and audio restoration for confirmed lifecycle defects. Preserve provider playback and YouTube/YouTube Music. Defer builds and tests per owner; execute consolidated JS/native and physical-device A/B validation when authorized. Do not claim mandatory ad removal or freeze resolution without evidence.
