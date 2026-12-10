@@ -249,3 +249,75 @@ private final class StubNavigationAction: WKNavigationAction {
         _ = page
     }
 }
+
+/// QF-GLOBAL-SKIPPER-007: the delayed read-only sign-in check never outlives the page state it was
+/// scheduled for. Each check is synchronous, so no WebKit callback can interleave with the assertions.
+@MainActor
+@Suite struct AuthenticationProbeLifecycleTests {
+    private let store: RuleStore
+
+    init() async {
+        store = RuleStore(provider: BundledRuleProvider())
+        await store.load()
+    }
+
+    /// YouTube Music is the platform with a sign-in probe script.
+    private func page() throws -> WebModel {
+        let platform = try #require(store.platform(id: "youtube_music"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        return WebModel(platform: platform, dataStoreID: UUID(), rules: [],
+                        insights: WeeklyInsightsStore(directory: folder, now: .now))
+    }
+
+    @Test func aNewerCheckSupersedesTheEarlierOne() throws {
+        let page = try page()
+        defer { page.shutdown() }
+        page.checkProviderAuthStatus(page.webView)
+        let first = page.authCheckGeneration
+        #expect(page.hasPendingAuthCheck)
+        page.checkProviderAuthStatus(page.webView)
+        #expect(page.authCheckGeneration > first, "the earlier check can no longer write its result")
+        #expect(page.hasPendingAuthCheck)
+        #expect(page.authStatus == .unknown)
+    }
+
+    @Test func navigationCancelsAPendingCheck() throws {
+        let page = try page()
+        defer { page.shutdown() }
+        page.checkProviderAuthStatus(page.webView)
+        let scheduled = page.authCheckGeneration
+        page.webView(page.webView, didStartProvisionalNavigation: nil)
+        #expect(!page.hasPendingAuthCheck)
+        #expect(page.authCheckGeneration > scheduled)
+        #expect(page.authStatus == .unknown)
+    }
+
+    @Test func shutdownCancelsAPendingCheck() throws {
+        let page = try page()
+        page.checkProviderAuthStatus(page.webView)
+        let scheduled = page.authCheckGeneration
+        page.shutdown()
+        #expect(!page.hasPendingAuthCheck)
+        #expect(page.authCheckGeneration > scheduled)
+    }
+
+    @Test func processTerminationCancelsAPendingCheck() throws {
+        let page = try page()
+        defer { page.shutdown() }
+        page.checkProviderAuthStatus(page.webView)
+        let scheduled = page.authCheckGeneration
+        page.webViewWebContentProcessDidTerminate(page.webView)
+        #expect(!page.hasPendingAuthCheck)
+        #expect(page.authCheckGeneration > scheduled)
+    }
+
+    @Test func aPlatformWithoutAProbeSchedulesNothing() throws {
+        let platform = try #require(store.platform(id: "spotify"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let page = WebModel(platform: platform, dataStoreID: UUID(), rules: [],
+                            insights: WeeklyInsightsStore(directory: folder, now: .now))
+        defer { page.shutdown() }
+        page.checkProviderAuthStatus(page.webView)
+        #expect(!page.hasPendingAuthCheck)
+    }
+}

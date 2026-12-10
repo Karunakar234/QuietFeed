@@ -19,8 +19,10 @@ final class WebModel: NSObject {
     /// Provider-side sign-in state from the last read-only check. Reset on every navigation.
     private(set) var authStatus: ProviderAuthStatus = .unknown
     /// Bumped on every navigation so a check that finishes late can't write a stale result.
-    private var authCheckGeneration = 0
+    private(set) var authCheckGeneration = 0
     @ObservationIgnored private var authCheckTask: Task<Void, Never>?
+    /// Whether a delayed sign-in check is scheduled and has not been superseded or cancelled.
+    var hasPendingAuthCheck: Bool { authCheckTask != nil }
     private(set) var isSingleItem = false
     private(set) var canGoBack = false
     private(set) var canGoForward = false
@@ -2101,7 +2103,8 @@ extension WebModel: WKNavigationDelegate {
         authCheckTask = nil
     }
 
-    private func checkProviderAuthStatus(_ webView: WKWebView) {
+    /// Internal (not private) only so lifecycle tests can schedule a check without a live page load.
+    func checkProviderAuthStatus(_ webView: WKWebView) {
         cancelAuthCheck()
         guard let script = ProviderAuthProbe.script(for: platform.id) else { return }
         let generation = authCheckGeneration
