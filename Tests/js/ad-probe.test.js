@@ -134,3 +134,24 @@ test('other platforms are not probed', async () => {
   assert.equal(probeLines(page).length, 0);
   page.close();
 });
+
+
+test('Prime: debug diagnostics leave fetch and XHR unwrapped', async () => {
+  let nativeFetch, nativeOpen, nativeSend;
+  const page = load({ url: 'https://www.primevideo.com/detail/0ABC/', rules: defaultRules('amazon_prime'),
+    beforeBoot: w => {
+      w.fetch = nativeFetch = async () => new Response('{"ads":[]}', { headers: { 'content-type': 'application/json' } });
+      nativeOpen = w.XMLHttpRequest.prototype.open;
+      nativeSend = w.XMLHttpRequest.prototype.send;
+    },
+    afterEngine: w => w.__stillfeed.setAdDiagnostics(true)
+  });
+  try {
+    assert.equal(page.window.fetch, nativeFetch);
+    assert.equal(page.window.XMLHttpRequest.prototype.open, nativeOpen);
+    assert.equal(page.window.XMLHttpRequest.prototype.send, nativeSend);
+    await page.window.fetch('https://www.primevideo.com/api/example');
+    await tick(50);
+    assert.equal(probeLines(page).length, 0);
+  } finally { page.close(); }
+});

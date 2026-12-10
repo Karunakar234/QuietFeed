@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-STALL — isolate DEBUG network probe
+
+Owner reports a mandatory 45s preroll, no Skip, stall at 2s and no progress for 10s. Remove Prime from DEBUG fetch/XHR response inspection to eliminate potential diagnostic overhead; retain event/Skip logging. This is an isolation experiment, not a proven root cause or ad removal. Added a synthetic test for untouched fetch/XHR. Build/test not yet executed. Rebuild and compare signed-in playback with a fresh WebView; record whether the stall persists. If so, compare with the Skip rule disabled and Safari under the same network conditions.
+
 ## QF-PRIME-SKIP-ONLY — signed-in playback capability verification
 
 PR #6 merged at 236d417. Hosted PR run 48464998002 passed JavaScript filters; native job failed the Xcode 27 compatibility gate before compilation. On compatible Xcode, build and verify a signed-in Prime session: official Skip availability, delayed Skip, no-Skip breaks, normal playback and mini-player, and whether the provider itself offers playback-speed controls. Do not force seek or rate changes on mandatory ads. No Conceal or Strict native modes. No live capability claim until observed. Preserve YouTube and YouTube Music.
