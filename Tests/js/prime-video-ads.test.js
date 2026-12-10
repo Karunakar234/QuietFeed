@@ -772,3 +772,48 @@ test('Prime Conceal: consecutive segments with continuous ad evidence retain one
     assert.equal(page.media.playbackRate, 1);
   } finally { page.close(); }
 });
+
+
+// Single-mode Prime regression coverage.
+test('Prime: explicit enabled Skip Ad takes precedence over disabled or unrelated controls', async () => {
+  const page = load2(player({ extra:
+    '<button id="disabled" class="skip-button" disabled>Skip Ad</button>' +
+    '<button id="unrelated" class="skip-button">Continue</button>' +
+    '<button id="available" aria-label="Skip Ad">Skip Ad</button>' }));
+  try {
+    await tick(1300);
+    assert.equal(page.presses('disabled'), 0);
+    assert.equal(page.presses('unrelated'), 0);
+    assert.equal(page.presses('available'), 1);
+  } finally { page.close(); }
+});
+
+test('Prime Standard: shared strict setting never produces notice or changes playback', async () => {
+  const page = modePlayer('standard');
+  try {
+    page.window.__stillfeed.setStrictAdFree(true);
+    await tick(1300);
+    assert.equal(page.msgs('adNotice').length, 0);
+    assert.equal(page.msgs('primeAdCover').length, 0);
+    assert.equal(page.msgs('primeAdStop').length, 0);
+    assert.equal(page.pauses(), 0);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.media.playbackRate, 1);
+  } finally { page.close(); }
+});
+
+test('Prime: standalone promotional offers are filtered without hiding subscription management', async () => {
+  const page = load({ url: URL, rules: defaultRules('amazon_prime'),
+    html: '<a id="offer" href="#">Try Prime for Free</a>' +
+      '<a id="adfree" href="#">Try Prime Video Ad-Free</a>' +
+      '<a id="manage" href="#">Manage subscription</a>' +
+      '<a id="play" href="#">Watch for free</a>' });
+  try {
+    await tick();
+    const hidden = id => page.document.getElementById(id).hasAttribute('data-stillfeed-hidden');
+    assert.ok(hidden('offer'));
+    assert.ok(hidden('adfree'));
+    assert.ok(!hidden('manage'));
+    assert.ok(!hidden('play'));
+  } finally { page.close(); }
+});
