@@ -13,3 +13,8 @@
 **Testing:** portrait/landscape, compact/regular and live resize, keyboard, split views, accessibility sizes, mini-player/tab/safe-area overlap.
 
 **Pending:** complete the recorded simulator/device matrix during release verification; Phase 10 performance profiling is the next implementation task.
+
+## QF-GLOBAL-SKIPPER-011 — adaptive layout static audit (QF-003, 2026-12-10)
+
+Source audit for resizable windows: no `UIScreen.main`, idiom, orientation or key-window layout decisions on iOS (one macOS-only `NSApplication.keyWindow`). Content screens cap at 720 pt; tab and Prime strips use size classes. Fixed: the Home Watch Later card was a fixed 350×92 pt, wider than a 320 pt window and clipped under large Dynamic Type; it now takes `min(350, 88%)` of the carousel width and a 92 pt minimum height, stacks the thumbnail above the title (up to 4 lines) at accessibility sizes, and caps the duration badge at xLarge. Continue Watching (232 pt) and library cards (≤ 210 pt) fit all supported widths. Validated 2026-12-10 (QF-GLOBAL-SKIPPER-012): build passed; new `#Preview` rendered at 320 pt width at default size and AX3 — card fits with the next card peeking, title readable when stacked. No simulator UI run. Keyboard avoidance, landscape and split-width runtime checks remain.
+

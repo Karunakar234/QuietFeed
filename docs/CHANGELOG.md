@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-011 — adaptive layout static audit (QF-003, 2026-12-10)
+
+Source audit for resizable windows: no `UIScreen.main`, idiom, orientation or key-window layout decisions on iOS (one macOS-only `NSApplication.keyWindow`). Content screens cap at 720 pt; tab and Prime strips use size classes. Fixed: the Home Watch Later card was a fixed 350×92 pt, wider than a 320 pt window and clipped under large Dynamic Type; it now takes `min(350, 88%)` of the carousel width and a 92 pt minimum height, stacks the thumbnail above the title (up to 4 lines) at accessibility sizes, and caps the duration badge at xLarge. Continue Watching (232 pt) and library cards (≤ 210 pt) fit all supported widths. Validated 2026-12-10 (QF-GLOBAL-SKIPPER-012): build passed; new `#Preview` rendered at 320 pt width at default size and AX3 — card fits with the next card peeking, title readable when stacked. No simulator UI run. Keyboard avoidance, landscape and split-width runtime checks remain.
+
 ## QF-GLOBAL-SKIPPER-010 — pending Prime work validated (2026-12-10)
 
 Owner authorized validation. Build for testing passed; native 241/242 (1 skipped: live YouTube probe) on the active iOS simulator; JS 215/215. Covers owner Prime changes, QF-PRIME-ADS-019 and QF-GLOBAL-SKIPPER-009. Committed as two commits per owner choice. Device checks remain pending.

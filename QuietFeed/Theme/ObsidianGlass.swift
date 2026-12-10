@@ -648,10 +648,18 @@ struct ObsidianWatchLaterCard: View {
     let duration: TimeInterval?
     let open: () -> Void
     let remove: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// At accessibility text sizes the thumbnail moves above the text so the title keeps the card's width.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s8))
+            : AnyLayout(HStackLayout(spacing: Space.s8))
+    }
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: Space.s8) {
+            layout {
                 ZStack(alignment: .bottomTrailing) {
                     Group {
                         if let thumbnailURL {
@@ -668,25 +676,32 @@ struct ObsidianWatchLaterCard: View {
                             .padding(4)
                             .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 4))
                             .padding(4)
+                            // The badge sits on a fixed-size thumbnail; larger text would cover the artwork.
+                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     }
                 }
-                VStack(alignment: .leading, spacing: Space.s4) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(ObsidianGlass.primaryText)
-                        .lineLimit(2)
-                    HStack(spacing: Space.s4) {
-                        PlatformBrandIcon(platformID: platformID, size: 16)
-                        Text(platformName).lineLimit(1)
+                HStack(spacing: Space.s8) {
+                    VStack(alignment: .leading, spacing: Space.s4) {
+                        Text(title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(ObsidianGlass.primaryText)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                        HStack(spacing: Space.s4) {
+                            PlatformBrandIcon(platformID: platformID, size: 16)
+                            Text(platformName).lineLimit(1)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
                     }
-                    .font(.caption)
-                    .foregroundStyle(ObsidianGlass.secondaryText)
+                    Spacer(minLength: 0)
+                    Image(systemName: "ellipsis").foregroundStyle(ObsidianGlass.secondaryText)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "ellipsis").foregroundStyle(ObsidianGlass.secondaryText)
             }
             .padding(6)
-            .frame(width: 350, height: 92)
+            // Grows with Dynamic Type instead of clipping, and never exceeds a narrow window (slim split
+            // view, Slide Over, compact iPhone): the next card still peeks in so the row reads as scrollable.
+            .frame(minHeight: 92)
+            .containerRelativeFrame(.horizontal) { length, _ in min(350, length * 0.88) }
             .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformArt.forPlatform(platformID).iconColor)
         }
         .buttonStyle(.plain)
@@ -704,4 +719,27 @@ struct ObsidianWatchLaterCard: View {
                 .foregroundStyle(ObsidianGlass.cyan)
         }
     }
+}
+
+#Preview("Watch Later card in a narrow window") {
+    let row = ScrollView(.horizontal) {
+        LazyHStack(spacing: Space.s8) {
+            ForEach(0..<3, id: \.self) { index in
+                ObsidianWatchLaterCard(
+                    title: "A long saved video title that needs two lines \(index + 1)",
+                    platformName: "YouTube", platformID: "youtube", platformSymbol: "play.rectangle.fill",
+                    thumbnailURL: nil, duration: 754, open: {}, remove: {}
+                )
+            }
+        }
+        .padding(.horizontal, Space.s16)
+    }
+    .scrollIndicators(.hidden)
+    VStack(alignment: .leading, spacing: Space.s24) {
+        row
+        row.dynamicTypeSize(.accessibility3)
+    }
+    .frame(width: 320)
+    .padding(.vertical, Space.s16)
+    .background(ObsidianGlass.background)
 }
