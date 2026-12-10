@@ -470,26 +470,30 @@ final class WebModel: NSObject {
             view.observe(\.estimatedProgress, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? 0
                 MainActor.assumeIsolated {
-                    self?.progressChanged(value)
+                    guard let self, !self.hasShutdown else { return }
+                    self.progressChanged(value)
                 }
             },
             view.observe(\.url, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? nil
                 MainActor.assumeIsolated {
-                    self?.currentURL = value
-                    self?.urlChanged(value)
+                    guard let self, !self.hasShutdown else { return }
+                    self.currentURL = value
+                    self.urlChanged(value)
                 }
             },
             view.observe(\.canGoBack, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? false
                 MainActor.assumeIsolated {
-                    self?.canGoBack = value
+                    guard let self, !self.hasShutdown else { return }
+                    self.canGoBack = value
                 }
             },
             view.observe(\.canGoForward, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? false
                 MainActor.assumeIsolated {
-                    self?.canGoForward = value
+                    guard let self, !self.hasShutdown else { return }
+                    self.canGoForward = value
                 }
             }
         ]
@@ -497,7 +501,8 @@ final class WebModel: NSObject {
         obs.append(view.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] _, change in
             let y = change.newValue?.y ?? 0
             MainActor.assumeIsolated {
-                self?.scrolled(to: y)
+                guard let self, !self.hasShutdown else { return }
+                self.scrolled(to: y)
             }
         })
         #endif
@@ -510,7 +515,7 @@ final class WebModel: NSObject {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, !self.hasShutdown else { return }
                 self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
                 self.diagnostics.record(.audioInterrupted)
                 self.logPrimeLifecycle("audio-interrupted")
@@ -531,13 +536,19 @@ final class WebModel: NSObject {
             object: AVAudioSession.sharedInstance(),
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.diagnostics.record(.audioRouteChanged) }
+            MainActor.assumeIsolated {
+                guard let self, !self.hasShutdown else { return }
+                self.diagnostics.record(.audioRouteChanged)
+            }
         })
         // Each extra tab is a full web view; under memory pressure the ones not on screen go first.
         notificationObservers.append(center.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closeBackgroundTabs() }
+            MainActor.assumeIsolated {
+                guard let self, !self.hasShutdown else { return }
+                self.closeBackgroundTabs()
+            }
         })
         #endif
         load(startURL ?? platform.baseUrl)
@@ -1034,12 +1045,12 @@ final class WebModel: NSObject {
     }
 
     func startPictureInPicture(completion: @escaping (Bool) -> Void) {
-        guard platform.id == "youtube" else {
+        guard !hasShutdown, platform.id == "youtube" else {
             completion(false)
             return
         }
         Task { @MainActor [weak self] in
-            guard let self else { completion(false); return }
+            guard let self, !self.hasShutdown else { completion(false); return }
             let value = try? await self.webView.callAsyncJavaScript("""
             var videos = Array.from(document.querySelectorAll('video'));
             var video = videos.find(function (candidate) {
@@ -1072,6 +1083,7 @@ final class WebModel: NSObject {
             } catch (error) { return false; }
             return false;
             """, arguments: [:], in: nil, contentWorld: .page)
+            guard !self.hasShutdown else { completion(false); return }
             let succeeded = value as? Bool == true
             if succeeded { self.isPictureInPictureActive = true }
             completion(succeeded)
@@ -1079,12 +1091,14 @@ final class WebModel: NSObject {
     }
 
     func applicationWillResignActive() {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("app-inactive")
         isApplicationActive = false
         notePlaybackBeforeBackground()
     }
 
     func applicationBecameActive(miniPlayerMode: Bool) {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("app-active")
         isApplicationActive = true
         pictureInPictureCloseTask?.cancel()
@@ -1106,7 +1120,7 @@ final class WebModel: NSObject {
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled, let self, !self.isApplicationActive else { return }
+            guard !Task.isCancelled, let self, !self.hasShutdown, !self.isApplicationActive else { return }
             _ = try? await self.webView.evaluateJavaScript(
                 "document.querySelectorAll('video').forEach(function (video) { video.pause(); });"
             )
@@ -1131,6 +1145,7 @@ final class WebModel: NSObject {
     /// Called as the app starts leaving the foreground, before iOS pauses anything: remembers
     /// which media the person actually has playing, so a paused song stays paused.
     func notePlaybackBeforeBackground() {
+        guard !hasShutdown else { return }
         guard playsInBackground else { return }
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
@@ -1143,6 +1158,7 @@ final class WebModel: NSObject {
     /// The audio session is activated only then, because a playback session interrupts other
     /// apps' audio, and leaving QuietFeed with a paused video shouldn't stop someone's music.
     func continuePlaybackInBackground() {
+        guard !hasShutdown else { return }
         guard playsInBackground else { return }
         let source = """
         (function () {
@@ -1156,7 +1172,7 @@ final class WebModel: NSObject {
         })();
         """
         webView.evaluateJavaScript(source) { [weak self] result, _ in
-            guard let self, let resumed = result as? Int, resumed > 0 else { return }
+            guard let self, !self.hasShutdown, let resumed = result as? Int, resumed > 0 else { return }
             #if canImport(AVFAudio) && !os(macOS)
             AVAudioSession.sharedInstance().activate { _, _ in }
             #endif
