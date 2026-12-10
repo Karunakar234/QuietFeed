@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-VALIDATE — awaiting owner authorization
+## QF-PRIME-STALL-018 — selected-media regression coverage
 
-Consolidated the three Prime launch-flag checks in one nonisolated, pure provider-scoped helper and added a Swift regression covering absent/exact flags, provider isolation and Release behavior. Existing lifecycle/recovery checks remain device-validation items; no new runtime results. Reviewed cumulative source paths; no build or tests executed, CI deferred per owner. Prior JS result 186/186 applies only to f4d1ae2, not this head. Native Xcode compatibility and signed-in device playback remain pending.
+Source commit `56440a4` binds Prime stall monitoring to selected media, ignores unrelated media diagnostic events, excludes disconnected media, rebinds cached selection and clears missing-media monitoring. This is a source-confirmed reference defect, not a confirmed live stall root cause. No tests or builds executed by the agent.
 
-When authorized, run consolidated JS and native tests on compatible Xcode, then the physical-device protocol in docs/modules/PLAYBACK.md. Record actual outcomes in TEST_STATUS. Do not claim freeze resolution or mandatory ad removal. No further speculative implementation required before comparison.
+Next: add synthetic regression coverage for unrelated play calls, cached player selection, disconnected media and player replacement. Preserve YouTube and YouTube Music. Do not add protected-stream manipulation. Defer builds and tests per owner; when authorized execute consolidated JS/native tests and physical-device A/B protocol in docs/modules/PLAYBACK.md. Do not claim mandatory ad removal or freeze resolution without evidence.
