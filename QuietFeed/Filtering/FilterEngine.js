@@ -883,11 +883,22 @@
     var isAdSkip = function (node) {
       var label = controlLabel(node);
       return isVisible(node) && !NON_AD_SKIP.test(label) &&
-        (!pressOnly || isPrimeVideo || explicitAdSkip.test(label));
+        (isPrimeVideo ? (explicitAdSkip.test(label) || /^skip$/i.test(label)) :
+          (!pressOnly || explicitAdSkip.test(label)));
     };
-    var skip = queryDeepVisible(skipSelector, scope, isAdSkip) ||
+    function enabledSkip(node) {
+      return !!node && !node.disabled && node.getAttribute('aria-disabled') !== 'true' &&
+        (!isPrimeVideo || !node.closest('[disabled], [aria-disabled="true"], [inert]'));
+    }
+    var skip = isPrimeVideo ? queryDeepVisible(skipSelector, scope, function (node) {
+      return isAdSkip(node) && explicitAdSkip.test(controlLabel(node)) && enabledSkip(node);
+    }) : null;
+    if (!skip && isPrimeVideo) skip = queryDeepVisible(skipSelector, scope, function (node) {
+      return isAdSkip(node) && enabledSkip(node);
+    });
+    skip = skip || queryDeepVisible(skipSelector, scope, isAdSkip) ||
       findVisibleControlByText(pressOnly && !isPrimeVideo ? explicitAdSkip : /^(skip|skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i, scope);
-    var enabled = !!skip && !skip.disabled && skip.getAttribute('aria-disabled') !== 'true';
+    var enabled = enabledSkip(skip);
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
     var press = enabled && !duplicate && (!isPrimeVideo || state.primeSkipAttempts < 2);
