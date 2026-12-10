@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-024 — final build and validation
+## QF-PRIME-STALL-026 — pre-validation source review
 
-Phase 023 reviewed the current Prime regression fixtures and countdown optimization. Commit `9873b70` adds two fixtures for concealment countdown with diagnostics disabled and switching from Standard to Conceal mid-break. No tests or builds were manually executed by the agent; fixture outcomes remain unverified. Earlier cached-selection stall timing coverage remains incomplete.
+Owner requested no build. Phase 024 validation remains deferred. Phase 025 commit `2c33760` adds a synthetic cached-selection stall timing and recovery fixture with unrelated preview progress; fixture execution is unverified.
 
-The planned implementation phases 017–023 are addressed. Next, with owner authorization, run the consolidated JavaScript suite and compatible Xcode build/tests, then signed-in physical-device A/B protocol in docs/modules/PLAYBACK.md. Record actual outcomes in TEST_STATUS.md; investigate failures before further changes. Preserve YouTube and YouTube Music. Do not claim mandatory advertisement removal, performance gains, or freeze resolution without measurement. Automatic CI may have been triggered by pushes; verify actual workflow outcomes separately.
+Next: review cumulative Prime changes for concrete correctness defects and regression gaps, including lifecycle cleanup and diagnostics. Avoid speculative feature expansion. Preserve YouTube and YouTube Music and existing provider playback. Do not manually trigger builds or tests while deferred. When authorized, run consolidated JS/native validation and signed-in physical-device A/B protocol; document actual results. Automatic CI may run on pushes. Do not claim ad removal or stall resolution without evidence.
