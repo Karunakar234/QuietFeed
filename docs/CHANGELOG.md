@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-006 — shutdown guards
+
+Source `276f8c2` adds a terminal shutdown flag and guards bridge, navigation, reload, park/unpark, audio resumption and process recovery entry points. Static source edits only; native compilation, regression fixtures and device behavior remain unverified. No builds/tests manually executed. Provider ad-filtering code unchanged.
+
 ## QF-GLOBAL-SKIPPER-005 — authentication probe lifecycle
 
 Source `3141dbe` tracks the delayed authentication probe task, cancels and invalidates superseded work on navigation, process termination and shutdown, checks cancellation after JavaScript evaluation, and closes outstanding load signposts on shutdown. Account data and provider filter paths are unchanged. Static review only; no builds or tests manually executed. Native compilation and cancellation behavior remain unverified; no dedicated native fixture added in this phase.
