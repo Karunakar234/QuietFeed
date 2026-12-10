@@ -1187,11 +1187,22 @@ final class WebModel: NSObject {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: mainFrameOnly
         ))
-        controller.addUserScript(WKUserScript(
-            source: Self.playbackStatusSource,
-            injectionTime: .atDocumentStart,
-            forMainFrameOnly: true
-        ))
+        // Debug A/B comparison: omit only the native metadata/progress bridge.
+        // Keep the filter engine and its supported Skip discovery unchanged.
+        var installPlaybackBridge = true
+        #if DEBUG
+        if platform.id == "amazon_prime" {
+            installPlaybackBridge = !ProcessInfo.processInfo.arguments.contains("-QFPrimeNoPlaybackBridge")
+            print("[QF-PRIME-CONFIG] playbackBridge=\(installPlaybackBridge)")
+        }
+        #endif
+        if installPlaybackBridge {
+            controller.addUserScript(WKUserScript(
+                source: Self.playbackStatusSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
         // iPhone and iPad must keep WebKit's native video full-screen controller. The
         // in-window override exists only for Mac, where the app intentionally keeps video
         // inside its own window instead of opening a separate WebKit presentation.

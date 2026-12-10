@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-011 — instrumentation isolation
+## QF-PRIME-STALL-012 — user-controlled recovery
 
-Prime does not support app-initiated PiP. Its presentation-stop callback now leaves playback to the provider instead of scheduling the generic delayed pause of every video. Park and unpark cancel any pending Prime PiP close task; explicit park/shutdown suspension is retained. The observed foreground stall preceded park, so this is a defensive lifecycle change, not a confirmed fix. Other providers unchanged. Build/tests deferred.
+Added Prime Debug launch argument `-QFPrimeNoPlaybackBridge` to omit native playbackStatus injection, including metadata DOM reads and five-second progress messages. Filter engine, play hook, Skip detection, network configuration and account store remain unchanged. Use a fresh app launch, compare separately from the network-rule argument. During isolation native playback state/history/progress can be incomplete; this is not a production mode. Other providers and Release unchanged. No native compile or device validation performed.
 
-Review Prime-only media hook and bridge polling overhead. Add a Debug-only comparison path for minimal instrumentation; keep provider playback and supported Skip controls intact, preserve other providers. Native/device validation pending.
+Review existing recovery UI and provide explicit user-controlled recovery for stalled Prime playback without automatic seeking, speed changes or reload loops. Native/device validation pending.
