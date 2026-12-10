@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-STALL-004 — native lifecycle isolation
+
+Prime now leaves recommended audio-interruption resumption to its provider player instead of calling play() on the first document media element or optimistically reporting playing. DEBUG fixed lifecycle markers record park, unpark, shutdown, audio interruption and app activation transitions. Other providers unchanged. No confirmed connection to the reported preroll stall; native compilation and device behavior not yet verified. Review polling overhead next, then consolidated validation. If an interruption leaves Prime paused, use its own Play control.
+
 ## QF-PRIME-STALL-002 — read-only buffer diagnostics
 
 Added DEBUG-only readyState, networkState, paused/seeking flags and bounded buffered-ahead duration to Prime waiting/stalled/error and suspected-deadlock logs. Main frame reports details; child diagnostics remain event-only. No playback or request changes. Build and tests not yet executed. Reproduce on signed-in iPhone after disabling network probe; compare with filter off and Safari if stall persists. Interpret buffering vs stalled-with-data without claiming root cause.

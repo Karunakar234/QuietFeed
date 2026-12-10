@@ -490,6 +490,7 @@ final class WebModel: NSObject {
                 guard let self else { return }
                 self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
                 self.diagnostics.record(.audioInterrupted)
+                self.logPrimeLifecycle("audio-interrupted")
                 if self.wasPlayingBeforeAudioInterruption {
                     self.playbackStateHandler?(.interrupted, self.playbackPosition ?? 0, nil)
                 }
@@ -597,6 +598,7 @@ final class WebModel: NSObject {
     /// Immediately silences the page before its SwiftUI container disappears. WebKit processes
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
+        logPrimeLifecycle("shutdown")
         clearPrimeFrameState()
         closeAllTabs(recheck: false)
         isVideoFullscreen = false
@@ -624,9 +626,18 @@ final class WebModel: NSObject {
         notificationObservers.removeAll()
     }
 
+    /// Fixed lifecycle markers only; no URLs, account data or media identifiers.
+    private func logPrimeLifecycle(_ event: String) {
+        #if DEBUG
+        guard platform.id == "amazon_prime" else { return }
+        print("[QF-PRIME-ADS] event=lifecycle action=\(event)")
+        #endif
+    }
+
     #if canImport(UIKit)
     private func handleAudioResumption(_ notification: Notification) {
         diagnostics.record(.audioInterruptionEnded)
+        logPrimeLifecycle("audio-interruption-ended")
         guard wasPlayingBeforeAudioInterruption else { return }
         guard let context = notification.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext,
               context.recommendation == .shouldResume else {
@@ -635,6 +646,12 @@ final class WebModel: NSObject {
             return
         }
         wasPlayingBeforeAudioInterruption = false
+        // Prime's own player owns interruption recovery. The first document media
+        // element may be a preview rather than the active player (or live in a child frame).
+        guard platform.id != "amazon_prime" else {
+            logPrimeLifecycle("audio-recovery-provider-owned")
+            return
+        }
         webView.evaluateJavaScript("document.querySelector('video, audio')?.play().catch(function () {});")
         playbackStateHandler?(.playing, playbackPosition ?? 0, nil)
     }
@@ -643,6 +660,7 @@ final class WebModel: NSObject {
     /// Closing keeps the page for an instant reopen: playback stops as it would on close, but
     /// the page stays loaded in the background.
     func park() {
+        logPrimeLifecycle("park")
         isVideoFullscreen = false
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) { media.pause(); });
@@ -652,6 +670,7 @@ final class WebModel: NSObject {
 
     /// Reopening a parked page lets it play again; nothing starts by itself.
     func unpark() {
+        logPrimeLifecycle("unpark")
         webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
     }
 
@@ -1020,11 +1039,13 @@ final class WebModel: NSObject {
     }
 
     func applicationWillResignActive() {
+        logPrimeLifecycle("app-inactive")
         isApplicationActive = false
         notePlaybackBeforeBackground()
     }
 
     func applicationBecameActive(miniPlayerMode: Bool) {
+        logPrimeLifecycle("app-active")
         isApplicationActive = true
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = nil
