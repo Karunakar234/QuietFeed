@@ -1053,3 +1053,49 @@ test('Prime experimental acceleration: replacement releases old media without mo
     assert.equal(replacement.muted, false);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-SKIPPER-003: observed break boundaries reset ownership.
+test('Prime experimental acceleration: independent breaks restore their own original settings', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    page.media.playbackRate = 1.25;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+    assert.equal(page.media.muted, false);
+    page.media.playbackRate = 1.5;
+    page.media.muted = true;
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    page.media.currentTime += 1;
+    page.media.dispatchEvent(new page.window.Event('timeupdate'));
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.5);
+    assert.equal(page.media.muted, true);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: continuous ad evidence does not reset provider rejection', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    page.media.playbackRate = 1;
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    page.root.getElementById('label').textContent = 'Ad 2 of 2 0:15';
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
