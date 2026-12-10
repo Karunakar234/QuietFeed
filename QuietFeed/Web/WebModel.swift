@@ -2190,6 +2190,7 @@ extension WebModel: BrowserTabOwner {
     /// limit is reached or the address isn't one this platform may open.
     @discardableResult
     func openTab(_ url: URL, kind: BrowserTabKind) -> Bool {
+        guard !hasShutdown else { return false }
         switch navGuard.decide(url: url, isMainFrame: true) {
         case .allow, .authentication, .redirect: break
         case .external, .cancel:
@@ -2263,6 +2264,8 @@ extension WebModel: BrowserTabOwner {
     /// script controller is replaced, with an empty one: no QuietFeed script runs in the pop-up.
     private func makePopup(configuration: WKWebViewConfiguration, navigationAction: WKNavigationAction,
                            parentID: UUID?) -> WKWebView? {
+        guard !hasShutdown else { return nil }
+        if let parentID, !tabs.contains(where: { $0.id == parentID }) { return nil }
         let url = navigationAction.request.url
         if let url, url.absoluteString != "about:blank", !url.absoluteString.isEmpty {
             switch navGuard.decide(url: url, isMainFrame: true) {
@@ -2307,7 +2310,8 @@ extension WebModel: BrowserTabOwner {
     /// A sign-in tab that has left the sign-in pages for the platform's own page is done with: it closes,
     /// and the page rechecks its own status. Arriving there is not taken as proof of sign-in.
     func tabDidFinishLoad(_ tab: BrowserTab) {
-        guard tab.kind == .authentication, tab.reachedPlatform else { return }
+        guard !hasShutdown, tabs.contains(where: { $0.id == tab.id }),
+              tab.kind == .authentication, tab.reachedPlatform else { return }
         AuthLog.result(platform.id, kind: tab.kind, outcome: "returned-to-platform")
         let removed = tabList.remove(tab.id)
         for closing in tabs where removed.contains(closing.id) { closing.tearDown() }
@@ -2317,6 +2321,7 @@ extension WebModel: BrowserTabOwner {
     }
 
     func tabDidClose(_ tab: BrowserTab) {
+        guard !hasShutdown, tabs.contains(where: { $0.id == tab.id }) else { return }
         AuthLog.result(platform.id, kind: tab.kind, outcome: "window-closed")
         closeTab(tab.id)
     }
@@ -2329,6 +2334,7 @@ extension WebModel: BrowserTabOwner {
     /// only checked. A separate sign-in tab can't tell the page, so the page reloads to read the new
     /// session, unless something is playing; then it is only checked and keeps its playback.
     private func finishSignInCheck(reloadIfNeeded: Bool) {
+        guard !hasShutdown else { return }
         if authStatus == .authenticating { authStatus = .unknown }
         if reloadIfNeeded && !playbackWasPlaying {
             AuthLog.result(platform.id, kind: .authentication, outcome: "reload-page")
