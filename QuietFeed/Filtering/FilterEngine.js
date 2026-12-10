@@ -486,6 +486,7 @@
   function primeCountdownClasses(scope) {
     var found = [];
     (function walk(root) {
+      if (found.length >= 4) return;
       var leaves = root.querySelectorAll('span, div, p');
       for (var i = 0; i < leaves.length && found.length < 4; i++) {
         var el = leaves[i];
@@ -496,7 +497,9 @@
         }
         found.push(chain.join('<'));
       }
-      childShadowRoots(root).forEach(walk);
+      if (found.length >= 4) return;
+      var shadows = childShadowRoots(root);
+      for (var j = 0; j < shadows.length && found.length < 4; j++) walk(shadows[j]);
     })(scope || document);
     return found.length ? found.join('|') : 'none';
   }
@@ -952,13 +955,17 @@
     var press = enabled && !duplicate && (!isPrimeVideo || state.primeSkipAttempts < 2);
     var media = pressOnly ? null : (isSpotify && state.playedMedia && !state.playedMedia.ended ? state.playedMedia :
       (find('video, audio', scope) || find('video, audio')));
+    var startingPrimeAd = isPrimeVideo && !state.adStartedAt;
+    var needsPrimeCountdown = startingPrimeAd && state.adDiagnostics ||
+      isPrimeVideo && state.primeAdMode === 'conceal' && !state.primeAd;
+    var primeSeconds = needsPrimeCountdown ? primeCountdown(primeLabel, scope) : null;
     if (!state.adStartedAt) {
       state.adStartedAt = now;
       state.adMetricFlags = {};
       adMetric('detected', true);
-      if (isPrimeVideo) {
+      if (isPrimeVideo && state.adDiagnostics) {
         var media0 = state.primeMedia;
-        var left = primeCountdown(primeLabel, scope);
+        var left = primeSeconds;
         var startFields = { event: 'ad-start', signal: signal, skip: skip ? (enabled ? 'enabled' : 'disabled') : 'none',
           countdown: left === null ? 'none' : left + 's', t: media0 ? Math.round(media0.currentTime || 0) + 's' : 'none',
           position: media0 && media0.currentTime > 5 ? 'mid-roll' : 'pre-roll' };
@@ -1011,7 +1018,7 @@
       post({ type: 'adNotice', active: false });
       state.strictReported = false;
     }
-    if (isPrimeVideo) primeHandleAd(enabled, primeCountdown(primeLabel, scope));
+    if (isPrimeVideo) primeHandleAd(enabled, primeSeconds);
 
     if (pressOnly) {
       // Prime owns the ad-to-content handoff. Muting, play(), seeking, or changing the rate on
