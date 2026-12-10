@@ -431,7 +431,7 @@
   var COUNTDOWN = /(?:^|\s|ad)(\d{1,2}):(\d{2})\s*$/i;
   function countdownSeconds(text) {
     var match = COUNTDOWN.exec((text || '').trim());
-    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    return match && Number(match[2]) < 60 ? Number(match[1]) * 60 + Number(match[2]) : null;
   }
   function primeCountdown(label, scope) {
     for (var el = label, depth = 0; el && depth < 3; el = el.parentElement, depth++) {
@@ -440,8 +440,14 @@
       var seconds = countdownSeconds(text);
       if (seconds !== null) return seconds;
     }
-    var timer = scope && queryDeep('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [data-testid*="ad-timer" i]', scope);
-    return timer ? countdownSeconds(timer.textContent) : null;
+    var timer = scope && queryDeepVisible('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [data-testid*="ad-timer" i]', scope, function (node) {
+      return isVisible(node) && readTimer(node) !== null;
+    });
+    function readTimer(node) {
+      var seconds = countdownSeconds(node.getAttribute('aria-label'));
+      return seconds === null ? countdownSeconds(node.textContent) : seconds;
+    }
+    return timer ? readTimer(timer) : null;
   }
   // DEBUG capture for when no countdown is read: the class names (never text) of short time-like leaves in the
   // player, so the next device run shows where Prime keeps its countdown.
