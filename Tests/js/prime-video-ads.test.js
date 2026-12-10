@@ -1099,3 +1099,38 @@ test('Prime experimental acceleration: continuous ad evidence does not reset pro
     assert.equal(page.media.muted, false);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-SKIPPER-004: the experiment owns its own progress interval.
+test('Prime experimental acceleration: earlier idle time does not trigger immediate rollback', { timeout: 20000 }, async () => {
+  const page = modePlayer('standard');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(7000);
+    page.window.__stillfeed.setPrimeAdMode('accelerate');
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    assert.equal(page.media.muted, true);
+    await tick(6500);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: observed position progress prevents premature rollback', { timeout: 20000 }, async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    for (let i = 0; i < 8; i++) {
+      page.media.currentTime += 1;
+      await tick(1000);
+    }
+    assert.equal(page.media.playbackRate, 16);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
