@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-018 — selected-media regression coverage
+## QF-PRIME-STALL-019 — countdown reliability audit
 
-Source commit `56440a4` binds Prime stall monitoring to selected media, ignores unrelated media diagnostic events, excludes disconnected media, rebinds cached selection and clears missing-media monitoring. This is a source-confirmed reference defect, not a confirmed live stall root cause. No tests or builds executed by the agent.
+Phase 018 added two synthetic diagnostic ownership regressions in `be4e67d`: unrelated preview playback and disconnected/replacement media events. Tests have not been executed. Direct timing coverage of cached-selection stall detection remains pending.
 
-Next: add synthetic regression coverage for unrelated play calls, cached player selection, disconnected media and player replacement. Preserve YouTube and YouTube Music. Do not add protected-stream manipulation. Defer builds and tests per owner; when authorized execute consolidated JS/native tests and physical-device A/B protocol in docs/modules/PLAYBACK.md. Do not claim mandatory ad removal or freeze resolution without evidence.
+Next: inspect existing countdown parsing and continuous ad-pod fixtures before making any changes. Fix only confirmed defects; preserve the provider timeline and YouTube/YouTube Music. Defer builds and tests per owner. Physical-device A/B validation in docs/modules/PLAYBACK.md remains required; do not claim mandatory ad removal or freeze resolution.
