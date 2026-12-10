@@ -458,10 +458,19 @@
   }
   function primeCountdown(label, scope) {
     for (var el = label, depth = 0; el && depth < 3; el = el.parentElement, depth++) {
-      var text = (el.getAttribute && el.getAttribute('aria-label')) || el.textContent || '';
-      if (text.trim().length > 24) break; // a whole control bar, not the pill
-      var seconds = countdownSeconds(text);
-      if (seconds !== null) return seconds;
+      // Accessible labels can omit the visible countdown (or vice versa).
+      // Evaluate both independently and keep the short-pill boundary.
+      var accessible = (el.getAttribute && el.getAttribute('aria-label')) || '';
+      var visible = el.textContent || '';
+      if (accessible.trim().length <= 24) {
+        var seconds = countdownSeconds(accessible);
+        if (seconds !== null) return seconds;
+      }
+      if (visible.trim().length <= 24) {
+        var visibleSeconds = countdownSeconds(visible);
+        if (visibleSeconds !== null) return visibleSeconds;
+      }
+      if (visible.trim().length > 24) break; // a whole control bar, not the pill
     }
     var timer = scope && queryDeepVisible('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [data-testid*="ad-timer" i]', scope, function (node) {
       return isVisible(node) && readTimer(node) !== null;
