@@ -736,3 +736,39 @@ test('Prime Conceal: cover heartbeat stops when the ad signal clears', async () 
     assert.equal(page.msgs('primeAdCover').at(-1).active, false);
   } finally { page.close(); }
 });
+
+
+
+// QF-PRIME-ADS-018: countdown parsing and continuous ad-pod concealment.
+test('Prime countdown: invalid seconds are ignored', async () => {
+  const page = pillPlayer('<span>Ad</span><div class="atvwebplayersdk-ad-timer-text">0:99</div>');
+  try {
+    assert.match(await startOf(page), /countdown=none/);
+  } finally { page.close(); }
+});
+
+test('Prime countdown: accessible timer label is supported', async () => {
+  const page = pillPlayer('<span>Ad</span><div class="atvwebplayersdk-ad-timer-text" aria-label="0:42">Remaining</div>');
+  try {
+    assert.match(await startOf(page), /countdown=42s/);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: consecutive segments with continuous ad evidence retain one cover', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true]);
+    page.root.getElementById('label').textContent = 'Ad 1 of 2 0:01';
+    await tick(700);
+    page.root.getElementById('label').textContent = 'Ad 2 of 2 0:15';
+    await tick(1300);
+    assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true]);
+    assert.equal(page.media.muted, true);
+    endAd(page);
+    await tick(1300);
+    assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true, false]);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.media.playbackRate, 1);
+  } finally { page.close(); }
+});

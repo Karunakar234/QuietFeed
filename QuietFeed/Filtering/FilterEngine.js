@@ -51,6 +51,7 @@
     primePlayer: null,
     primeMedia: null,
     primeFrameLastReport: 0,
+    primePageSuspended: false,
     primeSkipUnconfirmed: false,
     primeSkipAttempts: 0,
     strictReported: false
@@ -431,7 +432,7 @@
   var COUNTDOWN = /(?:^|\s|ad)(\d{1,2}):(\d{2})\s*$/i;
   function countdownSeconds(text) {
     var match = COUNTDOWN.exec((text || '').trim());
-    return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+    return match && Number(match[2]) < 60 ? Number(match[1]) * 60 + Number(match[2]) : null;
   }
   function primeCountdown(label, scope) {
     for (var el = label, depth = 0; el && depth < 3; el = el.parentElement, depth++) {
@@ -440,8 +441,14 @@
       var seconds = countdownSeconds(text);
       if (seconds !== null) return seconds;
     }
-    var timer = scope && queryDeep('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [data-testid*="ad-timer" i]', scope);
-    return timer ? countdownSeconds(timer.textContent) : null;
+    var timer = scope && queryDeepVisible('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [data-testid*="ad-timer" i]', scope, function (node) {
+      return isVisible(node) && readTimer(node) !== null;
+    });
+    function readTimer(node) {
+      var seconds = countdownSeconds(node.getAttribute('aria-label'));
+      return seconds === null ? countdownSeconds(node.textContent) : seconds;
+    }
+    return timer ? readTimer(timer) : null;
   }
   // DEBUG capture for when no countdown is read: the class names (never text) of short time-like leaves in the
   // player, so the next device run shows where Prime keeps its countdown.
@@ -784,15 +791,14 @@
   }
 
   function skipPlaybackAd() {
-    // Runs every 200ms. Walking every element (for shadow roots and text labels) is only
-    // needed on Prime Video; on other sites a plain lookup finds the player and its ad UI.
-    var isPrimeVideo = /(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/.test(location.hostname);
+    // The media gate already discovers Prime's scoped player on this synchronous check.
+    // Reuse that result instead of walking document and shadow roots again.
+    var isPrimeVideo = PRIME_HOST.test(location.hostname);
     var find = isPrimeVideo ? queryDeep : function (selector, root) { return (root || document).querySelector(selector); };
-    var player = find(
+    var player = isPrimeVideo ? state.primePlayer : find(
       '#movie_player, .html5-video-player, #dv-web-player, ' +
       '[class*="atvwebplayersdk-player"], [class~="ad-showing"], [class~="ad-interrupting"]'
     );
-    if (isPrimeVideo) player = primeDiscoverPlayer();
     var genericProvider = !isPrimeVideo && isPressOnly();
     if (genericProvider) {
       var activeMedia = playingMedia();
@@ -1009,6 +1015,7 @@
     state.adCheckTimer = null;
     if (typeof document === 'undefined' || typeof location === 'undefined') return;
     lastAdCheck = Date.now();
+    if (state.primePageSuspended) return;
     if (!hasSkipAdsRule()) {
       // Button mode uses the same media gate: no video or audio on the page means no ad to check.
       if (skipButtonRule() && mightBePlayingAd()) checkSkipButtonAd();
@@ -1039,7 +1046,7 @@
   // Page changes ask for a check, at most once per AD_CHECK_INTERVAL. YouTube changes its DOM
   // many times a second while scrolling or playing, and each check queries the whole player.
   function scheduleAdCheck() {
-    if (state.adCheckTimer !== null) return;
+    if (state.primePageSuspended || state.adCheckTimer !== null) return;
     var wait = Math.max(100, AD_CHECK_INTERVAL - (Date.now() - lastAdCheck));
     state.adCheckTimer = setTimeout(checkForAd, wait);
   }
@@ -1542,7 +1549,12 @@
     boot: function (raw) {
       apply(raw);
       primeFrameReady();
-      window.addEventListener('pageshow', primeFrameReady);
+      window.addEventListener('pageshow', function () {
+        state.primePageSuspended = false;
+        state.primeFrameLastReport = 0;
+        primeFrameReady();
+        if (PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
+      });
       hookHistory();
       window.addEventListener('wheel', blockScroll, { capture: true, passive: false });
       window.addEventListener('touchmove', blockScroll, { capture: true, passive: false });
@@ -1550,6 +1562,20 @@
       document.addEventListener('click', interceptClick, true);
       // Leaving the page mid-ad restores audio and tells the app to drop any cover (QF-PRIME-ADS-003).
       window.addEventListener('pagehide', function () {
+        if (PRIME_HOST.test(location.hostname)) {
+          state.primePageSuspended = true;
+          if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
+          state.adCheckTimer = null;
+          state.adStartedAt = 0;
+          state.adMetricFlags = {};
+          state.awaitingRecovery = false;
+          state.lastSkipTarget = null;
+          state.lastSkipAt = 0;
+          state.primeSkipAttempts = 0;
+          state.primeSkipUnconfirmed = false;
+          if (state.strictReported) post({ type: 'adNotice', active: false });
+          state.strictReported = false;
+        }
         primeEndAd('leave');
         if (window !== window.top && state.primeFrameID && PRIME_HOST.test(location.hostname)) post({ type: 'primeFrameGone', frameID: state.primeFrameID });
         if (/(^|\.)spotify\.com$/.test(location.hostname)) restoreMedia();
