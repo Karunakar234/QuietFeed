@@ -20,6 +20,7 @@ final class WebModel: NSObject {
     private(set) var authStatus: ProviderAuthStatus = .unknown
     /// Bumped on every navigation so a check that finishes late can't write a stale result.
     private var authCheckGeneration = 0
+    @ObservationIgnored private var authCheckTask: Task<Void, Never>?
     private(set) var isSingleItem = false
     private(set) var canGoBack = false
     private(set) var canGoForward = false
@@ -620,6 +621,8 @@ final class WebModel: NSObject {
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
         logPrimeLifecycle("shutdown")
+        cancelAuthCheck()
+        endLoadInterval("shutdown")
         clearPrimeFrameState()
         closeAllTabs(recheck: false)
         isVideoFullscreen = false
@@ -2038,7 +2041,7 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
-        authCheckGeneration += 1
+        cancelAuthCheck()
         authStatus = .unknown
         nowPlayingAlbum = nil
         armLoadWatchdog()
@@ -2092,15 +2095,23 @@ extension WebModel: WKNavigationDelegate {
 
     /// One delayed, read-only check per finished main-frame load. Single-page apps often draw their
     /// header after `didFinish`, so the check waits briefly once. It never polls.
+    private func cancelAuthCheck() {
+        authCheckGeneration += 1
+        authCheckTask?.cancel()
+        authCheckTask = nil
+    }
+
     private func checkProviderAuthStatus(_ webView: WKWebView) {
+        cancelAuthCheck()
         guard let script = ProviderAuthProbe.script(for: platform.id) else { return }
         let generation = authCheckGeneration
-        Task { @MainActor [weak self, weak webView] in
+        authCheckTask = Task { @MainActor [weak self, weak webView] in
             try? await Task.sleep(for: .seconds(3))
-            guard let self, let webView, self.authCheckGeneration == generation,
+            guard !Task.isCancelled, let self, let webView, self.authCheckGeneration == generation,
                   ProviderAuthProbe.allowsHost(webView.url?.host, platformID: self.platform.id) else { return }
             let result = try? await webView.evaluateJavaScript(script)
-            guard self.authCheckGeneration == generation else { return }
+            guard !Task.isCancelled, self.authCheckGeneration == generation else { return }
+            self.authCheckTask = nil
             self.authStatus = ProviderAuthProbe.status(fromScriptResult: result as? String)
             #if DEBUG
             // Status word only; no page content, account data, or cookies.
@@ -2119,6 +2130,7 @@ extension WebModel: WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         clearPrimeFrameState()
+        cancelAuthCheck()
         cancelLoadWatchdog()
         isVideoFullscreen = false
         diagnostics.record(.processTerminated)
@@ -2307,7 +2319,6 @@ extension WebModel: BrowserTabOwner {
             AuthLog.result(platform.id, kind: .authentication, outcome: "reload-page")
             reload()
         } else {
-            authCheckGeneration += 1
             checkProviderAuthStatus(webView)
         }
     }
