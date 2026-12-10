@@ -547,7 +547,7 @@
 
   // Prefer the actual Prime player boundary associated with the media. A preview
   // or advertisement badge elsewhere on the page must not select programme media.
-  var PRIME_PLAYER_SELECTOR = '#dv-web-player, [class*="atvwebplayersdk-player"]';
+  var PRIME_PLAYER_SELECTOR = '#dv-web-player, .webPlayerSDKContainer, [class*="atvwebplayersdk-player"]';
   function primePlayerFor(media) {
     var node = media;
     while (node && node !== document) {
@@ -609,6 +609,32 @@
         primeLog({ event: 'conceal-start', countdown: countdown === null ? 'none' : countdown + 's' });
             }
     }
+    if (ad.mode === 'accelerate') {
+      // Experimental desktop-extension parity: a single public media-rate request,
+      // never a seek, stream modification or retry against a provider reset.
+      if (ad.acceleratedMedia && ad.acceleratedMedia.media !== media) primeRestoreAcceleration(ad);
+      if (!ad.accelerationRejected && media && !media.paused && media.readyState > 0) {
+        if (ad.acceleratedMedia) {
+          if (media.playbackRate !== 16 || !media.muted || (state.primeWaiting && state.primeWaiting() >= 6)) {
+            primeRestoreAcceleration(ad);
+            ad.accelerationRejected = true;
+            primeLog({ event: 'acceleration-reverted' });
+          }
+        } else if (!skipVisible || state.primeSkipUnconfirmed) {
+          ad.acceleratedMedia = { media: media, rate: media.playbackRate, muted: media.muted };
+          try {
+            media.playbackRate = 16;
+            if (media.playbackRate !== 16) throw new Error('unsupported rate');
+            media.muted = true;
+            primeLog({ event: 'acceleration-requested' });
+          } catch (e) {
+            primeRestoreAcceleration(ad);
+            ad.accelerationRejected = true;
+          }
+        }
+      }
+      return;
+    }
     // An ad may be detected before the player starts. Wait for actual playback,
     // and remember the exact element paused by this mode.
     if (ad.mode === 'strict' && !ad.stopped && media && !media.paused) {
@@ -655,6 +681,13 @@
     }
     reportPrimeFrame(false);
   }
+  function primeRestoreAcceleration(ad) {
+    var saved = ad.acceleratedMedia;
+    if (!saved) return;
+    ad.acceleratedMedia = null;
+    try { if (saved.media.playbackRate === 16) saved.media.playbackRate = saved.rate; } catch (e) {}
+    try { if (saved.media.muted) saved.media.muted = saved.muted; } catch (e) {}
+  }
   function primeRestoreAudio(ad) {
     (ad.saved || []).forEach(function (x) {
       // Restore only the mute state still owned by this handler.
@@ -668,6 +701,7 @@
     state.primeAd = null;
     reportPrimeFrame(true);
     if (ad.released && reason !== 'leave') return;
+    primeRestoreAcceleration(ad);
     primeRestoreAudio(ad);
     if (ad.mode === 'conceal') post({ type: 'primeAdCover', active: false });
     if (ad.stopped) post({ type: 'primeAdStop', active: false });
@@ -847,7 +881,9 @@
       player = genericPlayerScope(activeMedia);
     }
     var scope = player || document;
-    var adControl = (genericProvider || isPrimeVideo) && !player ? null : (isPrimeVideo ? queryDeepVisible : find)(
+    var adControl = isPrimeVideo ? (player && queryDeepVisible('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [class*="AdTimer"], [data-testid*="ad-timer" i]', scope, function (node) {
+      return node.isConnected && isVisible(node) && getComputedStyle(node).opacity !== '0' && !!(node.textContent || node.getAttribute('aria-label') || '').trim();
+    })) : genericProvider && !player ? null : find(
       '.ytp-ad-player-overlay, .ytp-ad-text, .ytp-ad-preview-text, ' +
       '.ytp-ad-simple-ad-badge, .ytp-ad-skip-button-container, ' +
       '[class*="adtimeindicator"], [class*="ad-time-indicator"], ' +
@@ -1566,7 +1602,7 @@
       state.lastAdLog = '';
     },
     setPrimeAdMode: function (mode) {
-      if (mode !== 'conceal' && mode !== 'strict') mode = 'standard';
+      if (mode !== 'conceal' && mode !== 'strict' && mode !== 'accelerate') mode = 'standard';
       if (mode === state.primeAdMode) return;
       primeEndAd('mode-changed');
       state.primeAdMode = mode;
