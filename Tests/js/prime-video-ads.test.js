@@ -951,3 +951,27 @@ test('Prime Conceal: switching mode mid-break reads the current countdown', asyn
     assert.equal(page.media.playbackRate, 1);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-STALL-025: elapsed stall time must belong to the cached selected player.
+test('Prime trace: unrelated preview play cannot mask a stalled selected player', { timeout: 20000 }, async () => {
+  const page = modePlayer('standard', { ad: false });
+  try {
+    await tick(1300);
+    page.media.dispatchEvent(new page.window.Event('waiting'));
+    const preview = page.document.createElement('video');
+    Object.defineProperty(preview, 'paused', { value: false, configurable: true });
+    page.document.body.prepend(preview);
+    await preview.play();
+    for (let i = 0; i < 11; i++) {
+      preview.currentTime += 1;
+      preview.dispatchEvent(new page.window.Event('timeupdate'));
+      await tick(1000);
+    }
+    assert.equal(primeLines(page).filter(l => l.includes('event=deadlock-suspect')).length, 1);
+    page.media.currentTime += 1;
+    page.media.dispatchEvent(new page.window.Event('timeupdate'));
+    await tick(1300);
+    assert.ok(primeLines(page).some(l => l.includes('event=deadlock-cleared')));
+  } finally { page.close(); }
+});
