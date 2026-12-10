@@ -4,6 +4,9 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Native suite (QF-PRIME-ADS-014) | Xcode `BuildProject`; `RunAllTests` | 2026-12-09 | a12141a + uncommitted `WebModel.swift` | 236 | 235 | 0 | 1 skipped | iPhone 17 simulator, iOS 27.2; skipped test is the live YouTube probe |
+| JS fixtures (QF-PRIME-ADS-014) | `cd Tests/js && npm test` | 2026-12-09 | a12141a + uncommitted `WebModel.swift` | 174 | 174 | 0 | 0 | Local Node |
+| Native suite on device (QF-PRIME-ADS-014) | Xcode `RunAllTests` | 2026-12-09 | a12141a | 236 | 0 | 0 | 236 not run | Karunakar's iPhone: free-profile app-install limit; test runner not installed, unit bundle not loaded |
 | Prime reliability consolidated JS | npm test | 2026-12-09 | 9366d22 | 174 | 174 | 0 | 0 | GitHub Actions 48354344739; both reported JS jobs successful |
 | Prime reliability native CI | GitHub Actions | 2026-12-09 | 9366d22 | — | — | — | Not executed | Both native jobs cancelled before recorded steps; logs unavailable |
 | Consolidated JS retry | npm test | 2026-12-09 | aa31111 | 162 | 161 | 0 | 1 cancelled | GitHub Actions run 48339635932; Prime file timed out at 120 seconds |

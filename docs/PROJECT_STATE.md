@@ -1,5 +1,9 @@
 # Project State
 
+## QF-PRIME-ADS-014 — native validation and merge decision (2026-12-09)
+
+PR #4 was merged by the owner (merge 3499b5f); remote branches `qf-prime-reliability-deferred-build` and `qf-ad-improvements-deferred-build` deleted after confirming both were fully contained in `main`. Local native validation at a12141a (plus the uncommitted YouTube portrait-overlay CSS in `WebModel.swift`): Xcode `BuildProject` passed; `RunAllTests` on the iPhone 17 simulator (iOS 27.2) 235 passed, 0 failed, 1 skipped (live YouTube probe, disabled by design); `cd Tests/js && npm test` 174/174. A first `RunAllTests` on Karunakar's iPhone ran nothing: the free developer profile has reached its installed-app limit, so the UI test runner could not install and the unit bundle did not load. Signed-in iPhone checks (inline/mini-player concealment, natural audio restoration, delayed/failed Skip, Strict Watch/Leave, settings changes, session preservation) remain UNVERIFIED.
+
 ## QF-PRIME-ADS-013 — validation checkpoint (2026-12-09)
 
 PR #4, tested source 9366d22: GitHub Actions run 48354344739 JavaScript suite passed 174/174, zero failures, cancellations or skips (job 148483273049; retry job 148495568926 also returned the same totals). Native jobs 148483272998 and 148495566027 both cancelled without recorded steps; logs unavailable (404). No native compilation result or cancellation cause established. Previous Xcode mismatch is historical, not a confirmed cause here. Preserve draft PR until compatible local/native validation or explicit owner merge decision. Current signed-in device verification remains pending. No source changes or further build requested by this documentation-only checkpoint.

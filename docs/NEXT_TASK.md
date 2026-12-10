@@ -1,12 +1,14 @@
 # Next Task
 
-## QF-PRIME-ADS-021 — consolidated validation (2026-12-09)
+## QF-PRIME-ADS-022 — consolidated validation
 
-Phases 015–020 committed on qf-prime-audio-reliability: audio reset/error fallback, countdown validation, page lifecycle cleanup, reuse of scoped player discovery, and five regression fixtures. No tests or builds executed on these commits yet. Run consolidated JS and native checks in a draft PR; check divergence from main before merging. Signed-in device testing remains required. No Prime acceleration, seeking or protected stream changes; no measured performance claims.
+PR #5 phases 015–020: audio reset/error fallback, countdown validation, page lifecycle cleanup, scoped discovery reuse and five synthetic fixtures. No workflow runs recorded at initial inspection. Validate the merged feature head before merging to main. Prior main native validation applies only to its earlier source. No Prime acceleration or stream changes.
 
-## QF-PRIME-ADS-014 — native validation and merge decision
+## QF-PRIME-ADS-015 — signed-in iPhone verification
 
-JavaScript validation passed 174/174 on 9366d22. Both hosted native jobs cancelled without steps; no logs. Use compatible Xcode with the repository's MyApp scheme to build, test and run on a signed-in iPhone. Verify inline/mini-player concealment, natural audio restoration, delayed/failed Skip, Strict Watch/Leave, settings changes and session preservation. System fullscreen and PiP are not guaranteed covered. Do not retry identical CI indefinitely; keep PR #4 draft unless native verification succeeds or owner explicitly directs merge despite blocker.
+Native build and tests now pass locally (simulator 235/236, 1 skipped; JS 174/174). Remaining is the physical check, which needs the owner's signed-in iPhone. First free an app slot on the device (the free developer profile is at its installed-app limit) or use a paid team. Then, in a DEBUG build of `main`, play a Prime title with ads and record the `[QF-AD]` lines for: inline and mini-player concealment, sound returning after a natural ad end, delayed or failed Skip, Strict Watch and Leave, switching modes mid-break, and the session surviving a platform switch. System fullscreen and PiP are not guaranteed covered. Record only what is seen.
+
+Also on the device: confirm the YouTube portrait player no longer shows the "More videos" row and drawer, and that the full-screen button works (uncommitted `WebModel.swift` change, style version 9).
 
 ## QF-PRIME-ADS-013 — validation checkpoint (2026-12-09)
 
