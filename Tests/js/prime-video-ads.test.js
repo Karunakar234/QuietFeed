@@ -1016,3 +1016,40 @@ test('Prime experimental acceleration: a player rate reset is respected for the 
     assert.equal(page.media.playbackRate, 1);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-SKIPPER-002: release experimental media ownership on lifecycle changes.
+test('Prime experimental acceleration: pausing releases rate and mute ownership', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    page.media.playbackRate = 1.25;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    page.media.paused = true;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+    assert.equal(page.media.muted, false);
+    page.media.paused = false;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: replacement releases old media without modifying new media', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    const replacement = page.document.createElement('video');
+    Object.defineProperty(replacement, 'paused', { value: false, configurable: true });
+    Object.defineProperty(replacement, 'readyState', { value: 4, configurable: true });
+    page.media.replaceWith(replacement);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+    assert.equal(replacement.playbackRate, 1);
+    assert.equal(replacement.muted, false);
+  } finally { page.close(); }
+});
