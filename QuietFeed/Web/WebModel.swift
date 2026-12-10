@@ -20,6 +20,7 @@ final class WebModel: NSObject {
     private(set) var authStatus: ProviderAuthStatus = .unknown
     /// Bumped on every navigation so a check that finishes late can't write a stale result.
     private var authCheckGeneration = 0
+    @ObservationIgnored private var authCheckTask: Task<Void, Never>?
     private(set) var isSingleItem = false
     private(set) var canGoBack = false
     private(set) var canGoForward = false
@@ -42,7 +43,7 @@ final class WebModel: NSObject {
         Task { @MainActor [weak self] in
             guard let self, self.primeSettingsRevision == revision,
                   self.primeKnownFrames[id] != nil else { return }
-            let mode = "standard"
+            let mode = self.primeRequestedAdMode
             let enabled = self.navGuard.rules.contains { $0.action == FilterRule.Action.skipAds }
             do {
                 _ = try await self.webView.callAsyncJavaScript(
@@ -559,10 +560,10 @@ final class WebModel: NSObject {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
         "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
-    /// Keep existing and future Prime documents on official Skip only.
+    /// Keep official Skip as the default; allow an explicit DEBUG comparison.
     func configurePrimeSkipOnly() {
         guard platform.id == "amazon_prime", !primeUnfilteredComparison else { return }
-        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('standard');")
+        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('\(primeRequestedAdMode)');")
         syncKnownPrimeFrames()
     }
 
@@ -620,6 +621,8 @@ final class WebModel: NSObject {
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
         logPrimeLifecycle("shutdown")
+        cancelAuthCheck()
+        endLoadInterval("shutdown")
         clearPrimeFrameState()
         closeAllTabs(recheck: false)
         isVideoFullscreen = false
@@ -1174,6 +1177,10 @@ final class WebModel: NSObject {
     }
 
     // Launch-scoped diagnostic only. Existing navigation/account security remains in force.
+    private var primeRequestedAdMode: String {
+        Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeExperimentalAcceleration") ? "accelerate" : "standard"
+    }
+
     private var primeUnfilteredComparison: Bool {
         Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeUnfiltered")
     }
@@ -1195,7 +1202,7 @@ final class WebModel: NSObject {
         // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
         let source = Self.engineSource
             + "\nwindow.__stillfeed && window.__stillfeed.setAdDiagnostics(\(Self.adDiagnosticsEnabled));"
-            + "\nwindow.__stillfeed && window.__stillfeed.setPrimeAdMode('standard');"
+            + "\nwindow.__stillfeed && window.__stillfeed.setPrimeAdMode('\(primeRequestedAdMode)');"
             + "\nwindow.__stillfeed && window.__stillfeed.boot(\(Self.json(rules)));"
         // Most rules only need the main document. Child-frame injection is reserved for the
         // playback rule because some streaming players host their media controls in a frame.
@@ -1800,7 +1807,7 @@ final class WebModel: NSObject {
                   navGuard.isTrustedMessageOrigin(host: topHost, isMainFrame: true) else { return }
             if type == "primeFrameDiagnostic" {
                 #if DEBUG
-                let allowed = ["ad-start", "ad-end", "conceal-start", "strict-stop", "strict-resume", "skip-unconfirmed", "handling-end", "mute-reverted", "deadlock-suspect", "deadlock-cleared", "playing", "pause", "waiting", "stalled", "ended", "error"]
+                let allowed = ["ad-start", "ad-end", "conceal-start", "strict-stop", "strict-resume", "skip-unconfirmed", "handling-end", "mute-reverted", "deadlock-suspect", "deadlock-cleared", "playing", "pause", "waiting", "stalled", "ended", "error", "acceleration-requested", "acceleration-rejected", "acceleration-reverted", "acceleration-restored", "acceleration-restore-failed"]
                 if let event = body["event"] as? String, allowed.contains(event) {
                     print("[QF-PRIME-ADS] frame=child event=\(event)")
                 }
@@ -2034,7 +2041,7 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
-        authCheckGeneration += 1
+        cancelAuthCheck()
         authStatus = .unknown
         nowPlayingAlbum = nil
         armLoadWatchdog()
@@ -2088,15 +2095,23 @@ extension WebModel: WKNavigationDelegate {
 
     /// One delayed, read-only check per finished main-frame load. Single-page apps often draw their
     /// header after `didFinish`, so the check waits briefly once. It never polls.
+    private func cancelAuthCheck() {
+        authCheckGeneration += 1
+        authCheckTask?.cancel()
+        authCheckTask = nil
+    }
+
     private func checkProviderAuthStatus(_ webView: WKWebView) {
+        cancelAuthCheck()
         guard let script = ProviderAuthProbe.script(for: platform.id) else { return }
         let generation = authCheckGeneration
-        Task { @MainActor [weak self, weak webView] in
+        authCheckTask = Task { @MainActor [weak self, weak webView] in
             try? await Task.sleep(for: .seconds(3))
-            guard let self, let webView, self.authCheckGeneration == generation,
+            guard !Task.isCancelled, let self, let webView, self.authCheckGeneration == generation,
                   ProviderAuthProbe.allowsHost(webView.url?.host, platformID: self.platform.id) else { return }
             let result = try? await webView.evaluateJavaScript(script)
-            guard self.authCheckGeneration == generation else { return }
+            guard !Task.isCancelled, self.authCheckGeneration == generation else { return }
+            self.authCheckTask = nil
             self.authStatus = ProviderAuthProbe.status(fromScriptResult: result as? String)
             #if DEBUG
             // Status word only; no page content, account data, or cookies.
@@ -2115,6 +2130,7 @@ extension WebModel: WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         clearPrimeFrameState()
+        cancelAuthCheck()
         cancelLoadWatchdog()
         isVideoFullscreen = false
         diagnostics.record(.processTerminated)
@@ -2303,7 +2319,6 @@ extension WebModel: BrowserTabOwner {
             AuthLog.result(platform.id, kind: .authentication, outcome: "reload-page")
             reload()
         } else {
-            authCheckGeneration += 1
             checkProviderAuthStatus(webView)
         }
     }

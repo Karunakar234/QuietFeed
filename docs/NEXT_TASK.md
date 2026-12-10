@@ -1,5 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-VALIDATE — physical-device comparison
+## QF-GLOBAL-SKIPPER-006 — asynchronous lifecycle regression and diagnostics review
 
-Automated validation is done (JS 186/186, native 236 passed / 1 skipped, simulator, 2026-12-09). Remaining: run the signed-in physical-device protocol in docs/modules/PLAYBACK.md (default vs `-QFPrimeUnfiltered`, recovery via Reload page / Safari) and record actual outcomes in TEST_STATUS. Simulator Prime playback stalls regardless of filters and is not evidence. Do not claim freeze resolution or mandatory ad removal.
+Phase 005 source `3141dbe` tracks and cancels delayed authentication probes on supersession, navigation, shutdown and process termination; closes load signposts on shutdown. Static source review only. Native regression coverage and validation remain pending.
+
+Next: review existing auth probe and lifecycle regression infrastructure; add focused coverage where feasible, inspect queued callbacks after teardown and bounded diagnostics. Continue application-wide accessibility, navigation, Fire TV and security backlog. Preserve account data, Obsidian Glass, Prime DEBUG-only experimental behavior and dedicated YouTube/YouTube Music paths. No builds/tests/manual CI until authorized; automatic CI may run on pushes. Do not claim runtime fixes or universal ad removal without evidence.

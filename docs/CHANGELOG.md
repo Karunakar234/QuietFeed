@@ -1,5 +1,16 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-005 — authentication probe lifecycle
+
+Source `3141dbe` tracks the delayed authentication probe task, cancels and invalidates superseded work on navigation, process termination and shutdown, checks cancellation after JavaScript evaluation, and closes outstanding load signposts on shutdown. Account data and provider filter paths are unchanged. Static review only; no builds or tests manually executed. Native compilation and cancellation behavior remain unverified; no dedicated native fixture added in this phase.
+
+## QF-GLOBAL-SKIPPER-004 — per-check player scope reuse
+
+Source `b10c527` resolves the generic press-only player once per synchronous ad check, avoids an unused document player lookup and drops disconnected/ended tracked media when scope is missing. No persistent scope cache introduced. Fixture `ca80450` covers player removal and rediscovery. No builds/tests manually executed, performance and live compatibility unmeasured. Prime and dedicated YouTube paths retained.
+
+## QF-GLOBAL-SKIPPER-003 — bounded generic Skip lifecycle
+
+Source `d70996b` and fixtures `663bc95`: generic press-only providers receive one Skip attempt per detected break; state clears on observed ad end or missing scoped media. Continuous evidence retains the attempt limit, including replacement controls. Prior fixtures `605125d` cover scoped media discovery and enabled Skip selection. No builds/tests manually executed; live compatibility unverified. Prime experimental and dedicated YouTube behavior unchanged.
 ## QF-PRIME-STALL-VALIDATE — automated validation
 
 Fixed a compile error: the Prime "Playback waiting" bar now shows Safari only when `openInSafari` is available. JS 186/186 and native 236 passed, 1 skipped, on simulator at afcc142 + fix. Signed-in physical-device comparison remains pending; simulator Prime playback still stalls, a known simulator limit.

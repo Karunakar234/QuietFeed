@@ -358,7 +358,7 @@ test('Prime countdown: when none is read, only class names of time-like leaves a
 });
 
 // QF-PRIME-ADS-003: Standard, Conceal, Strict. In every mode the ad plays in full in Prime's player.
-function modePlayer(mode, { ad = true, skip = false } = {}) {
+function modePlayer(mode, { ad = true, skip = false, diagnostics = true } = {}) {
   const pressed = { skip: 0 };
   const page = load({
     url: URL, html: '<div id="host"></div>', rules: defaultRules('amazon_prime'),
@@ -368,7 +368,7 @@ function modePlayer(mode, { ad = true, skip = false } = {}) {
       const b = root.getElementById('skip');
       if (b) b.addEventListener('click', () => { pressed.skip++; });
     },
-    afterEngine: w => { w.__stillfeed.setAdDiagnostics(true); w.__stillfeed.setPrimeAdMode(mode); }
+    afterEngine: w => { w.__stillfeed.setAdDiagnostics(diagnostics); w.__stillfeed.setPrimeAdMode(mode); }
   });
   page.root = page.document.getElementById('host').shadowRoot;
   page.media = page.root.getElementById('media');
@@ -817,5 +817,354 @@ test('Prime: standalone promotional offers are filtered without hiding subscript
     assert.ok(hidden('adfree'));
     assert.ok(!hidden('manage'));
     assert.ok(!hidden('play'));
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-STALL-018: diagnostic ownership follows the selected media.
+test('Prime trace: unrelated play does not replace selected media diagnostics', async () => {
+  const page = modePlayer('standard');
+  try {
+    await tick(1300);
+    const preview = page.document.createElement('video');
+    Object.defineProperty(preview, 'paused', { value: false, configurable: true });
+    page.document.body.prepend(preview);
+    await preview.play();
+    await tick(1300);
+    const before = primeLines(page).length;
+    preview.currentTime = 97;
+    preview.dispatchEvent(new page.window.Event('waiting'));
+    page.media.currentTime = 23;
+    page.media.dispatchEvent(new page.window.Event('waiting'));
+    const lines = primeLines(page).slice(before);
+    assert.ok(lines.some(l => l.includes('event=waiting') && l.includes('t=23s')));
+    assert.ok(!lines.some(l => l.includes('t=97s')));
+  } finally { page.close(); }
+});
+
+test('Prime trace: replacement owns diagnostics after original media disconnects', async () => {
+  const page = modePlayer('standard');
+  try {
+    await tick(1300);
+    const replacement = page.document.createElement('video');
+    Object.defineProperty(replacement, 'paused', { value: false, configurable: true });
+    page.media.replaceWith(replacement);
+    await tick(1300);
+    const before = primeLines(page).length;
+    page.media.currentTime = 91;
+    page.media.dispatchEvent(new page.window.Event('waiting'));
+    replacement.currentTime = 17;
+    replacement.dispatchEvent(new page.window.Event('waiting'));
+    const lines = primeLines(page).slice(before);
+    assert.ok(!lines.some(l => l.includes('t=91s')));
+    assert.ok(lines.some(l => l.includes('event=waiting') && l.includes('t=17s')));
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-STALL-019: an accessible label must not mask the visible timer.
+test('Prime countdown: visible time survives an accessible label without time', async () => {
+  const page = pillPlayer('<span aria-label="Ad">Ad 0:37</span>');
+  try {
+    assert.match(await startOf(page), /countdown=37s/);
+  } finally { page.close(); }
+});
+
+test('Prime countdown: accessible time remains preferred when both are present', async () => {
+  const page = pillPlayer('<span aria-label="Ad 0:42">Ad 0:41</span>');
+  try {
+    assert.match(await startOf(page), /countdown=42s/);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-STALL-020: relinquish mute ownership without overwriting external audio changes.
+test('Prime Conceal: external unmute survives immediate reveal of originally muted media', async () => {
+  const page = modePlayer('conceal', { ad: false });
+  try {
+    page.media.muted = true;
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    page.media.muted = false;
+    page.window.__stillfeed.primeRevealPlayer();
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: replacement restores old media without overriding its external unmute', async () => {
+  const page = modePlayer('conceal', { ad: false });
+  try {
+    page.media.muted = true;
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    const replacement = page.document.createElement('video');
+    Object.defineProperty(replacement, 'paused', { value: false, configurable: true });
+    page.media.muted = false;
+    page.media.replaceWith(replacement);
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    assert.equal(replacement.muted, true);
+    endAd(page);
+    await tick(1300);
+    assert.equal(replacement.muted, false);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-STALL-023: countdown optimization must not remove UI data.
+test('Prime Conceal: countdown remains available with diagnostics disabled', async () => {
+  const page = modePlayer('conceal', { diagnostics: false });
+  try {
+    await tick(1300);
+    const cover = page.msgs('primeAdCover').find(m => m.active);
+    assert.ok(cover);
+    assert.equal(cover.seconds, 15);
+    assert.equal(primeLines(page).length, 0);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: switching mode mid-break reads the current countdown', async () => {
+  const page = modePlayer('standard', { diagnostics: false });
+  try {
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').length, 0);
+    page.root.getElementById('label').textContent = 'Ad 1 of 2 0:08';
+    page.window.__stillfeed.setPrimeAdMode('conceal');
+    await tick(1300);
+    const cover = page.msgs('primeAdCover').find(m => m.active);
+    assert.ok(cover);
+    assert.equal(cover.seconds, 8);
+    assert.equal(primeLines(page).length, 0);
+    assert.equal(page.media.currentTime, 0);
+    assert.equal(page.media.playbackRate, 1);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-STALL-025: elapsed stall time must belong to the cached selected player.
+test('Prime trace: unrelated preview play cannot mask a stalled selected player', { timeout: 20000 }, async () => {
+  const page = modePlayer('standard', { ad: false });
+  try {
+    await tick(1300);
+    page.media.dispatchEvent(new page.window.Event('waiting'));
+    const preview = page.document.createElement('video');
+    Object.defineProperty(preview, 'paused', { value: false, configurable: true });
+    page.document.body.prepend(preview);
+    await preview.play();
+    for (let i = 0; i < 11; i++) {
+      preview.currentTime += 1;
+      preview.dispatchEvent(new page.window.Event('timeupdate'));
+      await tick(1000);
+    }
+    assert.equal(primeLines(page).filter(l => l.includes('event=deadlock-suspect')).length, 1);
+    page.media.currentTime += 1;
+    page.media.dispatchEvent(new page.window.Event('timeupdate'));
+    await tick(1300);
+    assert.ok(primeLines(page).some(l => l.includes('event=deadlock-cleared')));
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-SKIPPER-001: uploaded desktop skipper compatibility.
+test('Prime: alternate webPlayerSDKContainer and AdTimer markup is detected', async () => {
+  const page = load2('<div class="webPlayerSDKContainer"><video></video><div class="AdTimer">0:15</div><button aria-label="Skip Ad">Skip Ad</button></div>');
+  try {
+    await tick(1300);
+    assert.ok(adLines(page).some(l => l.includes('ad=yes')));
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: ready media is restored when the ad ends', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    page.media.playbackRate = 1.25;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    assert.equal(page.media.muted, true);
+    assert.equal(page.media.currentTime, 0);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: a player rate reset is respected for the break', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    page.media.playbackRate = 1;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-SKIPPER-002: release experimental media ownership on lifecycle changes.
+test('Prime experimental acceleration: pausing releases rate and mute ownership', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    page.media.playbackRate = 1.25;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    page.media.paused = true;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+    assert.equal(page.media.muted, false);
+    page.media.paused = false;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: replacement releases old media without modifying new media', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    const replacement = page.document.createElement('video');
+    Object.defineProperty(replacement, 'paused', { value: false, configurable: true });
+    Object.defineProperty(replacement, 'readyState', { value: 4, configurable: true });
+    page.media.replaceWith(replacement);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+    assert.equal(replacement.playbackRate, 1);
+    assert.equal(replacement.muted, false);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-SKIPPER-003: observed break boundaries reset ownership.
+test('Prime experimental acceleration: independent breaks restore their own original settings', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    page.media.playbackRate = 1.25;
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.25);
+    assert.equal(page.media.muted, false);
+    page.media.playbackRate = 1.5;
+    page.media.muted = true;
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    page.media.currentTime += 1;
+    page.media.dispatchEvent(new page.window.Event('timeupdate'));
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1.5);
+    assert.equal(page.media.muted, true);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: continuous ad evidence does not reset provider rejection', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    page.media.playbackRate = 1;
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    page.root.getElementById('label').textContent = 'Ad 2 of 2 0:15';
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-SKIPPER-004: the experiment owns its own progress interval.
+test('Prime experimental acceleration: earlier idle time does not trigger immediate rollback', { timeout: 20000 }, async () => {
+  const page = modePlayer('standard');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(7000);
+    page.window.__stillfeed.setPrimeAdMode('accelerate');
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    assert.equal(page.media.muted, true);
+    await tick(6500);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime experimental acceleration: observed position progress prevents premature rollback', { timeout: 20000 }, async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    for (let i = 0; i < 8; i++) {
+      page.media.currentTime += 1;
+      await tick(1000);
+    }
+    assert.equal(page.media.playbackRate, 16);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-SKIPPER-006: diagnostic outcomes describe actual media operations.
+test('Prime experimental diagnostics: rejected rate request is reported without private error text', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    Object.defineProperty(page.media, 'playbackRate', {
+      configurable: true, get: () => 1, set: () => { throw new Error('private-fixture-marker'); }
+    });
+    await tick(1300);
+    const lines = primeLines(page);
+    assert.ok(lines.some(l => l.includes('event=acceleration-rejected reason=request-failed')));
+    assert.ok(!lines.some(l => l.includes('private-fixture-marker')));
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime experimental diagnostics: restoration failure reports the failed property', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    Object.defineProperty(page.media, 'playbackRate', {
+      configurable: true, get: () => 16, set: () => { throw new Error('private-fixture-marker'); }
+    });
+    endAd(page);
+    await tick(1300);
+    assert.ok(primeLines(page).some(l => l.includes('event=acceleration-restore-failed reason=ad-ended rate=failed audio=ok')));
+    assert.ok(!primeLines(page).some(l => l.includes('private-fixture-marker')));
+    assert.equal(page.media.muted, false);
   } finally { page.close(); }
 });

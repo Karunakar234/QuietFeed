@@ -1,5 +1,17 @@
 # Project State
 
+## QF-GLOBAL-SKIPPER-005 — authentication probe lifecycle
+
+Source `3141dbe` tracks the delayed authentication probe task, cancels and invalidates superseded work on navigation, process termination and shutdown, checks cancellation after JavaScript evaluation, and closes outstanding load signposts on shutdown. Account data and provider filter paths are unchanged. Static review only; no builds or tests manually executed. Native compilation and cancellation behavior remain unverified; no dedicated native fixture added in this phase.
+
+## QF-GLOBAL-SKIPPER-004 — per-check player scope reuse
+
+Source `b10c527` resolves the generic press-only player once per synchronous ad check, avoids an unused document player lookup and drops disconnected/ended tracked media when scope is missing. No persistent scope cache introduced. Fixture `ca80450` covers player removal and rediscovery. No builds/tests manually executed, performance and live compatibility unmeasured. Prime and dedicated YouTube paths retained.
+
+## QF-GLOBAL-SKIPPER-003 — bounded generic Skip lifecycle
+
+Source `d70996b` and fixtures `663bc95`: generic press-only providers receive one Skip attempt per detected break; state clears on observed ad end or missing scoped media. Continuous evidence retains the attempt limit, including replacement controls. Prior fixtures `605125d` cover scoped media discovery and enabled Skip selection. No builds/tests manually executed; live compatibility unverified. Prime experimental and dedicated YouTube behavior unchanged.
+
 ## QF-PRIME-STALL-015 — regression preparation
 
 Consolidated the three Prime launch-flag checks in one nonisolated, pure provider-scoped helper and added a Swift regression covering absent/exact flags, provider isolation and Release behavior. Existing lifecycle/recovery checks remain device-validation items; no new runtime results. Reviewed cumulative source paths; no build or tests executed, CI deferred per owner. Prior JS result 186/186 applies only to f4d1ae2, not this head. Native Xcode compatibility and signed-in device playback remain pending.
