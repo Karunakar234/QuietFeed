@@ -581,7 +581,15 @@
       });
       if (!ad.saved.some(function (x) { return x.media === media; })) {
         ad.saved.push({ media: media, muted: media.muted });
-        media.muted = true;
+        try { media.muted = true; } catch (e) {
+          primeRestoreAudio(ad);
+          ad.muteReverted = true;
+        }
+      } else if (!media.muted) {
+        // Respect a player or user audio reset rather than repeatedly fighting it.
+        ad.saved = [];
+        ad.muteReverted = true;
+        primeLog({ event: 'mute-reverted', reason: 'audio-reset' });
       }
       // If muting freezes Prime's ad (recorded in WKWebView before), undo it and keep only the cover.
       var stuck = state.primeWaiting ? state.primeWaiting() * 1000 : 0;
