@@ -629,3 +629,53 @@ test('Prime settings: disabling restores a previously muted media element', asyn
     assert.equal(page.msgs('primeAdCover').at(-1).active, false);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-ADS-016: audio ownership must reset at each confirmed ad boundary.
+test('Prime Conceal: external mute reset is respected until the next ad break', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1300);
+    assert.equal(page.media.muted, true);
+    page.media.muted = false;
+    await tick(1300);
+    assert.equal(page.media.muted, false, 'do not fight an external audio reset');
+    assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true]);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    await tick(1300);
+    assert.equal(page.media.muted, true, 'new break has independent mute state');
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.muted, false);
+    assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true, false, true, false]);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.currentTime, 0);
+  } finally {
+    page.close();
+  }
+});
+
+test('Prime Conceal: audio that was muted before an ad stays muted after it', async () => {
+  const page = modePlayer('conceal', { ad: false });
+  try {
+    page.media.muted = true;
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 2 0:15';
+    page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+    await tick(1300);
+    assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true]);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.media.muted, true, 'preserve preexisting mute preference');
+    assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true, false]);
+  } finally {
+    page.close();
+  }
+});
