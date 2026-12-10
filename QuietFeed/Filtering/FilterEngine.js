@@ -51,6 +51,7 @@
     primePlayer: null,
     primeMedia: null,
     primeFrameLastReport: 0,
+    primePageSuspended: false,
     primeSkipUnconfirmed: false,
     primeSkipAttempts: 0,
     strictReported: false
@@ -1009,6 +1010,7 @@
     state.adCheckTimer = null;
     if (typeof document === 'undefined' || typeof location === 'undefined') return;
     lastAdCheck = Date.now();
+    if (state.primePageSuspended) return;
     if (!hasSkipAdsRule()) {
       // Button mode uses the same media gate: no video or audio on the page means no ad to check.
       if (skipButtonRule() && mightBePlayingAd()) checkSkipButtonAd();
@@ -1039,7 +1041,7 @@
   // Page changes ask for a check, at most once per AD_CHECK_INTERVAL. YouTube changes its DOM
   // many times a second while scrolling or playing, and each check queries the whole player.
   function scheduleAdCheck() {
-    if (state.adCheckTimer !== null) return;
+    if (state.primePageSuspended || state.adCheckTimer !== null) return;
     var wait = Math.max(100, AD_CHECK_INTERVAL - (Date.now() - lastAdCheck));
     state.adCheckTimer = setTimeout(checkForAd, wait);
   }
@@ -1536,7 +1538,12 @@
     boot: function (raw) {
       apply(raw);
       primeFrameReady();
-      window.addEventListener('pageshow', primeFrameReady);
+      window.addEventListener('pageshow', function () {
+        state.primePageSuspended = false;
+        state.primeFrameLastReport = 0;
+        primeFrameReady();
+        if (PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
+      });
       hookHistory();
       window.addEventListener('wheel', blockScroll, { capture: true, passive: false });
       window.addEventListener('touchmove', blockScroll, { capture: true, passive: false });
@@ -1544,6 +1551,20 @@
       document.addEventListener('click', interceptClick, true);
       // Leaving the page mid-ad restores audio and tells the app to drop any cover (QF-PRIME-ADS-003).
       window.addEventListener('pagehide', function () {
+        if (PRIME_HOST.test(location.hostname)) {
+          state.primePageSuspended = true;
+          if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
+          state.adCheckTimer = null;
+          state.adStartedAt = 0;
+          state.adMetricFlags = {};
+          state.awaitingRecovery = false;
+          state.lastSkipTarget = null;
+          state.lastSkipAt = 0;
+          state.primeSkipAttempts = 0;
+          state.primeSkipUnconfirmed = false;
+          if (state.strictReported) post({ type: 'adNotice', active: false });
+          state.strictReported = false;
+        }
         primeEndAd('leave');
         if (window !== window.top && state.primeFrameID && PRIME_HOST.test(location.hostname)) post({ type: 'primeFrameGone', frameID: state.primeFrameID });
         if (/(^|\.)spotify\.com$/.test(location.hostname)) restoreMedia();
