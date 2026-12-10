@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-023 — consolidated regression checkpoint
+## QF-PRIME-STALL-024 — final build and validation
 
-Phase 022 source `61567e8` shares initial Prime countdown results, avoids subsequent countdown searches when no new concealment cover or diagnostic start is needed, gates diagnostic-only countdown/class scans, and stops diagnostic shadow traversal at four results. Source inspection only; no measured CPU, memory or playback improvement and no tests or builds executed. Existing YouTube and YouTube Music paths unchanged.
+Phase 023 reviewed the current Prime regression fixtures and countdown optimization. Commit `9873b70` adds two fixtures for concealment countdown with diagnostics disabled and switching from Standard to Conceal mid-break. No tests or builds were manually executed by the agent; fixture outcomes remain unverified. Earlier cached-selection stall timing coverage remains incomplete.
 
-Next: review cumulative changes and regression fixtures, including countdown behavior with diagnostics disabled and delayed concealment. Add missing focused fixtures where justified. Run consolidated JS/native tests and physical-device A/B protocol only when owner authorizes builds/tests. Record actual results in TEST_STATUS.md. Do not claim mandatory ad removal or freeze resolution without device evidence.
+The planned implementation phases 017–023 are addressed. Next, with owner authorization, run the consolidated JavaScript suite and compatible Xcode build/tests, then signed-in physical-device A/B protocol in docs/modules/PLAYBACK.md. Record actual outcomes in TEST_STATUS.md; investigate failures before further changes. Preserve YouTube and YouTube Music. Do not claim mandatory advertisement removal, performance gains, or freeze resolution without measurement. Automatic CI may have been triggered by pushes; verify actual workflow outcomes separately.
