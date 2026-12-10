@@ -37,6 +37,9 @@ final class WebModel: NSObject {
     /// True while an ad with no Skip control is playing and Strict Ad-Free Mode is on (QF-ZERO-ADS-001).
     /// Playback is never touched; the screen offers a way out until the ad ends.
     private(set) var adNoticeActive = false
+    /// Prime media reported as playing but not advancing (the engine's deadlock check). Only offers
+    /// user-controlled recovery; nothing reloads or resumes automatically.
+    private(set) var primePlaybackStalled = false
     @ObservationIgnored private var primeKnownFrames: [UUID: WKFrameInfo] = [:]
     @ObservationIgnored private var primeSettingsRevision = 0
 
@@ -624,6 +627,7 @@ final class WebModel: NSObject {
     func shutdown() {
         logPrimeLifecycle("shutdown")
         cancelAuthCheck()
+        primePlaybackStalled = false
         endLoadInterval("shutdown")
         clearPrimeFrameState()
         closeAllTabs(recheck: false)
@@ -1849,6 +1853,10 @@ final class WebModel: NSObject {
             guard message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false
             if active != adNoticeActive { adNoticeActive = active }
+        case "primeStall":
+            guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
+            let active = (body["active"] as? Bool) ?? false
+            if active != primePlaybackStalled { primePlaybackStalled = active }
         case "videoFullscreen":
             let active = (body["active"] as? Bool) ?? false
             if active != isVideoFullscreen { isVideoFullscreen = active }
@@ -2044,6 +2052,7 @@ extension WebModel: WKNavigationDelegate {
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
         cancelAuthCheck()
+        primePlaybackStalled = false
         authStatus = .unknown
         nowPlayingAlbum = nil
         armLoadWatchdog()
@@ -2134,6 +2143,7 @@ extension WebModel: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         clearPrimeFrameState()
         cancelAuthCheck()
+        primePlaybackStalled = false
         cancelLoadWatchdog()
         isVideoFullscreen = false
         diagnostics.record(.processTerminated)

@@ -519,6 +519,7 @@
   // indicator must never hide the programme), or when the page leaves.
   var STALE_AD_MS = 5 * 60 * 1000;
   var MUTE_STALL_MS = 6000;
+  var COVER_STALL_MS = 10000;
   var PRIME_COVER_HEARTBEAT_MS = 2000;
   // An ephemeral document identifier is used only for native overlay aggregation.
   // Do not send media URLs, identifiers, page content or account details.
@@ -695,6 +696,13 @@
         ad.muteReverted = true;
         primeLog({ event: 'mute-reverted', reason: 'no-progress' });
       }
+    }
+    // A frozen ad must not stay hidden behind the cover until STALE_AD_MS: reveal the player for this break,
+    // exactly like the explicit Show player action, so provider controls and recovery stay reachable.
+    if (ad.mode === 'conceal' && media && state.primeWaiting && state.primeWaiting() * 1000 >= COVER_STALL_MS) {
+      primeEndAd('no-progress');
+      state.primeAd = { startedAt: now, released: true };
+      return;
     }
     if (window === window.top && ad.mode === 'conceal' &&
         now - (ad.lastCoverHeartbeat || ad.startedAt) >= PRIME_COVER_HEARTBEAT_MS) {
@@ -944,9 +952,13 @@
       if (stuck >= 10 && !state.primeStuckReported) {
         state.primeStuckReported = true;
         primeLog(primeBufferSnapshot(state.primeMedia, { event: 'deadlock-suspect', ad: isAd ? 'yes' : 'no', still: stuck + 's' }));
+        // A stall without a 'waiting' event never reaches the native buffering state; report it so the
+        // app can offer its user-controlled recovery. Nothing here reloads, seeks or resumes playback.
+        if (window === window.top) post({ type: 'primeStall', active: true });
       } else if (stuck < 10 && state.primeStuckReported) {
         state.primeStuckReported = false;
         primeLog({ event: 'deadlock-cleared', ad: isAd ? 'yes' : 'no' });
+        if (window === window.top) post({ type: 'primeStall', active: false });
       }
     }
     // Platforms on the global rule: an exact ad label ("Ad", "Ad 1 of 2 0:15") counts only while media plays.

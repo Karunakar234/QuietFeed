@@ -293,6 +293,23 @@ test('Prime trace: media stuck waiting for 10 s is reported as a suspected deadl
   page.close();
 });
 
+test('Prime stall: a deadlock is reported to the app once, then cleared when playback moves again', { timeout: 30000 }, async () => {
+  const page = shadowPlayer({ ad: false, skip: false });
+  try {
+    at(page.media, 30);
+    page.media.play();
+    page.media.dispatchEvent(new page.window.Event('stalled')); // no 'waiting': native buffering never starts
+    await tick(11500);
+    const stalls = () => page.messages.filter(m => m.type === 'primeStall').map(m => m.active);
+    assert.deepEqual(stalls(), [true]);
+    assert.equal(page.media.currentTime, 30, 'never seeked');
+    page.media.currentTime += 1;
+    page.media.dispatchEvent(new page.window.Event('timeupdate'));
+    await tick(1300);
+    assert.deepEqual(stalls(), [true, false]);
+  } finally { page.close(); }
+});
+
 test('Prime trace: lines carry no URLs, titles, or page text', async () => {
   const page = shadowPlayer({ skip: false });
   at(page.media, 0);
@@ -442,6 +459,22 @@ test('Prime Conceal: if the muted ad stops moving, the mute is undone and only t
   assert.ok(primeLines(page).some(l => l.includes('event=mute-reverted')));
   assert.deepEqual(page.msgs('primeAdCover').map(m => m.active), [true], 'cover stays until the ad ends');
   page.close();
+});
+
+test('Prime Conceal: a frozen ad releases the cover for this break without touching playback', { timeout: 20000 }, async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(11500); // no timeupdate progress in jsdom: past the 10 s cover stall limit
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+    assert.ok(primeLines(page).some(l => l.includes('handling-end') && l.includes('reason=no-progress')));
+    const count = page.msgs('primeCoverHeartbeat').length;
+    await tick(2600);
+    assert.equal(page.msgs('primeCoverHeartbeat').length, count, 'a released break is not re-covered');
+    assert.equal(page.media.muted, false);
+    assert.equal(page.media.currentTime, 0);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.pauses(), 0);
+  } finally { page.close(); }
 });
 
 test('Prime Strict: an ad without Skip is paused once; resuming never pauses it again', async () => {

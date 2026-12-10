@@ -1,5 +1,9 @@
 # Ad Handling
 
+## QF-PRIME-ADS-019 — frozen ad releases the cover (2026-12-10)
+
+Conceal mode now ends concealment for the current break once the selected Prime media has made no progress for 10 s (`COVER_STALL_MS`), using the same path as the explicit Show player action: cover cleared, saved audio restored, heartbeats stop, next break concealed normally. Previously a frozen ad (seen in the simulator with or without filters) kept the cover renewed for up to `STALE_AD_MS` (5 min), hiding provider controls and recovery. No seek, rate change, pause or forced playback; the freeze itself is not fixed. One synthetic fixture added. JS 214/214 locally; native build and device behavior unverified.
+
 ## QF-GLOBAL-SKIPPER-004 — per-check player scope reuse
 
 Source `b10c527` resolves the generic press-only player once per synchronous ad check, avoids an unused document player lookup and drops disconnected/ended tracked media when scope is missing. No persistent scope cache introduced. Fixture `ca80450` covers player removal and rediscovery. No builds/tests manually executed, performance and live compatibility unmeasured. Prime and dedicated YouTube paths retained.

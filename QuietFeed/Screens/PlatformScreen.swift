@@ -230,9 +230,9 @@ struct PlatformScreen: View {
                 // skin), so there is one bar. The provider's mini player sits directly above it.
                 .safeAreaInset(edge: .bottom) {
                     if platform.id == "amazon_prime", !minimized, !videoFullscreen,
-                       let model, case .buffering = model.state {
+                       let model, model.state == .buffering || model.primePlaybackStalled {
                         HStack(spacing: 12) {
-                            Text("Playback waiting")
+                            Text(model.primePlaybackStalled ? "Playback stuck" : "Playback waiting")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                             Spacer()

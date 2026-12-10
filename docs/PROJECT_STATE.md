@@ -1,5 +1,29 @@
 # Project State
 
+## QF-GLOBAL-SKIPPER-010 — pending Prime work validated (2026-12-10)
+
+Owner authorized validation. Build for testing passed; native 241/242 (1 skipped: live YouTube probe) on the active iOS simulator; JS 215/215. Covers owner Prime changes, QF-PRIME-ADS-019 and QF-GLOBAL-SKIPPER-009. Committed as two commits per owner choice. Device checks remain pending.
+
+## QF-GLOBAL-SKIPPER-009 — Prime stall recovery strip (2026-12-10)
+
+The engine's existing Prime `deadlock-suspect` check (media playing but not advancing for 10 s) now also posts `primeStall` from the main frame, and `deadlock-cleared` posts it inactive. `WebModel.primePlaybackStalled` accepts it only from the main frame on Prime and resets on navigation, shutdown and process termination. The expanded Prime player shows the existing recovery strip ("Playback stuck": Reload page, Safari) for a stall as well as native buffering. Motivated by a simulator log with `stalled` but no `waiting`, where no recovery was offered. Nothing reloads, seeks or resumes automatically; the stall itself is not fixed. One JS fixture added; 4 related Prime fixtures pass locally. Xcode live diagnostics clean; no native build or test run (not authorized). Device behavior unverified.
+
+## QF-GLOBAL-SKIPPER-008 — lifecycle seam validation (2026-12-10)
+
+Owner authorized validation. Xcode build for testing passed. `AuthenticationProbeLifecycleTests` 5/5 plus neighbouring `AuthenticationTabSessionTests` and `AdBlockerTests` (12/12 total) passed on the active iOS simulator; JS 214/214 locally, including the uncommitted QF-PRIME-ADS-019 fixture. Full native suite and device runs not performed.
+
+## QF-GLOBAL-SKIPPER-007 — auth probe lifecycle test seam (2026-12-10)
+
+`WebModel` exposes a read-only `hasPendingAuthCheck`, a `private(set)` `authCheckGeneration`, and an internal (was private) `checkProviderAuthStatus` so tests can schedule a sign-in check without a live page load. Probe behavior is unchanged. New Swift Testing suite `AuthenticationProbeLifecycleTests` (5 tests, synchronous, YouTube Music probe) covers supersession, navigation start, shutdown, web content process termination and a platform without a probe. Xcode live diagnostics report no issues in both files; no build or test run (not authorized), so the suite has never executed.
+
+## QF-GLOBAL-SKIPPER-006 — asynchronous lifecycle review (2026-12-10)
+
+Static review of `WebModel` delayed work after `3141dbe`. Auth probe, load watchdog, retry, Prime PiP close and Prime frame sync tasks are each cancelled in `shutdown()` or guarded by a generation/revision that shutdown advances; none can write state after teardown. Diagnostics stay bounded (status word, fixed outcome names). Residual: `startPictureInPicture` (YouTube, user-initiated) has no teardown guard but only evaluates JavaScript and reports to its caller. No native fixture added: the probe path is private and reached only via WebKit navigation callbacks, so coverage needs an injectable probe trigger. No source change; no builds or tests run for this phase.
+
+## QF-PRIME-ADS-019 — frozen ad releases the cover (2026-12-10)
+
+Conceal mode now ends concealment for the current break once the selected Prime media has made no progress for 10 s (`COVER_STALL_MS`), using the same path as the explicit Show player action: cover cleared, saved audio restored, heartbeats stop, next break concealed normally. Previously a frozen ad (seen in the simulator with or without filters) kept the cover renewed for up to `STALE_AD_MS` (5 min), hiding provider controls and recovery. No seek, rate change, pause or forced playback; the freeze itself is not fixed. One synthetic fixture added. JS 214/214 locally; native build and device behavior unverified.
+
 ## QF-GLOBAL-SKIPPER-005 — authentication probe lifecycle
 
 Source `3141dbe` tracks the delayed authentication probe task, cancels and invalidates superseded work on navigation, process termination and shutdown, checks cancellation after JavaScript evaluation, and closes outstanding load signposts on shutdown. Account data and provider filter paths are unchanged. Static review only; no builds or tests manually executed. Native compilation and cancellation behavior remain unverified; no dedicated native fixture added in this phase.
