@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-SKIP-ONLY — validate single-mode Prime handling
+
+Owner requested removing Conceal and Strict modes. Native app always selects Standard, ignores saved legacy mode choices, removes mode picker and cover/stop UI, and retains the existing automatic official Skip rule. Mandatory ads still play; no acceleration or stream removal is claimed. Legacy engine modes remain for fixture compatibility. Validate native build, rule toggles, mini-player, and signed-in playback. No build or test executed for this change.
+
 ## Next phase: QF-PRIME-ADS-017 — natural programme transition
 
 Review current player signal scope, natural ad end and media replacement. Restore normal player visibility when reliable ad signals disappear; no protected stream advancement. Build/tests deferred until planned implementation is complete.
