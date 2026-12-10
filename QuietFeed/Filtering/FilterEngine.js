@@ -416,7 +416,7 @@
   function tracePrimeMedia(media) {
     if (!traced || !PRIME_HOST.test(location.hostname)) return;
     if (traced.has(media)) {
-      if (primeProgress.has(media)) state.primeWaiting = primeProgress.get(media);
+      if (media === state.primeMedia && primeProgress.has(media)) state.primeWaiting = primeProgress.get(media);
       return;
     }
     traced.add(media);
@@ -429,6 +429,7 @@
     });
     ['playing', 'pause', 'waiting', 'stalled', 'ended', 'error'].forEach(function (name) {
       media.addEventListener(name, function () {
+        if (media !== state.primeMedia) return;
         var ad = state.adStartedAt ? 'yes' : 'no';
         if (name === 'waiting') waitingSince = waitingSince || Date.now();
         var waited = name === 'playing' && waitingSince ? Math.round((Date.now() - waitingSince) / 1000) : null;
@@ -441,11 +442,12 @@
     });
     // A deadlock is media that should be playing but has not moved for this long; checked on the engine's own
     // 1 s timer (no new timer). Reported once per stall, not every second.
-    state.primeWaiting = function () {
-      if (media.paused || media.ended) return 0;
+    var waiting = function () {
+      if (!media.isConnected || media.paused || media.ended) return 0;
       return Math.round((Date.now() - progressAt) / 1000);
     };
-    primeProgress.set(media, state.primeWaiting);
+    primeProgress.set(media, waiting);
+    if (media === state.primeMedia) state.primeWaiting = waiting;
   }
   // Seconds left on Prime's own ad countdown. Prime draws it as a pill ("Ad" and "0:29" in separate pieces),
   // so the time is read from the label and its short surrounding text, or from Prime's ad-timer element.
@@ -553,7 +555,10 @@
     }
     if (state.primePlayer && state.primePlayer.isConnected && state.primeMedia &&
         state.primeMedia.isConnected && !state.primeMedia.ended && !state.primeMedia.paused &&
-        primePlayerFor(state.primeMedia) === state.primePlayer) return state.primePlayer;
+        primePlayerFor(state.primeMedia) === state.primePlayer) {
+      tracePrimeMedia(state.primeMedia);
+      return state.primePlayer;
+    }
     var active = queryDeepVisible('video, audio', document, function (media) {
       return media.isConnected && !media.ended && !media.paused && !!primePlayerFor(media);
     });
@@ -564,6 +569,7 @@
     state.primeMedia = candidate || null;
     state.primePlayer = candidate ? primePlayerFor(candidate) : null;
     if (candidate) tracePrimeMedia(candidate);
+    else state.primeWaiting = null;
     return state.primePlayer;
   }
 
