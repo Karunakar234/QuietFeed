@@ -613,16 +613,20 @@
       // Experimental desktop-extension parity: a single public media-rate request,
       // never a seek, stream modification or retry against a provider reset.
       if (ad.acceleratedMedia && ad.acceleratedMedia.media !== media) {
-        primeRestoreAcceleration(ad);
+        primeRestoreAcceleration(ad, 'replacement');
         // A player replacement is ambiguous: release ownership, never apply
         // the old ad's media settings to a newly selected video.
         ad.accelerationRejected = true;
       }
-      if (ad.acceleratedMedia && (media.paused || media.readyState === 0 ||
-          media.playbackRate !== 16 || !media.muted || primeAccelerationStalled(ad.acceleratedMedia, now))) {
-        primeRestoreAcceleration(ad);
-        ad.accelerationRejected = true;
-        primeLog({ event: 'acceleration-reverted' });
+      if (ad.acceleratedMedia) {
+        var rollback = media.paused ? 'paused' : media.readyState === 0 ? 'not-ready' :
+          media.playbackRate !== 16 ? 'rate-reset' : !media.muted ? 'audio-reset' :
+          primeAccelerationStalled(ad.acceleratedMedia, now) ? 'no-progress' : null;
+        if (rollback) {
+          primeRestoreAcceleration(ad, rollback);
+          ad.accelerationRejected = true;
+          primeLog({ event: 'acceleration-reverted', reason: rollback });
+        }
       }
       if (!ad.accelerationRejected && media && !media.paused && media.readyState > 0) {
         if (!ad.acceleratedMedia && (!skipVisible || state.primeSkipUnconfirmed)) {
@@ -640,8 +644,9 @@
             }
             primeLog({ event: 'acceleration-requested' });
           } catch (e) {
-            primeRestoreAcceleration(ad);
+            primeRestoreAcceleration(ad, 'request-failed');
             ad.accelerationRejected = true;
+            primeLog({ event: 'acceleration-rejected', reason: 'request-failed' });
           }
         }
       }
@@ -702,12 +707,25 @@
     }
     return now - saved.progressAt >= MUTE_STALL_MS;
   }
-  function primeRestoreAcceleration(ad) {
+  function primeRestoreAcceleration(ad, reason) {
     var saved = ad.acceleratedMedia;
     if (!saved) return;
     ad.acceleratedMedia = null;
-    try { if (saved.rateOwned && saved.media.playbackRate === 16) saved.media.playbackRate = saved.rate; } catch (e) {}
-    try { if (saved.muteOwned && saved.media.muted) saved.media.muted = saved.muted; } catch (e) {}
+    var rateOK = true, audioOK = true;
+    try {
+      if (saved.rateOwned && saved.media.playbackRate === 16) {
+        saved.media.playbackRate = saved.rate;
+        rateOK = saved.media.playbackRate === saved.rate;
+      }
+    } catch (e) { rateOK = false; }
+    try {
+      if (saved.muteOwned && saved.media.muted) {
+        saved.media.muted = saved.muted;
+        audioOK = saved.media.muted === saved.muted;
+      }
+    } catch (e) { audioOK = false; }
+    primeLog({ event: rateOK && audioOK ? 'acceleration-restored' : 'acceleration-restore-failed',
+      reason: reason, rate: rateOK ? 'ok' : 'failed', audio: audioOK ? 'ok' : 'failed' });
   }
   function primeRestoreAudio(ad) {
     (ad.saved || []).forEach(function (x) {
@@ -722,7 +740,7 @@
     state.primeAd = null;
     reportPrimeFrame(true);
     if (ad.released && reason !== 'leave') return;
-    primeRestoreAcceleration(ad);
+    primeRestoreAcceleration(ad, reason);
     primeRestoreAudio(ad);
     if (ad.mode === 'conceal') post({ type: 'primeAdCover', active: false });
     if (ad.stopped) post({ type: 'primeAdStop', active: false });
