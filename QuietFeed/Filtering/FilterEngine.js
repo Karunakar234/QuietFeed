@@ -942,7 +942,7 @@
     // Strict Ad-Free Mode: an ad with nothing to press is reported to the app, which offers a way out for as
     // long as the ad lasts. Playback is never paused, muted, or hidden here: a paused player can stay frozen,
     // and a loop fighting the provider's player is worse. The ad is not counted as removed.
-    if (state.strictAdFree && !enabled && !state.strictReported) {
+    if (!isPrimeVideo && state.strictAdFree && !enabled && !state.strictReported) {
       state.strictReported = true;
       post({ type: 'adNotice', active: true });
       adLog({ mode: 'generic', ad: 'yes', strict: 'notice', outcome: 'not-removed' });
