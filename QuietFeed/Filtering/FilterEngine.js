@@ -785,15 +785,14 @@
   }
 
   function skipPlaybackAd() {
-    // Runs every 200ms. Walking every element (for shadow roots and text labels) is only
-    // needed on Prime Video; on other sites a plain lookup finds the player and its ad UI.
-    var isPrimeVideo = /(^|\.)(primevideo\.com|amazon\.[a-z.]+)$/.test(location.hostname);
+    // The media gate already discovers Prime's scoped player on this synchronous check.
+    // Reuse that result instead of walking document and shadow roots again.
+    var isPrimeVideo = PRIME_HOST.test(location.hostname);
     var find = isPrimeVideo ? queryDeep : function (selector, root) { return (root || document).querySelector(selector); };
-    var player = find(
+    var player = isPrimeVideo ? state.primePlayer : find(
       '#movie_player, .html5-video-player, #dv-web-player, ' +
       '[class*="atvwebplayersdk-player"], [class~="ad-showing"], [class~="ad-interrupting"]'
     );
-    if (isPrimeVideo) player = primeDiscoverPlayer();
     var genericProvider = !isPrimeVideo && isPressOnly();
     if (genericProvider) {
       var activeMedia = playingMedia();
