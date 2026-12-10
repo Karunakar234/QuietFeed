@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-012 — user-controlled recovery
+## QF-PRIME-STALL-013 — unfiltered comparison
 
-Added Prime Debug launch argument `-QFPrimeNoPlaybackBridge` to omit native playbackStatus injection, including metadata DOM reads and five-second progress messages. Filter engine, play hook, Skip detection, network configuration and account store remain unchanged. Use a fresh app launch, compare separately from the network-rule argument. During isolation native playback state/history/progress can be incomplete; this is not a production mode. Other providers and Release unchanged. No native compile or device validation performed.
+Prime expanded non-fullscreen player now offers a compact Playback waiting recovery strip when the existing native state reports buffering. Reload page and Safari reuse existing user-controlled actions. Reload may restart playback or an ad; no automatic reload, media seeking, or speed changes. The strip is not a deadlock detector and may not appear for stalls without a native buffering event, including Debug bridge isolation. Other providers unchanged. Build/tests deferred.
 
-Review existing recovery UI and provide explicit user-controlled recovery for stalled Prime playback without automatic seeking, speed changes or reload loops. Native/device validation pending.
+Add an explicit Debug-only fresh Prime WebView comparison without injected filtering or playback instrumentation, preserving authentication and navigation safeguards. Native/device validation pending.

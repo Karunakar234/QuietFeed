@@ -229,6 +229,22 @@ struct PlatformScreen: View {
                 // QuietFeed's floating navigation replaces the provider's own bottom bar (hidden by the
                 // skin), so there is one bar. The provider's mini player sits directly above it.
                 .safeAreaInset(edge: .bottom) {
+                    if platform.id == "amazon_prime", !minimized, !videoFullscreen,
+                       let model, case .buffering = model.state {
+                        HStack(spacing: 12) {
+                            Text("Playback waiting")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Reload page") { model.reload() }
+                                .accessibilityHint("Reloads Prime Video. You may need to start playback again.")
+                            Button("Safari", action: openInSafari)
+                                .accessibilityLabel("Open in Safari")
+                        }
+                        .font(.footnote)
+                        .padding(12)
+                        .background(Theme.color.bg)
+                    }
                     if !platformTabs.isEmpty && !minimized && !videoFullscreen {
                         PlatformNavigationBar(items: platformTabs)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
