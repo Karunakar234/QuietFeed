@@ -426,7 +426,7 @@ final class WebModel: NSObject {
         var installNetworkRules = true
         #if DEBUG
         if platform.id == "amazon_prime" {
-            installNetworkRules = !ProcessInfo.processInfo.arguments.contains("-QFPrimeNoNetworkRules")
+            installNetworkRules = !primeUnfilteredComparison && !ProcessInfo.processInfo.arguments.contains("-QFPrimeNoNetworkRules")
             print("[QF-PRIME-CONFIG] networkRules=\(installNetworkRules) gestureMediaTypes=\(config.mediaTypesRequiringUserActionForPlayback.rawValue) airPlay=\(config.allowsAirPlayForMediaPlayback)")
             #if !os(macOS)
             print("[QF-PRIME-CONFIG] inline=\(config.allowsInlineMediaPlayback) pip=\(config.allowsPictureInPictureMediaPlayback)")
@@ -561,7 +561,7 @@ final class WebModel: NSObject {
 
     /// Keep existing and future Prime documents on official Skip only.
     func configurePrimeSkipOnly() {
-        guard platform.id == "amazon_prime" else { return }
+        guard platform.id == "amazon_prime", !primeUnfilteredComparison else { return }
         webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('standard');")
         syncKnownPrimeFrames()
     }
@@ -1163,6 +1163,7 @@ final class WebModel: NSObject {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         installScripts(rules, into: controller)
+        guard !primeUnfilteredComparison else { return }
         webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.update(\(Self.json(rules)));")
         if SiteBarSlot.forPlatform(platform.id) != nil {
             let enabled = anchorEnabled(rules)
@@ -1172,7 +1173,20 @@ final class WebModel: NSObject {
         isSingleItem = navGuard.isSingleItem(url: webView.url)
     }
 
+    // Launch-scoped diagnostic only. Existing navigation/account security remains in force.
+    private var primeUnfilteredComparison: Bool {
+        #if DEBUG
+        return platform.id == "amazon_prime" && ProcessInfo.processInfo.arguments.contains("-QFPrimeUnfiltered")
+        #else
+        return false
+        #endif
+    }
+
     private func installScripts(_ rules: [FilterRule], into controller: WKUserContentController) {
+        if primeUnfilteredComparison {
+            print("[QF-PRIME-CONFIG] comparison=unfiltered scripts=none")
+            return
+        }
         // Diagnostics are on only in DEBUG builds, so release builds never post [QF-AD] lines.
         // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
         let source = Self.engineSource
@@ -2039,6 +2053,7 @@ extension WebModel: WKNavigationDelegate {
         } else {
             diagnostics.record(.loadFinished)
         }
+        if primeUnfilteredComparison { restorePlaybackAfterLoad = false }
         if restorePlaybackAfterLoad {
             restorePlaybackAfterLoad = false
             let position = playbackPosition ?? 0

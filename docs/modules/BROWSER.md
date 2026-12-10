@@ -1,5 +1,10 @@
 # Browser
 
+## QF-PRIME-STALL-013 — unfiltered comparison
+
+Prime Debug launch argument `-QFPrimeUnfiltered` omits native network content rules and all document-start scripts installed by installScripts, including filter engine, media hooks and progress bridge. Rule updates cannot reinstall scripts; automatic saved-position restore is suppressed in this comparison. Same persistent account store, WebView configuration, native navigation policy and explicit close/park controls remain. Read-only auth check and other native actions remain; not a standalone bare WebKit test. Fresh launch required. Ads will be visible and native progress/history may be absent. Default/Release and other providers unchanged. Native compilation and playback validation deferred.
+
+
 ## QF-PRIME-STALL-009 — configuration isolation
 
 Prime Debug main WebView supports the launch argument `-QFPrimeNoNetworkRules` to omit global native content-rule installation for an A/B playback comparison. Default and Release retain existing rules; other providers are unchanged. Fixed QF-PRIME-CONFIG logs report the rule-installation choice, gesture mask, AirPlay and (non-macOS) inline/PiP settings. This does not disable JavaScript filters, affect account storage or change playback settings. No build/device validation performed. Compare the same title on the same environment with and without the argument; then review suspension paths. Root cause remains unknown.
