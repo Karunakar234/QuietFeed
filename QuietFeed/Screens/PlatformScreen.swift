@@ -111,6 +111,87 @@ struct PlatformScreen: View {
     }
 
     var body: some View {
+        // Split into pieces so the compiler can type-check the long modifier chain.
+        withLifecycle(playerSurface)
+            .background(PlatformSheetsPresenter(
+                showQuickPost: $showQuickPost,
+                showAccounts: $showAccounts,
+                showDiagnostics: $showDiagnostics,
+                showFilters: $showFilters,
+                filtersPaused: filtersPaused,
+                platform: platform,
+                setting: settings.first { $0.platformID == platform.id },
+                diagnosticsSummary: diagnosticsSummary,
+                healthReport: healthReport,
+                releaseAccountStore: releaseAccountStore,
+                authStatus: model?.authStatus ?? .unknown,
+                onSignIn: { showLoginMethods = true },
+                onOpenInSafari: openInSafari
+            ))
+            .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
+            .sheet(isPresented: $showLoginMethods) {
+                LoginMethodSheet(platform: platform) { method in signIn(using: method) }
+            }
+            // Extra tabs (pop-ups, sign-in, Open in New Tab) cover the page; the page keeps running under them.
+            #if os(iOS)
+            .fullScreenCover(isPresented: tabsPresented) {
+                if let model { BrowserTabsScreen(model: model, platform: platform) }
+            }
+            #else
+            .sheet(isPresented: tabsPresented) {
+                if let model { BrowserTabsScreen(model: model, platform: platform) }
+            }
+            #endif
+            .sheet(isPresented: $showPlatformSwitcher) {
+                PlatformSwitcherSheet(platforms: ruleStore.platforms, currentID: platform.id) { id in
+                    // Handed to RootView, which applies the Focus block and opens the platform.
+                    if id != platform.id { intentRouter.pendingPlatformID = id }
+                }
+            }
+            // Strict mode stopped a Prime ad with no Skip control: Leave, or watch it (never paused twice).
+            .overlay(alignment: .bottom) {
+                if !session.isMinimized, model?.primeAdStopped == true, saveFeedback == nil {
+                    PrimeAdStopBar(onLeave: { close() }, onWatch: { model?.resumePrimeAd() })
+                        .padding(.bottom, Space.s8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .onAppear { model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode) }
+            .onChange(of: primeAdMode) { _, mode in
+                model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: mode) ?? WebModel.defaultPrimeAdMode)
+            }
+            .overlay(alignment: .bottom) {
+                if !session.isMinimized, let saveFeedback {
+                    Banner(
+                        kind: saveFeedback.kind,
+                        text: saveFeedback.text,
+                        actionTitle: saveFeedback.canRetry ? "Retry" : nil,
+                        action: { saveCurrentPage() }
+                    )
+                    .padding(.bottom, Space.s8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .alert("Picture in Picture unavailable", isPresented: Binding(
+                get: { pictureInPictureExplanation != nil },
+                set: { if !$0 { pictureInPictureExplanation = nil } }
+            )) {
+                Button("OK", role: .cancel) { pictureInPictureExplanation = nil }
+            } message: {
+                Text(pictureInPictureExplanation ?? "This video cannot enter Picture in Picture.")
+            }
+            .alert("Mini-player unavailable", isPresented: Binding(
+                get: { miniPlayerExplanation != nil },
+                set: { if !$0 { miniPlayerExplanation = nil } }
+            )) {
+                Button("OK", role: .cancel) { miniPlayerExplanation = nil }
+            } message: {
+                Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
+            }
+    }
+
+    /// The page itself, which shrinks into the mini-player without being rebuilt.
+    private var playerSurface: some View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
@@ -234,6 +315,11 @@ struct PlatformScreen: View {
                 ObsidianGlassBackground()
             }
         }
+    }
+
+    /// Loading, parking, and the playback and connectivity events the page reacts to.
+    private func withLifecycle(_ content: some View) -> some View {
+        content
         .task {
             start()
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
@@ -297,81 +383,6 @@ struct PlatformScreen: View {
                 )
                 #endif
             }
-        }
-        .background(PlatformSheetsPresenter(
-            showQuickPost: $showQuickPost,
-            showAccounts: $showAccounts,
-            showDiagnostics: $showDiagnostics,
-            showFilters: $showFilters,
-            filtersPaused: filtersPaused,
-            platform: platform,
-            setting: settings.first { $0.platformID == platform.id },
-            diagnosticsSummary: diagnosticsSummary,
-            healthReport: healthReport,
-            releaseAccountStore: releaseAccountStore,
-            authStatus: model?.authStatus ?? .unknown,
-            onSignIn: { showLoginMethods = true },
-            onOpenInSafari: openInSafari
-        ))
-        .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
-        .sheet(isPresented: $showLoginMethods) {
-            LoginMethodSheet(platform: platform) { method in signIn(using: method) }
-        }
-        // Extra tabs (pop-ups, sign-in, Open in New Tab) cover the page; the page keeps running under them.
-        #if os(iOS)
-        .fullScreenCover(isPresented: tabsPresented) {
-            if let model { BrowserTabsScreen(model: model, platform: platform) }
-        }
-        #else
-        .sheet(isPresented: tabsPresented) {
-            if let model { BrowserTabsScreen(model: model, platform: platform) }
-        }
-        #endif
-        .sheet(isPresented: $showPlatformSwitcher) {
-            PlatformSwitcherSheet(platforms: ruleStore.platforms, currentID: platform.id) { id in
-                // Handed to RootView, which applies the Focus block and opens the platform.
-                if id != platform.id { intentRouter.pendingPlatformID = id }
-            }
-        }
-        // Strict mode stopped a Prime ad with no Skip control: Leave, or watch it (never paused twice).
-        .overlay(alignment: .bottom) {
-            if !session.isMinimized, model?.primeAdStopped == true, saveFeedback == nil {
-                PrimeAdStopBar(onLeave: { close() }, onWatch: { model?.resumePrimeAd() })
-                    .padding(.bottom, Space.s8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .onAppear { model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: primeAdMode) ?? WebModel.defaultPrimeAdMode) }
-        .onChange(of: primeAdMode) { _, mode in
-            model?.setPrimeAdMode(WebModel.PrimeAdMode(rawValue: mode) ?? WebModel.defaultPrimeAdMode)
-        }
-        .overlay(alignment: .bottom) {
-            if !session.isMinimized, let saveFeedback {
-                Banner(
-                    kind: saveFeedback.kind,
-                    text: saveFeedback.text,
-                    actionTitle: saveFeedback.canRetry ? "Retry" : nil,
-                    action: { saveCurrentPage() }
-                )
-                .padding(.bottom, Space.s8)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .alert("Picture in Picture unavailable", isPresented: Binding(
-            get: { pictureInPictureExplanation != nil },
-            set: { if !$0 { pictureInPictureExplanation = nil } }
-        )) {
-            Button("OK", role: .cancel) { pictureInPictureExplanation = nil }
-        } message: {
-            Text(pictureInPictureExplanation ?? "This video cannot enter Picture in Picture.")
-        }
-        .alert("Mini-player unavailable", isPresented: Binding(
-            get: { miniPlayerExplanation != nil },
-            set: { if !$0 { miniPlayerExplanation = nil } }
-        )) {
-            Button("OK", role: .cancel) { miniPlayerExplanation = nil }
-        } message: {
-            Text(miniPlayerExplanation ?? "Start a video before minimizing this page.")
         }
     }
 
