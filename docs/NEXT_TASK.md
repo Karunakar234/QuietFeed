@@ -1,5 +1,5 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-007 — queued callbacks and regression coverage
+## QF-GLOBAL-SKIPPER-008 — queued observation and PiP completion guards
 
-Phase 006 source `276f8c2` adds terminal shutdown guards. Review remaining queued observation, PiP and tab callbacks and add focused native lifecycle regression fixtures where feasible. Continue prioritized accessibility, navigation, Fire TV and security review. Preserve provider filtering, authentication and Obsidian Glass. No builds/tests/manual CI until authorized; automatic CI may run on pushes. Runtime behavior unverified.
+Phase 007 source `0979af3` protects authentication tab callbacks. Next inspect queued observation and PiP completion callbacks, guard obsolete results, and add focused lifecycle regression fixtures where feasible. Prioritized backlog: P1 lifecycle regression and diagnostics; P1 verified non-YouTube provider indicators; P2 accessibility/navigation, Fire TV remote controls, security/privacy and performance. Preserve provider filtering, authentication and Obsidian Glass. No builds/tests/manual CI until authorized; automatic CI may run on pushes. Runtime behavior unverified.
