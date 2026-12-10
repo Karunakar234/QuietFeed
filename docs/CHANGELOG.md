@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-007 — authentication tab callback guards
+
+Source `0979af3` rejects new tabs and popups after shutdown, popups from removed parent tabs, and finish/close callbacks from removed tabs. Sign-in rechecks cannot start after shutdown. Existing website data stores and provider filtering are unchanged. Static review only; no builds/tests manually executed; native regression fixtures and device verification pending.
+
 ## QF-GLOBAL-SKIPPER-006 — shutdown guards
 
 Source `276f8c2` adds a terminal shutdown flag and guards bridge, navigation, reload, park/unpark, audio resumption and process recovery entry points. Static source edits only; native compilation, regression fixtures and device behavior remain unverified. No builds/tests manually executed. Provider ad-filtering code unchanged.
