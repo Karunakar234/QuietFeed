@@ -974,6 +974,10 @@
         var resumed = state.primeMedia && !state.primeMedia.paused && !state.primeMedia.ended;
         primeLog({ event: 'ad-end', lasted: noAd.lasted, content: resumed ? 'playing' : 'not-playing' });
       }
+      if (genericProvider) {
+        state.lastSkipTarget = null;
+        state.lastSkipAt = 0;
+      }
       if (state.adStartedAt) adMetric('ended', true);
       state.adStartedAt = 0;
       state.adMetricFlags = {};
@@ -1035,7 +1039,8 @@
     var enabled = enabledSkip(skip);
     var now = Date.now();
     var duplicate = enabled && state.lastSkipTarget === skip && now - state.lastSkipAt < AD_SKIP_SUPPRESS_MS;
-    var press = enabled && !duplicate && (!isPrimeVideo || state.primeSkipAttempts < 2);
+    var press = enabled && !duplicate && (!isPrimeVideo || state.primeSkipAttempts < 2) &&
+      (!genericProvider || !state.adMetricFlags.genericSkipAttempted);
     var media = pressOnly ? null : (isSpotify && state.playedMedia && !state.playedMedia.ended ? state.playedMedia :
       (find('video, audio', scope) || find('video, audio')));
     var startingPrimeAd = isPrimeVideo && !state.adStartedAt;
@@ -1082,6 +1087,7 @@
       adMetric('skipAttempt', false);
       // Each control is pressed once; the ad check runs every half second while the ad is up.
       if (isPrimeVideo) state.primeSkipAttempts++;
+      if (genericProvider) state.adMetricFlags.genericSkipAttempted = true;
       skip.click();
       state.lastSkipTarget = skip;
       state.lastSkipAt = now;
@@ -1188,6 +1194,10 @@
       state.adStartedAt = 0;
       state.awaitingRecovery = false;
       state.lastSkipTarget = null;
+      if (!dedicatedYouTube() && isPressOnly()) {
+        state.lastSkipAt = 0;
+        state.adMetricFlags = {};
+      }
       restoreMedia();
       return;
     }
