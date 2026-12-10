@@ -905,20 +905,16 @@
     return null;
   }
 
-  function skipPlaybackAd() {
+  function skipPlaybackAd(genericScope) {
     // The media gate already discovers Prime's scoped player on this synchronous check.
     // Reuse that result instead of walking document and shadow roots again.
     var isPrimeVideo = PRIME_HOST.test(location.hostname);
     var find = isPrimeVideo ? queryDeep : function (selector, root) { return (root || document).querySelector(selector); };
-    var player = isPrimeVideo ? state.primePlayer : find(
+    var genericProvider = !isPrimeVideo && !dedicatedYouTube() && isPressOnly();
+    var player = genericProvider ? genericScope : isPrimeVideo ? state.primePlayer : find(
       '#movie_player, .html5-video-player, #dv-web-player, ' +
       '[class*="atvwebplayersdk-player"], [class~="ad-showing"], [class~="ad-interrupting"]'
     );
-    var genericProvider = !isPrimeVideo && !dedicatedYouTube() && isPressOnly();
-    if (genericProvider) {
-      var activeMedia = playingMedia();
-      player = genericPlayerScope(activeMedia);
-    }
     var scope = player || document;
     var adControl = isPrimeVideo ? (player && queryDeepVisible('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [class*="AdTimer"], [data-testid*="ad-timer" i]', scope, function (node) {
       return node.isConnected && isVisible(node) && getComputedStyle(node).opacity !== '0' && !!(node.textContent || node.getAttribute('aria-label') || '').trim();
@@ -1177,7 +1173,12 @@
       if (skipButtonRule() && mightBePlayingAd()) checkSkipButtonAd();
       return;
     }
-    if (!mightBePlayingAd()) {
+    // Resolve the generic player once per synchronous check; never retain its scope
+    // across timer ticks or reuse it after a provider replaces the DOM.
+    var generic = !PRIME_HOST.test(location.hostname) && !dedicatedYouTube() && isPressOnly();
+    var genericScope = generic ? genericPlayerScope(playingMedia()) : null;
+    if (!(generic ? genericScope : mightBePlayingAd())) {
+      if (generic && state.playedMedia && (!state.playedMedia.isConnected || state.playedMedia.ended)) state.playedMedia = null;
       primeEndAd('media-missing');
       if (PRIME_HOST.test(location.hostname)) {
         state.primePlayer = null;
@@ -1201,7 +1202,7 @@
       restoreMedia();
       return;
     }
-    skipPlaybackAd();
+    skipPlaybackAd(genericScope);
   }
   // Page changes ask for a check, at most once per AD_CHECK_INTERVAL. YouTube changes its DOM
   // many times a second while scrolling or playing, and each check queries the whole player.
