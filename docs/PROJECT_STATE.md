@@ -1,5 +1,10 @@
 # Project State
 
+## QF-PRIME-STALL-009 — configuration isolation
+
+Prime Debug main WebView supports the launch argument `-QFPrimeNoNetworkRules` to omit global native content-rule installation for an A/B playback comparison. Default and Release retain existing rules; other providers are unchanged. Fixed QF-PRIME-CONFIG logs report the rule-installation choice, gesture mask, AirPlay and (non-macOS) inline/PiP settings. This does not disable JavaScript filters, affect account storage or change playback settings. No build/device validation performed. Compare the same title on the same environment with and without the argument; then review suspension paths. Root cause remains unknown.
+
+
 ## QF-PRIME-ADS-016 — bounded native cover lifecycle (2026-12-09)
 
 Main-document concealment now has a monotonic seven-second native lease checked by the existing two-second expiry task. Active concealment renews every two seconds; an expired cover clears and requests the existing reveal/audio-restore action without changing playback. Heartbeats cannot reopen a dismissed cover. Main cover events require the current Prime HTTPS WebView; activation and renewal require the enabled skip rule and Conceal preference. Reset lease on navigation, explicit reveal and filter disable. Child-frame expiry remains as before. Added two synthetic heartbeat fixtures; builds/tests deferred. Native timing, throttling, and actual provider playback remain unverified; expiry may reveal a non-skippable ad when reports stop. No stream changes.

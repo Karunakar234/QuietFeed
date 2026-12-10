@@ -422,7 +422,18 @@ final class WebModel: NSObject {
         }
         config.userContentController.add(WeakMessageHandler(target: self), name: "stillfeed")
         // Network ad blocking (restored): known ad-network requests are blocked before they download.
-        AdBlocker.install(into: config.userContentController)
+        // Debug-only A/B isolation: retain the provider player, account and Skip rule.
+        var installNetworkRules = true
+        #if DEBUG
+        if platform.id == "amazon_prime" {
+            installNetworkRules = !ProcessInfo.processInfo.arguments.contains("-QFPrimeNoNetworkRules")
+            print("[QF-PRIME-CONFIG] networkRules=\(installNetworkRules) gestureMediaTypes=\(config.mediaTypesRequiringUserActionForPlayback.rawValue) airPlay=\(config.allowsAirPlayForMediaPlayback)")
+            #if !os(macOS)
+            print("[QF-PRIME-CONFIG] inline=\(config.allowsInlineMediaPlayback) pip=\(config.allowsPictureInPictureMediaPlayback)")
+            #endif
+        }
+        #endif
+        if installNetworkRules { AdBlocker.install(into: config.userContentController) }
         installScripts(rules, into: config.userContentController)
 
         let view = WKWebView(frame: .zero, configuration: config)

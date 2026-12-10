@@ -1,5 +1,10 @@
 # Browser
 
+## QF-PRIME-STALL-009 — configuration isolation
+
+Prime Debug main WebView supports the launch argument `-QFPrimeNoNetworkRules` to omit global native content-rule installation for an A/B playback comparison. Default and Release retain existing rules; other providers are unchanged. Fixed QF-PRIME-CONFIG logs report the rule-installation choice, gesture mask, AirPlay and (non-macOS) inline/PiP settings. This does not disable JavaScript filters, affect account storage or change playback settings. No build/device validation performed. Compare the same title on the same environment with and without the argument; then review suspension paths. Root cause remains unknown.
+
+
 **Purpose:** Present provider websites with safe native navigation, filters, recovery, authentication persistence, and stable controls.
 
 **Implementation:** `PlatformScreen.swift` presents one `WebModel` through `WebViewContainer.swift`. `WebModel.swift` owns WKWebView configuration/delegates, navigation, bridge/media events, temporary filter pause, recovery, and shutdown. `NavigationGuard.swift` validates schemes/hosts/origins; `RuleStore` supplies bundled rules.
