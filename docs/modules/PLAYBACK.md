@@ -1,5 +1,23 @@
 # Playback
 
+## QF-PRIME-STALL-014 — physical-device comparison protocol (prepared, not executed)
+
+Use the same signed-in Prime account, title, network and device; ad creatives and durations may vary, so record actual break duration and repeat inconclusive cases. Preserve the account store and do not clear website data. Start a fresh app process for each configuration. Record device versus simulator, OS, app commit, engine fingerprint when available, QF-PRIME-CONFIG settings, whether the ad completes, whether content begins, stall position, buffering fields when available, and UI responsiveness. Never record account data, tokens, or private URLs.
+
+| Case | Debug launch argument | Expected configuration | Actual result |
+| --- | --- | --- | --- |
+| A | None | Standard production-equivalent filtering, network rules and playback bridge | Not run |
+| B | -QFPrimeNoNetworkRules | Native network rules absent; scripts retained | Not run |
+| C | -QFPrimeNoPlaybackBridge | Native playback bridge absent; filter engine retained | Not run |
+| D | -QFPrimeUnfiltered | No document-start scripts or native network rules; navigation/account protections retained | Not run |
+| E | Safari, same physical device | External browser control, provider support may differ | Not run |
+
+Run A–D independently; remove previous launch flags before each case. If D also stalls, filtering alone is less likely to explain the issue; WebKit, native configuration, provider and device remain candidates. If D succeeds and A fails repeatedly, compare B/C and investigate remaining hooks. Missing QF-ENGINE or playback diagnostics in D/C can be expected because their scripts are omitted. No automatic reload or forced playback during measurement. After observing a stall, optionally test the manual Reload page or Safari action separately; reload can restart advertisements. Verify the app remains responsive, closing silences playback, reopening preserves sign-in, and normal content plays after a completed break. Do not assert ad removal or recovery without observation. Restore standard launch arguments afterward.
+
+Physical iPhone and simulator results must remain separate. No builds or tests run for this phase per owner request. Hosted agent has no physical-device access.
+
+
+
 ## QF-PRIME-STALL-012 — manual recovery
 
 Prime expanded non-fullscreen player now offers a compact Playback waiting recovery strip when the existing native state reports buffering. Reload page and Safari reuse existing user-controlled actions. Reload may restart playback or an ad; no automatic reload, media seeking, or speed changes. The strip is not a deadlock detector and may not appear for stalls without a native buffering event, including Debug bridge isolation. Other providers unchanged. Build/tests deferred.
