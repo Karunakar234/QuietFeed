@@ -1134,3 +1134,37 @@ test('Prime experimental acceleration: observed position progress prevents prema
     assert.equal(page.media.muted, false);
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-SKIPPER-006: diagnostic outcomes describe actual media operations.
+test('Prime experimental diagnostics: rejected rate request is reported without private error text', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    Object.defineProperty(page.media, 'playbackRate', {
+      configurable: true, get: () => 1, set: () => { throw new Error('private-fixture-marker'); }
+    });
+    await tick(1300);
+    const lines = primeLines(page);
+    assert.ok(lines.some(l => l.includes('event=acceleration-rejected reason=request-failed')));
+    assert.ok(!lines.some(l => l.includes('private-fixture-marker')));
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime experimental diagnostics: restoration failure reports the failed property', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4, configurable: true });
+    await tick(1300);
+    assert.equal(page.media.playbackRate, 16);
+    Object.defineProperty(page.media, 'playbackRate', {
+      configurable: true, get: () => 16, set: () => { throw new Error('private-fixture-marker'); }
+    });
+    endAd(page);
+    await tick(1300);
+    assert.ok(primeLines(page).some(l => l.includes('event=acceleration-restore-failed reason=ad-ended rate=failed audio=ok')));
+    assert.ok(!primeLines(page).some(l => l.includes('private-fixture-marker')));
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
