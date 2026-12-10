@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-PRIME-STALL-020 — advertisement lifecycle recovery audit
+## QF-PRIME-STALL-021 — network filtering compatibility audit
 
-Phase 019 source `38b9ec2` independently reads short accessible and visible countdown labels, preserving accessible precedence and the control-bar boundary. Regression fixtures `cd0a5d8` cover fallback and precedence. Existing invalid-seconds and continuous ad-pod fixtures were reviewed. No tests or builds executed by the agent; direct cached-selection stall timing and physical-device validation remain pending.
+Phase 020 source `43894b9` releases obsolete concealment audio references and avoids restoring over external unmute changes. Fixtures `6349f81` cover immediate reveal and media replacement with external unmute. No builds or tests executed by the agent; native cover timing and actual playback remain unverified.
 
-Next: audit media replacement, concealment lease and audio restoration for confirmed lifecycle defects. Preserve provider playback and YouTube/YouTube Music. Defer builds and tests per owner; execute consolidated JS/native and physical-device A/B validation when authorized. Do not claim mandatory ad removal or freeze resolution without evidence.
+Next: inspect Prime-specific network rule installation, provider exceptions and debug isolation; fix only confirmed compatibility defects. Preserve provider playback and YouTube/YouTube Music. Defer builds and tests per owner; execute consolidated JS/native and physical-device A/B validation when authorized. Do not claim mandatory ad removal or freeze resolution without evidence.
