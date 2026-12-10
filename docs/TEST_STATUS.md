@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Merged Prime branches (audio reliability, playback recovery QF-PRIME-ADS-015/016) | Xcode `BuildProject(buildForTesting: true)`; `RunAllTests`; `cd Tests/js && npm test` (179/179) | 2026-12-09 | merge of `qf-prime-playback-recovery` into main | 415 | 414 | 0 | 1 skipped | iPhone 17 simulator, iOS 27.2; skipped test is the live YouTube probe. Merge fixed one compile error from the branch (async `evaluateJavaScript` in the cover-expiry task). No device run |
 | Native suite (QF-PRIME-ADS-014) | Xcode `BuildProject`; `RunAllTests` | 2026-12-09 | a12141a + uncommitted `WebModel.swift` | 236 | 235 | 0 | 1 skipped | iPhone 17 simulator, iOS 27.2; skipped test is the live YouTube probe |
 | JS fixtures (QF-PRIME-ADS-014) | `cd Tests/js && npm test` | 2026-12-09 | a12141a + uncommitted `WebModel.swift` | 174 | 174 | 0 | 0 | Local Node |
 | Native suite on device (QF-PRIME-ADS-014) | Xcode `RunAllTests` | 2026-12-09 | a12141a | 236 | 0 | 0 | 236 not run | Karunakar's iPhone: free-profile app-install limit; test runner not installed, unit bundle not loaded |

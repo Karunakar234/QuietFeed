@@ -1,5 +1,15 @@
 # Ad Handling
 
+## QF-PRIME-ADS-016 — bounded native cover lifecycle (2026-12-09)
+
+Main-document concealment now has a monotonic seven-second native lease checked by the existing two-second expiry task. Active concealment renews every two seconds; an expired cover clears and requests the existing reveal/audio-restore action without changing playback. Heartbeats cannot reopen a dismissed cover. Main cover events require the current Prime HTTPS WebView; activation and renewal require the enabled skip rule and Conceal preference. Reset lease on navigation, explicit reveal and filter disable. Child-frame expiry remains as before. Added two synthetic heartbeat fixtures; builds/tests deferred. Native timing, throttling, and actual provider playback remain unverified; expiry may reveal a non-skippable ad when reports stop. No stream changes.
+
+
+## QF-PRIME-ADS-015 — playback-first cover recovery (2026-12-09)
+
+Owner screenshot shows the native advertisement cover, not proof of content playback. Prime ad detection now searches for a visible indicator instead of accepting the first matching element; a user-controlled Show player action releases the cover and restores saved audio for the current detected break, including known covered frames. The next break can be concealed normally. No seek, rate change, stream manipulation or forced playback. A non-skippable ad can still be visible after explicit reveal. Added one synthetic fixture; build and tests deferred. Actual recovery and signed-in playback remain unverified.
+
+
 ## QF-PRIME-ADS-013 — validation checkpoint (2026-12-09)
 
 PR #4, tested source 9366d22: GitHub Actions run 48354344739 JavaScript suite passed 174/174, zero failures, cancellations or skips (job 148483273049; retry job 148495568926 also returned the same totals). Native jobs 148483272998 and 148495566027 both cancelled without recorded steps; logs unavailable (404). No native compilation result or cancellation cause established. Previous Xcode mismatch is historical, not a confirmed cause here. Preserve draft PR until compatible local/native validation or explicit owner merge decision. Current signed-in device verification remains pending. No source changes or further build requested by this documentation-only checkpoint.

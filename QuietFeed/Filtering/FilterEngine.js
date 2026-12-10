@@ -478,6 +478,7 @@
   // indicator must never hide the programme), or when the page leaves.
   var STALE_AD_MS = 5 * 60 * 1000;
   var MUTE_STALL_MS = 6000;
+  var PRIME_COVER_HEARTBEAT_MS = 2000;
   // An ephemeral document identifier is used only for native overlay aggregation.
   // Do not send media URLs, identifiers, page content or account details.
   function primeFrameReady() {
@@ -598,6 +599,11 @@
         ad.muteReverted = true;
         primeLog({ event: 'mute-reverted', reason: 'no-progress' });
       }
+    }
+    if (window === window.top && ad.mode === 'conceal' &&
+        now - (ad.lastCoverHeartbeat || ad.startedAt) >= PRIME_COVER_HEARTBEAT_MS) {
+      ad.lastCoverHeartbeat = now;
+      post({ type: 'primeCoverHeartbeat' });
     }
     reportPrimeFrame(false);
   }
@@ -793,7 +799,7 @@
       player = genericPlayerScope(activeMedia);
     }
     var scope = player || document;
-    var adControl = (genericProvider || isPrimeVideo) && !player ? null : find(
+    var adControl = (genericProvider || isPrimeVideo) && !player ? null : (isPrimeVideo ? queryDeepVisible : find)(
       '.ytp-ad-player-overlay, .ytp-ad-text, .ytp-ad-preview-text, ' +
       '.ytp-ad-simple-ad-badge, .ytp-ad-skip-button-container, ' +
       '[class*="adtimeindicator"], [class*="ad-time-indicator"], ' +
@@ -1491,6 +1497,12 @@
       primeEndAd('mode-changed');
       state.primeAdMode = mode;
       if (typeof location !== 'undefined' && PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
+    },
+    // Explicit recovery: reveal the provider player for this break without altering playback.
+    primeRevealPlayer: function () {
+      if (!PRIME_HOST.test(location.hostname) || !state.primeAd || state.primeAd.mode !== 'conceal') return;
+      primeEndAd('user-reveal');
+      state.primeAd = { startedAt: Date.now(), released: true };
     },
     // Native settings are revisioned so a delayed frame command cannot override a newer choice.
     syncPrimeSettings: function (mode, enabled, revision) {

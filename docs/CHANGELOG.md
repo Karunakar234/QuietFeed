@@ -1,5 +1,14 @@
 # Development Changelog
 
+## QF-PRIME-ADS-016 — bounded native cover lifecycle (2026-12-09)
+
+Main-document concealment now has a monotonic seven-second native lease checked by the existing two-second expiry task. Active concealment renews every two seconds; an expired cover clears and requests the existing reveal/audio-restore action without changing playback. Heartbeats cannot reopen a dismissed cover. Main cover events require the current Prime HTTPS WebView; activation and renewal require the enabled skip rule and Conceal preference. Reset lease on navigation, explicit reveal and filter disable. Child-frame expiry remains as before. Added two synthetic heartbeat fixtures; builds/tests deferred. Native timing, throttling, and actual provider playback remain unverified; expiry may reveal a non-skippable ad when reports stop. No stream changes.
+
+
+## QF-PRIME-ADS-015 — playback-first cover recovery (2026-12-09)
+
+Owner screenshot shows the native advertisement cover, not proof of content playback. Prime ad detection now searches for a visible indicator instead of accepting the first matching element; a user-controlled Show player action releases the cover and restores saved audio for the current detected break, including known covered frames. The next break can be concealed normally. No seek, rate change, stream manipulation or forced playback. A non-skippable ad can still be visible after explicit reveal. Added one synthetic fixture; build and tests deferred. Actual recovery and signed-in playback remain unverified.
+
 ## QF-PRIME-ADS-014 — native validation and merge decision (2026-12-09)
 
 PR #4 was merged by the owner (merge 3499b5f); remote branches `qf-prime-reliability-deferred-build` and `qf-ad-improvements-deferred-build` deleted after confirming both were fully contained in `main`. Local native validation at a12141a (plus the uncommitted YouTube portrait-overlay CSS in `WebModel.swift`): Xcode `BuildProject` passed; `RunAllTests` on the iPhone 17 simulator (iOS 27.2) 235 passed, 0 failed, 1 skipped (live YouTube probe, disabled by design); `cd Tests/js && npm test` 174/174. A first `RunAllTests` on Karunakar's iPhone ran nothing: the free developer profile has reached its installed-app limit, so the UI test runner could not install and the unit bundle did not load. Signed-in iPhone checks (inline/mini-player concealment, natural audio restoration, delayed/failed Skip, Strict Watch/Leave, settings changes, session preservation) remain UNVERIFIED.

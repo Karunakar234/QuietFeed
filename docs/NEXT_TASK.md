@@ -1,8 +1,21 @@
 # Next Task
 
-## QF-PRIME-ADS-015 — signed-in iPhone verification
+## Next phase: QF-PRIME-ADS-017 — natural programme transition
 
-Native build and tests now pass locally (simulator 235/236, 1 skipped; JS 174/174). Remaining is the physical check, which needs the owner's signed-in iPhone. First free an app slot on the device (the free developer profile is at its installed-app limit) or use a paid team. Then, in a DEBUG build of `main`, play a Prime title with ads and record the `[QF-AD]` lines for: inline and mini-player concealment, sound returning after a natural ad end, delayed or failed Skip, Strict Watch and Leave, switching modes mid-break, and the session surviving a platform switch. System fullscreen and PiP are not guaranteed covered. Record only what is seen.
+Review current player signal scope, natural ad end and media replacement. Restore normal player visibility when reliable ad signals disappear; no protected stream advancement. Build/tests deferred until planned implementation is complete.
+
+## QF-PRIME-ADS-016 — bounded native cover lifecycle (2026-12-09)
+
+Main-document concealment now has a monotonic seven-second native lease checked by the existing two-second expiry task. Active concealment renews every two seconds; an expired cover clears and requests the existing reveal/audio-restore action without changing playback. Heartbeats cannot reopen a dismissed cover. Main cover events require the current Prime HTTPS WebView; activation and renewal require the enabled skip rule and Conceal preference. Reset lease on navigation, explicit reveal and filter disable. Child-frame expiry remains as before. Added two synthetic heartbeat fixtures; builds/tests deferred. Native timing, throttling, and actual provider playback remain unverified; expiry may reveal a non-skippable ad when reports stop. No stream changes.
+
+## QF-PRIME-ADS-015 — playback-first cover recovery (2026-12-09)
+
+Owner screenshot shows the native advertisement cover, not proof of content playback. Prime ad detection now searches for a visible indicator instead of accepting the first matching element; a user-controlled Show player action releases the cover and restores saved audio for the current detected break, including known covered frames. The next break can be concealed normally. No seek, rate change, stream manipulation or forced playback. A non-skippable ad can still be visible after explicit reveal. Added one synthetic fixture; build and tests deferred. Actual recovery and signed-in playback remain unverified.
+
+
+## Signed-in iPhone verification (after QF-PRIME-ADS-017)
+
+Native build and tests now pass locally (before the QF-PRIME-ADS-015/016 merge: simulator 235/236, 1 skipped; JS 174/174). Remaining is the physical check, which needs the owner's signed-in iPhone. First free an app slot on the device (the free developer profile is at its installed-app limit) or use a paid team. Then, in a DEBUG build of `main`, play a Prime title with ads and record the `[QF-AD]` lines for: inline and mini-player concealment, sound returning after a natural ad end, delayed or failed Skip, Strict Watch and Leave, switching modes mid-break, and the session surviving a platform switch. System fullscreen and PiP are not guaranteed covered. Record only what is seen.
 
 Also on the device: confirm the YouTube portrait player no longer shows the "More videos" row and drawer, and that the full-screen button works (`WebModel.swift`, style version 9).
 
