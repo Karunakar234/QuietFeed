@@ -393,6 +393,26 @@
     if (window === window.top) post({ type: 'debug', message: '[QF-PRIME-ADS] ' + line });
     else post({ type: 'primeFrameDiagnostic', event: fields.event || 'unknown' });
   }
+  // Read-only, bounded media diagnostics. No source URLs, ranges or playback writes.
+  function primeBufferSnapshot(media, fields) {
+    if (!media || !state.adDiagnostics) return fields;
+    fields.ready = media.readyState;
+    fields.network = media.networkState;
+    fields.paused = media.paused ? 'yes' : 'no';
+    fields.seeking = media.seeking ? 'yes' : 'no';
+    var ahead = 0;
+    try {
+      var ranges = media.buffered, t = media.currentTime;
+      for (var i = 0; i < Math.min(ranges.length, 32); i++) {
+        if (ranges.start(i) <= t && ranges.end(i) >= t) {
+          ahead = Math.max(0, ranges.end(i) - t);
+          break;
+        }
+      }
+      fields.buffered = Math.min(3600, Math.round(ahead)) + 's';
+    } catch (e) { fields.buffered = 'unknown'; }
+    return fields;
+  }
   function tracePrimeMedia(media) {
     if (!traced || !PRIME_HOST.test(location.hostname)) return;
     if (traced.has(media)) {
@@ -416,7 +436,7 @@
         var fields = { event: name, ad: ad, t: Math.round(media.currentTime || 0) + 's' };
         if (waited !== null) fields.waited = waited + 's';
         if (name === 'error' && media.error) fields.code = media.error.code;
-        primeLog(fields);
+        primeLog(name === 'waiting' || name === 'stalled' || name === 'error' ? primeBufferSnapshot(media, fields) : fields);
       });
     });
     // A deadlock is media that should be playing but has not moved for this long; checked on the engine's own
@@ -825,7 +845,7 @@
       var stuck = state.primeWaiting ? state.primeWaiting() : 0;
       if (stuck >= 10 && !state.primeStuckReported) {
         state.primeStuckReported = true;
-        primeLog({ event: 'deadlock-suspect', ad: isAd ? 'yes' : 'no', still: stuck + 's' });
+        primeLog(primeBufferSnapshot(state.primeMedia, { event: 'deadlock-suspect', ad: isAd ? 'yes' : 'no', still: stuck + 's' }));
       } else if (stuck < 10 && state.primeStuckReported) {
         state.primeStuckReported = false;
         primeLog({ event: 'deadlock-cleared', ad: isAd ? 'yes' : 'no' });

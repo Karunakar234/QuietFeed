@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-STALL-002 — read-only buffer diagnostics
+
+Added DEBUG-only readyState, networkState, paused/seeking flags and bounded buffered-ahead duration to Prime waiting/stalled/error and suspected-deadlock logs. Main frame reports details; child diagnostics remain event-only. No playback or request changes. Build and tests not yet executed. Reproduce on signed-in iPhone after disabling network probe; compare with filter off and Safari if stall persists. Interpret buffering vs stalled-with-data without claiming root cause.
+
 ## QF-PRIME-STALL — isolate DEBUG network probe
 
 Owner reports a mandatory 45s preroll, no Skip, stall at 2s and no progress for 10s. Remove Prime from DEBUG fetch/XHR response inspection to eliminate potential diagnostic overhead; retain event/Skip logging. This is an isolation experiment, not a proven root cause or ad removal. Added a synthetic test for untouched fetch/XHR. Build/test not yet executed. Rebuild and compare signed-in playback with a fresh WebView; record whether the stall persists. If so, compare with the Skip rule disabled and Safari under the same network conditions.
