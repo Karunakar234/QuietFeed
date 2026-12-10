@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-PRIME-SKIP-ONLY — signed-in playback capability verification
+
+PR #6 merged at 236d417. Hosted PR run 48464998002 passed JavaScript filters; native job failed the Xcode 27 compatibility gate before compilation. On compatible Xcode, build and verify a signed-in Prime session: official Skip availability, delayed Skip, no-Skip breaks, normal playback and mini-player, and whether the provider itself offers playback-speed controls. Do not force seek or rate changes on mandatory ads. No Conceal or Strict native modes. No live capability claim until observed. Preserve YouTube and YouTube Music.
+
 ## QF-PRIME-SKIP-ONLY — consolidated validation
 
 Five implementation phases and three additional synthetic regression tests are committed. Production uses official Skip only; the native mode picker, cover and pause controls, presentation bridge state and shared Prime Strict notices are removed. The legacy JS modes remain in the engine for fixture compatibility. Validate full JS suite, native compilation using compatible Xcode, filter toggles, mini-player and signed-in playback. Mandatory ads without Skip still play. No ad acceleration or protected stream modification. No tests or builds on this feature branch verified yet.
