@@ -819,3 +819,44 @@ test('Prime: standalone promotional offers are filtered without hiding subscript
     assert.ok(!hidden('play'));
   } finally { page.close(); }
 });
+
+
+// QF-PRIME-STALL-018: diagnostic ownership follows the selected media.
+test('Prime trace: unrelated play does not replace selected media diagnostics', async () => {
+  const page = modePlayer('standard');
+  try {
+    await tick(1300);
+    const preview = page.document.createElement('video');
+    Object.defineProperty(preview, 'paused', { value: false, configurable: true });
+    page.document.body.prepend(preview);
+    await preview.play();
+    await tick(1300);
+    const before = primeLines(page).length;
+    preview.currentTime = 97;
+    preview.dispatchEvent(new page.window.Event('waiting'));
+    page.media.currentTime = 23;
+    page.media.dispatchEvent(new page.window.Event('waiting'));
+    const lines = primeLines(page).slice(before);
+    assert.ok(lines.some(l => l.includes('event=waiting') && l.includes('t=23s')));
+    assert.ok(!lines.some(l => l.includes('t=97s')));
+  } finally { page.close(); }
+});
+
+test('Prime trace: replacement owns diagnostics after original media disconnects', async () => {
+  const page = modePlayer('standard');
+  try {
+    await tick(1300);
+    const replacement = page.document.createElement('video');
+    Object.defineProperty(replacement, 'paused', { value: false, configurable: true });
+    page.media.replaceWith(replacement);
+    await tick(1300);
+    const before = primeLines(page).length;
+    page.media.currentTime = 91;
+    page.media.dispatchEvent(new page.window.Event('waiting'));
+    replacement.currentTime = 17;
+    replacement.dispatchEvent(new page.window.Event('waiting'));
+    const lines = primeLines(page).slice(before);
+    assert.ok(!lines.some(l => l.includes('t=91s')));
+    assert.ok(lines.some(l => l.includes('event=waiting') && l.includes('t=17s')));
+  } finally { page.close(); }
+});
