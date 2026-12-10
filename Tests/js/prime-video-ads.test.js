@@ -358,7 +358,7 @@ test('Prime countdown: when none is read, only class names of time-like leaves a
 });
 
 // QF-PRIME-ADS-003: Standard, Conceal, Strict. In every mode the ad plays in full in Prime's player.
-function modePlayer(mode, { ad = true, skip = false } = {}) {
+function modePlayer(mode, { ad = true, skip = false, diagnostics = true } = {}) {
   const pressed = { skip: 0 };
   const page = load({
     url: URL, html: '<div id="host"></div>', rules: defaultRules('amazon_prime'),
@@ -368,7 +368,7 @@ function modePlayer(mode, { ad = true, skip = false } = {}) {
       const b = root.getElementById('skip');
       if (b) b.addEventListener('click', () => { pressed.skip++; });
     },
-    afterEngine: w => { w.__stillfeed.setAdDiagnostics(true); w.__stillfeed.setPrimeAdMode(mode); }
+    afterEngine: w => { w.__stillfeed.setAdDiagnostics(diagnostics); w.__stillfeed.setPrimeAdMode(mode); }
   });
   page.root = page.document.getElementById('host').shadowRoot;
   page.media = page.root.getElementById('media');
@@ -916,5 +916,38 @@ test('Prime Conceal: replacement restores old media without overriding its exter
     endAd(page);
     await tick(1300);
     assert.equal(replacement.muted, false);
+  } finally { page.close(); }
+});
+
+
+// QF-PRIME-STALL-023: countdown optimization must not remove UI data.
+test('Prime Conceal: countdown remains available with diagnostics disabled', async () => {
+  const page = modePlayer('conceal', { diagnostics: false });
+  try {
+    await tick(1300);
+    const cover = page.msgs('primeAdCover').find(m => m.active);
+    assert.ok(cover);
+    assert.equal(cover.seconds, 15);
+    assert.equal(primeLines(page).length, 0);
+    endAd(page);
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime Conceal: switching mode mid-break reads the current countdown', async () => {
+  const page = modePlayer('standard', { diagnostics: false });
+  try {
+    await tick(1300);
+    assert.equal(page.msgs('primeAdCover').length, 0);
+    page.root.getElementById('label').textContent = 'Ad 1 of 2 0:08';
+    page.window.__stillfeed.setPrimeAdMode('conceal');
+    await tick(1300);
+    const cover = page.msgs('primeAdCover').find(m => m.active);
+    assert.ok(cover);
+    assert.equal(cover.seconds, 8);
+    assert.equal(primeLines(page).length, 0);
+    assert.equal(page.media.currentTime, 0);
+    assert.equal(page.media.playbackRate, 1);
   } finally { page.close(); }
 });
