@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-SOCIAL-012 — Facebook promotion cleanup
+
+QuietFeed restores elements that Facebook reuses after showing an Open app promotion. It rechecks the target when labels or content change. Signed-in iPhone verification is pending.
+
 ## QF-SOCIAL-011 — Facebook capsule navigation
 
 Facebook now defaults to the compact capsule and can move matched provider navigation into the glass footer. Stay in QuietFeed covers supported standalone Facebook app promotions. Signed-in device verification remains pending.

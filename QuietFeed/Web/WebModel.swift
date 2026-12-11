@@ -1277,22 +1277,29 @@ final class WebModel: NSObject {
           }
 
           function syncPromotion() {
-            if (!hidePromotion) {
-              document.querySelectorAll(`[${promoMarker}]`).forEach(node => node.removeAttribute(promoMarker));
-              return;
-            }
-            for (const link of document.querySelectorAll('a[href^="fb:"], a[href*="apps.apple.com/"]')) {
-              if (link.closest('article, [role="article"], [role="dialog"], form')) continue;
-              const label = (link.getAttribute('aria-label') || link.textContent).trim();
-              if (!/^open app$/i.test(label)) continue;
-              const url = URL.parse(link.href);
-              if (!url || url.protocol !== 'fb:' && !(url.hostname === 'apps.apple.com' && /\/id284882215\/?$/.test(url.pathname))) continue;
-              const banner = link.parentElement;
-              if (getComputedStyle(link).position === 'fixed') {
-                link.setAttribute(promoMarker, '');
-              } else if (banner.childElementCount === 1 && getComputedStyle(banner).position === 'fixed') {
-                banner.setAttribute(promoMarker, '');
+            const promotions = new Set();
+            if (hidePromotion) {
+              for (const link of document.querySelectorAll('a[href^="fb:"], a[href*="apps.apple.com/"]')) {
+                if (link.closest('article, [role="article"], [role="dialog"], form')) continue;
+                const label = (link.getAttribute('aria-label') || link.textContent).trim();
+                if (!/^open app$/i.test(label)) continue;
+                const url = URL.parse(link.href);
+                if (!url || (url.protocol !== 'fb:' &&
+                    !(url.hostname === 'apps.apple.com' && /\/id284882215\/?$/.test(url.pathname)))) continue;
+                const banner = link.parentElement;
+                if (getComputedStyle(link).position === 'fixed') {
+                  promotions.add(link);
+                } else if (banner.childElementCount === 1 && getComputedStyle(banner).position === 'fixed') {
+                  promotions.add(banner);
+                }
               }
+            }
+            // Facebook may reuse these elements as its routes and prompts change.
+            for (const node of document.querySelectorAll(`[${promoMarker}]`)) {
+              if (!promotions.has(node)) node.removeAttribute(promoMarker);
+            }
+            for (const node of promotions) {
+              if (!node.hasAttribute(promoMarker)) node.setAttribute(promoMarker, '');
             }
           }
 
@@ -1350,8 +1357,8 @@ final class WebModel: NSObject {
             }
           };
           new MutationObserver(schedule).observe(document.documentElement, {
-            childList: true, subtree: true, attributes: true,
-            attributeFilter: ['href', 'role', 'aria-hidden', 'hidden', 'class', 'style']
+            childList: true, subtree: true, characterData: true, attributes: true,
+            attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style']
           });
           for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
             document.addEventListener(event, schedule);
