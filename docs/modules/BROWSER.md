@@ -1,5 +1,17 @@
 # Browser
 
+## QF-SOCIAL-008 — Facebook-first navigation and session continuity (2026-12-11)
+
+Source review and changes (no builds or tests run; not authorized):
+- **Reopen continuity (verified from source):** Home passes no start URL for Facebook (`preferredStartURL` is YouTube-only), so reopening reuses the same account's parked WebView with its scroll position and history (`PlayerSession.takePreloaded`).
+- **Shared links into the parked page (new):** an explicit link on a social provider (Instagram, Facebook, X, Reddit, Threads, TikTok, LinkedIn) now opens inside that account's parked page via `WebModel.open(_:)` (same `load` path and navigation policy), so Back returns to the feed in the same WebView instead of a fresh page replacing it. History resumes with a playback position and all other providers (YouTube, YouTube Music unchanged) keep the previous path. Pure rule `PlatformScreen.reusesParkedPageForLink`.
+- **Share hosts:** Facebook adds `fb.watch`, `fb.me`; Reddit adds `redd.it`. Rules still apply only to the main host. Outbound shims (`l.facebook.com/l.php`) still end in `.external` (explicit handoff); Messenger and other app-only features already hand off the same way.
+- **Overlap:** while the software keyboard is up, a bottom-corner floating Back/Close pill shows in the top corner on the same side, so it never sits over a comment composer; the chosen corner is kept. Drag, menu cycling and VoiceOver actions unchanged.
+- **Sponsored filter (selector logic change):** a label now counts only for its innermost matched container. Facebook comments are `role="article"` inside posts, so a comment reading exactly "Sponsored" previously could hide the whole regular post. New fixture in `social-sponsored.test.js`. Worst remaining case: a comment that is exactly "Sponsored" hides that comment only.
+- **TikTok:** One video at a time is now opt-in (default off) so shared videos swipe like the app; saved choices are kept (`toggles[key] ?? defaultOn`).
+- **Not added:** Facebook Search/Notifications/Groups/Marketplace shortcuts; the provider's own entry points stay, and shortcuts need verification in a signed-in WebView first.
+Tests added (not executed): `facebookReelsAndWatchOpenLikeTheApp` (TikTok opt-in), `socialShareLinksStayInTheAppAndOutboundLinksHandOff`, `sharedLinksReuseTheParkedPageOnlyForSocialProviders`, JS nested-comment fixture. Xcode live diagnostics clean for edited Swift files.
+
 ## QF-SOCIAL-005 — draggable edge-to-edge controls (2026-12-10)
 
 Owner choice after the TikTok check: the floating Back/Close pill can be dragged to any corner and snaps to the nearest one; each platform remembers its corner (UserDefaults `edgeControlsCorner.<platform>`). Long-press Close adds "Move Controls to Next Corner" (also the VoiceOver path). Placement logic is the pure `EdgeControlsPlacement` (3 unit tests). iPhone 17 simulator, TikTok signed out: drag to bottom-right settles above TikTok's tab bar; the ☰ menu is uncovered; the menu item cycles corners; the corner persists after closing and reopening; Close works in every tested corner. Every TikTok corner still overlaps something small (bottom-right: sound disc; bottom-left: start of the caption), so the corner is the person's choice. Open from QF-SOCIAL-004: X-only "get the app" dialog, scroll fade unconfirmed.

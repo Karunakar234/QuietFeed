@@ -24,9 +24,9 @@
     {"id": "amazon_music", "name": "Amazon Music", "base_url": "https://music.amazon.com/", "allowed_hosts": ["music.amazon.com", "amazon.com"], "symbol": "music.quarternote.3", "is_pro": false},
     {"id": "twitch", "name": "Twitch", "base_url": "https://www.twitch.tv/", "allowed_hosts": ["twitch.tv"], "symbol": "dot.radiowaves.left.and.right", "is_pro": false},
     {"id": "crunchyroll", "name": "Crunchyroll", "base_url": "https://www.crunchyroll.com/", "allowed_hosts": ["crunchyroll.com"], "symbol": "sparkles.tv", "is_pro": false},
-    {"id": "facebook", "name": "Facebook", "base_url": "https://m.facebook.com/", "allowed_hosts": ["facebook.com"], "symbol": "person.2.fill", "is_pro": false},
+    {"id": "facebook", "name": "Facebook", "base_url": "https://m.facebook.com/", "allowed_hosts": ["facebook.com", "fb.watch", "fb.me"], "symbol": "person.2.fill", "is_pro": false},
     {"id": "x", "name": "X", "base_url": "https://x.com/", "allowed_hosts": ["x.com", "twitter.com"], "symbol": "text.bubble.fill", "is_pro": false},
-    {"id": "reddit", "name": "Reddit", "base_url": "https://www.reddit.com/", "allowed_hosts": ["reddit.com"], "symbol": "bubble.left.and.bubble.right.fill", "is_pro": false},
+    {"id": "reddit", "name": "Reddit", "base_url": "https://www.reddit.com/", "allowed_hosts": ["reddit.com", "redd.it"], "symbol": "bubble.left.and.bubble.right.fill", "is_pro": false},
     {"id": "threads", "name": "Threads", "base_url": "https://www.threads.com/", "allowed_hosts": ["threads.com", "threads.net", "instagram.com"], "symbol": "at", "is_pro": false},
     {"id": "tiktok", "name": "TikTok", "base_url": "https://www.tiktok.com/", "allowed_hosts": ["tiktok.com"], "symbol": "music.note", "is_pro": false},
     {"id": "linkedin", "name": "LinkedIn", "base_url": "https://www.linkedin.com/", "allowed_hosts": ["linkedin.com"], "symbol": "briefcase.fill", "is_pro": false}
@@ -107,6 +107,6 @@
     {"platform_id": "linkedin", "key": "stay_in_quietfeed", "title": "Stay in QuietFeed", "detail": "Presses LinkedIn's own “Not now” when it asks you to open or install its app. Never signs you in or out.", "action": "click", "selectors": ["[role=\"dialog\"] button", "[role=\"dialog\"] [role=\"button\"]", "[aria-modal=\"true\"] button", "[aria-modal=\"true\"] [role=\"button\"]"], "url_patterns": [], "text_matches": ["^(not now|no thanks|maybe later|stay here|continue (in|on) (the )?(browser|web)|use (the )?(web|browser)( version)?)$"], "is_pro": false, "default_on": true},
 
     {"platform_id": "threads", "key": "hide_suggested", "title": "Hide suggested posts (experimental)", "detail": "Posts from accounts you don't follow. Not yet checked on a live feed.", "action": "hide", "selectors": ["div[data-pressable-container=\"true\"]", "article"], "url_patterns": [], "text_matches": ["Suggested for you"], "is_pro": false, "default_on": false},
-    {"platform_id": "tiktok", "key": "lock_single_video", "title": "One video at a time", "detail": "A video someone sends plays alone, with nothing to swipe into.", "action": "disable_scroll", "selectors": [], "url_patterns": ["^/@[^/]+/video/[0-9]+"], "text_matches": [], "is_pro": false, "default_on": true}
+    {"platform_id": "tiktok", "key": "lock_single_video", "title": "One video at a time", "detail": "A video someone sends plays alone, with nothing to swipe into. Off: shared videos swipe like the app.", "action": "disable_scroll", "selectors": [], "url_patterns": ["^/@[^/]+/video/[0-9]+"], "text_matches": [], "is_pro": false, "default_on": false}
   ]
 }

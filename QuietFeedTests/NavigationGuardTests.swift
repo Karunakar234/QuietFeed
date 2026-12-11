@@ -85,9 +85,32 @@ import Testing
             #expect(facebook.decide(url: try url(open), isMainFrame: true) == .allow, "\(open)")
         }
         #expect(!facebook.isSingleItem(url: try url("https://m.facebook.com/reel/123456")))
-        let tiktok = try navGuard("tiktok")
-        #expect(tiktok.isSingleItem(url: try url("https://www.tiktok.com/@someone/video/7312345678901234567")))
-        #expect(!tiktok.isSingleItem(url: try url("https://www.tiktok.com/")))
+        // TikTok's One video at a time is opt-in (QF-SOCIAL-008): shared videos swipe like the app by default.
+        let video = try url("https://www.tiktok.com/@someone/video/7312345678901234567")
+        #expect(!(try navGuard("tiktok")).isSingleItem(url: video))
+        #expect(try navGuard("tiktok", toggles: ["lock_single_video": true]).isSingleItem(url: video))
+    }
+
+    /// Short share hosts resolve inside QuietFeed; outbound link shims still hand off (QF-SOCIAL-008).
+    @Test func socialShareLinksStayInTheAppAndOutboundLinksHandOff() throws {
+        let facebook = try navGuard("facebook")
+        for shared in ["https://fb.watch/abc123/", "https://fb.me/xyz", "https://www.facebook.com/share/p/AbC123/",
+                       "https://m.facebook.com/story.php?story_fbid=1&id=2", "https://www.facebook.com/photo/?fbid=3"] {
+            #expect(facebook.decide(url: try url(shared), isMainFrame: true) == .allow, "\(shared)")
+        }
+        let outside = try url("https://example.com/article")
+        #expect(facebook.decide(url: outside, isMainFrame: true) == .external(outside))
+        let reddit = try navGuard("reddit")
+        #expect(reddit.decide(url: try url("https://redd.it/abc12"), isMainFrame: true) == .allow)
+        #expect(reddit.decide(url: try url("https://www.reddit.com/r/swift/comments/abc12/title/def34/"), isMainFrame: true) == .allow)
+    }
+
+    @Test func sharedLinksReuseTheParkedPageOnlyForSocialProviders() {
+        #expect(PlatformScreen.reusesParkedPageForLink(platformID: "facebook", hasResumePosition: false))
+        #expect(PlatformScreen.reusesParkedPageForLink(platformID: "tiktok", hasResumePosition: false))
+        #expect(!PlatformScreen.reusesParkedPageForLink(platformID: "facebook", hasResumePosition: true))
+        #expect(!PlatformScreen.reusesParkedPageForLink(platformID: "youtube", hasResumePosition: false))
+        #expect(!PlatformScreen.reusesParkedPageForLink(platformID: "youtube_music", hasResumePosition: false))
     }
 
     @Test func aReelFromAFriendIsASingleItem() throws {

@@ -596,6 +596,12 @@ final class WebModel: NSObject {
         load(platform.baseUrl)
     }
 
+    /// Opens `url` in this page, as a new history entry, through the same navigation policy as any load.
+    func open(_ url: URL) {
+        guard !hasShutdown else { return }
+        load(url)
+    }
+
     private func load(_ url: URL) {
         recoveryGeneration.invalidate()
         state = .loading(progress: 0)

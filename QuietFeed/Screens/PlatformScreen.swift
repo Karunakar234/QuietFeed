@@ -48,6 +48,12 @@ struct PlatformScreen: View {
     /// The edge-to-edge Back/Close pill's corner, remembered per platform (QF-SOCIAL-005).
     @State private var edgeCorner = EdgeControlsPlacement.Corner()
     @State private var edgeDrag: CGSize = .zero
+    /// While the software keyboard is up (a comment composer, search), a bottom pill would sit over the
+    /// composer, so it shows in the top corner on the same side; the chosen corner is kept.
+    @State private var isKeyboardVisible = false
+    private var shownEdgeCorner: EdgeControlsPlacement.Corner {
+        isKeyboardVisible ? EdgeControlsPlacement.Corner(isTop: true, isLeading: edgeCorner.isLeading) : edgeCorner
+    }
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
@@ -103,6 +109,12 @@ struct PlatformScreen: View {
     /// the feed scrolls down. Page actions are a long-press on Close. Turning Hide header off brings the capsule back.
     static let edgeToEdgePlatformIDs: Set<String> = ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"]
     private var isEdgeToEdge: Bool { hidesHeader && Self.edgeToEdgePlatformIDs.contains(platform.id) }
+
+    /// Whether an explicit link may open inside this account's parked page instead of a fresh WebView
+    /// (QF-SOCIAL-008). Social providers only; history resumes (a playback position) keep their own page.
+    static func reusesParkedPageForLink(platformID: String, hasResumePosition: Bool) -> Bool {
+        edgeToEdgePlatformIDs.contains(platformID) && !hasResumePosition
+    }
 
     /// Which of the shared capsule's parts this platform shows (QF-UNIFIED-HEADER-010).
     private var headerStyle: PlatformHeaderStyle { PlatformHeaderStyle.forPlatform(platform.id) }
@@ -299,7 +311,7 @@ struct PlatformScreen: View {
                     if isEdgeToEdge && !minimized && !videoFullscreen {
                         GeometryReader { area in
                             let scrolledAway = model?.isImmersive == true
-                            let rest = EdgeControlsPlacement.center(edgeCorner, in: area.size)
+                            let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
                             FloatingControls(
                                 platformName: platform.name,
                                 showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
@@ -360,6 +372,18 @@ struct PlatformScreen: View {
     /// Loading, parking, and the playback and connectivity events the page reacts to.
     private func withLifecycle(_ content: some View) -> some View {
         content
+        #if os(iOS)
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillShowNotification) {
+                isKeyboardVisible = true
+            }
+        }
+        .task {
+            for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillHideNotification) {
+                isKeyboardVisible = false
+            }
+        }
+        #endif
         .task {
             edgeCorner = EdgeControlsPlacement.Corner(
                 rawValue: UserDefaults.standard.string(forKey: EdgeControlsPlacement.defaultsKey(platform.id)))
@@ -901,6 +925,18 @@ struct PlatformScreen: View {
         let account = activeAccount()
         accountLabel = account.label
         let rules = ruleStore.enabledRules(for: platform.id, toggles: toggles)
+        // A shared link on a social provider opens inside the parked page for this account, so the feed stays
+        // in its back history (Back returns to it) and the signed-in session is reused. The link still goes
+        // through the page's navigation policy, exactly as a fresh page would load it.
+        if let startURL, Self.reusesParkedPageForLink(platformID: platform.id, hasResumePosition: resumePosition != nil),
+           let ready = session.takePreloaded(platformID: platform.id, startURL: nil, dataStoreID: account.id) {
+            ready.updateRules(rules)
+            ready.open(startURL)
+            model = ready
+            configurePlaybackHistory(on: ready, accountID: account.id)
+            session.registerActiveDataStore(account.id, platformID: platform.id)
+            return
+        }
         // The page loaded in the background, if it's this one, so there's nothing to wait for.
         if let ready = session.takePreloaded(platformID: platform.id, startURL: startURL, dataStoreID: account.id) {
             ready.updateRules(rules)

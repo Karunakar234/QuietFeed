@@ -147,3 +147,18 @@ test('an inner feed scroller reports scrolling down, then reveals controls after
     assert.deepEqual(scrollMessages(), [true, false]);
   } finally { page.close(); }
 });
+
+// QF-SOCIAL-008: Facebook comments are role="article" inside the post. A comment reading exactly
+// "Sponsored" must not hide the regular post that contains it.
+test('Facebook: a comment that says "Sponsored" never hides the post around it', async () => {
+  const page = feed('https://m.facebook.com/', 'facebook',
+    '<div role="article" id="post"><a>Friend</a><p>Holiday photos</p>' +
+      '<div role="article" id="comment"><a>Someone</a><span>Sponsored</span></div></div>' +
+    '<div role="article" id="ad"><a>Brand</a><span>Sponsored</span>' +
+      '<div role="article" id="ad-comment"><a>Someone</a><span>Nice</span></div></div>');
+  try {
+    await tick();
+    assert.ok(!HIDDEN(page.document.getElementById('post')), 'regular post stays');
+    assert.ok(HIDDEN(page.document.getElementById('ad')), 'post labelled Sponsored in its own header is hidden');
+  } finally { page.close(); }
+});

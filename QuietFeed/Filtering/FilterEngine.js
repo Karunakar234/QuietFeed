@@ -167,9 +167,12 @@
   // "Promoted"), or an aria-label that is. The post's own words never match, and the walk is bounded.
   var LABEL_MAX_LENGTH = 24;
   var LABEL_MAX_ELEMENTS = 400;
-  function hasExactLabel(node, labels) {
+  // A label belongs to its innermost matched container: on Facebook, comments are role="article" inside the
+  // post, so a comment that reads "Sponsored" must never hide the post around it (QF-SOCIAL-008).
+  function hasExactLabel(node, labels, selector) {
     var els = node.querySelectorAll('span, a, [aria-label]');
     for (var i = 0; i < els.length && i < LABEL_MAX_ELEMENTS; i++) {
+      if (selector && els[i].parentElement && els[i].parentElement.closest(selector) !== node) continue;
       var aria = els[i].getAttribute('aria-label');
       if (aria && aria.length <= LABEL_MAX_LENGTH && firstMatch(labels, aria.trim())) return true;
       var text = els[i].textContent || '';
@@ -253,7 +256,7 @@
       for (var i = 0; i < nodes.length; i++) {
         var n = nodes[i];
         if (n.hasAttribute(HIDDEN)) continue;
-        if (r.label.length ? !hasExactLabel(n, r.label) : !firstMatch(r.text, (n.textContent || '').slice(0, 400))) continue;
+        if (r.label.length ? !hasExactLabel(n, r.label, r.selectors.join(',')) : !firstMatch(r.text, (n.textContent || '').slice(0, 400))) continue;
         // Changing a switch unhides and rescans everything; count each post only the first time.
         var firstTime = !n.hasAttribute(COUNTED);
         n.setAttribute(COUNTED, '');

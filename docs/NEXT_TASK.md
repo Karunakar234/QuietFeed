@@ -1,16 +1,29 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-021 — live evidence round (owner session needed)
+## QF-SOCIAL-009 — validate QF-SOCIAL-008, then signed-in iPhone flows
 
-Live evidence remains needed for the items below. Independent audit continues: QF-GLOBAL-SKIPPER-022 fixed hidden indicator masking; next inspect scoped Skip fallback and restoration. Shutdown fixture `978a510` added, unexecuted.
+Source changes in QF-SOCIAL-008 are unbuilt and untested (owner has not authorized builds or test runs). When authorized: `BuildProject(buildForTesting: true)`, `RunSomeTests` for NavigationGuardTests and LauncherLinkTests, and `cd Tests/js && npm test`; record results in TEST_STATUS.md, then commit/push per owner instruction.
 
-1. **Social (QF-SOCIAL-001/002/004):** check sign-in and the edge-to-edge layout on Facebook and TikTok while signed in; capture TikTok's X-only "get the app" dialog markup. DEBUG build, signed in, scroll each social feed until an ad shows; send `mode=label-probe` lines. Then adjust `hide_sponsored` selectors and decide default-on per platform.
-2. **Prime (QF-PRIME-ADS-019, QF-GLOBAL-SKIPPER-009):** signed-in iPhone in Conceal mode; frozen ad releases the cover; "Playback stuck" strip appears and clears.
-3. **Simulator UI (owner approval; turn off I/O > Keyboard > Connect Hardware Keyboard first):** keyboard hides the tab bar; search keyboard dismissed on opening a platform; VoiceOver over covered tabs (QF-UI-021); landscape Platforms sheet; Filters large title.
-4. **Media error codes (QF-015):** diagnostics summaries after real playback failures.
+### Signed-in iPhone checks (DEBUG build, one account per provider)
 
-5. **Upstream (merged 2026-12-10, origin `9778273`):** non-YouTube provider filtering audit (social ad-break gap fixed in QF-SOCIAL-007; continue with remaining providers) — review verified provider indicators, scoped Skip controls and restoration paths; PiP fixes `90ffd45`/`4cb4448` unverified at runtime; direct WebView shutdown and SwiftUI callback fixtures pending.
+**Facebook**
+1. Feed → open a post's comments → Back: feed returns at the same position. Repeat for a profile, a photo, Watch, and a Reel.
+2. Close Facebook (X), reopen from Home: same account, same feed position (parked WebView reused).
+3. Share a post, a photo and a Reel link (Copy Link) into QuietFeed (Saved/Watch Later or a launcher link): each opens its own destination; Back returns to the feed. Repeat once while signed out: sign in, then confirm the destination.
+4. `fb.watch/…` link opens in QuietFeed, not Safari. An external link in a post opens outside the app. Messenger hands off explicitly.
+5. Comment composer: with the pill dragged to a bottom corner, tap Write a comment: pill moves to the top corner while typing, returns after. Check portrait and landscape; video controls on an inline video are not covered.
+6. Search, Notifications, Groups, Marketplace through Facebook's own bar. Report whether each works in the mobile site before any QuietFeed shortcut is added.
+7. Hide sponsored posts (on): scroll until a "Sponsored" post shows; confirm only that post is hidden, Reels/Watch/regular posts remain; send `mode=label-probe` lines if a Sponsored post stays visible.
 
-Validation rule (owner, 2026-12-10): do not manually build or run tests until explicitly authorized. Simulator UI runs, device runs and pushes still need approval; automatic CI may run on pushes.
+**Instagram** — Stories, DMs, comments, Back to feed position; existing filters (Hide Reels/Explore/suggested) unchanged.
+**TikTok** — shared video swipes to the next video by default; pill drag avoids ☰/search; capture the X-only "Get the full app experience" dialog markup.
+**X / Threads** — open a conversation, Back: timeline position kept; Search, Notifications, reply.
+**Reddit** — subreddit with a non-default sort → comments → Back: subreddit and sort kept; shared comment link (`/comments/…/<id>/`) and `redd.it` link open the comment.
+**LinkedIn** — Jobs, saved jobs, profiles, messaging through LinkedIn's own navigation.
+
+### Still pending from earlier
+Prime device checks (QF-PRIME-ADS-019, QF-GLOBAL-SKIPPER-009); simulator UI items (keyboard, VoiceOver over covered tabs, landscape Platforms sheet); media error codes (QF-015); upstream non-YouTube audit (scoped Skip fallback and restoration).
+
+Validation rule (owner, 2026-12-11): skip manual builds and test runs until authorized. Simulator UI runs, device runs and pushes need approval; automatic CI may run on pushes.
 
 Preserve account data, Obsidian Glass, Prime DEBUG-only experimental behavior and dedicated YouTube/YouTube Music paths. Do not claim runtime fixes or universal ad removal without evidence.
