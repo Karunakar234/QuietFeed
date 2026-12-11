@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-SOCIAL-006 — Instagram-style look and focus filters for social sites (2026-12-10)
+
+Owner request: match Instagram's treatment. Look: Home card art for X ("Posts & news"), Threads ("Conversations"), TikTok ("Short videos"), LinkedIn ("Jobs & network"); Facebook and Reddit already had it. Direct sign-in pages for Facebook, X, Reddit, Threads, TikTok, LinkedIn (each answered 200), and "Sign In" in the edge-to-edge long-press menu while signed out. Focus filters (URL-based, on like Instagram's): Facebook Hide Reels (links + /reels feed), Hide Watch (links + bare /watch feed; `?v=` shared videos still open), One reel at a time (/reel/<id>); TikTok One video at a time (/@user/video/<id>). Text-based Hide suggested posts for Facebook and Threads ship off (experimental). New navigation test covers blocked feeds, allowed shared videos and single-item pages; native 260/261 (1 skipped live YouTube probe); JS rules/social 19/19. Live feeds not checked.
+
 ## QF-HOME-CATEGORIES-001 — platforms grouped by category (2026-12-10)
 
 Owner request. New pure `PlatformCategory` (RuleSet.swift): Social (Instagram, Facebook, X, Reddit, Threads, TikTok, LinkedIn), Video (YouTube, Twitch, Tubi, Pluto TV), Streaming (Netflix, Prime Video, HBO Max, Disney+, Hulu, Paramount+, Peacock, Apple TV, Crunchyroll), Indian (aha, ETV Win, Sun NXT, ZEE5), Music (YouTube Music, Spotify, Pandora, Amazon Music); unknown ids go to More. Home's All Platforms grid shows a small header per category, and the Platforms sheet shows one card per category; each keeps the person's order within a group, and Move earlier/later now stays inside the category. Titles are localizable. Tests: `PlatformCategoryTests` (every bundled platform has a real category; grouping keeps order and drops empty groups); native suite 257/258 (1 skipped live YouTube probe). Home preview added and rendered (Social header above Instagram, Facebook, X, Reddit).

@@ -436,6 +436,12 @@ enum ProviderSignInRoute {
         // The providers' own sign-in pages (QF-AUTH-BROWSER-001); elsewhere sign-in starts from home.
         case "netflix": return URL(string: "https://www.netflix.com/login")
         case "instagram": return URL(string: "https://www.instagram.com/accounts/login/")
+        case "facebook": return URL(string: "https://m.facebook.com/login/")
+        case "x": return URL(string: "https://x.com/i/flow/login")
+        case "reddit": return URL(string: "https://www.reddit.com/login/")
+        case "threads": return URL(string: "https://www.threads.com/login")
+        case "tiktok": return URL(string: "https://www.tiktok.com/login")
+        case "linkedin": return URL(string: "https://www.linkedin.com/login")
         case "spotify": return URL(string: "https://accounts.spotify.com/login")
         default: return nil
         }

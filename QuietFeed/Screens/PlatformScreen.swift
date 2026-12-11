@@ -504,6 +504,9 @@ struct PlatformScreen: View {
         Button("Move Controls to Next Corner", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
             moveEdgeControls(to: edgeCorner.next)
         }
+        if model?.authStatus != .signedIn {
+            Button("Sign In", systemImage: "person.crop.circle.badge.plus") { showLoginMethods = true }
+        }
         Button("Refresh Page", systemImage: "arrow.clockwise") { model?.reload() }
         if let url = model?.currentURL {
             ShareLink(item: url) { Label("Share Page", systemImage: "square.and.arrow.up") }

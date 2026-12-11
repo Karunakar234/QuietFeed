@@ -320,6 +320,18 @@ struct PlatformArt {
         case "facebook":
             return PlatformArt(highlights: "Friends & videos", iconColor: Neon.blue,
                                artColors: [Neon.blue, Neon.navy])
+        case "x":
+            return PlatformArt(highlights: "Posts & news", iconColor: Neon.glow,
+                               artColors: [Neon.navy, Neon.blue])
+        case "threads":
+            return PlatformArt(highlights: "Conversations", iconColor: Neon.magenta,
+                               artColors: [Neon.violet, Neon.navy])
+        case "tiktok":
+            return PlatformArt(highlights: "Short videos", iconColor: Neon.magenta,
+                               artColors: [Neon.magenta, Neon.teal])
+        case "linkedin":
+            return PlatformArt(highlights: "Jobs & network", iconColor: Neon.blue,
+                               artColors: [Neon.blue, Neon.teal])
         case "pandora":
             return PlatformArt(highlights: "Music & radio", iconColor: Neon.blue,
                                artColors: [Neon.blue, Neon.teal])
