@@ -73,6 +73,8 @@ struct FiltersScreen: View {
             }
             .background { ObsidianGlassBackground() }
             .navigationTitle("Filters")
+            // Large like the other tabs; left automatic it started inline and turned large after a search.
+            .navigationBarTitleDisplayMode(.large)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Platforms and filters")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

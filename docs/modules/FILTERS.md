@@ -13,3 +13,8 @@
 **Tests:** `NavigationGuardTests` release validation/presets/defaults; `Tests/js` synthetic YouTube/YouTube Music feed/search/player fixtures.
 
 **Pending:** live provider compatibility checks and release-time JS suite.
+
+## QF-GLOBAL-SKIPPER-019 — remaining QF-UI-024 items (2026-12-10)
+
+No simulator UI approval. Filters now sets a large navigation title like the other tabs (left automatic, it started inline and turned large after a search). Not changed, by decision rather than oversight: the Filters search field's width is the system `.searchable` navigation-bar drawer; the teal band is the shared Obsidian Glass surface's 20 pt, 24% bottom glow drawn behind text (changing it would restyle every card; owner design call). Build passed; title behavior not re-checked at runtime.
+
