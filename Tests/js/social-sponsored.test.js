@@ -113,3 +113,36 @@ test('label probe is silent without diagnostics', async () => {
     assert.equal(probeLines(page).length, 0);
   } finally { page.close(); }
 });
+
+// QF-SOCIAL-004: app-like social layout support.
+test('Stay in QuietFeed presses only the dialog\'s own decline, never Open app or Log in', async () => {
+  const clicks = [];
+  const page = load({
+    url: 'https://www.tiktok.com/', rules: defaultRules('tiktok'),
+    html: '<div role="dialog"><p>Get the full app experience</p>' +
+      '<button id="open">Open TikTok</button><button id="later">Not now</button><button id="login">Log in</button></div>' +
+      '<button id="outside">Not now</button>'
+  });
+  try {
+    for (const id of ['open', 'later', 'login', 'outside']) page.document.getElementById(id).addEventListener('click', () => clicks.push(id));
+    await tick(200);
+    assert.deepEqual(clicks, ['later']);
+  } finally { page.close(); }
+});
+
+test('an inner feed scroller reports scrolling down, then reveals controls after a pause', async () => {
+  const page = load({ url: 'https://www.tiktok.com/', rules: defaultRules('tiktok'),
+    html: '<div id="feed" style="overflow:auto"></div>',
+    beforeBoot: w => { w.document.elementFromPoint = () => w.document.body; } });
+  try {
+    const feed = page.document.getElementById('feed');
+    const scrollMessages = () => page.messages.filter(m => m.type === 'pageScroll').map(m => m.immersive);
+    for (let y = 100; y <= 900; y += 200) {
+      Object.defineProperty(feed, 'scrollTop', { value: y, configurable: true });
+      feed.dispatchEvent(new page.window.Event('scroll'));
+    }
+    assert.deepEqual(scrollMessages(), [true]);
+    await tick(1400);
+    assert.deepEqual(scrollMessages(), [true, false]);
+  } finally { page.close(); }
+});

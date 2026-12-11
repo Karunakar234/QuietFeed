@@ -1095,7 +1095,12 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(!WebModel.videoPlatformIDs.contains(id))
             // App-like by default: QuietFeed's browser header is replaced by floating controls.
             #expect(set.rules.contains { $0.platformId == id && $0.key == "hide_header" && $0.defaultOn })
+            #expect(set.rules.contains { $0.platformId == id && $0.key == "stay_in_quietfeed" && $0.defaultOn
+                && $0.action == FilterRule.Action.click })
+            #expect(PlatformScreen.edgeToEdgePlatformIDs.contains(id), "\(id) is edge to edge")
         }
+        // Streaming services keep QuietFeed's capsule.
+        #expect(PlatformScreen.edgeToEdgePlatformIDs.isDisjoint(with: WebModel.videoPlatformIDs))
         for id in ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"] {
             let sponsored = try #require(set.rules.first { $0.platformId == id && $0.key == "hide_sponsored" })
             #expect(!sponsored.defaultOn, "\(id) ships off")

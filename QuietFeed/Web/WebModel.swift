@@ -1859,6 +1859,11 @@ final class WebModel: NSObject {
             guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
             let active = (body["active"] as? Bool) ?? false
             if active != primePlaybackStalled { primePlaybackStalled = active }
+        case "pageScroll":
+            // An inner feed scroller's direction (FilterEngine.js reportInnerScroll); the web view's own
+            // scroll view covers document scrolling. Main frame only; a boolean, nothing else.
+            guard message.frameInfo.isMainFrame, let immersive = body["immersive"] as? Bool else { return }
+            if immersive != isImmersive { isImmersive = immersive }
         case "videoFullscreen":
             let active = (body["active"] as? Bool) ?? false
             if active != isVideoFullscreen { isVideoFullscreen = active }

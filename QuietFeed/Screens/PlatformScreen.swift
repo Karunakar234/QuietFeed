@@ -95,6 +95,12 @@ struct PlatformScreen: View {
     /// instead of a strip of their own.
     private var usesSiteBarLayout: Bool { hidesHeader && SiteBarSlot.forPlatform(platform.id) != nil }
 
+    /// Social feeds look like their own apps (owner choice, QF-SOCIAL-004): no capsule, the page starts right
+    /// under the status bar on black, and small Back and Close float at the top leading corner, fading while
+    /// the feed scrolls down. Page actions are a long-press on Close. Turning Hide header off brings the capsule back.
+    static let edgeToEdgePlatformIDs: Set<String> = ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"]
+    private var isEdgeToEdge: Bool { hidesHeader && Self.edgeToEdgePlatformIDs.contains(platform.id) }
+
     /// Which of the shared capsule's parts this platform shows (QF-UNIFIED-HEADER-010).
     private var headerStyle: PlatformHeaderStyle { PlatformHeaderStyle.forPlatform(platform.id) }
 
@@ -190,7 +196,7 @@ struct PlatformScreen: View {
             // Only true fullscreen video hides app chrome.
             let barHidden = !minimized && videoFullscreen
             VStack(spacing: 0) {
-                if !minimized && !barHidden {
+                if !minimized && !barHidden && !isEdgeToEdge {
                     browserTopBar
                     .accessibilityFocused($accessibilityFocus, equals: .browserControls)
                     .gesture(swipeDownToMinimize)
@@ -286,7 +292,27 @@ struct PlatformScreen: View {
                         .gesture(swipeDownToMinimize)
                     }
                 }
-                .background(Theme.color.bg)
+                .overlay(alignment: .topLeading) {
+                    if isEdgeToEdge && !minimized && !videoFullscreen {
+                        let scrolledAway = model?.isImmersive == true
+                        FloatingControls(
+                            platformName: platform.name,
+                            showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
+                            backReturnsToChat: model?.isSingleItem ?? false,
+                            keepsBackSlot: true,
+                            onBack: { model?.goBack() },
+                            onClose: { close() },
+                            closeMenu: AnyView(edgePageActions)
+                        )
+                        .padding(.leading, Space.s8)
+                        .opacity(scrolledAway ? 0 : 1)
+                        .allowsHitTesting(!scrolledAway)
+                        .accessibilityHidden(scrolledAway)
+                        .animation(reduceMotion ? nil : Motion.gentle, value: scrolledAway)
+                        .gesture(swipeDownToMinimize)
+                    }
+                }
+                .background(isEdgeToEdge && !minimized ? Color.black : Theme.color.bg)
             }
             .frame(width: minimized ? miniSize.width : geo.size.width,
                    height: minimized ? miniSize.height : geo.size.height)
@@ -308,7 +334,7 @@ struct PlatformScreen: View {
         .background {
             if session.isMinimized {
                 EmptyView()
-            } else if usesSiteBarLayout {
+            } else if usesSiteBarLayout || isEdgeToEdge {
                 Color.black.ignoresSafeArea()
             } else {
                 ObsidianGlassBackground()
@@ -454,6 +480,21 @@ struct PlatformScreen: View {
                                      symbol: item.symbol) { model?.pressProviderHeaderControl(control) }
             } + tabEntries
         )
+    }
+
+    /// Long-press on the floating Close in edge-to-edge layout: the page actions the capsule would offer.
+    @ViewBuilder private var edgePageActions: some View {
+        Button("Refresh Page", systemImage: "arrow.clockwise") { model?.reload() }
+        if let url = model?.currentURL {
+            ShareLink(item: url) { Label("Share Page", systemImage: "square.and.arrow.up") }
+        }
+        Button("Save", systemImage: "bookmark") { saveCurrentPage() }
+        Button("Filters", systemImage: "line.3.horizontal.decrease.circle") { showFilters = true }
+        Button("Switch Account", systemImage: "person.crop.circle") { showAccounts = true }
+        Button("Shrink to Mini Player", systemImage: "pip.enter") { minimize() }
+        if let openInSafari {
+            Button("Open in Safari", systemImage: "safari", action: openInSafari)
+        }
     }
 
     private var pictureInPictureAction: (() -> Void)? {
@@ -1245,6 +1286,8 @@ private struct FloatingControls: View {
     var keepsBackSlot = false
     let onBack: () -> Void
     let onClose: () -> Void
+    /// Offered as a long-press on Close when QuietFeed's capsule (and its page actions) is not shown.
+    var closeMenu: AnyView? = nil
 
     var body: some View {
         GlassEffectContainer(spacing: Space.s4) {
@@ -1255,6 +1298,8 @@ private struct FloatingControls: View {
                         .transition(.opacity.combined(with: .scale(scale: 0.8)))
                 }
                 button("xmark", label: "Close \(platformName)", action: onClose)
+                    .contextMenu { if let closeMenu { closeMenu } }
+                    .accessibilityHint(closeMenu == nil ? "" : "Touch and hold for page actions")
             }
         }
         .padding(.vertical, Space.s4)

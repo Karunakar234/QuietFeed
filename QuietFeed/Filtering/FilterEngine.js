@@ -1292,7 +1292,7 @@
   // selectors, so it works on any platform. Anything taller than a fifth of the screen is left
   // alone (YouTube's pinned video player, dialogs). Moving them with `translate` doesn't change
   // the page's layout, so hiding can't shift the scroll position.
-  var chrome = { hidden: false, lastY: 0, run: 0, bars: [], lastMissAt: 0 };
+  var chrome = { hidden: false, lastY: 0, run: 0, bars: [], lastMissAt: 0, immersive: false, idleTimer: null };
   // A scan that found no bar is retried at most this often: each scan forces layout reads, and a
   // downward scroll fires many events (QF-012: one full scan per event before this limit).
   var CHROME_RETRY_MS = 500;
@@ -1348,6 +1348,21 @@
     chrome.bars = [];
     chrome.hidden = false;
   }
+  // Feeds that scroll inside their own element (TikTok, Facebook) never move the web view's scroll view,
+  // so the app is told here: controls fade while scrolling down and return after a short pause, because
+  // a paging feed (TikTok) only ever scrolls down. Only a boolean is sent.
+  var INNER_SCROLL_IDLE_MS = 1200;
+  function setInnerImmersive(on) {
+    if (chrome.immersive === on) return;
+    chrome.immersive = on;
+    if (window === window.top) post({ type: 'pageScroll', immersive: on });
+  }
+  function reportInnerScroll(y) {
+    if (y < 40 || chrome.run < -40) setInnerImmersive(false);
+    else if (chrome.run > 30) setInnerImmersive(true);
+    clearTimeout(chrome.idleTimer);
+    chrome.idleTimer = setTimeout(function () { setInnerImmersive(false); }, INNER_SCROLL_IDLE_MS);
+  }
   function chromeScrolled(event) {
     var target = event && event.target;
     var isDocumentScroll = !target || target === document || target === document.documentElement || target === document.body;
@@ -1358,6 +1373,7 @@
     if (!edges.top && !edges.bottom) { if (chrome.hidden) showChrome(); return; }
     // Same feel as QuietFeed's own bar: ~30pt down hides, ~40pt up or near the top shows.
     chrome.run = (delta >= 0) === (chrome.run >= 0) ? chrome.run + delta : delta;
+    if (!isDocumentScroll) reportInnerScroll(y);
     if (y < 40 || chrome.run < -40) {
       if (chrome.hidden) showChrome();
     } else if (chrome.run > 30) {
