@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SOCIAL-009 — QF-SOCIAL-008 validated (2026-12-11)
+
+Owner authorized validation. Build for testing passed; NavigationGuardTests, LauncherLinkTests and AuthenticationRoutingTests 43/43 (including share hosts, TikTok opt-in and parked-page link reuse); JS 233/233 (including the nested-comment sponsored fixture). No failures to fix. Signed-in iPhone flows remain pending (see NEXT_TASK.md).
+
 ## QF-SOCIAL-008 — Facebook-first navigation and session continuity (2026-12-11)
 
 Source review and changes (no builds or tests run; not authorized):

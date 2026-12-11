@@ -1,8 +1,8 @@
 # Next Task
 
-## QF-SOCIAL-009 — validate QF-SOCIAL-008, then signed-in iPhone flows
+## QF-SOCIAL-010 — signed-in iPhone flows for QF-SOCIAL-008
 
-Source changes in QF-SOCIAL-008 are unbuilt and untested (owner has not authorized builds or test runs). When authorized: `BuildProject(buildForTesting: true)`, `RunSomeTests` for NavigationGuardTests and LauncherLinkTests, and `cd Tests/js && npm test`; record results in TEST_STATUS.md, then commit/push per owner instruction.
+QF-SOCIAL-008 is built and its source-level tests pass (QF-SOCIAL-009: native 43/43, JS 233/233). Remaining evidence needs a signed-in iPhone.
 
 ### Signed-in iPhone checks (DEBUG build, one account per provider)
 
