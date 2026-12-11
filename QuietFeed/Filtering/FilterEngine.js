@@ -1267,7 +1267,10 @@
   // selectors, so it works on any platform. Anything taller than a fifth of the screen is left
   // alone (YouTube's pinned video player, dialogs). Moving them with `translate` doesn't change
   // the page's layout, so hiding can't shift the scroll position.
-  var chrome = { hidden: false, lastY: 0, run: 0, bars: [] };
+  var chrome = { hidden: false, lastY: 0, run: 0, bars: [], lastMissAt: 0 };
+  // A scan that found no bar is retried at most this often: each scan forces layout reads, and a
+  // downward scroll fires many events (QF-012: one full scan per event before this limit).
+  var CHROME_RETRY_MS = 500;
 
   function chromeEdges() {
     var edges = { top: false, bottom: false };
@@ -1313,6 +1316,7 @@
     // Pages often create their navigation after the script boots. Keep retrying until
     // at least one matching bar exists instead of recording a false hidden state.
     chrome.hidden = chrome.bars.length > 0;
+    chrome.lastMissAt = chrome.hidden ? 0 : Date.now();
   }
   function showChrome() {
     chrome.bars.forEach(function (bar) { bar.el.style.removeProperty('translate'); });
@@ -1332,7 +1336,7 @@
     if (y < 40 || chrome.run < -40) {
       if (chrome.hidden) showChrome();
     } else if (chrome.run > 30) {
-      if (!chrome.hidden) hideChrome();
+      if (!chrome.hidden && Date.now() - chrome.lastMissAt >= CHROME_RETRY_MS) hideChrome();
     }
   }
 
@@ -1340,6 +1344,7 @@
     var path = currentPath();
     state.lastPath = path;
     if (chrome.hidden) showChrome();
+    chrome.lastMissAt = 0; // a new page may have its bars already
     var dest = destinationFor(path);
     if (dest) {
       post({ type: 'blocked', path: window.location.pathname });

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-GLOBAL-SKIPPER-020 — scroll-chrome rescans bounded (QF-012, 2026-12-10)
+
+Measured in jsdom (deterministic call count, not timing): with an autohide rule on and no pinned bar on the page, 40 downward scroll events ran 40 full bar scans, each forcing layout reads (6 `elementFromPoint`, `getComputedStyle` walks, `querySelectorAll`, `getBoundingClientRect`). A scan that finds no bar is now retried at most every 500 ms; a successful hide and a new page still scan immediately. After: at most 2 scans for the same 40 events, a bar created later is still hidden after the interval, and scrolling to the top still shows it. New `Tests/js/scroll-chrome.test.js` (3 fixtures); JS 218/218. Real-device scroll performance (Instruments) remains unmeasured.
+
 ## QF-GLOBAL-SKIPPER-019 — remaining QF-UI-024 items (2026-12-10)
 
 No simulator UI approval. Filters now sets a large navigation title like the other tabs (left automatic, it started inline and turned large after a search). Not changed, by decision rather than oversight: the Filters search field's width is the system `.searchable` navigation-bar drawer; the teal band is the shared Obsidian Glass surface's 20 pt, 24% bottom glow drawn behind text (changing it would restyle every card; owner design call). Build passed; title behavior not re-checked at runtime.
