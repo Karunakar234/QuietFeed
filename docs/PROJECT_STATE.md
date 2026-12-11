@@ -1,5 +1,9 @@
 # Project State
 
+## QF-GLOBAL-SKIPPER-017 — simulator re-check of recent UI fixes (2026-12-10)
+
+Owner-approved iPad Air 11-inch (M4) simulator runs, signed out. PASS: Platforms sheet toolbar Done is visible without scrolling and closes the sheet; mini-player Close closes on the first tap 12 pt off the glyph when reveal and tap are chained (an earlier failure came from the 3 s auto-hide expiring between slow automation steps). UNRESOLVED: under a full-screen platform page the tab-bar buttons and Home content still appear in the automation hierarchy, even after moving `accessibilityHidden` onto each tab page and the floating bar inside `MainTabs` (`isCovered`); the hierarchy may include elements VoiceOver skips, so this needs Accessibility Inspector or VoiceOver. SKIPPED: keyboard checks; no on-screen keyboard appeared even after setting the global Simulator `ConnectHardwareKeyboard` to false and relaunching (setting restored to unset afterwards). Native suite 250/251 (1 skipped live YouTube probe).
+
 ## QF-GLOBAL-SKIPPER-016 — mini-player hit areas, covered tab bar, Platforms Done (2026-12-10)
 
 QF-UI-020: mini-player Play/Pause, Expand and Close had 44 pt frames but no content shape, so only the glyph was tappable and near misses fell through to the reveal-controls layer; they now hit-test the full 44 pt square. The platform header's Back/Close already had 44 pt content shapes (the audit's small frames were the glyphs). QF-UI-021: `MainTabs` is hidden from accessibility while a full-screen platform covers it; the mini-player keeps the tabs accessible. QF-UI-022: the Platforms sheet's Done button moved from the end of the list to the toolbar. Build passed; native suite 250/251 (1 skipped live YouTube probe). Runtime hit testing and VoiceOver behavior not re-checked in the simulator.

@@ -57,10 +57,9 @@ struct RootView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Loading")
                 } else if didOnboard {
-                    MainTabs()
-                        // A full-screen platform covers the tabs; VoiceOver must not reach the hidden tab bar
-                        // through it. The mini-player leaves the tabs usable, so they stay accessible then.
-                        .accessibilityHidden(session.platform != nil && !session.isMinimized)
+                    // A full-screen platform covers the tabs; VoiceOver must not reach them through it.
+                    // The mini-player leaves the tabs usable, so they stay accessible then.
+                    MainTabs(isCovered: session.platform != nil && !session.isMinimized)
                         // The open platform sits above the tabs, full screen or as the mini-player.
                         // It lives here rather than in a cover so shrinking it keeps the same web view playing.
                         .overlay {
@@ -449,6 +448,9 @@ enum AppTab: Hashable {
 
 struct MainTabs: View {
     @Environment(IntentRouter.self) private var intentRouter
+    /// Set while a full-screen platform page covers the tabs. Hiding the `TabView` itself does not reach its
+    /// UIKit-hosted pages (seen in the simulator hierarchy), so each page and the floating bar are hidden directly.
+    var isCovered = false
     @State private var selection: AppTab = .home
     /// The floating bar is a bottom inset, so it would ride up on the keyboard and cover search results
     /// (seen on iPad in landscape). It steps aside while the software keyboard is shown.
@@ -459,22 +461,27 @@ struct MainTabs: View {
             Tab("Home", systemImage: "house.fill", value: .home) {
                 HomeScreen()
                     .toolbar(.hidden, for: .tabBar)
+                    .accessibilityHidden(isCovered)
             }
             Tab("Filters", systemImage: "line.3.horizontal.decrease.circle.fill", value: .filters) {
                 FiltersScreen()
                     .toolbar(.hidden, for: .tabBar)
+                    .accessibilityHidden(isCovered)
             }
             Tab("Blocking", systemImage: "hand.raised.fill", value: .blocking) {
                 BlockingScreen()
                     .toolbar(.hidden, for: .tabBar)
+                    .accessibilityHidden(isCovered)
             }
             Tab("Stats", systemImage: "chart.bar.fill", value: .stats) {
                 StatsScreen()
                     .toolbar(.hidden, for: .tabBar)
+                    .accessibilityHidden(isCovered)
             }
             Tab("Settings", systemImage: "gearshape.fill", value: .settings) {
                 SettingsScreen()
                     .toolbar(.hidden, for: .tabBar)
+                    .accessibilityHidden(isCovered)
             }
         }
         .tint(Theme.color.accent)
@@ -483,6 +490,7 @@ struct MainTabs: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !isKeyboardVisible {
                 ObsidianFloatingTabBar(selection: $selection)
+                    .accessibilityHidden(isCovered)
                     .frame(maxWidth: Layout.floatingTabBarMaxWidth)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, Space.s16)
