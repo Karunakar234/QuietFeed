@@ -317,19 +317,30 @@ struct HomeScreen: View {
                 .font(TypeRole.body)
                 .foregroundStyle(Theme.color.textMuted)
         } else {
-            GlassEffectContainer(spacing: Space.s8) {
-                LazyVGrid(columns: gridColumns, spacing: Space.s12) {
-                    ForEach(shownPlatforms) { platform in
-                        let setting = setting(for: platform)
-                        ServiceCard(
-                            platform: platform,
-                            isFavorite: setting?.isFavorite ?? false,
-                            action: { open(platform) },
-                            toggleFavorite: {
-                                withAnimation(Motion.gentle) { setting?.isFavorite.toggle() }
+            // Grouped by category; within each group the person's own order still applies.
+            VStack(alignment: .leading, spacing: Space.s16) {
+                ForEach(PlatformCategory.grouped(shownPlatforms, platformID: \.id), id: \.category) { group in
+                    VStack(alignment: .leading, spacing: Space.s8) {
+                        Label(group.category.title, systemImage: group.category.symbol)
+                            .font(TypeRole.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.color.textMuted)
+                            .accessibilityAddTraits(.isHeader)
+                        GlassEffectContainer(spacing: Space.s8) {
+                            LazyVGrid(columns: gridColumns, spacing: Space.s12) {
+                                ForEach(group.items) { platform in
+                                    let setting = setting(for: platform)
+                                    ServiceCard(
+                                        platform: platform,
+                                        isFavorite: setting?.isFavorite ?? false,
+                                        action: { open(platform) },
+                                        toggleFavorite: {
+                                            withAnimation(Motion.gentle) { setting?.isFavorite.toggle() }
+                                        }
+                                    )
+                                    .accessibilityFocused($accessibilityFocusedPlatformID, equals: platform.id)
+                                }
                             }
-                        )
-                        .accessibilityFocused($accessibilityFocusedPlatformID, equals: platform.id)
+                        }
                     }
                 }
             }
@@ -831,3 +842,5 @@ private struct FocusQuickStartSheet: View {
         .presentationDetents([.medium])
     }
 }
+
+#Preview("Home: platforms by category") { HomeScreen().previewEnvironment(enabledCount: 40) }

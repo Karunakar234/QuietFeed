@@ -1120,10 +1120,23 @@ private struct SettingsPlatformsCard: View {
         settings.sorted { $0.sortOrder < $1.sortOrder }
     }
 
+    /// One card per category, in the person's order within each (PlatformCategory).
+    private var groups: [(category: PlatformCategory, items: [PlatformSetting])] {
+        PlatformCategory.grouped(orderedSettings, platformID: \.platformID)
+    }
+
     var body: some View {
-        GlassSectionCard("Platforms", symbol: "square.grid.2x2.fill") {
+        VStack(spacing: Space.s16) {
+            ForEach(groups, id: \.category) { group in
+                card(for: group.category, settings: group.items)
+            }
+        }
+    }
+
+    private func card(for category: PlatformCategory, settings group: [PlatformSetting]) -> some View {
+        GlassSectionCard(LocalizedStringKey(category.title), symbol: category.symbol) {
             VStack(spacing: 0) {
-                ForEach(orderedSettings) { setting in
+                ForEach(group) { setting in
                     if let platform = ruleStore.platform(id: setting.platformID) {
                         HStack(spacing: Space.s12) {
                             PlatformBrandIcon(platformID: platform.id, size: 32)
@@ -1172,7 +1185,7 @@ private struct SettingsPlatformsCard: View {
                             .padding(.bottom, Space.s8)
                         }
 
-                        if setting.id != orderedSettings.last?.id {
+                        if setting.id != group.last?.id {
                             Divider()
                                 .foregroundStyle(Theme.color.border)
                         }
@@ -1182,11 +1195,16 @@ private struct SettingsPlatformsCard: View {
         }
     }
 
-    private func isFirst(_ setting: PlatformSetting) -> Bool { orderedSettings.first?.id == setting.id }
-    private func isLast(_ setting: PlatformSetting) -> Bool { orderedSettings.last?.id == setting.id }
+    /// Reordering stays inside the platform's category, so every move is visible.
+    private func sameCategory(as setting: PlatformSetting) -> [PlatformSetting] {
+        let category = PlatformCategory.of(setting.platformID)
+        return orderedSettings.filter { PlatformCategory.of($0.platformID) == category }
+    }
+    private func isFirst(_ setting: PlatformSetting) -> Bool { sameCategory(as: setting).first?.id == setting.id }
+    private func isLast(_ setting: PlatformSetting) -> Bool { sameCategory(as: setting).last?.id == setting.id }
 
     private func move(_ setting: PlatformSetting, by offset: Int) {
-        let ordered = orderedSettings
+        let ordered = sameCategory(as: setting)
         guard let source = ordered.firstIndex(where: { $0.id == setting.id }) else { return }
         let destination = source + offset
         guard ordered.indices.contains(destination) else { return }

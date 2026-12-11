@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Platforms by category (QF-HOME-CATEGORIES-001) | Xcode `BuildProject(buildForTesting: true)`; `RunAllTests`; `RenderPreview` (Home) | 2026-12-10 | e5c4ea3 + categories | 258 | 257 | 0 | 1 skipped | Active iOS simulator; skip is the live YouTube probe. Preview checked the Home grid header; Platforms sheet not visually checked |
 | Draggable edge controls (QF-SOCIAL-005) | Xcode `BuildProject(buildForTesting: true)`; `RunSomeTests` (EdgeControlsPlacementTests, LauncherLinkTests, MediaPlaybackEngineTests); device interaction iPhone 17 simulator | 2026-12-10 | 051d8c6 + 005 changes | 24 | 24 | 0 | 0 | Simulator TikTok signed out: drag, snap, menu cycle, per-site memory, Close pass |
 | Edge-to-edge social layout (QF-SOCIAL-004) | `npm test`; Xcode `BuildProject(buildForTesting: true)`; `RunAllTests`; device interaction iPhone 17 simulator | 2026-12-10 | b223d8a + 004 changes | 482 | 481 | 0 | 1 skipped | JS 229/229; native 252/253 (skip: live YouTube probe). Simulator TikTok signed out: layout, long-press menu, Close pass; control overlap, X-only dialog, fade open |
 | Social sign-in and header rules (QF-SOCIAL-003) | Xcode `BuildProject(buildForTesting: true)`; `RunSomeTests` (AuthenticationRoutingTests, LauncherLinkTests, NavigationGuardTests) | 2026-12-10 | 1e03ec6 + 003 changes | 40 | 40 | 0 | 0 | Active iOS simulator. No real sign-in |

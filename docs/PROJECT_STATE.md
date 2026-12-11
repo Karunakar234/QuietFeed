@@ -1,5 +1,9 @@
 # Project State
 
+## QF-HOME-CATEGORIES-001 — platforms grouped by category (2026-12-10)
+
+Owner request. New pure `PlatformCategory` (RuleSet.swift): Social (Instagram, Facebook, X, Reddit, Threads, TikTok, LinkedIn), Video (YouTube, Twitch, Tubi, Pluto TV), Streaming (Netflix, Prime Video, HBO Max, Disney+, Hulu, Paramount+, Peacock, Apple TV, Crunchyroll), Indian (aha, ETV Win, Sun NXT, ZEE5), Music (YouTube Music, Spotify, Pandora, Amazon Music); unknown ids go to More. Home's All Platforms grid shows a small header per category, and the Platforms sheet shows one card per category; each keeps the person's order within a group, and Move earlier/later now stays inside the category. Titles are localizable. Tests: `PlatformCategoryTests` (every bundled platform has a real category; grouping keeps order and drops empty groups); native suite 257/258 (1 skipped live YouTube probe). Home preview added and rendered (Social header above Instagram, Facebook, X, Reddit).
+
 ## QF-SOCIAL-005 — draggable edge-to-edge controls (2026-12-10)
 
 Owner choice after the TikTok check: the floating Back/Close pill can be dragged to any corner and snaps to the nearest one; each platform remembers its corner (UserDefaults `edgeControlsCorner.<platform>`). Long-press Close adds "Move Controls to Next Corner" (also the VoiceOver path). Placement logic is the pure `EdgeControlsPlacement` (3 unit tests). iPhone 17 simulator, TikTok signed out: drag to bottom-right settles above TikTok's tab bar; the ☰ menu is uncovered; the menu item cycles corners; the corner persists after closing and reopening; Close works in every tested corner. Every TikTok corner still overlaps something small (bottom-right: sound disc; bottom-left: start of the caption), so the corner is the person's choice. Open from QF-SOCIAL-004: X-only "get the app" dialog, scroll fade unconfirmed.

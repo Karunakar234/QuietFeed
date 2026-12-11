@@ -1735,3 +1735,21 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(corner == EdgeControlsPlacement.Corner())
     }
 }
+
+/// Home and the Platforms sheet group apps by category.
+@Suite struct PlatformCategoryTests {
+    @Test func everyBundledPlatformHasARealCategory() {
+        for platform in BundledRuleProvider.loadNow().platforms {
+            #expect(platform.category != .more, "\(platform.id) needs a category")
+        }
+        #expect(PlatformCategory.of("future_service") == .more)
+    }
+
+    @Test func groupingKeepsOrderWithinCategoriesAndDropsEmptyOnes() {
+        let ids = ["spotify", "tiktok", "netflix", "instagram", "youtube_music"]
+        let groups = PlatformCategory.grouped(ids) { $0 }
+        #expect(groups.map(\.category) == [.social, .streaming, .music])
+        #expect(groups[0].items == ["tiktok", "instagram"])
+        #expect(groups[2].items == ["spotify", "youtube_music"])
+    }
+}

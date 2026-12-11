@@ -32,6 +32,60 @@ struct Platform: Codable, Identifiable, Hashable {
     }
 
     var deepLinkBehavior: DeepLinkBehavior { .quietFeedRoute }
+
+    var category: PlatformCategory { PlatformCategory.of(id) }
+}
+
+/// How platform lists are grouped on Home and in the Platforms sheet. Order here is display order.
+enum PlatformCategory: String, CaseIterable, Identifiable {
+    case social, video, streaming, indian, music, more
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .social: String(localized: "Social", comment: "Platform category heading")
+        case .video: String(localized: "Video", comment: "Platform category heading")
+        case .streaming: String(localized: "Streaming", comment: "Platform category heading")
+        case .indian: String(localized: "Indian", comment: "Platform category heading")
+        case .music: String(localized: "Music", comment: "Platform category heading")
+        case .more: String(localized: "More", comment: "Platform category heading")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .social: "person.2.fill"
+        case .video: "play.rectangle.fill"
+        case .streaming: "tv.fill"
+        case .indian: "film.stack.fill"
+        case .music: "music.note"
+        case .more: "square.grid.2x2.fill"
+        }
+    }
+
+    /// A platform added later without a category appears under More rather than being hidden.
+    static func of(_ platformID: String) -> PlatformCategory {
+        switch platformID {
+        case "instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin": .social
+        case "youtube", "twitch", "tubi", "pluto_tv": .video
+        case "netflix", "amazon_prime", "hbo_max", "disney_plus", "hulu", "paramount_plus", "peacock",
+             "apple_tv", "crunchyroll": .streaming
+        case "aha", "etv_win", "sun_nxt", "zee5": .indian
+        case "youtube_music", "spotify", "pandora", "amazon_music": .music
+        default: .more
+        }
+    }
+
+    /// Groups items by category in display order, keeping each list's existing order within a group
+    /// (so favourites and the person's own ordering still apply). Empty categories are left out.
+    static func grouped<Item>(_ items: [Item], platformID: (Item) -> String) -> [(category: PlatformCategory, items: [Item])] {
+        let buckets = Dictionary(grouping: items) { of(platformID($0)) }
+        return allCases.compactMap { category in
+            guard let items = buckets[category], !items.isEmpty else { return nil }
+            return (category, items)
+        }
+    }
 }
 
 /// One filter rule. Rules are data: selectors, patterns and an action from a fixed set.
