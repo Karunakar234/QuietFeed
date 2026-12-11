@@ -162,6 +162,16 @@ struct PlatformScreen: View {
         let bottom = overlayFooterTop.map { webFrame.maxY - $0 + Space.s4 } ?? 0
         return EdgeInsets(top: max(0, top), leading: 0, bottom: max(0, bottom), trailing: 0)
     }
+    /// The insets handed to the page: the bars' space normally; while they're scrolled away, only the
+    /// status bar, so the site's pinned bars move up and every app uses the entire screen.
+    private var appliedOverlayInsets: EdgeInsets {
+        guard chromeHidden, webFrame.height > 0 else { return overlayInsets }
+        return EdgeInsets(top: max(0, floatingHeaderTopInset - webFrame.minY), leading: 0, bottom: 0, trailing: 0)
+    }
+    private func applyOverlayInsets() {
+        let insets = appliedOverlayInsets
+        model?.setOverlayInsets(top: insets.top, bottom: insets.bottom, chromeHidden: chromeHidden)
+    }
     private var isEdgeToEdge: Bool { Self.usesImmersiveLayout(platformID: platform.id, prefersImmersive: prefersImmersive) }
     /// DEBUG only: shows candidate footer tabs (`-QFCandidateFooters`) so routes can be checked signed in.
     private static var showsCandidateFooters: Bool {
@@ -556,11 +566,10 @@ struct PlatformScreen: View {
         }
         .onChange(of: model == nil) { _, _ in
             model?.setFacebookHeaderReplaced(isEdgeToEdge)
-            model?.setOverlayInsets(top: overlayInsets.top, bottom: overlayInsets.bottom)
+            applyOverlayInsets()
         }
-        .onChange(of: overlayInsets) { _, insets in
-            model?.setOverlayInsets(top: insets.top, bottom: insets.bottom)
-        }
+        .onChange(of: appliedOverlayInsets) { applyOverlayInsets() }
+        .onChange(of: chromeHidden) { applyOverlayInsets() }
         .onChange(of: connectivity.isOnline) { _, online in
             model?.connectivityChanged(isOnline: online)
         }

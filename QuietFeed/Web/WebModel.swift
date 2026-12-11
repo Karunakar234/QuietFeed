@@ -42,10 +42,18 @@ final class WebModel: NSObject {
     /// make the page begin just below the header (home, a new page, the top of the feed) and end above
     /// the footer, while content still scrolls beneath both; the obscured insets tell WebKit those
     /// edges are covered, so pinned site headers stay clear of the capsule.
-    func setOverlayInsets(top: CGFloat, bottom: CGFloat) {
+    ///
+    /// `chromeHidden` (QF-SOCIAL-039): while the bars are scrolled away, only the obscured insets shrink to
+    /// `top`/`bottom` (the status bar), so pinned site bars (YouTube's chips row and bottom bar) move into the
+    /// freed space and the page uses the entire screen. The scroll insets stay, so the page doesn't jump.
+    func setOverlayInsets(top: CGFloat, bottom: CGFloat, chromeHidden: Bool = false) {
         #if canImport(UIKit)
         let insets = UIEdgeInsets(top: max(0, top), left: 0, bottom: max(0, bottom), right: 0)
         let scrollView = webView.scrollView
+        if chromeHidden {
+            if webView.obscuredContentInsets != insets { webView.obscuredContentInsets = insets }
+            return
+        }
         guard scrollView.contentInset != insets || webView.obscuredContentInsets != insets else { return }
         // At the top of the page, keep the first content just below the header.
         let wasAtTop = scrollView.contentOffset.y <= -scrollView.contentInset.top + 1

@@ -1,5 +1,13 @@
 # Development Changelog
 
+## QF-SOCIAL-040 — hide "Open app" prompts everywhere (2026-12-11)
+
+Stay in QuietFeed used to press only the provider's "Not now" in pop-ups. It now also hides buttons and links whose whole label is an app hand-off ("Open app", "Open in app", "Get the app", "Use the … app", "Get the full app experience", …) on YouTube (new default-on `hide_open_app_prompt` toggle), Facebook, Instagram, X, Reddit, Threads, TikTok and LinkedIn. It also hides app-scheme, `itms-apps:` and `intent:` links, plus Reddit's `xpromo` app banners (selector names unverified). Posts that merely mention an app are kept. JS 241/241 (new `open-app-prompts.test.js` 8/8); Swift rule/registry suites 31/31. Not checked on live pages.
+
+## QF-SOCIAL-039 — every app uses the entire screen while scrolling (2026-12-11)
+
+On YouTube, pinned site bars (chips row, bottom bar) stayed where QuietFeed's capsules had been after the capsules slid away, so the page did not fill the screen as on Facebook and YouTube Music. While the bars are hidden, `WebModel.setOverlayInsets(…, chromeHidden: true)` now shrinks only `obscuredContentInsets` to the status bar (scroll insets unchanged, so no jump); the full insets return with the bars. Build-for-testing passed; PlatformTabs + NavigationGuard 33/33. Simulator check: all four apps fill the screen while the bars are hidden and return full size without jumping; YouTube's pinned chips row moves up with the bars.
+
 ## QF-SOCIAL-038 — header no longer shrinks after scrolling (2026-12-11)
 
 On YouTube, YouTube Music, Reddit and other shared-capsule apps, the header came back after scrolling as the small "Show … browser controls" pill. With floating chrome the capsule already slides fully away while scrolling, so `WebTopBar` is no longer made compact there and always returns full size. Build-for-testing passed; PlatformTabs 11/11. Not checked on screen.
