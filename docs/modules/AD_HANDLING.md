@@ -1,5 +1,9 @@
 # Ad Handling
 
+## QF-GLOBAL-SKIPPER-022 — visible scoped ad indicators
+
+Source `b38cd02` searches visible indicators for generic press-only providers instead of allowing a hidden first match to mask a visible timer. Prime and dedicated YouTube paths unchanged. Synthetic regression fixture `d0fea52` added; no tests or builds executed. Live provider behavior unverified.
+
 ## QF-SOCIAL-002 — sponsored-label probe for live verification (2026-12-10)
 
 DEBUG-only `mode=label-probe` lines (with ad diagnostics on, on Instagram, Facebook, X, Reddit, Threads, TikTok, LinkedIn): every 3 s, each element whose whole text or aria-label is exactly "Sponsored", "Ad" or "Promoted" is logged once with the label word, `via` (text/aria), whether `hide_sponsored` is on, whether its selectors reach the post (`covered=depthN` or `no`), and up to 10 ancestors as tag + role + data-testid/data-e2e/data-pagelet with digits masked (`FeedUnit_#`). Never logged: post text, URLs, names, IDs, account data; capped at 64 distinct lines. Release builds never enable it. Fixtures: 3 new (structure logged, rule coverage, silent without diagnostics); JS 227/227.
