@@ -4,7 +4,7 @@
 
 Code-only backlog is exhausted. Everything left needs owner-provided access:
 
-1. **Social sponsored posts (QF-SOCIAL-001/002):** DEBUG build, signed in, scroll each social feed until an ad shows; send `mode=label-probe` lines. Then adjust `hide_sponsored` selectors and decide default-on per platform.
+1. **Social (QF-SOCIAL-001/002/004):** check sign-in and the edge-to-edge layout on Facebook and TikTok while signed in; capture TikTok's X-only "get the app" dialog markup. DEBUG build, signed in, scroll each social feed until an ad shows; send `mode=label-probe` lines. Then adjust `hide_sponsored` selectors and decide default-on per platform.
 2. **Prime (QF-PRIME-ADS-019, QF-GLOBAL-SKIPPER-009):** signed-in iPhone in Conceal mode; frozen ad releases the cover; "Playback stuck" strip appears and clears.
 3. **Simulator UI (owner approval; turn off I/O > Keyboard > Connect Hardware Keyboard first):** keyboard hides the tab bar; search keyboard dismissed on opening a platform; VoiceOver over covered tabs (QF-UI-021); landscape Platforms sheet; Filters large title.
 4. **Media error codes (QF-015):** diagnostics summaries after real playback failures.

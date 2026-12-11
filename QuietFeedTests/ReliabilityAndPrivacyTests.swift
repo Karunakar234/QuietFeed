@@ -1697,3 +1697,41 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(report.rows.first { $0.id == "errors" }?.value == "1 in recent events")
     }
 }
+
+/// QF-SOCIAL-005: the edge-to-edge Back/Close pill snaps to the nearest corner and each site remembers it.
+@Suite struct EdgeControlsPlacementTests {
+    private let bounds = CGSize(width: 402, height: 812)
+
+    @Test func defaultsToTopLeadingAndRoundTripsEveryCorner() {
+        #expect(EdgeControlsPlacement.Corner(rawValue: nil) == .init(isTop: true, isLeading: true))
+        #expect(EdgeControlsPlacement.Corner(rawValue: "garbage") == .init(isTop: true, isLeading: true))
+        for top in [true, false] {
+            for leading in [true, false] {
+                let corner = EdgeControlsPlacement.Corner(isTop: top, isLeading: leading)
+                #expect(EdgeControlsPlacement.Corner(rawValue: corner.rawValue) == corner)
+            }
+        }
+        #expect(EdgeControlsPlacement.defaultsKey("tiktok") != EdgeControlsPlacement.defaultsKey("facebook"))
+    }
+
+    @Test func dragLandsOnTheNearestCornerAndStaysOnScreen() {
+        let bottomTrailing = EdgeControlsPlacement.nearest(to: CGPoint(x: 380, y: 700), in: bounds)
+        #expect(bottomTrailing == .init(isTop: false, isLeading: false))
+        for corner in [EdgeControlsPlacement.Corner(isTop: true, isLeading: true), bottomTrailing] {
+            let center = EdgeControlsPlacement.center(corner, in: bounds)
+            let half = EdgeControlsPlacement.size
+            #expect(center.x - half.width / 2 >= 0 && center.x + half.width / 2 <= bounds.width)
+            #expect(center.y - half.height / 2 >= 0)
+            // A bottom pill stays above the site's own tab bar.
+            #expect(center.y + half.height / 2 <= bounds.height - EdgeControlsPlacement.bottomClearance)
+        }
+    }
+
+    @Test func nextCornerCyclesClockwiseThroughAllFour() {
+        var corner = EdgeControlsPlacement.Corner()
+        var seen: [String] = []
+        for _ in 0..<4 { seen.append(corner.rawValue); corner = corner.next }
+        #expect(seen == ["top-leading", "top-trailing", "bottom-trailing", "bottom-leading"])
+        #expect(corner == EdgeControlsPlacement.Corner())
+    }
+}

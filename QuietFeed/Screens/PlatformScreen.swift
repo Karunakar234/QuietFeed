@@ -45,6 +45,9 @@ struct PlatformScreen: View {
     @State private var showQuickPost = false
     @State private var showAccounts = false
     @State private var miniCorner = MiniCorner()
+    /// The edge-to-edge Back/Close pill's corner, remembered per platform (QF-SOCIAL-005).
+    @State private var edgeCorner = EdgeControlsPlacement.Corner()
+    @State private var edgeDrag: CGSize = .zero
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
     @State private var showDiagnostics = false
@@ -292,24 +295,36 @@ struct PlatformScreen: View {
                         .gesture(swipeDownToMinimize)
                     }
                 }
-                .overlay(alignment: .topLeading) {
+                .overlay {
                     if isEdgeToEdge && !minimized && !videoFullscreen {
-                        let scrolledAway = model?.isImmersive == true
-                        FloatingControls(
-                            platformName: platform.name,
-                            showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
-                            backReturnsToChat: model?.isSingleItem ?? false,
-                            keepsBackSlot: true,
-                            onBack: { model?.goBack() },
-                            onClose: { close() },
-                            closeMenu: AnyView(edgePageActions)
-                        )
-                        .padding(.leading, Space.s8)
-                        .opacity(scrolledAway ? 0 : 1)
-                        .allowsHitTesting(!scrolledAway)
-                        .accessibilityHidden(scrolledAway)
-                        .animation(reduceMotion ? nil : Motion.gentle, value: scrolledAway)
-                        .gesture(swipeDownToMinimize)
+                        GeometryReader { area in
+                            let scrolledAway = model?.isImmersive == true
+                            let rest = EdgeControlsPlacement.center(edgeCorner, in: area.size)
+                            FloatingControls(
+                                platformName: platform.name,
+                                showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
+                                backReturnsToChat: model?.isSingleItem ?? false,
+                                keepsBackSlot: true,
+                                onBack: { model?.goBack() },
+                                onClose: { close() },
+                                closeMenu: AnyView(edgePageActions)
+                            )
+                            .position(x: rest.x + edgeDrag.width, y: rest.y + edgeDrag.height)
+                            .opacity(scrolledAway ? 0 : 1)
+                            .allowsHitTesting(!scrolledAway)
+                            .accessibilityHidden(scrolledAway)
+                            .animation(reduceMotion ? nil : Motion.gentle, value: scrolledAway)
+                            // Drag to any corner; a tap still reaches Back and Close.
+                            .highPriorityGesture(
+                                DragGesture(minimumDistance: 10)
+                                    .onChanged { edgeDrag = $0.translation }
+                                    .onEnded { value in
+                                        let landing = CGPoint(x: rest.x + value.predictedEndTranslation.width,
+                                                              y: rest.y + value.predictedEndTranslation.height)
+                                        moveEdgeControls(to: EdgeControlsPlacement.nearest(to: landing, in: area.size))
+                                    }
+                            )
+                        }
                     }
                 }
                 .background(isEdgeToEdge && !minimized ? Color.black : Theme.color.bg)
@@ -346,6 +361,8 @@ struct PlatformScreen: View {
     private func withLifecycle(_ content: some View) -> some View {
         content
         .task {
+            edgeCorner = EdgeControlsPlacement.Corner(
+                rawValue: UserDefaults.standard.string(forKey: EdgeControlsPlacement.defaultsKey(platform.id)))
             start()
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
             model?.configurePrimeSkipOnly()
@@ -484,6 +501,9 @@ struct PlatformScreen: View {
 
     /// Long-press on the floating Close in edge-to-edge layout: the page actions the capsule would offer.
     @ViewBuilder private var edgePageActions: some View {
+        Button("Move Controls to Next Corner", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
+            moveEdgeControls(to: edgeCorner.next)
+        }
         Button("Refresh Page", systemImage: "arrow.clockwise") { model?.reload() }
         if let url = model?.currentURL {
             ShareLink(item: url) { Label("Share Page", systemImage: "square.and.arrow.up") }
@@ -495,6 +515,12 @@ struct PlatformScreen: View {
         if let openInSafari {
             Button("Open in Safari", systemImage: "safari", action: openInSafari)
         }
+    }
+
+    private func moveEdgeControls(to corner: EdgeControlsPlacement.Corner) {
+        let settle = { edgeCorner = corner; edgeDrag = .zero }
+        if reduceMotion { settle() } else { withAnimation(Motion.gentle, settle) }
+        UserDefaults.standard.set(corner.rawValue, forKey: EdgeControlsPlacement.defaultsKey(platform.id))
     }
 
     private var pictureInPictureAction: (() -> Void)? {
@@ -1341,3 +1367,43 @@ struct QuickPostSheet: View {
     }
 }
 
+/// Where the edge-to-edge Back/Close pill rests (QF-SOCIAL-005). Pure, so snapping and memory are testable.
+enum EdgeControlsPlacement {
+    struct Corner: Equatable {
+        var isTop = true
+        var isLeading = true
+
+        /// Stored per platform as "top-leading", "bottom-trailing", …; anything else is the default top leading.
+        init(isTop: Bool = true, isLeading: Bool = true) { self.isTop = isTop; self.isLeading = isLeading }
+        init(rawValue: String?) {
+            self.init(isTop: rawValue?.hasPrefix("bottom") != true, isLeading: rawValue?.hasSuffix("trailing") != true)
+        }
+        var rawValue: String { (isTop ? "top" : "bottom") + "-" + (isLeading ? "leading" : "trailing") }
+        /// Clockwise, for the menu action and VoiceOver: top leading, top trailing, bottom trailing, bottom leading.
+        var next: Corner {
+            switch (isTop, isLeading) {
+            case (true, true): Corner(isTop: true, isLeading: false)
+            case (true, false): Corner(isTop: false, isLeading: false)
+            case (false, false): Corner(isTop: false, isLeading: true)
+            case (false, true): Corner(isTop: true, isLeading: true)
+            }
+        }
+    }
+
+    /// Back and Close are 44 pt each with 4 pt above and below.
+    static let size = CGSize(width: 88, height: 52)
+    static let margin: CGFloat = 8
+    /// A bottom pill stays above the site's own tab bar.
+    static let bottomClearance: CGFloat = 72
+
+    static func defaultsKey(_ platformID: String) -> String { "edgeControlsCorner.\(platformID)" }
+
+    static func center(_ corner: Corner, in bounds: CGSize) -> CGPoint {
+        CGPoint(x: corner.isLeading ? margin + size.width / 2 : bounds.width - margin - size.width / 2,
+                y: corner.isTop ? size.height / 2 : bounds.height - bottomClearance - size.height / 2)
+    }
+
+    static func nearest(to point: CGPoint, in bounds: CGSize) -> Corner {
+        Corner(isTop: point.y < bounds.height / 2, isLeading: point.x < bounds.width / 2)
+    }
+}
