@@ -1093,8 +1093,9 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(set.platforms.filter { $0.id == id }.count == 1)
             #expect(platform.preferredLaunchMethod == .embeddedWebsite)
             #expect(!WebModel.videoPlatformIDs.contains(id))
-            // App-like by default: QuietFeed's browser header is replaced by floating controls.
-            #expect(set.rules.contains { $0.platformId == id && $0.key == "hide_header" && $0.defaultOn })
+            // Facebook defaults to the shared capsule. The other social providers default to floating controls.
+            let header = try #require(set.rules.first { $0.platformId == id && $0.key == "hide_header" })
+            #expect(header.defaultOn == (id != "facebook"))
             #expect(set.rules.contains { $0.platformId == id && $0.key == "stay_in_quietfeed" && $0.defaultOn
                 && $0.action == FilterRule.Action.click })
             #expect(PlatformScreen.edgeToEdgePlatformIDs.contains(id), "\(id) is edge to edge")

@@ -1,6 +1,7 @@
 # Next Task
 
 ## QF-SOCIAL-011 — validate QF-SOCIAL-010, verify candidate footers, then signed-in flows
+## QF-SOCIAL-013 — verify Facebook capsules on a signed-in iPhone
 
 QF-SOCIAL-008 is built and its source-level tests pass (QF-SOCIAL-009: native 43/43, JS 233/233). Remaining evidence needs a signed-in iPhone.
 
@@ -18,6 +19,9 @@ For each tab, tap it from the feed, confirm the page is the intended signed-in d
 ### Signed-in iPhone checks (DEBUG build, one account per provider)
 
 **Facebook**
+- In the default layout, check the compact header, the glass footer, each discovered destination and selection after Back. Confirm the site row stays available when its controls cannot all be matched.
+- Check the footer and safe area in portrait and landscape, while typing a comment, and during and after fullscreen playback. Verify the last feed item remains reachable. Check VoiceOver.
+- With Stay in QuietFeed enabled, check the blue Open app promotion shown in the reference. Navigate between Feed and another section and confirm any reused container remains visible when it carries ordinary content. If it is still visible, inspect its anchor and fixed container without recording account data.
 1. Feed → open a post's comments → Back: feed returns at the same position. Repeat for a profile, a photo, Watch, and a Reel.
 2. Close Facebook (X), reopen from Home: same account, same feed position (parked WebView reused).
 3. Share a post, a photo and a Reel link (Copy Link) into QuietFeed (Saved/Watch Later or a launcher link): each opens its own destination; Back returns to the feed. Repeat once while signed out: sign in, then confirm the destination.
