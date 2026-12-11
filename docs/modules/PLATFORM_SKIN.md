@@ -22,6 +22,12 @@ Integration note (QF-SOCIAL-013): `PlatformTabs.facebookDestinations` remains th
 
 Promotion note (QF-SOCIAL-014): with Stay in QuietFeed enabled, an exact Open app link, button or button-role control is hidden outside posts, forms and dialogs. A fixed/sticky wrapper is hidden only when it represents that single action; otherwise only the exact control is hidden. The supplied screenshot confirmed the fixed bottom layout before this revision; the result needs a device re-check.
 
+All-provider promotion note (QF-SOCIAL-041): every registered provider has a default-on Stay in QuietFeed/open-app rule. Exact app hand-off controls are recognized from visible text, `aria-label`, title or value, including Open/Get/Use/Watch/Listen/Play/Continue in app variants. Matching stays on actionable controls, so ordinary page copy that mentions an app is not removed. Live markup remains provider-controlled and needs on-page verification.
+
+Header actions note (QF-SOCIAL-043): the shared provider capsule has no separate circular ellipsis. Page Actions lives in the existing platform logo/name menu for every provider, including logo-only headers. Facebook's three-line Menu remains its provider navigation control.
+
+Reddit header note (QF-SOCIAL-045): the shared capsule offers Reddit's hamburger and Search. The injected bridge requires a near-top Reddit header containing both controls before marking that website header hidden; if detection fails, Reddit's header remains. The hamburger clicks the provider's live drawer control, and Search opens Reddit's `/search/?q=` route through QuietFeed's inline search field. Other providers are integrated only where their controls or routes have been verified.
+
 TikTok promotion note (QF-SOCIAL-015): Stay in QuietFeed dismisses only a modal containing the exact “Get the full app experience” heading and an “Open TikTok” action. It presses an exposed small close control and marks that modal hidden as a fallback. The supplied screenshot established the target; the updated result needs a device re-check.
 
 Facebook app-style navigation (QF-SOCIAL-016): when Facebook exposes a complete recognized primary row, QuietFeed hides that duplicate row and renders its live Home, Watch, Friends, Groups, Messages, Alerts, Marketplace and/or Menu links in the bottom glass bar. Only links present in the document are shown and taps press those provider controls in place. If recognition fails, the website row stays. The QuietFeed capsule remains above the page for Back, actions and Close.

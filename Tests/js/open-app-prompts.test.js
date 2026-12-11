@@ -12,7 +12,27 @@ const providers = {
   reddit: 'https://www.reddit.com/',
   threads: 'https://www.threads.net/',
   tiktok: 'https://www.tiktok.com/',
-  linkedin: 'https://www.linkedin.com/feed/'
+  linkedin: 'https://www.linkedin.com/feed/',
+  youtube_music: 'https://music.youtube.com/',
+  amazon_prime: 'https://www.amazon.com/gp/video/',
+  netflix: 'https://www.netflix.com/',
+  hbo_max: 'https://play.max.com/',
+  disney_plus: 'https://www.disneyplus.com/',
+  hulu: 'https://www.hulu.com/',
+  paramount_plus: 'https://www.paramountplus.com/',
+  peacock: 'https://www.peacocktv.com/',
+  apple_tv: 'https://tv.apple.com/',
+  crunchyroll: 'https://www.crunchyroll.com/',
+  twitch: 'https://m.twitch.tv/',
+  tubi: 'https://tubitv.com/',
+  pluto_tv: 'https://pluto.tv/',
+  spotify: 'https://open.spotify.com/',
+  pandora: 'https://www.pandora.com/',
+  amazon_music: 'https://music.amazon.com/',
+  aha: 'https://www.aha.video/',
+  etv_win: 'https://www.etvwin.com/',
+  sun_nxt: 'https://www.sunnxt.com/',
+  zee5: 'https://www.zee5.com/'
 };
 
 for (const [id, url] of Object.entries(providers)) {
@@ -25,6 +45,9 @@ for (const [id, url] of Object.entries(providers)) {
         <div role="button" id="get-app">Get the app</div>
         <a id="full-app" href="/x">Get the full app experience</a>
         <a id="use-app" href="/x">Use the ${id} app</a>
+        <button id="watch-app">Watch in the app</button>
+        <button id="label-only" aria-label="Continue in app"><span aria-hidden="true">↗</span></button>
+        <a id="title-only" title="Listen in app" href="/x"><span aria-hidden="true">Music</span></a>
         <a id="store" href="itms-apps://apps.apple.com/app/id1">Install</a>
         <button id="like">Like</button>
         <a id="post" href="/p/1">I built an app this weekend, open it and tell me what you think</a>
@@ -36,7 +59,7 @@ for (const [id, url] of Object.entries(providers)) {
     const hidden = (el) => el.hasAttribute('data-stillfeed-hidden')
       || page.window.getComputedStyle(el).display === 'none';
     const $ = (sel) => page.document.getElementById(sel);
-    for (const sel of ['open-app', 'open-in-app', 'get-app', 'full-app', 'use-app', 'store']) {
+    for (const sel of ['open-app', 'open-in-app', 'get-app', 'full-app', 'use-app', 'watch-app', 'label-only', 'title-only', 'store']) {
       assert.ok(hidden($(sel)), `${sel} hidden`);
     }
     for (const sel of ['like', 'post', 'open', 'apps']) assert.ok(!hidden($(sel)), `${sel} kept`);

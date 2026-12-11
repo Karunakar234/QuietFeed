@@ -95,6 +95,10 @@ enum PlatformSearchRoute {
             var parts = URLComponents(string: "https://music.youtube.com/search")
             parts?.queryItems = [URLQueryItem(name: "q", value: query)]
             return parts?.url
+        case "reddit":
+            var parts = URLComponents(string: "https://www.reddit.com/search/")
+            parts?.queryItems = [URLQueryItem(name: "q", value: query)]
+            return parts?.url
         default:
             return nil
         }
@@ -550,6 +554,8 @@ enum ProviderHeaderControl: String, CaseIterable {
     /// The provider's own profile control: Sign in while signed out, the account menu once signed in
     /// (YouTube Music's settings button; YouTube's top-bar avatar or ⋮).
     case profile
+    /// The provider's own search control, when it must be pressed rather than opened through a route.
+    case search
 
     /// How the control is offered in page actions. Plain labels; no provider data.
     func menuItem(platformName: String) -> (title: String, subtitle: String, symbol: String) {
@@ -562,6 +568,8 @@ enum ProviderHeaderControl: String, CaseIterable {
             return ("\(platformName) Options", "The page's own settings, help, and terms", "ellipsis")
         case .profile:
             return ("\(platformName) Account", "Sign in or manage the account on the page", "person.crop.circle")
+        case .search:
+            return ("Search \(platformName)", "The page's own search control", "magnifyingglass")
         }
     }
 }
@@ -578,6 +586,8 @@ struct PlatformHeaderStyle: Equatable {
     var showsSearch = false
     /// The provider's own profile control, placed just before Close.
     var showsProviderProfile = false
+    /// A verified provider hamburger/navigation drawer shown directly in the shared capsule.
+    var showsProviderMenu = false
     /// The provider's top bar is hidden by the skin, so its menus are offered in page actions instead.
     var providerMenus: [ProviderHeaderControl] = []
 
@@ -592,6 +602,9 @@ struct PlatformHeaderStyle: Equatable {
         case "youtube_music":
             return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
                                        showsProviderProfile: true, providerMenus: [.menu, .moreMenu])
+        case "reddit":
+            return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
+                                       showsProviderProfile: false, showsProviderMenu: true)
         default:
             return PlatformHeaderStyle(showsSearch: PlatformSearchRoute.supports(id))
         }

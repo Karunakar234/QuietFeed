@@ -1,5 +1,17 @@
 # Project State
 
+## QF-SOCIAL-045 — Reddit controls unified into the shared header (2026-12-11)
+
+Reddit's shared capsule now includes its hamburger navigation and Search. A document bridge hides Reddit's duplicate website header only after it detects both controls in a compact top bar; otherwise the website header remains as the safe fallback. The hamburger presses Reddit's live control in place, while Search uses Reddit's `/search/?q=` page in the existing inline search flow. YouTube, YouTube Music and Facebook retain their existing integrations; providers without verified controls keep their own headers. Source diagnostics pending; build/tests/device not run under the current validation rule.
+
+## QF-SOCIAL-043 — remove the circular ellipsis from every provider header (2026-12-11)
+
+The shared `WebTopBar` no longer renders a separate circular three-dot Page Actions control. Page Actions remains available from the existing platform logo/name menu, including logo-only YouTube and YouTube Music headers, so filters, sharing, sessions and verified provider actions are preserved. Facebook's three-line provider Menu remains because it is navigation rather than the removed ellipsis. Source diagnostics pending; build/tests/device not run under the current validation rule.
+
+## QF-SOCIAL-041 — remove open/install-app promotions on every provider (2026-12-11)
+
+Every registered provider now has a default-on Stay in QuietFeed/open-app rule, including streaming, video, music and Indian services rather than only YouTube and social providers. Exact action controls such as Open/Get/Use/Watch/Listen/Play/Continue in app are hidden when supplied as visible text, `aria-label`, title or value; ordinary page copy that mentions an app remains. Existing provider-specific dismissals and app-scheme rules remain. JSON validation and coverage checks passed; automated suites and live-provider checks were not run under the current validation rule.
+
 ## QF-SOCIAL-036 — floating app chrome, first on-screen check (2026-12-11)
 
 QF-SOCIAL-021…035 (full-screen pages with floating clear-glass header/footer in brand colours for every app; Facebook one-line composer header and six-tab footer; YouTube header like YouTube Music) are committed in `92a28b5`. They were checked on the iOS 27.2 simulator: the core layout works with no crash. Open issues: the footer overlaps the home indicator, the clock is unreadable on Facebook's white feed, the shared header returns collapsed after scrolling, hit targets are small, and Reddit's top bar is duplicated (QF-SOCIAL-037). Signed-in device checks are pending.

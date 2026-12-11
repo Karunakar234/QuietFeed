@@ -1,5 +1,17 @@
 # Next Task
 
+## QF-SOCIAL-046 — verify Reddit's unified header and capture remaining providers
+
+When simulator validation is authorized, confirm Reddit shows one header with hamburger, Search and Close; hamburger opens Reddit's drawer; Search loads the query; and changed/missing website controls leave Reddit's own header visible. Then inspect other providers for duplicate headers and record sanitized tag/role/label/slot data only. Integrate another provider only after all essential controls have verified replacements.
+
+## QF-SOCIAL-044 — verify provider headers without the ellipsis
+
+When simulator validation is authorized, open representative standard and logo-only provider headers. Confirm no circular three-dot control appears, the platform logo/name menu still opens Page Actions, every previous action remains available, and VoiceOver identifies the combined menu. Confirm Facebook retains its three-line navigation Menu.
+
+## QF-SOCIAL-042 — verify all-provider open-app promotion removal
+
+When simulator/device validation is authorized, open representative signed-out pages for social, streaming, video, music and Indian providers. Confirm app-install/open-in-app controls are absent, normal sign-in/playback/navigation remain, and switching Stay in QuietFeed off restores the provider control. Capture only sanitized markup for any missed promotion, then add a narrow selector or exact label fixture. Do not broaden matching to posts, account controls or generic Open buttons.
+
 ## QF-SOCIAL-037 — fix floating chrome issues found in the QF-SOCIAL-036 simulator run
 
 Simulator run 2026-12-11 (iOS 27.2, 402×874 pt; Facebook, YouTube, YouTube Music, Reddit) confirmed: full-screen pages, header below the clock, brand-colour glass borders, content starting below the header, bars hiding on scroll, Close → Home, Facebook's own header/tab row hidden, no crash. Fix, in order:

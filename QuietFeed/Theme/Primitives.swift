@@ -545,6 +545,8 @@ struct WebTopBar: View {
     /// The provider's own profile control, just before Close (YouTube Music). It presses the page's
     /// control; no provider name or picture is read.
     var onProviderProfile: (() -> Void)? = nil
+    /// The provider's own navigation drawer, moved out of a safely replaced website header.
+    var onProviderMenu: (() -> Void)? = nil
     /// The provider's own menus, reached through its hidden top bar, listed first in the provider section.
     var providerMenuEntries: [OverflowEntry] = []
 
@@ -688,6 +690,9 @@ struct WebTopBar: View {
                         Label("Post", systemImage: "square.and.pencil")
                     }
                 }
+                Button("Page Actions", systemImage: "slider.horizontal.3") {
+                    if showsAccountAvatar { showsOverflow = true } else { openAccountPanel(showingActions: true) }
+                }
             } label: {
                 Group {
                     if showsTitle {
@@ -706,9 +711,16 @@ struct WebTopBar: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(showsTitle ? (accountLabel.map { "\(title), \($0)" } ?? title) : title)
-            .accessibilityHint("Account and posting options")
+            .accessibilityHint("Account, page, and posting options")
             .frame(minHeight: Layout.minTap)
             .layoutPriority(1)
+            .popover(isPresented: $showsOverflow, arrowEdge: .top) {
+                PlatformOverflowPanel(platformName: title, quietFeed: quietFeedEntries, provider: providerEntries)
+            }
+            // Logo-only headers have no local avatar. Their account panel and page actions share this
+            // presentation, so moving between them never chains a second popover.
+            .modifier(AccountPanelPresenter(isPresented: showsAccountAvatar ? .constant(false) : $showsAccountPanel,
+                                            content: accountPanelContent))
 
             if filtersPaused {
                 Button(action: onToggleFilters) {
@@ -728,6 +740,14 @@ struct WebTopBar: View {
 
             if showsAccountAvatar && accountLabel != nil { accountButton }
 
+            if let onProviderMenu {
+                Button("\(title) Menu", systemImage: "line.3.horizontal", action: onProviderMenu)
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                    .contentShape(Rectangle())
+                    .accessibilityHint("Opens \(title)'s navigation menu")
+            }
+
             if showsInlineSearch, let onSearch {
                 Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
                     .labelStyle(.iconOnly)
@@ -735,26 +755,6 @@ struct WebTopBar: View {
                     .contentShape(Rectangle())
             }
 
-            // One Obsidian Glass panel replaces the system menu (QF-HEADER-009). Sections keep QuietFeed's
-            // controls apart from the provider's page actions; unverified actions are not offered.
-            Button {
-                if showsAccountAvatar { showsOverflow = true } else { openAccountPanel(showingActions: true) }
-            } label: {
-                Label("Page actions", systemImage: "ellipsis.circle")
-                    .labelStyle(.iconOnly)
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityHint(showsAccountAvatar ? "Opens QuietFeed's actions for this platform"
-                                                  : "Opens QuietFeed's actions and the account for this platform")
-            .popover(isPresented: $showsOverflow, arrowEdge: .top) {
-                PlatformOverflowPanel(platformName: title, quietFeed: quietFeedEntries, provider: providerEntries)
-            }
-            // Without an avatar, the account panel and page actions share one presentation, so moving
-            // between them never chains a second popover.
-            .modifier(AccountPanelPresenter(isPresented: showsAccountAvatar ? .constant(false) : $showsAccountPanel,
-                                            content: accountPanelContent))
-            .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             if let onProviderProfile {
                 Button("\(title) account on the page", systemImage: "person.crop.circle", action: onProviderProfile)
                     .labelStyle(.iconOnly)

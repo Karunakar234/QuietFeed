@@ -1,5 +1,17 @@
 # Development Changelog
 
+## QF-SOCIAL-045 — unify Reddit's duplicate header (2026-12-11)
+
+Moved Reddit's live hamburger and Search into QuietFeed's shared provider capsule. Reddit's website top bar is hidden only when both replacement controls are detected; missing or changed markup leaves the original header visible. The hamburger opens Reddit's own drawer and Search uses the existing native search field with Reddit's search route. Other unverified provider headers are unchanged. Build/tests/device not run under the current validation rule.
+
+## QF-SOCIAL-043 — remove provider-header ellipsis (2026-12-11)
+
+Removed the circular three-dot Page Actions button from the shared header for every provider. Page Actions moved into the platform logo/name menu, preserving the same actions without a dedicated ellipsis control. Facebook's three-line navigation Menu is unchanged. Build/tests/device not run under the current validation rule.
+
+## QF-SOCIAL-041 — remove open/install-app promotions on every provider (2026-12-11)
+
+Stay in QuietFeed now ships default-on for all 27 registered providers. Exact Open/Get/Use/Download/Install/Switch/View/Continue/Watch/Listen/Play/Try app controls are hidden from visible text and accessibility labels/titles/values, while ordinary links and posts that merely mention an app remain. Existing provider-specific prompt dismissal is preserved. Added fixture coverage for all providers and label-only controls; tests were not run under the current validation rule.
+
 ## QF-SOCIAL-040 — hide "Open app" prompts everywhere (2026-12-11)
 
 Stay in QuietFeed used to press only the provider's "Not now" in pop-ups. It now also hides buttons and links whose whole label is an app hand-off ("Open app", "Open in app", "Get the app", "Use the … app", "Get the full app experience", …) on YouTube (new default-on `hide_open_app_prompt` toggle), Facebook, Instagram, X, Reddit, Threads, TikTok and LinkedIn. It also hides app-scheme, `itms-apps:` and `intent:` links, plus Reddit's `xpromo` app banners (selector names unverified). Posts that merely mention an app are kept. JS 241/241 (new `open-app-prompts.test.js` 8/8); Swift rule/registry suites 31/31. Not checked on live pages.

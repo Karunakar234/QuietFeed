@@ -701,6 +701,7 @@ struct PlatformScreen: View {
             currentURL: model?.currentURL,
             showsInlineSearch: style.showsSearch,
             onProviderProfile: style.showsProviderProfile ? { model?.pressProviderHeaderControl(.profile) } : nil,
+            onProviderMenu: style.showsProviderMenu ? { model?.pressProviderHeaderControl(.menu) } : nil,
             providerMenuEntries: style.providerMenus.map { control in
                 let item = control.menuItem(platformName: platform.name)
                 return OverflowEntry(id: "provider-\(control.rawValue)", title: item.title, subtitle: item.subtitle,

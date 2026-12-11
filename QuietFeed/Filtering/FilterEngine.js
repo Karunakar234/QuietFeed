@@ -189,6 +189,29 @@
     });
     return all;
   }
+  // Controls often expose an app hand-off only through an accessibility label or title while
+  // rendering an icon (or unrelated nested text). Text rules should treat those labels as the
+  // control's own text without searching an ancestor banner or ordinary page copy.
+  function controlText(node) {
+    return [
+      node.textContent || '',
+      node.getAttribute('aria-label') || '',
+      node.getAttribute('title') || '',
+      node.getAttribute('value') || ''
+    ];
+  }
+  var APP_PROMPT_TEXT = /^\s*(open|use|get|download|install|switch to|view|continue|watch|listen|play|try)( in| on| with)?( the)?( full| [\w.+&'-]+)? app( experience| instead| now| for more)?\s*$/i;
+  function isAppPromptRule(rule) {
+    return rule.key === 'stay_in_quietfeed' || rule.key === 'hide_open_app_prompt';
+  }
+  function hasMatchingControlText(node, rule) {
+    var values = controlText(node);
+    for (var i = 0; i < values.length; i++) {
+      var value = values[i].trim();
+      if (value && (firstMatch(rule.text, value) || (isAppPromptRule(rule) && APP_PROMPT_TEXT.test(value)))) return true;
+    }
+    return false;
+  }
   function scan() {
     state.timer = null;
     var roots = state.scanRoots;
@@ -256,7 +279,7 @@
       for (var i = 0; i < nodes.length; i++) {
         var n = nodes[i];
         if (n.hasAttribute(HIDDEN)) continue;
-        if (r.label.length ? !hasExactLabel(n, r.label, r.selectors.join(',')) : !firstMatch(r.text, (n.textContent || '').slice(0, 400))) continue;
+        if (r.label.length ? !hasExactLabel(n, r.label, r.selectors.join(',')) : !hasMatchingControlText(n, r)) continue;
         // Changing a switch unhides and rescans everything; count each post only the first time.
         var firstTime = !n.hasAttribute(COUNTED);
         n.setAttribute(COUNTED, '');

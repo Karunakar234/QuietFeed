@@ -1723,6 +1723,8 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(style.showsSearch == PlatformSearchRoute.supports(id), "\(id) search only where verified")
         }
         #expect(PlatformHeaderStyle.forPlatform("amazon_prime").showsSearch)
+        #expect(PlatformHeaderStyle.forPlatform("reddit").showsSearch)
+        #expect(PlatformHeaderStyle.forPlatform("reddit").showsProviderMenu)
         #expect(!PlatformHeaderStyle.forPlatform("instagram").showsSearch)
         #expect(PlatformHeaderStyle.forPlatform("instagram").providerMenus.isEmpty)
     }
@@ -1731,6 +1733,7 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(ProviderHeaderControl.menu.menuItem(platformName: "YouTube").title == "YouTube Menu")
         #expect(ProviderHeaderControl.menu.menuItem(platformName: "YouTube Music").title == "YouTube Music Menu")
         #expect(ProviderHeaderControl.profile.menuItem(platformName: "YouTube Music").title == "YouTube Music Account")
+        #expect(ProviderHeaderControl.search.menuItem(platformName: "Reddit").title == "Search Reddit")
     }
 
     @Test func borderTokenIsTheGlassSurfaceEdge() {
