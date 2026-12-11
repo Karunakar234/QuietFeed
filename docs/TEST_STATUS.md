@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Full header after scrolling (QF-SOCIAL-038) | Xcode `BuildProject(buildForTesting: true)`; `RunSomeTests` (PlatformTabsTests) | 2026-12-11 | Working tree on `2d8856a` | 11 | 11 | 0 | Visual check pending | Build passed in 16.8 s. No simulator UI or device run |
 | Floating chrome simulator run (QF-SOCIAL-036) | Xcode device interaction: InstallAndRun + screenshots/hierarchy (Facebook, YouTube, YouTube Music, Reddit) | 2026-12-11 | `92a28b5` | 9 checks × 4 | 25 | 7 | 4 n/a or partial | iOS 27.2 simulator, existing website data (Facebook already signed in). Failures: footer over home indicator (3), header returns collapsed (3), Reddit duplicate top bar (1). Facebook clock unreadable on white. No crash |
 | YouTube header like YouTube Music (QF-SOCIAL-035) | Xcode `BuildProject(buildForTesting: true)`; `RunSomeTests` (PlatformTabsTests, NavigationGuardTests) | 2026-12-11 | Working tree on `f5e9d60` | 33 | 33 | 0 | Visual/device check pending | Build passed in 41.0 s. No simulator UI or device run |
 | Pages begin below header (QF-SOCIAL-034) | Xcode `BuildProject(buildForTesting: true)`; `RunSomeTests` (PlatformTabsTests, NavigationGuardTests, MediaPlaybackEngineTests) | 2026-12-11 | Working tree on `f5e9d60` | 44 | 44 | 0 | Visual/device check pending | Build passed in 45.36 s. No simulator UI or device run |

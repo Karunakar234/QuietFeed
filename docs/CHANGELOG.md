@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-SOCIAL-038 — header no longer shrinks after scrolling (2026-12-11)
+
+On YouTube, YouTube Music, Reddit and other shared-capsule apps, the header came back after scrolling as the small "Show … browser controls" pill. With floating chrome the capsule already slides fully away while scrolling, so `WebTopBar` is no longer made compact there and always returns full size. Build-for-testing passed; PlatformTabs 11/11. Not checked on screen.
+
 ## QF-SOCIAL-036 — floating chrome checked on the simulator (2026-12-11)
 
 First on-screen check of QF-SOCIAL-021…035 on the iOS 27.2 simulator (Facebook, YouTube, YouTube Music, Reddit). Working: full-screen pages, header below the clock, brand-colour glass borders, content below the header, bars hiding on scroll, Close, Facebook's own bars hidden, no crash. Found: footer overlaps the home indicator, clock unreadable on Facebook's white feed, shared header returns collapsed after scrolling, small hit targets, Reddit's own top bar duplicated. Fixes are QF-SOCIAL-037.

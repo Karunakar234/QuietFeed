@@ -5,7 +5,7 @@
 Simulator run 2026-12-11 (iOS 27.2, 402×874 pt; Facebook, YouTube, YouTube Music, Reddit) confirmed: full-screen pages, header below the clock, brand-colour glass borders, content starting below the header, bars hiding on scroll, Close → Home, Facebook's own header/tab row hidden, no crash. Fix, in order:
 1. **Footer over the home indicator:** footer capsule spans y≈812–864 (indicator zone ≥ 840). Pad the floating footer by the bottom safe-area inset (measure it as for the header) and feed the new top to `setOverlayInsets`.
 2. **Status bar unreadable on Facebook's white feed:** force light-content status bar style is wrong for white pages; give the top safe-area band a subtle dark glass/gradient scrim (or set preferred colour scheme per page luminance) so the clock stays legible.
-3. **Header returns collapsed after scrolling** (YouTube, YouTube Music, Reddit): the shared `browserTopBar` comes back as the minimized "Show … browser controls" pill instead of the full capsule. Make it restore to the full capsule like Facebook when scrolling settles.
+3. ~~Header returns collapsed after scrolling~~ — fixed in QF-SOCIAL-038 (floating capsule never compacts); recheck on screen.
 4. **Small hit targets** in the shared capsule (Close listed 13×13, Back 8×15): give each control a ≥44×44 `contentShape`/frame.
 5. **Reddit's own top bar and search field** still show under our capsule (y≈122–218): hide them as done for Facebook, only with a reliable selector.
 6. **Legibility:** header/footer icons low-contrast over bright media; consider a slightly stronger tint.

@@ -659,7 +659,8 @@ struct PlatformScreen: View {
             title: platform.name,
             platformID: platform.id,
             accountLabel: accountLabel,
-            isCompact: model?.isImmersive ?? false,
+            // Floating chrome slides fully away while scrolling, so it always returns as the full capsule.
+            isCompact: usesFloatingChrome ? false : (model?.isImmersive ?? false),
             showsTitle: !style.logoOnly,
             showsAccountAvatar: style.showsLocalAvatar,
             hasProviderSignInRoute: ProviderSignInRoute.url(for: platform.id) != nil,
