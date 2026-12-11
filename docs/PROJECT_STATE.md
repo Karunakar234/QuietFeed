@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SOCIAL-036 — floating app chrome, first on-screen check (2026-12-11)
+
+QF-SOCIAL-021…035 (full-screen pages with floating clear-glass header/footer in brand colours for every app; Facebook one-line composer header and six-tab footer; YouTube header like YouTube Music) are committed in `92a28b5`. They were checked on the iOS 27.2 simulator: the core layout works with no crash. Open issues: the footer overlaps the home indicator, the clock is unreadable on Facebook's white feed, the shared header returns collapsed after scrolling, hit targets are small, and Reddit's top bar is duplicated (QF-SOCIAL-037). Signed-in device checks are pending.
+
 ## QF-SOCIAL-021 — Facebook capsule footer (2026-12-11)
 
 Facebook's bottom navigation now uses the iOS app's floating capsule style: icon-only Home, Video, Friends, Groups, Notifications and Menu with a selected pill. Messages and Marketplace are still recognized for routing but left to Facebook's header. Live diagnostics clean; build/tests/device not run.

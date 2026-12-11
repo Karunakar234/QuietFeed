@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-SOCIAL-036 — floating chrome checked on the simulator (2026-12-11)
+
+First on-screen check of QF-SOCIAL-021…035 on the iOS 27.2 simulator (Facebook, YouTube, YouTube Music, Reddit). Working: full-screen pages, header below the clock, brand-colour glass borders, content below the header, bars hiding on scroll, Close, Facebook's own bars hidden, no crash. Found: footer overlaps the home indicator, clock unreadable on Facebook's white feed, shared header returns collapsed after scrolling, small hit targets, Reddit's own top bar duplicated. Fixes are QF-SOCIAL-037.
+
 ## QF-SOCIAL-035 — YouTube header matches YouTube Music (2026-12-11)
 
 The YouTube capsule now uses the same layout as YouTube Music: the brand symbol, Search, a provider profile button and Close. The separate ⋮ provider menu was removed. The profile button opens YouTube's own account/sign-in control. Build-for-testing passed; 33/33 (PlatformTabs, NavigationGuard). Not checked on screen.

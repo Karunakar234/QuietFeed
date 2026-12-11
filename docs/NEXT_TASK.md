@@ -1,13 +1,17 @@
 # Next Task
 
-## QF-SOCIAL-036 — verify the floating app chrome on a stable simulator or a signed-in iPhone
+## QF-SOCIAL-037 — fix floating chrome issues found in the QF-SOCIAL-036 simulator run
 
-QF-SOCIAL-021…035 are built and the focused source tests pass (latest: PlatformTabs + NavigationGuard 33/33; with MediaPlaybackEngine 44/44). None of it has been seen on screen.
+Simulator run 2026-12-11 (iOS 27.2, 402×874 pt; Facebook, YouTube, YouTube Music, Reddit) confirmed: full-screen pages, header below the clock, brand-colour glass borders, content starting below the header, bars hiding on scroll, Close → Home, Facebook's own header/tab row hidden, no crash. Fix, in order:
+1. **Footer over the home indicator:** footer capsule spans y≈812–864 (indicator zone ≥ 840). Pad the floating footer by the bottom safe-area inset (measure it as for the header) and feed the new top to `setOverlayInsets`.
+2. **Status bar unreadable on Facebook's white feed:** force light-content status bar style is wrong for white pages; give the top safe-area band a subtle dark glass/gradient scrim (or set preferred colour scheme per page luminance) so the clock stays legible.
+3. **Header returns collapsed after scrolling** (YouTube, YouTube Music, Reddit): the shared `browserTopBar` comes back as the minimized "Show … browser controls" pill instead of the full capsule. Make it restore to the full capsule like Facebook when scrolling settles.
+4. **Small hit targets** in the shared capsule (Close listed 13×13, Back 8×15): give each control a ≥44×44 `contentShape`/frame.
+5. **Reddit's own top bar and search field** still show under our capsule (y≈122–218): hide them as done for Facebook, only with a reliable selector.
+6. **Legibility:** header/footer icons low-contrast over bright media; consider a slightly stronger tint.
+7. Unconfirmed: Facebook closed once on the first scroll after opening (no crash, not reproduced). QuietFeed's hidden tab bar stays in the accessibility tree while a platform is open.
 
-Next, with approval, run on a stable simulator or physical signed-in iPhone. Do not reset website data or account stores. If the app exits, capture an actual crash report/termination reason before changing source. Check:
-- **Every app:** page fills the screen; the floating clear-glass header sits below the clock and the footer above the home indicator, each with the app's brand-colour border; the first content starts below the header and the last item is reachable above the footer; both bars slide away while scrolling down and return when scrolling settles (not under VoiceOver, not while searching); keyboard hides the footer; fullscreen video hides both.
-- **Facebook:** one-line header (avatar + "What's on your mind?", Photos, Search, Menu, Close; long-press Close for page actions); Facebook's own top bar, tab row and composer row are hidden and stay hidden; the six-tab capsule footer navigates and highlights; floating Back appears above the footer when history exists; Search focuses Facebook's field.
-- **YouTube / YouTube Music:** header shows symbol, Search, provider profile (opens YouTube's own account/sign-in) and Close.
+Then rerun the same simulator check. Signed-in device checks below remain pending.
 
 ### Candidate footer verification (DEBUG build launched with `-QFCandidateFooters`, signed in)
 For each tab, tap it from the feed, confirm the page is the intended signed-in destination, the tab highlights, and Back returns to the previous page. Then mark the tab `isVerified` in `PlatformTabs` (and hide the provider's own duplicate bar if it has one) before shipping it.
