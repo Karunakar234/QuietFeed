@@ -103,7 +103,7 @@ private struct LegacyStatsScreen: View {
                     Text(insights.totalHidden, format: .number)
                         .font(TypeRole.stat)
                         .foregroundStyle(Neon.glow)
-                    Text("items filtered")
+                    Text(insights.totalHidden == 1 ? "item filtered" as LocalizedStringKey : "items filtered")
                         .font(TypeRole.body)
                         .foregroundStyle(Theme.color.textMuted)
                 }

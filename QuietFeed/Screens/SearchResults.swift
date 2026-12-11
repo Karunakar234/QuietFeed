@@ -158,7 +158,10 @@ struct SearchResults: View {
                 ContentUnavailableView(
                     "No Local Results",
                     systemImage: "magnifyingglass",
-                    description: Text("Try another search, or use the YouTube action above.")
+                    // Mention the YouTube action only when it is actually shown above.
+                    description: youtube != nil && LocalSearch.youtubeSearchURL(for: search) != nil
+                        ? Text("Try another search, or use the YouTube action above.")
+                        : Text("Try another search.")
                 )
                 .frame(maxWidth: .infinity)
             }

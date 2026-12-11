@@ -13,3 +13,8 @@
 **Tests:** favorite reordering/cancel/hide/widget order and search ranking/routing in `ReliabilityAndPrivacyTests.swift`; run relevant Swift tests plus UI visual checks.
 
 **Pending:** QF-ADAPT-001, screenshot/accessibility recheck.
+
+## QF-GLOBAL-SKIPPER-018 — QF-UI-024 polish (2026-12-10)
+
+No simulator UI run approved, so preview-verifiable polish only. Home header: the title sat 29 pt left of centre because the avatar side (42 pt) was narrower than the two trailing buttons (100 pt); the header now balances both sides when the full title fits and falls back to the compact row otherwise (`ViewThatFits`). Preview at 680 pt: title on the centre line; at 320 pt: compact row, no truncation. Weekly counts say "item" for exactly one (Home insights card, its VoiceOver label, Stats). Home empty-search text mentions the YouTube action only when that button is shown. Build passed via preview; no tests cover these strings. VoiceOver over covered tabs, keyboard checks and the landscape Platforms sheet still need a simulator run.
+

@@ -444,6 +444,47 @@ struct ObsidianHomeHeader: View {
     let openLibrary: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// Width of the two trailing 44 pt buttons and their spacing; the avatar side matches it when balanced.
+    private static let trailingControlsWidth: CGFloat = 44 + Space.s12 + 44
+
+    private func topRow(balanced: Bool) -> some View {
+        HStack(spacing: Space.s12) {
+            Image(systemName: "person.crop.circle.fill")
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(ObsidianGlass.secondaryText, ObsidianGlass.panel)
+                .frame(width: 42, height: 42)
+                .accessibilityLabel("Profile")
+                .frame(width: balanced ? Self.trailingControlsWidth : nil, alignment: .leading)
+
+            Spacer(minLength: 0)
+            if !dynamicTypeSize.isAccessibilitySize {
+                title.fixedSize(horizontal: balanced, vertical: false)
+                Spacer(minLength: 0)
+            }
+
+            Button(action: toggleSearch) {
+                Image(systemName: isSearching ? "xmark" : "magnifyingglass")
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
+            .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
+            .accessibilityLabel(isSearching ? "Close search" : "Search QuietFeed")
+
+            Menu {
+                Button("Edit Home", systemImage: "slider.horizontal.3", action: editHome)
+                Button("Saved Library", systemImage: "books.vertical", action: openLibrary)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .frame(width: 44, height: 44)
+                    .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
+                    .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
+            }
+            .accessibilityLabel("Home actions")
+        }
+    }
+
     /// The brand name. At accessibility sizes it gets its own line, because it can't share a row
     /// with the profile and three 44 pt buttons without truncating.
     private var title: some View {
@@ -456,39 +497,11 @@ struct ObsidianHomeHeader: View {
 
     var body: some View {
         VStack(spacing: Space.s12) {
-            HStack(spacing: Space.s12) {
-                Image(systemName: "person.crop.circle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(ObsidianGlass.secondaryText, ObsidianGlass.panel)
-                    .frame(width: 42, height: 42)
-                    .accessibilityLabel("Profile")
-
-                Spacer(minLength: 0)
-                if !dynamicTypeSize.isAccessibilitySize {
-                    title
-                    Spacer(minLength: 0)
-                }
-
-                Button(action: toggleSearch) {
-                    Image(systemName: isSearching ? "xmark" : "magnifyingglass")
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
-                .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
-                .accessibilityLabel(isSearching ? "Close search" : "Search QuietFeed")
-
-                Menu {
-                    Button("Edit Home", systemImage: "slider.horizontal.3", action: editHome)
-                    Button("Saved Library", systemImage: "books.vertical", action: openLibrary)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: 44, height: 44)
-                        .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
-                        .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
-                }
-                .accessibilityLabel("Home actions")
+            // Centred over the screen when there's room: the avatar side is widened to match the two
+            // trailing buttons. Narrow widths fall back to the compact row so the title doesn't truncate.
+            ViewThatFits(in: .horizontal) {
+                topRow(balanced: true)
+                topRow(balanced: false)
             }
             if dynamicTypeSize.isAccessibilitySize {
                 title.frame(maxWidth: .infinity, alignment: .leading)
@@ -741,5 +754,21 @@ struct ObsidianWatchLaterCard: View {
     }
     .frame(width: 320)
     .padding(.vertical, Space.s16)
+    .background(ObsidianGlass.background)
+}
+
+#Preview("Home header at narrow and wide widths") {
+    @Previewable @State var search = ""
+    @Previewable @FocusState var focused: Bool
+    VStack(spacing: Space.s32) {
+        ForEach([320.0, 680.0], id: \.self) { width in
+            ObsidianHomeHeader(isSearching: false, search: $search, searchFocused: $focused,
+                               toggleSearch: {}, editHome: {}, openLibrary: {})
+                .frame(width: width)
+                // Centre guide: the title should sit on it when there's room.
+                .overlay { Rectangle().fill(.red).frame(width: 1) }
+        }
+    }
+    .padding()
     .background(ObsidianGlass.background)
 }

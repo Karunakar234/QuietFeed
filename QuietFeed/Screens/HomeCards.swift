@@ -593,7 +593,7 @@ struct InsightsCard: View {
                     Text(insights.totalHidden, format: .number)
                         .font(TypeRole.display)
                         .foregroundStyle(Neon.glow)
-                    Text("items filtered this week")
+                    Text(insights.totalHidden == 1 ? "item filtered this week" as LocalizedStringKey : "items filtered this week")
                         .font(TypeRole.footnote)
                         .foregroundStyle(Theme.color.textMuted)
                 }
@@ -628,7 +628,8 @@ struct InsightsCard: View {
             insights.refresh()
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(insights.totalHidden) items filtered this week")
+        .accessibilityLabel(insights.totalHidden == 1 ? "1 item filtered this week" as LocalizedStringKey
+                            : "\(insights.totalHidden) items filtered this week")
     }
 }
 

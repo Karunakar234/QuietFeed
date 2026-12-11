@@ -1,5 +1,9 @@
 # Project State
 
+## QF-GLOBAL-SKIPPER-018 — QF-UI-024 polish (2026-12-10)
+
+No simulator UI run approved, so preview-verifiable polish only. Home header: the title sat 29 pt left of centre because the avatar side (42 pt) was narrower than the two trailing buttons (100 pt); the header now balances both sides when the full title fits and falls back to the compact row otherwise (`ViewThatFits`). Preview at 680 pt: title on the centre line; at 320 pt: compact row, no truncation. Weekly counts say "item" for exactly one (Home insights card, its VoiceOver label, Stats). Home empty-search text mentions the YouTube action only when that button is shown. Build passed via preview; no tests cover these strings. VoiceOver over covered tabs, keyboard checks and the landscape Platforms sheet still need a simulator run.
+
 ## QF-GLOBAL-SKIPPER-017 — simulator re-check of recent UI fixes (2026-12-10)
 
 Owner-approved iPad Air 11-inch (M4) simulator runs, signed out. PASS: Platforms sheet toolbar Done is visible without scrolling and closes the sheet; mini-player Close closes on the first tap 12 pt off the glyph when reveal and tap are chained (an earlier failure came from the 3 s auto-hide expiring between slow automation steps). UNRESOLVED: under a full-screen platform page the tab-bar buttons and Home content still appear in the automation hierarchy, even after moving `accessibilityHidden` onto each tab page and the floating bar inside `MainTabs` (`isCovered`); the hierarchy may include elements VoiceOver skips, so this needs Accessibility Inspector or VoiceOver. SKIPPED: keyboard checks; no on-screen keyboard appeared even after setting the global Simulator `ConnectHardwareKeyboard` to false and relaunching (setting restored to unset afterwards). Native suite 250/251 (1 skipped live YouTube probe).

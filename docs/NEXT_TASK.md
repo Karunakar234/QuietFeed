@@ -1,10 +1,10 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-018 — VoiceOver over covered tabs, and keyboard verification
+## QF-GLOBAL-SKIPPER-019 — VoiceOver over covered tabs, and keyboard verification
 
 Phase 017: Platforms Done and mini-player Close verified on the iPad simulator. Covered tab pages and bar are marked accessibility-hidden, but the automation hierarchy still lists them; keyboard behavior is still unverified because no on-screen keyboard appears in the simulator (global ConnectHardwareKeyboard=false had no effect).
 
-Next: confirm with Accessibility Inspector or VoiceOver whether the covered tabs are reachable; if they are, hide them by removing them from the hierarchy or with an accessibility container approach, and re-check. For the keyboard, ask the owner to toggle I/O > Keyboard > Connect Hardware Keyboard in Simulator (or test on an iPhone/iPad) before re-running. Also look at landscape Platforms sheet rows drawn under the floating tab bar.
+Phase 018 did preview-verifiable QF-UI-024 polish instead (no simulator approval). Next: confirm with Accessibility Inspector or VoiceOver whether the covered tabs are reachable; if they are, hide them by removing them from the hierarchy or with an accessibility container approach, and re-check. For the keyboard, ask the owner to toggle I/O > Keyboard > Connect Hardware Keyboard in Simulator (or test on an iPhone/iPad) before re-running. Also look at landscape Platforms sheet rows drawn under the floating tab bar. Without simulator approval: remaining QF-UI-024 items (Filters search width vs cards, teal band spacing, Filters title style).
 
 Still pending on device: Prime frozen-ad cover release and "Playback stuck" strip; media error codes from real failures.
 
