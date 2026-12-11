@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-GLOBAL-SKIPPER-009 — PiP session identity and regression fixtures
+
+Source `90ffd45` guards PiP request completions by WebView identity and playback generation. Fixtures `4cb4448` cover stale presentation events after closure and replacement in the existing playback state machine; they do not exercise the SwiftUI callback directly. No builds or tests manually executed; native compilation and device behavior unverified.
+
 ## QF-GLOBAL-SKIPPER-008 — observer and PiP shutdown guards
 
 Source `eabfed2` rejects post-shutdown KVO and notification updates, foreground/background entry points and delayed PiP results (completion reports false), and prevents late background audio-session activation. Existing provider filtering and account stores unchanged. Static review only; native compilation, fixtures and device validation pending.
