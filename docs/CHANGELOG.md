@@ -1,5 +1,69 @@
 # Development Changelog
 
+## QF-SOCIAL-035 — YouTube header matches YouTube Music (2026-12-11)
+
+The YouTube capsule now uses the same layout as YouTube Music: the brand symbol, Search, a provider profile button and Close. The separate ⋮ provider menu was removed. The profile button opens YouTube's own account/sign-in control. Build-for-testing passed; 33/33 (PlatformTabs, NavigationGuard). Not checked on screen.
+
+## QF-SOCIAL-034 — pages begin below the header (2026-12-11)
+
+At home or a new page, content started under the floating header because `obscuredContentInsets` alone only adjusts pinned site elements. `setOverlayInsets` now also sets the scroll view's content insets (page begins below the header and ends above the footer), and a new page is moved to just below the header on commit and finish when it sits at its unadjusted top. Build-for-testing passed; 44/44 (PlatformTabs, NavigationGuard, MediaPlaybackEngine). Not checked on screen.
+
+## QF-SOCIAL-033 — full-screen pages with floating bars for every app (2026-12-11)
+
+Every app now uses the Facebook layout: the page fills the entire screen (under the status bar), and the app's header capsule (below the clock) and bottom navigation float over it, sliding away while scrolling down and returning when the scroll settles or reverses. Page insets now use WebKit's `obscuredContentInsets`, so the page starts below the header, ends above the footer, and pinned site headers stay clear of the capsule. Facebook keeps its own header and floating Back; other providers' opt-in immersive layout is unchanged. Build-for-testing passed; 47/47 (PlatformTabs, EdgeControlsPlacement, NavigationGuard, MediaPlaybackEngine). Not checked on screen.
+
+## QF-SOCIAL-032 — see-through capsules (2026-12-11)
+
+Platform capsules (shared header, bottom navigation, Facebook header/Back, floating Back/Close) now use clear Liquid Glass (`.glassEffect(.clear)` with a light black tint for icon legibility) so the page behind stays lightly visible; the brand-coloured border stays. Checked with temporary preview renders over a bright striped background (removed). Build-for-testing passed; 14/14 focused tests. Not checked on device.
+
+## QF-SOCIAL-031 — clear glass capsules with brand-coloured borders (2026-12-11)
+
+Per the owner's direction, platform capsules are now clear glass (light material) with a 1.5 pt border in the app's own colour (YouTube red, Facebook blue, …) and a soft matching glow, instead of a brand-tinted fill. Applies to the shared header capsule, bottom navigation, Facebook header/Back and floating Back/Close; the old header underline is replaced by the border. Fixed a top-highlight band drawn outside the capsule. Build-for-testing passed; 14/14 focused tests; capsules checked in a temporary SwiftUI preview render (removed). Not checked on device.
+
+## QF-SOCIAL-030 — per-app capsule colours (2026-12-11)
+
+Platform capsules now carry each app's own colour (`PlatformAccentProvider`) instead of one shared cyan: the shared header capsule (`platformCapsuleGlass`, also used by the tab browser bars), the bottom navigation in both styles, Facebook's header and floating Back (new `platformTintedGlass`), and the floating Back/Close (tinted Liquid Glass). Dark Obsidian Glass stays underneath for legibility; selected tabs are white with a light pill. Build-for-testing passed; 14/14 focused tests. Not checked on screen.
+
+## QF-SOCIAL-029 — Facebook bars step aside while scrolling; header below the clock (2026-12-11)
+
+While the person scrolls down, Facebook's floating header, footer and Back slide away so the page uses the entire screen; they return when the scroll settles (~0.5 s, `WebModel.isScrollActive`) or reverses. The page keeps its header-to-footer insets, so at rest it spans the original area. VoiceOver keeps the bars visible. Fixed the header overlapping the status-bar clock after the page went full screen: it is now padded by the measured status-bar height (window inset fallback). Build-for-testing passed; 14/14 focused tests. Not checked on screen.
+
+## QF-SOCIAL-028 — Facebook header on one line, no logo (2026-12-11)
+
+Facebook's header is now a single-line capsule: profile photo + "What's on your mind?" + Photo (while the page offers the composer), then Search, Menu and Close. The "f" logo was removed (Home stays in the footer). Build-for-testing passed; 14/14 focused tests. Not checked on screen.
+
+## QF-SOCIAL-027 — Facebook composer in header, floating Back (2026-12-11)
+
+Facebook's header gains a second row while the feed offers it: the person's profile photo (Facebook CDN only, in memory), "What's on your mind?" and Photo, which press Facebook's own composer controls; Facebook's composer row in the page is hidden. Back moved out of the header to a floating glass button above the footer at bottom leading. Page stays full screen. Build-for-testing passed; 15/15 focused tests incl. the avatar URL check; `node --check` OK. Not checked on screen.
+
+## QF-SOCIAL-026 — Facebook page reaches the top edge (2026-12-11)
+
+The platform screen frame now also ignores the top safe area in Facebook's app-style layout; before, it clipped the page below the status bar, leaving an empty strip. The floating header still sits inside the safe area. Build-for-testing passed; 14/14 focused tests. Not checked on screen.
+
+## QF-SOCIAL-025 — Facebook full-screen with floating header and footer (2026-12-11)
+
+In the app-style layout Facebook's page now fills the screen (including under the status bar), and the header capsule and footer capsule float over it instead of taking their own space. `WebModel.setOverlayInsets` applies their measured heights as scroll insets, so the page starts below the header and its last item clears the footer while content scrolls beneath both. Build-for-testing passed; 15/15 focused tests. Not checked on screen.
+
+## QF-SOCIAL-024 — hide Facebook's own tab strip (2026-12-11)
+
+Facebook's tab strip under its top bar (Home, Video, Friends, …) is now hidden while QuietFeed's header and footer replace it. Fixed a loop where the script hid the row, then stopped recognizing its now-hidden links and showed it again; added a backup that finds the strip by position (compact full-width strip near the top with ≥3 recognized destinations), including inside Facebook's main region. Footer taps still use Facebook's own links in the hidden strip. Build-for-testing passed; focused tests 12/12; `node --check` OK. Not checked on screen.
+
+## QF-SOCIAL-023 — Facebook header capsule with Close (2026-12-11)
+
+Facebook's header is now one floating Obsidian Glass capsule: Back (when available), the "f" mark, Search, Menu and Close at the right. The floating Back/Close pair is removed for Facebook; page actions (Show Header, Refresh, Filters, …) moved to a long-press on the header's Close. Build-for-testing passed; PlatformTabsTests + EdgeControlsPlacementTests 14/14. Not checked on screen.
+
+## QF-SOCIAL-022 — Facebook minimal header (2026-12-11)
+
+In the default app-style layout, Facebook gets QuietFeed's own header with only the "f" mark (Home), Search and Menu (three lines). Facebook's own top bar (logo, create, search, Messenger) is hidden by the page script while that header is shown, and returns with Show Header or while its search field is in use. Search uses Facebook's own control or `/search/`. Build-for-testing passed; focused tests 12/12; script syntax checked with `node --check`. Not checked on screen.
+
+## QF-SOCIAL-021 — Facebook capsule footer (2026-12-11)
+
+Facebook's QuietFeed footer now mirrors the iOS app reference: a floating Obsidian Glass capsule with icon-only tabs (Home, Video, Friends, Groups, Notifications, Menu) and a tinted pill behind the selected tab. Messages and Marketplace remain in Facebook's own header. Other providers keep the labeled bar. Fixed the bar never appearing: Swift rejected navigation reports above 6 ids while the page script reports up to 8; the six tabs now always show and open their route in place when Facebook's own link is not recognized. Xcode live diagnostics are clean; build, tests and device validation were not run.
+
+## QF-SOCIAL-019 — Facebook native-app layout default (2026-12-11)
+
+Facebook now opens in the immersive provider layout when no saved layout choice exists, keeps its recognized live bottom navigation visible there, and no longer couples that navigation bridge to Hide header. Stored layout choices, keyboard/fullscreen safeguards, live-link routing and the website-navigation fallback remain intact. Xcode live diagnostics are clean; build, tests and device validation were not run.
+
 ## QF-SOCIAL-017 — validate social chrome defaults and runtime (2026-12-11)
 
 Corrected Facebook's bundled Hide header default to off so the shared capsule is the actual default. The requested native selection passes 38/38 after the fix. TikTok's full-app promotion was absent in the simulator and is verified for that state. Facebook visual validation remains pending because the app exited both while loading Facebook and, on a fresh run, before interaction; no actionable crash reason was captured.

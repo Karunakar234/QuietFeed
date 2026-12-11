@@ -1,5 +1,13 @@
 # Project State
 
+## QF-SOCIAL-021 — Facebook capsule footer (2026-12-11)
+
+Facebook's bottom navigation now uses the iOS app's floating capsule style: icon-only Home, Video, Friends, Groups, Notifications and Menu with a selected pill. Messages and Marketplace are still recognized for routing but left to Facebook's header. Live diagnostics clean; build/tests/device not run.
+
+## QF-SOCIAL-019 — Facebook native-app layout default (2026-12-11)
+
+Facebook now defaults to the immersive provider layout when no layout preference has been saved: Facebook's own header remains at the top, its feed fills the browser, and QuietFeed's recognized live Facebook destinations remain in the bottom Obsidian Glass navigation. A person's stored Show Header or Immersive Layout choice still wins. The Facebook navigation bridge is no longer coupled to Hide header, so that filter continues to control the provider header's scroll behavior without removing the bottom replacement. Other providers keep their existing defaults. Xcode live diagnostics are clean for the three edited Swift files; builds, tests and device validation were not run under the current validation rule.
+
 ## QF-SOCIAL-017 — social chrome validation checkpoint (2026-12-11)
 
 Validation found and fixed one registry mismatch: Facebook's bundled Hide header default was still on, contradicting the capsule-default behavior and failing `socialPlatformsAreRegisteredWithExperimentalSponsoredRules`. It is now off for new/default settings; existing user choices remain stored. Build for testing passed and the requested PlatformTabs, LauncherLink and NavigationGuard selection passed 38/38 after the fix. Simulator runtime: TikTok loaded and the “Get the full app experience” promotion was absent, so dismissal is verified for that state. Facebook could not be inspected because the app unexpectedly exited; a fresh follow-up reproduced the exit immediately after install/run, before Facebook interaction. Captured output had XPC warnings and stdout closure but no exception, assertion, signal or termination reason, so no cause is claimed. Facebook footer and Open app removal remain pending on a physical iPhone or a stable simulator run.

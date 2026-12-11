@@ -1,12 +1,13 @@
 # Next Task
 
-## QF-SOCIAL-018 — verify Facebook app-style chrome on a physical iPhone or stable simulator
+## QF-SOCIAL-036 — verify the floating app chrome on a stable simulator or a signed-in iPhone
 
-QF-SOCIAL-008 is built and its source-level tests pass (QF-SOCIAL-009: native 43/43, JS 233/233). Remaining evidence needs a signed-in iPhone.
+QF-SOCIAL-021…035 are built and the focused source tests pass (latest: PlatformTabs + NavigationGuard 33/33; with MediaPlaybackEngine 44/44). None of it has been seen on screen.
 
-QF-SOCIAL-017 built successfully and the requested PlatformTabs, LauncherLink and NavigationGuard selection passes 38/38. TikTok promotion dismissal is verified in the current simulator state. Facebook runtime checks remain blocked: the simulator app exited while Facebook loaded, and a fresh follow-up exited immediately after install/run. No exception, signal or termination reason was captured, so do not infer a source cause from the XPC warnings alone.
-
-Next, use a physical signed-in iPhone or a simulator run that remains stable. Do not reset website data or account stores. Verify Facebook's bottom app-style navigation and Open app removal first; if the app exits again, capture an actual crash report/termination reason before changing source.
+Next, with approval, run on a stable simulator or physical signed-in iPhone. Do not reset website data or account stores. If the app exits, capture an actual crash report/termination reason before changing source. Check:
+- **Every app:** page fills the screen; the floating clear-glass header sits below the clock and the footer above the home indicator, each with the app's brand-colour border; the first content starts below the header and the last item is reachable above the footer; both bars slide away while scrolling down and return when scrolling settles (not under VoiceOver, not while searching); keyboard hides the footer; fullscreen video hides both.
+- **Facebook:** one-line header (avatar + "What's on your mind?", Photos, Search, Menu, Close; long-press Close for page actions); Facebook's own top bar, tab row and composer row are hidden and stay hidden; the six-tab capsule footer navigates and highlights; floating Back appears above the footer when history exists; Search focuses Facebook's field.
+- **YouTube / YouTube Music:** header shows symbol, Search, provider profile (opens YouTube's own account/sign-in) and Close.
 
 ### Candidate footer verification (DEBUG build launched with `-QFCandidateFooters`, signed in)
 For each tab, tap it from the feed, confirm the page is the intended signed-in destination, the tab highlights, and Back returns to the previous page. Then mark the tab `isVerified` in `PlatformTabs` (and hide the provider's own duplicate bar if it has one) before shipping it.

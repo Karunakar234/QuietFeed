@@ -1658,6 +1658,14 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformTabs.facebookDestinations.map(\.id) == [
             "home", "watch", "friends", "groups", "messages", "notifications", "marketplace", "menu"
         ])
+        // The footer follows Facebook's iOS tab bar; Messages and Marketplace stay in Facebook's header.
+        #expect(PlatformTabs.facebookFooterIDs == ["home", "watch", "friends", "groups", "notifications", "menu"])
+        // The header's profile photo is accepted only from Facebook's HTTPS image CDN.
+        #expect(WebModel.facebookAvatarURL("https://scontent.xx.fbcdn.net/v/p.jpg") != nil)
+        #expect(WebModel.facebookAvatarURL("http://scontent.xx.fbcdn.net/v/p.jpg") == nil)
+        #expect(WebModel.facebookAvatarURL("https://fbcdn.net.example.com/p.jpg") == nil)
+        #expect(WebModel.facebookAvatarURL("https://example.com/p.jpg") == nil)
+        #expect(WebModel.facebookAvatarURL(nil) == nil)
         #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/")) == "home")
         #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/friends/requests/")) == "friends")
         #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/groups/feed/")) == "groups")
@@ -1677,6 +1685,13 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformScreen.immersiveDefaultsKey("facebook") != PlatformScreen.immersiveDefaultsKey("tiktok"))
     }
 
+    @Test func facebookDefaultsToAppStyleWhileStoredLayoutChoicesWin() {
+        #expect(PlatformScreen.immersivePreference(platformID: "facebook", storedValue: nil))
+        #expect(!PlatformScreen.immersivePreference(platformID: "tiktok", storedValue: nil))
+        #expect(!PlatformScreen.immersivePreference(platformID: "facebook", storedValue: false))
+        #expect(PlatformScreen.immersivePreference(platformID: "tiktok", storedValue: true))
+    }
+
     /// YouTube's signed-out pill is hidden by the skin only because this route keeps sign-in reachable.
     @Test func youTubeSignInRouteIsTheProvidersOwnPage() {
         #expect(ProviderSignInRoute.url(for: "youtube")?.absoluteString == "https://m.youtube.com/signin")
@@ -1684,10 +1699,11 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 
     @Test func youTubeHeadersUseTheSharedCapsuleLogoOnlyWithoutTheLocalAvatar() {
-        // QF-UNIFIED-HEADER-010: Back | symbol | Search | page actions | Close, plus YouTube Music's profile.
+        // QF-UNIFIED-HEADER-010: Back | symbol | Search | page actions | profile | Close. YouTube matches
+        // YouTube Music (QF-SOCIAL-035): its account control is the capsule's profile button.
         let youtube = PlatformHeaderStyle.forPlatform("youtube")
-        #expect(youtube.logoOnly && !youtube.showsLocalAvatar && youtube.showsSearch && !youtube.showsProviderProfile)
-        #expect(youtube.providerMenus == [.menu])
+        #expect(youtube.logoOnly && !youtube.showsLocalAvatar && youtube.showsSearch && youtube.showsProviderProfile)
+        #expect(youtube.providerMenus.isEmpty)
         let music = PlatformHeaderStyle.forPlatform("youtube_music")
         #expect(music.logoOnly && !music.showsLocalAvatar && music.showsSearch && music.showsProviderProfile)
         #expect(music.providerMenus == [.menu, .moreMenu])

@@ -402,14 +402,26 @@ enum PlatformTabs {
 
     static let facebookDestinations = [
         FacebookDestination(id: "home", title: "Home", symbol: "house.fill", paths: ["/", "/home.php"]),
-        FacebookDestination(id: "watch", title: "Watch", symbol: "play.rectangle", paths: ["/watch", "/reel", "/reels"]),
+        FacebookDestination(id: "watch", title: "Video", symbol: "play.rectangle.on.rectangle", paths: ["/watch", "/reel", "/reels"]),
         FacebookDestination(id: "friends", title: "Friends", symbol: "person.2", paths: ["/friends", "/friends/requests"]),
-        FacebookDestination(id: "groups", title: "Groups", symbol: "person.3", paths: ["/groups", "/groups/feed"]),
+        FacebookDestination(id: "groups", title: "Groups", symbol: "person.2.circle", paths: ["/groups", "/groups/feed"]),
         FacebookDestination(id: "messages", title: "Messages", symbol: "message", paths: ["/messages", "/messages/t"]),
         FacebookDestination(id: "notifications", title: "Alerts", symbol: "bell", paths: ["/notifications", "/notifications.php"]),
         FacebookDestination(id: "marketplace", title: "Market", symbol: "storefront", paths: ["/marketplace"]),
-        FacebookDestination(id: "menu", title: "Menu", symbol: "line.3.horizontal", paths: ["/bookmarks", "/menu", "/me"])
+        FacebookDestination(id: "menu", title: "Menu", symbol: "person.crop.circle", paths: ["/bookmarks", "/menu", "/me"])
     ]
+
+    /// The footer mirrors Facebook's iOS app tab bar. Messages and Marketplace stay reachable through
+    /// Facebook's own header, so they are recognized for routing but not repeated in the footer.
+    static let facebookFooterIDs = ["home", "watch", "friends", "groups", "notifications", "menu"]
+
+    /// The destination's first path on the current Facebook host (m.facebook.com when unknown).
+    static func facebookURL(for destination: FacebookDestination, currentURL: URL?) -> URL? {
+        let hosts = ["facebook.com", "m.facebook.com", "www.facebook.com"]
+        let host = currentURL?.host.flatMap { hosts.contains($0) ? $0 : nil } ?? "m.facebook.com"
+        guard let path = destination.paths.first else { return nil }
+        return URL(string: "https://\(host)\(path == "/" ? "/" : path + "/")")
+    }
 
     static func activeFacebookDestinationID(for url: URL?) -> String? {
         guard url?.scheme == "https", let host = url?.host,
@@ -535,7 +547,8 @@ enum ProviderHeaderControl: String, CaseIterable {
     case menu
     /// YouTube Music's ⋮ menu (settings, help, terms).
     case moreMenu
-    /// YouTube Music's own profile control: Sign in while signed out, the account menu once signed in.
+    /// The provider's own profile control: Sign in while signed out, the account menu once signed in
+    /// (YouTube Music's settings button; YouTube's top-bar avatar or ⋮).
     case profile
 
     /// How the control is offered in page actions. Plain labels; no provider data.
@@ -571,8 +584,11 @@ struct PlatformHeaderStyle: Equatable {
     static func forPlatform(_ id: String) -> PlatformHeaderStyle {
         switch id {
         case "youtube":
+            // Same capsule as YouTube Music: symbol, Search, the provider's own profile control, Close.
+            // YouTube's account control is its top bar's avatar (⋮ signed out), so it is the profile
+            // button rather than a separate page-actions entry.
             return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
-                                       providerMenus: [.menu])
+                                       showsProviderProfile: true, providerMenus: [])
         case "youtube_music":
             return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
                                        showsProviderProfile: true, providerMenus: [.menu, .moreMenu])

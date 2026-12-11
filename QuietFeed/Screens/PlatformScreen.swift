@@ -37,6 +37,7 @@ struct PlatformScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Query private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @Query private var watchLaterItems: [WatchLaterItem]
@@ -52,7 +53,15 @@ struct PlatformScreen: View {
     /// composer, so it shows in the top corner on the same side; the chosen corner is kept.
     @State private var isKeyboardVisible = false
     private var shownEdgeCorner: EdgeControlsPlacement.Corner {
-        isKeyboardVisible ? EdgeControlsPlacement.Corner(isTop: true, isLeading: edgeCorner.isLeading) : edgeCorner
+        if isKeyboardVisible {
+            return EdgeControlsPlacement.Corner(isTop: true, isLeading: edgeCorner.isLeading)
+        }
+        // Facebook's logo and primary actions occupy both top corners. Keep QuietFeed's recovery
+        // controls above the bottom navigation instead of obscuring the provider header.
+        if platform.id == "facebook" {
+            return EdgeControlsPlacement.Corner(isTop: false, isLeading: edgeCorner.isLeading)
+        }
+        return edgeCorner
     }
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
@@ -114,7 +123,45 @@ struct PlatformScreen: View {
     static func usesImmersiveLayout(platformID: String, prefersImmersive: Bool) -> Bool {
         prefersImmersive && edgeToEdgePlatformIDs.contains(platformID)
     }
+    /// Facebook opens like its native app on first use: provider header, feed, then app-style navigation.
+    /// A stored choice still wins, so Show Header and Immersive Layout remain reversible.
+    static func immersivePreference(platformID: String, storedValue: Bool?) -> Bool {
+        storedValue ?? (platformID == "facebook")
+    }
     @State private var prefersImmersive = false
+    /// Facebook's app-style layout: its own one-line header, capsule footer and floating Back.
+    private var isFacebookAppStyle: Bool { platform.id == "facebook" && isEdgeToEdge }
+    /// Every app's page fills the entire screen and its header and footer float over it (QF-SOCIAL-033).
+    /// Only the opt-in immersive layout of other providers keeps its own floating Back/Close instead.
+    private var usesFloatingChrome: Bool { !isEdgeToEdge || isFacebookAppStyle }
+    @State private var webFrame: CGRect = .zero
+    @State private var statusBarHeight: CGFloat = 0
+    /// Keeps the floating header clear of the clock; the window's inset covers the case where the
+    /// measured safe area reads zero because the screen extends under the status bar.
+    private var floatingHeaderTopInset: CGFloat {
+        #if canImport(UIKit)
+        max(statusBarHeight, model?.webView.window?.safeAreaInsets.top ?? 0)
+        #else
+        statusBarHeight
+        #endif
+    }
+    /// While the person scrolls down, the floating header, footer and Back step aside so the page uses
+    /// the entire screen; they return when the scroll settles or reverses. VoiceOver and an open search
+    /// field keep them.
+    private var chromeHidden: Bool {
+        usesFloatingChrome && !voiceOverEnabled && !showSearch
+            && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
+    }
+    @State private var overlayHeaderBottom: CGFloat?
+    @State private var overlayFooterTop: CGFloat?
+    /// The page area covered by the floating header and footer, applied as scroll insets.
+    private var overlayInsets: EdgeInsets {
+        guard usesFloatingChrome, webFrame.height > 0 else { return EdgeInsets() }
+        let top = overlayHeaderBottom.map { $0 - webFrame.minY } ?? 0
+        // A small gap so the last item clears the floating capsule.
+        let bottom = overlayFooterTop.map { webFrame.maxY - $0 + Space.s4 } ?? 0
+        return EdgeInsets(top: max(0, top), leading: 0, bottom: max(0, bottom), trailing: 0)
+    }
     private var isEdgeToEdge: Bool { Self.usesImmersiveLayout(platformID: platform.id, prefersImmersive: prefersImmersive) }
     /// DEBUG only: shows candidate footer tabs (`-QFCandidateFooters`) so routes can be checked signed in.
     private static var showsCandidateFooters: Bool {
@@ -231,12 +278,6 @@ struct PlatformScreen: View {
             // Only true fullscreen video hides app chrome.
             let barHidden = !minimized && videoFullscreen
             VStack(spacing: 0) {
-                if !minimized && !barHidden && !isEdgeToEdge {
-                    browserTopBar
-                    .accessibilityFocused($accessibilityFocus, equals: .browserControls)
-                    .gesture(swipeDownToMinimize)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
                 // With QuietFeed's header hidden, Back and Close sit centred in a slim strip of their
                 // own above the page, so they never cover the site's controls. Sites get them inside
                 // their own bar instead, and the strip only if that bar still can't be found once the
@@ -245,6 +286,7 @@ struct PlatformScreen: View {
                     && (!usesSiteBarLayout || (model?.siteNavAnchor == .missing && !isPageLoading)) {
                     FloatingControls(
                         platformName: platform.name,
+                        accent: PlatformAccentProvider.color(for: platform.id),
                         showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
                         backReturnsToChat: model?.isSingleItem ?? false,
                         // Always there, dimmed when unavailable, so it never disappears or
@@ -260,6 +302,9 @@ struct PlatformScreen: View {
                     if let model {
                         WebViewContainer(model: model, colorScheme: colorScheme)
                             .accessibilityHidden(minimized)
+                            // The page fills the screen, under the status bar and the floating bars.
+                            .ignoresSafeArea(.container, edges: usesFloatingChrome && !minimized ? .top : [])
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { webFrame = $0 }
                         if !minimized { overlay(for: model) }
                     } else {
                         ProgressView().accessibilityLabel("Loading")
@@ -288,10 +333,67 @@ struct PlatformScreen: View {
                         .padding(12)
                         .background(Theme.color.bg)
                     }
-                    // Hidden while typing (it would ride over a comment composer) and in the immersive layout.
-                    if !platformTabs.isEmpty && !minimized && !videoFullscreen && !isKeyboardVisible && !isEdgeToEdge {
-                        PlatformNavigationBar(items: platformTabs)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                // Every app: header and footer float over the full-screen page.
+                .overlay(alignment: .top) {
+                    if usesFloatingChrome && !minimized && !videoFullscreen {
+                        Group {
+                            if isFacebookAppStyle {
+                                FacebookHeader(
+                                    composer: model?.facebookComposer,
+                                    onCompose: { model?.pressFacebookComposer(photos: $0) },
+                                    onSearch: { model?.openFacebookSearch() },
+                                    onMenu: { model?.pressFacebookDestination("menu") },
+                                    onClose: { close() },
+                                    pageActions: AnyView(edgePageActions)
+                                )
+                            } else {
+                                browserTopBar
+                                    .accessibilityFocused($accessibilityFocus, equals: .browserControls)
+                            }
+                        }
+                        .padding(.top, floatingHeaderTopInset)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .gesture(swipeDownToMinimize)
+                        // Measured only while shown, so the page keeps its insets while the bars are away.
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
+                            if !chromeHidden { overlayHeaderBottom = $0 }
+                        }
+                        .onDisappear { overlayHeaderBottom = nil }
+                        .offset(y: chromeHidden ? -160 : 0)
+                        .opacity(chromeHidden ? 0 : 1)
+                        .allowsHitTesting(!chromeHidden)
+                        .accessibilityHidden(chromeHidden)
+                        .animation(reduceMotion ? nil : Motion.gentle, value: chromeHidden)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if usesFloatingChrome && !minimized && !videoFullscreen {
+                        VStack(alignment: .leading, spacing: Space.s8) {
+                            // Facebook's Back keeps its floating place: bottom leading, just above the footer.
+                            // Other apps have Back in their header capsule.
+                            if isFacebookAppStyle && ((model?.isSingleItem ?? false) || (model?.canGoBack ?? false)) {
+                                FacebookFloatingBack(returnsToChat: model?.isSingleItem ?? false) { model?.goBack() }
+                                    .padding(.leading, Space.s12)
+                                    .transition(.opacity)
+                            }
+                            // Hidden while typing so it does not cover a comment composer.
+                            if !platformTabs.isEmpty && !isKeyboardVisible {
+                                PlatformNavigationBar(items: platformTabs, style: platform.id == "facebook" ? .capsule : .labeled,
+                                                      accent: PlatformAccentProvider.color(for: platform.id))
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
+                                        if !chromeHidden { overlayFooterTop = $0 }
+                                    }
+                                    .onDisappear { overlayFooterTop = nil }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .offset(y: chromeHidden ? 160 : 0)
+                        .opacity(chromeHidden ? 0 : 1)
+                        .allowsHitTesting(!chromeHidden)
+                        .accessibilityHidden(chromeHidden)
+                        .animation(reduceMotion ? nil : Motion.gentle, value: chromeHidden)
                     }
                 }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
@@ -302,6 +404,7 @@ struct PlatformScreen: View {
                        case .visible(let slot) = model?.siteNavAnchor {
                         FloatingControls(
                             platformName: platform.name,
+                            accent: PlatformAccentProvider.color(for: platform.id),
                             showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
                             backReturnsToChat: model?.isSingleItem ?? false,
                             keepsBackSlot: true,
@@ -319,6 +422,7 @@ struct PlatformScreen: View {
                         && (model?.siteNavAnchor ?? .missing) == .missing {
                         FloatingControls(
                             platformName: platform.name,
+                            accent: PlatformAccentProvider.color(for: platform.id),
                             showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
                             backReturnsToChat: model?.isSingleItem ?? false,
                             keepsBackSlot: true,
@@ -329,12 +433,14 @@ struct PlatformScreen: View {
                     }
                 }
                 .overlay {
-                    if isEdgeToEdge && !minimized && !videoFullscreen {
+                    // Facebook's header capsule carries Back and Close, so it gets no floating pair.
+                    if isEdgeToEdge && !minimized && !videoFullscreen && platform.id != "facebook" {
                         GeometryReader { area in
                             let scrolledAway = model?.isImmersive == true
                             let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
                             FloatingControls(
                                 platformName: platform.name,
+                                accent: PlatformAccentProvider.color(for: platform.id),
                                 showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
                                 backReturnsToChat: model?.isSingleItem ?? false,
                                 keepsBackSlot: true,
@@ -376,8 +482,16 @@ struct PlatformScreen: View {
             .gesture(miniDragGesture(in: geo.size, miniSize: miniSize), including: minimized ? .all : .none)
         }
         // Every provider uses the same edge-to-edge browser viewport at the bottom.
-        // The native top bar still keeps content clear of the status area.
-        .ignoresSafeArea(.container, edges: session.isMinimized ? [] : .bottom)
+        // The native top bar still keeps content clear of the status area. Facebook's app-style layout
+        // also reaches the top edge (the page runs under the status bar; its floating header stays
+        // inside the safe area), otherwise the screen frame clips the page below the status bar.
+        .ignoresSafeArea(.container, edges: session.isMinimized ? [] : (usesFloatingChrome ? .vertical : .bottom))
+        // The status bar height, read by a view that keeps the safe area: Facebook's floating header sits
+        // below the clock even though the page runs under it.
+        .background {
+            Color.clear
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusBarHeight = $0 }
+        }
         // Full screen covers the tabs edge to edge; the mini-player leaves them visible and usable.
         .background {
             if session.isMinimized {
@@ -406,7 +520,11 @@ struct PlatformScreen: View {
         }
         #endif
         .task {
-            prefersImmersive = UserDefaults.standard.bool(forKey: Self.immersiveDefaultsKey(platform.id))
+            let immersiveKey = Self.immersiveDefaultsKey(platform.id)
+            prefersImmersive = Self.immersivePreference(
+                platformID: platform.id,
+                storedValue: UserDefaults.standard.object(forKey: immersiveKey) as? Bool
+            )
             edgeCorner = EdgeControlsPlacement.Corner(
                 rawValue: UserDefaults.standard.string(forKey: EdgeControlsPlacement.defaultsKey(platform.id)))
             start()
@@ -431,6 +549,17 @@ struct PlatformScreen: View {
         .onChange(of: toggles) { _, new in
             guard !filtersPaused else { return }
             model?.updateRules(ruleStore.enabledRules(for: platform.id, toggles: new))
+        }
+        // Facebook's own top bar is hidden only while QuietFeed's Facebook header replaces it.
+        .onChange(of: isEdgeToEdge, initial: true) { _, edgeToEdge in
+            model?.setFacebookHeaderReplaced(edgeToEdge)
+        }
+        .onChange(of: model == nil) { _, _ in
+            model?.setFacebookHeaderReplaced(isEdgeToEdge)
+            model?.setOverlayInsets(top: overlayInsets.top, bottom: overlayInsets.bottom)
+        }
+        .onChange(of: overlayInsets) { _, insets in
+            model?.setOverlayInsets(top: insets.top, bottom: insets.bottom)
         }
         .onChange(of: connectivity.isOnline) { _, online in
             model?.connectivityChanged(isOnline: online)
@@ -476,7 +605,8 @@ struct PlatformScreen: View {
         if platform.id == "facebook" {
             let active = PlatformTabs.activeFacebookDestinationID(for: model?.currentURL)
             return PlatformTabs.facebookDestinations.compactMap { destination in
-                guard model?.facebookNavigationIDs.contains(destination.id) == true else { return nil }
+                // Always shown: recognized tabs press Facebook's own link, others open their route in place.
+                guard PlatformTabs.facebookFooterIDs.contains(destination.id) else { return nil }
                 return PlatformNavigationBar.Item(
                     id: destination.id,
                     title: destination.title,
@@ -571,8 +701,11 @@ struct PlatformScreen: View {
 
     /// Long-press on the floating Close in edge-to-edge layout: the page actions the capsule would offer.
     @ViewBuilder private var edgePageActions: some View {
-        Button("Move Controls to Next Corner", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
-            moveEdgeControls(to: edgeCorner.next)
+        // Facebook's Back and Close live in its header capsule, so there are no floating controls to move.
+        if platform.id != "facebook" {
+            Button("Move Controls to Next Corner", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
+                moveEdgeControls(to: edgeCorner.next)
+            }
         }
         Button("Show Header", systemImage: "rectangle.topthird.inset.filled") { setImmersive(false) }
         if model?.authStatus != .signedIn {
@@ -1130,8 +1263,106 @@ struct PlatformSwitcherSheet: View {
     }
 }
 
-/// The floating platform navigation: an Obsidian Glass surface with the cyan selected state and a
-/// restrained glow. Items are supplied by the platform screen, so the bar never decides destinations.
+/// Facebook's Back in the app-style layout: a floating glass circle above the footer.
+private struct FacebookFloatingBack: View {
+    let returnsToChat: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .frame(width: Layout.minTap, height: Layout.minTap)
+                .platformTintedGlass(Circle(), accent: PlatformAccentProvider.color(for: "facebook"))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(returnsToChat ? "Back to Chat" : "Back")
+    }
+}
+
+/// Facebook's header in the app-style layout: one floating Obsidian Glass capsule on a single line.
+/// While the page offers Facebook's composer: profile photo, "What's on your mind?" and Photo (they press
+/// Facebook's own controls; its row in the page is hidden). Always: Search, Menu (three lines) and Close
+/// (long-press for page actions).
+private struct FacebookHeader: View {
+    let composer: WebModel.FacebookComposer?
+    let onCompose: (_ photos: Bool) -> Void
+    let onSearch: () -> Void
+    let onMenu: () -> Void
+    let onClose: () -> Void
+    let pageActions: AnyView
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if let composer {
+                composerButton(composer)
+                if composer.hasPhotos {
+                    headerButton("photo.on.rectangle", label: "Add Photos to a Post") { onCompose(true) }
+                }
+            } else {
+                Spacer(minLength: 0)
+            }
+            headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
+            headerButton("line.3.horizontal", label: "Facebook Menu", action: onMenu)
+            headerButton("xmark", label: "Close Facebook", action: onClose)
+                .contextMenu { pageActions }
+                .accessibilityHint("Touch and hold for page actions.")
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, composer == nil ? 6 : 5)
+        .padding(.trailing, 2)
+        .padding(.vertical, 2)
+        // Facebook's own blue on the dark glass.
+        .platformTintedGlass(Capsule(style: .continuous), accent: PlatformAccentProvider.color(for: "facebook"))
+        .padding(.horizontal, Space.s12)
+        .padding(.vertical, Space.s4)
+    }
+
+    private func composerButton(_ composer: WebModel.FacebookComposer) -> some View {
+        Button { onCompose(false) } label: {
+            HStack(spacing: 6) {
+                AsyncImage(url: composer.avatar) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable()
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                }
+                .frame(width: 34, height: 34)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+                Text("What's on your mind?")
+                    .font(.subheadline)
+                    .foregroundStyle(ObsidianGlass.primaryText.opacity(0.85))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Space.s8)
+                    .frame(minHeight: 34)
+                    .background(Capsule(style: .continuous).fill(.white.opacity(0.14)))
+            }
+            .frame(minHeight: Layout.minTap)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("What's on your mind? Create a Facebook post")
+    }
+
+    private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .frame(minWidth: 40, minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
+    }
+}
+
+/// The floating platform navigation: Obsidian Glass tinted with the platform's own colour, with a bright
+/// selected state. Items are supplied by the platform screen, so the bar never decides destinations.
 private struct PlatformNavigationBar: View {
     struct Item: Identifiable {
         let id: String
@@ -1141,7 +1372,14 @@ private struct PlatformNavigationBar: View {
         let action: () -> Void
     }
 
+    /// `labeled`: icon over title in a rounded panel. `capsule`: Facebook's iOS app style, a floating
+    /// capsule of icon-only tabs with a tinted pill behind the selected one (titles stay for VoiceOver).
+    enum Style { case labeled, capsule }
+
     let items: [Item]
+    var style: Style = .labeled
+    /// The platform's accent (`PlatformAccentProvider`); each app's bar carries its own colour.
+    var accent: Color = ObsidianGlass.cyan
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Compact height (iPhone landscape): a shorter row, icon beside label, and a capped width, so the bar
     /// takes less of the short screen.
@@ -1149,6 +1387,42 @@ private struct PlatformNavigationBar: View {
     private var isShort: Bool { verticalSizeClass == .compact }
 
     var body: some View {
+        switch style {
+        case .labeled: labeledBar
+        case .capsule: capsuleBar
+        }
+    }
+
+    private var capsuleBar: some View {
+        HStack(spacing: 2) {
+            ForEach(items) { item in
+                Button(action: item.action) {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 22, weight: item.isActive ? .semibold : .regular))
+                        .symbolVariant(item.isActive ? .fill : .none)
+                        .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
+                        .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 50)
+                        .background {
+                            if item.isActive {
+                                Capsule(style: .continuous)
+                                    .fill(.white.opacity(0.20))
+                            }
+                        }
+                        .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(item.isActive ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .platformTintedGlass(Capsule(style: .continuous), accent: accent)
+        .frame(maxWidth: isShort ? 520 : .infinity)
+        .padding(.horizontal, Space.s12)
+        .padding(.bottom, Space.s4)
+    }
+
+    private var labeledBar: some View {
         HStack(spacing: Space.s4) {
             ForEach(items) { item in
                 Button(action: item.action) {
@@ -1156,7 +1430,7 @@ private struct PlatformNavigationBar: View {
                     layout {
                         Image(systemName: item.symbol)
                             .font(.system(size: 20, weight: .semibold))
-                            .shadow(color: item.isActive ? ObsidianGlass.cyan.opacity(0.55) : .clear, radius: 6)
+                            .shadow(color: item.isActive ? .white.opacity(0.45) : .clear, radius: 6)
                         // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
                         if !dynamicTypeSize.isAccessibilitySize {
                             Text(item.title)
@@ -1164,7 +1438,7 @@ private struct PlatformNavigationBar: View {
                                 .lineLimit(1)
                         }
                     }
-                    .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
+                    .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.72))
                     .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 52)
                     .contentShape(Rectangle())
                 }
@@ -1174,22 +1448,7 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(6)
-        // Restrained glass: one translucent surface, a faint top-edge reflection, and the cyan-tinted
-        // edge. No bottom reflection band.
-        .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(ObsidianGlass.panel.opacity(0.94))
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [.white.opacity(0.10), .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 10)
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(ObsidianGlass.cyan.opacity(0.22), lineWidth: 0.8)
-        }
-        .shadow(color: ObsidianGlass.restrainedShadow, radius: 7, y: 4)
+        .platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
         .frame(maxWidth: isShort ? 520 : .infinity)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
@@ -1401,6 +1660,8 @@ private struct PlatformSheetsPresenter: View {
 /// Swiping down on them shrinks the page to the mini player.
 private struct FloatingControls: View {
     let platformName: String
+    /// The platform's own colour, tinted into the glass so each app's controls carry it.
+    var accent: Color? = nil
     let showsBack: Bool
     let backReturnsToChat: Bool
     /// Keeps Back in place, dimmed, when there's nowhere to go back to, so the pair always fits
@@ -1437,7 +1698,9 @@ private struct FloatingControls: View {
                 // Dim the glyph itself; opacity on the button doesn't reach inside the glass.
                 .foregroundStyle(Theme.color.text.opacity(isEnabled ? 1 : 0.35))
                 .frame(width: 36, height: 36)
-                .glassEffect(.regular.interactive(), in: .circle)
+                .glassEffect(.clear.tint(.black.opacity(0.26)).interactive(), in: .circle)
+                // Clear glass with the platform's colour as its border.
+                .overlay { if let accent { Circle().strokeBorder(accent, lineWidth: 1.5).frame(width: 36, height: 36) } }
                 .frame(width: Layout.minTap, height: Layout.minTap)
                 .contentShape(Rectangle())
         }

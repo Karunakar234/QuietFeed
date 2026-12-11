@@ -874,30 +874,15 @@ extension View {
     /// in-app tab browser's bars, so every platform header looks the same.
     func platformCapsuleGlass(accent: Color, underlineWidth: CGFloat = 118) -> some View {
         self
-            .background {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay {
-                        LinearGradient(
-                            colors: [ObsidianGlass.highlight.opacity(0.58), ObsidianGlass.panel.opacity(0.72)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    }
-            }
+            // Clear Liquid Glass: the page behind stays lightly visible.
+            .glassEffect(.clear.tint(.black.opacity(0.26)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(colors: [.white.opacity(0.23), accent.opacity(0.34), .white.opacity(0.08)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 0.8
-                    )
+                    // Clear glass, border in the platform's own colour (YouTube red, Facebook blue, ...).
+                    .strokeBorder(accent, lineWidth: 1.5)
             }
-            .overlay(alignment: .bottom) {
-                Capsule().fill(accent.opacity(0.30)).frame(width: underlineWidth, height: 1)
-            }
-            .shadow(color: accent.opacity(0.10), radius: 10, y: 4)
+            // `underlineWidth` is kept for callers; the coloured border replaces the old underline.
+            .shadow(color: accent.opacity(0.28), radius: 10, y: 4)
     }
 }
 

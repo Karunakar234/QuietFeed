@@ -92,6 +92,22 @@ enum ObsidianGlassWeb {
     }
 }
 
+extension View {
+    /// A platform's floating capsule (header, footer, floating controls): clear glass with a border in
+    /// that platform's own colour (YouTube red, Facebook blue, ...), so each app is recognisable
+    /// while the page behind stays lightly visible.
+    func platformTintedGlass<S: InsettableShape>(_ shape: S, accent: Color) -> some View {
+        self
+            // Apple's clear Liquid Glass: the page behind shows through, lightly refracted, with only a
+            // faint dimming so white icons stay readable.
+            .glassEffect(.clear.tint(.black.opacity(0.26)), in: shape)
+            .overlay {
+                shape.strokeBorder(accent, lineWidth: 1.5)
+            }
+            .shadow(color: accent.opacity(0.28), radius: 8, y: 3)
+    }
+}
+
 /// Restrained provider identity used on top of the single Obsidian Glass appearance.
 /// Accent colors never replace the app background and are intentionally kept to reflections,
 /// borders, and small brand marks.
@@ -784,3 +800,5 @@ struct ObsidianWatchLaterCard: View {
     .padding()
     .background(ObsidianGlass.background)
 }
+
+

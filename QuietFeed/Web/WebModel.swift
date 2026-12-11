@@ -29,12 +29,84 @@ final class WebModel: NSObject {
     private(set) var currentURL: URL?
     private(set) var facebookNavigationIDs: Set<String> = []
     @ObservationIgnored private var facebookChromeConfiguration = ""
+    /// True while QuietFeed draws Facebook's header (the default immersive layout): the page hides its own.
+    @ObservationIgnored private var facebookHeaderReplaced = true
+
+    func setFacebookHeaderReplaced(_ replaced: Bool) {
+        guard platform.id == "facebook", !hasShutdown, facebookHeaderReplaced != replaced else { return }
+        facebookHeaderReplaced = replaced
+        webView.evaluateJavaScript("window.__quietfeedFacebook?.setHeaderReplaced(\(replaced))")
+    }
+
+    /// Space taken by QuietFeed's floating header and footer over a full-screen page. The scroll insets
+    /// make the page begin just below the header (home, a new page, the top of the feed) and end above
+    /// the footer, while content still scrolls beneath both; the obscured insets tell WebKit those
+    /// edges are covered, so pinned site headers stay clear of the capsule.
+    func setOverlayInsets(top: CGFloat, bottom: CGFloat) {
+        #if canImport(UIKit)
+        let insets = UIEdgeInsets(top: max(0, top), left: 0, bottom: max(0, bottom), right: 0)
+        let scrollView = webView.scrollView
+        guard scrollView.contentInset != insets || webView.obscuredContentInsets != insets else { return }
+        // At the top of the page, keep the first content just below the header.
+        let wasAtTop = scrollView.contentOffset.y <= -scrollView.contentInset.top + 1
+        scrollView.contentInset = insets
+        scrollView.verticalScrollIndicatorInsets = insets
+        webView.obscuredContentInsets = insets
+        if wasAtTop { scrollView.contentOffset.y = -insets.top }
+        #endif
+    }
+
+    /// A new page (home included) opens at its top, just below the floating header.
+    private func revealTopBelowHeader() {
+        #if canImport(UIKit)
+        let scrollView = webView.scrollView
+        guard scrollView.contentInset.top > 0,
+              scrollView.contentOffset.y > -scrollView.contentInset.top,
+              scrollView.contentOffset.y < 1 else { return }
+        scrollView.contentOffset.y = -scrollView.contentInset.top
+        #endif
+    }
+
+    /// Facebook's "What's on your mind?" row, shown in QuietFeed's header while the page offers it.
+    /// The avatar is the person's own picture from Facebook's image CDN; it is kept in memory only
+    /// and never logged or stored.
+    struct FacebookComposer: Equatable {
+        let avatar: URL?
+        let hasPhotos: Bool
+    }
+    private(set) var facebookComposer: FacebookComposer?
+
+    /// Only an HTTPS image on Facebook's CDN is accepted as the avatar.
+    nonisolated static func facebookAvatarURL(_ raw: String?) -> URL? {
+        guard let raw, raw.count <= 4096, let url = URL(string: raw), url.scheme == "https",
+              let host = url.host?.lowercased(),
+              host == "fbcdn.net" || host.hasSuffix(".fbcdn.net") else { return nil }
+        return url
+    }
+
+    /// Presses Facebook's own composer ("What's on your mind?") or its Photo control.
+    func pressFacebookComposer(photos: Bool) {
+        guard platform.id == "facebook", !hasShutdown else { return }
+        webView.evaluateJavaScript("window.__quietfeedFacebook?.compose(\(photos))")
+    }
+
+    /// Opens Facebook's own search (its control or search page) from QuietFeed's Facebook header.
+    func openFacebookSearch() {
+        guard platform.id == "facebook", !hasShutdown else { return }
+        webView.evaluateJavaScript("window.__quietfeedFacebook?.search()")
+    }
     @ObservationIgnored private var tiktokPromotionConfiguration = "false"
 
     func pressFacebookDestination(_ id: String) {
-        guard !hasShutdown, facebookNavigationIDs.contains(id),
-              PlatformTabs.facebookDestinations.contains(where: { $0.id == id }) else { return }
-        webView.evaluateJavaScript("window.__quietfeedFacebook?.press('\(id)')")
+        guard !hasShutdown,
+              let destination = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return }
+        if facebookNavigationIDs.contains(id) {
+            // Facebook's own link: keeps its in-page routing and Back history.
+            webView.evaluateJavaScript("window.__quietfeedFacebook?.press('\(id)')")
+        } else if let url = PlatformTabs.facebookURL(for: destination, currentURL: currentURL) {
+            // No matching link on this page: open the destination in place, same session and history.
+            open(url)
+        }
     }
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
@@ -100,6 +172,10 @@ final class WebModel: NSObject {
     @ObservationIgnored private var lastScrollY: CGFloat = 0
     /// How far the current scroll has gone in one direction (positive = down the page).
     @ObservationIgnored private var scrollRun: CGFloat = 0
+    /// True while the person's scroll is moving the page (dragging or decelerating); false about half
+    /// a second after it settles. Facebook's floating bars hide only while this and `isImmersive` hold.
+    private(set) var isScrollActive = false
+    @ObservationIgnored private var scrollSettleTask: Task<Void, Never>?
     /// When the person last tapped a link in the page; leaving the app needs a recent tap.
     @ObservationIgnored private var lastLinkTap: Date?
     private static let externalLinkGrace: TimeInterval = 10
@@ -805,7 +881,7 @@ final class WebModel: NSObject {
     func pressProviderHeaderControl(_ control: ProviderHeaderControl) {
         let selectors: [String]
         switch (platform.id, control) {
-        case ("youtube", .menu):
+        case ("youtube", .menu), ("youtube", .profile):
             // The last control in the bar's row that is not Search: ⋮ signed out, the avatar signed in.
             // Signed out on Home there is no ⋮, only the (hidden) Sign in pill, which is used then.
             selectors = [".mobile-topbar-header-content ytm-topbar-menu-button-renderer button",
@@ -1230,12 +1306,11 @@ final class WebModel: NSObject {
     }
 
     private static func facebookChromeOptions(_ rules: [FilterRule]) -> String {
-        let footer = !rules.contains { $0.key == "hide_header" }
         let hidePromotion = rules.contains { $0.key == "stay_in_quietfeed" }
-        return "\(footer), \(hidePromotion)"
+        return "true, \(hidePromotion)"
     }
 
-    private static func facebookChromeSource(_ rules: [FilterRule]) -> String {
+    private static func facebookChromeSource(_ rules: [FilterRule], replacesHeader: Bool) -> String {
         guard let data = try? JSONEncoder().encode(PlatformTabs.facebookDestinations),
               let destinations = String(data: data, encoding: .utf8) else { return "" }
         return #"""
@@ -1245,39 +1320,218 @@ final class WebModel: NSObject {
           const destinations = \#(destinations);
           const navMarker = 'data-quietfeed-facebook-navigation';
           const promoMarker = 'data-quietfeed-facebook-promotion';
-          const controls = 'a[href], button, [role="button"], [role="tab"], input, select, textarea';
+          const headerMarker = 'data-quietfeed-facebook-header';
+          const tabsMarker = 'data-quietfeed-facebook-tabs';
+          const composerMarker = 'data-quietfeed-facebook-composer';
+          const destinationControls = 'a[href], button, [role="button"], [role="tab"]';
           let footerEnabled = false;
           let hidePromotion = false;
+          let replaceHeader = \#(replacesHeader);
+          let searching = false;
+          let header;
+          let searchControl;
+          let tabs;
+          let composer;
+          let composerControl;
+          let photoControl;
+          let lastComposerReport;
           let row;
           let links = new Map();
           let pending = false;
           let lastReport;
           const style = document.createElement('style');
-          style.textContent = `[${navMarker}], [${promoMarker}] { display: none !important; }`;
+          style.textContent = `[${navMarker}], [${promoMarker}], [${headerMarker}], [${tabsMarker}], [${composerMarker}] { display: none !important; }`;
           document.head.appendChild(style);
 
           function isVisible(node) {
             return node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
           }
 
-          function destinationID(link) {
-            const url = URL.parse(link.href);
-            if (!url || url.protocol !== 'https:' || !hosts.includes(url.hostname) ||
-                (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
-            const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
-            if (path === '/watch' && url.searchParams.has('v')) return;
-            return destinations.find(destination => destination.paths.includes(path))?.id;
+          // Controls inside a row QuietFeed hid itself still count, so the row is not lost and re-shown.
+          function isShown(node) {
+            return !!node.closest(`[${navMarker}], [${tabsMarker}]`) || isVisible(node);
+          }
+
+          function destinationCount(node) {
+            const ids = new Set();
+            for (const control of node.querySelectorAll(destinationControls)) {
+              const id = isShown(control) && destinationID(control);
+              if (id) ids.add(id);
+            }
+            return ids.size;
+          }
+
+          // Facebook's tab strip under its top bar (Home, Video, Friends, ...): QuietFeed's footer
+          // replaces it. Found by position: a compact full-width strip at the top of the page that
+          // holds at least three recognized destinations.
+          function syncTabs() {
+            if (!tabs?.isConnected || destinationCount(tabs) < 3) {
+              tabs?.removeAttribute(tabsMarker);
+              tabs = undefined;
+              for (const control of document.querySelectorAll(destinationControls)) {
+                if (control.closest('article, [role="article"], [role="dialog"]')) continue;
+                if (!isVisible(control) || !destinationID(control)) continue;
+                if (control.getBoundingClientRect().top + scrollY > 260) continue;
+                let strip;
+                for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
+                  if (candidate === document.body || candidate === document.documentElement) break;
+                  const rect = candidate.getBoundingClientRect();
+                  if (rect.height > 90) break;
+                  if (rect.width >= innerWidth * 0.9 && destinationCount(candidate) >= 3) strip = candidate;
+                }
+                if (!strip) continue;
+                tabs = strip;
+                break;
+              }
+            }
+            const hide = tabs && replaceHeader;
+            if (hide && !tabs.hasAttribute(tabsMarker)) tabs.setAttribute(tabsMarker, '');
+            if (!hide) tabs?.removeAttribute(tabsMarker);
+          }
+
+          function controlLabel(control) {
+            return (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
+              .replace(/\s+/g, ' ').trim();
+          }
+
+          // Facebook's "What's on your mind?" row (avatar, composer, Photo) moves into QuietFeed's header.
+          // Found by its composer label near the top of the page; only the avatar's CDN address and
+          // whether a Photo control exists are reported.
+          function syncComposer() {
+            if (!composer?.isConnected || !composerControl?.isConnected) {
+              composer?.removeAttribute(composerMarker);
+              composer = composerControl = photoControl = undefined;
+              for (const control of document.querySelectorAll('a[href], button, [role="button"], [role="textbox"], [tabindex]')) {
+                if (control.closest('article, [role="article"], [role="dialog"]')) continue;
+                if (!isVisible(control) || !/^what['’]?s on your mind/i.test(controlLabel(control))) continue;
+                if (control.getBoundingClientRect().top + scrollY > 400) continue;
+                let row;
+                for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
+                  if (candidate === document.body || candidate === document.documentElement) break;
+                  const rect = candidate.getBoundingClientRect();
+                  if (rect.height > 110) break;
+                  if (rect.width >= innerWidth * 0.9) row = candidate;
+                }
+                if (!row) continue;
+                composer = row;
+                composerControl = control;
+                photoControl = [...row.querySelectorAll('a[href], button, [role="button"], label')]
+                  .find(node => node !== control && /photo/i.test(controlLabel(node)));
+                break;
+              }
+            }
+            const hide = composer && replaceHeader;
+            if (hide && !composer.hasAttribute(composerMarker)) composer.setAttribute(composerMarker, '');
+            if (!hide) composer?.removeAttribute(composerMarker);
+
+            let avatar = '';
+            const image = composer?.querySelector('img, image');
+            const source = image?.currentSrc || image?.src || image?.getAttribute('href') || image?.getAttribute('xlink:href') || '';
+            const parsed = URL.parse(source);
+            if (parsed?.protocol === 'https:' && /(^|\.)fbcdn\.net$/i.test(parsed.hostname)) avatar = parsed.href;
+            const report = composer ? { available: true, avatar, photos: !!photoControl } : { available: false };
+            const key = JSON.stringify(report);
+            if (key !== lastComposerReport) {
+              lastComposerReport = key;
+              window.webkit.messageHandlers.stillfeed.postMessage({ type: 'facebookComposer', ...report });
+            }
+          }
+
+          function isSearchControl(control) {
+            const label = (control.getAttribute('aria-label') || control.getAttribute('title') || '').trim();
+            if (/^search\b/i.test(label)) return true;
+            if (!(control instanceof HTMLAnchorElement)) return false;
+            const path = URL.parse(control.href)?.pathname || '';
+            return /^\/search\/?$/.test(path);
+          }
+
+          // Facebook's own top bar (logo, create, search, Messenger) is replaced by QuietFeed's header.
+          // It is the outermost compact, full-width strip near the top that holds Facebook's Search.
+          function syncHeader() {
+            if (!header?.isConnected || !searchControl?.isConnected) {
+              header?.removeAttribute(headerMarker);
+              header = undefined;
+              searchControl = undefined;
+              for (const control of document.querySelectorAll('a[href], button, [role="button"]')) {
+                if (control.closest('article, [role="article"], [role="dialog"], main, [role="main"]')) continue;
+                if (!isVisible(control) || !isSearchControl(control)) continue;
+                if (control.getBoundingClientRect().top > 160) continue;
+                let strip;
+                for (let depth = 0, candidate = control.parentElement; depth < 10 && candidate; depth++, candidate = candidate.parentElement) {
+                  if (candidate === document.body || candidate === document.documentElement) break;
+                  if (candidate.matches('main, [role="main"], article, [role="article"]')) break;
+                  const rect = candidate.getBoundingClientRect();
+                  if (rect.height > 72) break;
+                  if (rect.width >= innerWidth * 0.9 && rect.top < 120) strip = candidate;
+                }
+                if (!strip) continue;
+                header = strip;
+                searchControl = control;
+                break;
+              }
+            }
+            // Keep Facebook's bar visible while a field inside it (its search box) is in use.
+            const focused = header?.contains(document.activeElement);
+            const hide = header && replaceHeader && !focused && !searching;
+            if (hide && !header.hasAttribute(headerMarker)) header.setAttribute(headerMarker, '');
+            if (!hide) header?.removeAttribute(headerMarker);
+          }
+
+          function destinationID(control) {
+            if (control instanceof HTMLAnchorElement) {
+              const url = URL.parse(control.href);
+              if (url && url.protocol === 'https:' && hosts.includes(url.hostname) &&
+                  (!control.target || control.target === '_self') && !control.hasAttribute('download')) {
+                const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
+                if (!(path === '/watch' && url.searchParams.has('v'))) {
+                  const route = destinations.find(destination => destination.paths.some(prefix =>
+                    path === prefix || (prefix !== '/' && path.startsWith(prefix + '/'))
+                  ))?.id;
+                  if (route) return route;
+                }
+              }
+            }
+            const label = (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
+              .replace(/\s+/g, ' ').trim();
+            if (/^home\b/i.test(label)) return 'home';
+            if (/^(watch|video|reels?)\b/i.test(label)) return 'watch';
+            if (/^friends?\b/i.test(label)) return 'friends';
+            if (/^groups?\b/i.test(label)) return 'groups';
+            if (/^(messenger|messages?)\b/i.test(label)) return 'messages';
+            if (/^(notifications?|alerts?)\b/i.test(label)) return 'notifications';
+            if (/^marketplace\b/i.test(label)) return 'marketplace';
+            if (/^menu\b/i.test(label)) return 'menu';
           }
 
           function findLinks(candidate) {
             const found = new Map();
-            for (const control of candidate.querySelectorAll(controls)) {
-              if (!(control instanceof HTMLAnchorElement)) return;
+            // Notification badges and menu buttons can sit inside the same navigation row. They
+            // are not destinations themselves, so inspect only recognized provider anchors.
+            for (const control of candidate.querySelectorAll(destinationControls)) {
+              if (!isShown(control)) continue;
               const id = destinationID(control);
-              if (!id || found.has(id)) return;
+              if (!id || found.has(id)) continue;
               found.set(id, control);
             }
-            if (found.has('home') && found.size >= 4 && found.size <= 6) return found;
+            if (found.has('home') && found.size >= 4 && found.size <= 8) return found;
+          }
+
+          function navigationCandidates() {
+            const candidates = new Set(document.querySelectorAll('nav, [role="navigation"], [role="tablist"]'));
+            if (row?.isConnected) candidates.add(row);
+            if (tabs?.isConnected) candidates.add(tabs);
+            // Facebook sometimes renders its primary strip as plain divs. Walk up from recognized
+            // visible links and consider only compact ancestors outside feed content and dialogs.
+            for (const control of document.querySelectorAll(destinationControls)) {
+              if (!isVisible(control) || !destinationID(control)) continue;
+              for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
+                if (candidate === document.body || candidate === document.documentElement) break;
+                if (candidate.matches('article, [role="article"], [role="dialog"], main, [role="main"]')) break;
+                const rect = candidate.getBoundingClientRect();
+                if (rect.width > 0 && rect.height >= 40 && rect.height <= 160) candidates.add(candidate);
+              }
+            }
+            return candidates;
           }
 
           function syncPromotion() {
@@ -1320,15 +1574,19 @@ final class WebModel: NSObject {
           function sync() {
             pending = false;
             syncPromotion();
+            syncHeader();
+            syncTabs();
+            syncComposer();
             let nextRow;
             let nextLinks;
             const focus = document.activeElement;
             const editing = focus?.isContentEditable || focus?.matches('input, textarea, select');
             const blocked = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].some(isVisible);
             if (footerEnabled && !editing && !blocked && !document.fullscreenElement && !document.webkitFullscreenElement) {
-              for (const candidate of document.querySelectorAll('nav, [role="navigation"], [role="tablist"]')) {
-                if (candidate.closest('article, [role="article"], [role="dialog"], main, [role="main"]')) continue;
-                if (candidate !== row && !isVisible(candidate)) continue;
+              for (const candidate of navigationCandidates()) {
+                // The positional tab strip may sit inside Facebook's main region; it is still navigation.
+                if (candidate !== tabs && candidate.closest('article, [role="article"], [role="dialog"], main, [role="main"]')) continue;
+                if (candidate !== row && candidate !== tabs && !isVisible(candidate)) continue;
                 const found = findLinks(candidate);
                 if (!found) continue;
                 nextRow = candidate;
@@ -1362,14 +1620,46 @@ final class WebModel: NSObject {
             },
             refresh() {
               lastReport = undefined;
+              lastComposerReport = undefined;
+              searching = false;
+              schedule();
+            },
+            setHeaderReplaced(value) {
+              replaceHeader = value;
               schedule();
             },
             press(id) {
               const link = links.get(id);
               if (link?.isConnected && destinationID(link) === id) link.click();
               else schedule();
+            },
+            // QuietFeed's composer row presses Facebook's own composer or Photo control.
+            compose(photos) {
+              const control = photos ? photoControl : composerControl;
+              if (control?.isConnected) control.click();
+              else schedule();
+            },
+            // QuietFeed's Search: Facebook's own search page or control, never a constructed query.
+            search() {
+              if (searchControl?.isConnected && searchControl instanceof HTMLAnchorElement) {
+                location.assign(searchControl.href);
+              } else if (searchControl?.isConnected) {
+                // A button opens Facebook's in-bar search field, so show the bar while it is in use.
+                searching = true;
+                header?.removeAttribute(headerMarker);
+                searchControl.click();
+              } else {
+                location.assign('/search/');
+              }
             }
           };
+          document.addEventListener('focusout', event => {
+            if (searching && !(header && header.contains(event.relatedTarget))) {
+              setTimeout(() => {
+                if (!header?.contains(document.activeElement)) { searching = false; schedule(); }
+              }, 300);
+            }
+          });
           new MutationObserver(schedule).observe(document.documentElement, {
             childList: true, subtree: true, characterData: true, attributes: true,
             attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style']
@@ -1483,7 +1773,7 @@ final class WebModel: NSObject {
         if platform.id == "facebook" {
             facebookChromeConfiguration = Self.facebookChromeOptions(rules)
             controller.addUserScript(WKUserScript(
-                source: Self.facebookChromeSource(rules),
+                source: Self.facebookChromeSource(rules, replacesHeader: facebookHeaderReplaced),
                 injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
             ))
@@ -2057,6 +2347,7 @@ final class WebModel: NSObject {
             scrollRun = 0
             return
         }
+        markScrollActive()
         // Keep adding while the direction holds; start over when it reverses.
         scrollRun = (delta >= 0) == (scrollRun >= 0) ? scrollRun + delta : delta
 
@@ -2072,6 +2363,25 @@ final class WebModel: NSObject {
         }
         if immersive != isImmersive { isImmersive = immersive }
         #endif
+    }
+
+    /// Keeps `isScrollActive` true while offsets keep arriving and clears it once the page settles.
+    private func markScrollActive() {
+        if !isScrollActive { isScrollActive = true }
+        scrollSettleTask?.cancel()
+        scrollSettleTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let self else { return }
+            #if canImport(UIKit)
+            let scrollView = self.webView.scrollView
+            // Still held or gliding without offset changes (rare): check again shortly.
+            if scrollView.isTracking || scrollView.isDecelerating {
+                self.markScrollActive()
+                return
+            }
+            #endif
+            self.isScrollActive = false
+        }
     }
 
     /// Largest count one filter pass can report. Any frame on the page can post to the
@@ -2120,10 +2430,19 @@ final class WebModel: NSObject {
         case "facebookNavigation":
             guard platform.id == "facebook", message.webView === webView, message.frameInfo.isMainFrame,
                   ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host),
-                  let ids = body["ids"] as? [String], ids.count <= 6 else { return }
+                  let ids = body["ids"] as? [String], ids.count <= PlatformTabs.facebookDestinations.count else { return }
             let available = Set(PlatformTabs.facebookDestinations.map(\.id))
             let recognized = Set(ids).intersection(available)
             if facebookNavigationIDs != recognized { facebookNavigationIDs = recognized }
+        case "facebookComposer":
+            guard platform.id == "facebook", message.webView === webView, message.frameInfo.isMainFrame,
+                  ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host),
+                  let available = body["available"] as? Bool else { return }
+            let composer = available
+                ? FacebookComposer(avatar: Self.facebookAvatarURL(body["avatar"] as? String),
+                                   hasPhotos: body["photos"] as? Bool ?? false)
+                : nil
+            if facebookComposer != composer { facebookComposer = composer }
         case "hidden":
             guard let count = body["count"] as? NSNumber else { return }
             let bounded = min(max(count.intValue, 0), Self.maxHiddenPerMessage)
@@ -2342,10 +2661,13 @@ extension WebModel: WKNavigationDelegate {
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
         clearPrimeFrameState()
         siteNavAnchor = .missing
+        revealTopBelowHeader()
         if platform.id == "facebook" {
             facebookNavigationIDs = []
+            facebookComposer = nil
             webView.evaluateJavaScript("""
             window.__quietfeedFacebook?.configure(\(facebookChromeConfiguration));
+            window.__quietfeedFacebook?.setHeaderReplaced(\(facebookHeaderReplaced));
             window.__quietfeedFacebook?.refresh();
             """)
         }
@@ -2370,6 +2692,7 @@ extension WebModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard !hasShutdown else { return }
+        revealTopBelowHeader()
         cancelLoadWatchdog()
         state = .loaded
         endLoadInterval("finished")
