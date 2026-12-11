@@ -100,6 +100,7 @@ final class WebModel: NSObject {
     private static let maxCrashReloads = 2
     /// Automatic retries used since the last successful load (see `LoadFailurePolicy`).
     @ObservationIgnored private var failedAttempts = 0
+    @ObservationIgnored private var hasShutdown = false
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
     @ObservationIgnored private var playbackPosition: Double?
@@ -474,26 +475,30 @@ final class WebModel: NSObject {
             view.observe(\.estimatedProgress, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? 0
                 MainActor.assumeIsolated {
-                    self?.progressChanged(value)
+                    guard let self, !self.hasShutdown else { return }
+                    self.progressChanged(value)
                 }
             },
             view.observe(\.url, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? nil
                 MainActor.assumeIsolated {
-                    self?.currentURL = value
-                    self?.urlChanged(value)
+                    guard let self, !self.hasShutdown else { return }
+                    self.currentURL = value
+                    self.urlChanged(value)
                 }
             },
             view.observe(\.canGoBack, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? false
                 MainActor.assumeIsolated {
-                    self?.canGoBack = value
+                    guard let self, !self.hasShutdown else { return }
+                    self.canGoBack = value
                 }
             },
             view.observe(\.canGoForward, options: [.new]) { [weak self] _, change in
                 let value = change.newValue ?? false
                 MainActor.assumeIsolated {
-                    self?.canGoForward = value
+                    guard let self, !self.hasShutdown else { return }
+                    self.canGoForward = value
                 }
             }
         ]
@@ -501,7 +506,8 @@ final class WebModel: NSObject {
         obs.append(view.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] _, change in
             let y = change.newValue?.y ?? 0
             MainActor.assumeIsolated {
-                self?.scrolled(to: y)
+                guard let self, !self.hasShutdown else { return }
+                self.scrolled(to: y)
             }
         })
         #endif
@@ -514,7 +520,7 @@ final class WebModel: NSObject {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else { return }
+                guard let self, !self.hasShutdown else { return }
                 self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
                 self.diagnostics.record(.audioInterrupted)
                 self.logPrimeLifecycle("audio-interrupted")
@@ -535,13 +541,19 @@ final class WebModel: NSObject {
             object: AVAudioSession.sharedInstance(),
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.diagnostics.record(.audioRouteChanged) }
+            MainActor.assumeIsolated {
+                guard let self, !self.hasShutdown else { return }
+                self.diagnostics.record(.audioRouteChanged)
+            }
         })
         // Each extra tab is a full web view; under memory pressure the ones not on screen go first.
         notificationObservers.append(center.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closeBackgroundTabs() }
+            MainActor.assumeIsolated {
+                guard let self, !self.hasShutdown else { return }
+                self.closeBackgroundTabs()
+            }
         })
         #endif
         load(startURL ?? platform.baseUrl)
@@ -580,6 +592,7 @@ final class WebModel: NSObject {
     ]
 
     func loadHome() {
+        guard !hasShutdown else { return }
         load(platform.baseUrl)
     }
 
@@ -591,6 +604,7 @@ final class WebModel: NSObject {
     }
 
     func reload() {
+        guard !hasShutdown else { return }
         recoveryGeneration.invalidate()
         state = .loading(progress: 0)
         isImmersive = false
@@ -625,6 +639,8 @@ final class WebModel: NSObject {
     /// Immediately silences the page before its SwiftUI container disappears. WebKit processes
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
+        guard !hasShutdown else { return }
+        hasShutdown = true
         logPrimeLifecycle("shutdown")
         cancelAuthCheck()
         primePlaybackStalled = false
@@ -666,6 +682,7 @@ final class WebModel: NSObject {
 
     #if canImport(UIKit)
     private func handleAudioResumption(_ notification: Notification) {
+        guard !hasShutdown else { return }
         diagnostics.record(.audioInterruptionEnded)
         logPrimeLifecycle("audio-interruption-ended")
         guard wasPlayingBeforeAudioInterruption else { return }
@@ -690,6 +707,7 @@ final class WebModel: NSObject {
     /// Closing keeps the page for an instant reopen: playback stops as it would on close, but
     /// the page stays loaded in the background.
     func park() {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("park")
         if platform.id == "amazon_prime" {
             pictureInPictureCloseTask?.cancel()
@@ -704,6 +722,7 @@ final class WebModel: NSObject {
 
     /// Reopening a parked page lets it play again; nothing starts by itself.
     func unpark() {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("unpark")
         if platform.id == "amazon_prime" {
             pictureInPictureCloseTask?.cancel()
@@ -1034,12 +1053,12 @@ final class WebModel: NSObject {
     }
 
     func startPictureInPicture(completion: @escaping (Bool) -> Void) {
-        guard platform.id == "youtube" else {
+        guard !hasShutdown, platform.id == "youtube" else {
             completion(false)
             return
         }
         Task { @MainActor [weak self] in
-            guard let self else { completion(false); return }
+            guard let self, !self.hasShutdown else { completion(false); return }
             let value = try? await self.webView.callAsyncJavaScript("""
             var videos = Array.from(document.querySelectorAll('video'));
             var video = videos.find(function (candidate) {
@@ -1072,6 +1091,7 @@ final class WebModel: NSObject {
             } catch (error) { return false; }
             return false;
             """, arguments: [:], in: nil, contentWorld: .page)
+            guard !self.hasShutdown else { completion(false); return }
             let succeeded = value as? Bool == true
             if succeeded { self.isPictureInPictureActive = true }
             completion(succeeded)
@@ -1079,12 +1099,14 @@ final class WebModel: NSObject {
     }
 
     func applicationWillResignActive() {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("app-inactive")
         isApplicationActive = false
         notePlaybackBeforeBackground()
     }
 
     func applicationBecameActive(miniPlayerMode: Bool) {
+        guard !hasShutdown else { return }
         logPrimeLifecycle("app-active")
         isApplicationActive = true
         pictureInPictureCloseTask?.cancel()
@@ -1106,7 +1128,7 @@ final class WebModel: NSObject {
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled, let self, !self.isApplicationActive else { return }
+            guard !Task.isCancelled, let self, !self.hasShutdown, !self.isApplicationActive else { return }
             _ = try? await self.webView.evaluateJavaScript(
                 "document.querySelectorAll('video').forEach(function (video) { video.pause(); });"
             )
@@ -1131,6 +1153,7 @@ final class WebModel: NSObject {
     /// Called as the app starts leaving the foreground, before iOS pauses anything: remembers
     /// which media the person actually has playing, so a paused song stays paused.
     func notePlaybackBeforeBackground() {
+        guard !hasShutdown else { return }
         guard playsInBackground else { return }
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
@@ -1143,6 +1166,7 @@ final class WebModel: NSObject {
     /// The audio session is activated only then, because a playback session interrupts other
     /// apps' audio, and leaving QuietFeed with a paused video shouldn't stop someone's music.
     func continuePlaybackInBackground() {
+        guard !hasShutdown else { return }
         guard playsInBackground else { return }
         let source = """
         (function () {
@@ -1156,7 +1180,7 @@ final class WebModel: NSObject {
         })();
         """
         webView.evaluateJavaScript(source) { [weak self] result, _ in
-            guard let self, let resumed = result as? Int, resumed > 0 else { return }
+            guard let self, !self.hasShutdown, let resumed = result as? Int, resumed > 0 else { return }
             #if canImport(AVFAudio) && !os(macOS)
             AVAudioSession.sharedInstance().activate { _, _ in }
             #endif
@@ -1803,6 +1827,7 @@ final class WebModel: NSObject {
     private static let maxHiddenPerMessage = 500
 
     fileprivate func handleMessage(_ message: WKScriptMessage) {
+        guard !hasShutdown else { return }
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let host = message.frameInfo.securityOrigin.host
         // Narrow exception: only Prime ad UI state, never other bridge capabilities.
@@ -1965,6 +1990,7 @@ final class WebModel: NSObject {
     }
 
     private func fail(_ error: Error) {
+        guard !hasShutdown else { return }
         cancelLoadWatchdog()
         #if canImport(UIKit)
         refreshControl?.endRefreshing()
@@ -2011,6 +2037,7 @@ final class WebModel: NSObject {
 
 extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard !hasShutdown else { return .cancel }
         guard let url = navigationAction.request.url else { return .cancel }
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
         let decision = navGuard.decide(url: url, isMainFrame: isMainFrame)
@@ -2051,6 +2078,7 @@ extension WebModel: WKNavigationDelegate {
     /// A new document replaces the page's scripts, including any in-window full screen, so
     /// the app's bar and Close button must come back rather than stay hidden for good.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard !hasShutdown else { return }
         isVideoFullscreen = false
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
         clearPrimeFrameState()
@@ -2060,6 +2088,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard !hasShutdown else { return }
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
         cancelAuthCheck()
@@ -2074,6 +2103,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard !hasShutdown else { return }
         cancelLoadWatchdog()
         state = .loaded
         endLoadInterval("finished")
@@ -2152,6 +2182,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard !hasShutdown else { return }
         clearPrimeFrameState()
         cancelAuthCheck()
         primePlaybackStalled = false
@@ -2199,6 +2230,7 @@ extension WebModel: BrowserTabOwner {
     /// limit is reached or the address isn't one this platform may open.
     @discardableResult
     func openTab(_ url: URL, kind: BrowserTabKind) -> Bool {
+        guard !hasShutdown else { return false }
         switch navGuard.decide(url: url, isMainFrame: true) {
         case .allow, .authentication, .redirect: break
         case .external, .cancel:
@@ -2272,6 +2304,8 @@ extension WebModel: BrowserTabOwner {
     /// script controller is replaced, with an empty one: no QuietFeed script runs in the pop-up.
     private func makePopup(configuration: WKWebViewConfiguration, navigationAction: WKNavigationAction,
                            parentID: UUID?) -> WKWebView? {
+        guard !hasShutdown else { return nil }
+        if let parentID, !tabs.contains(where: { $0.id == parentID }) { return nil }
         let url = navigationAction.request.url
         if let url, url.absoluteString != "about:blank", !url.absoluteString.isEmpty {
             switch navGuard.decide(url: url, isMainFrame: true) {
@@ -2316,7 +2350,8 @@ extension WebModel: BrowserTabOwner {
     /// A sign-in tab that has left the sign-in pages for the platform's own page is done with: it closes,
     /// and the page rechecks its own status. Arriving there is not taken as proof of sign-in.
     func tabDidFinishLoad(_ tab: BrowserTab) {
-        guard tab.kind == .authentication, tab.reachedPlatform else { return }
+        guard !hasShutdown, tabs.contains(where: { $0.id == tab.id }),
+              tab.kind == .authentication, tab.reachedPlatform else { return }
         AuthLog.result(platform.id, kind: tab.kind, outcome: "returned-to-platform")
         let removed = tabList.remove(tab.id)
         for closing in tabs where removed.contains(closing.id) { closing.tearDown() }
@@ -2326,6 +2361,7 @@ extension WebModel: BrowserTabOwner {
     }
 
     func tabDidClose(_ tab: BrowserTab) {
+        guard !hasShutdown, tabs.contains(where: { $0.id == tab.id }) else { return }
         AuthLog.result(platform.id, kind: tab.kind, outcome: "window-closed")
         closeTab(tab.id)
     }
@@ -2338,6 +2374,7 @@ extension WebModel: BrowserTabOwner {
     /// only checked. A separate sign-in tab can't tell the page, so the page reloads to read the new
     /// session, unless something is playing; then it is only checked and keeps its playback.
     private func finishSignInCheck(reloadIfNeeded: Bool) {
+        guard !hasShutdown else { return }
         if authStatus == .authenticating { authStatus = .unknown }
         if reloadIfNeeded && !playbackWasPlaying {
             AuthLog.result(platform.id, kind: .authentication, outcome: "reload-page")

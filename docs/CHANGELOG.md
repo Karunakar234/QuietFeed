@@ -81,6 +81,21 @@ Static review of `WebModel` delayed work after `3141dbe`. Auth probe, load watch
 ## QF-PRIME-ADS-019 — frozen ad releases the cover (2026-12-10)
 
 Conceal mode now ends concealment for the current break once the selected Prime media has made no progress for 10 s (`COVER_STALL_MS`), using the same path as the explicit Show player action: cover cleared, saved audio restored, heartbeats stop, next break concealed normally. Previously a frozen ad (seen in the simulator with or without filters) kept the cover renewed for up to `STALE_AD_MS` (5 min), hiding provider controls and recovery. No seek, rate change, pause or forced playback; the freeze itself is not fixed. One synthetic fixture added. JS 214/214 locally; native build and device behavior unverified.
+## QF-GLOBAL-SKIPPER-009 — PiP session identity and regression fixtures
+
+Source `90ffd45` guards PiP request completions by WebView identity and playback generation. Fixtures `4cb4448` cover stale presentation events after closure and replacement in the existing playback state machine; they do not exercise the SwiftUI callback directly. No builds or tests manually executed; native compilation and device behavior unverified.
+
+## QF-GLOBAL-SKIPPER-008 — observer and PiP shutdown guards
+
+Source `eabfed2` rejects post-shutdown KVO and notification updates, foreground/background entry points and delayed PiP results (completion reports false), and prevents late background audio-session activation. Existing provider filtering and account stores unchanged. Static review only; native compilation, fixtures and device validation pending.
+
+## QF-GLOBAL-SKIPPER-007 — authentication tab callback guards
+
+Source `0979af3` rejects new tabs and popups after shutdown, popups from removed parent tabs, and finish/close callbacks from removed tabs. Sign-in rechecks cannot start after shutdown. Existing website data stores and provider filtering are unchanged. Static review only; no builds/tests manually executed; native regression fixtures and device verification pending.
+
+## QF-GLOBAL-SKIPPER-006 — shutdown guards
+
+Source `276f8c2` adds a terminal shutdown flag and guards bridge, navigation, reload, park/unpark, audio resumption and process recovery entry points. Static source edits only; native compilation, regression fixtures and device behavior remain unverified. No builds/tests manually executed. Provider ad-filtering code unchanged.
 
 ## QF-GLOBAL-SKIPPER-005 — authentication probe lifecycle
 

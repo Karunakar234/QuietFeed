@@ -15,6 +15,17 @@ The engine's existing Prime `deadlock-suspect` check (media playing but not adva
 ## QF-GLOBAL-SKIPPER-006 — asynchronous lifecycle review (2026-12-10)
 
 Static review of `WebModel` delayed work after `3141dbe`. Auth probe, load watchdog, retry, Prime PiP close and Prime frame sync tasks are each cancelled in `shutdown()` or guarded by a generation/revision that shutdown advances; none can write state after teardown. Diagnostics stay bounded (status word, fixed outcome names). Residual: `startPictureInPicture` (YouTube, user-initiated) has no teardown guard but only evaluates JavaScript and reports to its caller. No native fixture added: the probe path is private and reached only via WebKit navigation callbacks, so coverage needs an injectable probe trigger. No source change; no builds or tests run for this phase.
+## QF-GLOBAL-SKIPPER-009 — PiP session identity and regression fixtures
+
+Source `90ffd45` guards PiP request completions by WebView identity and playback generation. Fixtures `4cb4448` cover stale presentation events after closure and replacement in the existing playback state machine; they do not exercise the SwiftUI callback directly. No builds or tests manually executed; native compilation and device behavior unverified.
+
+## QF-GLOBAL-SKIPPER-008 — observer and PiP shutdown guards
+
+Source `eabfed2` rejects post-shutdown KVO and notification updates, foreground/background entry points and delayed PiP results (completion reports false), and prevents late background audio-session activation. Existing provider filtering and account stores unchanged. Static review only; native compilation, fixtures and device validation pending.
+
+## QF-GLOBAL-SKIPPER-007 — authentication tab callback guards
+
+Source `0979af3` rejects new tabs and popups after shutdown, popups from removed parent tabs, and finish/close callbacks from removed tabs. Sign-in rechecks cannot start after shutdown. Existing website data stores and provider filtering are unchanged. Static review only; no builds/tests manually executed; native regression fixtures and device verification pending.
 
 ## QF-GLOBAL-SKIPPER-005 — authentication probe lifecycle
 

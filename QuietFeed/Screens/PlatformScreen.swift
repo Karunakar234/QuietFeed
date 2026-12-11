@@ -526,7 +526,11 @@ struct PlatformScreen: View {
     private var pictureInPictureAction: (() -> Void)? {
         guard session.playbackCapabilities?.pictureInPicture.isAvailable == true else { return nil }
         return {
-            model?.startPictureInPicture { succeeded in
+            guard let requestedModel = model else { return }
+            let generation = session.playbackSnapshot.generation
+            requestedModel.startPictureInPicture { [weak requestedModel] succeeded in
+                guard let requestedModel, model === requestedModel,
+                      session.playbackSnapshot.generation == generation else { return }
                 if !succeeded {
                     pictureInPictureExplanation = "Start an eligible YouTube video first. Picture in Picture also depends on the video, provider, and your iOS settings."
                 }

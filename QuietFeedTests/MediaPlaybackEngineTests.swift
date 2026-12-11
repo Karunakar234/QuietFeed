@@ -35,6 +35,31 @@ import Testing
         #expect(machine.rejectedTransitionCount == 1)
     }
 
+    @Test func closedSessionRejectsLatePictureInPicturePresentation() {
+        var machine = PlaybackStateMachine()
+        let generation = machine.begin(platformID: "youtube")
+        machine.end()
+        let closed = machine.snapshot
+        let late = machine.present(.pictureInPicture, generation: generation)
+        let idle = machine.present(.pictureInPicture, generation: closed.generation)
+        #expect(!late)
+        #expect(!idle)
+        #expect(machine.snapshot == closed)
+    }
+
+    @Test func replacedSessionRejectsLatePictureInPicturePresentation() {
+        var machine = PlaybackStateMachine()
+        let previous = machine.begin(platformID: "youtube")
+        let current = machine.begin(platformID: "youtube")
+        let before = machine.snapshot
+        let late = machine.present(.pictureInPicture, generation: previous)
+        #expect(!late)
+        #expect(machine.snapshot == before)
+        let accepted = machine.present(.pictureInPicture, generation: current)
+        #expect(accepted)
+        #expect(machine.snapshot.presentation == .pictureInPicture)
+    }
+
     @Test func presentationChangesPreserveTransportAndProgress() {
         var machine = PlaybackStateMachine()
         let generation = machine.begin(platformID: "youtube")
