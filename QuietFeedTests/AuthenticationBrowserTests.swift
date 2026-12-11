@@ -155,6 +155,26 @@ import WebKit
         #expect(page.webView.configuration.websiteDataStore.identifier == storeID, "closing a tab keeps the session")
     }
 
+    @Test func shutdownRejectsNewTabsAndLatePopupRequests() throws {
+        let page = try model("spotify", storeID: UUID())
+        let login = try #require(URL(string: "https://accounts.spotify.com/login"))
+        #expect(page.openTab(login, kind: .authentication))
+        let oldTab = try #require(page.tabs.first)
+        page.shutdown()
+        page.shutdown()
+
+        #expect(!page.openTab(login, kind: .authentication))
+        let action = StubNavigationAction(url: login, type: .linkActivated)
+        let popup = page.webView(page.webView, createWebViewWith: page.webView.configuration,
+                                 for: action, windowFeatures: WKWindowFeatures())
+        #expect(popup == nil)
+        page.tabDidFinishLoad(oldTab)
+        page.tabDidClose(oldTab)
+        #expect(page.tabs.isEmpty)
+        #expect(page.activeTabID == nil)
+        #expect(!page.hasPendingAuthCheck)
+    }
+
     @Test func accountsStayIsolated() throws {
         let first = try model("spotify", storeID: UUID())
         let second = try model("spotify", storeID: UUID())
