@@ -7,6 +7,13 @@ Owner request: Facebook must not hide videos or Reels; handle ads only. Removed 
 ## QF-SOCIAL-006 — Instagram-style look and focus filters for social sites (2026-12-10)
 
 Owner request: match Instagram's treatment. Look: Home card art for X ("Posts & news"), Threads ("Conversations"), TikTok ("Short videos"), LinkedIn ("Jobs & network"); Facebook and Reddit already had it. Direct sign-in pages for Facebook, X, Reddit, Threads, TikTok, LinkedIn (each answered 200), and "Sign In" in the edge-to-edge long-press menu while signed out. Focus filters (URL-based, on like Instagram's): Facebook Hide Reels (links + /reels feed), Hide Watch (links + bare /watch feed; `?v=` shared videos still open), One reel at a time (/reel/<id>); TikTok One video at a time (/@user/video/<id>). Text-based Hide suggested posts for Facebook and Threads ship off (experimental). New navigation test covers blocked feeds, allowed shared videos and single-item pages; native 260/261 (1 skipped live YouTube probe); JS rules/social 19/19. Live feeds not checked.
+## QF-GLOBAL-SKIPPER-022 — visible scoped ad indicators
+
+Source `b38cd02` searches visible indicators for generic press-only providers instead of allowing a hidden first match to mask a visible timer. Prime and dedicated YouTube paths unchanged. Synthetic regression fixture `d0fea52` added; no tests or builds executed. Live provider behavior unverified.
+
+## QF-GLOBAL-SKIPPER-021 — terminal shutdown regression fixture
+
+Fixture `978a510` exercises repeated shutdown, rejected new authentication tabs and popups, late removed-tab callbacks and pending auth-check cleanup. Existing production code unchanged. Fixture not compiled or executed; signed-in device validation remains pending.
 
 ## QF-HOME-CATEGORIES-001 — platforms grouped by category (2026-12-10)
 

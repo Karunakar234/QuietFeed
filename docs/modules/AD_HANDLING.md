@@ -3,6 +3,9 @@
 ## QF-SOCIAL-007 — Facebook like the real app: ads only (2026-12-11)
 
 Owner request: Facebook must not hide videos or Reels; handle ads only. Removed Facebook Hide Reels, Hide Watch, One reel at a time and Hide suggested posts (all from QF-SOCIAL-006). Facebook keeps the global ad protection, `hide_sponsored` (now **on by default** by owner choice; exact "Sponsored" label only, still experimental and unverified on a live feed), the edge-to-edge layout and Stay in QuietFeed. TikTok's One video at a time is unchanged. Also from the non-YouTube audit: on social feeds a bare "Ad"/"Sponsored" tag next to a playing video is no longer treated as a playback ad break (it inflated detected-break metrics and could raise Strict notices); provider ad-break signals and Skip Ad presses still apply. New fixtures in `global-ad-protection.test.js`; tests updated. JS 231/231; native 260/261 (1 skipped live YouTube probe). Not confirmed: that the new social ad-break fixture fails without the fix (verification command blocked by a hook timeout).
+## QF-GLOBAL-SKIPPER-022 — visible scoped ad indicators
+
+Source `b38cd02` searches visible indicators for generic press-only providers instead of allowing a hidden first match to mask a visible timer. Prime and dedicated YouTube paths unchanged. Synthetic regression fixture `d0fea52` added; no tests or builds executed. Live provider behavior unverified.
 
 ## QF-SOCIAL-002 — sponsored-label probe for live verification (2026-12-10)
 
