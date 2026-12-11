@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Facebook ads only + social ad-break fix (QF-SOCIAL-007) | `cd Tests/js && npm test`; Xcode `BuildProject(buildForTesting: true)`; `RunAllTests` | 2026-12-11 | 06c4d64 + 007 changes | 492 | 491 | 0 | 1 skipped | JS 231/231; native 260/261 (skip: live YouTube probe). No live feed or device |
 | Social Instagram-style look and filters (QF-SOCIAL-006) | Xcode `BuildProject(buildForTesting: true)`; `RunAllTests`; `node --test rules.test.js social-sponsored.test.js` | 2026-12-10 | d07973c + 006 changes | 280 | 279 | 0 | 1 skipped | Native 260/261 (skip: live YouTube probe); JS 19/19. No live feed or device |
 | Platforms by category (QF-HOME-CATEGORIES-001) | Xcode `BuildProject(buildForTesting: true)`; `RunAllTests`; `RenderPreview` (Home) | 2026-12-10 | e5c4ea3 + categories | 258 | 257 | 0 | 1 skipped | Active iOS simulator; skip is the live YouTube probe. Preview checked the Home grid header; Platforms sheet not visually checked |
 | Draggable edge controls (QF-SOCIAL-005) | Xcode `BuildProject(buildForTesting: true)`; `RunSomeTests` (EdgeControlsPlacementTests, LauncherLinkTests, MediaPlaybackEngineTests); device interaction iPhone 17 simulator | 2026-12-10 | 051d8c6 + 005 changes | 24 | 24 | 0 | 0 | Simulator TikTok signed out: drag, snap, menu cycle, per-site memory, Close pass |

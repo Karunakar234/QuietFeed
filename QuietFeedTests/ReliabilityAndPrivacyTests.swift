@@ -1103,11 +1103,15 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformScreen.edgeToEdgePlatformIDs.isDisjoint(with: WebModel.videoPlatformIDs))
         for id in ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"] {
             let sponsored = try #require(set.rules.first { $0.platformId == id && $0.key == "hide_sponsored" })
-            #expect(!sponsored.defaultOn, "\(id) ships off")
+            // Facebook's is on by owner choice (QF-SOCIAL-007); the rest ship off until checked on a live feed.
+            #expect(sponsored.defaultOn == (id == "facebook"), "\(id) default")
             #expect(sponsored.action == FilterRule.Action.hide)
             #expect(sponsored.labelMatches?.isEmpty == false && sponsored.textMatches?.isEmpty != false)
             #expect(sponsored.labelMatches?.allSatisfy { $0.hasPrefix("^") && $0.hasSuffix("$") } == true, "exact labels only")
         }
+        // Facebook keeps only ad handling and the app-like layout; its videos and Reels are not filtered.
+        let facebookKeys = Set(set.rules.filter { $0.platformId == "facebook" }.map(\.key))
+        #expect(facebookKeys.isDisjoint(with: ["hide_reels", "hide_watch", "lock_single_reel", "hide_suggested"]))
         #expect(set.validationIssues.isEmpty)
     }
 

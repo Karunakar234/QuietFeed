@@ -216,3 +216,23 @@ test('global rule: detected and ended metrics are emitted once per observed brea
     assert.equal(events().filter(e => e === 'skipAttempt').length, 0);
   } finally { page.close(); }
 });
+
+// Non-YouTube audit (2026-12-10): on social feeds an "Ad" tag marks a sponsored post, not an ad break.
+test('social feed: a sponsored video\'s "Ad" tag is not an ad break, even in Strict mode', async () => {
+  const page = boot({ url: 'https://www.tiktok.com/', id: 'tiktok', strict: true, html: player() });
+  controllable(page.document.getElementById('v')).resume();
+  await tick(1300);
+  assert.ok(!lines(page).some(l => l.includes('ad=yes')), 'no ad break');
+  assert.equal(page.messages.filter(m => m.type === 'adNotice' && m.active).length, 0, 'no Strict notice');
+  assert.equal(page.messages.filter(m => m.type === 'adMetric' && m.event === 'detected').length, 0, 'not counted');
+  page.close();
+});
+
+test('social feed: a real in-player ad break with a Skip Ad control is still pressed', async () => {
+  const page = boot({ url: 'https://m.facebook.com/watch/?v=1', id: 'facebook',
+    html: '<div class="player ad-showing"><video id="v"></video><button id="skip" aria-label="Skip Ad">Skip Ad</button></div>' });
+  controllable(page.document.getElementById('v')).resume();
+  await tick(1300);
+  assert.equal(page.presses('skip'), 1);
+  page.close();
+});

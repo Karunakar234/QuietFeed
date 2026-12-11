@@ -9,7 +9,7 @@ Code-only backlog is exhausted. Everything left needs owner-provided access:
 3. **Simulator UI (owner approval; turn off I/O > Keyboard > Connect Hardware Keyboard first):** keyboard hides the tab bar; search keyboard dismissed on opening a platform; VoiceOver over covered tabs (QF-UI-021); landscape Platforms sheet; Filters large title.
 4. **Media error codes (QF-015):** diagnostics summaries after real playback failures.
 
-5. **Upstream (merged 2026-12-10, origin `9778273`):** non-YouTube provider filtering audit — review verified provider indicators, scoped Skip controls and restoration paths; PiP fixes `90ffd45`/`4cb4448` unverified at runtime; direct WebView shutdown and SwiftUI callback fixtures pending.
+5. **Upstream (merged 2026-12-10, origin `9778273`):** non-YouTube provider filtering audit (social ad-break gap fixed in QF-SOCIAL-007; continue with remaining providers) — review verified provider indicators, scoped Skip controls and restoration paths; PiP fixes `90ffd45`/`4cb4448` unverified at runtime; direct WebView shutdown and SwiftUI callback fixtures pending.
 
 Validation rule (owner, 2026-12-10): builds and the relevant unit/JS tests may run on "next" without asking. Simulator UI runs, device runs and pushes still need approval; automatic CI may run on pushes.
 

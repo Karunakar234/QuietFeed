@@ -10,8 +10,9 @@ function feed(url, platform, html) {
   return load({ url, html, rules: defaultRules(platform, { hide_sponsored: true }) });
 }
 
-test('hide_sponsored ships off by default on every social platform', () => {
-  for (const id of ['instagram', 'facebook', 'x', 'reddit', 'threads', 'tiktok', 'linkedin']) {
+test('hide_sponsored is on for Facebook and ships off on the other social platforms', () => {
+  assert.ok(defaultRules('facebook').some(r => r.key === 'hide_sponsored'));
+  for (const id of ['instagram', 'x', 'reddit', 'threads', 'tiktok', 'linkedin']) {
     assert.ok(!defaultRules(id).some(r => r.key === 'hide_sponsored'), id);
     assert.ok(defaultRules(id, { hide_sponsored: true }).some(r => r.key === 'hide_sponsored'), id);
   }
@@ -65,7 +66,7 @@ test('Reddit: a label that renders after its post still hides the post', async (
 });
 
 test('With the switch off, nothing is hidden', async () => {
-  const page = load({ url: 'https://m.facebook.com/', rules: defaultRules('facebook'),
+  const page = load({ url: 'https://m.facebook.com/', rules: defaultRules('facebook', { hide_sponsored: false }),
     html: '<div role="article" id="ad"><span>Sponsored</span></div>' });
   try {
     await tick();
@@ -88,7 +89,7 @@ function probed(rules, diagnostics = true) {
 }
 
 test('label probe logs the label and masked ancestor structure, never post content', async () => {
-  const page = probed(defaultRules('facebook'));
+  const page = probed(defaultRules('facebook', { hide_sponsored: false }));
   try {
     await tick(3300);
     const lines = probeLines(page);
@@ -107,7 +108,7 @@ test('label probe reports whether hide_sponsored reaches the labelled post', asy
 });
 
 test('label probe is silent without diagnostics', async () => {
-  const page = probed(defaultRules('facebook'), false);
+  const page = probed(defaultRules('facebook', { hide_sponsored: false }), false);
   try {
     await tick(3300);
     assert.equal(probeLines(page).length, 0);

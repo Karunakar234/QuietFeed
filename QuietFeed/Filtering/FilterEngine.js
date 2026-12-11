@@ -927,6 +927,11 @@
     adLog(fields);
   }
 
+  // Social feeds: an "Ad"/"Sponsored" tag marks a feed post, not an ad break in a player. Those posts are
+  // handled by hide_sponsored; counting them as breaks would inflate ad metrics and raise Strict notices.
+  var SOCIAL_FEED_PLATFORMS = ['instagram', 'facebook', 'x', 'reddit', 'threads', 'tiktok', 'linkedin'];
+  function isSocialFeed() { return SOCIAL_FEED_PLATFORMS.indexOf(platformId()) !== -1; }
+
   // Generic providers have no captured player selectors yet. Use only a local,
   // structural media boundary; never interpret a sponsored feed card as a playing ad.
   function genericPlayerScope(media) {
@@ -987,7 +992,7 @@
       }
     }
     // Platforms on the global rule: an exact ad label ("Ad", "Ad 1 of 2 0:15") counts only while media plays.
-    if (!isAd && genericProvider && player && findPrimeAdLabel(player)) { isAd = true; signal = 'label'; }
+    if (!isAd && genericProvider && player && !isSocialFeed() && findPrimeAdLabel(player)) { isAd = true; signal = 'label'; }
     var isSpotify = /(^|\.)spotify\.com$/.test(location.hostname);
     if (!isAd && isSpotify) {
       // The bar's labels are missing on some layouts (QF-019), so the title and Media Session also count.
@@ -1700,7 +1705,7 @@
   // exactly an ad label, logs the label word and the structure of its ancestors (tag, role, and the
   // data-testid / data-e2e / data-pagelet values with digits masked), plus whether hide_sponsored's
   // selectors reach it. Never logs post text, URLs, names, IDs or account data.
-  var LABEL_PROBE_PLATFORMS = ['instagram', 'facebook', 'x', 'reddit', 'threads', 'tiktok', 'linkedin'];
+  var LABEL_PROBE_PLATFORMS = SOCIAL_FEED_PLATFORMS;
   var LABEL_PROBE_WORD = /^(sponsored|ad|promoted)$/i;
   var LABEL_PROBE_MS = 3000;
   var labelProbeTimer = null;

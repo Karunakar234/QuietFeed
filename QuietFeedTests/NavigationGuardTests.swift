@@ -77,21 +77,17 @@ import Testing
         #expect(instagram.decide(url: try url("https://www.instagram.com/reels/"), isMainFrame: true) == .allow)
     }
 
-    /// Instagram's focus features on Facebook and TikTok (QF-SOCIAL-006).
-    @Test func facebookReelsAndWatchFeedsStayClosedButSharedVideosOpen() throws {
+    /// Facebook behaves like its app: Reels, Watch and videos open normally; only ads are handled (QF-SOCIAL-007).
+    @Test func facebookReelsAndWatchOpenLikeTheApp() throws {
         let facebook = try navGuard("facebook")
-        for blocked in ["https://m.facebook.com/reels/", "https://m.facebook.com/watch/", "https://m.facebook.com/watch/?ref=tab"] {
-            #expect(facebook.decide(url: try url(blocked), isMainFrame: true) != .allow, "\(blocked)")
-        }
-        for open in ["https://m.facebook.com/watch/?v=123", "https://m.facebook.com/reel/123456", "https://m.facebook.com/"] {
+        for open in ["https://m.facebook.com/reels/", "https://m.facebook.com/watch/", "https://m.facebook.com/watch/?v=123",
+                     "https://m.facebook.com/reel/123456", "https://m.facebook.com/"] {
             #expect(facebook.decide(url: try url(open), isMainFrame: true) == .allow, "\(open)")
         }
-        #expect(facebook.isSingleItem(url: try url("https://m.facebook.com/reel/123456")))
+        #expect(!facebook.isSingleItem(url: try url("https://m.facebook.com/reel/123456")))
         let tiktok = try navGuard("tiktok")
         #expect(tiktok.isSingleItem(url: try url("https://www.tiktok.com/@someone/video/7312345678901234567")))
         #expect(!tiktok.isSingleItem(url: try url("https://www.tiktok.com/")))
-        // Text-based suggested-post hiding ships off until checked on a live feed.
-        #expect(!store.enabledRules(for: "facebook", toggles: [:]).contains { $0.key == "hide_suggested" })
     }
 
     @Test func aReelFromAFriendIsASingleItem() throws {
