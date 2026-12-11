@@ -268,8 +268,10 @@ struct PlatformScreen: View {
                         .padding(12)
                         .background(Theme.color.bg)
                     }
-                    if !platformTabs.isEmpty && !minimized && !videoFullscreen {
-                        PlatformNavigationBar(items: platformTabs)
+                    let tabs = platformTabs
+                    let showTabs = platform.id != "facebook" || (!isKeyboardVisible && !isEdgeToEdge)
+                    if showTabs && !tabs.isEmpty && !minimized && !videoFullscreen {
+                        PlatformNavigationBar(items: tabs)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
@@ -448,9 +450,19 @@ struct PlatformScreen: View {
         }
     }
 
-    /// The provider destinations in QuietFeed's bottom navigation (YouTube and YouTube Music only).
+    /// Facebook contributes only destinations found together in the active document's navigation.
+    /// The other supported providers use their fixed routes.
     private var platformTabs: [PlatformNavigationBar.Item] {
         let active = PlatformTabs.activeTabID(for: platform.id, url: model?.currentURL)
+        if platform.id == "facebook" {
+            return PlatformTabs.facebookDestinations.compactMap { destination in
+                guard model?.facebookNavigationIDs.contains(destination.id) == true else { return nil }
+                return PlatformNavigationBar.Item(id: destination.id, title: destination.title,
+                                                  symbol: destination.symbol, isActive: destination.id == active) {
+                    model?.pressFacebookDestination(destination.id)
+                }
+            }
+        }
         return PlatformTabs.tabs(for: platform.id).map { tab in
             PlatformNavigationBar.Item(id: tab.id, title: tab.title, symbol: tab.symbol, isActive: tab.id == active) {
                 if tab.id == "home" { model?.loadHome() } else { session.open(platform, at: tab.url) }

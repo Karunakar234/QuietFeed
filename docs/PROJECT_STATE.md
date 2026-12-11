@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SOCIAL-011 — Facebook capsule navigation
+
+Facebook defaults to a compact QuietFeed header with Back, page actions and Close. Keep the Hide header preference available for the edge-to-edge layout. The glass footer uses the live Facebook links found in a fully matched navigation row and replaces that row only when every control has a supported destination. It preserves the site's own navigation when the row cannot be matched or a composer, dialog or fullscreen presentation takes focus. Stay in QuietFeed can hide a fixed, standalone Open app promotion linked to Facebook's app. The Facebook feed keeps its own theme and Ads-only filtering. The signed-in layout, routes and promotion markup still need device verification.
+
 ## QF-SOCIAL-009 — QF-SOCIAL-008 validated (2026-12-11)
 
 Owner authorized validation. Build for testing passed; NavigationGuardTests, LauncherLinkTests and AuthenticationRoutingTests 43/43 (including share hosts, TikTok opt-in and parked-page link reuse); JS 233/233 (including the nested-comment sponsored fixture). No failures to fix. Signed-in iPhone flows remain pending (see NEXT_TASK.md).

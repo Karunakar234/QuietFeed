@@ -238,3 +238,7 @@ Header coverage (simulator, iPhone 18 Pro; screenshots in `artifacts/screenshots
 | Other 16 platforms | Same default style; covered by `everyPlatformInheritsTheLogoOnlyCapsule` | Test only |
 
 In-page skins: only YouTube and YouTube Music have Obsidian Glass page skins. The other 20 platforms keep their own page styling under the shared capsule. Skinning them needs per-site markup captures (next task).
+
+## QF-SOCIAL-011 — Facebook capsule navigation
+
+Facebook defaults to a compact QuietFeed header with Back, page actions and Close. Keep the Hide header preference available for the edge-to-edge layout. The glass footer uses the live Facebook links found in a fully matched navigation row and replaces that row only when every control has a supported destination. It preserves the site's own navigation when the row cannot be matched or a composer, dialog or fullscreen presentation takes focus. Stay in QuietFeed can hide a fixed, standalone Open app promotion linked to Facebook's app. The Facebook feed keeps its own theme and Ads-only filtering. The signed-in layout, routes and promotion markup still need device verification.

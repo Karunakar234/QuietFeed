@@ -385,6 +385,25 @@ enum PlatformTabs {
         let url: URL
     }
 
+    struct FacebookDestination: Encodable {
+        let id: String
+        let title: String
+        let symbol: String
+        let paths: [String]
+    }
+
+    // Known destinations are candidates. The active page must supply matching links to show the footer.
+    static let facebookDestinations = [
+        FacebookDestination(id: "home", title: "Feed", symbol: "house.fill", paths: ["/", "/home.php"]),
+        FacebookDestination(id: "video", title: "Video", symbol: "play.rectangle", paths: ["/watch", "/reels"]),
+        FacebookDestination(id: "friends", title: "Friends", symbol: "person.2", paths: ["/friends", "/friends/requests"]),
+        FacebookDestination(id: "messages", title: "Messages", symbol: "bubble.left", paths: ["/messages"]),
+        FacebookDestination(id: "notifications", title: "Alerts", symbol: "bell", paths: ["/notifications", "/notifications.php"]),
+        FacebookDestination(id: "marketplace", title: "Market", symbol: "storefront", paths: ["/marketplace"]),
+        FacebookDestination(id: "groups", title: "Groups", symbol: "person.3", paths: ["/groups", "/groups/feed"]),
+        FacebookDestination(id: "menu", title: "Menu", symbol: "line.3.horizontal", paths: ["/menu", "/bookmarks", "/me"])
+    ]
+
     static func tabs(for platformID: String) -> [Tab] {
         switch platformID {
         case "youtube":
@@ -406,7 +425,18 @@ enum PlatformTabs {
 
     /// The tab whose section the page is in, or nil for pages outside all three (a video, a search).
     static func activeTabID(for platformID: String, url: URL?) -> String? {
-        guard let path = url?.path, !tabs(for: platformID).isEmpty else { return nil }
+        guard let url else { return nil }
+        let path = url.path
+        if platformID == "facebook" {
+            guard url.scheme == "https", let host = url.host,
+                  ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host) else { return nil }
+            let normalized = "/" + path.split(separator: "/").joined(separator: "/")
+            if normalized.hasPrefix("/reel/") { return "video" }
+            return facebookDestinations.first { destination in
+                destination.paths.contains { $0 == normalized || ($0 != "/" && normalized.hasPrefix($0 + "/")) }
+            }?.id
+        }
+        guard !tabs(for: platformID).isEmpty else { return nil }
         if path.isEmpty || path == "/" { return "home" }
         switch platformID {
         case "youtube":

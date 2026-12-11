@@ -27,6 +27,14 @@ final class WebModel: NSObject {
     private(set) var canGoBack = false
     private(set) var canGoForward = false
     private(set) var currentURL: URL?
+    private(set) var facebookNavigationIDs: Set<String> = []
+    @ObservationIgnored private var facebookChromeConfiguration = ""
+
+    func pressFacebookDestination(_ id: String) {
+        guard !hasShutdown, facebookNavigationIDs.contains(id),
+              PlatformTabs.facebookDestinations.contains(where: { $0.id == id }) else { return }
+        webView.evaluateJavaScript("window.__quietfeedFacebook?.press('\(id)')")
+    }
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false
@@ -1211,7 +1219,148 @@ final class WebModel: NSObject {
             webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.setEnabled(\(enabled));")
             if !enabled { siteNavAnchor = .missing }
         }
+        if platform.id == "facebook" {
+            webView.evaluateJavaScript("window.__quietfeedFacebook?.configure(\(facebookChromeConfiguration))")
+        }
         isSingleItem = navGuard.isSingleItem(url: webView.url)
+    }
+
+    private static func facebookChromeOptions(_ rules: [FilterRule]) -> String {
+        let footer = !rules.contains { $0.key == "hide_header" }
+        let hidePromotion = rules.contains { $0.key == "stay_in_quietfeed" }
+        return "\(footer), \(hidePromotion)"
+    }
+
+    private static func facebookChromeSource(_ rules: [FilterRule]) -> String {
+        guard let data = try? JSONEncoder().encode(PlatformTabs.facebookDestinations),
+              let destinations = String(data: data, encoding: .utf8) else { return "" }
+        return #"""
+        (function () {
+          const hosts = ['facebook.com', 'm.facebook.com', 'www.facebook.com'];
+          if (location.protocol !== 'https:' || !hosts.includes(location.hostname)) return;
+          const destinations = \#(destinations);
+          const navMarker = 'data-quietfeed-facebook-navigation';
+          const promoMarker = 'data-quietfeed-facebook-promotion';
+          const controls = 'a[href], button, [role="button"], [role="tab"], input, select, textarea';
+          let footerEnabled = false;
+          let hidePromotion = false;
+          let row;
+          let links = new Map();
+          let pending = false;
+          let lastReport;
+          const style = document.createElement('style');
+          style.textContent = `[${navMarker}], [${promoMarker}] { display: none !important; }`;
+          document.head.appendChild(style);
+
+          function isVisible(node) {
+            return node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
+          }
+
+          function destinationID(link) {
+            const url = URL.parse(link.href);
+            if (!url || url.protocol !== 'https:' || !hosts.includes(url.hostname) ||
+                (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+            const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
+            if (path === '/watch' && url.searchParams.has('v')) return;
+            return destinations.find(destination => destination.paths.includes(path))?.id;
+          }
+
+          function findLinks(candidate) {
+            const found = new Map();
+            for (const control of candidate.querySelectorAll(controls)) {
+              if (!(control instanceof HTMLAnchorElement)) return;
+              const id = destinationID(control);
+              if (!id || found.has(id)) return;
+              found.set(id, control);
+            }
+            if (found.has('home') && found.size >= 4 && found.size <= 6) return found;
+          }
+
+          function syncPromotion() {
+            if (!hidePromotion) {
+              document.querySelectorAll(`[${promoMarker}]`).forEach(node => node.removeAttribute(promoMarker));
+              return;
+            }
+            for (const link of document.querySelectorAll('a[href^="fb:"], a[href*="apps.apple.com/"]')) {
+              if (link.closest('article, [role="article"], [role="dialog"], form')) continue;
+              const label = (link.getAttribute('aria-label') || link.textContent).trim();
+              if (!/^open app$/i.test(label)) continue;
+              const url = URL.parse(link.href);
+              if (!url || url.protocol !== 'fb:' && !(url.hostname === 'apps.apple.com' && /\/id284882215\/?$/.test(url.pathname))) continue;
+              const banner = link.parentElement;
+              if (getComputedStyle(link).position === 'fixed') {
+                link.setAttribute(promoMarker, '');
+              } else if (banner.childElementCount === 1 && getComputedStyle(banner).position === 'fixed') {
+                banner.setAttribute(promoMarker, '');
+              }
+            }
+          }
+
+          function sync() {
+            pending = false;
+            syncPromotion();
+            let nextRow;
+            let nextLinks;
+            const focus = document.activeElement;
+            const editing = focus?.isContentEditable || focus?.matches('input, textarea, select');
+            const blocked = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].some(isVisible);
+            if (footerEnabled && !editing && !blocked && !document.fullscreenElement && !document.webkitFullscreenElement) {
+              for (const candidate of document.querySelectorAll('nav, [role="navigation"], [role="tablist"]')) {
+                if (candidate.closest('article, [role="article"], [role="dialog"], main, [role="main"]')) continue;
+                if (candidate !== row && !isVisible(candidate)) continue;
+                const found = findLinks(candidate);
+                if (!found) continue;
+                nextRow = candidate;
+                nextLinks = found;
+                break;
+              }
+            }
+            if (row !== nextRow) row?.removeAttribute(navMarker);
+            row = nextRow;
+            links = nextLinks || new Map();
+            if (row && !row.hasAttribute(navMarker)) row.setAttribute(navMarker, '');
+            const ids = [...links.keys()].sort();
+            const report = ids.join(',');
+            if (report !== lastReport) {
+              lastReport = report;
+              window.webkit.messageHandlers.stillfeed.postMessage({type: 'facebookNavigation', ids});
+            }
+          }
+
+          function schedule() {
+            if (pending) return;
+            pending = true;
+            requestAnimationFrame(sync);
+          }
+
+          window.__quietfeedFacebook = {
+            configure(footer, promotion) {
+              footerEnabled = footer;
+              hidePromotion = promotion;
+              schedule();
+            },
+            refresh() {
+              lastReport = undefined;
+              schedule();
+            },
+            press(id) {
+              const link = links.get(id);
+              if (link?.isConnected && destinationID(link) === id) link.click();
+              else schedule();
+            }
+          };
+          new MutationObserver(schedule).observe(document.documentElement, {
+            childList: true, subtree: true, attributes: true,
+            attributeFilter: ['href', 'role', 'aria-hidden', 'hidden', 'class', 'style']
+          });
+          for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
+            document.addEventListener(event, schedule);
+          }
+          window.addEventListener('pageshow', window.__quietfeedFacebook.refresh);
+          window.addEventListener('resize', schedule);
+          window.__quietfeedFacebook.configure(\#(facebookChromeOptions(rules)));
+        })();
+        """#
     }
 
     // Launch-scoped diagnostic only. Existing navigation/account security remains in force.
@@ -1250,6 +1399,14 @@ final class WebModel: NSObject {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: mainFrameOnly
         ))
+        if platform.id == "facebook" {
+            facebookChromeConfiguration = Self.facebookChromeOptions(rules)
+            controller.addUserScript(WKUserScript(
+                source: Self.facebookChromeSource(rules),
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
         // Debug A/B comparison: omit only the native metadata/progress bridge.
         // Keep the filter engine and its supported Skip discovery unchanged.
         var installPlaybackBridge = true
@@ -1871,6 +2028,13 @@ final class WebModel: NSObject {
             return
         }
         switch type {
+        case "facebookNavigation":
+            guard platform.id == "facebook", message.webView === webView, message.frameInfo.isMainFrame,
+                  ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host),
+                  let ids = body["ids"] as? [String], ids.count <= 6 else { return }
+            let available = Set(PlatformTabs.facebookDestinations.map(\.id))
+            let recognized = Set(ids).intersection(available)
+            if facebookNavigationIDs != recognized { facebookNavigationIDs = recognized }
         case "hidden":
             guard let count = body["count"] as? NSNumber else { return }
             let bounded = min(max(count.intValue, 0), Self.maxHiddenPerMessage)
@@ -2089,6 +2253,13 @@ extension WebModel: WKNavigationDelegate {
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
         clearPrimeFrameState()
         siteNavAnchor = .missing
+        if platform.id == "facebook" {
+            facebookNavigationIDs = []
+            webView.evaluateJavaScript("""
+            window.__quietfeedFacebook?.configure(\(facebookChromeConfiguration));
+            window.__quietfeedFacebook?.refresh();
+            """)
+        }
         // A page restored from the back-forward cache keeps its scripts; ask it to report again.
         webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.resend();")
     }
