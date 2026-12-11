@@ -81,6 +81,7 @@
         mediaUntouched: r.media_untouched === true,
         url: compile(r.url_patterns),
         text: compile(r.text_matches, 'i'),
+        label: compile(r.label_matches, 'i'),
         redirectTo: r.redirect_to || '/'
       };
     });
@@ -121,7 +122,7 @@
     var css = '[' + HIDDEN + ']{display:none!important}' +
       'html.' + SINGLE + ',html.' + SINGLE + ' body{overscroll-behavior:none!important}';
     state.rules.forEach(function (r) {
-      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length && !isBannerRule(r)) {
+      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length && !r.label.length && !isBannerRule(r)) {
         css += r.selectors.join(',') + '{display:none!important}';
       }
       // Ad hiding keeps the element in layout and only makes it invisible, so playback is untouched.
@@ -162,6 +163,29 @@
     if (r.action === 'click' || isBannerRule(r)) return true;
     return r.text.length > 0 && r.selectors.some(function (s) { return s.indexOf(':has(') !== -1; });
   }
+  // Sponsored-post labels: a short element whose whole text is the label ("Sponsored", "Ad",
+  // "Promoted"), or an aria-label that is. The post's own words never match, and the walk is bounded.
+  var LABEL_MAX_LENGTH = 24;
+  var LABEL_MAX_ELEMENTS = 400;
+  function hasExactLabel(node, labels) {
+    var els = node.querySelectorAll('span, a, [aria-label]');
+    for (var i = 0; i < els.length && i < LABEL_MAX_ELEMENTS; i++) {
+      var aria = els[i].getAttribute('aria-label');
+      if (aria && aria.length <= LABEL_MAX_LENGTH && firstMatch(labels, aria.trim())) return true;
+      var text = els[i].textContent || '';
+      if (text.length <= LABEL_MAX_LENGTH && firstMatch(labels, text.trim())) return true;
+    }
+    return false;
+  }
+  function withContainers(nodes, roots, selector) {
+    var all = Array.prototype.slice.call(nodes);
+    (roots || []).forEach(function (root) {
+      var start = root && root.nodeType === 1 ? root.parentElement : null;
+      var container = start && start.closest(selector);
+      if (container && all.indexOf(container) === -1) all.push(container);
+    });
+    return all;
+  }
   function scan() {
     state.timer = null;
     var roots = state.scanRoots;
@@ -196,6 +220,8 @@
       var documentScope = full || needsDocumentScope(r);
       if (!documentScope && !roots.length) return;
       var nodes = candidates(r.selectors.join(','), documentScope ? null : roots);
+      // A feed post's label can render after the post; walk up from what was added to the post itself.
+      if (r.label.length && !documentScope) nodes = withContainers(nodes, roots, r.selectors.join(','));
       if (isBannerRule(r)) {
         // Reused nodes can become player controls; release only markers owned by this rule.
         document.querySelectorAll('[' + HIDDEN + '="block_ad_banners"]').forEach(function (node) {
@@ -211,7 +237,7 @@
         }
         return;
       }
-      if (!r.text.length) {
+      if (!r.text.length && !r.label.length) {
         // Plain CSS already hides these (writeStyle); count each one once for weekly insights.
         // Results come in document order, so an outer match is marked before anything inside it,
         // and an ad slot inside its already-counted feed item isn't counted twice.
@@ -227,8 +253,7 @@
       for (var i = 0; i < nodes.length; i++) {
         var n = nodes[i];
         if (n.hasAttribute(HIDDEN)) continue;
-        var text = (n.textContent || '').slice(0, 400);
-        if (!firstMatch(r.text, text)) continue;
+        if (r.label.length ? !hasExactLabel(n, r.label) : !firstMatch(r.text, (n.textContent || '').slice(0, 400))) continue;
         // Changing a switch unhides and rescans everything; count each post only the first time.
         var firstTime = !n.hasAttribute(COUNTED);
         n.setAttribute(COUNTED, '');

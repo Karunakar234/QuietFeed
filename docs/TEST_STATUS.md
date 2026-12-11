@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Social platforms and sponsored labels (QF-SOCIAL-001) | `cd Tests/js && npm test`; Xcode `BuildProject(buildForTesting: true)`; `RunAllTests` | 2026-12-10 | 2dc3867 + QF-SOCIAL-001 changes | 476 | 475 | 0 | 1 skipped | JS 224/224 local Node (6 new synthetic sponsored fixtures); native 251/252 on the active iOS simulator, skip is the live YouTube probe. No live feed, simulator UI or device check |
 | Scroll-chrome rescan bound (QF-GLOBAL-SKIPPER-020) | `cd Tests/js && npm test` | 2026-12-10 | 6428256 + 020 changes | 218 | 218 | 0 | 0 | Local Node. New scroll-chrome fixtures: 40 events → 40 scans before, ≤2 after. No device timing |
 | Home header centring preview (QF-GLOBAL-SKIPPER-018) | Xcode `RenderPreview` (ObsidianGlass.swift, iPad Air 11-inch (M4), iOS 27.2) | 2026-12-10 | 0eb9332 + 018 changes | 1 | 1 | 0 | 0 | Visual check at 320 and 680 pt with a centre guide; build succeeded as part of the preview. String changes not covered by tests |
 | UI fix re-check (QF-GLOBAL-SKIPPER-017) | Device interaction on iPad Air 11-inch (M4) simulator, iOS 27.2; `RunAllTests` | 2026-12-10 | a1cc810 + `MainTabs(isCovered:)` | 251 | 250 | 0 | 1 skipped | Simulator: Platforms Done PASS, mini-player Close PASS, covered-tab accessibility hierarchy FAIL/unresolved, keyboard checks skipped (no on-screen keyboard). Native suite skip is the live YouTube probe |

@@ -1083,6 +1083,27 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(rules.allSatisfy { $0.action == FilterRule.Action.skipAds && $0.mediaUntouched == true })
     }
 
+    /// Social platforms added 2026-12-10. Each base URL answered 200 before it was registered. Their sponsored-post
+    /// rules are experimental: off by default, exact-label only, and every one still gets the global ad rule.
+    @Test func socialPlatformsAreRegisteredWithExperimentalSponsoredRules() throws {
+        let set = BundledRuleProvider.loadNow()
+        for id in ["facebook", "x", "reddit", "threads", "tiktok", "linkedin"] {
+            let platform = try #require(set.platforms.first { $0.id == id }, "\(id) is registered")
+            #expect(platform.baseUrl.scheme == "https" && !platform.isPro)
+            #expect(set.platforms.filter { $0.id == id }.count == 1)
+            #expect(platform.preferredLaunchMethod == .embeddedWebsite)
+            #expect(!WebModel.videoPlatformIDs.contains(id))
+        }
+        for id in ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"] {
+            let sponsored = try #require(set.rules.first { $0.platformId == id && $0.key == "hide_sponsored" })
+            #expect(!sponsored.defaultOn, "\(id) ships off")
+            #expect(sponsored.action == FilterRule.Action.hide)
+            #expect(sponsored.labelMatches?.isEmpty == false && sponsored.textMatches?.isEmpty != false)
+            #expect(sponsored.labelMatches?.allSatisfy { $0.hasPrefix("^") && $0.hasSuffix("$") } == true, "exact labels only")
+        }
+        #expect(set.validationIssues.isEmpty)
+    }
+
     /// QF-ZERO-ADS-001: every platform without its own ad rule, including one added later, gets the press-only
     /// global rule; platforms with their own rule keep exactly those.
     @Test func everyPlatformGetsGlobalAdProtectionWithoutDuplicates() throws {

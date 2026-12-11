@@ -1,5 +1,9 @@
 # Ad Handling
 
+## QF-SOCIAL-001 — social platforms and experimental sponsored-post hiding (2026-12-10)
+
+Owner request: add Facebook and other social apps and remove their ads. Added Facebook (m.facebook.com), X, Reddit, Threads (threads.com; Instagram sign-in host allowed), TikTok and LinkedIn; each base URL answered 200 before registration. Every new platform receives the existing global press-only ad rule plus network blocking. New rule field `label_matches`: a `hide` rule hides a matched feed container only when a short element's whole text or an `aria-label` (≤ 24 chars) matches an anchored label — the post's own words never count; containers are found from late-added labels too. `hide_sponsored` added for those six and Instagram ("Sponsored", X "Ad", Reddit/LinkedIn "Promoted", TikTok "Sponsored"/"Ad"), **off by default and titled experimental** per owner choice. Container selectors and labels are unverified against live feeds; Facebook is known to scramble its label, so it may miss ads there. Tests: `Tests/js/social-sponsored.test.js` (6 synthetic fixtures), Swift `socialPlatformsAreRegisteredWithExperimentalSponsoredRules`; JS 224/224, native 251/252 (1 skipped live YouTube probe). No live/simulator/device check.
+
 ## QF-PRIME-ADS-019 — frozen ad releases the cover (2026-12-10)
 
 Conceal mode now ends concealment for the current break once the selected Prime media has made no progress for 10 s (`COVER_STALL_MS`), using the same path as the explicit Show player action: cover cleared, saved audio restored, heartbeats stop, next break concealed normally. Previously a frozen ad (seen in the simulator with or without filters) kept the cover renewed for up to `STALE_AD_MS` (5 min), hiding provider controls and recovery. No seek, rate change, pause or forced playback; the freeze itself is not fixed. One synthetic fixture added. JS 214/214 locally; native build and device behavior unverified.

@@ -70,6 +70,10 @@ struct FilterRule: Codable, Hashable {
     var adResponseKeys: [String]? = nil
     /// For skip_ads: press the provider's Skip control only; never seek, mute, or speed up its media.
     var mediaUntouched: Bool? = nil
+    /// For hide/remove: hide a matched container only when one of its short labels (an element's own text
+    /// or an `aria-label`) matches exactly, e.g. a feed post's "Sponsored" tag. Unlike `textMatches`, the
+    /// post's own words never count.
+    var labelMatches: [String]? = nil
 }
 
 struct RuleSet: Codable {
@@ -139,7 +143,7 @@ struct RuleSet: Codable {
             if rule.action == FilterRule.Action.redirect, rule.redirectTo?.isEmpty != false {
                 issues.append("\(label): redirect requires a destination")
             }
-            for pattern in (rule.urlPatterns ?? []) + (rule.textMatches ?? []) where (try? NSRegularExpression(pattern: pattern)) == nil {
+            for pattern in (rule.urlPatterns ?? []) + (rule.textMatches ?? []) + (rule.labelMatches ?? []) where (try? NSRegularExpression(pattern: pattern)) == nil {
                 issues.append("\(label): invalid regular expression")
             }
             if let first = groups[label] {

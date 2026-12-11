@@ -104,6 +104,10 @@ enum PlatformAccentProvider {
         case "instagram": return Color(red: 0.85, green: 0.27, blue: 0.94)
         case "facebook": return Color(red: 0.09, green: 0.47, blue: 0.95)
         case "reddit": return Color(red: 1, green: 0.27, blue: 0)
+        case "x": return Color(red: 0.90, green: 0.92, blue: 0.95)
+        case "threads": return Color(red: 0.90, green: 0.92, blue: 0.95)
+        case "tiktok": return Color(red: 1, green: 0.17, blue: 0.40)
+        case "linkedin": return Color(red: 0.04, green: 0.40, blue: 0.76)
         case "pandora": return Color(red: 0.21, green: 0.40, blue: 1)
         case "netflix": return Color(red: 0.90, green: 0.04, blue: 0.08)
         case "amazon_prime": return Color(red: 0.10, green: 0.66, blue: 0.94)
@@ -235,6 +239,14 @@ struct PlatformBrandIcon: View {
             }
         case "facebook":
             brandLetter("f", color: Color(red: 0.10, green: 0.43, blue: 0.90))
+        case "x":
+            brandLetter("X", color: .white, background: .black)
+        case "threads":
+            brandLetter("@", color: .white, background: .black)
+        case "tiktok":
+            brandLetter("T", color: Color(red: 1, green: 0.17, blue: 0.40), background: .black)
+        case "linkedin":
+            brandLetter("in", color: .white, background: Color(red: 0.04, green: 0.40, blue: 0.76), fontScale: 0.50)
         case "pandora":
             brandLetter("P", color: Color(red: 0.05, green: 0.55, blue: 0.95))
         case "netflix":
