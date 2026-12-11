@@ -956,7 +956,9 @@
     var scope = player || document;
     var adControl = isPrimeVideo ? (player && queryDeepVisible('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [class*="AdTimer"], [data-testid*="ad-timer" i]', scope, function (node) {
       return node.isConnected && isVisible(node) && getComputedStyle(node).opacity !== '0' && !!(node.textContent || node.getAttribute('aria-label') || '').trim();
-    })) : genericProvider && !player ? null : find(
+    })) : genericProvider && !player ? null : (genericProvider ? function (selector, root) {
+      return queryDeepVisible(selector, root, isVisible);
+    } : find)(
       '.ytp-ad-player-overlay, .ytp-ad-text, .ytp-ad-preview-text, ' +
       '.ytp-ad-simple-ad-badge, .ytp-ad-skip-button-container, ' +
       '[class*="adtimeindicator"], [class*="ad-time-indicator"], ' +
