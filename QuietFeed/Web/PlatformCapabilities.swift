@@ -374,55 +374,104 @@ enum PlatformOverflowRules {
     }
 }
 
-/// QuietFeed's bottom navigation for YouTube and YouTube Music (QF-OBSIDIAN-SKIN-003): three of the
-/// provider's own destinations, and which one the current page belongs to. The provider's own bottom
-/// bar is hidden by the skin, so these keep its main destinations one tap away.
+/// QuietFeed's glass bottom navigation (QF-OBSIDIAN-SKIN-003, QF-SOCIAL-010): the provider's own main
+/// destinations, and which one the current page belongs to. YouTube and YouTube Music are verified and their
+/// own bottom bar is hidden by the skin. Other providers' tabs are candidates: they are shown only in DEBUG
+/// with `-QFCandidateFooters` until each route is checked in a signed-in WebView, so no provider gets an
+/// unverified bar or a second bar beside its own navigation.
 enum PlatformTabs {
     struct Tab: Equatable {
         let id: String
         let title: String
         let symbol: String
         let url: URL
+        /// Paths that belong to this tab's section; the home tab also owns "/".
+        var pathPrefixes: [String] = []
+        /// Checked in a signed-in WebView on a device. Unverified tabs are candidates only.
+        var isVerified = true
     }
 
-    static func tabs(for platformID: String) -> [Tab] {
+    static func tabs(for platformID: String, includeCandidates: Bool = false) -> [Tab] {
+        allTabs(for: platformID).filter { includeCandidates || $0.isVerified }
+    }
+
+    /// Social providers navigate inside the current page, keeping its account, session and Back history.
+    /// YouTube and YouTube Music keep their existing behavior (a fresh page through the session).
+    static func navigatesInPlace(_ platformID: String) -> Bool {
+        !["youtube", "youtube_music"].contains(platformID)
+    }
+
+    private static func allTabs(for platformID: String) -> [Tab] {
         switch platformID {
         case "youtube":
             return [
                 tab("home", "Home", "house.fill", "https://m.youtube.com/"),
-                tab("subscriptions", "Subscriptions", "play.square.stack", "https://m.youtube.com/feed/subscriptions"),
-                tab("library", "Library", "books.vertical", "https://m.youtube.com/feed/you")
+                tab("subscriptions", "Subscriptions", "play.square.stack", "https://m.youtube.com/feed/subscriptions",
+                    ["/feed/subscriptions"]),
+                tab("library", "Library", "books.vertical", "https://m.youtube.com/feed/you", ["/feed/you", "/feed/library"])
             ]
         case "youtube_music":
             return [
                 tab("home", "Home", "house.fill", "https://music.youtube.com/"),
-                tab("explore", "Explore", "safari", "https://music.youtube.com/explore"),
-                tab("library", "Library", "music.note.list", "https://music.youtube.com/library")
+                tab("explore", "Explore", "safari", "https://music.youtube.com/explore", ["/explore"]),
+                tab("library", "Library", "music.note.list", "https://music.youtube.com/library", ["/library"])
             ]
+        // Candidates (QF-SOCIAL-010): long-standing mobile-site routes, unverified while signed in.
+        case "facebook":
+            return [
+                candidate("home", "Feed", "house.fill", "https://m.facebook.com/", ["/home.php"]),
+                candidate("watch", "Watch", "play.rectangle", "https://m.facebook.com/watch/", ["/watch", "/reel"]),
+                candidate("notifications", "Notifications", "bell", "https://m.facebook.com/notifications/", ["/notifications"]),
+                candidate("menu", "Menu", "line.3.horizontal", "https://m.facebook.com/bookmarks/", ["/bookmarks"])
+            ]
+        case "x":
+            return [
+                candidate("home", "Home", "house.fill", "https://x.com/home", ["/home"]),
+                candidate("explore", "Search", "magnifyingglass", "https://x.com/explore", ["/explore", "/search"]),
+                candidate("notifications", "Notifications", "bell", "https://x.com/notifications", ["/notifications"]),
+                candidate("messages", "Messages", "envelope", "https://x.com/messages", ["/messages"])
+            ]
+        case "reddit":
+            return [
+                candidate("home", "Home", "house.fill", "https://www.reddit.com/"),
+                candidate("popular", "Popular", "flame", "https://www.reddit.com/r/popular/", ["/r/popular"]),
+                candidate("notifications", "Inbox", "bell", "https://www.reddit.com/notifications", ["/notifications", "/message"])
+            ]
+        case "threads":
+            return [
+                candidate("home", "Home", "house.fill", "https://www.threads.com/"),
+                candidate("search", "Search", "magnifyingglass", "https://www.threads.com/search", ["/search"]),
+                candidate("activity", "Activity", "heart", "https://www.threads.com/activity", ["/activity"])
+            ]
+        case "linkedin":
+            return [
+                candidate("home", "Home", "house.fill", "https://www.linkedin.com/feed/", ["/feed"]),
+                candidate("network", "Network", "person.2", "https://www.linkedin.com/mynetwork/", ["/mynetwork"]),
+                candidate("jobs", "Jobs", "briefcase", "https://www.linkedin.com/jobs/", ["/jobs", "/my-items/saved-jobs"]),
+                candidate("notifications", "Notifications", "bell", "https://www.linkedin.com/notifications/", ["/notifications"])
+            ]
+        // TikTok, Instagram, streaming and music providers keep their own navigation; no QuietFeed footer.
         default:
             return []
         }
     }
 
-    /// The tab whose section the page is in, or nil for pages outside all three (a video, a search).
-    static func activeTabID(for platformID: String, url: URL?) -> String? {
-        guard let path = url?.path, !tabs(for: platformID).isEmpty else { return nil }
-        if path.isEmpty || path == "/" { return "home" }
-        switch platformID {
-        case "youtube":
-            if path.hasPrefix("/feed/subscriptions") { return "subscriptions" }
-            if path.hasPrefix("/feed/you") || path.hasPrefix("/feed/library") { return "library" }
-        case "youtube_music":
-            if path.hasPrefix("/explore") { return "explore" }
-            if path.hasPrefix("/library") { return "library" }
-        default:
-            break
-        }
-        return nil
+    /// The tab whose section the page is in, or nil for pages outside all of them (a video, a search).
+    static func activeTabID(for platformID: String, url: URL?, includeCandidates: Bool = false) -> String? {
+        let tabs = tabs(for: platformID, includeCandidates: includeCandidates)
+        guard let path = url?.path, !tabs.isEmpty else { return nil }
+        if path.isEmpty || path == "/" { return tabs.first { $0.id == "home" }?.id }
+        return tabs.first { tab in tab.pathPrefixes.contains { path.hasPrefix($0) } }?.id
     }
 
-    private static func tab(_ id: String, _ title: String, _ symbol: String, _ url: String) -> Tab {
-        Tab(id: id, title: title, symbol: symbol, url: URL(string: url)!)
+    private static func tab(_ id: String, _ title: String, _ symbol: String, _ url: String,
+                            _ prefixes: [String] = []) -> Tab {
+        Tab(id: id, title: title, symbol: symbol, url: URL(string: url)!, pathPrefixes: prefixes)
+    }
+
+    private static func candidate(_ id: String, _ title: String, _ symbol: String, _ url: String,
+                                  _ prefixes: [String] = []) -> Tab {
+        Tab(id: id, title: title, symbol: symbol, url: URL(string: url)!, pathPrefixes: prefixes, isVerified: false)
     }
 }
 

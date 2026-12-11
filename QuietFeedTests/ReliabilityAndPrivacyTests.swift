@@ -1630,6 +1630,41 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformTabs.activeTabID(for: "youtube", url: nil) == nil)
     }
 
+    /// QF-SOCIAL-010: other providers' tabs are candidates until checked signed in, so no unverified bar ships.
+    @Test func candidateFootersStayHiddenUntilVerified() {
+        for id in ["facebook", "x", "reddit", "threads", "linkedin"] {
+            #expect(PlatformTabs.tabs(for: id).isEmpty, "\(id) shows no unverified footer")
+            let candidates = PlatformTabs.tabs(for: id, includeCandidates: true)
+            #expect(!candidates.isEmpty && candidates.allSatisfy { !$0.isVerified && $0.url.scheme == "https" })
+            #expect(PlatformTabs.navigatesInPlace(id))
+        }
+        #expect(PlatformTabs.tabs(for: "facebook", includeCandidates: true).map(\.id) == ["home", "watch", "notifications", "menu"])
+        #expect(PlatformTabs.tabs(for: "tiktok", includeCandidates: true).isEmpty, "TikTok keeps its own bottom bar")
+        #expect(PlatformTabs.tabs(for: "instagram", includeCandidates: true).isEmpty, "Instagram layout unchanged")
+        #expect(!PlatformTabs.navigatesInPlace("youtube") && !PlatformTabs.navigatesInPlace("youtube_music"))
+        func active(_ url: String) -> String? {
+            PlatformTabs.activeTabID(for: "facebook", url: URL(string: url), includeCandidates: true)
+        }
+        #expect(active("https://m.facebook.com/") == "home")
+        #expect(active("https://m.facebook.com/watch/?v=1") == "watch")
+        #expect(active("https://m.facebook.com/reel/123") == "watch")
+        #expect(active("https://m.facebook.com/notifications/") == "notifications")
+        #expect(active("https://m.facebook.com/story.php?story_fbid=1") == nil)
+        #expect(PlatformTabs.activeTabID(for: "facebook", url: URL(string: "https://m.facebook.com/")) == nil)
+    }
+
+    /// QF-SOCIAL-010: the shared capsule is the default; immersive is an opt-in on social providers only.
+    @Test func capsuleIsTheDefaultAndImmersiveIsOptIn() {
+        for id in ["facebook", "instagram", "x", "reddit", "threads", "tiktok", "linkedin"] {
+            #expect(!PlatformScreen.usesImmersiveLayout(platformID: id, prefersImmersive: false), "\(id) capsule by default")
+            #expect(PlatformScreen.usesImmersiveLayout(platformID: id, prefersImmersive: true), "\(id) immersive when chosen")
+        }
+        for id in ["youtube", "youtube_music", "netflix", "spotify"] {
+            #expect(!PlatformScreen.usesImmersiveLayout(platformID: id, prefersImmersive: true), "\(id) always capsule")
+        }
+        #expect(PlatformScreen.immersiveDefaultsKey("facebook") != PlatformScreen.immersiveDefaultsKey("tiktok"))
+    }
+
     /// YouTube's signed-out pill is hidden by the skin only because this route keeps sign-in reachable.
     @Test func youTubeSignInRouteIsTheProvidersOwnPage() {
         #expect(ProviderSignInRoute.url(for: "youtube")?.absoluteString == "https://m.youtube.com/signin")

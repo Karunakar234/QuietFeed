@@ -104,11 +104,31 @@ struct PlatformScreen: View {
     /// instead of a strip of their own.
     private var usesSiteBarLayout: Bool { hidesHeader && SiteBarSlot.forPlatform(platform.id) != nil }
 
-    /// Social feeds look like their own apps (owner choice, QF-SOCIAL-004): no capsule, the page starts right
-    /// under the status bar on black, and small Back and Close float at the top leading corner, fading while
-    /// the feed scrolls down. Page actions are a long-press on Close. Turning Hide header off brings the capsule back.
+    /// Social providers that offer the immersive layout (QF-SOCIAL-004): no capsule, the page starts right under
+    /// the status bar on black, and small movable Back and Close float over it. Since QF-SOCIAL-010 the shared
+    /// capsule is the default for every provider; immersive is a per-provider choice from page actions, and
+    /// Hide header keeps its original meaning (the site's own top bar follows scrolling).
     static let edgeToEdgePlatformIDs: Set<String> = ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"]
-    private var isEdgeToEdge: Bool { hidesHeader && Self.edgeToEdgePlatformIDs.contains(platform.id) }
+    static func immersiveDefaultsKey(_ platformID: String) -> String { "immersiveLayout.\(platformID)" }
+    /// Immersive only where the provider offers it and the person chose it; otherwise the capsule.
+    static func usesImmersiveLayout(platformID: String, prefersImmersive: Bool) -> Bool {
+        prefersImmersive && edgeToEdgePlatformIDs.contains(platformID)
+    }
+    @State private var prefersImmersive = false
+    private var isEdgeToEdge: Bool { Self.usesImmersiveLayout(platformID: platform.id, prefersImmersive: prefersImmersive) }
+    /// DEBUG only: shows candidate footer tabs (`-QFCandidateFooters`) so routes can be checked signed in.
+    private static var showsCandidateFooters: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-QFCandidateFooters")
+        #else
+        false
+        #endif
+    }
+
+    private func setImmersive(_ on: Bool) {
+        withAnimation(reduceMotion ? nil : Motion.gentle) { prefersImmersive = on }
+        UserDefaults.standard.set(on, forKey: Self.immersiveDefaultsKey(platform.id))
+    }
 
     /// Whether an explicit link may open inside this account's parked page instead of a fresh WebView
     /// (QF-SOCIAL-008). Social providers only; history resumes (a playback position) keep their own page.
@@ -268,7 +288,8 @@ struct PlatformScreen: View {
                         .padding(12)
                         .background(Theme.color.bg)
                     }
-                    if !platformTabs.isEmpty && !minimized && !videoFullscreen {
+                    // Hidden while typing (it would ride over a comment composer) and in the immersive layout.
+                    if !platformTabs.isEmpty && !minimized && !videoFullscreen && !isKeyboardVisible && !isEdgeToEdge {
                         PlatformNavigationBar(items: platformTabs)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
@@ -385,6 +406,7 @@ struct PlatformScreen: View {
         }
         #endif
         .task {
+            prefersImmersive = UserDefaults.standard.bool(forKey: Self.immersiveDefaultsKey(platform.id))
             edgeCorner = EdgeControlsPlacement.Corner(
                 rawValue: UserDefaults.standard.string(forKey: EdgeControlsPlacement.defaultsKey(platform.id)))
             start()
@@ -448,12 +470,22 @@ struct PlatformScreen: View {
         }
     }
 
-    /// The provider destinations in QuietFeed's bottom navigation (YouTube and YouTube Music only).
+    /// The provider destinations in QuietFeed's bottom navigation: verified tabs, plus candidates in DEBUG with
+    /// `-QFCandidateFooters` (QF-SOCIAL-010).
     private var platformTabs: [PlatformNavigationBar.Item] {
-        let active = PlatformTabs.activeTabID(for: platform.id, url: model?.currentURL)
-        return PlatformTabs.tabs(for: platform.id).map { tab in
+        let candidates = Self.showsCandidateFooters
+        let active = PlatformTabs.activeTabID(for: platform.id, url: model?.currentURL, includeCandidates: candidates)
+        let inPlace = PlatformTabs.navigatesInPlace(platform.id)
+        return PlatformTabs.tabs(for: platform.id, includeCandidates: candidates).map { tab in
             PlatformNavigationBar.Item(id: tab.id, title: tab.title, symbol: tab.symbol, isActive: tab.id == active) {
-                if tab.id == "home" { model?.loadHome() } else { session.open(platform, at: tab.url) }
+                if inPlace {
+                    // Same page, account and Back history: Back from a tab returns where the person was.
+                    model?.open(tab.url)
+                } else if tab.id == "home" {
+                    model?.loadHome()
+                } else {
+                    session.open(platform, at: tab.url)
+                }
             }
         }
     }
@@ -528,6 +560,7 @@ struct PlatformScreen: View {
         Button("Move Controls to Next Corner", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
             moveEdgeControls(to: edgeCorner.next)
         }
+        Button("Show Header", systemImage: "rectangle.topthird.inset.filled") { setImmersive(false) }
         if model?.authStatus != .signedIn {
             Button("Sign In", systemImage: "person.crop.circle.badge.plus") { showLoginMethods = true }
         }
@@ -690,6 +723,12 @@ struct PlatformScreen: View {
     private var tabEntries: [OverflowEntry] {
         guard let model else { return [] }
         var entries: [OverflowEntry] = []
+        if Self.edgeToEdgePlatformIDs.contains(platform.id) {
+            entries.append(OverflowEntry(id: "layout-immersive", title: "Immersive Layout",
+                                         subtitle: "Full screen with movable Back and Close", symbol: "rectangle.expand.vertical") {
+                setImmersive(true)
+            })
+        }
         if let url = model.currentURL {
             entries.append(OverflowEntry(id: "tab-new", title: "Open in New Tab", subtitle: "Keeps this page as it is",
                                          symbol: "plus.square.on.square") { model.openTab(url, kind: .page) })

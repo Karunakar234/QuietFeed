@@ -1,5 +1,13 @@
 # Project State
 
+## QF-SOCIAL-010 — shared capsule header and staged glass footers for social providers (2026-12-11)
+
+Owner request: Facebook and the other providers follow the YouTube/Instagram Obsidian Glass capsule pattern. No builds or tests run (not authorized).
+- **Header:** the shared `WebTopBar` capsule is again the default for every provider, including Facebook, X, Reddit, Threads, TikTok, LinkedIn and Instagram (QF-SOCIAL-004 had made edge-to-edge the default by tying it to Hide header). The capsule shows the provider logo, Back when available, page actions and Close; Search and Profile stay limited to providers with verified routes (`PlatformSearchRoute`: YouTube, YouTube Music, Prime Video), so none are shown for social providers. Immersive (edge-to-edge with movable Back/Close) is now a per-provider opt-in (`immersiveLayout.<platform>`) from page actions ("Immersive Layout"), with "Show Header" in the floating pill's menu to return. Hide header keeps its original meaning (the site's own top bar follows scrolling); the six social providers' descriptions now say so.
+- **Footer:** `PlatformTabs` generalised with per-tab path prefixes and a verified flag; YouTube and YouTube Music tabs, active-tab matching and actions are unchanged. Candidate tabs (unverified while signed in, so hidden by default; shown in DEBUG with launch argument `-QFCandidateFooters`): Facebook Feed / Watch (incl. Reels) / Notifications / Menu (`/bookmarks/`); X Home / Search / Notifications / Messages; Reddit Home / Popular / Inbox; Threads Home / Search / Activity; LinkedIn Home / Network / Jobs (incl. saved jobs) / Notifications. TikTok, Instagram, streaming and music providers keep their own navigation (no QuietFeed footer, no duplicate bar). Social tabs navigate in place (`WebModel.open`), keeping account, session and Back history. The footer hides while the software keyboard is up (all providers, including YouTube) and in the immersive layout; it already hid in video fullscreen.
+- **Content:** providers render their own feeds and media; Facebook filtering stays ads-only (Stories, Watch, Reels, videos and posts untouched).
+Tests added (not executed): `candidateFootersStayHiddenUntilVerified`, `capsuleIsTheDefaultAndImmersiveIsOptIn`. Xcode live diagnostics clean for edited Swift files.
+
 ## QF-SOCIAL-009 — QF-SOCIAL-008 validated (2026-12-11)
 
 Owner authorized validation. Build for testing passed; NavigationGuardTests, LauncherLinkTests and AuthenticationRoutingTests 43/43 (including share hosts, TikTok opt-in and parked-page link reuse); JS 233/233 (including the nested-comment sponsored fixture). No failures to fix. Signed-in iPhone flows remain pending (see NEXT_TASK.md).

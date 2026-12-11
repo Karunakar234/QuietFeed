@@ -1,8 +1,19 @@
 # Next Task
 
-## QF-SOCIAL-010 — signed-in iPhone flows for QF-SOCIAL-008
+## QF-SOCIAL-011 — validate QF-SOCIAL-010, verify candidate footers, then signed-in flows
 
 QF-SOCIAL-008 is built and its source-level tests pass (QF-SOCIAL-009: native 43/43, JS 233/233). Remaining evidence needs a signed-in iPhone.
+
+QF-SOCIAL-010 (capsule default, immersive opt-in, staged footers) is unbuilt and untested. When authorized: `BuildProject(buildForTesting: true)`, `RunSomeTests` for PlatformTabsTests, LauncherLinkTests and NavigationGuardTests; record results, then commit/push per owner instruction.
+
+### Candidate footer verification (DEBUG build launched with `-QFCandidateFooters`, signed in)
+For each tab, tap it from the feed, confirm the page is the intended signed-in destination, the tab highlights, and Back returns to the previous page. Then mark the tab `isVerified` in `PlatformTabs` (and hide the provider's own duplicate bar if it has one) before shipping it.
+- **Facebook:** Feed `/`, Watch `/watch/` (Reels highlight it too), Notifications `/notifications/`, Menu `/bookmarks/`. Facebook's own top tab row stays; decide whether QuietFeed's footer replaces it.
+- **X:** Home `/home`, Search `/explore`, Notifications `/notifications`, Messages `/messages`. X has its own bottom bar: duplicate until resolved.
+- **Reddit:** Home `/`, Popular `/r/popular/`, Inbox `/notifications`.
+- **Threads:** Home `/`, Search `/search`, Activity `/activity`. Threads has its own bottom bar.
+- **LinkedIn:** Home `/feed/`, Network `/mynetwork/`, Jobs `/jobs/` (saved jobs under `/my-items/saved-jobs`), Notifications `/notifications/`. LinkedIn has its own bottom bar.
+- **Header (all social):** capsule by default; Page actions → Immersive Layout switches to full screen with movable Back/Close; the pill's long-press → Show Header returns. VoiceOver reaches Back, page actions and Close in both. Comment composer + keyboard: footer hides, capsule stays at the top. Video fullscreen hides and restores both.
 
 ### Signed-in iPhone checks (DEBUG build, one account per provider)
 
