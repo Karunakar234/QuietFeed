@@ -72,3 +72,44 @@ test('With the switch off, nothing is hidden', async () => {
     assert.ok(!HIDDEN(page.document.getElementById('ad')));
   } finally { page.close(); }
 });
+
+// DEBUG-only label probe: structure evidence for fixing selectors, with no post content.
+const probeLines = page => page.messages.filter(m => m.type === 'debug' && m.message.includes('mode=label-probe')).map(m => m.message);
+// The app always adds the global press-only ad rule (RuleSet.withGlobalAdProtection); rules.json does not.
+const GLOBAL = { platform_id: 'facebook', key: 'skip_ads', title: 'Skip ads', action: 'skip_ads', selectors: [],
+  url_patterns: [], text_matches: [], media_untouched: true, is_pro: false, default_on: true };
+function probed(rules, diagnostics = true) {
+  return load({
+    url: 'https://m.facebook.com/', rules: [GLOBAL, ...rules],
+    html: '<div data-pagelet="FeedUnit_3"><div role="article"><span>Brand Name 123</span>' +
+      '<span>Sponsored</span><p>Secret post text https://example.com/x</p></div></div>',
+    afterEngine: w => w.__stillfeed.setAdDiagnostics(diagnostics)
+  });
+}
+
+test('label probe logs the label and masked ancestor structure, never post content', async () => {
+  const page = probed(defaultRules('facebook'));
+  try {
+    await tick(3300);
+    const lines = probeLines(page);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /label=sponsored via=text rule=off covered=no chain=div\[role=article\]>div\[data-pagelet=FeedUnit_#\]/);
+    assert.ok(!/Brand|Secret|example|123|https/.test(lines[0]), lines[0]);
+  } finally { page.close(); }
+});
+
+test('label probe reports whether hide_sponsored reaches the labelled post', async () => {
+  const page = probed(defaultRules('facebook', { hide_sponsored: true }));
+  try {
+    await tick(3300);
+    assert.match(probeLines(page)[0], /rule=on covered=depth1/);
+  } finally { page.close(); }
+});
+
+test('label probe is silent without diagnostics', async () => {
+  const page = probed(defaultRules('facebook'), false);
+  try {
+    await tick(3300);
+    assert.equal(probeLines(page).length, 0);
+  } finally { page.close(); }
+});

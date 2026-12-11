@@ -1680,12 +1680,67 @@
     };
   }
 
+  // DEBUG-only sponsored-label probe (QF-SOCIAL-001). For each element whose whole text or aria-label is
+  // exactly an ad label, logs the label word and the structure of its ancestors (tag, role, and the
+  // data-testid / data-e2e / data-pagelet values with digits masked), plus whether hide_sponsored's
+  // selectors reach it. Never logs post text, URLs, names, IDs or account data.
+  var LABEL_PROBE_PLATFORMS = ['instagram', 'facebook', 'x', 'reddit', 'threads', 'tiktok', 'linkedin'];
+  var LABEL_PROBE_WORD = /^(sponsored|ad|promoted)$/i;
+  var LABEL_PROBE_MS = 3000;
+  var labelProbeTimer = null;
+  var labelProbeSeen = new Set();
+  function probeAttr(value) {
+    var masked = String(value).replace(/\d+/g, '#');
+    return /^[A-Za-z_#:.-]{1,40}$/.test(masked) ? masked : ':id';
+  }
+  function probeNode(node) {
+    var out = node.tagName.toLowerCase();
+    var role = node.getAttribute('role');
+    if (role && /^[a-z]{1,20}$/.test(role)) out += '[role=' + role + ']';
+    ['data-testid', 'data-e2e', 'data-pagelet'].forEach(function (name) {
+      var value = node.getAttribute(name);
+      if (value) out += '[' + name + '=' + probeAttr(value) + ']';
+    });
+    return out;
+  }
+  function probeLabels() {
+    if (!state.adDiagnostics || LABEL_PROBE_PLATFORMS.indexOf(platformId()) === -1) return;
+    var rule = null;
+    state.rules.forEach(function (r) { if (r.key === 'hide_sponsored' && r.selectors.length) rule = r; });
+    var els = document.querySelectorAll('span, a, [aria-label]');
+    for (var i = 0; i < els.length && i < 3000 && labelProbeSeen.size < 64; i++) {
+      var el = els[i];
+      var aria = (el.getAttribute('aria-label') || '').trim();
+      var text = (el.textContent || '').length <= 24 ? (el.textContent || '').trim() : '';
+      var via = LABEL_PROBE_WORD.test(aria) ? 'aria' : LABEL_PROBE_WORD.test(text) ? 'text' : null;
+      if (!via) continue;
+      var word = (via === 'aria' ? aria : text).toLowerCase();
+      var chain = [], covered = 'no';
+      var node = el.parentElement;
+      for (var depth = 1; node && node !== document.body && depth <= 10; depth++) {
+        chain.push(probeNode(node));
+        if (covered === 'no' && rule && node.matches(rule.selectors.join(','))) covered = 'depth' + depth;
+        node = node.parentElement;
+      }
+      var line = word + '|' + via + '|' + covered + '|' + chain.join('>');
+      if (labelProbeSeen.has(line)) continue;
+      labelProbeSeen.add(line);
+      adLog({ mode: 'label-probe', label: word, via: via, rule: rule ? 'on' : 'off', covered: covered,
+        chain: chain.join('>') || '-' });
+    }
+  }
+  function startLabelProbe() {
+    if (labelProbeTimer || !state.adDiagnostics || LABEL_PROBE_PLATFORMS.indexOf(platformId()) === -1) return;
+    labelProbeTimer = setInterval(probeLabels, LABEL_PROBE_MS);
+  }
+
   function apply(raw) {
     state.rules = normalise(raw);
     if (state.observer && !dedicatedYouTube()) observePageChanges();
     if (adResponseKeys()) hookPlayerResponses();
     if (hasSkipAdsRule()) hookPlayedMedia();
     hookProbe();
+    startLabelProbe();
     writeStyle();
     checkLocation();
     updateAdSkipping();
@@ -1708,6 +1763,7 @@
     setAdDiagnostics: function (on) {
       state.adDiagnostics = !!on;
       state.lastAdLog = '';
+      startLabelProbe();
     },
     setPrimeAdMode: function (mode) {
       if (mode !== 'conceal' && mode !== 'strict' && mode !== 'accelerate') mode = 'standard';

@@ -1,12 +1,13 @@
 # Next Task
 
-## QF-GLOBAL-SKIPPER-021 — VoiceOver over covered tabs, and keyboard verification
+## QF-GLOBAL-SKIPPER-021 — live evidence round (owner session needed)
 
-Phase 017: Platforms Done and mini-player Close verified on the iPad simulator. Covered tab pages and bar are marked accessibility-hidden, but the automation hierarchy still lists them; keyboard behavior is still unverified because no on-screen keyboard appears in the simulator (global ConnectHardwareKeyboard=false had no effect).
+Code-only backlog is exhausted. Everything left needs owner-provided access:
 
-Phase 018 did preview-verifiable QF-UI-024 polish instead (no simulator approval). Next: confirm with Accessibility Inspector or VoiceOver whether the covered tabs are reachable; if they are, hide them by removing them from the hierarchy or with an accessibility container approach, and re-check. For the keyboard, ask the owner to toggle I/O > Keyboard > Connect Hardware Keyboard in Simulator (or test on an iPhone/iPad) before re-running. Also look at landscape Platforms sheet rows drawn under the floating tab bar. Without simulator approval: QF-UI-024 is done; QF-012 is fixed in source (phase 020); QF-SOCIAL-001 added six social platforms with experimental, off-by-default sponsored-post hiding that needs a signed-in live check; the remaining backlog needs a simulator, device, Instruments, or live provider markup, so ask the owner which access to provide.
-
-Still pending on device: Prime frozen-ad cover release and "Playback stuck" strip; media error codes from real failures.
+1. **Social sponsored posts (QF-SOCIAL-001/002):** DEBUG build, signed in, scroll each social feed until an ad shows; send `mode=label-probe` lines. Then adjust `hide_sponsored` selectors and decide default-on per platform.
+2. **Prime (QF-PRIME-ADS-019, QF-GLOBAL-SKIPPER-009):** signed-in iPhone in Conceal mode; frozen ad releases the cover; "Playback stuck" strip appears and clears.
+3. **Simulator UI (owner approval; turn off I/O > Keyboard > Connect Hardware Keyboard first):** keyboard hides the tab bar; search keyboard dismissed on opening a platform; VoiceOver over covered tabs (QF-UI-021); landscape Platforms sheet; Filters large title.
+4. **Media error codes (QF-015):** diagnostics summaries after real playback failures.
 
 Validation rule (owner, 2026-12-10): builds and the relevant unit/JS tests may run on "next" without asking. Simulator UI runs, device runs and pushes still need approval; automatic CI may run on pushes.
 
