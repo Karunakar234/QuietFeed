@@ -473,6 +473,20 @@ struct PlatformScreen: View {
     /// The provider destinations in QuietFeed's bottom navigation: verified tabs, plus candidates in DEBUG with
     /// `-QFCandidateFooters` (QF-SOCIAL-010).
     private var platformTabs: [PlatformNavigationBar.Item] {
+        if platform.id == "facebook" {
+            let active = PlatformTabs.activeFacebookDestinationID(for: model?.currentURL)
+            return PlatformTabs.facebookDestinations.compactMap { destination in
+                guard model?.facebookNavigationIDs.contains(destination.id) == true else { return nil }
+                return PlatformNavigationBar.Item(
+                    id: destination.id,
+                    title: destination.title,
+                    symbol: destination.symbol,
+                    isActive: destination.id == active
+                ) {
+                    model?.pressFacebookDestination(destination.id)
+                }
+            }
+        }
         let candidates = Self.showsCandidateFooters
         let active = PlatformTabs.activeTabID(for: platform.id, url: model?.currentURL, includeCandidates: candidates)
         let inPlace = PlatformTabs.navigatesInPlace(platform.id)

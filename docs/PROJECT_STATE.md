@@ -1,5 +1,25 @@
 # Project State
 
+## QF-SOCIAL-017 — social chrome validation checkpoint (2026-12-11)
+
+Validation found and fixed one registry mismatch: Facebook's bundled Hide header default was still on, contradicting the capsule-default behavior and failing `socialPlatformsAreRegisteredWithExperimentalSponsoredRules`. It is now off for new/default settings; existing user choices remain stored. Build for testing passed and the requested PlatformTabs, LauncherLink and NavigationGuard selection passed 38/38 after the fix. Simulator runtime: TikTok loaded and the “Get the full app experience” promotion was absent, so dismissal is verified for that state. Facebook could not be inspected because the app unexpectedly exited; a fresh follow-up reproduced the exit immediately after install/run, before Facebook interaction. Captured output had XPC warnings and stdout closure but no exception, assertion, signal or termination reason, so no cause is claimed. Facebook footer and Open app removal remain pending on a physical iPhone or a stable simulator run.
+
+## QF-SOCIAL-016 — Facebook app-style live navigation (2026-12-11)
+
+Using the supplied Facebook app and embedded-site screenshots as the reference, QuietFeed now moves a fully recognized Facebook primary navigation row into its bottom glass bar. The live bridge supports Home, Watch, Friends, Groups, Messages, Alerts, Marketplace and Menu, but renders only the destinations present together in the current page; tapping uses Facebook's own live links in the same WebView. The matched website row is hidden only while the replacement is available. QuietFeed's Back/actions/Close capsule remains for app routing and recovery. Build for testing passed; the focused route/selection test passed 1/1. The signed-in layout still needs an on-device visual re-check.
+
+## QF-SOCIAL-015 — dismiss TikTok full-app promotion (2026-12-11)
+
+With Stay in QuietFeed enabled, a TikTok-only document handler matches the screenshot-confirmed modal by its exact “Get the full app experience” heading and “Open TikTok” action. It presses the modal's small close control when exposed and hides only the matched modal as a fallback. The handler follows live rule changes and excludes unrelated TikTok dialogs. Xcode diagnostics and build pass; the result needs a device re-check.
+
+## QF-SOCIAL-014 — hide Facebook Open app promotion (2026-12-11)
+
+Facebook's Stay in QuietFeed handling now recognizes the screenshot-confirmed exact Open app action whether Facebook renders it as a link, button or button-role element. It hides a bounded fixed or sticky single-action wrapper when safe, otherwise the exact control itself; posts, forms and dialogs remain excluded. Xcode diagnostics and the project build pass. The updated behavior still needs a device re-check.
+
+## QF-SOCIAL-013 — Facebook destination merge repair (2026-12-11)
+
+Restored the JSON-safe Facebook destination descriptors consumed by `WebModel` after the staged `PlatformTabs` generalization removed that member during integration. The descriptors use the current Feed, Watch, Notifications and Menu IDs/routes and do not mark candidate footer tabs as verified. Xcode live diagnostics are clean and the project build passes; no tests or signed-in device checks were run.
+
 ## QF-SOCIAL-010 — shared capsule header and staged glass footers for social providers (2026-12-11)
 ## QF-SOCIAL-012 — Facebook promotion cleanup
 

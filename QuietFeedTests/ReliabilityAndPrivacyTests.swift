@@ -1654,6 +1654,17 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformTabs.activeTabID(for: "facebook", url: URL(string: "https://m.facebook.com/")) == nil)
     }
 
+    @Test func facebookLiveNavigationMatchesTheAppStyleDestinations() {
+        #expect(PlatformTabs.facebookDestinations.map(\.id) == [
+            "home", "watch", "friends", "groups", "messages", "notifications", "marketplace", "menu"
+        ])
+        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/")) == "home")
+        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/friends/requests/")) == "friends")
+        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/groups/feed/")) == "groups")
+        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/messages/t/123")) == "messages")
+        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://example.com/")) == nil)
+    }
+
     /// QF-SOCIAL-010: the shared capsule is the default; immersive is an opt-in on social providers only.
     @Test func capsuleIsTheDefaultAndImmersiveIsOptIn() {
         for id in ["facebook", "instagram", "x", "reddit", "threads", "tiktok", "linkedin"] {

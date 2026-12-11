@@ -391,6 +391,37 @@ enum PlatformTabs {
         var isVerified = true
     }
 
+    /// Facebook destinations recognized in the provider's own navigation row.
+    /// These stay separate from `Tab` because the document script needs only JSON-safe route metadata.
+    struct FacebookDestination: Encodable {
+        let id: String
+        let title: String
+        let symbol: String
+        let paths: [String]
+    }
+
+    static let facebookDestinations = [
+        FacebookDestination(id: "home", title: "Home", symbol: "house.fill", paths: ["/", "/home.php"]),
+        FacebookDestination(id: "watch", title: "Watch", symbol: "play.rectangle", paths: ["/watch", "/reel", "/reels"]),
+        FacebookDestination(id: "friends", title: "Friends", symbol: "person.2", paths: ["/friends", "/friends/requests"]),
+        FacebookDestination(id: "groups", title: "Groups", symbol: "person.3", paths: ["/groups", "/groups/feed"]),
+        FacebookDestination(id: "messages", title: "Messages", symbol: "message", paths: ["/messages", "/messages/t"]),
+        FacebookDestination(id: "notifications", title: "Alerts", symbol: "bell", paths: ["/notifications", "/notifications.php"]),
+        FacebookDestination(id: "marketplace", title: "Market", symbol: "storefront", paths: ["/marketplace"]),
+        FacebookDestination(id: "menu", title: "Menu", symbol: "line.3.horizontal", paths: ["/bookmarks", "/menu", "/me"])
+    ]
+
+    static func activeFacebookDestinationID(for url: URL?) -> String? {
+        guard url?.scheme == "https", let host = url?.host,
+              ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host) else { return nil }
+        let path = "/" + (url?.path.split(separator: "/").joined(separator: "/") ?? "")
+        return facebookDestinations.first { destination in
+            destination.paths.contains { prefix in
+                prefix == path || (prefix != "/" && path.hasPrefix(prefix + "/"))
+            }
+        }?.id
+    }
+
     static func tabs(for platformID: String, includeCandidates: Bool = false) -> [Tab] {
         allTabs(for: platformID).filter { includeCandidates || $0.isVerified }
     }

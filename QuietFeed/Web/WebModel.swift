@@ -29,6 +29,7 @@ final class WebModel: NSObject {
     private(set) var currentURL: URL?
     private(set) var facebookNavigationIDs: Set<String> = []
     @ObservationIgnored private var facebookChromeConfiguration = ""
+    @ObservationIgnored private var tiktokPromotionConfiguration = "false"
 
     func pressFacebookDestination(_ id: String) {
         guard !hasShutdown, facebookNavigationIDs.contains(id),
@@ -1222,6 +1223,9 @@ final class WebModel: NSObject {
         if platform.id == "facebook" {
             webView.evaluateJavaScript("window.__quietfeedFacebook?.configure(\(facebookChromeConfiguration))")
         }
+        if platform.id == "tiktok" {
+            webView.evaluateJavaScript("window.__quietfeedTikTokPromotion?.configure(\(tiktokPromotionConfiguration))")
+        }
         isSingleItem = navGuard.isSingleItem(url: webView.url)
     }
 
@@ -1279,19 +1283,29 @@ final class WebModel: NSObject {
           function syncPromotion() {
             const promotions = new Set();
             if (hidePromotion) {
-              for (const link of document.querySelectorAll('a[href^="fb:"], a[href*="apps.apple.com/"]')) {
-                if (link.closest('article, [role="article"], [role="dialog"], form')) continue;
-                const label = (link.getAttribute('aria-label') || link.textContent).trim();
+              for (const control of document.querySelectorAll('a[href], button, [role="button"]')) {
+                if (control.closest('article, [role="article"], [role="dialog"], form')) continue;
+                const label = (control.getAttribute('aria-label') || control.textContent).trim();
                 if (!/^open app$/i.test(label)) continue;
-                const url = URL.parse(link.href);
-                if (!url || (url.protocol !== 'fb:' &&
-                    !(url.hostname === 'apps.apple.com' && /\/id284882215\/?$/.test(url.pathname)))) continue;
-                const banner = link.parentElement;
-                if (getComputedStyle(link).position === 'fixed') {
-                  promotions.add(link);
-                } else if (banner.childElementCount === 1 && getComputedStyle(banner).position === 'fixed') {
-                  promotions.add(banner);
+
+                let banner;
+                for (let depth = 0, candidate = control; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
+                  const position = getComputedStyle(candidate).position;
+                  if (!['fixed', 'sticky'].includes(position)) continue;
+                  const actions = [...candidate.querySelectorAll('a[href], button, [role="button"]')];
+                  if (actions.every(action => action === control || action.contains(control) || control.contains(action))) {
+                    banner = candidate;
+                  }
+                  break;
                 }
+                if (banner) {
+                  promotions.add(banner);
+                  continue;
+                }
+
+                // Facebook can render the promotion as a plain button or wrap it with extra actions.
+                // Hiding the exact-label control is the safe fallback when the whole banner is ambiguous.
+                promotions.add(control);
               }
             }
             // Facebook may reuse these elements as its routes and prompts change.
@@ -1370,6 +1384,66 @@ final class WebModel: NSObject {
         """#
     }
 
+    private static func tiktokPromotionSource(_ rules: [FilterRule]) -> String {
+        let enabled = rules.contains { $0.key == "stay_in_quietfeed" }
+        return #"""
+        (function () {
+          if (location.protocol !== 'https:' || !['tiktok.com', 'www.tiktok.com'].includes(location.hostname)) return;
+          const marker = 'data-quietfeed-tiktok-promotion';
+          let enabled = false;
+          let pending = false;
+          const style = document.createElement('style');
+          style.textContent = `[${marker}] { display: none !important; }`;
+          document.head.appendChild(style);
+
+          function text(node) {
+            return (node?.getAttribute?.('aria-label') || node?.textContent || '').replace(/\s+/g, ' ').trim();
+          }
+
+          function sync() {
+            pending = false;
+            let promotion;
+            if (enabled) {
+              for (const heading of document.querySelectorAll('h1, h2, h3, [role="heading"]')) {
+                if (!/^get the full app experience$/i.test(text(heading))) continue;
+                const dialog = heading.closest('[role="dialog"], [aria-modal="true"]');
+                if (!dialog || !/open tiktok/i.test(text(dialog))) continue;
+                promotion = dialog;
+                const close = [...dialog.querySelectorAll('button, [role="button"]')].find(control => {
+                  if (/^(close|dismiss)$/i.test(text(control))) return true;
+                  const rect = control.getBoundingClientRect();
+                  return !text(control) && rect.width > 0 && rect.height > 0 && rect.width <= 72 && rect.height <= 72;
+                });
+                close?.click();
+                break;
+              }
+            }
+            for (const node of document.querySelectorAll(`[${marker}]`)) {
+              if (node !== promotion) node.removeAttribute(marker);
+            }
+            if (promotion) promotion.setAttribute(marker, '');
+          }
+
+          function schedule() {
+            if (pending) return;
+            pending = true;
+            requestAnimationFrame(sync);
+          }
+
+          window.__quietfeedTikTokPromotion = {
+            configure(value) { enabled = value; schedule(); },
+            refresh: schedule
+          };
+          new MutationObserver(schedule).observe(document.documentElement, {
+            childList: true, subtree: true, characterData: true, attributes: true,
+            attributeFilter: ['role', 'aria-label', 'aria-modal', 'hidden', 'class', 'style']
+          });
+          window.addEventListener('pageshow', schedule);
+          window.__quietfeedTikTokPromotion.configure(\#(enabled));
+        })();
+        """#
+    }
+
     // Launch-scoped diagnostic only. Existing navigation/account security remains in force.
     private var primeRequestedAdMode: String {
         Self.primeIsolationEnabled(platformID: platform.id, arguments: ProcessInfo.processInfo.arguments, flag: "-QFPrimeExperimentalAcceleration") ? "accelerate" : "standard"
@@ -1410,6 +1484,14 @@ final class WebModel: NSObject {
             facebookChromeConfiguration = Self.facebookChromeOptions(rules)
             controller.addUserScript(WKUserScript(
                 source: Self.facebookChromeSource(rules),
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
+        if platform.id == "tiktok" {
+            tiktokPromotionConfiguration = rules.contains { $0.key == "stay_in_quietfeed" } ? "true" : "false"
+            controller.addUserScript(WKUserScript(
+                source: Self.tiktokPromotionSource(rules),
                 injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
             ))

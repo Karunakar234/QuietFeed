@@ -1,5 +1,25 @@
 # Development Changelog
 
+## QF-SOCIAL-017 — validate social chrome defaults and runtime (2026-12-11)
+
+Corrected Facebook's bundled Hide header default to off so the shared capsule is the actual default. The requested native selection passes 38/38 after the fix. TikTok's full-app promotion was absent in the simulator and is verified for that state. Facebook visual validation remains pending because the app exited both while loading Facebook and, on a fresh run, before interaction; no actionable crash reason was captured.
+
+## QF-SOCIAL-016 — Facebook app-style live navigation (2026-12-11)
+
+Wired Facebook's recognized live primary links to QuietFeed's bottom glass navigation so the embedded layout follows the Facebook app's bottom-tab pattern instead of retaining a duplicate website tab row. Added Friends, Groups, Messages and Marketplace recognition alongside Home, Watch, Alerts and Menu. Build for testing passed and the focused navigation test passed 1/1; device visual verification remains pending.
+
+## QF-SOCIAL-015 — dismiss TikTok full-app promotion (2026-12-11)
+
+Added a TikTok-only Stay in QuietFeed handler for the screenshot-confirmed “Get the full app experience” modal. It uses the modal's close control and hides only that exact promotion as a fallback. Xcode diagnostics and build pass; device re-check pending.
+
+## QF-SOCIAL-014 — hide Facebook Open app promotion (2026-12-11)
+
+Broadened Facebook's exact Open app promotion match beyond anchors: links, buttons and button-role controls are recognized, nested fixed/sticky single-action banners are hidden, and the exact control is the fallback. Posts, forms and dialogs remain excluded. Xcode diagnostics and build pass; the screenshot-confirmed layout needs a device re-check.
+
+## QF-SOCIAL-013 — Facebook destination merge repair (2026-12-11)
+
+Restored `PlatformTabs.facebookDestinations` as the JSON-safe Feed, Watch, Notifications and Menu route metadata used by the Facebook document bridge. This resolves the `WebModel.swift` compile errors without promoting any candidate footer to verified. Xcode live diagnostics and the project build pass; tests and signed-in device verification remain pending.
+
 ## QF-SOCIAL-010 — shared capsule header and staged glass footers for social providers (2026-12-11)
 ## QF-SOCIAL-012 — Facebook promotion cleanup
 
