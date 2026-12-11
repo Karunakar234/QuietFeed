@@ -109,3 +109,11 @@ test('generic: a replacement player is discovered after the original disappears'
     assert.deepEqual(page.clicks, ['skip', 'new-skip']);
   } finally { page.close(); }
 });
+
+test('generic: hidden indicator does not mask a visible scoped ad timer', async () => {
+  const page = setup('<div class="player"><video></video><span class="ad-timer" style="display:none">0:00</span>' + ad + skip + '</div>');
+  try {
+    await tick(1300);
+    assert.deepEqual(page.clicks, ['skip']);
+  } finally { page.close(); }
+});
