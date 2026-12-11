@@ -18,6 +18,13 @@ enum AuthenticationRoutes {
             return google.union(facebook).union(apple)
         case "instagram":
             return facebook
+        case "tiktok":
+            // TikTok's web sign-in offers Google, Apple and Facebook alongside its own account.
+            return google.union(apple).union(facebook)
+        case "x", "reddit", "linkedin":
+            // "Sign in with Google / Apple" on these providers' own login pages.
+            return google.union(apple)
+        // Facebook signs in on facebook.com itself; Threads through instagram.com, both already allowed hosts.
         case "tubi":
             // Tubi's own page offers "Sign in to Tubi with Google" (seen on the simulator, 2026-12-08).
             return google

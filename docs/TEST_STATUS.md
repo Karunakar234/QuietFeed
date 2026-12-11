@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Social sign-in and header rules (QF-SOCIAL-003) | Xcode `BuildProject(buildForTesting: true)`; `RunSomeTests` (AuthenticationRoutingTests, LauncherLinkTests, NavigationGuardTests) | 2026-12-10 | 1e03ec6 + 003 changes | 40 | 40 | 0 | 0 | Active iOS simulator. No real sign-in |
 | Sponsored-label probe (QF-SOCIAL-002) | `cd Tests/js && npm test` | 2026-12-10 | 816911f + probe | 227 | 227 | 0 | 0 | Local Node; 3 new synthetic probe fixtures. No live feed or device |
 | Social platforms and sponsored labels (QF-SOCIAL-001) | `cd Tests/js && npm test`; Xcode `BuildProject(buildForTesting: true)`; `RunAllTests` | 2026-12-10 | 2dc3867 + QF-SOCIAL-001 changes | 476 | 475 | 0 | 1 skipped | JS 224/224 local Node (6 new synthetic sponsored fixtures); native 251/252 on the active iOS simulator, skip is the live YouTube probe. No live feed, simulator UI or device check |
 | Scroll-chrome rescan bound (QF-GLOBAL-SKIPPER-020) | `cd Tests/js && npm test` | 2026-12-10 | 6428256 + 020 changes | 218 | 218 | 0 | 0 | Local Node. New scroll-chrome fixtures: 40 events → 40 scans before, ≤2 after. No device timing |

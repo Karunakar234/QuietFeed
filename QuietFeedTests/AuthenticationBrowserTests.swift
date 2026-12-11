@@ -41,6 +41,22 @@ import WebKit
         #expect(try navGuard("spotify").decide(url: sub, isMainFrame: true) == .external(sub))
     }
 
+    /// QF-SOCIAL-003: social sign-in hand-offs stay in the app only where the provider offers them.
+    @Test func socialSignInHandOffsStayInTheApp() throws {
+        let google = try url("https://accounts.google.com/signin")
+        let apple = try url("https://appleid.apple.com/auth/authorize")
+        let facebook = try url("https://www.facebook.com/login.php")
+        for id in ["tiktok", "x", "reddit", "linkedin"] {
+            #expect(try navGuard(id).decide(url: google, isMainFrame: true) != .external(google), "\(id) Google")
+            #expect(try navGuard(id).decide(url: apple, isMainFrame: true) != .external(apple), "\(id) Apple")
+        }
+        #expect(try navGuard("tiktok").decide(url: facebook, isMainFrame: true) != .external(facebook))
+        #expect(try navGuard("x").decide(url: facebook, isMainFrame: true) == .external(facebook))
+        // Facebook signs in on its own host; Google is not one of its hand-offs.
+        #expect(try navGuard("facebook").decide(url: facebook, isMainFrame: true) != .external(facebook))
+        #expect(try navGuard("facebook").decide(url: google, isMainFrame: true) == .external(google))
+    }
+
     @Test func insecureSignInIsNeverLoaded() throws {
         #expect(try navGuard("spotify").decide(url: url("http://accounts.google.com/signin"), isMainFrame: true) == .cancel)
         #expect(try navGuard("netflix").decide(url: url("http://www.netflix.com/login"), isMainFrame: true) == .cancel)

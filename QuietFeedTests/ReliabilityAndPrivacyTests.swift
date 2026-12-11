@@ -1093,6 +1093,8 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(set.platforms.filter { $0.id == id }.count == 1)
             #expect(platform.preferredLaunchMethod == .embeddedWebsite)
             #expect(!WebModel.videoPlatformIDs.contains(id))
+            // App-like by default: QuietFeed's browser header is replaced by floating controls.
+            #expect(set.rules.contains { $0.platformId == id && $0.key == "hide_header" && $0.defaultOn })
         }
         for id in ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"] {
             let sponsored = try #require(set.rules.first { $0.platformId == id && $0.key == "hide_sponsored" })

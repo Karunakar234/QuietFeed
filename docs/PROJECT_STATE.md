@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SOCIAL-003 — app-like layout and in-app sign-in for social platforms (2026-12-10)
+
+The six social platforms had no `hide_header`, so they opened inside QuietFeed's full browser header, and no identity hosts, so "Continue with Google/Apple/Facebook" left for Safari. Added the standard generic `hide_header` (on: floating controls, site's own top bar follows scrolling) and `hide_footer` (off) rules for Facebook, X, Reddit, Threads, TikTok, LinkedIn. Identity hosts: TikTok Google+Apple+Facebook; X, Reddit, LinkedIn Google+Apple; Facebook signs in on its own host and Threads through instagram.com (already allowed). New `socialSignInHandOffsStayInTheApp`; 40/40 routing, registry and navigation tests pass. Real sign-in not exercised.
+
 ## QF-SOCIAL-002 — sponsored-label probe for live verification (2026-12-10)
 
 DEBUG-only `mode=label-probe` lines (with ad diagnostics on, on Instagram, Facebook, X, Reddit, Threads, TikTok, LinkedIn): every 3 s, each element whose whole text or aria-label is exactly "Sponsored", "Ad" or "Promoted" is logged once with the label word, `via` (text/aria), whether `hide_sponsored` is on, whether its selectors reach the post (`covered=depthN` or `no`), and up to 10 ancestors as tag + role + data-testid/data-e2e/data-pagelet with digits masked (`FeedUnit_#`). Never logged: post text, URLs, names, IDs, account data; capped at 64 distinct lines. Release builds never enable it. Fixtures: 3 new (structure logged, rule coverage, silent without diagnostics); JS 227/227.

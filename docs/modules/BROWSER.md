@@ -1,5 +1,9 @@
 # Browser
 
+## QF-SOCIAL-003 — app-like layout and in-app sign-in for social platforms (2026-12-10)
+
+The six social platforms had no `hide_header`, so they opened inside QuietFeed's full browser header, and no identity hosts, so "Continue with Google/Apple/Facebook" left for Safari. Added the standard generic `hide_header` (on: floating controls, site's own top bar follows scrolling) and `hide_footer` (off) rules for Facebook, X, Reddit, Threads, TikTok, LinkedIn. Identity hosts: TikTok Google+Apple+Facebook; X, Reddit, LinkedIn Google+Apple; Facebook signs in on its own host and Threads through instagram.com (already allowed). New `socialSignInHandOffsStayInTheApp`; 40/40 routing, registry and navigation tests pass. Real sign-in not exercised.
+
 ## QF-PRIME-STALL-013 — unfiltered comparison
 
 Prime Debug launch argument `-QFPrimeUnfiltered` omits native network content rules and all document-start scripts installed by installScripts, including filter engine, media hooks and progress bridge. Rule updates cannot reinstall scripts; automatic saved-position restore is suppressed in this comparison. Same persistent account store, WebView configuration, native navigation policy and explicit close/park controls remain. Read-only auth check and other native actions remain; not a standalone bare WebKit test. Fresh launch required. Ads will be visible and native progress/history may be absent. Default/Release and other providers unchanged. Native compilation and playback validation deferred.
