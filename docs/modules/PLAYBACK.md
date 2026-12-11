@@ -1,5 +1,9 @@
 # Playback
 
+## QF-GLOBAL-SKIPPER-021 — terminal shutdown regression fixture
+
+Fixture `978a510` exercises repeated shutdown, rejected new authentication tabs and popups, late removed-tab callbacks and pending auth-check cleanup. Existing production code unchanged. Fixture not compiled or executed; signed-in device validation remains pending.
+
 ## QF-GLOBAL-SKIPPER-013 — media error code capture (QF-015 groundwork, 2026-12-10)
 
 The native playback bridge now sends the standard `MediaError.code` (1-4, never the message) with `error` status. `WebModel` records the existing `provider playback failed` outcome plus one detail outcome (`media error: aborted/network/decode/source not supported (n)`); other codes are ignored. Details appear in the copyable diagnostics summary but are not error outcomes, so Platform Health counts are unchanged, and user-facing text is unchanged until device signals justify classification. DRM refusals (EME) and provider-specific states are not captured by this. New `MediaErrorDiagnosticsTests` (9 cases). Validated (QF-GLOBAL-SKIPPER-014): build passed; MediaErrorDiagnosticsTests 9/9 and Platform Health suites pass (22/22).
