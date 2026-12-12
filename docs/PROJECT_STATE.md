@@ -1,5 +1,21 @@
 # Project State
 
+## QF-SOCIAL-059 — Instagram and Facebook Reels play like their apps (2026-12-11)
+
+Instagram now matches Facebook's playback-first default: Hide Reels is off, `/reels/` opens normally, and One reel at a time is off so a shared Reel can swipe onward. Both Instagram focus controls remain available and explicit saved choices still win. Facebook already had no Reels/Watch/single-item filters and remains unchanged. Source/static validation pending; build/tests/device not run for this change.
+
+## QF-SOCIAL-051 — Instagram app-style scrolling chrome (2026-12-11)
+
+Instagram now defaults to the same app-style layout policy as Facebook while preserving stored layout choices: its unified replacement header remains visible in the full-screen layout, and its live website bottom navigation follows scroll direction by default. Scrolling down lets the feed use the entire screen; the header/footer return after scrolling settles or reverses. No unverified native footer routes were introduced. Source diagnostics pending; build/tests/device not run under the current validation rule.
+
+## QF-SOCIAL-049 — Instagram controls unified into the shared header (2026-12-11)
+
+Instagram's shared capsule now includes its account chevron, Create (+), and Activity (heart) controls. A provider bridge presses Instagram's live controls and hides the duplicate website row only after all three are detected together in one compact top row; missing or changed markup leaves the original row visible. The controls use a reusable, stable-identity SwiftUI header section shared with Reddit's live menu. Source diagnostics pending; build/tests/device not run under the current validation rule.
+
+## QF-SCROLL-047 — remove per-frame scroll task/timer churn (2026-12-11)
+
+Native WebKit scrolling no longer cancels and allocates a Swift `Task` for every `contentOffset` update. One settle monitor now follows the latest activity timestamp and clears the chrome state after the same 500 ms idle period; shutdown cancels it. Nested website scrollers likewise keep one JavaScript idle timer with a moving 1.2 s deadline instead of recreating a timeout every frame. Hide/show thresholds and behavior are unchanged. Source diagnostics pending; no build, tests, runtime comparison or Instruments trace under the current validation rule, so smoothness improvement is not yet measured.
+
 ## QF-SOCIAL-045 — Reddit controls unified into the shared header (2026-12-11)
 
 Reddit's shared capsule now includes its hamburger navigation and Search. A document bridge hides Reddit's duplicate website header only after it detects both controls in a compact top bar; otherwise the website header remains as the safe fallback. The hamburger presses Reddit's live control in place, while Search uses Reddit's `/search/?q=` page in the existing inline search flow. YouTube, YouTube Music and Facebook retain their existing integrations; providers without verified controls keep their own headers. Source diagnostics pending; build/tests/device not run under the current validation rule.

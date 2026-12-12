@@ -438,6 +438,29 @@ enum PlatformTabs {
         }?.id
     }
 
+    /// Instagram's iOS app tab bar, pressed through Instagram's own bottom links (QF-SOCIAL-055).
+    /// Profile has no fixed route (it is the person's username), so it appears only when the page's link is found.
+    static let instagramDestinations = [
+        FacebookDestination(id: "home", title: "Home", symbol: "house.fill", paths: ["/"]),
+        FacebookDestination(id: "explore", title: "Search", symbol: "magnifyingglass", paths: ["/explore"]),
+        FacebookDestination(id: "reels", title: "Reels", symbol: "play.rectangle.on.rectangle", paths: ["/reels", "/reel"]),
+        FacebookDestination(id: "direct", title: "Messages", symbol: "paperplane", paths: ["/direct/inbox", "/direct"]),
+        FacebookDestination(id: "profile", title: "Profile", symbol: "person.crop.circle", paths: [])
+    ]
+
+    static func instagramURL(for destination: FacebookDestination) -> URL? {
+        guard let path = destination.paths.first else { return nil }
+        return URL(string: "https://www.instagram.com\(path == "/" ? "/" : path + "/")")
+    }
+
+    static func activeInstagramDestinationID(for url: URL?) -> String? {
+        guard url?.scheme == "https", let host = url?.host, ["instagram.com", "www.instagram.com"].contains(host) else { return nil }
+        let path = "/" + (url?.path.split(separator: "/").joined(separator: "/") ?? "")
+        return instagramDestinations.first { destination in
+            destination.paths.contains { prefix in prefix == path || (prefix != "/" && path.hasPrefix(prefix + "/")) }
+        }?.id
+    }
+
     static func tabs(for platformID: String, includeCandidates: Bool = false) -> [Tab] {
         allTabs(for: platformID).filter { includeCandidates || $0.isVerified }
     }
@@ -556,6 +579,12 @@ enum ProviderHeaderControl: String, CaseIterable {
     case profile
     /// The provider's own search control, when it must be pressed rather than opened through a route.
     case search
+    /// Instagram's account selector chevron.
+    case accountMenu
+    /// The provider's own create/new-post control.
+    case create
+    /// The provider's own activity or notifications control.
+    case activity
 
     /// How the control is offered in page actions. Plain labels; no provider data.
     func menuItem(platformName: String) -> (title: String, subtitle: String, symbol: String) {
@@ -570,6 +599,12 @@ enum ProviderHeaderControl: String, CaseIterable {
             return ("\(platformName) Account", "Sign in or manage the account on the page", "person.crop.circle")
         case .search:
             return ("Search \(platformName)", "The page's own search control", "magnifyingglass")
+        case .accountMenu:
+            return ("\(platformName) Accounts", "Switch or manage the account on the page", "chevron.down")
+        case .create:
+            return ("Create on \(platformName)", "Opens the page's own create control", "plus")
+        case .activity:
+            return ("\(platformName) Activity", "Opens activity and notifications on the page", "heart")
         }
     }
 }
@@ -586,8 +621,8 @@ struct PlatformHeaderStyle: Equatable {
     var showsSearch = false
     /// The provider's own profile control, placed just before Close.
     var showsProviderProfile = false
-    /// A verified provider hamburger/navigation drawer shown directly in the shared capsule.
-    var showsProviderMenu = false
+    /// Verified live website controls moved directly into the shared capsule.
+    var inlineControls: [ProviderHeaderControl] = []
     /// The provider's top bar is hidden by the skin, so its menus are offered in page actions instead.
     var providerMenus: [ProviderHeaderControl] = []
 
@@ -604,7 +639,10 @@ struct PlatformHeaderStyle: Equatable {
                                        showsProviderProfile: true, providerMenus: [.menu, .moreMenu])
         case "reddit":
             return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: true,
-                                       showsProviderProfile: false, showsProviderMenu: true)
+                                       showsProviderProfile: false, inlineControls: [.menu])
+        case "instagram":
+            return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: false,
+                                       showsProviderProfile: false, inlineControls: [.accountMenu, .create, .activity])
         default:
             return PlatformHeaderStyle(showsSearch: PlatformSearchRoute.supports(id))
         }

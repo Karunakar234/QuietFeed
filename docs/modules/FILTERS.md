@@ -1,5 +1,9 @@
 # Filters
 
+## QF-SOCIAL-059 — Reels playback-first defaults (2026-12-11)
+
+Instagram's Hide Reels and One reel at a time controls are now opt-in. With defaults, `/reels/` opens and a shared `/reel/<id>/` page can swipe onward like Instagram; explicit saved choices still hide the feed or lock a shared Reel. Facebook remains ads-only with Reels and Watch untouched.
+
 **Purpose:** Apply user-controlled, bundled per-platform content rules without breaking essential provider features.
 
 **Implementation:** `rules.json` defines platforms/rules; `RuleSet.swift` validates structure/presets; `RuleStore.swift` loads preferences; `FiltersScreen.swift` renders summary, presets, platform cards, reset, and toggles; `FilterEngine.js` performs bounded DOM actions; `WebModel` installs state and supports temporary pause.

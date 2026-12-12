@@ -1,5 +1,13 @@
 # Browser
 
+## QF-SCROLL-047 — bounded scroll settling work (2026-12-11)
+
+WebKit `contentOffset` still drives the existing direction thresholds, but offset updates now only update a timestamp. One Swift task per active gesture checks for 500 ms idle instead of cancelling and allocating a task every frame. Inner page scrollers use one JavaScript timer following a moving 1.2 s deadline instead of clearing and recreating a timeout on every event. Runtime smoothness and frame pacing remain unmeasured pending an authorized Instruments trace.
+
+## QF-SOCIAL-051 — Instagram app-style chrome (2026-12-11)
+
+Instagram defaults to its full-screen app-style layout while preserving a person's stored layout choice. Its unified replacement header remains active rather than collapsing to movable Back/Close, and its live website footer follows scroll direction by default. The feed therefore uses the entire screen while scrolling without introducing unverified native footer routes.
+
 ## QF-SOCIAL-010 — shared capsule header and staged glass footers for social providers (2026-12-11)
 
 Owner request: Facebook and the other providers follow the YouTube/Instagram Obsidian Glass capsule pattern. No builds or tests run (not authorized).

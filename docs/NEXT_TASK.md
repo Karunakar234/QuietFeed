@@ -1,5 +1,21 @@
 # Next Task
 
+## QF-SOCIAL-060 — verify Instagram and Facebook Reels playback
+
+Open the Instagram Reels tab, a shared Instagram Reel, Facebook Reels and a shared Facebook Reel. Confirm playback starts through each provider, vertical navigation works by default, Back returns to the prior feed position, full-screen/chrome transitions recover, and audio does not continue after Close. Then enable Instagram Hide Reels and One reel at a time separately and confirm each opt-in behavior without affecting Facebook.
+
+## QF-SOCIAL-052 — verify Instagram full-screen header/footer behavior
+
+When simulator/device validation is authorized, confirm Instagram opens with the unified header and live bottom navigation, both move away while scrolling down, the feed fills the screen, and both return after settling or reversing. Check account/Create/Activity, footer tabs, comments keyboard, Reels fullscreen, portrait, landscape and VoiceOver. Confirm Show Header remains reversible and stored.
+
+## QF-SOCIAL-050 — verify Instagram's unified header
+
+When simulator/device validation is authorized, confirm Instagram shows one header with account chevron, Create, Activity and Close. Check each button signed out and signed in, confirm dialogs/drawers remain interactive after the website row is hidden, and confirm incomplete or changed markup preserves Instagram's original row. Check portrait, landscape, VoiceOver and scrolling.
+
+## QF-SCROLL-048 — measure scrolling after churn reduction
+
+When simulator/device profiling is authorized, record the same long feed scroll before/after with the SwiftUI and Time Profiler instruments. Compare update-cycle stalls, main-thread samples in `WebModel.scrolled`/`markScrollActive`, and visible frame pacing. Confirm header/footer hide and return after the existing thresholds, including a nested Facebook/TikTok feed. Do not claim smoother scrolling from source inspection alone.
+
 ## QF-SOCIAL-046 — verify Reddit's unified header and capture remaining providers
 
 When simulator validation is authorized, confirm Reddit shows one header with hamburger, Search and Close; hamburger opens Reddit's drawer; Search loads the query; and changed/missing website controls leave Reddit's own header visible. Then inspect other providers for duplicate headers and record sanitized tag/role/label/slot data only. Integrate another provider only after all essential controls have verified replacements.

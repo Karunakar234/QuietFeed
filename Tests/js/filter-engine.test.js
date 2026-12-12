@@ -29,17 +29,17 @@ test('Instagram: Explore redirects to search without looping', () => {
   search.close();
 });
 
-test('Instagram: turning Hide Reels off lets /reels/ open', () => {
-  const page = load({ url: 'https://www.instagram.com/reels/', rules: defaultRules('instagram', { hide_reels: false }) });
+test('Instagram: Reels open by default', () => {
+  const page = load({ url: 'https://www.instagram.com/reels/', rules: defaultRules('instagram') });
   assert.deepEqual(page.navigations, []);
   page.close();
 });
 
-test('Instagram: a Reels link is stopped before the site router sees it', () => {
+test('Instagram: enabling Hide Reels stops a link before the site router sees it', () => {
   const page = load({
     url: 'https://www.instagram.com/',
     html: '<a id="reels" href="/reels/">Reels</a>',
-    rules: defaultRules('instagram')
+    rules: defaultRules('instagram', { hide_reels: true })
   });
   let siteSawClick = false;
   page.document.getElementById('reels').addEventListener('click', () => { siteSawClick = true; });
@@ -51,10 +51,13 @@ test('Instagram: a Reels link is stopped before the site router sees it', () => 
   page.close();
 });
 
-test('Instagram: a single reel locks scrolling', () => {
+test('Instagram: shared Reels swipe by default and lock only when requested', () => {
   const page = load({ url: 'https://www.instagram.com/reel/AbC-12/', rules: defaultRules('instagram') });
-  assert.ok(page.document.documentElement.classList.contains('stillfeed-single'));
+  assert.ok(!page.document.documentElement.classList.contains('stillfeed-single'));
   page.close();
+  const locked = load({ url: 'https://www.instagram.com/reel/AbC-12/', rules: defaultRules('instagram', { lock_single_reel: true }) });
+  assert.ok(locked.document.documentElement.classList.contains('stillfeed-single'));
+  locked.close();
 });
 
 test('Instagram: suggested posts are hidden and counted once', async () => {

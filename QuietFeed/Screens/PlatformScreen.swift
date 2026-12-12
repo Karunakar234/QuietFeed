@@ -123,17 +123,22 @@ struct PlatformScreen: View {
     static func usesImmersiveLayout(platformID: String, prefersImmersive: Bool) -> Bool {
         prefersImmersive && edgeToEdgePlatformIDs.contains(platformID)
     }
-    /// Facebook opens like its native app on first use: provider header, feed, then app-style navigation.
+    /// Facebook and Instagram open like their native apps on first use: provider header, feed, then navigation.
     /// A stored choice still wins, so Show Header and Immersive Layout remain reversible.
     static func immersivePreference(platformID: String, storedValue: Bool?) -> Bool {
-        storedValue ?? (platformID == "facebook")
+        storedValue ?? ["facebook", "instagram"].contains(platformID)
     }
     @State private var prefersImmersive = false
+    /// Instagram's Reels tab was tapped while the Hide Reels filter is on.
+    @State private var showReelsHidden = false
     /// Facebook's app-style layout: its own one-line header, capsule footer and floating Back.
     private var isFacebookAppStyle: Bool { platform.id == "facebook" && isEdgeToEdge }
+    /// Instagram keeps the unified replacement header while its live footer follows scrolling.
+    private var isInstagramAppStyle: Bool { platform.id == "instagram" && isEdgeToEdge }
+    private var usesProviderAppStyle: Bool { isFacebookAppStyle || isInstagramAppStyle }
     /// Every app's page fills the entire screen and its header and footer float over it (QF-SOCIAL-033).
     /// Only the opt-in immersive layout of other providers keeps its own floating Back/Close instead.
-    private var usesFloatingChrome: Bool { !isEdgeToEdge || isFacebookAppStyle }
+    private var usesFloatingChrome: Bool { !isEdgeToEdge || usesProviderAppStyle }
     @State private var webFrame: CGRect = .zero
     @State private var statusBarHeight: CGFloat = 0
     /// Keeps the floating header clear of the clock; the window's inset covers the case where the
@@ -164,13 +169,15 @@ struct PlatformScreen: View {
     }
     /// The insets handed to the page: the bars' space normally; while they're scrolled away, only the
     /// status bar, so the site's pinned bars move up and every app uses the entire screen.
+    /// Facebook and Instagram are excluded: their own bars are already removed, and resizing the visible
+    /// area makes Instagram re-show its header as if scrolled up (QF-SOCIAL-056).
     private var appliedOverlayInsets: EdgeInsets {
-        guard chromeHidden, webFrame.height > 0 else { return overlayInsets }
+        guard chromeHidden, !usesProviderAppStyle, webFrame.height > 0 else { return overlayInsets }
         return EdgeInsets(top: max(0, floatingHeaderTopInset - webFrame.minY), leading: 0, bottom: 0, trailing: 0)
     }
     private func applyOverlayInsets() {
         let insets = appliedOverlayInsets
-        model?.setOverlayInsets(top: insets.top, bottom: insets.bottom, chromeHidden: chromeHidden)
+        model?.setOverlayInsets(top: insets.top, bottom: insets.bottom, chromeHidden: chromeHidden && !usesProviderAppStyle)
     }
     private var isEdgeToEdge: Bool { Self.usesImmersiveLayout(platformID: platform.id, prefersImmersive: prefersImmersive) }
     /// DEBUG only: shows candidate footer tabs (`-QFCandidateFooters`) so routes can be checked signed in.
@@ -226,6 +233,12 @@ struct PlatformScreen: View {
                 onOpenInSafari: openInSafari
             ))
             .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
+            .alert("Reels are hidden", isPresented: $showReelsHidden) {
+                Button("Open Filters") { showFilters = true }
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Your Hide Reels filter is on. Turn it off in Filters to watch Reels here.")
+            }
             .sheet(isPresented: $showLoginMethods) {
                 LoginMethodSheet(platform: platform) { method in signIn(using: method) }
             }
@@ -355,7 +368,10 @@ struct PlatformScreen: View {
                                     onSearch: { model?.openFacebookSearch() },
                                     onMenu: { model?.pressFacebookDestination("menu") },
                                     onClose: { close() },
-                                    pageActions: AnyView(edgePageActions)
+                                    pageActions: AnyView(edgePageActions),
+                                    showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
+                                    backReturnsToChat: model?.isSingleItem ?? false,
+                                    onBack: { model?.goBack() }
                                 )
                             } else {
                                 browserTopBar
@@ -380,16 +396,9 @@ struct PlatformScreen: View {
                 .overlay(alignment: .bottom) {
                     if usesFloatingChrome && !minimized && !videoFullscreen {
                         VStack(alignment: .leading, spacing: Space.s8) {
-                            // Facebook's Back keeps its floating place: bottom leading, just above the footer.
-                            // Other apps have Back in their header capsule.
-                            if isFacebookAppStyle && ((model?.isSingleItem ?? false) || (model?.canGoBack ?? false)) {
-                                FacebookFloatingBack(returnsToChat: model?.isSingleItem ?? false) { model?.goBack() }
-                                    .padding(.leading, Space.s12)
-                                    .transition(.opacity)
-                            }
                             // Hidden while typing so it does not cover a comment composer.
                             if !platformTabs.isEmpty && !isKeyboardVisible {
-                                PlatformNavigationBar(items: platformTabs, style: platform.id == "facebook" ? .capsule : .labeled,
+                                PlatformNavigationBar(items: platformTabs, style: usesProviderAppStyle ? .capsule : .labeled,
                                                       accent: PlatformAccentProvider.color(for: platform.id))
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
                                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
@@ -443,8 +452,8 @@ struct PlatformScreen: View {
                     }
                 }
                 .overlay {
-                    // Facebook's header capsule carries Back and Close, so it gets no floating pair.
-                    if isEdgeToEdge && !minimized && !videoFullscreen && platform.id != "facebook" {
+                    // Facebook's and Instagram's header capsules carry Back and Close, so they get no floating pair.
+                    if isEdgeToEdge && !minimized && !videoFullscreen && !usesProviderAppStyle {
                         GeometryReader { area in
                             let scrolledAway = model?.isImmersive == true
                             let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
@@ -569,7 +578,7 @@ struct PlatformScreen: View {
             applyOverlayInsets()
         }
         .onChange(of: appliedOverlayInsets) { applyOverlayInsets() }
-        .onChange(of: chromeHidden) { applyOverlayInsets() }
+        .onChange(of: chromeHidden) { if !usesProviderAppStyle { applyOverlayInsets() } }
         .onChange(of: connectivity.isOnline) { _, online in
             model?.connectivityChanged(isOnline: online)
         }
@@ -611,6 +620,27 @@ struct PlatformScreen: View {
     /// The provider destinations in QuietFeed's bottom navigation: verified tabs, plus candidates in DEBUG with
     /// `-QFCandidateFooters` (QF-SOCIAL-010).
     private var platformTabs: [PlatformNavigationBar.Item] {
+        if isInstagramAppStyle {
+            // Instagram's app tab bar. Tabs press Instagram's own links (Hide Explore sends Search to Instagram's
+            // search page). Reels is always offered; while Hide Reels is on it explains the filter instead of
+            // opening. Profile appears once the page's link is found, with the profile picture when available.
+            let found = model?.instagramNavigationIDs ?? []
+            let reelsBlocked = enabledKeys.contains("hide_reels")
+            let active = (model?.instagramOnProfile ?? false)
+                ? "profile" : PlatformTabs.activeInstagramDestinationID(for: model?.currentURL)
+            return PlatformTabs.instagramDestinations.compactMap { destination in
+                if destination.paths.isEmpty && !found.contains(destination.id) { return nil }
+                return PlatformNavigationBar.Item(id: destination.id, title: destination.title, symbol: destination.symbol,
+                                                  isActive: destination.id == active,
+                                                  imageURL: destination.id == "profile" ? model?.instagramAvatarURL : nil) {
+                    if destination.id == "reels" && reelsBlocked {
+                        showReelsHidden = true
+                    } else {
+                        model?.pressInstagramDestination(destination.id)
+                    }
+                }
+            }
+        }
         if platform.id == "facebook" {
             let active = PlatformTabs.activeFacebookDestinationID(for: model?.currentURL)
             return PlatformTabs.facebookDestinations.compactMap { destination in
@@ -701,7 +731,17 @@ struct PlatformScreen: View {
             currentURL: model?.currentURL,
             showsInlineSearch: style.showsSearch,
             onProviderProfile: style.showsProviderProfile ? { model?.pressProviderHeaderControl(.profile) } : nil,
-            onProviderMenu: style.showsProviderMenu ? { model?.pressProviderHeaderControl(.menu) } : nil,
+            // Instagram: only the controls its page actually has (the account chevron needs several accounts);
+            // Create and Activity are assumed while the page loads so the capsule doesn't jump.
+            providerHeaderButtons: style.inlineControls.filter { control in
+                guard platform.id == "instagram" else { return true }
+                return (model?.instagramHeaderIDs ?? ["create", "activity"]).contains(control.rawValue)
+            }.map { control in
+                let item = control.menuItem(platformName: platform.name)
+                return ProviderHeaderButton(id: control, label: item.title, symbol: item.symbol) {
+                    model?.pressProviderHeaderControl(control)
+                }
+            },
             providerMenuEntries: style.providerMenus.map { control in
                 let item = control.menuItem(platformName: platform.name)
                 return OverflowEntry(id: "provider-\(control.rawValue)", title: item.title, subtitle: item.subtitle,
@@ -1274,25 +1314,6 @@ struct PlatformSwitcherSheet: View {
     }
 }
 
-/// Facebook's Back in the app-style layout: a floating glass circle above the footer.
-private struct FacebookFloatingBack: View {
-    let returnsToChat: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(ObsidianGlass.primaryText)
-                .frame(width: Layout.minTap, height: Layout.minTap)
-                .platformTintedGlass(Circle(), accent: PlatformAccentProvider.color(for: "facebook"))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(returnsToChat ? "Back to Chat" : "Back")
-    }
-}
-
 /// Facebook's header in the app-style layout: one floating Obsidian Glass capsule on a single line.
 /// While the page offers Facebook's composer: profile photo, "What's on your mind?" and Photo (they press
 /// Facebook's own controls; its row in the page is hidden). Always: Search, Menu (three lines) and Close
@@ -1304,9 +1325,16 @@ private struct FacebookHeader: View {
     let onMenu: () -> Void
     let onClose: () -> Void
     let pageActions: AnyView
+    /// Back sits first in the capsule when there is history (or the page is a single shared item).
+    var showsBack = false
+    var backReturnsToChat = false
+    var onBack: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 0) {
+            if showsBack {
+                headerButton("chevron.backward", label: backReturnsToChat ? "Back to chat" : "Back", action: onBack)
+            }
             if let composer {
                 composerButton(composer)
                 if composer.hasPhotos {
@@ -1380,6 +1408,8 @@ private struct PlatformNavigationBar: View {
         let title: String
         let symbol: String
         var isActive = false
+        /// A profile picture shown in place of the symbol (Instagram's account tab); the symbol stays as placeholder.
+        var imageURL: URL? = nil
         let action: () -> Void
     }
 
@@ -1408,15 +1438,14 @@ private struct PlatformNavigationBar: View {
         HStack(spacing: 2) {
             ForEach(items) { item in
                 Button(action: item.action) {
-                    Image(systemName: item.symbol)
-                        .font(.system(size: 22, weight: item.isActive ? .semibold : .regular))
-                        .symbolVariant(item.isActive ? .fill : .none)
-                        .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
+                    capsuleIcon(item)
                         .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 50)
                         .background {
+                            // Visible over bright pages too: a filled pill with a light edge.
                             if item.isActive {
                                 Capsule(style: .continuous)
-                                    .fill(.white.opacity(0.20))
+                                    .fill(.white.opacity(0.24))
+                                    .overlay { Capsule(style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1) }
                             }
                         }
                         .contentShape(Capsule(style: .continuous))
@@ -1431,6 +1460,32 @@ private struct PlatformNavigationBar: View {
         .frame(maxWidth: isShort ? 520 : .infinity)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
+    }
+
+    @ViewBuilder private func capsuleIcon(_ item: Item) -> some View {
+        let symbol = Image(systemName: item.symbol)
+            .font(.system(size: 22, weight: item.isActive ? .semibold : .regular))
+            .symbolVariant(item.isActive ? .fill : .none)
+            .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
+        if let url = item.imageURL {
+            AsyncImage(url: url) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                symbol
+            }
+            .frame(width: 28, height: 28)
+            .clipShape(Circle())
+            // Selected: a white ring (with a dark edge, so it shows on white pages), as in the Instagram app.
+            .overlay {
+                if item.isActive {
+                    Circle().strokeBorder(Color.white, lineWidth: 2)
+                    Circle().strokeBorder(Color.black.opacity(0.45), lineWidth: 0.75)
+                }
+            }
+            .accessibilityHidden(true)
+        } else {
+            symbol
+        }
     }
 
     private var labeledBar: some View {

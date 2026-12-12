@@ -545,8 +545,8 @@ struct WebTopBar: View {
     /// The provider's own profile control, just before Close (YouTube Music). It presses the page's
     /// control; no provider name or picture is read.
     var onProviderProfile: (() -> Void)? = nil
-    /// The provider's own navigation drawer, moved out of a safely replaced website header.
-    var onProviderMenu: (() -> Void)? = nil
+    /// Verified live website controls moved out of a safely replaced provider header.
+    var providerHeaderButtons: [ProviderHeaderButton] = []
     /// The provider's own menus, reached through its hidden top bar, listed first in the provider section.
     var providerMenuEntries: [OverflowEntry] = []
 
@@ -740,13 +740,7 @@ struct WebTopBar: View {
 
             if showsAccountAvatar && accountLabel != nil { accountButton }
 
-            if let onProviderMenu {
-                Button("\(title) Menu", systemImage: "line.3.horizontal", action: onProviderMenu)
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-                    .contentShape(Rectangle())
-                    .accessibilityHint("Opens \(title)'s navigation menu")
-            }
+            ProviderHeaderButtons(buttons: providerHeaderButtons)
 
             if showsInlineSearch, let onSearch {
                 Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
@@ -866,6 +860,28 @@ struct WebTopBar: View {
         .lineLimit(1)
     }
 
+}
+
+/// One verified provider control rendered in the shared header with stable identity.
+struct ProviderHeaderButton: Identifiable {
+    let id: ProviderHeaderControl
+    let label: String
+    let symbol: String
+    let action: () -> Void
+}
+
+/// Keeps provider-owned header controls in a small, independently invalidated view section.
+private struct ProviderHeaderButtons: View {
+    let buttons: [ProviderHeaderButton]
+
+    var body: some View {
+        ForEach(buttons) { button in
+            Button(button.label, systemImage: button.symbol, action: button.action)
+                .labelStyle(.iconOnly)
+                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+    }
 }
 
 extension View {

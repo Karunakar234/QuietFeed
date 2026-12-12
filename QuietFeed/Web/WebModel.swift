@@ -28,6 +28,34 @@ final class WebModel: NSObject {
     private(set) var canGoForward = false
     private(set) var currentURL: URL?
     private(set) var facebookNavigationIDs: Set<String> = []
+    /// Instagram bottom tabs found in the page (ids only, never routes or names).
+    private(set) var instagramNavigationIDs: Set<String> = []
+    /// Instagram top-row controls found in the page (`ProviderHeaderControl` raw values). Nil until the page reports.
+    private(set) var instagramHeaderIDs: Set<String>?
+    /// True while the page is the person's own profile (decided in the page; the path is never sent).
+    private(set) var instagramOnProfile = false
+    /// The person's Instagram profile picture for the footer's account tab (Instagram's CDN over HTTPS only;
+    /// never stored or logged). Read from the page's own profile tab.
+    private(set) var instagramAvatarURL: URL?
+
+    nonisolated static func instagramAvatarURL(_ raw: String?) -> URL? {
+        guard let raw, raw.count <= 4096, let url = URL(string: raw), url.scheme == "https",
+              let host = url.host?.lowercased(),
+              host == "cdninstagram.com" || host.hasSuffix(".cdninstagram.com")
+                || host == "fbcdn.net" || host.hasSuffix(".fbcdn.net") else { return nil }
+        return url
+    }
+
+    func pressInstagramDestination(_ id: String) {
+        guard !hasShutdown, platform.id == "instagram",
+              let destination = PlatformTabs.instagramDestinations.first(where: { $0.id == id }) else { return }
+        if instagramNavigationIDs.contains(id) {
+            // Instagram's own link: keeps its in-page routing and Back history.
+            webView.evaluateJavaScript("window.__quietfeedInstagramHeader?.press('\(id)')")
+        } else if let url = PlatformTabs.instagramURL(for: destination) {
+            open(url)
+        }
+    }
     @ObservationIgnored private var facebookChromeConfiguration = ""
     /// True while QuietFeed draws Facebook's header (the default immersive layout): the page hides its own.
     @ObservationIgnored private var facebookHeaderReplaced = true
@@ -184,6 +212,8 @@ final class WebModel: NSObject {
     /// a second after it settles. Facebook's floating bars hide only while this and `isImmersive` hold.
     private(set) var isScrollActive = false
     @ObservationIgnored private var scrollSettleTask: Task<Void, Never>?
+    /// Updated for every offset without allocating work. One settle task observes this timestamp.
+    @ObservationIgnored private var lastScrollActivityAt: TimeInterval = 0
     /// When the person last tapped a link in the page; leaving the app needs a recent tap.
     @ObservationIgnored private var lastLinkTap: Date?
     private static let externalLinkGrace: TimeInterval = 10
@@ -754,6 +784,8 @@ final class WebModel: NSObject {
         cancelLoadWatchdog()
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = nil
+        scrollSettleTask?.cancel()
+        scrollSettleTask = nil
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
           media.pause();
@@ -908,6 +940,9 @@ final class WebModel: NSObject {
                          "ytmusic-nav-bar ytmusic-settings-button"]
         case ("reddit", .menu):
             webView.evaluateJavaScript("window.__quietfeedRedditHeader?.press('menu')")
+            return
+        case ("instagram", .accountMenu), ("instagram", .create), ("instagram", .activity):
+            webView.evaluateJavaScript("window.__quietfeedInstagramHeader?.press('\(control.rawValue)')")
             return
         default:
             return
@@ -1312,13 +1347,6 @@ final class WebModel: NSObject {
         }
         if platform.id == "tiktok" {
             webView.evaluateJavaScript("window.__quietfeedTikTokPromotion?.configure(\(tiktokPromotionConfiguration))")
-        }
-        if platform.id == "reddit" {
-            controller.addUserScript(WKUserScript(
-                source: Self.redditUnifiedHeaderSource,
-                injectionTime: .atDocumentEnd,
-                forMainFrameOnly: true
-            ))
         }
         isSingleItem = navGuard.isSingleItem(url: webView.url)
     }
@@ -1835,6 +1863,237 @@ final class WebModel: NSObject {
     })();
     """#
 
+    /// Moves Instagram's account chevron, Create and Activity controls into QuietFeed's capsule.
+    /// The website bar is hidden only after every replacement control is found in one compact top row.
+    private static let instagramUnifiedHeaderSource = #"""
+    (function () {
+      if (!/(^|\.)instagram\.com$/i.test(location.hostname)) return;
+      const headerMarker = 'data-quietfeed-instagram-header';
+      const navMarker = 'data-quietfeed-instagram-nav';
+      const style = document.createElement('style');
+      // The top row collapses and turns invisible rather than display:none: Instagram anchors its create menu
+      // to its +, which needs a real position, so the menu opens just below QuietFeed's header.
+      style.textContent = `[${navMarker}] { display: none !important; }
+        [${headerMarker}] { visibility: hidden !important; height: 0 !important; min-height: 0 !important;
+          max-height: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; }
+        [${headerMarker}] [role="dialog"], [${headerMarker}] [role="menu"], [${headerMarker}] [role="listbox"] {
+          visibility: visible !important; }`;
+      document.head.appendChild(style);
+      let header, nav;
+      let controls = {};
+      let links = {};
+      let reported = null;
+      // The person's own profile path, kept only in this page so Profile works where Instagram
+      // draws no tab bar (Messages, Notifications). Never sent to the app.
+      let profilePath = null;
+      let revealTimer;
+      let revealed = false;
+      let avatar = null;
+      let pending = false;
+      let lastScan = 0;
+
+      // Every accessible name on the control and inside it (Instagram puts the chevron's
+      // "Down chevron icon" next to the "Instagram" logo label, so the first label is not enough).
+      // Read here only to recognise the control; never sent to the app.
+      function labels(node) {
+        if (!node) return [];
+        const nodes = [node, ...node.querySelectorAll('[aria-label], [title], title, img[alt]')];
+        const found = nodes.map(n => n.tagName === 'title' ? n.textContent
+          : (n.getAttribute('aria-label') || n.getAttribute('title') || n.getAttribute('alt') || ''));
+        found.push(node.textContent || '');
+        return found.map(v => (v || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+      }
+      function matches(node, pattern) { return labels(node).some(v => pattern.test(v)); }
+      // A full touch-like press for controls that ignore a plain click (Instagram's +).
+      function tap(node) {
+        const target = node.querySelector('svg') || node;
+        const init = { bubbles: true, cancelable: true, composed: true, view: window, button: 0, buttons: 1,
+          pointerId: 1, pointerType: 'touch', isPrimary: true };
+        for (const [Type, name] of [[window.PointerEvent || MouseEvent, 'pointerdown'], [MouseEvent, 'mousedown'],
+                                    [window.PointerEvent || MouseEvent, 'pointerup'], [MouseEvent, 'mouseup']]) {
+          try { target.dispatchEvent(new Type(name, init)); } catch (e) {}
+        }
+        node.click();
+      }
+      // A control in a row QuietFeed hid still counts as present, so the row is not re-shown.
+      function inHeader(node) { return !!node.closest(`[${headerMarker}]`); }
+      function inNav(node) { return !!node.closest(`[${navMarker}]`); }
+      function insideHidden(node) { return inHeader(node) || inNav(node); }
+      function visible(node) {
+        return insideHidden(node)
+          || (node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible');
+      }
+      function fresh(row, nodes) {
+        return row?.isConnected && nodes.length > 0 && nodes.every(n => n?.isConnected && row.contains(n));
+      }
+      // The outermost compact row holding every control, so a fixed bar's own box goes too (no empty strip).
+      function commonRow(values, fits) {
+        let row;
+        for (let candidate = values[0]?.parentElement, depth = 0;
+             candidate && depth < 12; candidate = candidate.parentElement, depth++) {
+          if (candidate === document.body || candidate === document.documentElement) break;
+          if (!values.every(v => candidate.contains(v))) continue;
+          if (candidate.hasAttribute(headerMarker) || candidate.hasAttribute(navMarker)) return candidate;
+          const rect = candidate.getBoundingClientRect();
+          if (rect.height > 0 && rect.height <= 100 && rect.width >= innerWidth * 0.7 && fits(rect)) row = candidate;
+          else if (row) break;
+        }
+        return row;
+      }
+      // Instagram's bottom tab links, by route. Profile is the one-segment link labelled as a profile.
+      function navKind(link) {
+        const href = (link.getAttribute('href') || '').split(/[?#]/)[0];
+        if (href === '/') return 'home';
+        if (/^\/explore\/?$/.test(href)) return 'explore';
+        if (/^\/reels\/?$/.test(href)) return 'reels';
+        if (/^\/direct\/inbox\/?$/.test(href)) return 'direct';
+        if (/^\/[A-Za-z0-9._]+\/?$/.test(href) && matches(link, /profile/i)) return 'profile';
+      }
+      function syncHeader(candidates) {
+        header?.removeAttribute(headerMarker);
+        header = undefined;
+        controls = {};
+        const top = candidates.filter(c => !inNav(c) && (inHeader(c) || c.getBoundingClientRect().top < 180
+          && c.getBoundingClientRect().height <= 80));
+        controls.accountMenu = top.find(c => matches(c, /chevron|switch accounts?|account menu|select account/i));
+        controls.create = top.find(c => matches(c, /^(new post|create|create new post|new)$/i));
+        controls.activity = top.find(c => matches(c, /^(notifications?|activity|activity feed)$/i));
+        // The account chevron exists only with several accounts; Create and Activity are always there.
+        if (!controls.accountMenu) delete controls.accountMenu;
+        if (!controls.create || !controls.activity) { controls = {}; return; }
+        header = commonRow(Object.values(controls), rect => rect.top < 180);
+        if (header) header.setAttribute(headerMarker, ''); else controls = {};
+      }
+      function syncNav(candidates) {
+        nav?.removeAttribute(navMarker);
+        nav = undefined;
+        links = {};
+        const bottom = candidates.filter(link => link.tagName === 'A' && !inHeader(link)
+          && (inNav(link) || link.getBoundingClientRect().top >= innerHeight - 140));
+        // Fixed routes first; they locate the tab bar.
+        for (const link of bottom) {
+          const kind = navKind(link);
+          if (kind && kind !== 'profile' && !links[kind]) links[kind] = link;
+        }
+        // Hidden only when Home and at least two other tabs are found in one bottom row.
+        if (links.home && Object.keys(links).length >= 3) {
+          nav = commonRow(Object.values(links), rect => rect.bottom >= innerHeight - 8);
+        }
+        if (!nav) { links = {}; return; }
+        // Profile only from inside that bar: feed suggestions near the bottom also link to profiles.
+        links.profile = bottom.find(link => nav.contains(link) && navKind(link) === 'profile');
+        if (links.profile) {
+          profilePath = links.profile.getAttribute('href').split(/[?#]/)[0].replace(/\/?$/, '/');
+          const img = links.profile.querySelector('img[src^="https://"]');
+          if (img) avatar = img.getAttribute('src');
+        }
+        else delete links.profile;
+        nav.setAttribute(navMarker, '');
+      }
+      function report() {
+        const ids = Object.keys(links);
+        if (profilePath && !ids.includes('profile')) ids.push('profile');
+        ids.sort();
+        const onProfile = !!profilePath && (location.pathname.replace(/\/?$/, '/') === profilePath);
+        const headerIDs = Object.keys(controls).sort();
+        const key = ids.join(',') + '|' + headerIDs.join(',') + '|' + onProfile + '|' + avatar;
+        if (key === reported) return;
+        reported = key;
+        try {
+          window.webkit.messageHandlers.stillfeed.postMessage({ type: 'instagramNavigation', ids, header: headerIDs, onProfile, avatar });
+        } catch (e) {}
+      }
+      // Instagram sometimes draws a second copy of a row (on scroll or after navigating) while the hidden
+      // one stays connected. Once a row is replaced, any visible copy of its controls is hidden too.
+      function shown(node) {
+        if (insideHidden(node) || !node.getClientRects().length) return false;
+        const rect = node.getBoundingClientRect();
+        return rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+      }
+      function hideStrays() {
+        if (header && !revealed) {
+          for (const icon of document.querySelectorAll('svg[aria-label="New post"], svg[aria-label="Create"], svg[aria-label="Notifications"]')) {
+            if (!shown(icon) || icon.getBoundingClientRect().top >= 180) continue;
+            commonRow([icon], rect => rect.top < 180)?.setAttribute(headerMarker, '');
+          }
+        }
+        if (nav) {
+          for (const link of document.querySelectorAll('a[href="/"], a[href="/explore/"], a[href="/direct/inbox/"], a[href="/reels/"]')) {
+            if (!shown(link) || link.getBoundingClientRect().top < innerHeight - 140) continue;
+            commonRow([link], rect => rect.bottom >= innerHeight - 8)?.setAttribute(navMarker, '');
+          }
+        }
+      }
+      function sync() {
+        pending = false;
+        const headerOK = fresh(header, Object.values(controls));
+        const navOK = fresh(nav, Object.values(links));
+        if (!(headerOK && navOK)) {
+          // One query for both rows, and only when one of them changed.
+          lastScan = Date.now();
+          const candidates = [...document.querySelectorAll('a[href], button, [role="button"]')].filter(visible);
+          if (!headerOK) syncHeader(candidates);
+          if (!navOK) syncNav(candidates);
+        }
+        hideStrays();
+        report();
+      }
+      // Coalesced to one pass per frame, and at most one full scan every 250 ms while a row is missing.
+      function schedule() {
+        if (pending) return;
+        pending = true;
+        const wait = 250 - (Date.now() - lastScan);
+        if (wait > 0) setTimeout(() => requestAnimationFrame(sync), wait); else requestAnimationFrame(sync);
+      }
+      window.__quietfeedInstagramHeader = {
+        press(kind) {
+          sync();
+          const control = controls[kind] || links[kind];
+          if (!control) {
+            if (kind === 'profile' && profilePath) { location.assign(profilePath); return true; }
+            return false;
+          }
+          // Instagram's + opens its Post / Reel / Story menu on touch and pointer events, not a plain click.
+          // The menu renders outside the hidden row, just below QuietFeed's header; choosing an option there is
+          // a real tap, so Instagram's photo picker may open. If no menu appears, Instagram's own row is shown
+          // for a few seconds so the next tap reaches its + directly.
+          if (kind === 'create' && header) {
+            const before = document.querySelectorAll('[role="dialog"], [role="menu"]').length;
+            tap(control);
+            setTimeout(() => {
+              const menus = [...document.querySelectorAll('[role="dialog"], [role="menu"]')]
+                .filter(d => d.getBoundingClientRect().height > 0);
+              if (menus.length > 0 && document.querySelectorAll('[role="dialog"], [role="menu"]').length >= before) return;
+              header.removeAttribute(headerMarker);
+              revealed = true;
+              clearTimeout(revealTimer);
+              revealTimer = setTimeout(() => {
+                revealed = false;
+                if (header?.isConnected) header.setAttribute(headerMarker, '');
+                schedule();
+              }, 8000);
+            }, 450);
+            return true;
+          }
+          control.click();
+          return true;
+        }
+      };
+      // Copies of replaced rows are hidden on the next frame (cheap: a handful of icons), so they never
+      // flash while the throttled full scan waits.
+      let strayPending = false;
+      function scheduleStrays() {
+        if (strayPending) return;
+        strayPending = true;
+        requestAnimationFrame(() => { strayPending = false; hideStrays(); });
+      }
+      new MutationObserver(() => { scheduleStrays(); schedule(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true,
+        attributeFilter: ['aria-label', 'title', 'href'] });
+      addEventListener('resize', schedule, { passive: true });
+      sync();
+    })();
+    """#
+
     private func installScripts(_ rules: [FilterRule], into controller: WKUserContentController) {
         if primeUnfilteredComparison {
             print("[QF-PRIME-CONFIG] comparison=unfiltered scripts=none")
@@ -1854,6 +2113,21 @@ final class WebModel: NSObject {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: mainFrameOnly
         ))
+        // Unified-header bridges (QF-SOCIAL-045/049/055). Installed with every page, not only after a filter change.
+        if platform.id == "reddit" {
+            controller.addUserScript(WKUserScript(
+                source: Self.redditUnifiedHeaderSource,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
+        if platform.id == "instagram" {
+            controller.addUserScript(WKUserScript(
+                source: Self.instagramUnifiedHeaderSource,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
         if platform.id == "facebook" {
             facebookChromeConfiguration = Self.facebookChromeOptions(rules)
             controller.addUserScript(WKUserScript(
@@ -2451,20 +2725,28 @@ final class WebModel: NSObject {
 
     /// Keeps `isScrollActive` true while offsets keep arriving and clears it once the page settles.
     private func markScrollActive() {
+        lastScrollActivityAt = ProcessInfo.processInfo.systemUptime
         if !isScrollActive { isScrollActive = true }
-        scrollSettleTask?.cancel()
+        // Offset KVO fires every display frame. Keep one monitor alive for the gesture instead of
+        // cancelling and allocating a new Swift task on every frame.
+        guard scrollSettleTask == nil else { return }
         scrollSettleTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled, let self else { return }
-            #if canImport(UIKit)
-            let scrollView = self.webView.scrollView
-            // Still held or gliding without offset changes (rare): check again shortly.
-            if scrollView.isTracking || scrollView.isDecelerating {
-                self.markScrollActive()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled, let self else { return }
+                let idleFor = ProcessInfo.processInfo.systemUptime - self.lastScrollActivityAt
+                guard idleFor >= 0.5 else { continue }
+                #if canImport(UIKit)
+                let scrollView = self.webView.scrollView
+                // Still held or gliding without an offset update: wait without spawning another task.
+                if scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating {
+                    continue
+                }
+                #endif
+                self.isScrollActive = false
+                self.scrollSettleTask = nil
                 return
             }
-            #endif
-            self.isScrollActive = false
         }
     }
 
@@ -2518,6 +2800,21 @@ final class WebModel: NSObject {
             let available = Set(PlatformTabs.facebookDestinations.map(\.id))
             let recognized = Set(ids).intersection(available)
             if facebookNavigationIDs != recognized { facebookNavigationIDs = recognized }
+        case "instagramNavigation":
+            guard platform.id == "instagram", message.webView === webView, message.frameInfo.isMainFrame,
+                  ["instagram.com", "www.instagram.com"].contains(host),
+                  let ids = body["ids"] as? [String], ids.count <= PlatformTabs.instagramDestinations.count else { return }
+            let recognized = Set(ids).intersection(PlatformTabs.instagramDestinations.map(\.id))
+            if instagramNavigationIDs != recognized { instagramNavigationIDs = recognized }
+            let header = Set((body["header"] as? [String] ?? []).prefix(3))
+                .intersection([ProviderHeaderControl.accountMenu, .create, .activity].map(\.rawValue))
+            if instagramHeaderIDs != header { instagramHeaderIDs = header }
+            let onProfile = body["onProfile"] as? Bool ?? false
+            if instagramOnProfile != onProfile { instagramOnProfile = onProfile }
+            // Kept across pages without Instagram's tab bar; replaced only by a new valid picture.
+            if let avatar = Self.instagramAvatarURL(body["avatar"] as? String), avatar != instagramAvatarURL {
+                instagramAvatarURL = avatar
+            }
         case "facebookComposer":
             guard platform.id == "facebook", message.webView === webView, message.frameInfo.isMainFrame,
                   ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host),
@@ -2746,6 +3043,7 @@ extension WebModel: WKNavigationDelegate {
         clearPrimeFrameState()
         siteNavAnchor = .missing
         revealTopBelowHeader()
+        if platform.id == "instagram" { instagramNavigationIDs = []; instagramHeaderIDs = nil; instagramOnProfile = false }
         if platform.id == "facebook" {
             facebookNavigationIDs = []
             facebookComposer = nil

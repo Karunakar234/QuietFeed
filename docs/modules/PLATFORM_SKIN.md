@@ -28,6 +28,10 @@ Header actions note (QF-SOCIAL-043): the shared provider capsule has no separate
 
 Reddit header note (QF-SOCIAL-045): the shared capsule offers Reddit's hamburger and Search. The injected bridge requires a near-top Reddit header containing both controls before marking that website header hidden; if detection fails, Reddit's header remains. The hamburger clicks the provider's live drawer control, and Search opens Reddit's `/search/?q=` route through QuietFeed's inline search field. Other providers are integrated only where their controls or routes have been verified.
 
+Instagram header note (QF-SOCIAL-049): the shared capsule offers the account chevron, Create (+), and Activity (heart). The injected bridge hides Instagram's website row only when all three live controls are visible together in one compact top row. Each capsule button presses the original control in place; failure to detect the complete set preserves Instagram's row.
+
+Instagram app-style note (QF-SOCIAL-051): first use now defaults to the full-screen app-style layout, as Facebook does, while a stored Show Header/Immersive choice wins. The replacement capsule remains the header in that layout. Instagram's live bottom navigation uses `autohide_bottom` by default and returns with the header after scrolling; it is not replaced with unverified native routes.
+
 TikTok promotion note (QF-SOCIAL-015): Stay in QuietFeed dismisses only a modal containing the exact “Get the full app experience” heading and an “Open TikTok” action. It presses an exposed small close control and marks that modal hidden as a fallback. The supplied screenshot established the target; the updated result needs a device re-check.
 
 Facebook app-style navigation (QF-SOCIAL-016): when Facebook exposes a complete recognized primary row, QuietFeed hides that duplicate row and renders its live Home, Watch, Friends, Groups, Messages, Alerts, Marketplace and/or Menu links in the bottom glass bar. Only links present in the document are shown and taps press those provider controls in place. If recognition fails, the website row stays. The QuietFeed capsule remains above the page for Back, actions and Close.

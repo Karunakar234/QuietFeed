@@ -72,9 +72,11 @@ import Testing
         #expect(decision == .redirect(try url("https://m.youtube.com/watch?v=abc_123")))
     }
 
-    @Test func turningASwitchOffLetsThePageOpen() throws {
-        let instagram = try navGuard("instagram", toggles: ["hide_reels": false])
+    @Test func instagramReelsOpenByDefaultAndHideOnlyWhenRequested() throws {
+        let instagram = try navGuard("instagram")
         #expect(instagram.decide(url: try url("https://www.instagram.com/reels/"), isMainFrame: true) == .allow)
+        let hidden = try navGuard("instagram", toggles: ["hide_reels": true])
+        #expect(hidden.decide(url: try url("https://www.instagram.com/reels/"), isMainFrame: true) == .redirect(try url("https://www.instagram.com/")))
     }
 
     /// Facebook behaves like its app: Reels, Watch and videos open normally; only ads are handled (QF-SOCIAL-007).
@@ -113,10 +115,12 @@ import Testing
         #expect(!PlatformScreen.reusesParkedPageForLink(platformID: "youtube_music", hasResumePosition: false))
     }
 
-    @Test func aReelFromAFriendIsASingleItem() throws {
+    @Test func instagramReelsSwipeByDefaultAndSingleItemIsOptIn() throws {
         let instagram = try navGuard("instagram")
-        #expect(instagram.isSingleItem(url: try url("https://www.instagram.com/reel/AbC-12/")))
+        #expect(!instagram.isSingleItem(url: try url("https://www.instagram.com/reel/AbC-12/")))
         #expect(!instagram.isSingleItem(url: try url("https://www.instagram.com/")))
+        let focused = try navGuard("instagram", toggles: ["lock_single_reel": true])
+        #expect(focused.isSingleItem(url: try url("https://www.instagram.com/reel/AbC-12/")))
     }
 
     @Test(arguments: ["https://www.amazon.co.uk/ap/signin", "https://www.amazon.de/ap/signin", "https://www.amazon.in/ap/signin"])

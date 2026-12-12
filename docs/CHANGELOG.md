@@ -1,5 +1,59 @@
 # Development Changelog
 
+## QF-SOCIAL-059 — restore Instagram Reels playback defaults (2026-12-11)
+
+Instagram Reels now open and swipe like the app by default, matching Facebook's existing Reels behavior. Hide Reels and One reel at a time changed from default-on to opt-in; saved overrides remain effective. Native and JavaScript regression expectations were updated but not run for this change.
+
+## QF-SOCIAL-057 — Instagram + opens its menu without showing Instagram's row (2026-12-11)
+
+With Instagram's top row removed (`display:none`), its + had no position, so Instagram's create menu (anchored to the +) opened with zero height and the fallback re-showed Instagram's row. The row now collapses to zero height and turns invisible instead, so the + keeps its place and the Post / Story menu opens just below QuietFeed's header. Simulator (signed in), tested twice: the menu has Post and Story, Instagram's row stays hidden, the feed doesn't move, and tapping outside closes the menu. JS 10/10; build passed.
+
+## QF-SOCIAL-056 — Instagram: profile picture, Reels tab, Create menu, no flashing rows (2026-12-11)
+
+- **Footer:** the account tab shows the person's profile picture (`WebModel.instagramAvatarURL`, Instagram/Facebook CDN over HTTPS only, never stored or logged). Reels is always offered; while Hide Reels is on, tapping it explains the filter and offers Filters instead of opening. The selected pill and avatar ring now show over white pages.
+- **No duplicate rows:** copies of Instagram's top row or tab bar that Instagram re-draws are hidden on the next frame. For the app-style layouts (Facebook, Instagram), the page's visible area is no longer resized while the bars are away, because that made Instagram re-show its header ~1 s after scrolling (content jumped ~48 pt).
+- **Create:** QuietFeed's + presses Instagram's own + with a touch-style event sequence, so Instagram's create menu (Post / Story; Instagram's website has no Reel option) opens just below the header. If no menu appears, Instagram's row is shown for 8 s so a real tap reaches its +.
+- **Tests:** JS `instagram-header.test.js` 10/10; Swift PlatformTabs + NavigationGuard 34/34.
+- **Simulator** (signed in): 12 scroll captures had no flashing row; the Reels alert, profile picture, highlights and footer tabs work, and + opens the Post / Story menu.
+  - Open: Instagram's top row shows while that menu is open. The profile page's top is clipped ~16 pt under Instagram's profile header row. The feed rendered blank once after a long scroll (not reproduced).
+
+## QF-SOCIAL-055 — Instagram app-style footer and working header (2026-12-11)
+
+- **Root cause fixed:** the Reddit and Instagram unified-header scripts were installed only in `updateRules` (after a filter change), so on a normal launch neither ran. Both now install in `installScripts`.
+- **Instagram capsule footer** (`PlatformTabs.instagramDestinations`): Home, Search, Reels (follows Hide Reels), Messages and Profile press Instagram's own tab links; fixed routes fall back to their URLs. Profile is taken only from inside Instagram's tab bar (feed suggestions also link to profiles); its path stays in the page so Profile works where Instagram draws no tab bar, and the page reports only whether it is on the person's own profile. Instagram's bottom bar is hidden, including its fixed box (no empty strip).
+- **Header:** the account chevron is optional (it appears only with several accounts); only controls the page has are shown. Create opens a photo picker that iOS allows only from a real tap, so QuietFeed's + shows Instagram's own row for 8 s and the next tap reaches its +.
+- **Efficiency:** one query per change for both rows, rows already found are not rescanned, at most one full scan every 250 ms while a row is missing, and controls inside hidden rows still count as present (no re-show loop).
+- **Tests:** JS `instagram-header.test.js` 7/7; Swift PlatformTabs/NavigationGuard/LauncherLink 45/46; the one failure (`expansionPlatformsAreRegisteredOnceOverHTTPS`) and 20 JS `open-app-prompts` failures come from the in-progress all-provider prompt rules, not this change.
+- **Simulator** (iOS 27.2, signed in, existing data):
+  - Feed: Instagram's top row and bottom bar are gone, and the page uses the whole screen while scrolling. Both capsules return at full size.
+  - Footer: Home, Search, Messages and Profile navigate and highlight. Profile is the person's own profile and stays on Messages.
+  - Activity, Back and Close work. Create → Instagram's Post/Story menu.
+  - Open: Instagram's own sub-page headers (Notifications, Messages, Profile) still show under the capsule. One unexplained jump to Search after dismissing the Create menu was seen once and not reproduced.
+
+## QF-SOCIAL-054 — Instagram header controls found reliably (2026-12-11)
+
+QF-SOCIAL-049's bridge looked only inside `<header>`/`<nav>` and read only the first nested label, so Instagram's chevron (labelled next to the "Instagram" logo) was missed and the duplicate website row stayed. It now checks every top-of-page control (top < 180pt, ≤ 80pt tall) and every accessible name inside it (`aria-label`, `title`, SVG `<title>`, text). New `Tests/js/instagram-header.test.js` 2/2: the row is hidden and chevron/+/heart press Instagram's own controls; a missing control leaves the row visible. Build-for-testing passed; PlatformTabs 11/11. Not checked on a live signed-in page.
+
+## QF-SOCIAL-053 — Facebook Back moves into the header (2026-12-11)
+
+Removed Facebook's floating Back circle above the footer (`FacebookFloatingBack`). Back is now the first button in `FacebookHeader`, shown only when there is history or the page is a single shared item ("Back to chat"). Build-for-testing passed; PlatformTabs 11/11. Not checked on screen.
+
+## QF-SOCIAL-052 — no floating Back/Close on Instagram (2026-12-11)
+
+Instagram's app-style layout (QF-SOCIAL-051) keeps Back and Close in its header capsule, so the movable floating Back/Close pair is no longer drawn over it (same as Facebook; `!usesProviderAppStyle`). Build-for-testing passed; PlatformTabs 11/11. Not checked on screen.
+
+## QF-SOCIAL-051 — Instagram app-style full-screen scrolling (2026-12-11)
+
+Instagram now defaults to app-style full-screen chrome like Facebook while honoring stored Show Header/Immersive choices. Its unified QuietFeed header remains available, and Instagram's own bottom navigation now scrolls away by default so the feed can use the whole screen. The provider footer remains live rather than being replaced by unverified routes. Build/tests/device not run under the current validation rule.
+
+## QF-SOCIAL-049 — unify Instagram's duplicate header (2026-12-11)
+
+Moved Instagram's account chevron, Create (+), and Activity (heart) into QuietFeed's shared provider capsule. The website row is hidden only when all three live controls are found in the same compact header; otherwise it remains as a safe fallback. Provider buttons now use a reusable SwiftUI section with stable control identities. Build/tests/device not run under the current validation rule.
+
+## QF-SCROLL-047 — reduce scrolling churn (2026-12-11)
+
+Replaced per-offset Swift task cancellation/allocation with one idle monitor per active scroll, and replaced per-event nested-feed timeout recreation with one timer following a moving deadline. Existing 500 ms/1.2 s chrome settle timing and hide/show thresholds remain. Build/tests/runtime profiling not run under the current validation rule.
+
 ## QF-SOCIAL-045 — unify Reddit's duplicate header (2026-12-11)
 
 Moved Reddit's live hamburger and Search into QuietFeed's shared provider capsule. Reddit's website top bar is hidden only when both replacement controls are detected; missing or changed markup leaves the original header visible. The hamburger opens Reddit's own drawer and Search uses the existing native search field with Reddit's search route. Other unverified provider headers are unchanged. Build/tests/device not run under the current validation rule.

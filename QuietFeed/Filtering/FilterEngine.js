@@ -1325,7 +1325,8 @@
   // selectors, so it works on any platform. Anything taller than a fifth of the screen is left
   // alone (YouTube's pinned video player, dialogs). Moving them with `translate` doesn't change
   // the page's layout, so hiding can't shift the scroll position.
-  var chrome = { hidden: false, lastY: 0, run: 0, bars: [], lastMissAt: 0, immersive: false, idleTimer: null };
+  var chrome = { hidden: false, lastY: 0, run: 0, bars: [], lastMissAt: 0, immersive: false,
+    idleTimer: null, idleUntil: 0, restoreTimer: null, restoreUntil: 0 };
   // A scan that found no bar is retried at most this often: each scan forces layout reads, and a
   // downward scroll fires many events (QF-012: one full scan per event before this limit).
   var CHROME_RETRY_MS = 500;
@@ -1393,8 +1394,35 @@
   function reportInnerScroll(y) {
     if (y < 40 || chrome.run < -40) setInnerImmersive(false);
     else if (chrome.run > 30) setInnerImmersive(true);
-    clearTimeout(chrome.idleTimer);
-    chrome.idleTimer = setTimeout(function () { setInnerImmersive(false); }, INNER_SCROLL_IDLE_MS);
+    chrome.idleUntil = Date.now() + INNER_SCROLL_IDLE_MS;
+    // Nested scrollers can fire every frame. One timer follows the moving deadline instead of
+    // cancelling and allocating another timeout for every event.
+    if (chrome.idleTimer !== null) return;
+    function settle() {
+      var remaining = chrome.idleUntil - Date.now();
+      if (remaining > 0) {
+        chrome.idleTimer = setTimeout(settle, remaining);
+        return;
+      }
+      chrome.idleTimer = null;
+      setInnerImmersive(false);
+    }
+    chrome.idleTimer = setTimeout(settle, INNER_SCROLL_IDLE_MS);
+  }
+  function scheduleInstagramChromeRestore() {
+    if (platformId() !== 'instagram') return;
+    chrome.restoreUntil = Date.now() + INNER_SCROLL_IDLE_MS;
+    if (chrome.restoreTimer !== null) return;
+    function settle() {
+      var remaining = chrome.restoreUntil - Date.now();
+      if (remaining > 0) {
+        chrome.restoreTimer = setTimeout(settle, remaining);
+        return;
+      }
+      chrome.restoreTimer = null;
+      if (chrome.hidden) showChrome();
+    }
+    chrome.restoreTimer = setTimeout(settle, INNER_SCROLL_IDLE_MS);
   }
   function chromeScrolled(event) {
     var target = event && event.target;
@@ -1406,6 +1434,7 @@
     if (!edges.top && !edges.bottom) { if (chrome.hidden) showChrome(); return; }
     // Same feel as QuietFeed's own bar: ~30pt down hides, ~40pt up or near the top shows.
     chrome.run = (delta >= 0) === (chrome.run >= 0) ? chrome.run + delta : delta;
+    scheduleInstagramChromeRestore();
     if (!isDocumentScroll) reportInnerScroll(y);
     if (y < 40 || chrome.run < -40) {
       if (chrome.hidden) showChrome();

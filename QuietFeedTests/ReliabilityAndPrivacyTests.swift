@@ -1113,6 +1113,9 @@ private func makeDefaults() -> (UserDefaults, String) {
         // Facebook keeps only ad handling and the app-like layout; its videos and Reels are not filtered.
         let facebookKeys = Set(set.rules.filter { $0.platformId == "facebook" }.map(\.key))
         #expect(facebookKeys.isDisjoint(with: ["hide_reels", "hide_watch", "lock_single_reel", "hide_suggested"]))
+        #expect(set.rules.filter { $0.platformId == "instagram" && $0.key == "hide_reels" }
+            .allSatisfy { !$0.defaultOn })
+        #expect(set.rules.first { $0.platformId == "instagram" && $0.key == "lock_single_reel" }?.defaultOn == false)
         #expect(set.validationIssues.isEmpty)
     }
 
@@ -1654,6 +1657,25 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformTabs.activeTabID(for: "facebook", url: URL(string: "https://m.facebook.com/")) == nil)
     }
 
+    @Test @MainActor func instagramFooterMirrorsTheAppTabBar() {
+        #expect(PlatformTabs.instagramDestinations.map(\.id) == ["home", "explore", "reels", "direct", "profile"])
+        let url = { (id: String) in
+            PlatformTabs.instagramDestinations.first { $0.id == id }.flatMap(PlatformTabs.instagramURL(for:))?.absoluteString
+        }
+        #expect(url("home") == "https://www.instagram.com/")
+        #expect(url("explore") == "https://www.instagram.com/explore/")
+        #expect(url("direct") == "https://www.instagram.com/direct/inbox/")
+        // Profile is the person's own username: only Instagram's link reaches it, never a stored route.
+        #expect(url("profile") == nil)
+        let active = { PlatformTabs.activeInstagramDestinationID(for: URL(string: $0)) }
+        #expect(active("https://www.instagram.com/") == "home")
+        #expect(active("https://www.instagram.com/explore/search/") == "explore")
+        #expect(active("https://www.instagram.com/reels/abc/") == "reels")
+        #expect(active("https://www.instagram.com/direct/t/123/") == "direct")
+        #expect(active("https://www.instagram.com/some.person/") == nil)
+        #expect(active("https://instagram.example.com/") == nil)
+    }
+
     @Test func facebookLiveNavigationMatchesTheAppStyleDestinations() {
         #expect(PlatformTabs.facebookDestinations.map(\.id) == [
             "home", "watch", "friends", "groups", "messages", "notifications", "marketplace", "menu"
@@ -1687,8 +1709,10 @@ private func makeDefaults() -> (UserDefaults, String) {
 
     @Test func facebookDefaultsToAppStyleWhileStoredLayoutChoicesWin() {
         #expect(PlatformScreen.immersivePreference(platformID: "facebook", storedValue: nil))
+        #expect(PlatformScreen.immersivePreference(platformID: "instagram", storedValue: nil))
         #expect(!PlatformScreen.immersivePreference(platformID: "tiktok", storedValue: nil))
         #expect(!PlatformScreen.immersivePreference(platformID: "facebook", storedValue: false))
+        #expect(!PlatformScreen.immersivePreference(platformID: "instagram", storedValue: false))
         #expect(PlatformScreen.immersivePreference(platformID: "tiktok", storedValue: true))
     }
 
@@ -1724,9 +1748,10 @@ private func makeDefaults() -> (UserDefaults, String) {
         }
         #expect(PlatformHeaderStyle.forPlatform("amazon_prime").showsSearch)
         #expect(PlatformHeaderStyle.forPlatform("reddit").showsSearch)
-        #expect(PlatformHeaderStyle.forPlatform("reddit").showsProviderMenu)
+        #expect(PlatformHeaderStyle.forPlatform("reddit").inlineControls == [.menu])
         #expect(!PlatformHeaderStyle.forPlatform("instagram").showsSearch)
         #expect(PlatformHeaderStyle.forPlatform("instagram").providerMenus.isEmpty)
+        #expect(PlatformHeaderStyle.forPlatform("instagram").inlineControls == [.accountMenu, .create, .activity])
     }
 
     @Test func providerMenuLabelsCarryNoProviderData() {
