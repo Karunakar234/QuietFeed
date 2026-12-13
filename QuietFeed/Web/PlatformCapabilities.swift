@@ -545,8 +545,12 @@ enum PlatformTabs {
 
     /// A provider page becomes a full-screen video surface after its media bridge has found playback.
     /// Loading a video provider's home/catalog page alone is not enough to hide its navigation.
+    /// Social feeds (Facebook, Instagram, TikTok) autoplay videos inline, so playback there never means a
+    /// full-screen player: their reels are recognised by address only (`isVideoPage`). Otherwise the feed lost
+    /// its header and footer after leaving a reel and the screen was stuck (simulator, QF-SOCIAL-075).
     static func hasActiveVideo(platformID: String, snapshot: PlaybackSnapshot) -> Bool {
-        guard isVideoProvider(platformID), snapshot.platformID == platformID else { return false }
+        guard isVideoProvider(platformID), !["instagram", "facebook", "tiktok"].contains(platformID),
+              snapshot.platformID == platformID else { return false }
         switch snapshot.phase {
         case .ready, .playing, .paused, .buffering, .seeking, .interrupted, .completed:
             return true

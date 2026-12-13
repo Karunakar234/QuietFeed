@@ -1,5 +1,15 @@
 # Development Changelog
 
+## QF-SOCIAL-075 — Facebook feed no longer sticks in video mode; readable status bar on light pages (2026-12-13)
+
+- **Regression fixed:** since `abd92aa`, any playing video counted as a full-screen video page. Social feeds autoplay inline, so after ‹ from a Facebook reel the feed kept no header or footer, a dead ‹, and stopped responding (simulator). Facebook, Instagram and TikTok are now video pages by address only. Streaming providers keep the playback rule.
+- **Status bar on light pages:** QuietFeed is dark-only, so the clock is white and was invisible on Facebook's white feed. A new page-tone bridge (`WebModel.pageToneSource`) reports only light or dark for the page behind the status bar; a page with no background of its own counts as the white canvas. Light pages get a soft gradient scrim behind the clock (`PlatformScreen`), which is not tappable and hidden from VoiceOver.
+- **Tests:** JS `page-tone.test.js` 5/5, `reel-app-prompts` 8/8, full suite 283/283 before this batch; Swift PlatformTabs + NavigationGuard 37/37; build passed.
+- **Simulator** (iPhone 17, iOS 27.2, signed out):
+  - Facebook feed: scrim shown, clock readable, header Search works.
+  - Reel: a long swipe advanced; ‹ returned to the feed with header, footer and scrolling restored.
+  - YouTube (dark): no scrim.
+
 ## QF-SEARCH-002 (part 2) — native validation (2026-12-12)
 
 Native suite on the merge passes on the iPhone 17 simulator: 276 tests, 0 failed, 1 skipped (live YouTube probe).

@@ -399,6 +399,17 @@ struct PlatformScreen: View {
                         .background(Theme.color.bg)
                     }
                 }
+                // QuietFeed is dark-only, so the clock is white. Over a light page (Facebook's white feed) a soft
+                // scrim keeps the clock, signal and battery readable, as apps do over bright content.
+                .overlay(alignment: .top) {
+                    if usesFloatingChrome && !minimized && !videoFullscreen && (model?.pageTopIsLight ?? false) {
+                        LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: floatingHeaderTopInset + Space.s12)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                    }
+                }
                 // Every app: header and footer float over the full-screen page.
                 .overlay(alignment: .top) {
                     if usesFloatingChrome && !minimized && !videoFullscreen && (!isVideoPage || keepsHeaderOnVideoPage) {
