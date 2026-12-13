@@ -1,5 +1,12 @@
 # Next Task
 
+
+## QF-SEARCH-002 — compile QF-SEARCH-001 and verify candidate search routes signed in
+
+QF-SEARCH-001 Swift changes (`PlatformCapabilities.swift`, `PlatformScreen.swift`, `CandidateSearchRouteTests`) were written without a Swift toolchain. First: Xcode build for testing, then `PlatformSearchRouteTests`, `CandidateSearchRouteTests`, `PlatformSearchHistoryTests` and the `everyPlatformInheritsTheLogoOnlyCapsule` test. Fix any compile errors before other work.
+
+Then, in a DEBUG build launched with `-QFCandidateSearch` (combine with `-QFCandidateFooters` for social providers), signed in: for each candidate in `PlatformSearchRoute.candidatePlatformIDs`, search from page actions → Search, confirm the provider applies the query and a result opens inside QuietFeed with Back returning to results. Promote passing ones to `url(for:query:)`, update `PlatformSearchRouteTests` and the grid in `docs/PROVIDER_FEATURE_PARITY.md`.
+
 ## QF-SOCIAL-018 — verify Facebook app-style chrome on a physical iPhone or stable simulator
 
 QF-SOCIAL-008 is built and its source-level tests pass (QF-SOCIAL-009: native 43/43, JS 233/233). Remaining evidence needs a signed-in iPhone.

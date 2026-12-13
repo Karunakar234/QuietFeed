@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-SEARCH-001 — candidate search routes and parity inventory (2026-12-12)
+
+Added DEBUG-only candidate search routes (`-QFCandidateSearch`) for 12 providers so each can be checked signed in before promotion; release search is unchanged. Added `docs/PROVIDER_FEATURE_PARITY.md`, a capability inventory for all 28 providers, guarded by a JS test. JS suite passes locally; Swift not compiled (no toolchain here).
+
 ## QF-SOCIAL-017 — validate social chrome defaults and runtime (2026-12-11)
 
 Corrected Facebook's bundled Hide header default to off so the shared capsule is the actual default. The requested native selection passes 38/38 after the fix. TikTok's full-app promotion was absent in the simulator and is verified for that state. Facebook visual validation remains pending because the app exited both while loading Facebook and, on a fresh run, before interaction; no actionable crash reason was captured.
