@@ -175,7 +175,25 @@ struct PlatformScreen: View {
     }
     /// TikTok's feed is itself a video surface, so removing all top chrome made the app look broken.
     /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
-    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" }
+    /// YouTube's player: QuietFeed's header and footer stay hidden until the screen is touched, then show
+    /// for a few seconds like YouTube's own player controls.
+    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || youTubeChromeShown }
+    private var revealsChromeOnTouch: Bool { isVideoPage && platform.id == "youtube" }
+    /// VoiceOver can't rely on a touch to reveal them, so they stay while it runs.
+    private var youTubeChromeShown: Bool { revealsChromeOnTouch && (youTubeChromeRevealed || voiceOverEnabled) }
+    @State private var youTubeChromeRevealed = false
+    @State private var youTubeChromeHide: Task<Void, Never>?
+    private func revealYouTubeChrome() {
+        guard revealsChromeOnTouch else { return }
+        withAnimation(reduceMotion ? nil : Motion.gentle) { youTubeChromeRevealed = true }
+        youTubeChromeHide?.cancel()
+        // They step aside again after 4 s without a touch.
+        youTubeChromeHide = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : Motion.gentle) { youTubeChromeRevealed = false }
+        }
+    }
     /// Where a video page starts. YouTube's watch page puts its player at the very top, so it stays below the
     /// clock and Dynamic Island. Reels, Shorts and TikTok use the full screen, under the status bar.
     private func videoPageTopInset(for model: WebModel) -> CGFloat {
@@ -355,7 +373,8 @@ struct PlatformScreen: View {
                         WebViewContainer(
                             model: model,
                             colorScheme: colorScheme,
-                            holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL)
+                            holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL),
+                            onTouch: { revealYouTubeChrome() }
                         )
                             .accessibilityHidden(minimized)
                             // The page fills the screen, under the status bar and the floating bars.
@@ -450,7 +469,7 @@ struct PlatformScreen: View {
                     if usesFloatingChrome && !minimized && !videoFullscreen {
                         VStack(alignment: .leading, spacing: Space.s8) {
                             // Hidden while typing so it does not cover a comment composer.
-                            if !platformTabs.isEmpty && !isKeyboardVisible && !isVideoPage {
+                            if !platformTabs.isEmpty && !isKeyboardVisible && (!isVideoPage || youTubeChromeShown) {
                                 PlatformNavigationBar(items: platformTabs, style: usesProviderAppStyle ? .capsule : .labeled,
                                                       accent: PlatformAccentProvider.color(for: platform.id))
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -658,6 +677,11 @@ struct PlatformScreen: View {
         }
         .onChange(of: appliedOverlayInsets) { applyOverlayInsets() }
         .onChange(of: chromeHidden) { if !usesProviderAppStyle { applyOverlayInsets() } }
+        // Leaving YouTube's player hides the touch-revealed bars state, so the next video starts clean.
+        .onChange(of: revealsChromeOnTouch) {
+            youTubeChromeHide?.cancel()
+            youTubeChromeRevealed = false
+        }
         .onChange(of: connectivity.isOnline) { _, online in
             model?.connectivityChanged(isOnline: online)
         }

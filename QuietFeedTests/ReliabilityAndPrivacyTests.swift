@@ -1764,7 +1764,7 @@ private func makeDefaults() -> (UserDefaults, String) {
         snapshot = PlaybackSnapshot(platformID: "spotify", phase: .playing)
         #expect(!PlatformTabs.hasActiveVideo(platformID: "spotify", snapshot: snapshot))
         // Social feeds autoplay inline video; only their reel addresses are full-screen (QF-SOCIAL-075).
-        for id in ["facebook", "instagram", "tiktok"] {
+        for id in ["facebook", "instagram", "tiktok", "youtube"] {
             #expect(!PlatformTabs.hasActiveVideo(platformID: id, snapshot: PlaybackSnapshot(platformID: id, phase: .playing)))
         }
     }

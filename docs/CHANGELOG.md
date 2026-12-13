@@ -1,5 +1,15 @@
 # Development Changelog
 
+## QF-SOCIAL-076 — YouTube player: header and footer on touch (2026-12-13)
+
+- **Touch to reveal:** on YouTube's watch and Shorts pages QuietFeed's header and footer stay hidden (only ‹) until the screen is touched. They then show for 4 s, like YouTube's player controls. The tap still reaches YouTube (`WebViewContainer.onTouch`, a simultaneous observer). VoiceOver keeps them shown. Other providers' reels are unchanged: Back only.
+- **Regression fixed:** after leaving a video, YouTube keeps playing in its mini player, so the playback rule kept YouTube Home in video mode with no bars. YouTube now joins Facebook, Instagram and TikTok in address-only detection (`PlatformTabs.addressDetectedVideoProviders`).
+- **Tests:** build passed; PlatformTabs 15/15.
+- **Simulator** (iPhone 17, iOS 27.2, signed out):
+  - /watch: only ‹ shows. A tap reveals the bars, which hide again after ~6 s.
+  - Footer Home lands on YouTube Home with the bars kept and the page below the header. The next /watch page hides them again.
+  - A Facebook reel tap does not reveal the bars.
+
 ## QF-SOCIAL-075 — Facebook feed no longer sticks in video mode; readable status bar on light pages (2026-12-13)
 
 - **Regression fixed:** since `abd92aa`, any playing video counted as a full-screen video page. Social feeds autoplay inline, so after ‹ from a Facebook reel the feed kept no header or footer, a dead ‹, and stopped responding (simulator). Facebook, Instagram and TikTok are now video pages by address only. Streaming providers keep the playback rule.
