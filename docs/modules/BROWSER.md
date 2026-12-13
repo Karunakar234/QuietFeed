@@ -86,3 +86,8 @@ Prime Debug main WebView supports the launch argument `-QFPrimeNoNetworkRules` t
 The provider's overflow icon on YouTube Music is kept. It is removed only after an equivalent native action is verified, and it returns automatically if a native action is missing.
 
 **Pending:** current Instruments/Web Inspector hang reproduction and provider matrix verification. Use [PLATFORM_ENHANCEMENTS](../PLATFORM_ENHANCEMENTS.md) rather than recreating provider services.
+
+## Search routes (QF-SEARCH-001, 2026-12-12)
+
+`PlatformSearchRoute.url(for:query:)` returns verified routes only (YouTube, YouTube Music, Prime Video, Reddit). `candidateURL(for:query:)` holds unverified public patterns for 11 more providers (Reddit was promoted to verified in QF-SOCIAL-045); `PlatformScreen` and `PlatformSearchBar` use them only when `candidatesEnabledAtLaunch` (DEBUG, `-QFCandidateSearch`). Promote a candidate by moving it into `url(for:query:)` after a signed-in check (see `docs/PROVIDER_FEATURE_PARITY.md`).
+

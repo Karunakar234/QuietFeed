@@ -1,0 +1,192 @@
+# Provider Feature Parity
+
+Central capability inventory for every provider registered in `QuietFeed/Filtering/rules.json`
+(28 providers). `Tests/js/provider-parity-doc.test.js` fails when a registered provider has no section here.
+Last full review: 2026-12-12, from source at `f5e9d60` plus QF-SEARCH-001; re-checked after merging local QF-SOCIAL-036…074 (Reddit search promoted, Stay in QuietFeed on every provider). No runtime evidence was added in that
+review, so nothing was promoted to VERIFIED.
+
+## Status legend
+
+| Code | Status | Meaning |
+|---|---|---|
+| V | VERIFIED | Exercised at runtime (simulator or device) and recorded in `PROJECT_STATE.md` / `TEST_STATUS.md` |
+| IVP | IMPLEMENTED — VALIDATION PENDING | Code path exists; only unit/fixture tests or nothing at runtime |
+| P | PARTIAL | Some of the official behavior is covered (e.g. only the global ad protection) |
+| M | MISSING | Supportable in principle; no QuietFeed path yet |
+| B | BROKEN | QuietFeed path exists and is known to fail |
+| PR | PROVIDER RESTRICTED | Provider site/DRM/sign-in decides; QuietFeed cannot implement it legitimately |
+| PLR | PLATFORM RESTRICTED | Not possible with public Apple/WebKit APIs |
+| NA | NOT APPLICABLE | Not a feature of that provider |
+
+## Shared capability grid
+
+The provider's own website supplies feeds, content pages, comments, likes, follows, messaging, uploads,
+playback controls, quality, captions and account menus. QuietFeed adds the columns below around it. "Home" means
+the provider's start page renders inside QuietFeed; the signed-in state is unverified everywhere.
+
+| Provider | Home | Search | Nav bar | Sign-in | Filters | Mini-player | PiP | Bg audio | Track ctrl |
+|---|---|---|---|---|---|---|---|---|---|
+| Instagram (`instagram`) | IVP | PR | NA | IVP | IVP | NA | NA | NA | NA |
+| YouTube (`youtube`) | IVP | V | V | IVP | IVP | V | IVP | IVP | NA |
+| YouTube Music (`youtube_music`) | IVP | V | V | IVP | IVP | M | M | IVP | IVP |
+| Netflix (`netflix`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
+| Prime Video (`amazon_prime`) | IVP | V | NA | IVP | IVP | M | PR | NA | NA |
+| Spotify (`spotify`) | IVP | M | NA | IVP | IVP | M | NA | IVP | IVP |
+| HBO Max (`hbo_max`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
+| Disney+ (`disney_plus`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
+| Hulu (`hulu`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
+| Paramount+ (`paramount_plus`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
+| Peacock (`peacock`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
+| aha (`aha`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
+| ETV Win (`etv_win`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
+| Sun NXT (`sun_nxt`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
+| Apple TV (`apple_tv`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
+| Tubi (`tubi`) | IVP | IVP | NA | IVP | P | M | M | NA | NA |
+| Pluto TV (`pluto_tv`) | IVP | M | NA | IVP | P | M | M | NA | NA |
+| ZEE5 (`zee5`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
+| Pandora (`pandora`) | IVP | M | NA | IVP | P | M | NA | IVP | M |
+| Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | M | NA | M | M |
+| Twitch (`twitch`) | IVP | IVP | NA | IVP | P | M | M | M | NA |
+| Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
+| Facebook (`facebook`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
+| X (`x`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
+| Reddit (`reddit`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
+| Threads (`threads`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
+| TikTok (`tiktok`) | V | IVP | NA | IVP | IVP | NA | NA | NA | NA |
+| LinkedIn (`linkedin`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
+
+Column sources: Search `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates need DEBUG `-QFCandidateSearch`); Nav bar `PlatformTabs`
+(candidates need DEBUG `-QFCandidateFooters`; Facebook uses the live destination bridge); Sign-in
+`AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
+for every provider; playback columns `PlatformPlaybackCapabilities` and `TrackButtons`.
+
+**Counted from this grid (2026-12-12):** 168 applicable cells (84 NA excluded): 7 V, 96 IVP, 11 P, 40 M, 14 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **61.3%** (103/168). The low
+verified figure reflects missing signed-in device runs, not known failures.
+
+## What every provider shares
+
+| Feature | Status | Implementation | Notes |
+|---|---|---|---|
+| Embedded provider site in one WKWebView per account | IVP | `WebModel`, `PlayerSession` | Bounded pool; parked pages reused on reopen |
+| Obsidian Glass capsule header (logo, Back, actions, Close) | IVP | `WebTopBar` (`Primitives.swift`), `PlatformHeaderStyle` | Default for all; Immersive opt-in for social |
+| Recent searches / clear / cancel | IVP | `PlatformSearchBar`, `PlatformSearchHistory` | Verified routes only; candidates not stored |
+| Live search suggestions / trending | PR | — | Provider endpoints are private; the site's own search UI provides them after the route opens |
+| Process-termination and load-failure recovery | IVP | `WebModel` watchdog/retry, `PlaybackDiagnostics` | Fixtures and unit tests; no device crash run |
+| Account isolation (UUID WebKit stores) | IVP | `docs/modules/SESSION_MANAGER.md` | Never log cookies/tokens |
+| Ad protection (global press-only rule + network blocks) | IVP | `FilterEngine.js`, `AdBlocker.swift` | JS 233/233 on 2026-12-12; live behavior unverified |
+| DRM / paid entitlement bypass | NA | — | Out of scope by policy |
+
+## Per-provider notes
+
+Each section lists the official-app behavior QuietFeed lacks, the required change, and the blocker.
+
+### youtube
+- Verified: search route, nav bar, in-app mini-player. Filters: hide_shorts, clean_player_controls, skip_ads (owner decision QF-024).
+- Missing: none structural. Pending: signed-in PiP/background audio on device.
+
+### youtube_music
+- Verified: search route, nav bar. Track controls via `TrackButtons`.
+- Missing: mini-player (capability unavailable; would need a music-style bar), lyrics/queue are the site's own. Blocker: design decision.
+
+### instagram
+- Filters: hide_reels, hide_explore, hide_suggested, lock_single_reel, hide_sponsored (experimental), stay_in_quietfeed.
+- Search: PR — instagram.com has no query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
+
+### facebook
+- Live bottom destination bridge (Home, Watch, Friends, Groups, Messages, Alerts, Marketplace, Menu as present). Open-app promotion hiding.
+- Search: candidate `m.facebook.com/search/top/?q=`. Messenger hands off (provider restricted to the app).
+- Blocker: simulator exit during Facebook load (QF-SOCIAL-017); needs signed-in device run.
+
+### x
+- Candidate footer (Home, Search, Notifications, Messages); X has its own bottom bar, so a duplicate must be resolved before verification.
+- Search: candidate `x.com/search?q=&src=typed_query` (requires sign-in on the site).
+
+### reddit
+- Candidate footer (Home, Popular, Inbox). Search: verified route `reddit.com/search/?q=` in `url(for:query:)` since QF-SOCIAL-045 (shared header with Reddit's menu); runtime evidence not re-checked here, so the cell stays IVP. Share hosts `redd.it`.
+
+### threads
+- Candidate footer (Home, Search, Activity). Search: candidate `threads.com/search?q=`. Sign-in through instagram.com.
+
+### tiktok
+- Verified (simulator, signed out): page loads; full-app promotion dismissal. lock_single_video opt-in.
+- Search: candidate `tiktok.com/search?q=`. Uploads/LIVE/creation are app-only (PR).
+
+### linkedin
+- Candidate footer (Home, Network, Jobs, Notifications). Search: candidate `/search/results/all/?keywords=`.
+
+### netflix
+- Search: candidate `/search?q=` (sign-in required). PiP and download: PR (DRM). Filters: header/footer only.
+
+### amazon_prime
+- Verified search route `/search/?phrase=`. skip_ads, hide_upsells (Prime DEBUG-only experimental behavior preserved). Stall recovery strip.
+
+### spotify
+- Search: M — `/search/{query}` opened an empty search screen (2026-12-05); needs a different route or in-page input. Track controls via `TrackButtons`.
+
+### hbo_max
+- Search: M (`?q=` returned 404). block_ad_banners only. Playback DRM: PR.
+
+### disney_plus
+- Search: M (`?q=` returned 404). block_ad_banners only.
+
+### hulu
+- Search: M (inconclusive server check). block_ad_banners only.
+
+### paramount_plus
+- Search: M (inconclusive server check). block_ad_banners only.
+
+### peacock
+- Search: M (`?q=` returned 404). block_ad_banners only.
+
+### aha
+- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+
+### etv_win
+- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+
+### sun_nxt
+- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+
+### zee5
+- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+
+### apple_tv
+- Search: candidate `tv.apple.com/search?term=`. Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+
+### tubi
+- Search: candidate `tubitv.com/search/<query>` (query as one escaped path segment). Free, ad-supported: ad skipping is not claimed.
+
+### pluto_tv
+- Search: M (route unknown). Live channels are the site's own guide.
+
+### crunchyroll
+- Search: candidate `/search?q=`. Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+
+### twitch
+- Search: candidate `/search?term=`. Background audio and PiP: M (no QuietFeed start path).
+
+### pandora
+- Search: M (route unknown). Background audio provider controlled; track buttons M.
+
+### amazon_music
+- Search: candidate `music.amazon.com/search/<query>`. Track buttons and background audio: M.
+
+## Native modules and other targets
+
+| Module | Status | Notes |
+|---|---|---|
+| Home, Filters, Blocking, Stats, Settings tabs | IVP | Simulator layout checks recorded (QF-GLOBAL-SKIPPER-015/017) |
+| Watch Later, Saved library, playback history | IVP | Unit tests (not re-run 2026-12-12) |
+| Widgets, Live Activity, Control Center, App Intents | IVP | Platform search intent uses verified routes only |
+| Share extension | IVP | Shared links reuse parked social pages |
+| QuietFeedTV (tvOS) | IVP | Not reviewed in this pass |
+| QuietFeedFireTV (Android/Fire OS) | IVP | youtube.com/tv inside QuietFeed (owner choice); not reviewed in this pass |
+
+## Promoting a cell to VERIFIED
+
+1. Run the specific flow (signed in where relevant) on a device or stable simulator.
+2. Record date, device, build and result in `TEST_STATUS.md`.
+3. For a search candidate: confirm the query is applied and results open in QuietFeed, then move the platform from
+   `PlatformSearchRoute.candidateURL` into `url(for:query:)`, update `PlatformSearchRouteTests`, and change the cell.
+4. For a footer candidate: set `isVerified` in `PlatformTabs` as described in `NEXT_TASK.md`.

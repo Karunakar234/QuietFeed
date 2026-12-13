@@ -1,5 +1,13 @@
 # Project State
 
+## QF-SEARCH-001 — candidate search routes and provider parity inventory (2026-12-12)
+
+Full parity request (all providers, all phases). Work possible without Xcode, devices or provider accounts:
+- **Search:** `PlatformSearchRoute` gains a candidate tier for 11 providers without a verified route (Facebook, X, Threads, TikTok, LinkedIn, Twitch, Netflix, Apple TV, Tubi, Crunchyroll, Amazon Music). Candidates are offered only in DEBUG builds launched with `-QFCandidateSearch` (same pattern as `-QFCandidateFooters`); release behavior, verified routes, the header and App Intent search are unchanged. Candidate searches are not stored in history. Path-style routes (Tubi, Amazon Music) escape `/ ? # ;` so a query stays one segment. Spotify, HBO Max, Disney+, Peacock, Hulu, Paramount+ and Instagram stay without search (earlier evidence); providers with unknown patterns are not guessed.
+- **Parity inventory:** new `docs/PROVIDER_FEATURE_PARITY.md` covers all 28 registered providers with a status grid (counted: 168 applicable cells, 7 VERIFIED = 4.2%, 103 VERIFIED + IMPLEMENTED — VALIDATION PENDING = 61.3%) and per-provider gaps. New `Tests/js/provider-parity-doc.test.js` fails when a provider is added or removed without updating it, or when the stated totals drift.
+- **Validation:** JS suite run locally (see TEST_STATUS). Swift changes and the new `CandidateSearchRouteTests` were not compiled: no Xcode or Swift toolchain in this environment. No simulator, device or signed-in check.
+- **Not done in this pass (blocked, not attempted as fakes):** signed-in provider flows, playback/mini-player changes, TV targets review, performance measurement. Each needs Xcode, a device or accounts.
+
 ## QF-SOCIAL-073 — restore TikTok header over video (2026-12-12)
 
 TikTok remains an edge-to-edge video surface but now keeps QuietFeed's shared header floating above it. The standalone video Back control is suppressed on TikTok to avoid duplication; other full-screen providers retain their existing Back-only chrome. Build and runtime validation are pending.

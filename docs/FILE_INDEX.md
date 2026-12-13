@@ -37,5 +37,6 @@
 - `QuietFeedShare/`, `QuietFeedShared/WatchLaterHandoff.swift` — share UI and durable inbox.
 - `QuietFeedTests/` — Swift Testing plus XCTest performance tests.
 - `QuietFeedUITests/QuietFeedUITests.swift` — launch/stability smoke tests.
-- `Tests/js/` — Node fixture tests for rules/filter engine.
+- `Tests/js/` — Node fixture tests for rules/filter engine; `provider-parity-doc.test.js` keeps `docs/PROVIDER_FEATURE_PARITY.md` in step with `rules.json`.
+- `docs/PROVIDER_FEATURE_PARITY.md` — per-provider capability inventory and status grid.
 - `QuietFeed.xcodeproj/project.xcproj`, `xcshareddata/xcschemes/` — targets, settings, schemes.

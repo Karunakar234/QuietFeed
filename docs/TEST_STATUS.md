@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Candidate search + parity inventory (QF-SEARCH-001) | `cd Tests/js && npm test` (Node 22, Linux) | 2026-12-12 | f5e9d60 + QF-SEARCH-001 | 237 | 237 | 0 | Swift not compiled | JS 233 existing + 4 new `provider-parity-doc` checks (mutation check: removing a section fails 2/4). Baseline before changes 233/233. No Xcode/Swift toolchain: `CandidateSearchRouteTests` and the Swift edits never compiled or ran. No simulator or device |
 | Home section visibility diagnostics (QF-HOME-071) | Xcode `XcodeRefreshCodeIssuesInFile` | 2026-12-12 | Working tree on `ad6a156` | 2 files | 2 | 0 | Build and runtime pending | Home and Settings source reported no diagnostics; controls use persistent AppStorage keys |
 | Hide Continue Watching diagnostics (QF-FILTER-069) | Xcode `XcodeRefreshCodeIssuesInFile` | 2026-12-12 | Working tree on `ad6a156` | 2 files | 2 | 0 | Build and runtime pending | Settings and Filters source report no diagnostics; Home already observes the shared AppStorage preference |
 | Reel playback overlay diagnostics (QF-SOCIAL-065) | Xcode `XcodeRefreshCodeIssuesInFile` | 2026-12-12 | Working tree on `ad6a156` | 2 files | 2 | 0 | Build, tests and runtime pending | `PlatformScreen.swift` and `WebModel.swift` reported no diagnostics |
