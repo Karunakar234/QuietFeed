@@ -141,6 +141,18 @@ struct PlatformScreen: View {
     private var usesFloatingChrome: Bool { !isEdgeToEdge || usesProviderAppStyle }
     @State private var webFrame: CGRect = .zero
     @State private var statusBarHeight: CGFloat = 0
+    /// The home-indicator area. The page runs under it, but the floating footer stops just above the
+    /// indicator, at the same 14 pt from the screen edge as Home's tab bar.
+    @State private var homeIndicatorHeight: CGFloat = 0
+    private var floatingFooterBottomInset: CGFloat {
+        #if canImport(UIKit)
+        let bottom = max(homeIndicatorHeight, model?.webView.window?.safeAreaInsets.bottom ?? 0)
+        #else
+        let bottom = homeIndicatorHeight
+        #endif
+        // The bar adds its own 4 pt below the capsule.
+        return bottom > 0 ? max(0, bottom - 24) : Space.s4
+    }
     /// Keeps the floating header clear of the clock; the window's inset covers the case where the
     /// measured safe area reads zero because the screen extends under the status bar.
     private var floatingHeaderTopInset: CGFloat {
@@ -153,15 +165,29 @@ struct PlatformScreen: View {
     /// While the person scrolls down, the floating header, footer and Back step aside so the page uses
     /// the entire screen; they return when the scroll settles or reverses. VoiceOver and an open search
     /// field keep them.
+    /// Reels, TikTok and YouTube videos/Shorts play like the apps: the video runs from the top edge (under
+    /// the clock) to the home indicator, with no header or footer and only a floating Back button.
+    private var isVideoPage: Bool {
+        usesFloatingChrome && (
+            PlatformTabs.holdsVideoStill(platformID: platform.id, url: model?.currentURL)
+                || PlatformTabs.hasActiveVideo(platformID: platform.id, snapshot: session.playbackSnapshot)
+        )
+    }
+    /// Where a video page starts. YouTube's watch page puts its player at the very top, so it stays below the
+    /// clock and Dynamic Island. Reels, Shorts and TikTok use the full screen, under the status bar.
+    private func videoPageTopInset(for model: WebModel) -> CGFloat {
+        model.currentURL?.path == "/watch" ? max(0, floatingHeaderTopInset - webFrame.minY) : 0
+    }
     private var chromeHidden: Bool {
-        usesFloatingChrome && !voiceOverEnabled && !showSearch
+        usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
     }
     @State private var overlayHeaderBottom: CGFloat?
     @State private var overlayFooterTop: CGFloat?
     /// The page area covered by the floating header and footer, applied as scroll insets.
     private var overlayInsets: EdgeInsets {
-        guard usesFloatingChrome, webFrame.height > 0 else { return EdgeInsets() }
+        // Video pages sit below the header instead (see the web view's top padding), so no insets.
+        guard usesFloatingChrome, !isVideoPage, webFrame.height > 0 else { return EdgeInsets() }
         let top = overlayHeaderBottom.map { $0 - webFrame.minY } ?? 0
         // A small gap so the last item clears the floating capsule.
         let bottom = overlayFooterTop.map { webFrame.maxY - $0 + Space.s4 } ?? 0
@@ -323,9 +349,22 @@ struct PlatformScreen: View {
                 }
                 ZStack {
                     if let model {
-                        WebViewContainer(model: model, colorScheme: colorScheme)
+                        WebViewContainer(
+                            model: model,
+                            colorScheme: colorScheme,
+                            holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL)
+                        )
                             .accessibilityHidden(minimized)
                             // The page fills the screen, under the status bar and the floating bars.
+                            // A video page is a fixed-height app screen: it gets the space below the header, so
+                            // nothing is cut off at the bottom and the header never covers its own top controls.
+                            // ...and ends above the home indicator, so the app's own bottom bar (TikTok's) stays on screen.
+                            // YouTube's watch page puts its player at the very top, so it stays below the clock
+                            // and Dynamic Island; vertical reels, Shorts and TikTok run under the status bar.
+                            .padding(.top, isVideoPage && !minimized ? videoPageTopInset(for: model) : 0)
+                            // Reels run to the screen's bottom edge. TikTok's feed ends above the home indicator,
+                            // since its own tab bar would otherwise run off the screen.
+                            .padding(.bottom, isVideoPage && !minimized && platform.id == "tiktok" ? homeIndicatorHeight : 0)
                             .ignoresSafeArea(.container, edges: usesFloatingChrome && !minimized ? .top : [])
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { webFrame = $0 }
                         if !minimized { overlay(for: model) }
@@ -359,7 +398,7 @@ struct PlatformScreen: View {
                 }
                 // Every app: header and footer float over the full-screen page.
                 .overlay(alignment: .top) {
-                    if usesFloatingChrome && !minimized && !videoFullscreen {
+                    if usesFloatingChrome && !minimized && !videoFullscreen && !isVideoPage {
                         Group {
                             if isFacebookAppStyle {
                                 FacebookHeader(
@@ -397,7 +436,7 @@ struct PlatformScreen: View {
                     if usesFloatingChrome && !minimized && !videoFullscreen {
                         VStack(alignment: .leading, spacing: Space.s8) {
                             // Hidden while typing so it does not cover a comment composer.
-                            if !platformTabs.isEmpty && !isKeyboardVisible {
+                            if !platformTabs.isEmpty && !isKeyboardVisible && !isVideoPage {
                                 PlatformNavigationBar(items: platformTabs, style: usesProviderAppStyle ? .capsule : .labeled,
                                                       accent: PlatformAccentProvider.color(for: platform.id))
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -408,11 +447,36 @@ struct PlatformScreen: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, floatingFooterBottomInset)
                         .offset(y: chromeHidden ? 160 : 0)
                         .opacity(chromeHidden ? 0 : 1)
                         .allowsHitTesting(!chromeHidden)
                         .accessibilityHidden(chromeHidden)
                         .animation(reduceMotion ? nil : Motion.gentle, value: chromeHidden)
+                    }
+                }
+                // Video pages: the only control is Back, floating over the video's top-left corner. With no
+                // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
+                .overlay(alignment: .topLeading) {
+                    if isVideoPage && !minimized && !videoFullscreen {
+                        let canGoBack = (model?.isSingleItem ?? false) || (model?.canGoBack ?? false)
+                        Button {
+                            if canGoBack { model?.goBack() } else { model?.loadHome() }
+                        } label: {
+                            // A plain white chevron, as in the apps' own video viewers; the shadow keeps it
+                            // readable over bright frames.
+                            Image(systemName: "chevron.backward")
+                                .font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(Color.white)
+                                .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                                .frame(width: Layout.minTap, height: Layout.minTap)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(canGoBack ? "Back" : "Back to \(platform.name) Home")
+                        .padding(.top, floatingHeaderTopInset + Space.s4)
+                        .padding(.leading, Space.s8)
+                        .transition(.opacity)
                     }
                 }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
@@ -510,6 +574,7 @@ struct PlatformScreen: View {
         .background {
             Color.clear
                 .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { statusBarHeight = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { homeIndicatorHeight = $0 }
         }
         // Full screen covers the tabs edge to edge; the mini-player leaves them visible and usable.
         .background {
@@ -1352,7 +1417,6 @@ private struct FacebookHeader: View {
         .buttonStyle(.plain)
         .padding(.leading, composer == nil ? 6 : 5)
         .padding(.trailing, 2)
-        .padding(.vertical, 2)
         // Facebook's own blue on the dark glass.
         .platformTintedGlass(Capsule(style: .continuous), accent: PlatformAccentProvider.color(for: "facebook"))
         .padding(.horizontal, Space.s12)
@@ -1369,7 +1433,7 @@ private struct FacebookHeader: View {
                         .resizable()
                         .foregroundStyle(ObsidianGlass.secondaryText)
                 }
-                .frame(width: 34, height: 34)
+                .frame(width: 28, height: 28)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
                 Text("What's on your mind?")
@@ -1379,10 +1443,10 @@ private struct FacebookHeader: View {
                     .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Space.s8)
-                    .frame(minHeight: 34)
+                    .frame(minHeight: 28)
                     .background(Capsule(style: .continuous).fill(.white.opacity(0.14)))
             }
-            .frame(minHeight: Layout.minTap)
+            .frame(minHeight: 40)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("What's on your mind? Create a Facebook post")
@@ -1391,9 +1455,9 @@ private struct FacebookHeader: View {
     private func headerButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(ObsidianGlass.primaryText)
-                .frame(minWidth: 40, minHeight: Layout.minTap)
+                .frame(minWidth: 40, minHeight: 40)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
@@ -1439,7 +1503,7 @@ private struct PlatformNavigationBar: View {
             ForEach(items) { item in
                 Button(action: item.action) {
                     capsuleIcon(item)
-                        .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 50)
+                        .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : 40)
                         .background {
                             // Visible over bright pages too: a filled pill with a light edge.
                             if item.isActive {
@@ -1455,7 +1519,7 @@ private struct PlatformNavigationBar: View {
                 .accessibilityAddTraits(item.isActive ? .isSelected : [])
             }
         }
-        .padding(6)
+        .padding(4)
         .platformTintedGlass(Capsule(style: .continuous), accent: accent)
         .frame(maxWidth: isShort ? 520 : .infinity)
         .padding(.horizontal, Space.s12)
@@ -1464,7 +1528,7 @@ private struct PlatformNavigationBar: View {
 
     @ViewBuilder private func capsuleIcon(_ item: Item) -> some View {
         let symbol = Image(systemName: item.symbol)
-            .font(.system(size: 22, weight: item.isActive ? .semibold : .regular))
+            .font(.system(size: 19, weight: item.isActive ? .semibold : .regular))
             .symbolVariant(item.isActive ? .fill : .none)
             .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
         if let url = item.imageURL {
@@ -1473,7 +1537,7 @@ private struct PlatformNavigationBar: View {
             } placeholder: {
                 symbol
             }
-            .frame(width: 28, height: 28)
+            .frame(width: 24, height: 24)
             .clipShape(Circle())
             // Selected: a white ring (with a dark edge, so it shows on white pages), as in the Instagram app.
             .overlay {
@@ -1492,10 +1556,10 @@ private struct PlatformNavigationBar: View {
         HStack(spacing: Space.s4) {
             ForEach(items) { item in
                 Button(action: item.action) {
-                    let layout = isShort ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 3))
+                    let layout = isShort ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 1))
                     layout {
                         Image(systemName: item.symbol)
-                            .font(.system(size: 20, weight: .semibold))
+                            .font(.system(size: 17, weight: .semibold))
                             .shadow(color: item.isActive ? .white.opacity(0.45) : .clear, radius: 6)
                         // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
                         if !dynamicTypeSize.isAccessibilitySize {
@@ -1505,7 +1569,7 @@ private struct PlatformNavigationBar: View {
                         }
                     }
                     .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.72))
-                    .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 52)
+                    .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : 40)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1513,7 +1577,7 @@ private struct PlatformNavigationBar: View {
                 .accessibilityAddTraits(item.isActive ? .isSelected : [])
             }
         }
-        .padding(6)
+        .padding(4)
         .platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
         .frame(maxWidth: isShort ? 520 : .infinity)
         .padding(.horizontal, Space.s12)

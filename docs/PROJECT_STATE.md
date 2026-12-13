@@ -1,5 +1,17 @@
 # Project State
 
+## QF-FILTER-069 — Hide Continue Watching (2026-12-12)
+
+Settings → Home Screen now includes hide switches for every optional Home section: Continue Watching, Favorite Platforms, Saved Library, Recently Opened, Usage Insights, Focus Mode, Pick Up Where You Left Off and Recommended for a Quieter Feed. Each uses a persistent preference observed by Home; the first five stay synchronized with Edit Home. Hiding sections does not delete recovery state, playback history, Watch Later, saved content, favorites or usage data.
+
+## QF-SOCIAL-065 — provider-owned Reel playback controls (2026-12-12)
+
+Instagram Reels, Facebook Reels/video and TikTok video pages keep the provider's own play/pause, seeking and progress controls without a duplicate QuietFeed playback overlay. Edge-to-edge video and vertical navigation remain.
+
+## QF-VIDEO-067 — full-screen layout for every video provider (2026-12-12)
+
+Recognized Reel/watch routes still enter full screen immediately. Every registered video provider now enters the same edge-to-edge layout once its playback bridge reports ready, playing, paused, buffering, seeking, interrupted or completed media. Catalog/home pages do not hide navigation merely because the provider supports video, and music-only providers are excluded. Playback controls remain provider-owned to prevent duplicates. Build, tests and device interaction are pending.
+
 ## QF-SOCIAL-059 — Instagram and Facebook Reels play like their apps (2026-12-11)
 
 Instagram now matches Facebook's playback-first default: Hide Reels is off, `/reels/` opens normally, and One reel at a time is off so a shared Reel can swipe onward. Both Instagram focus controls remain available and explicit saved choices still win. Facebook already had no Reels/Watch/single-item filters and remains unchanged. Source/static validation pending; build/tests/device not run for this change.

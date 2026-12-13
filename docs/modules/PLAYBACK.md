@@ -1,5 +1,13 @@
 # Playback
 
+## QF-VIDEO-067 — universal full-screen video surface (2026-12-12)
+
+All providers in `WebModel.videoPlatformIDs`, plus Instagram, Facebook and TikTok, use the edge-to-edge video layout after the playback bridge reports active or paused media. Known Reel/watch URLs still transition before the first playback event. Provider home/catalog pages remain normal until actual media is detected. Playback controls remain provider-owned so QuietFeed does not duplicate play/pause, seeking or progress UI; music-only providers are excluded. Runtime behavior remains pending.
+
+## QF-SOCIAL-065 — Reel playback overlay (2026-12-12)
+
+Social video pages for Instagram, Facebook and TikTok keep their provider-owned full-screen media, swipe navigation and playback controls. QuietFeed adds no duplicate play/pause, seeking or progress overlay. Runtime behavior remains pending.
+
 ## QF-GLOBAL-SKIPPER-021 — terminal shutdown regression fixture
 
 Fixture `978a510` exercises repeated shutdown, rejected new authentication tabs and popups, late removed-tab callbacks and pending auth-check cleanup. Existing production code unchanged. Fixture not compiled or executed; signed-in device validation remains pending.

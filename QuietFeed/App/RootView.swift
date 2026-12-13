@@ -455,6 +455,9 @@ struct MainTabs: View {
     /// The floating bar is a bottom inset, so it would ride up on the keyboard and cover search results
     /// (seen on iPad in landscape). It steps aside while the software keyboard is shown.
     @State private var isKeyboardVisible = false
+    /// The device's bottom safe area (home indicator). The bar sits down in it, just above the indicator,
+    /// like the platform footer, instead of floating a full inset higher.
+    @State private var bottomSafeArea: CGFloat = 0
 
     var body: some View {
         TabView(selection: $selection) {
@@ -488,16 +491,19 @@ struct MainTabs: View {
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !isKeyboardVisible {
+            // Not built at all under a full-screen platform page: hidden-but-present buttons stayed tappable
+            // and reachable by VoiceOver over the provider's own bottom bar (seen in the simulator hierarchy).
+            if !isKeyboardVisible && !isCovered {
                 ObsidianFloatingTabBar(selection: $selection)
-                    .accessibilityHidden(isCovered)
                     .frame(maxWidth: Layout.floatingTabBarMaxWidth)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, Space.s16)
-                    .padding(.top, Space.s8)
-                    .padding(.bottom, Space.s4)
+                    .padding(.horizontal, Space.s12)
+                    .padding(.top, Space.s4)
+                    // Down into the home-indicator area, keeping a small gap above the indicator.
+                    .padding(.bottom, bottomSafeArea > 0 ? -max(0, bottomSafeArea - 14) : Space.s4)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
         .task {
             for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillShowNotification) {
                 isKeyboardVisible = true
@@ -539,58 +545,35 @@ private struct ObsidianFloatingTabBar: View {
         (.settings, "Settings", "gearshape.fill")
     ]
 
+    /// The same capsule as the platform footer (`PlatformNavigationBar`, capsule style): icon-only tabs with a
+    /// bright pill behind the selected one. Titles stay as the VoiceOver labels.
     var body: some View {
-        HStack(spacing: Space.s4) {
+        HStack(spacing: 2) {
             ForEach(items, id: \.0) { tab, title, symbol in
+                let isActive = selection == tab
                 Button {
                     selection = tab
                 } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: symbol)
-                            .font(.system(size: 21, weight: .semibold))
-                        // At accessibility sizes five equal labels break mid-word, so the icon stands alone.
-                        // The button keeps its title as the VoiceOver label below.
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            Text(title)
-                                .font(.caption2.weight(.medium))
+                    Image(systemName: symbol)
+                        .font(.system(size: 19, weight: isActive ? .semibold : .regular))
+                        .foregroundStyle(isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
+                        .frame(maxWidth: .infinity, minHeight: dynamicTypeSize.isAccessibilitySize ? Layout.minTap : 40)
+                        .background {
+                            if isActive {
+                                Capsule(style: .continuous)
+                                    .fill(.white.opacity(0.24))
+                                    .overlay { Capsule(style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1) }
+                            }
                         }
-                    }
-                    .foregroundStyle(selection == tab ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(
-                        selection == tab ? ObsidianGlass.cyan.opacity(0.10) : .clear,
-                        in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    )
-                    .overlay {
-                        if selection == tab {
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 0.8)
-                        }
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title)
-                .accessibilityAddTraits(selection == tab ? .isSelected : [])
+                .accessibilityAddTraits(isActive ? .isSelected : [])
             }
         }
-        .padding(6)
-        .background(
-            LinearGradient(
-                colors: [ObsidianGlass.highlight.opacity(0.82), ObsidianGlass.panel.opacity(0.88), ObsidianGlass.raisedBackground.opacity(0.92)],
-                startPoint: .top,
-                endPoint: .bottom
-            ),
-            in: Capsule()
-        )
-        .glassEffect(.regular, in: .capsule)
-        .overlay {
-            Capsule().strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.22), ObsidianGlass.cyan.opacity(0.22), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom),
-                lineWidth: 0.8
-            )
-        }
-        .shadow(color: ObsidianGlass.cyan.opacity(0.10), radius: 14, y: 6)
+        .padding(4)
+        .platformTintedGlass(Capsule(style: .continuous), accent: ObsidianGlass.cyan)
     }
 }
 #endif

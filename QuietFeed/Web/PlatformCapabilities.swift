@@ -461,6 +461,59 @@ enum PlatformTabs {
         }?.id
     }
 
+    /// Full-height video players (Reels, TikTok): fixed app screens rather than scrolling documents
+    /// (QF-SOCIAL-058). They get the space below QuietFeed's header, with no footer over the video.
+    /// Pages where a playing video must stay put: reels/TikTok, plus YouTube's watch and Shorts players.
+    /// The web view then never pans sideways or rubber-bands, so the video doesn't drift while swiping.
+    static func holdsVideoStill(platformID: String, url: URL?) -> Bool {
+        if isVideoPage(platformID: platformID, url: url) { return true }
+        guard platformID == "youtube", url?.scheme == "https", let host = url?.host?.lowercased(),
+              host == "youtube.com" || host.hasSuffix(".youtube.com") else { return false }
+        let path = url?.path.lowercased() ?? ""
+        return path == "/watch" || path.hasPrefix("/shorts/")
+    }
+
+    /// Every provider that can present video in QuietFeed. The playback registry owns streaming services;
+    /// social video is added here because those providers intentionally remain outside the streaming set.
+    static func isVideoProvider(_ platformID: String) -> Bool {
+        WebModel.videoPlatformIDs.contains(platformID)
+            || ["instagram", "facebook", "tiktok"].contains(platformID)
+    }
+
+    /// A provider page becomes a full-screen video surface after its media bridge has found playback.
+    /// Loading a video provider's home/catalog page alone is not enough to hide its navigation.
+    static func hasActiveVideo(platformID: String, snapshot: PlaybackSnapshot) -> Bool {
+        guard isVideoProvider(platformID), snapshot.platformID == platformID else { return false }
+        switch snapshot.phase {
+        case .ready, .playing, .paused, .buffering, .seeking, .interrupted, .completed:
+            return true
+        case .idle, .loading, .failed:
+            return false
+        }
+    }
+
+    static func isVideoPage(platformID: String, url: URL?) -> Bool {
+        guard url?.scheme == "https", let host = url?.host?.lowercased() else { return false }
+        let path = url?.path.lowercased() ?? ""
+        switch platformID {
+        case "tiktok":
+            return host == "tiktok.com" || host.hasSuffix(".tiktok.com")
+        case "facebook":
+            guard host == "facebook.com" || host.hasSuffix(".facebook.com") else { return false }
+            if path.hasPrefix("/reel/") || path.hasPrefix("/reels/") || path == "/reel" || path == "/reels" { return true }
+            // A single video opened from the Video tab (the Video feed itself keeps the footer).
+            if path.contains("/videos/") || path == "/video.php" { return true }
+            let hasVideoID = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.contains { $0.name == "v" && !($0.value ?? "").isEmpty } ?? false
+            return (path == "/watch" || path == "/watch/") && hasVideoID
+        case "instagram":
+            return (host == "instagram.com" || host.hasSuffix(".instagram.com"))
+                && (path.hasPrefix("/reels/") || path.hasPrefix("/reel/") || path == "/reels")
+        default:
+            return false
+        }
+    }
+
     static func tabs(for platformID: String, includeCandidates: Bool = false) -> [Tab] {
         allTabs(for: platformID).filter { includeCandidates || $0.isVerified }
     }

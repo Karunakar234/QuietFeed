@@ -32,6 +32,8 @@ struct HomeScreen: View {
     @AppStorage("showHomeSavedLibrary") private var showHomeSavedLibrary = true
     @AppStorage("showHomeRecents") private var showHomeRecents = true
     @AppStorage("showHomeInsights") private var showHomeInsights = true
+    @AppStorage("showHomeResumeCard") private var showHomeResumeCard = true
+    @AppStorage("showHomeRecommendations") private var showHomeRecommendations = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var accessibilityFocusedPlatformID: String?
 
@@ -134,7 +136,7 @@ struct HomeScreen: View {
                         FocusModeHero { showFocusControls = true }
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     }
-                    if search.isEmpty, let platform = platformToResume {
+                    if showHomeResumeCard, search.isEmpty, let platform = platformToResume {
                         ResumeCard(
                             platform: platform,
                             resume: { open(platform) },
@@ -176,7 +178,7 @@ struct HomeScreen: View {
                         }
                         if showHomeRecents && !recents.isEmpty { recentRow }
                         allPlatformsSection
-                        if !shownPicks.isEmpty { recommendations }
+                        if showHomeRecommendations && !shownPicks.isEmpty { recommendations }
                         if showHomeInsights { InsightsCard() }
                     }
                 }

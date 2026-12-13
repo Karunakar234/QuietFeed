@@ -1,5 +1,9 @@
 # Filters
 
+## QF-FILTER-069 — Hide Continue Watching (2026-12-12)
+
+Hide Continue Watching belongs to Settings → Home Screen rather than provider Filters. It is the inverse of the existing `showHomeContinueWatching` AppStorage preference used by Home and Edit Home. The change is immediate and persistent, with no provider DOM filtering and no deletion of playback history, Watch Later or saved items.
+
 ## QF-SOCIAL-059 — Reels playback-first defaults (2026-12-11)
 
 Instagram's Hide Reels and One reel at a time controls are now opt-in. With defaults, `/reels/` opens and a shared `/reel/<id>/` page can swipe onward like Instagram; explicit saved choices still hide the feed or lock a shared Reel. Facebook remains ads-only with Reels and Watch untouched.

@@ -1077,10 +1077,15 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(try #require(platforms.first { $0.id == id }).preferredLaunchMethod == .websiteWithAppFallback)
         }
         #expect(try #require(platforms.first { $0.id == "twitch" }).preferredLaunchMethod == .embeddedWebsite)
-        // New platforms get no provider-specific rules: only the global press-only ad rule (QF-ZERO-ADS-001).
+        // New platforms get no provider-specific rules: only the global press-only ad rule (QF-ZERO-ADS-001)
+        // and the shared "Stay in QuietFeed" rule that hides open-the-app prompts (QF-SOCIAL-040).
         let rules = BundledRuleProvider.loadNow().rules.filter { added.contains($0.platformId) }
-        #expect(rules.count == added.count)
-        #expect(rules.allSatisfy { $0.action == FilterRule.Action.skipAds && $0.mediaUntouched == true })
+        for id in added {
+            let own = rules.filter { $0.platformId == id }
+            #expect(own.count == 2, "\(id) has only the ad and app-prompt rules")
+            #expect(own.filter { $0.action == FilterRule.Action.skipAds && $0.mediaUntouched == true }.count == 1)
+            #expect(own.filter { $0.key == "stay_in_quietfeed" && $0.action == FilterRule.Action.hide }.count == 1)
+        }
     }
 
     /// Social platforms added 2026-12-10. Each base URL answered 200 before it was registered. Their sponsored-post
@@ -1655,6 +1660,57 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(active("https://m.facebook.com/notifications/") == "notifications")
         #expect(active("https://m.facebook.com/story.php?story_fbid=1") == nil)
         #expect(PlatformTabs.activeTabID(for: "facebook", url: URL(string: "https://m.facebook.com/")) == nil)
+    }
+
+    @Test func reelsAndTikTokAreFullHeightVideoPages() {
+        let page = { (id: String, url: String) in PlatformTabs.isVideoPage(platformID: id, url: URL(string: url)) }
+        #expect(page("tiktok", "https://www.tiktok.com/foryou"))
+        #expect(page("tiktok", "https://www.tiktok.com/@someone/video/123"))
+        #expect(page("facebook", "https://m.facebook.com/reel/123/"))
+        #expect(page("instagram", "https://www.instagram.com/reels/abc/"))
+        #expect(page("instagram", "https://www.instagram.com/reel/abc/"))
+        // Feeds and other pages keep the scrolling layout with the footer.
+        #expect(!page("facebook", "https://m.facebook.com/"))
+        #expect(!page("facebook", "https://m.facebook.com/watch/"))
+        #expect(page("facebook", "https://m.facebook.com/watch/?v=123"))
+        #expect(page("facebook", "https://m.facebook.com/someone/videos/123/"))
+        #expect(!page("instagram", "https://www.instagram.com/"))
+        #expect(!page("youtube", "https://m.youtube.com/shorts/abc"))
+        #expect(!page("tiktok", "https://tiktok.example.com/"))
+        #expect(!page("tiktok", "http://www.tiktok.com/"))
+    }
+
+    @Test func videoPlayersHoldStillWhileSwiping() {
+        let still = { (id: String, url: String) in PlatformTabs.holdsVideoStill(platformID: id, url: URL(string: url)) }
+        #expect(still("youtube", "https://m.youtube.com/watch?v=abc"))
+        #expect(still("youtube", "https://m.youtube.com/shorts/abc"))
+        #expect(still("instagram", "https://www.instagram.com/reels/abc/"))
+        #expect(still("tiktok", "https://www.tiktok.com/foryou"))
+        #expect(!still("youtube", "https://m.youtube.com/"))
+        #expect(!still("youtube", "https://m.youtube.com/results?search_query=a"))
+        #expect(!still("youtube", "https://youtube.example.com/watch?v=abc"))
+        #expect(!still("facebook", "https://m.facebook.com/"))
+    }
+
+    @Test func everyVideoProviderUsesFullScreenOnlyAfterMediaIsDetected() {
+        #expect(PlatformTabs.isVideoProvider("netflix"))
+        #expect(PlatformTabs.isVideoProvider("amazon_prime"))
+        #expect(PlatformTabs.isVideoProvider("instagram"))
+        #expect(PlatformTabs.isVideoProvider("facebook"))
+        #expect(PlatformTabs.isVideoProvider("tiktok"))
+        #expect(!PlatformTabs.isVideoProvider("spotify"))
+        #expect(!PlatformTabs.isVideoProvider("amazon_music"))
+
+        var snapshot = PlaybackSnapshot(platformID: "netflix", phase: .loading)
+        #expect(!PlatformTabs.hasActiveVideo(platformID: "netflix", snapshot: snapshot))
+        snapshot.phase = .playing
+        #expect(PlatformTabs.hasActiveVideo(platformID: "netflix", snapshot: snapshot))
+        snapshot.phase = .paused
+        #expect(PlatformTabs.hasActiveVideo(platformID: "netflix", snapshot: snapshot))
+        #expect(!PlatformTabs.hasActiveVideo(platformID: "youtube", snapshot: snapshot), "another provider's playback cannot change this screen")
+
+        snapshot = PlaybackSnapshot(platformID: "spotify", phase: .playing)
+        #expect(!PlatformTabs.hasActiveVideo(platformID: "spotify", snapshot: snapshot))
     }
 
     @Test @MainActor func instagramFooterMirrorsTheAppTabBar() {

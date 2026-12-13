@@ -1720,6 +1720,117 @@ final class WebModel: NSObject {
         """#
     }
 
+    /// Facebook's and Instagram's "Get the full experience" / "Open the app" pop-ups (they also appear over Reels).
+    /// Only a dialog that is about the app is touched. Its own Close / Not now control is pressed first so the site
+    /// closes the pop-up itself and swiping stays unlocked; a sheet with no dismiss control (Facebook's reel
+    /// "Log in" sheet) or one that ignores the press is hidden instead (QF-SOCIAL-058).
+    private static let appExperiencePromptSource = #"""
+    (function () {
+      if (location.protocol !== 'https:' || !/(^|\.)(facebook|instagram)\.com$/i.test(location.hostname)) return;
+      const about = /get the full (app )?experience|open (the )?(facebook|instagram)( app)?|use the app|get the app/i;
+      const dismiss = /^(close|not now|no thanks|maybe later|dismiss)$/i;
+      const marker = 'data-quietfeed-app-prompt';
+      const style = document.createElement('style');
+      style.textContent = `[${marker}] { display: none !important; }`;
+      (document.head || document.documentElement).appendChild(style);
+      const pressed = new WeakMap();
+      let pending = false;
+      function name(node) {
+        return (node.getAttribute('aria-label') || node.textContent || '').replace(/\s+/g, ' ').trim();
+      }
+      // React sites listen for pointer/mouse events, not only click.
+      function press(node) {
+        const init = { bubbles: true, cancelable: true, view: window };
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+          const Event = type.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
+          node.dispatchEvent(new Event(type, init));
+        }
+        node.click();
+      }
+      // The pop-up's whole layer: its fixed-position wrapper also holds the backdrop and, on some sites, the X.
+      // Never a wrapper that holds the video itself.
+      function layer(dialog) {
+        let root = dialog;
+        for (let node = dialog.parentElement; node && node !== document.body; node = node.parentElement) {
+          if (getComputedStyle(node).position === 'fixed') root = node;
+        }
+        return root.querySelector('video') ? dialog : root;
+      }
+      const reelStyle = document.createElement('style');
+      const reelFrame = 'data-quietfeed-reel-frame';
+      const reelPage = 'data-quietfeed-reel-page';
+      reelStyle.textContent = `html[${reelPage}], html[${reelPage}] body, html[${reelPage}] body > div {
+        background: #000 !important; }`;
+      (document.head || document.documentElement).appendChild(reelStyle);
+      let lastReelSync = 0;
+      let resizeRequests = 0;
+      function clearReelMarks() {
+        resizeRequests = 0;
+        for (const node of document.querySelectorAll(`[${reelFrame}]`)) node.style.removeProperty('transform');
+        for (const node of document.querySelectorAll(`[${reelFrame}]`)) node.removeAttribute(reelFrame);
+        document.documentElement.removeAttribute(reelPage);
+      }
+      // Facebook's reel viewer is a fixed box sized once (698 pt with 648 pt reels on a 874 pt screen: the
+      // screen minus QuietFeed's header and footer, which were showing on the feed). Forcing its height broke
+      // Facebook's swiping, so Facebook is asked to measure again with a resize event, which it handles
+      // itself. Until it fills the screen (or if it never does) the box is centred on a black page.
+      function fillFacebookReels() {
+        document.documentElement.setAttribute(reelPage, '');
+        const video = [...document.querySelectorAll('video')].find(v => v.getBoundingClientRect().height > 0);
+        if (!video) return;
+        let list;
+        for (let node = video; node && node !== document.body; node = node.parentElement) {
+          if (/y/.test(getComputedStyle(node).scrollSnapType)) { list = node; break; }
+        }
+        const frame = list && list.parentElement;
+        if (!frame || frame === document.body) return;
+        for (const node of document.querySelectorAll(`[${reelFrame}]`)) {
+          if (node !== frame) { node.style.removeProperty('transform'); node.removeAttribute(reelFrame); }
+        }
+        frame.setAttribute(reelFrame, '');
+        const height = frame.offsetHeight;
+        if (height > 0 && height < innerHeight - 1 && resizeRequests < 6) {
+          resizeRequests += 1;
+          window.dispatchEvent(new Event('resize'));
+        }
+        const offset = height > 0 && height < innerHeight ? Math.round((innerHeight - height) / 2) : 0;
+        const value = `translateY(${offset}px)`;
+        if (frame.style.getPropertyValue('transform') !== value) frame.style.setProperty('transform', value, 'important');
+      }
+      function syncReelPage() {
+        if (!/^\/reels?(\/|$)/.test(location.pathname)) { clearReelMarks(); return; }
+        const now = Date.now();
+        if (now - lastReelSync < 300) { setTimeout(schedule, 320); return; }
+        lastReelSync = now;
+        if (/(^|\.)facebook\.com$/i.test(location.hostname)) fillFacebookReels();
+      }
+      function sync() {
+        pending = false;
+        syncReelPage();
+        const now = Date.now();
+        for (const dialog of document.querySelectorAll('[role="dialog"], [aria-modal="true"]')) {
+          if (dialog.closest(`[${marker}]`) || !dialog.getClientRects().length) continue;
+          const text = ((dialog.getAttribute('aria-label') || '') + ' ' + (dialog.textContent || '')).slice(0, 600);
+          if (!about.test(text)) continue;
+          const root = layer(dialog);
+          const control = [...root.querySelectorAll('button, [role="button"], a[role="button"]')]
+            .find(c => dismiss.test(name(c)));
+          const at = pressed.get(dialog);
+          if (control && at === undefined) { pressed.set(dialog, now); press(control); setTimeout(schedule, 1600); continue; }
+          if (control && now - at < 1500) { setTimeout(schedule, 1600); continue; }
+          root.setAttribute(marker, '');
+        }
+      }
+      function schedule() {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(sync);
+      }
+      new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+      schedule();
+    })();
+    """#
+
     private static func tiktokPromotionSource(_ rules: [FilterRule]) -> String {
         let enabled = rules.contains { $0.key == "stay_in_quietfeed" }
         return #"""
@@ -1732,25 +1843,52 @@ final class WebModel: NSObject {
           style.textContent = `[${marker}] { display: none !important; }`;
           document.head.appendChild(style);
 
+          const pressed = new WeakMap();
+
           function text(node) {
             return (node?.getAttribute?.('aria-label') || node?.textContent || '').replace(/\s+/g, ' ').trim();
+          }
+
+          // TikTok's controls react to pointer/mouse events; a bare click() is ignored.
+          function press(node) {
+            const init = { bubbles: true, cancelable: true, view: window };
+            for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+              const Event = type.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
+              node.dispatchEvent(new Event(type, init));
+            }
+            node.click();
+          }
+
+          // The pop-up's whole layer: its fixed-position wrapper also holds the backdrop and, on some sites, the X.
+          // Never a wrapper that holds the video itself.
+          function layer(dialog) {
+            let root = dialog;
+            for (let node = dialog.parentElement; node && node !== document.body; node = node.parentElement) {
+              if (getComputedStyle(node).position === 'fixed') root = node;
+            }
+            return root.querySelector('video') ? dialog : root;
           }
 
           function sync() {
             pending = false;
             let promotion;
             if (enabled) {
-              for (const heading of document.querySelectorAll('h1, h2, h3, [role="heading"]')) {
-                if (!/^get the full app experience$/i.test(text(heading))) continue;
-                const dialog = heading.closest('[role="dialog"], [aria-modal="true"]');
-                if (!dialog || !/open tiktok/i.test(text(dialog))) continue;
-                promotion = dialog;
-                const close = [...dialog.querySelectorAll('button, [role="button"]')].find(control => {
-                  if (/^(close|dismiss)$/i.test(text(control))) return true;
+              for (const dialog of document.querySelectorAll('[role="dialog"], [aria-modal="true"]')) {
+                if (!/get the full app experience/i.test(text(dialog)) || !/open tiktok|not now/i.test(dialog.textContent || '')) continue;
+                const root = layer(dialog);
+                if (!root.hasAttribute(marker) && !dialog.getClientRects().length) continue;
+                // TikTok's own dismiss control: its X is labelled "Not now" for assistive tech and may sit beside the card.
+                const close = [...root.querySelectorAll('button, [role="button"]')].find(control => {
+                  if (/^(close|dismiss|not now|no thanks|maybe later)$/i.test(text(control))) return true;
                   const rect = control.getBoundingClientRect();
                   return !text(control) && rect.width > 0 && rect.height > 0 && rect.width <= 72 && rect.height <= 72;
                 });
-                close?.click();
+                // Pressing lets TikTok close the pop-up itself and unlock scrolling. Hiding it with CSS is the fallback
+                // when no dismiss control exists or the press is ignored for 1.5s.
+                const at = pressed.get(dialog);
+                if (close && at === undefined && !root.hasAttribute(marker)) { pressed.set(dialog, Date.now()); press(close); setTimeout(schedule, 1600); }
+                else if (close && Date.now() - at < 1500) setTimeout(schedule, 1600);
+                else promotion = root;
                 break;
               }
             }
@@ -1873,12 +2011,19 @@ final class WebModel: NSObject {
       const style = document.createElement('style');
       // The top row collapses and turns invisible rather than display:none: Instagram anchors its create menu
       // to its +, which needs a real position, so the menu opens just below QuietFeed's header.
-      style.textContent = `[${navMarker}] { display: none !important; }
+      // On Reels, Instagram sizes each reel to leave room for its own tab bar, and QuietFeed's footer is
+      // hidden there, so the tab bar stays (as in the app) instead of leaving a gap showing the next reel.
+      style.textContent = `html:not([data-quietfeed-reels]) [${navMarker}] { display: none !important; }
         [${headerMarker}] { visibility: hidden !important; height: 0 !important; min-height: 0 !important;
           max-height: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; }
         [${headerMarker}] [role="dialog"], [${headerMarker}] [role="menu"], [${headerMarker}] [role="listbox"] {
           visibility: visible !important; }`;
       document.head.appendChild(style);
+      function markReels() {
+        document.documentElement.toggleAttribute('data-quietfeed-reels', /^\/reels?(\/|$)/.test(location.pathname));
+      }
+      markReels();
+      setInterval(markReels, 400);
       let header, nav;
       let controls = {};
       let links = {};
@@ -2132,6 +2277,13 @@ final class WebModel: NSObject {
             facebookChromeConfiguration = Self.facebookChromeOptions(rules)
             controller.addUserScript(WKUserScript(
                 source: Self.facebookChromeSource(rules, replacesHeader: facebookHeaderReplaced),
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
+        if ["facebook", "instagram"].contains(platform.id), rules.contains(where: { $0.key == "stay_in_quietfeed" }) {
+            controller.addUserScript(WKUserScript(
+                source: Self.appExperiencePromptSource,
                 injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
             ))

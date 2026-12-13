@@ -596,6 +596,9 @@ struct SettingsScreen: View {
     @AppStorage("showHomeSavedLibrary") private var showsSavedLibrary = true
     @AppStorage("showHomeRecents") private var showsRecents = true
     @AppStorage("showHomeInsights") private var showsInsights = true
+    @AppStorage("showFocusModeCard") private var showsFocusModeCard = true
+    @AppStorage("showHomeResumeCard") private var showsResumeCard = true
+    @AppStorage("showHomeRecommendations") private var showsRecommendations = true
 
     var body: some View {
         NavigationStack {
@@ -628,12 +631,47 @@ struct SettingsScreen: View {
                 }
 
                 ThemedSection("Home Screen") {
+                    Toggle(
+                        "Hide Continue Watching",
+                        isOn: Binding(
+                            get: { !showsContinueWatching },
+                            set: { showsContinueWatching = !$0 }
+                        )
+                    )
+                    Toggle(
+                        "Hide Favorite Platforms",
+                        isOn: Binding(get: { !showsFavorites }, set: { showsFavorites = !$0 })
+                    )
+                    Toggle(
+                        "Hide Saved Library",
+                        isOn: Binding(get: { !showsSavedLibrary }, set: { showsSavedLibrary = !$0 })
+                    )
+                    Toggle(
+                        "Hide Recently Opened",
+                        isOn: Binding(get: { !showsRecents }, set: { showsRecents = !$0 })
+                    )
+                    Toggle(
+                        "Hide Usage Insights",
+                        isOn: Binding(get: { !showsInsights }, set: { showsInsights = !$0 })
+                    )
+                    Toggle(
+                        "Hide Focus Mode Card",
+                        isOn: Binding(get: { !showsFocusModeCard }, set: { showsFocusModeCard = !$0 })
+                    )
+                    Toggle(
+                        "Hide Pick Up Where You Left Off",
+                        isOn: Binding(get: { !showsResumeCard }, set: { showsResumeCard = !$0 })
+                    )
+                    Toggle(
+                        "Hide Recommended for a Quieter Feed",
+                        isOn: Binding(get: { !showsRecommendations }, set: { showsRecommendations = !$0 })
+                    )
                     Button {
                         showEditHome = true
                     } label: {
                         Label("Edit Home Layout", systemImage: "rectangle.3.group")
                     }
-                    Text("Reorder favorites, hide platforms, and choose which optional sections appear.")
+                    Text("Hide optional Home sections here, or open Edit Home to reorder favorites and platforms.")
                         .font(.footnote)
                         .foregroundStyle(ObsidianGlass.secondaryText)
                 }

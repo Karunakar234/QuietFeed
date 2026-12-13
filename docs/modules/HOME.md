@@ -2,6 +2,10 @@
 
 **Purpose:** Launch platforms and expose favorites, Continue Watching, Watch Later, library, recents, and optional local insights.
 
+## QF-HOME-071 — Settings visibility controls (2026-12-12)
+
+Settings → Home Screen exposes inverse toggles for all optional Home preferences: `showHomeContinueWatching`, `showHomeFavorites`, `showHomeSavedLibrary`, `showHomeRecents`, `showHomeInsights`, `showFocusModeCard`, `showHomeResumeCard` and `showHomeRecommendations`. Changes are immediate and persistent. Hiding a section changes presentation only; it does not delete its data or discard recovery state. The five layout preferences shared with Edit Home stay synchronized through AppStorage.
+
 **Implementation:** `HomeScreen.swift` queries SwiftData settings/history/saved data and routes through the environment `PlayerSession`/`IntentRouter`. `HomeCards.swift`, `ObsidianGlass.swift`, `EditHomeScreen.swift`, and `SearchResults.swift` provide reusable cards, editing, and grouped local search. Home layout preferences persist without modifying media/accounts.
 
 **Flow:** SwiftData queries → filtered/ordered view data → typed route or `PlayerSession.open` → `PlatformScreen`. Launcher changes publish a widget snapshot.
