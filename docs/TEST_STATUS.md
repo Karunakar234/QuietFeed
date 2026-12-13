@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| YouTube fixed bars on Home (QF-SOCIAL-077) | Xcode `BuildProject`; simulator device interaction | 2026-12-13 | Working tree on `4fcc055` | 5 flows | 5 | 0 | Sticky chips row pins at y=53 while scrolled | iPhone 17 simulator, iOS 27.2, signed out |
 | YouTube touch-revealed bars (QF-SOCIAL-076) | Xcode `RunSomeTests` (PlatformTabs); simulator device interaction | 2026-12-13 | Working tree on `3d4db78` | 15 tests + 4 flows | 15 + 4 | 0 | — | iPhone 17 simulator, iOS 27.2, signed out |
 | Feed video mode + status bar scrim (QF-SOCIAL-075) | `node --test page-tone.test.js reel-app-prompts.test.js`; Xcode `RunSomeTests` (PlatformTabs, NavigationGuard); simulator device interaction | 2026-12-13 | Working tree on `d2f4983` | 50 tests + 3 flows | 50 + 3 | 0 | Short reel swipes unreliable (Facebook) | iPhone 17 simulator, iOS 27.2, signed out |
 | Native suite on merge (QF-SEARCH-002 part 2) | Xcode Product › Test, scheme MyApp (owner-run); results read from the .xcresult | 2026-12-12 | 2001eff | 276 | 275 | 0 | 1 skipped | iPhone 17 simulator, iOS 27.2: incl. CandidateSearchRouteTests 4/4 and expansionPlatformsAreRegisteredOnceOverHTTPS. Skip: live YouTube probe. Earlier attempt on the physical iPhone built but ran 0 tests (free-profile app limit; test bundle failed to load) |

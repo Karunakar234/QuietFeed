@@ -199,8 +199,11 @@ struct PlatformScreen: View {
     private func videoPageTopInset(for model: WebModel) -> CGFloat {
         model.currentURL?.path == "/watch" ? max(0, floatingHeaderTopInset - webFrame.minY) : 0
     }
+    /// YouTube keeps its header and footer fixed on Home and every other non-video page, with the page
+    /// always starting below the header (its player pages show them on touch instead).
+    private var keepsChromeFixed: Bool { platform.id == "youtube" }
     private var chromeHidden: Bool {
-        usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
+        usesFloatingChrome && !keepsChromeFixed && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
     }
     @State private var overlayHeaderBottom: CGFloat?

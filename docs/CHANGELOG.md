@@ -1,5 +1,15 @@
 # Development Changelog
 
+## QF-SOCIAL-077 — YouTube header and footer stay fixed on Home (2026-12-13)
+
+- **Behaviour:** on YouTube Home and every other non-video page, the header and footer no longer hide while scrolling, and the page starts below the header (`PlatformScreen.keepsChromeFixed`). YouTube's player pages keep touch-to-reveal (QF-SOCIAL-076). Other providers keep scroll auto-hide.
+- **Tests:** build passed.
+- **Simulator** (iPhone 17, iOS 27.2, signed out):
+  - Chips start at y=106, under the header (66–106).
+  - The bars stayed through 3 scrolls, and the top row returns below the header.
+  - The video page still shows only ‹ until touched. Facebook still auto-hides.
+- **Open:** while scrolled, YouTube's sticky chips row pins at y=53, mostly behind the header. About 13 pt shows between the status bar and the capsule.
+
 ## QF-SOCIAL-076 — YouTube player: header and footer on touch (2026-12-13)
 
 - **Touch to reveal:** on YouTube's watch and Shorts pages QuietFeed's header and footer stay hidden (only ‹) until the screen is touched. They then show for 4 s, like YouTube's player controls. The tap still reaches YouTube (`WebViewContainer.onTouch`, a simultaneous observer). VoiceOver keeps them shown. Other providers' reels are unchanged: Back only.
