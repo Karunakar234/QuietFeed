@@ -1,5 +1,10 @@
 # Development Changelog
 
+## QF-PROVIDER-080 — Find a platform and keep website controls usable (2026-12-13)
+
+- Search Switch Platform by name or alias, including from the immersive Close menu. Give HBO Max, Disney+, Hulu, Paramount+ and Peacock distinct marks.
+- Leave unrelated social and Spotify dialogs alone. Preserve website styles and reveal focused controls during scroll filtering.
+
 ## QF-SOCIAL-079 — YouTube watch page: chips row sits right under the player (2026-12-13)
 
 - **Problem:** while a video played, YouTube's pinned "All · Related · For you" row kept the offset for YouTube's own 48 px bar, which QuietFeed hides. Related videos showed through the gap between the player and the row (owner screenshot, signed in).

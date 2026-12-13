@@ -854,6 +854,7 @@ struct PlatformScreen: View {
         }
         Button("Save", systemImage: "bookmark") { saveCurrentPage() }
         Button("Filters", systemImage: "line.3.horizontal.decrease.circle") { showFilters = true }
+        Button("Switch Platform", systemImage: "square.grid.2x2") { showPlatformSwitcher = true }
         Button("Switch Account", systemImage: "person.crop.circle") { showAccounts = true }
         Button("Shrink to Mini Player", systemImage: "pip.enter") { minimize() }
         if let openInSafari {
@@ -1355,24 +1356,34 @@ struct PlatformSwitcherSheet: View {
     let onSelect: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
+    @State private var query = ""
+
+    // Search this local list, never a provider or the user's browsing history.
+    static func matches(_ platforms: [Platform], query: String) -> [Platform] {
+        let words = query.split(whereSeparator: { $0.isWhitespace }).map { String($0) }
+        guard !words.isEmpty else { return platforms }
+        return platforms.filter { platform in
+            let name = platform.name + " " + platform.id.replacingOccurrences(of: "_", with: " ")
+            return words.allSatisfy { name.localizedCaseInsensitiveContains($0) }
+        }
+    }
+
     /// "1 Platform" or "N Platforms"; kept here so the brand row and tests share one wording.
     static func countTitle(_ count: Int) -> String {
         count == 1 ? "1 Platform" : "\(count) Platforms"
     }
 
     var body: some View {
+        let results = Self.matches(platforms, query: query)
         NavigationStack {
             List {
-                ForEach(platforms) { item in
+                ForEach(results) { item in
                     Button {
                         onSelect(item.id)
                         dismiss()
                     } label: {
                         HStack(spacing: Space.s12) {
-                            Circle()
-                                .fill(PlatformAccentProvider.color(for: item.id))
-                                .frame(width: 10, height: 10)
-                                .accessibilityHidden(true)
+                            PlatformBrandIcon(platformID: item.id, size: 28)
                             Text(item.name)
                                 .foregroundStyle(ObsidianGlass.primaryText)
                             Spacer(minLength: 0)
@@ -1391,7 +1402,11 @@ struct PlatformSwitcherSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background { ObsidianGlassBackground() }
-            .navigationTitle(Self.countTitle(platforms.count))
+            .overlay {
+                if results.isEmpty { ContentUnavailableView.search(text: query) }
+            }
+            .searchable(text: $query, prompt: "Find a platform")
+            .navigationTitle(Self.countTitle(results.count))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

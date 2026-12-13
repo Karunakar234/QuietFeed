@@ -1,5 +1,11 @@
 # Filters
 
+## QF-PROVIDER-080 — Website interactions
+
+For social Stay in QuietFeed and Spotify upsells, generic decline labels require promotion text or an app control in the nearest prompt. The engine skips editors and disabled or hidden targets. Prime and YouTube Music retain their separate matching policies.
+
+Scroll filtering skips media, dialogs, menus, editors and focused controls. Focusing a translated bar restores it. QuietFeed restores only its own inline translation and keeps the website's transition rules and subsequent layout writes. See `open-app-prompts.test.js` and `scroll-chrome.test.js`.
+
 ## QF-FILTER-069 — Hide Continue Watching (2026-12-12)
 
 Hide Continue Watching belongs to Settings → Home Screen rather than provider Filters. It is the inverse of the existing `showHomeContinueWatching` AppStorage preference used by Home and Edit Home. The change is immediate and persistent, with no provider DOM filtering and no deletion of playback history, Watch Later or saved items.

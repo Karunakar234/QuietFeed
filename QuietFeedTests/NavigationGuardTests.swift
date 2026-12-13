@@ -11,6 +11,19 @@ import Testing
         await store.load()
     }
 
+    @MainActor
+    @Test func platformSwitcherKeepsOrderAndMatchesProviderNamesAndAliases() {
+        let all = store.platforms
+        #expect(!all.isEmpty)
+        #expect(PlatformSwitcherSheet.matches(all, query: "   ").map(\.id) == all.map(\.id))
+        for item in all {
+            #expect(PlatformSwitcherSheet.matches(all, query: item.name).contains { $0.id == item.id })
+        }
+        #expect(PlatformSwitcherSheet.matches(all, query: "  MuSiC   youtube ").map(\.id) == ["youtube_music"])
+        #expect(PlatformSwitcherSheet.matches(all, query: "amazon prime").map(\.id) == ["amazon_prime"])
+        #expect(PlatformSwitcherSheet.matches(all, query: "no such service").isEmpty)
+    }
+
     private func navGuard(_ platformID: String, toggles: [String: Bool] = [:]) throws -> NavigationGuard {
         let platform = try #require(store.platform(id: platformID))
         return NavigationGuard(platform: platform, rules: store.enabledRules(for: platformID, toggles: toggles))

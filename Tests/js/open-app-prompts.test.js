@@ -66,3 +66,22 @@ for (const [id, url] of Object.entries(providers)) {
     page.close();
   });
 }
+
+for (const id of ['facebook', 'instagram', 'x', 'reddit', 'threads', 'tiktok', 'linkedin', 'spotify']) {
+  test(id + ': only declines the relevant promotion, leaving account and message dialogs alone', async () => {
+    const clicked = [];
+    const offer = id === 'spotify' ? 'Try Premium for a month' : 'Get the full app experience';
+    const page = load({
+      url: providers[id], rules: defaultRules(id),
+      html: '<div role="dialog">Save password?<button id="account">Not now</button></div>' +
+        '<div role="dialog">Get the app<textarea></textarea><button id="reply">No thanks</button></div>' +
+        '<div role="dialog" aria-label="' + offer + '"><button id="decline">Not now</button></div>' +
+        '<button id="outside">Dismiss</button>',
+      beforeBoot(w) { w.document.addEventListener('click', e => clicked.push(e.target.id)); }
+    });
+    try {
+      await tick(150);
+      assert.deepEqual(clicked, ['decline']);
+    } finally { page.close(); }
+  });
+}

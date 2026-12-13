@@ -1,5 +1,9 @@
 # Project State
 
+## QF-PROVIDER-080 — Platform switching and website controls (2026-12-13)
+
+The switcher now searches provider names and aliases on device. Every registered platform has a dedicated mark. Immersive browsing exposes the same switcher from Close. Social and Spotify dismissals require promotion context, and scroll filters protect editing, playback and provider styling. See [provider coverage](PROVIDER_FEATURE_PARITY.md) and [test status](TEST_STATUS.md). Swift compilation and signed-in behavior remain unverified.
+
 ## QF-SEARCH-002 (part 2) — native validation of the merge (2026-12-12)
 
 Owner ran Product › Test on `2001eff`. On the physical iPhone the build succeeded but 0 tests ran (free-profile 3-app limit blocked the UI test runner; the unit test bundle failed to load on device). On the iPhone 17 simulator: 276 tests, 0 failed, 1 skipped (the live YouTube probe `providerLoadsUnderObsidianAppearance`). This covers `CandidateSearchRouteTests` (4), `PlatformSearchRouteTests`, `everyPlatformInheritsTheLogoOnlyCapsule` and `expansionPlatformsAreRegisteredOnceOverHTTPS` (failing since QF-SOCIAL-055, now passing). Candidate search routes remain unverified on live sites.

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-PROVIDER-080 — Shared platform switcher
+
+`PlatformSwitcherSheet` uses the same provider marks as Home, including five new streaming lettermarks. Search terms match the name and registry ID locally in any order. Clearing the query restores registry order. The immersive Close menu and standard platform menu both route selection through the existing Focus-aware handler.
+
 > Updated 2026-12-07 for QF-OBSIDIAN-SKIN-003. That task supersedes the visual-only rule where the targets require it: QuietFeed's bottom navigation is back, the provider's YouTube bottom bar is hidden, and YouTube feed cards are inset. The compact single-row header (phase 3) is the next task.
 
 **Purpose:** Give the original YouTube and YouTube Music interfaces the QuietFeed Obsidian Glass appearance, changing only the skin. Every provider header, footer, navigation tab, menu, account control, search control, and playback control stays in its original place with its original behavior (QF-PLATFORM-SKIN-002).

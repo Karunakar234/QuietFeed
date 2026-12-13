@@ -60,3 +60,49 @@ test('QF-012: scrolling back up to the top shows the bar again', async () => {
     assert.equal(header.style.getPropertyValue('translate'), '');
   } finally { page.close(); }
 });
+
+function pinHeader(page, child) {
+  const header = page.document.createElement('header');
+  header.innerHTML = child;
+  header.getBoundingClientRect = () => ({ top: 0, bottom: 48, height: 48, width: 400 });
+  page.document.body.append(header);
+  return header;
+}
+
+test('scrolling keeps dialogs, media controls and active editors on screen', () => {
+  const page = scrollPage();
+  try {
+    const bars = ['<video></video>', '<input type="range">', '<textarea></textarea>',
+      '<div role="dialog"></div>', '<input type="search">'].map(child => pinHeader(page, child));
+    bars.at(-1).firstChild.focus();
+    page.scrollTo(140);
+    for (const bar of bars) assert.equal(bar.style.getPropertyValue('translate'), '');
+  } finally { page.close(); }
+});
+
+test('focus restores a hidden bar and its original inline styles, even with important priority', () => {
+  const page = scrollPage();
+  try {
+    const header = pinHeader(page, '<button>Search</button>');
+    header.style.setProperty('translate', '4px 2px', 'important');
+    header.style.setProperty('transition', 'opacity 1s');
+    page.scrollTo(140);
+    assert.equal(header.style.getPropertyValue('translate'), '0 -110%');
+    header.firstChild.focus();
+    assert.equal(header.style.getPropertyValue('translate'), '4px 2px');
+    assert.equal(header.style.getPropertyPriority('translate'), 'important');
+    assert.equal(header.style.getPropertyValue('transition'), 'opacity 1s');
+  } finally { page.close(); }
+});
+
+test('restoring a bar preserves newer provider layout changes', () => {
+  const page = scrollPage();
+  try {
+    const header = pinHeader(page, 'Home');
+    page.scrollTo(140);
+    assert.equal(header.style.getPropertyValue('translate'), '0 -110%');
+    header.style.setProperty('translate', '3px 1px');
+    page.scrollTo(0);
+    assert.equal(header.style.getPropertyValue('translate'), '3px 1px');
+  } finally { page.close(); }
+});

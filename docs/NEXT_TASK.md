@@ -1,12 +1,16 @@
 # Next Task
 
+## QF-PROVIDER-080 — verify the switcher and scroll filters
+
+On an iPhone simulator, run NavigationGuardTests including the new platform-switcher test. Check the normal menu and long-press Close in immersive mode. Try “Music YouTube”, clear the query, and verify the current checkmark, empty search result, VoiceOver, keyboard dismissal, Focus restrictions and account continuity. Confirm the five new streaming marks are legible on Home and in the capsule.
+
+Verify on signed-in sites that scrolling leaves focused search, comment entry and media controls available. Check actual app prompts alongside ordinary account dialogs. Keep the signed-in route checks below pending until exercised.
+
 ## QF-SEARCH-003 — verify candidate search routes signed in
 
 QF-SEARCH-001/002 compile and pass natively (276 tests, 0 failed, iPhone 17 simulator; see TEST_STATUS). Run native tests on a simulator: the physical iPhone hits the free-profile 3-app limit.
 
 In a DEBUG build launched with `-QFCandidateSearch` (combine with `-QFCandidateFooters` for social providers), signed in: for each candidate in `PlatformSearchRoute.candidatePlatformIDs` (Facebook, X, Threads, TikTok, LinkedIn, Twitch, Netflix, Apple TV, Tubi, Crunchyroll, Amazon Music), search from page actions → Search, confirm the provider applies the query and a result opens inside QuietFeed with Back returning to results. Promote passing ones to `url(for:query:)`, update `PlatformSearchRouteTests`, `CandidateSearchRouteTests` and the grid in `docs/PROVIDER_FEATURE_PARITY.md`.
-
-## QF-SOCIAL-074 — verify TikTok full-screen header
 
 ## QF-SOCIAL-074 — verify TikTok full-screen header
 

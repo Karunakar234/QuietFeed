@@ -212,6 +212,22 @@
     }
     return false;
   }
+  // "Not now" can also decline sign-in, change an account, or dismiss a message.
+  // Require the nearest prompt itself to advertise the app or a Spotify upsell.
+  function isExpectedDecline(button, rule) {
+    if (button.disabled || button.closest('[aria-disabled="true"],[inert],[hidden],[aria-hidden="true"]')) return false;
+    var spotify = rule.platformId === 'spotify' && rule.key === 'hide_upsells';
+    if (!spotify && (rule.key !== 'stay_in_quietfeed' || rule.platformId === 'amazon_prime')) return true;
+    var prompt = button.closest('dialog,[role="dialog"],[aria-modal="true"],[role="alertdialog"],[role="banner"],aside');
+    if (!prompt || prompt.querySelector('input,textarea,[contenteditable="true"]')) return false;
+    var text = (prompt.getAttribute('aria-label') || '') + ' ' + (prompt.textContent || '');
+    if (/\b(?:open|use|get|install|download|switch to|continue in|view in|try)\s+(?:in\s+)?(?:the\s+)?(?:full\s+|[\w.+-]+\s+)?app\b/i.test(text)) return true;
+    if (spotify && /\b(?:get|try|upgrade to|explore)\s+premium\b|\blisten without limits\b/i.test(text)) return true;
+    // Adjacent controls can run together in textContent, and an icon may only have an accessible label.
+    return Array.prototype.some.call(prompt.querySelectorAll('button,a,[role="button"]'), function (other) {
+      return other !== button && controlText(other).some(function (label) { return APP_PROMPT_TEXT.test(label); });
+    });
+  }
   function scan() {
     state.timer = null;
     var roots = state.scanRoots;
@@ -236,6 +252,7 @@
           if (!button.getClientRects().length) continue;
           if (now - Number(button.getAttribute(CLICKED) || 0) < 1000) continue;
           if (!firstMatch(r.text, (button.textContent || '').trim())) continue;
+          if (!isExpectedDecline(button, r)) continue;
           button.setAttribute(CLICKED, String(now));
           button.click();
         }
@@ -1339,6 +1356,9 @@
     });
     return edges;
   }
+  var PROTECTED_BAR = 'dialog,[role="dialog"],[aria-modal="true"],[role="alertdialog"],[role="menu"],' +
+    'video,audio,iframe,textarea,[contenteditable="true"],[role="textbox"],[role="slider"],' +
+    'input[type="range"],.player,.player-controls,ytmusic-player-bar';
   function pinnedBarsAt(y) {
     var found = [];
     var nearTop = y < window.innerHeight / 2;
@@ -1346,7 +1366,10 @@
       if (!el || found.indexOf(el) !== -1) return;
       var box = el.getBoundingClientRect();
       var touchesEdge = nearTop ? box.top <= 8 : box.bottom >= window.innerHeight - 8;
-      if (box.height > 0 && box.height < window.innerHeight * 0.2 && touchesEdge) found.push(el);
+      if (!touchesEdge || box.height <= 0 || box.height >= window.innerHeight * 0.2) return;
+      if (el.contains(document.activeElement) || el.closest(PROTECTED_BAR) || el.querySelector(PROTECTED_BAR)) return;
+      if (el.matches('button,a,input,[role="button"]')) return;
+      found.push(el);
     }
     [0.15, 0.5, 0.85].forEach(function (fx) {
       var el = document.elementFromPoint(window.innerWidth * fx, y);
@@ -1369,8 +1392,13 @@
     if (edges.top) pinnedBarsAt(2).forEach(function (el) { chrome.bars.push({ el: el, offset: '0 -110%' }); });
     if (edges.bottom) pinnedBarsAt(window.innerHeight - 2).forEach(function (el) { chrome.bars.push({ el: el, offset: '0 110%' }); });
     chrome.bars.forEach(function (bar) {
-      bar.el.style.setProperty('transition', 'translate 0.25s ease', 'important');
-      bar.el.style.setProperty('translate', bar.offset, 'important');
+      // Keep provider animations intact. Never assign the transition shorthand:
+      // assigning it also resets independently authored transition longhands.
+      var style = bar.el.style;
+      bar.previous = style.getPropertyValue('translate');
+      bar.priority = style.getPropertyPriority('translate');
+      style.setProperty('translate', bar.offset, 'important');
+      bar.applied = style.getPropertyValue('translate');
     });
     // Pages often create their navigation after the script boots. Keep retrying until
     // at least one matching bar exists instead of recording a false hidden state.
@@ -1378,7 +1406,12 @@
     chrome.lastMissAt = chrome.hidden ? 0 : Date.now();
   }
   function showChrome() {
-    chrome.bars.forEach(function (bar) { bar.el.style.removeProperty('translate'); });
+    chrome.bars.forEach(function (bar) {
+      var style = bar.el.style;
+      if (style.getPropertyValue('translate') !== bar.applied || style.getPropertyPriority('translate') !== 'important') return;
+      if (bar.previous) style.setProperty('translate', bar.previous, bar.priority);
+      else style.removeProperty('translate');
+    });
     chrome.bars = [];
     chrome.hidden = false;
   }
@@ -1932,6 +1965,9 @@
       // Scroll does not bubble, so capture on document to see the nested scrollers used by
       // YouTube, YouTube Music, Instagram, and Prime Video.
       document.addEventListener('scroll', chromeScrolled, { capture: true, passive: true });
+      document.addEventListener('focusin', function (event) {
+        if (chrome.hidden && chrome.bars.some(function (bar) { return bar.el.contains(event.target); })) showChrome();
+      }, true);
       state.observer = new MutationObserver(function (records) {
         // One scan per batch: a node added twice, or inside another added node, is only queued once.
         var seen = new Set();

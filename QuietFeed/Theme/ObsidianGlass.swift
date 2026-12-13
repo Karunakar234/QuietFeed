@@ -270,6 +270,25 @@ struct PlatformBrandIcon: View {
         case "amazon_prime":
             brandLetter("prime", color: Color(red: 0.10, green: 0.66, blue: 0.94), fontScale: 0.28)
         // Lettermarks in each service's colour; no provider logo artwork is bundled.
+        case "hbo_max":
+            brandLetter("HBO", color: .white, background: .black, fontScale: 0.33)
+        case "disney_plus":
+            brandLetter("D+", color: .white, background: Color(red: 0.01, green: 0.29, blue: 0.34), fontScale: 0.48)
+        case "hulu":
+            brandLetter("hulu", color: Color(red: 0.11, green: 0.91, blue: 0.52), background: .black, fontScale: 0.34)
+        case "paramount_plus":
+            brandLetter("P+", color: .white, background: Color(red: 0, green: 0.35, blue: 1), fontScale: 0.48)
+        case "peacock":
+            VStack(spacing: size * 0.05) {
+                Text("P").font(.system(size: size * 0.52, weight: .black)).foregroundStyle(.white)
+                HStack(spacing: size * 0.03) {
+                    ForEach([Color.yellow, .orange, .red, .purple, .blue, .green], id: \.self) { tint in
+                        Circle().fill(tint).frame(width: size * 0.09, height: size * 0.09)
+                    }
+                }
+            }
+            .frame(width: size, height: size)
+            .background(.black, in: RoundedRectangle(cornerRadius: size * 0.24))
         case "aha":
             brandLetter("aha", color: .white, background: Color(red: 1, green: 0.40, blue: 0), fontScale: 0.34)
         case "etv_win":

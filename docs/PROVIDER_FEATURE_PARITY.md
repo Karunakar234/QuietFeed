@@ -77,6 +77,22 @@ verified figure reflects missing signed-in device runs, not known failures.
 | Ad protection (global press-only rule + network blocks) | IVP | `FilterEngine.js`, `AdBlocker.swift` | JS 233/233 on 2026-12-12; live behavior unverified |
 | DRM / paid entitlement bypass | NA | — | Out of scope by policy |
 
+## Provider review on 2026-12-13
+
+Source review at `39629ab` covered all 28 registry entries. The switcher changes apply across this list. Local platform lookup does not enable new provider search routes. These checks still need runtime validation.
+
+| Services | Next check |
+|---|---|
+| YouTube, YouTube Music | Keep the watch controls, chips and music bar reachable while scrolling. |
+| Instagram, Facebook, TikTok | Check comments, switching from immersive mode, and real app prompts separately. |
+| X, Threads, Reddit, LinkedIn | Verify the site’s own navigation, replies, account prompts and Back from a post. |
+| Spotify | Check Premium dismissal without dismissing account or playlist actions. |
+| Netflix, Prime Video | Check player controls, search focus and provider menus during scroll. |
+| HBO Max, Disney+, Hulu, Paramount+, Peacock | Confirm the five distinct marks and account continuity after switching. |
+| aha, ETV Win, Sun NXT, ZEE5 | Verify name lookup and region-dependent playback after sign-in. |
+| Apple TV, Tubi, Pluto TV, Twitch, Crunchyroll | Verify return to a live channel or title after switching platforms. |
+| Pandora, Amazon Music | Check site-owned queues and active playback after switching. |
+
 ## Per-provider notes
 
 Each section lists the official-app behavior QuietFeed lacks, the required change, and the blocker.
