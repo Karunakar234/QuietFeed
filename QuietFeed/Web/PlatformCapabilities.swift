@@ -40,7 +40,7 @@ struct PlatformCapabilities {
         let isVideo = WebModel.videoPlatformIDs.contains(platform.id)
         let hasTrackButtons = TrackButtons.forPlatform(platform.id) != nil
         // Only claim PiP where QuietFeed starts it (PlatformScreen's Picture in Picture control,
-        // WebModel.startPictureInPicture). Other video services have no QuietFeed start path.
+        // WebModel.startPictureInPicture). Availability still depends on the current video and website.
         #if os(macOS)
         let supportsPiP = false
         #else
@@ -187,13 +187,29 @@ struct PlatformSearchHistoryEntry: Codable, Equatable {
 struct PlatformSearchHistory {
     static let retention = 10
     static let enabledKey = "rememberPlatformSearches"
-    private var enabled: Bool { (defaults.object(forKey: Self.enabledKey) as? Bool) ?? true }
+    static func preferenceKey(_ id: String) -> String { "rememberSearches.\(id)" }
+
+    func enabled(for id: String) -> Bool {
+        ((defaults.object(forKey: Self.enabledKey) as? Bool) ?? true)
+            && ((defaults.object(forKey: Self.preferenceKey(id)) as? Bool) ?? true)
+    }
 
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private let accountID: UUID?
 
-    private static func key(_ platformID: String) -> String { "platformSearchHistory.\(platformID)" }
+    init(defaults: UserDefaults = .standard, accountID: UUID? = nil) {
+        self.defaults = defaults
+        self.accountID = accountID
+    }
+
+    // Unscoped data from older versions has no trustworthy owner. Keep it out of
+    // account suggestions, but retain the ability to erase it in Settings.
+    private func key(_ id: String) -> String {
+        let prefix = "platformSearchHistory.\(id)"
+        guard let accountID else { return prefix }
+        return prefix + "." + accountID.uuidString
+    }
 
     /// Whether a query may be stored or reused for this platform.
     static func isStorable(_ query: String, platformID: String) -> Bool {
@@ -203,7 +219,7 @@ struct PlatformSearchHistory {
 
     /// Stored queries, most recent first. Entries that no longer pass `isStorable` are dropped on read.
     func entries(for platformID: String) -> [PlatformSearchHistoryEntry] {
-        guard enabled, let data = defaults.data(forKey: Self.key(platformID)),
+        guard enabled(for: platformID), let data = defaults.data(forKey: key(platformID)),
               let stored = try? JSONDecoder().decode([PlatformSearchHistoryEntry].self, from: data) else { return [] }
         return stored.filter { Self.isStorable($0.query, platformID: platformID) }
     }
@@ -223,25 +239,33 @@ struct PlatformSearchHistory {
     }
 
     func remove(_ entry: PlatformSearchHistoryEntry, platformID: String) {
-        guard enabled else { return }
+        guard enabled(for: platformID) else { return }
         let kept = entries(for: platformID).filter { $0 != entry }
         if kept.isEmpty { clear(platformIDs: [platformID]); return }
-        if let data = try? JSONEncoder().encode(kept) { defaults.set(data, forKey: Self.key(platformID)) }
+        if let data = try? JSONEncoder().encode(kept) { defaults.set(data, forKey: key(platformID)) }
     }
 
     /// Records a successful search. A repeated query moves to the front rather than duplicating.
     func record(_ query: String, platformID: String, at date: Date = .now) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard enabled, Self.isStorable(trimmed, platformID: platformID) else { return }
+        guard enabled(for: platformID), Self.isStorable(trimmed, platformID: platformID) else { return }
         var list = entries(for: platformID).filter { $0.query.caseInsensitiveCompare(trimmed) != .orderedSame }
         list.insert(PlatformSearchHistoryEntry(query: trimmed, searchedAt: date), at: 0)
         list = Array(list.prefix(Self.retention))
-        if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: Self.key(platformID)) }
+        if let data = try? JSONEncoder().encode(list) { defaults.set(data, forKey: key(platformID)) }
     }
 
     /// Removes every stored query for the given platforms.
     func clear(platformIDs: [String]) {
-        for id in platformIDs { defaults.removeObject(forKey: Self.key(id)) }
+        for id in platformIDs {
+            let name = key(id)
+            defaults.removeObject(forKey: name)
+            if accountID == nil {
+                for stored in defaults.dictionaryRepresentation().keys where stored.hasPrefix(name + ".") {
+                    defaults.removeObject(forKey: stored)
+                }
+            }
+        }
     }
 }
 

@@ -24,6 +24,8 @@ struct RootView: View {
     @AppStorage(NativeIntegrationPreferences.spotlightEnabled) private var spotlightEnabled = true
     @AppStorage(NativeIntegrationPreferences.indexPlaybackHistory) private var indexPlaybackHistory = false
     @State private var session = PlayerSession()
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @State private var offlineSearch = false
     @State private var showFocusBlocked = false
     @State private var showSessionSwitcher = false
 
@@ -121,6 +123,11 @@ struct RootView: View {
             intentRouter.pendingDeepLink = route
             openRequestedDeepLink()
         }
+        .alert("Search unavailable offline", isPresented: $offlineSearch) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Connect to search websites. Saved items and playback history are still searchable on Home.")
+        }
         .alert("Focus session active", isPresented: $showFocusBlocked) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -179,6 +186,11 @@ struct RootView: View {
                 showFocusBlocked = true
                 return
             }
+            guard connectivity.isOnline else {
+                intentRouter.pendingDeepLink = nil
+                offlineSearch = true
+                return
+            }
             guard !session.cleanupPlatformIDs.contains(id),
                   let platform = ruleStore.platform(id: id),
                   let url = PlatformSearchRoute.url(for: id, query: query) else {
@@ -187,9 +199,7 @@ struct RootView: View {
             }
             intentRouter.pendingDeepLink = nil
             settings.first { $0.platformID == id }?.lastOpenedAt = .now
-            withAnimation(Motion.gentle) { session.open(platform, at: url) }
-            // Recorded only after the search page opened; the store rejects anything it can't reuse.
-            PlatformSearchHistory().record(query, platformID: id)
+            withAnimation(Motion.gentle) { session.open(platform, at: url, isSearch: true) }
         case .filterPreset(let rawValue):
             intentRouter.pendingDeepLink = nil
             applyFilterPreset(rawValue)

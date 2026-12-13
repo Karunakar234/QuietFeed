@@ -72,6 +72,24 @@ private func makeDefaults() -> (UserDefaults, String) {
                  symbol: "play", tagline: nil, isPro: false)
     }
 
+    @Test func switchingAccountsClearsSearchAndSleepTimer() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        let url = try #require(PlatformSearchRoute.url(for: "youtube", query: "music"))
+        session.open(platform("youtube"), at: url, isSearch: true)
+        session.startSleepTimer(minutes: 10)
+        #expect(session.sleepDeadline != nil)
+        session.setVideoFullscreen(true)
+        session.setPictureInPicture(true)
+        session.setVideoFullscreen(false)
+        #expect(session.playbackSnapshot.presentation == .pictureInPicture)
+        session.accountDidChange(platformID: "youtube")
+        #expect(session.startURL == nil)
+        #expect(!session.isSearchLaunch)
+        #expect(session.sleepDeadline == nil)
+    }
+
     @Test func anOpenPlatformIsOfferedAfterARelaunch() {
         let (defaults, suite) = makeDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -371,6 +389,35 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(LocalSearch.tracks(matching: "evening", in: [track]).isEmpty)
     }
 
+    @Test func mediaFiltersPreferReportedTypesAndHandleOlderRecords() {
+        let music = LocalSearch.Scope.music
+        let videos = LocalSearch.Scope.videos
+        #expect(music.includes(.audio, platformID: "youtube"))
+        #expect(!music.includes(.video, platformID: "youtube_music"))
+        #expect(music.includes(.unknown, platformID: "youtube_music"))
+        #expect(videos.includes(.video, platformID: "youtube_music"))
+        #expect(!videos.includes(.unknown, platformID: "youtube_music"))
+        #expect(videos.includes(.unknown, platformID: "youtube"))
+        #expect(!videos.includes(.unknown, platformID: "reddit"))
+    }
+
+    @Test func savedSearchPreservesAllMatchesAndIndexesTagsAndCollections() throws {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=sample"))
+        let items = (0..<12).map { index in
+            WatchLaterItem(canonicalKey: "key-\(index)", platformID: "youtube", url: url, title: "Music \(index)")
+        }
+        items[10].tags = ["Café"]
+        let collection = SavedCollection(name: "Café Mix", sortOrder: 0)
+        let membership = SavedCollectionMembership(collectionID: collection.id, itemKey: items[0].canonicalKey)
+        let stale = SavedCollectionMembership(collectionID: UUID(), itemKey: items[2].canonicalKey)
+        func matches(_ query: String) -> [String] {
+            LocalSearch.savedVideos(matching: query, items: items, platforms: platforms, collections: [collection],
+                                    memberships: [membership, stale]).map(\.canonicalKey)
+        }
+        #expect(matches("music") == items.map(\.canonicalKey))
+        #expect(matches("cafe") == ["key-10", "key-0"])
+    }
+
     @Test func platformAliasesFindTheExpectedProvider() throws {
         let youtube = try #require(platforms.first { $0.id == "youtube" })
         let music = try #require(platforms.first { $0.id == "youtube_music" })
@@ -462,7 +509,7 @@ private func makeDefaults() -> (UserDefaults, String) {
         for platform in platforms {
             let availability = PlatformCapabilities(platform: platform, filterCount: 0)
                 .features.first { $0.title == "Picture in Picture" }?.availability
-            let expected: PlatformCapabilities.Availability = platform.id == "youtube" ? .dependsOnSite : .unavailable
+            let expected: PlatformCapabilities.Availability = ["youtube", "twitch", "tubi", "pluto_tv"].contains(platform.id) ? .dependsOnSite : .unavailable
             #expect(availability == expected, "Unexpected Picture in Picture claim for \(platform.id)")
         }
         #endif
@@ -710,6 +757,31 @@ private func makeDefaults() -> (UserDefaults, String) {
 }
 
 @Suite struct PlatformSearchHistoryTests {
+    @Test func accountsAndPlatformPrivacyAreIndependent() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let legacy = PlatformSearchHistory(defaults: defaults)
+        let first = PlatformSearchHistory(defaults: defaults, accountID: UUID())
+        let second = PlatformSearchHistory(defaults: defaults, accountID: UUID())
+        legacy.record("old", platformID: "youtube")
+        first.record("one", platformID: "youtube")
+        #expect(second.entries(for: "youtube").isEmpty)
+        second.record("two", platformID: "youtube")
+        first.clear(platformIDs: ["youtube"])
+        #expect(second.entries(for: "youtube").map(\.query) == ["two"])
+        defaults.set(false, forKey: PlatformSearchHistory.preferenceKey("youtube"))
+        #expect(second.entries(for: "youtube").isEmpty)
+        second.record("hidden", platformID: "youtube")
+        second.record("other", platformID: "reddit")
+        defaults.set(true, forKey: PlatformSearchHistory.preferenceKey("youtube"))
+        #expect(second.entries(for: "youtube").map(\.query) == ["two"])
+        legacy.clear(platformIDs: ["youtube"])
+        #expect(second.entries(for: "youtube").isEmpty)
+        #expect(legacy.entries(for: "youtube").isEmpty)
+        #expect(second.entries(for: "reddit").count == 1)
+    }
+
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test func suggestionsRankPrefixesAndRemoveOnlyOneProviderEntry() throws {

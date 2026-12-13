@@ -1,5 +1,9 @@
 # Project State
 
+## QF-083 — Search privacy, library and playback (2026-12-13)
+
+Home filters, local playlists, account-scoped recents, provider privacy controls and playback changes are implemented. Native validation and provider testing remain pending.
+
 ## QF-SEARCH-082 — Search and media controls (2026-12-13)
 
 Home searches saved media and playback history. Settings → Search can hide and pause remembered searches or opt into candidate destinations. Home and platform bars offer on-device voice input on iOS. Website suggestions require a matching search control on the provider page. Media selection and background transitions have fixture coverage. Native build, permissions and signed-in behavior await device verification.

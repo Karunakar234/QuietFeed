@@ -771,17 +771,17 @@ struct PlatformScreen: View {
         VStack(spacing: 0) {
             platformWebTopBar
             if showSearch {
-                PlatformSearchBar(platform: platform, websiteSearch: { text in
+                PlatformSearchBar(platform: platform, accountID: model?.dataStoreID,
+                                  cancelWebsite: { model?.cancelWebsiteSearch() }, websiteSearch: { text in
                     guard let model, !session.cleanupPlatformIDs.contains(platform.id) else { return false }
                     return await model.openWebsiteSearch(text)
                 }) { url, text in
                     guard !session.cleanupPlatformIDs.contains(platform.id) else { return }
-                    session.open(platform, at: url)
-                    PlatformSearchHistory().record(text, platformID: platform.id)
+                    session.open(platform, at: url, isSearch: true)
                 } onClose: {
                     withAnimation(Motion.gentle) { showSearch = false }
                 }
-                .id(platform.id)
+                .id(model?.dataStoreID)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -870,6 +870,9 @@ struct PlatformScreen: View {
         Button("Switch Platform", systemImage: "square.grid.2x2") { showPlatformSwitcher = true }
         Button("Switch Account", systemImage: "person.crop.circle") { showAccounts = true }
         Button("Shrink to Mini Player", systemImage: "pip.enter") { minimize() }
+        if let pictureInPictureAction {
+            Button("Picture in Picture", systemImage: "pip", action: pictureInPictureAction)
+        }
         if let openInSafari {
             Button("Open in Safari", systemImage: "safari", action: openInSafari)
         }
@@ -890,7 +893,7 @@ struct PlatformScreen: View {
                 guard let requestedModel, model === requestedModel,
                       session.playbackSnapshot.generation == generation else { return }
                 if !succeeded {
-                    pictureInPictureExplanation = "Start an eligible YouTube video first. Picture in Picture also depends on the video, provider, and your iOS settings."
+                    pictureInPictureExplanation = "Play an eligible video first. Picture in Picture also depends on the video, provider, and your iOS settings."
                 }
             }
         }
@@ -913,6 +916,10 @@ struct PlatformScreen: View {
     private var diagnosticsSummary: String {
         let snapshot = session.playbackSnapshot
         let coordinator = """
+        Provider: \(platform.name)
+        Connection: \(connectivity.isOnline ? "Online" : "Offline")
+        Search route: \(PlatformSearchRoute.supports(platform.id) ? "Standard" : "No standard route")
+        Website search: \(model?.searchOutcome ?? "Unavailable")
         Coordinator state: \(snapshot.phase.rawValue)
         Presentation: \(snapshot.presentation.rawValue)
         Platform: \(snapshot.platformID ?? "None")
@@ -1235,7 +1242,7 @@ struct PlatformScreen: View {
                 state: model.state,
                 platformID: platform.id,
                 platformName: platform.name,
-                retry: { model.reload() },
+                retry: { model.retryPage() },
                 openInSafari: openInSafari,
                 copyDiagnostics: { showDiagnostics = true }
             )
@@ -1246,7 +1253,7 @@ struct PlatformScreen: View {
                 state: model.state,
                 platformID: platform.id,
                 platformName: platform.name,
-                retry: { model.reload() },
+                retry: { model.retryPage() },
                 openInSafari: openInSafari,
                 copyDiagnostics: { showDiagnostics = true }
             )
@@ -1257,7 +1264,7 @@ struct PlatformScreen: View {
                 state: model.state,
                 platformID: platform.id,
                 platformName: platform.name,
-                retry: { model.reload() }
+                retry: { model.retryPage() }
             )
                 .allowsHitTesting(false)
         }
@@ -1303,6 +1310,8 @@ struct PlatformScreen: View {
     }
 
     private func configurePlaybackHistory(on model: WebModel?, accountID: UUID) {
+        session.bindPlaybackOwner(model)
+        if session.isSearchLaunch, let startURL { model?.trackSearchLaunch(startURL) }
         let generation = session.playbackSnapshot.generation
         var persistencePolicy = PlaybackProgressPersistencePolicy()
         model?.setPlaybackStateHandler { phase, position, duration in
@@ -1646,6 +1655,12 @@ private struct PlatformNavigationBar: View {
 /// navigation through PlatformSearchRoute. Additional routes are opt-in and labeled.
 private struct PlatformSearchBar: View {
     let platform: Platform
+    let accountID: UUID?
+    let cancelWebsite: () -> Void
+    @State private var handoff: Task<Void, Never>?
+    private var history: PlatformSearchHistory? {
+        accountID.map { PlatformSearchHistory(accountID: $0) }
+    }
     let websiteSearch: (String) async -> Bool
     let open: (URL, String) -> Void
     let onClose: () -> Void
@@ -1686,7 +1701,7 @@ private struct PlatformSearchBar: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
                 }
-                Button("Cancel", action: onClose)
+                Button("Cancel") { cancelHandoff(); onClose() }
                     .font(.body.weight(.medium))
                     .foregroundStyle(ObsidianGlass.cyan)
                     .frame(minHeight: Layout.minTap)
@@ -1702,8 +1717,11 @@ private struct PlatformSearchBar: View {
                 focused = false
                 presentingWebsite = true
                 let text = query
-                Task {
+                handoff = Task { @MainActor in
+                    guard !Task.isCancelled else { return }
                     let opened = await websiteSearch(text)
+                    guard !Task.isCancelled else { return }
+                    handoff = nil
                     presentingWebsite = false
                     if opened { onClose() }
                     else { notice = "Website search is unavailable here. Use the keyboard Search key or try the site’s own menu." }
@@ -1742,7 +1760,7 @@ private struct PlatformSearchBar: View {
                                     }
                                     .accessibilityLabel("Search again for \(entry.query)")
                                     Button {
-                                        let history = PlatformSearchHistory()
+                                        guard let history else { return }
                                         history.remove(entry, platformID: platform.id)
                                         recent = history.entries(for: platform.id)
                                     } label: {
@@ -1759,7 +1777,7 @@ private struct PlatformSearchBar: View {
                     .scrollBounceBehavior(.basedOnSize)
                     if query.isEmpty {
                         Button("Clear recent searches") {
-                            PlatformSearchHistory().clear(platformIDs: [platform.id])
+                            history?.clear(platformIDs: [platform.id])
                             recent = []
                         }
                         .font(.footnote.weight(.medium))
@@ -1776,9 +1794,18 @@ private struct PlatformSearchBar: View {
         .padding(.bottom, Space.s8)
         .onAppear { focused = true }
         .onChange(of: remember, initial: true) { _, enabled in
-            recent = enabled ? PlatformSearchHistory().entries(for: platform.id) : []
+            recent = enabled ? (history?.entries(for: platform.id) ?? []) : []
         }
-        .onChange(of: query) { _, _ in notice = nil }
+        .onChange(of: query) { _, _ in cancelHandoff(); notice = nil }
+        .onChange(of: connectivity.isOnline) { _, online in if !online { cancelHandoff() } }
+        .onDisappear { cancelHandoff() }
+    }
+
+    private func cancelHandoff() {
+        handoff?.cancel()
+        handoff = nil
+        cancelWebsite()
+        presentingWebsite = false
     }
 
     /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
@@ -1872,6 +1899,7 @@ private struct PlatformSheetsPresenter: View {
             .sheet(isPresented: $showFilters) {
                 NavigationStack {
                     Form {
+                        PlaybackSleepTimerSection()
                         if filtersPaused {
                             Section {
                                 Label("Filters are paused for this page", systemImage: "pause.circle.fill")

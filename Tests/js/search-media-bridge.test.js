@@ -18,7 +18,7 @@ function page(html, url = 'https://example.org/') {
   window.document.querySelectorAll('input,button,video').forEach(el => { el.style.opacity = '1'; });
   return window;
 }
-const handoff = (w,q) => w.eval('(async function(expectedHost,query){'+search+'})')('example.org',q);
+const handoff = (w,q) => w.eval('(async function(expectedHost,query,requestID){'+search+'})')('example.org',q,'test-id');
 test('website search signals the provider once without submitting its form', async () => {
   const w = page('<form role="search"><input type="search"></form>');
   const field = w.document.querySelector('input');
@@ -124,4 +124,33 @@ test('a supported same-source player resumes once and never restarts a replaceme
   assert.equal(enter(w,true),1);
   assert.equal(enter(w,true),0);
   assert.equal(plays,1);
+});
+
+test('pending suggestions stop when navigation changes the route or the user cancels',async()=>{
+  for(const cancel of [w=>w.history.pushState({},'', '/other'), w=>w.__quietFeedSearchRequest=null]){
+    const w=page('<button aria-label="Open search"></button><input hidden type="search">');
+    const field=w.document.querySelector('input');
+    w.document.querySelector('button').onclick=()=>{cancel(w); field.hidden=false};
+    assert.equal(await handoff(w,'sample'),false);
+    assert.equal(field.value,'');
+  }
+});
+
+test('Picture in Picture selects active video and respects provider denial',async()=>{
+  const script=extract('func startPictureInPicture');
+  const w=page('<video></video><video></video>');
+  const [preview,player]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+  preview.muted=true;
+  let calls=0;
+  preview.requestPictureInPicture=async()=>assert.fail('preview selected');
+  player.requestPictureInPicture=async()=>{calls++};
+  const start=()=>w.eval('(async function(){'+script+'})()');
+  assert.equal(await start(),true);
+  assert.equal(calls,1);
+  player.setAttribute('disablepictureinpicture','');
+  assert.equal(await start(),false);
+  assert.equal(calls,1);
+  player.removeAttribute('disablepictureinpicture');
+  player.requestPictureInPicture=async()=>{throw Error('provider declined')};
+  assert.equal(await start(),false);
 });

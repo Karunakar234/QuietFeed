@@ -129,19 +129,43 @@ final class WebModel: NSObject {
         webView.evaluateJavaScript("window.__quietfeedFacebook?.compose(\(photos))")
     }
 
+    // A parked search must not put a query back into persistent session summaries.
+    private(set) var containsSearch = false
+    private(set) var searchOutcome = "Not requested"
+    private var websiteRequest: UUID?
+
+    func cancelWebsiteSearch() {
+        guard websiteRequest != nil else { return }
+        websiteRequest = nil
+        searchOutcome = "Cancelled"
+        webView.evaluateJavaScript("window.__quietFeedSearchRequest = null")
+    }
+
     /// Explicit handoff only. The site renders its own suggestions. Never read them,
     /// submit the form, or inject a query into an authentication or embedded frame.
     func openWebsiteSearch(_ text: String) async -> Bool {
         guard !hasShutdown, activeTab == nil, text.count <= 200,
               let host = platform.baseUrl.host?.lowercased(),
               webView.url?.scheme == "https", webView.url?.host?.lowercased() == host else { return false }
+        guard !Task.isCancelled else { return false }
+        let request = UUID()
+        containsSearch = true
+        websiteRequest = request
+        searchOutcome = "Waiting for website"
         let result = try? await webView.callAsyncJavaScript(Self.websiteSearchScript,
-            arguments: ["expectedHost": host, "query": text], in: nil, contentWorld: .page)
-        return result as? Bool == true
+            arguments: ["expectedHost": host, "query": text, "requestID": request.uuidString], in: nil, contentWorld: .page)
+        guard websiteRequest == request, !Task.isCancelled, !hasShutdown, activeTab == nil else { return false }
+        websiteRequest = nil
+        let opened = result as? Bool == true
+        searchOutcome = opened ? "Website field opened" : "Website field unavailable"
+        return opened
     }
 
     static let websiteSearchScript = #"""
-    const allowedPage = () => location.protocol === 'https:' && location.hostname === expectedHost &&
+    const initialURL = location.href;
+    window.__quietFeedSearchRequest = requestID;
+    const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
+      location.href === initialURL && location.protocol === 'https:' && location.hostname === expectedHost &&
       !/(?:^|\/)(?:login|signin|auth|password|checkout)(?:\/|$)/i.test(location.pathname);
     if (!allowedPage()) return false;
     const visible = el => {
@@ -163,6 +187,7 @@ final class WebModel: NSObject {
       trigger.click();
       for (let i = 0; i < 8 && !field; i++) {
         await new Promise(resolve => setTimeout(resolve, 80));
+        if (!allowedPage()) return false;
         field = findField();
       }
     }
@@ -750,10 +775,15 @@ final class WebModel: NSObject {
             forName: AVAudioSession.routeChangeNotification,
             object: AVAudioSession.sharedInstance(),
             queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] notification in
+            let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             MainActor.assumeIsolated {
                 guard let self, !self.hasShutdown else { return }
                 self.diagnostics.record(.audioRouteChanged)
+                // Never continue on the phone speaker after headphones disconnect.
+                if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                    self.pauseForListeningBreak()
+                }
             }
         })
         // Each extra tab is a full web view; under memory pressure the ones not on screen go first.
@@ -812,10 +842,33 @@ final class WebModel: NSObject {
         load(url)
     }
 
+    @ObservationIgnored private var requestedNavigation: WKNavigation?
+    @ObservationIgnored private var searchNavigation: WKNavigation?
+    private var successfulSearchResponse = false
+    private var retryDestination: URL?
+
+    func trackSearchLaunch(_ url: URL) {
+        containsSearch = true
+        guard let requestedNavigation, retryDestination == url,
+              let account = dataStoreID, PlatformSearchHistory(accountID: account).enabled(for: platform.id),
+              PlatformSearchRoute.supports(platform.id) else { return }
+        searchNavigation = requestedNavigation
+        successfulSearchResponse = false
+    }
+
+    func retryPage() {
+        failedAttempts = 0
+        retryTask?.cancel()
+        reload()
+    }
+
     private func load(_ url: URL) {
+        cancelWebsiteSearch()
+        retryDestination = url
+        searchNavigation = nil
         recoveryGeneration.invalidate()
         state = .loading(progress: 0)
-        webView.load(URLRequest(url: url))
+        requestedNavigation = webView.load(URLRequest(url: url))
         armLoadWatchdog()
     }
 
@@ -824,7 +877,11 @@ final class WebModel: NSObject {
         recoveryGeneration.invalidate()
         state = .loading(progress: 0)
         isImmersive = false
-        if webView.url == nil {
+        if let retryDestination {
+            let tracking = searchNavigation != nil
+            load(retryDestination)
+            if tracking { trackSearchLaunch(retryDestination) }
+        } else if webView.url == nil {
             loadHome()
         } else {
             webView.reload()
@@ -855,6 +912,7 @@ final class WebModel: NSObject {
     /// Immediately silences the page before its SwiftUI container disappears. WebKit processes
     /// can outlive their view briefly, so relying on deallocation alone lets audio continue.
     func shutdown() {
+        cancelWebsiteSearch()
         guard !hasShutdown else { return }
         hasShutdown = true
         logPrimeLifecycle("shutdown")
@@ -921,6 +979,17 @@ final class WebModel: NSObject {
         playbackStateHandler?(.playing, playbackPosition ?? 0, nil)
     }
     #endif
+
+    /// A deliberate pause must invalidate both pending resume paths. WebKit's
+    /// pause covers embedded players without needing access to their frames.
+    func pauseForListeningBreak() {
+        guard !hasShutdown else { return }
+        backgroundGeneration += 1
+        wasPlayingBeforeAudioInterruption = false
+        playbackWasPlaying = false
+        webView.pauseAllMediaPlayback(completionHandler: nil)
+        for tab in tabs { tab.webView.pauseAllMediaPlayback(completionHandler: nil) }
+    }
 
     /// Closing keeps the page for an instant reopen: playback stops as it would on close, but
     /// the page stays loaded in the background.
@@ -1084,7 +1153,7 @@ final class WebModel: NSObject {
         if hasTrackControls { return runTrackAction("playpause") }
         webView.evaluateJavaScript("""
         (function () {
-          var media = document.querySelector('video');
+          var media = document.querySelector('video.quietfeed-mini-player-video') || document.querySelector('video');
           if (!media) return;
           if (media.paused) { media.play().catch(function () {}); } else { media.pause(); }
         })();
@@ -1283,7 +1352,8 @@ final class WebModel: NSObject {
     }
 
     func startPictureInPicture(completion: @escaping (Bool) -> Void) {
-        guard !hasShutdown, platform.id == "youtube" else {
+        guard !hasShutdown, activeTab == nil,
+              PlatformPlaybackCapabilities.forPlatform(platform.id).pictureInPicture.isAvailable else {
             completion(false)
             return
         }
@@ -1291,11 +1361,18 @@ final class WebModel: NSObject {
             guard let self, !self.hasShutdown else { completion(false); return }
             let value = try? await self.webView.callAsyncJavaScript("""
             var videos = Array.from(document.querySelectorAll('video'));
-            var video = videos.find(function (candidate) {
-              return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0 &&
-                candidate.getBoundingClientRect().width > 0;
+            var video = null, best = -1;
+            videos.forEach(function (candidate) {
+              if (candidate.paused || candidate.ended || candidate.error || candidate.readyState < 2 ||
+                  !candidate.videoWidth || candidate.closest('[hidden],[inert],[aria-hidden="true"]')) return;
+              var rect = candidate.getBoundingClientRect(), style = getComputedStyle(candidate);
+              var width = Math.min(innerWidth, rect.right) - Math.max(0, rect.left);
+              var height = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
+              if (width <= 0 || height <= 0 || style.visibility !== 'visible' || Number(style.opacity) === 0) return;
+              var score = width * height + (candidate.muted || candidate.volume <= 0 ? 0 : innerWidth * innerHeight);
+              if (score > best) { video = candidate; best = score; }
             });
-            if (!video || video.disablePictureInPicture) return false;
+            if (!video || video.disablePictureInPicture || video.hasAttribute('disablepictureinpicture')) return false;
             if (!video.__quietfeedPictureInPictureObserver) {
               video.__quietfeedPictureInPictureObserver = true;
               var report = function () {
@@ -3217,7 +3294,8 @@ final class WebModel: NSObject {
             }
             playbackStateHandler?(phase, playbackPosition ?? 0, duration)
         case "pictureInPictureStatus":
-            guard platform.id == "youtube", message.frameInfo.isMainFrame else { return }
+            guard PlatformPlaybackCapabilities.forPlatform(platform.id).pictureInPicture.isAvailable,
+                  message.frameInfo.isMainFrame else { return }
             let wasActive = isPictureInPictureActive
             isPictureInPictureActive = (body["active"] as? Bool) ?? false
             if wasActive && !isPictureInPictureActive { pictureInPictureDidStop() }
@@ -3376,7 +3454,20 @@ extension WebModel: WKNavigationDelegate {
         webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.resend();")
     }
 
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if navigationResponse.isForMainFrame, searchNavigation != nil,
+           let response = navigationResponse.response as? HTTPURLResponse {
+            successfulSearchResponse = (200..<300).contains(response.statusCode) && response.url == retryDestination
+        }
+        return .allow
+    }
+
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        cancelWebsiteSearch()
+        if requestedNavigation !== navigation {
+            retryDestination = nil
+            searchNavigation = nil
+        }
         guard !hasShutdown else { return }
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
@@ -3393,6 +3484,17 @@ extension WebModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard !hasShutdown else { return }
+        if let searchNavigation, searchNavigation === navigation, successfulSearchResponse,
+           let account = dataStoreID, let url = webView.url, url == retryDestination,
+           let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value,
+           PlatformSearchRoute.url(for: platform.id, query: query) == url {
+            PlatformSearchHistory(accountID: account).record(query, platformID: platform.id)
+        }
+        if requestedNavigation === navigation {
+            requestedNavigation = nil
+            searchNavigation = nil
+            retryDestination = nil
+        }
         revealTopBelowHeader()
         cancelLoadWatchdog()
         state = .loaded
@@ -3544,6 +3646,7 @@ extension WebModel: BrowserTabOwner {
     }
 
     func selectTab(_ id: UUID?) {
+        cancelWebsiteSearch()
         activeTabID = id.flatMap { id in tabs.contains { $0.id == id } ? id : nil }
         AuthLog.tab(platform.id, event: id == nil ? "show-page" : "switch", kind: activeTab?.kind ?? .page, count: tabs.count)
     }
@@ -3584,6 +3687,7 @@ extension WebModel: BrowserTabOwner {
             return nil
         }
         tabs.append(tab)
+        cancelWebsiteSearch()
         activeTabID = tab.id
         AuthLog.tab(platform.id, event: "open", kind: kind, count: tabs.count)
         return tab

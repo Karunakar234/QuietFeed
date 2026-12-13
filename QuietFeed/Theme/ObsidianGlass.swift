@@ -824,3 +824,39 @@ struct ObsidianWatchLaterCard: View {
 }
 
 
+
+
+/// Shared by Settings and the active platform's Filters sheet.
+struct PlaybackSleepTimerSection: View {
+    @Environment(PlayerSession.self) private var session
+
+    var body: some View {
+        Section {
+            Menu {
+                ForEach([5, 10, 15, 30, 45, 60, 90], id: \.self) { minutes in
+                    Button("\(minutes) min") { session.startSleepTimer(minutes: minutes) }
+                }
+            } label: {
+                HStack {
+                    Label("Sleep timer", systemImage: "moon.zzz")
+                    Spacer()
+                    if let deadline = session.sleepDeadline {
+                        Text(deadline, style: .timer).monospacedDigit().fixedSize()
+                    } else {
+                        Text("Off").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .disabled(session.platform == nil)
+            if session.sleepDeadline != nil {
+                Button("Cancel timer", role: .cancel) { session.cancelSleepTimer() }
+            }
+        } footer: {
+            if let platform = session.platform {
+                Text("Pauses \(platform.name) when time runs out. Closing the page or switching accounts cancels the timer. If iOS suspends QuietFeed, the pause may be delayed.")
+            } else {
+                Text("Open a platform to set a sleep timer.")
+            }
+        }
+    }
+}

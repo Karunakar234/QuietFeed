@@ -15,6 +15,10 @@ struct HomeScreen: View {
     @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
     @Query(sort: \SavedCollection.sortOrder) private var savedCollections: [SavedCollection]
     @Environment(\.modelContext) private var context
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Query private var memberships: [SavedCollectionMembership]
+    @State private var shelf: LibraryShelf?
+    @State private var showOffline = false
     @State private var search = ""
     @State private var isSearchPresented = false
     @FocusState private var isSearchFocused: Bool
@@ -213,6 +217,18 @@ struct HomeScreen: View {
         .sheet(isPresented: $showFocusControls) {
             FocusQuickStartSheet()
         }
+        .onChange(of: session.playbackSnapshot.generation) { _, _ in
+            if session.platform != nil {
+                shelf = nil
+                showSavedLibrary = false
+            }
+        }
+        .sheet(item: $shelf) { selected in
+            NavigationStack { LibraryShelfScreen(scope: selected) }
+        }
+        .alert("Connect to the internet to continue", isPresented: $showOffline) {
+            Button("OK", role: .cancel) {}
+        }
         .sheet(isPresented: $showSavedLibrary) {
             NavigationStack {
                 if let searchCollection {
@@ -409,8 +425,7 @@ struct HomeScreen: View {
     private var watchLaterSection: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
             ObsidianSectionHeader(title: "Watch Later", symbol: "bookmark", actionTitle: "See All") {
-                searchCollection = nil
-                showSavedLibrary = true
+                shelf = .saved
             }
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Space.s8) {
@@ -428,6 +443,9 @@ struct HomeScreen: View {
                                 open(platform, at: url)
                             },
                             remove: {
+                                for membership in memberships where membership.itemKey == item.canonicalKey {
+                                    context.delete(membership)
+                                }
                                 context.delete(item)
                                 try? context.save()
                             }
@@ -441,12 +459,12 @@ struct HomeScreen: View {
     }
 
     private var continueWatchingSection: some View {
-        VStack(alignment: .leading, spacing: Space.s8) {
+        let resumable = playbackHistory.lazy.filter { $0.position > 0 && ($0.progress ?? 0) < 0.9 }.prefix(8)
+        return VStack(alignment: .leading, spacing: Space.s8) {
             ObsidianSectionHeader(title: "Continue Watching", symbol: "play.circle", actionTitle: "See All") {
-                searchCollection = nil
-                showSavedLibrary = true
+                shelf = .resume
             }
-            if playbackHistory.isEmpty {
+            if resumable.isEmpty {
                 CompactEmptyState(
                     symbol: "play.circle",
                     title: "Nothing to resume",
@@ -455,7 +473,7 @@ struct HomeScreen: View {
             } else {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: Space.s8) {
-                        ForEach(playbackHistory.prefix(8)) { item in
+                        ForEach(Array(resumable)) { item in
                             ObsidianContinueWatchingCard(
                                 title: item.title,
                                 creator: item.creatorName,
@@ -485,6 +503,7 @@ struct HomeScreen: View {
     }
 
     private func openHistory(_ item: PlaybackHistoryItem) {
+        guard connectivity.isOnline else { showOffline = true; return }
         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
         guard !(focus.isActive && focus.blocksPlatforms) else { showBlockedMessage = true; return }
         isSearchFocused = false
@@ -583,6 +602,7 @@ struct HomeScreen: View {
             showBlockedMessage = true
             return
         }
+        guard searchQuery == nil || connectivity.isOnline else { showOffline = true; return }
         // The search keyboard must not carry over onto the provider page, where it shrinks the web view.
         isSearchFocused = false
         setting(for: platform)?.lastOpenedAt = .now
@@ -590,10 +610,7 @@ struct HomeScreen: View {
             ? nil
             : setting(for: platform)?.preferredStartURL(for: platform))
         withAnimation(Motion.gentle) {
-            session.open(platform, at: destination, returnFocusToPlatformID: platform.id)
-        }
-        if let searchQuery, !session.cleanupPlatformIDs.contains(platform.id) {
-            PlatformSearchHistory().record(searchQuery, platformID: platform.id)
+            session.open(platform, at: destination, returnFocusToPlatformID: platform.id, isSearch: searchQuery != nil)
         }
     }
 
@@ -608,7 +625,10 @@ struct HomeScreen: View {
         switch route {
         case .home:
             launcherDestination = nil
-        case .library, .watchLater, .continueWatching, .history, .librarySearch:
+        case .watchLater: shelf = .saved
+        case .continueWatching: shelf = .resume
+        case .history: shelf = .smart(.recentlyPlayed)
+        case .library, .librarySearch:
             searchCollection = nil
             showSavedLibrary = true
         case .collection(let id):
@@ -778,6 +798,12 @@ private struct ResumeCard: View {
 private struct SavedCollectionsHomeSection: View {
     let collections: [SavedCollection]
     let open: (SavedCollection) -> Void
+    @AppStorage("homePinnedCollection") private var pinnedID = ""
+
+    private var ordered: [SavedCollection] {
+        guard let pinned = collections.first(where: { $0.id.uuidString == pinnedID }) else { return collections }
+        return [pinned] + collections.filter { $0.id != pinned.id }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
@@ -787,18 +813,25 @@ private struct SavedCollectionsHomeSection: View {
 
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Space.s8) {
-                    ForEach(collections) { collection in
+                    ForEach(ordered) { collection in
                         Button {
                             QuietHaptics.selection()
                             open(collection)
                         } label: {
-                            Label(collection.name, systemImage: "folder.fill")
+                            Label(collection.name, systemImage: pinnedID == collection.id.uuidString ? "pin.fill" : collection.symbolName)
                                 .font(TypeRole.footnote.weight(.semibold))
                                 .padding(.horizontal, Space.s12)
                                 .frame(minHeight: Layout.minTap)
                         }
                         .buttonStyle(.plain)
                         .glassEffect(.regular.interactive(), in: .capsule)
+                        .contextMenu {
+                            if pinnedID == collection.id.uuidString {
+                                Button("Unpin", systemImage: "pin.slash") { pinnedID = "" }
+                            } else {
+                                Button("Pin First on Home", systemImage: "pin") { pinnedID = collection.id.uuidString }
+                            }
+                        }
                     }
                 }
             }

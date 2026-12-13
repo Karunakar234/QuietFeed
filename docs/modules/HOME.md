@@ -1,5 +1,10 @@
 # Home
 
+## QF-083 — Search privacy, library and playback (2026-12-13)
+
+Use All, Videos, Music, Saved or History. View All expands a section beyond eight matches. Titles with unknown media type use the provider as a hint. Imported tracks play locally.
+Continue Watching includes unfinished items with a known position even when duration is missing. Open the library shelves to favorite a title or add it to a local playlist. Collections support manual playback in saved-date order. Pin one first on Home through its menu. Playlists do not sync with websites or advance automatically.
+
 ## QF-SEARCH-082 — Search and media controls (2026-12-13)
 
 Type a title, creator or platform to find saved items and playback history. Each section shows up to eight matches. Playback History uses the existing account-aware resume path. Search text stays local until a user chooses a platform. Settings → Search → Experimental platform search adds 11 optional destinations to the four default routes. Experimental searches stay out of recent searches. Turning off Remember platform searches hides stored entries and stops new writes. Clear Search History remains available separately.

@@ -38,28 +38,41 @@ jobs:
 
   ios:
     name: iOS app, widgets, share extension, and Swift tests
-    runs-on: macos-26
+    runs-on: ${{ vars.QUIETFEED_MACOS_RUNNER || 'macos-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
-      - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
+      - name: Select compatible Xcode and simulator SDK
+        run: |
+          python3 - <<'PYTHON'
+          import os, pathlib, re, subprocess
+          def version(value):
+              return tuple(map(int, re.match(r"(\d+)\.(\d+)", value).groups()))
+          choices = []
+          for app in pathlib.Path("/Applications").glob("Xcode*.app"):
+              dev = str(app / "Contents/Developer")
+              env = dict(os.environ, DEVELOPER_DIR=dev)
+              def read(*args):
+                  return subprocess.check_output(args, env=env, text=True).strip()
+              try:
+                  tool = version(read("xcodebuild", "-version").split()[1])
+                  sdk = version(read("xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"))
+                  print(app.name, tool, sdk)
+                  if tool >= (27, 2) and sdk >= (27, 2):
+                      choices.append(("beta" not in app.name.lower(), tool, sdk, dev))
+              except (subprocess.CalledProcessError, AttributeError, IndexError):
+                  continue
+          if not choices:
+              raise SystemExit("Set QUIETFEED_MACOS_RUNNER to a trusted macOS image with Xcode and iOS Simulator SDK 27.2 or later.")
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print("DEVELOPER_DIR=" + max(choices)[-1], file=out)
+          PYTHON
 
       - name: Report toolchain
         run: |
           xcodebuild -version
           xcrun simctl list runtimes
-
-      - name: Require Xcode 27 project support
-        run: |
-          xcode_major=$(xcodebuild -version | awk '/Xcode/ { split($2, version, "."); print version[1] }')
-          if [ "$xcode_major" -lt 27 ]; then
-            echo "::error::QuietFeed uses Xcode 27's project.xcproj format and iOS 27.2 SDK. This runner provides Xcode $xcode_major; select a GitHub runner image with Xcode 27.2 or newer."
-            exit 1
-          fi
 
       - name: Build app and embedded extensions
         run: >-

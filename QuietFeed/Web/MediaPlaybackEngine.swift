@@ -83,7 +83,7 @@ struct PlaybackStateMachine: Equatable, Sendable {
         if let position, position.isFinite, position >= 0 { snapshot.position = position }
         if let duration, duration.isFinite, duration > 0 { snapshot.duration = duration }
         if phase == .playing { snapshot.userIntendsPlayback = true }
-        if phase == .paused || phase == .completed { snapshot.userIntendsPlayback = false }
+        if phase == .paused || phase == .completed || phase == .failed || phase == .idle { snapshot.userIntendsPlayback = false }
         snapshot.lastError = error
         return true
     }
@@ -163,6 +163,13 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
                          backgroundAudio: .providerControlled, metadata: .providerControlled,
                          playbackPosition: .providerControlled, seeking: .providerControlled,
                          externalControls: .providerControlled, airPlay: .providerControlled,
+                         restoration: .providerControlled)
+        case "twitch", "tubi", "pluto_tv":
+            return .init(inlinePlayback: .providerControlled, fullscreen: .providerControlled,
+                         inAppMiniPlayer: .unavailable, pictureInPicture: .providerControlled,
+                         backgroundAudio: .unavailable, metadata: .providerControlled,
+                         playbackPosition: .providerControlled, seeking: .providerControlled,
+                         externalControls: .unavailable, airPlay: .providerControlled,
                          restoration: .providerControlled)
         case "instagram", "facebook", "reddit":
             return .init(inlinePlayback: .providerControlled, fullscreen: .providerControlled,

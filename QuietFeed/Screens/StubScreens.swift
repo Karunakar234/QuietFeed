@@ -346,6 +346,7 @@ struct AccountsScreen: View {
         }
         do {
             try context.save()
+            PlatformSearchHistory(accountID: account.id).clear(platformIDs: [platform.id])
             CleanupRetryLedger().resolve([account.id])
             accountToRemove = nil
             accountToRetry = nil
@@ -722,6 +723,7 @@ struct SettingsScreen: View {
                     )
                 }
 
+                PlaybackSleepTimerSection()
                 ThemedSection("Playback") {
                     Button {
                         showOfflineAudio = true
@@ -753,6 +755,18 @@ struct SettingsScreen: View {
                     Toggle("Remember platform searches", isOn: $rememberSearches)
                     Text("Turn off to hide recent searches and stop saving new ones. Clear Search History below to erase previous searches. Website history is separate.")
                         .font(.footnote).foregroundStyle(Theme.color.textMuted)
+                    NavigationLink("Search privacy by platform") {
+                        List {
+                            Section {
+                                ForEach(BundledRuleProvider.loadNow().platforms.filter { PlatformSearchRoute.supports($0.id) }, id: \.id) { platform in
+                                    SearchPrivacyRow(platform: platform)
+                                }
+                            } footer: {
+                                Text("Each QuietFeed account has separate recents. Turning off a platform hides its searches and pauses saving across accounts. The main history switch overrides these preferences.")
+                            }
+                        }
+                        .navigationTitle("Search privacy")
+                    }
                     Toggle("Experimental platform search", isOn: $experimentalSearch)
                     Text("Adds 11 search destinations on Home. Some sites require sign-in or may ignore the query. QuietFeed never saves experimental searches.")
                         .font(.footnote).foregroundStyle(Theme.color.textMuted)
@@ -1335,4 +1349,16 @@ private struct SettingsDataActionsCard: View {
 #Preview("Settings") { SettingsScreen().previewEnvironment() }
 #Preview("Accounts") {
     AccountsScreen(platform: PreviewSupport.rules.platforms[0]).previewEnvironment()
+}
+
+private struct SearchPrivacyRow: View {
+    let platform: Platform
+    @AppStorage private var enabled: Bool
+    init(platform: Platform) {
+        self.platform = platform
+        _enabled = AppStorage(wrappedValue: true, PlatformSearchHistory.preferenceKey(platform.id))
+    }
+    var body: some View {
+        Toggle(platform.name, isOn: $enabled)
+    }
 }

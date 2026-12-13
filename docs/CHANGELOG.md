@@ -1,5 +1,13 @@
 # Development Changelog
 
+## QF-083 — Search privacy, library and playback (2026-12-13)
+
+- Filter Home results, expand sections and search saved tags, collections and imported tracks.
+- Resume unfinished media, favorite titles across services and pin a local playlist to Home.
+- Separate recent queries by account and platform. Cancel pending website suggestions when the user leaves or edits search.
+- Preserve failed destinations for Retry and add provider, connectivity and search status to diagnostics.
+- Add a sleep timer, headphone disconnect handling and conditional Picture in Picture controls for Tubi, Pluto TV and Twitch.
+
 ## QF-SEARCH-082 — Search and media controls (2026-12-13)
 
 - Search Home by creator, saved title and playback history. Resume with the original account and playback position.

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-083 — Search privacy, library and playback (2026-12-13)
+
+Settings → Search → Search privacy by platform controls local recents. Website history is separate. Old unscoped queries stay hidden until cleared. A standard search must finish loading the matching URL with a successful HTTP response to enter the current account’s recents. Redirects can therefore omit entries. Query edits, cancellation and route changes invalidate pending website handoffs. Diagnostics report status without text. Retry resets the attempt count and reuses a pending app destination.
+
 ## QF-SEARCH-082 — Search and media controls (2026-12-13)
 
 Tap Use website suggestions to hand input to a visible site search field on the platform’s HTTPS host. With text present, the button explicitly sends that query to the site. The website owns results and suggestions. The bridge neither submits forms nor reads suggestion text. Unsupported pages keep the native search bar. Experimental routes require explicit opt-in or the existing DEBUG launch argument. Shortcuts keep the verified route list.

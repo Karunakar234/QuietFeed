@@ -448,6 +448,10 @@ struct SavedCollectionScreen: View {
     @Environment(PlayerSession.self) private var session
     @Environment(FocusSessionStore.self) private var focus
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @Query private var accounts: [Account]
+    @Query private var history: [PlaybackHistoryItem]
+    @AppStorage("homePinnedCollection") private var pinnedID = ""
+    @State private var oldestFirst = false
     @Query private var items: [WatchLaterItem]
     @Query private var memberships: [SavedCollectionMembership]
     @State private var renamedValue = ""
@@ -457,10 +461,11 @@ struct SavedCollectionScreen: View {
 
     private var collectionItems: [WatchLaterItem] {
         let keys = Set(memberships.filter { $0.collectionID == collection.id }.map(\.itemKey))
-        return items.filter { keys.contains($0.canonicalKey) }.sorted { $0.savedAt > $1.savedAt }
+        return items.filter { keys.contains($0.canonicalKey) }.sorted { oldestFirst ? $0.savedAt < $1.savedAt : $0.savedAt > $1.savedAt }
     }
 
     var body: some View {
+        let collectionItems = self.collectionItems
         List {
             if collectionItems.isEmpty {
                 ContentUnavailableView("Empty Collection", systemImage: "rectangle.stack",
@@ -471,7 +476,14 @@ struct SavedCollectionScreen: View {
                         guard connectivity.isOnline else { showOffline = true; return }
                         guard !(focus.isActive && focus.blocksPlatforms) else { showFocusBlocked = true; return }
                         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
-                        session.open(platform, at: url)
+                        let latest = history.first { $0.canonicalKey == item.canonicalKey }
+                        if let id = latest?.accountID,
+                           let account = accounts.first(where: { $0.id == id && $0.platformID == item.platformID }) {
+                            AccountSelection.select(account, in: accounts)
+                        }
+                        let progress = latest?.progress ?? item.progress ?? 0
+                        let position = latest?.position ?? item.playbackPosition
+                        session.open(platform, at: url, resumePosition: progress >= 0.9 ? 0 : position, resumeShouldPlay: true)
                     } label: {
                         Label(item.title, systemImage: ruleStore.platform(id: item.platformID)?.symbol ?? "bookmark")
                     }
@@ -485,7 +497,18 @@ struct SavedCollectionScreen: View {
         .background { ObsidianGlassBackground() }
         .navigationTitle(collection.name)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu("Collection Options", systemImage: "ellipsis.circle") {
+                    Picker("Order", selection: $oldestFirst) {
+                        Text("Newest saved first").tag(false)
+                        Text("Oldest saved first").tag(true)
+                    }
+                    if pinnedID == collection.id.uuidString {
+                        Button("Unpin from Home", systemImage: "pin.slash") { pinnedID = "" }
+                    } else {
+                        Button("Pin First on Home", systemImage: "pin") { pinnedID = collection.id.uuidString }
+                    }
+                }
                 Button("Rename", systemImage: "pencil") {
                     renamedValue = collection.name
                     showRename = true

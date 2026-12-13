@@ -23,10 +23,11 @@ struct SavedLibraryScreen: View {
     }
 
     var body: some View {
+        let libraryItems = self.libraryItems
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Space.s20) {
                 LibraryQuickAccessSection(
-                    continueCount: UniversalLibraryLogic.items(libraryItems, in: .unfinished).count,
+                    continueCount: LibraryShelf.resume.matches(libraryItems).count,
                     watchLaterCount: savedItems.count,
                     favoriteCount: UniversalLibraryLogic.items(libraryItems, in: .favorites).count,
                     historyCount: history.count
@@ -104,7 +105,8 @@ struct SavedLibraryScreen: View {
            let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
             AccountSelection.select(account, in: accounts)
         }
-        session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: true)
+        showSearch = false
+        session.open(platform, at: url, resumePosition: item.isCompleted ? 0 : item.position, resumeShouldPlay: true)
     }
 }
 
@@ -121,10 +123,18 @@ private struct LibraryQuickAccessSection: View {
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: Space.s8) {
-            LibraryQuickCard(title: "Continue Watching", count: continueCount, symbol: "play.circle.fill")
-            LibraryQuickCard(title: "Watch Later", count: watchLaterCount, symbol: "bookmark.fill")
-            LibraryQuickCard(title: "Favorites", count: favoriteCount, symbol: "heart.fill")
-            LibraryQuickCard(title: "History", count: historyCount, symbol: "clock.arrow.circlepath")
+            NavigationLink(destination: LibraryShelfScreen(scope: .resume)) {
+                LibraryQuickCard(title: "Continue Watching", count: continueCount, symbol: "play.circle.fill")
+            }.buttonStyle(.plain)
+            NavigationLink(destination: LibraryShelfScreen(scope: .saved)) {
+                LibraryQuickCard(title: "Watch Later", count: watchLaterCount, symbol: "bookmark.fill")
+            }.buttonStyle(.plain)
+            NavigationLink(destination: LibraryShelfScreen(scope: .smart(.favorites))) {
+                LibraryQuickCard(title: "Favorites", count: favoriteCount, symbol: "heart.fill")
+            }.buttonStyle(.plain)
+            NavigationLink(destination: LibraryShelfScreen(scope: .smart(.recentlyPlayed))) {
+                LibraryQuickCard(title: "History", count: historyCount, symbol: "clock.arrow.circlepath")
+            }.buttonStyle(.plain)
         }
     }
 }
@@ -185,7 +195,7 @@ private struct LibraryCollectionsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
             HStack {
-                LibrarySectionHeader(title: "Your Collections", symbol: "rectangle.stack.fill")
+                LibrarySectionHeader(title: "Collections and Playlists", symbol: "rectangle.stack.fill")
                 Spacer()
                 NavigationLink("Manage", destination: LegacySavedLibraryScreen()).font(.subheadline)
             }
@@ -226,16 +236,18 @@ private struct LibrarySmartCollectionsSection: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: Space.s8)], spacing: Space.s8) {
                 ForEach(SmartCollectionKind.allCases, id: \.rawValue) { kind in
                     let count = UniversalLibraryLogic.items(items, in: kind).count
-                    HStack {
-                        Image(systemName: kind.symbol).foregroundStyle(Theme.color.accent)
-                        VStack(alignment: .leading) {
-                            Text(kind.title).font(.subheadline.weight(.semibold))
-                            Text("\(count) items").font(.caption).foregroundStyle(.secondary)
+                    NavigationLink(destination: LibraryShelfScreen(scope: .smart(kind))) {
+                        HStack {
+                            Image(systemName: kind.symbol).foregroundStyle(Theme.color.accent)
+                            VStack(alignment: .leading) {
+                                Text(kind.title).font(.subheadline.weight(.semibold))
+                                Text("\(count) items").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(Space.s8)
-                    .obsidianGlassSurface(cornerRadius: Radius.sm)
+                        .padding(Space.s8)
+                        .obsidianGlassSurface(cornerRadius: Radius.sm)
+                    }.buttonStyle(.plain)
                 }
             }
         }
@@ -286,14 +298,16 @@ private struct LibraryPlatformSection: View {
             VStack(alignment: .leading, spacing: Space.s8) {
                 LibrarySectionHeader(title: "Browse by Platform", symbol: "square.grid.2x2.fill")
                 ForEach(counts, id: \.0.id) { platform, count in
-                    HStack {
-                        PlatformBrandIcon(platformID: platform.id, size: 28)
-                        Text(platform.name).font(.body.weight(.medium))
-                        Spacer()
-                        Text("\(count)").foregroundStyle(.secondary)
-                    }
-                    .padding(Space.s8)
-                    .obsidianGlassSurface(cornerRadius: Radius.sm)
+                    NavigationLink(destination: LibraryShelfScreen(scope: .platform(platform.id, platform.name))) {
+                        HStack {
+                            PlatformBrandIcon(platformID: platform.id, size: 28)
+                            Text(platform.name).font(.body.weight(.medium))
+                            Spacer()
+                            Text("\(count)").foregroundStyle(.secondary)
+                        }
+                        .padding(Space.s8)
+                        .obsidianGlassSurface(cornerRadius: Radius.sm)
+                    }.buttonStyle(.plain)
                 }
             }
         }
@@ -405,7 +419,7 @@ private extension SmartCollectionKind {
         case .longMedia: "Long Media"
         case .shortMedia: "Short Media"
         case .music: "Music"
-        case .playlists: "Playlists"
+        case .playlists: "Playlist Links"
         case .favorites: "Favorites"
         }
     }
@@ -422,5 +436,174 @@ private extension SmartCollectionKind {
         case .playlists: "music.note.list"
         case .favorites: "heart.fill"
         }
+    }
+}
+
+enum LibraryShelf: Identifiable {
+    case resume, saved, smart(SmartCollectionKind), platform(String, String)
+
+    var id: String {
+        switch self {
+        case .resume: "resume"
+        case .saved: "saved"
+        case .smart(let kind): "smart-" + kind.rawValue
+        case .platform(let id, _): "platform-" + id
+        }
+    }
+
+    var title: Text {
+        switch self {
+        case .resume: Text("Continue Watching")
+        case .saved: Text("Watch Later")
+        case .smart(let kind): Text(kind.title)
+        case .platform(_, let name): Text(name)
+        }
+    }
+
+    func matches(_ items: [UniversalLibraryItem]) -> [UniversalLibraryItem] {
+        let filtered: [UniversalLibraryItem]
+        switch self {
+        case .resume: filtered = items.filter { $0.position > 0 && !$0.isCompleted }
+        case .saved: filtered = items.filter(\.isSaved)
+        case .smart(let kind): filtered = UniversalLibraryLogic.items(items, in: kind)
+        case .platform(let id, _): filtered = items.filter { $0.platformID == id }
+        }
+        return filtered.sorted {
+            let left = $0.lastPlayed ?? $0.dateAdded ?? .distantPast
+            let right = $1.lastPlayed ?? $1.dateAdded ?? .distantPast
+            return left == right ? $0.id < $1.id : left > right
+        }
+    }
+}
+
+struct LibraryShelfScreen: View {
+    let scope: LibraryShelf
+    @Environment(RuleStore.self) private var rules
+    @Environment(PlayerSession.self) private var session
+    @Environment(FocusSessionStore.self) private var focus
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(\.modelContext) private var context
+    @Query private var saved: [WatchLaterItem]
+    @Query private var history: [PlaybackHistoryItem]
+    @Query private var accounts: [Account]
+    @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
+    @Query private var memberships: [SavedCollectionMembership]
+    @State private var query = ""
+    @State private var issue: String?
+    @State private var newPlaylistItem: UniversalLibraryItem?
+    @State private var playlistName = ""
+
+    var body: some View {
+        let media = UniversalLibraryLogic.merge(saved: saved, history: history)
+        let matches = UniversalLibraryLogic.search(scope.matches(media), query: query)
+        List(matches) { item in
+            HStack {
+                Button { play(item) } label: {
+                    VStack(alignment: .leading, spacing: Space.s8) {
+                        Text(item.title).font(.headline).lineLimit(2)
+                        Text(rules.platform(id: item.platformID)?.name ?? item.platformID)
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let progress = item.progress { ProgressView(value: progress) }
+                    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                Button {
+                    guard let record = saveIfNeeded(item) else { return }
+                    record.isFavorite.toggle()
+                    persist()
+                } label: {
+                    Image(systemName: item.isFavorite ? "heart.fill" : "heart")
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(item.isFavorite ? "Remove from Favorites" : "Save to Favorites")
+                Menu {
+                    Button("New Playlist", systemImage: "music.note.list") {
+                        playlistName = ""
+                        newPlaylistItem = item
+                    }
+                    ForEach(collections) { collection in
+                        let membership = memberships.first { $0.itemKey == item.id && $0.collectionID == collection.id }
+                        Button {
+                            if let membership {
+                                context.delete(membership)
+                            } else {
+                                guard saveIfNeeded(item) != nil else { return }
+                                context.insert(SavedCollectionMembership(collectionID: collection.id, itemKey: item.id))
+                            }
+                            persist()
+                        } label: {
+                            Label(collection.name, systemImage: membership == nil ? "plus" : "checkmark")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "text.badge.plus").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Playlists and collections")
+            }
+        }
+        .navigationTitle(scope.title)
+        .searchable(text: $query, prompt: "Search titles, creators and tags")
+        .scrollContentBackground(.hidden)
+        .background { ObsidianGlassBackground() }
+        .overlay {
+            if matches.isEmpty {
+                if query.isEmpty {
+                    ContentUnavailableView("No items yet", systemImage: "rectangle.stack",
+                        description: Text("Open History or Watch Later to favorite titles and make playlists."))
+                } else { ContentUnavailableView.search(text: query) }
+            }
+        }
+        .alert("New Playlist", isPresented: Binding(get: { newPlaylistItem != nil },
+             set: { if !$0 { newPlaylistItem = nil } }), presenting: newPlaylistItem) { item in
+            TextField("Playlist name", text: $playlistName)
+            Button("Create") {
+                let name = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty, saveIfNeeded(item) != nil else { return }
+                let playlist = SavedCollection(name: name, sortOrder: collections.count)
+                playlist.symbolName = "music.note.list"
+                context.insert(playlist)
+                context.insert(SavedCollectionMembership(collectionID: playlist.id, itemKey: item.id))
+                persist()
+            }.disabled(playlistName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("This saves the title to Watch Later and creates a local collection.") }
+        .alert("Library", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(issue ?? "") }
+    }
+
+    private func play(_ item: UniversalLibraryItem) {
+        guard connectivity.isOnline else { issue = "Connect to start playback."; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { issue = "Focus is blocking playback."; return }
+        guard let platform = rules.platform(id: item.platformID), let url = item.url,
+              !session.cleanupPlatformIDs.contains(item.platformID) else { issue = "Title unavailable."; return }
+        if let id = history.first(where: { $0.canonicalKey == item.id })?.accountID,
+           let account = accounts.first(where: { $0.id == id && $0.platformID == item.platformID }) {
+            AccountSelection.select(account, in: accounts)
+        }
+        session.open(platform, at: url, resumePosition: item.isCompleted ? 0 : item.position, resumeShouldPlay: true)
+    }
+
+    private func saveIfNeeded(_ item: UniversalLibraryItem) -> WatchLaterItem? {
+        if let existing = saved.first(where: { $0.canonicalKey == item.id }) { return existing }
+        guard let url = item.url, let link = WatchLaterLinkValidator.validate(url, platforms: rules.platforms),
+              link.platformID == item.platformID, link.canonicalKey == item.id else {
+            issue = "This title does not have a reusable link."
+            return nil
+        }
+        let record = WatchLaterItem(canonicalKey: item.id, platformID: item.platformID, url: link.url, title: item.title)
+        record.thumbnailURLString = item.thumbnailURL?.absoluteString
+        record.creatorName = item.creatorName
+        record.mediaTypeRawValue = item.mediaType.rawValue
+        record.totalDuration = item.duration
+        record.playbackPosition = item.position
+        record.lastPlayedAt = item.lastPlayed
+        context.insert(record)
+        return record
+    }
+
+    private func persist() {
+        do { try context.save() }
+        catch { issue = "Changes could not be saved. Try again." }
     }
 }

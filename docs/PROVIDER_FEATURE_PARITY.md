@@ -41,12 +41,12 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | ETV Win (`etv_win`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
 | Sun NXT (`sun_nxt`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
 | Apple TV (`apple_tv`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
-| Tubi (`tubi`) | IVP | IVP | NA | IVP | P | M | M | NA | NA |
-| Pluto TV (`pluto_tv`) | IVP | M | NA | IVP | P | M | M | NA | NA |
+| Tubi (`tubi`) | IVP | IVP | NA | IVP | P | M | IVP | NA | NA |
+| Pluto TV (`pluto_tv`) | IVP | M | NA | IVP | P | M | IVP | NA | NA |
 | ZEE5 (`zee5`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
 | Pandora (`pandora`) | IVP | M | NA | IVP | P | M | NA | IVP | M |
 | Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | M | NA | IVP | M |
-| Twitch (`twitch`) | IVP | IVP | NA | IVP | P | M | M | M | NA |
+| Twitch (`twitch`) | IVP | IVP | NA | IVP | P | M | IVP | M | NA |
 | Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
 | Facebook (`facebook`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
 | X (`x`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
@@ -60,8 +60,8 @@ Column sources: Search `PlatformSearchRoute` (verified: YouTube, YouTube Music, 
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `TrackButtons`.
 
-**Counted from this grid (2026-12-13):** 168 applicable cells (84 NA excluded): 7 V, 97 IVP, 11 P, 39 M, 14 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **61.9%** (104/168). The low
+**Counted from this grid (2026-12-13):** 168 applicable cells (84 NA excluded): 7 V, 100 IVP, 11 P, 36 M, 14 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **63.7%** (107/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares

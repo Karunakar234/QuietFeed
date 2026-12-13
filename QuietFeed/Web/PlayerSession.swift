@@ -20,11 +20,61 @@ final class PlayerSession {
 
     private(set) var platform: Platform?
     /// The page to open instead of the platform's home, such as a recommended search.
+    private(set) var isSearchLaunch = false
     private(set) var startURL: URL?
     private(set) var resumePosition: Double?
     private(set) var resumeShouldPlay = false
     private(set) var isMinimized = false
     private(set) var isVideoFullscreen = false
+    private var inPictureInPicture = false
+    private(set) var sleepDeadline: Date?
+    @ObservationIgnored private weak var playbackOwner: WebModel?
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+
+    func bindPlaybackOwner(_ owner: WebModel?) {
+        guard let owner, owner.platform.id == platform?.id else { return }
+        playbackOwner = owner
+    }
+
+    /// The timer follows this open page through track changes, minimization and PiP.
+    /// No persistent alarm or background execution entitlement is required.
+    func startSleepTimer(minutes: Int) {
+        guard platform != nil, (1...180).contains(minutes) else { return }
+        cancelSleepTimer()
+        let seconds = minutes * 60
+        sleepDeadline = Date.now.addingTimeInterval(TimeInterval(seconds))
+        sleepTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+            guard !Task.isCancelled, let self else { return }
+            self.sleepDeadline = nil
+            self.sleepTask = nil
+            self.playbackOwner?.pauseForListeningBreak()
+        }
+    }
+
+    func cancelSleepTimer() {
+        sleepTask?.cancel()
+        sleepTask = nil
+        sleepDeadline = nil
+    }
+
+    private func releasePlaybackOwner() {
+        cancelSleepTimer()
+        playbackOwner = nil
+        inPictureInPicture = false
+        isVideoFullscreen = false
+        nowPlaying = nil
+    }
+
+    /// WebKit can send the fullscreen exit after PiP entry. Resolve both flags
+    /// together to keep that late exit from discarding the current presentation.
+    private func syncPresentation() {
+        guard platform != nil else { return }
+        let presentation: PlaybackPresentation = inPictureInPicture ? .pictureInPicture
+            : isVideoFullscreen ? .fullscreen : isMinimized ? .minimized : .inline
+        _ = playbackStateMachine.present(presentation, generation: playbackSnapshot.generation)
+    }
+
     /// The track the page reports as playing (YouTube Music). Ephemeral; see `NowPlayingInfo`.
     private(set) var nowPlaying: NowPlayingInfo?
     private(set) var playbackStateMachine = PlaybackStateMachine()
@@ -35,7 +85,7 @@ final class PlayerSession {
     private(set) var focusReturnRequest = 0
     private(set) var focusReturnPlatformID: String?
     private var pendingFocusReturnPlatformID: String?
-    private var accountRevision = 0
+    private var visitRevision = 0
     @ObservationIgnored private let defaults: UserDefaults
 
     private struct CachedBrowserSession {
@@ -84,7 +134,7 @@ final class PlayerSession {
 
     /// Changes whenever a different page is opened, so the screen builds a fresh web view for it.
     var openID: String {
-        "\(platform?.id ?? "")|\(startURL?.absoluteString ?? "")|\(resumePosition ?? -1)|\(resumeShouldPlay)|\(accountRevision)"
+        "\(platform?.id ?? "")|\(startURL?.absoluteString ?? "")|\(resumePosition ?? -1)|\(resumeShouldPlay)|\(visitRevision)"
     }
 
     var preloadedPlatformID: String? {
@@ -122,8 +172,8 @@ final class PlayerSession {
             summary: BrowserSessionSummary(
                 key: key,
                 platformName: model.platform.name,
-                pageTitle: model.webView.title,
-                lastSafeURL: Self.safeRestorationURL(model.currentURL ?? model.requestedStartURL),
+                pageTitle: model.containsSearch ? nil : model.webView.title,
+                lastSafeURL: model.containsSearch ? nil : Self.safeRestorationURL(model.currentURL ?? model.requestedStartURL),
                 lastAccessedAt: .now,
                 isPinned: cachedSessions[key]?.summary.isPinned ?? false,
                 isPlayingMedia: false,
@@ -184,19 +234,19 @@ final class PlayerSession {
     /// Opens a platform full screen, at its home or at `url`. Opening the platform that's
     /// already in the mini-player, without a new page, expands it instead of reloading.
     func open(_ platform: Platform, at url: URL? = nil, resumePosition: Double? = nil,
-              resumeShouldPlay: Bool = false, returnFocusToPlatformID: String? = nil) {
+              resumeShouldPlay: Bool = false, returnFocusToPlatformID: String? = nil, isSearch: Bool = false) {
         guard !cleanupPlatformIDs.contains(platform.id) else { return }
         if self.platform?.id == platform.id && url == nil {
-            isMinimized = false
-            _ = playbackStateMachine.present(.inline, generation: playbackSnapshot.generation)
+            expand()
             return
         }
-        if self.platform?.id != platform.id {
-            activeDataStoreID = nil
-            nowPlaying = nil
-        }
+        releasePlaybackOwner()
+        // A repeated explicit URL still needs a fresh view and event handlers.
+        visitRevision += 1
+        if self.platform?.id != platform.id { activeDataStoreID = nil }
         self.platform = platform
         playbackStateMachine.begin(platformID: platform.id, mediaKey: url?.absoluteString)
+        isSearchLaunch = isSearch
         startURL = url
         self.resumePosition = resumePosition
         self.resumeShouldPlay = resumeShouldPlay
@@ -211,23 +261,25 @@ final class PlayerSession {
     func minimize(ifVideoEligible isEligible: Bool = true) -> Bool {
         guard platform != nil, isEligible else { return false }
         isMinimized = true
-        _ = playbackStateMachine.present(.minimized, generation: playbackSnapshot.generation)
+        syncPresentation()
         return true
     }
 
     func expand() {
         isMinimized = false
-        _ = playbackStateMachine.present(.inline, generation: playbackSnapshot.generation)
+        syncPresentation()
     }
 
     func setVideoFullscreen(_ active: Bool) {
+        guard platform != nil else { return }
         isVideoFullscreen = active
-        _ = playbackStateMachine.present(active ? .fullscreen : .inline, generation: playbackSnapshot.generation)
+        syncPresentation()
     }
 
     func setPictureInPicture(_ active: Bool) {
-        _ = playbackStateMachine.present(active ? .pictureInPicture : (isMinimized ? .minimized : .inline),
-                                          generation: playbackSnapshot.generation)
+        guard platform != nil else { return }
+        inPictureInPicture = active
+        syncPresentation()
     }
 
     func receivePlaybackEvent(
@@ -249,8 +301,9 @@ final class PlayerSession {
 
     func close() {
         let returnPlatformID = pendingFocusReturnPlatformID
+        releasePlaybackOwner()
         platform = nil
-        nowPlaying = nil
+        isSearchLaunch = false
         startURL = nil
         resumePosition = nil
         resumeShouldPlay = false
@@ -304,7 +357,14 @@ final class PlayerSession {
         discardPreloaded(platformID: platformID)
         guard platform?.id == platformID else { return }
         activeDataStoreID = nil
-        accountRevision += 1
+        // Never replay another account's starting query when rebuilding the page.
+        if isSearchLaunch {
+            isSearchLaunch = false
+            startURL = nil
+        }
+        releasePlaybackOwner()
+        playbackStateMachine.begin(platformID: platformID)
+        visitRevision += 1
         isMinimized = false
         isVideoFullscreen = false
     }

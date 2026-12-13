@@ -1,5 +1,10 @@
 # Playback
 
+## QF-083 — Search privacy, library and playback (2026-12-13)
+
+Set a 5–90 minute sleep timer in the platform filters or Settings. It pauses the current web session. Switching pages or accounts cancels it and iOS suspension can delay it. Losing an audio output pauses web playback. Voice input preserves active playback when restoring the audio category.
+YouTube, Tubi, Pluto TV and Twitch can request Picture in Picture for an eligible visible playing video. Provider permission and iOS support are required. Device testing remains pending.
+
 ## QF-SEARCH-082 — Search and media controls (2026-12-13)
 
 The in-app mini-player chooses visible video using playback state, audibility and viewport overlap. A delayed result cannot minimize a different session. Returning without eligible video restores the full page. YouTube and YouTube Music retain their existing continuation path with single-use, source-matched snapshots. Spotify, Pandora and Amazon Music can keep an active audio session only while the provider continues audible playback. No new system Picture in Picture path is claimed.

@@ -3,6 +3,28 @@ import SwiftUI
 
 /// Local-only matching for Home. A query reaches a provider only after an explicit action.
 enum LocalSearch {
+    enum Scope: String, CaseIterable {
+        case all = "All"
+        case videos = "Videos"
+        case music = "Music"
+        case saved = "Saved"
+        case history = "History"
+
+        // Older records often lack type metadata. Use the service only for those records.
+        @MainActor func includes(_ type: MediaType, platformID: String) -> Bool {
+            switch self {
+            case .videos:
+                return type == .video || type == .liveStream ||
+                    (type == .unknown && platformID != "youtube_music" && WebModel.videoPlatformIDs.contains(platformID))
+            case .music:
+                return type == .audio || (type == .unknown &&
+                    ["youtube_music", "spotify", "amazon_music", "pandora"].contains(platformID))
+            case .all, .saved, .history:
+                return true
+            }
+        }
+    }
+
     struct FilterMatch: Identifiable, Hashable {
         var id: String { "\(platformID).\(toggle.key)" }
         let platformID: String
@@ -40,10 +62,15 @@ enum LocalSearch {
                             memberships: [SavedCollectionMembership]) -> [WatchLaterItem] {
         let platformNames = Dictionary(uniqueKeysWithValues: platforms.map { ($0.id, $0.name) })
         let collectionNames = Dictionary(uniqueKeysWithValues: collections.map { ($0.id, $0.name) })
+        var namesByItem: [String: [String]] = [:]
+        for membership in memberships {
+            if let name = collectionNames[membership.collectionID] {
+                namesByItem[membership.itemKey, default: []].append(name)
+            }
+        }
         return ranked(query, values: items) { item in
-            [item.title, item.creatorName ?? "", platformNames[item.platformID] ?? ""] + memberships.lazy
-                .filter { $0.itemKey == item.canonicalKey }
-                .compactMap { collectionNames[$0.collectionID] }
+            let fields = [item.title, item.creatorName ?? "", platformNames[item.platformID] ?? ""]
+            return fields + item.tags + (namesByItem[item.canonicalKey] ?? [])
         }
     }
 
@@ -63,12 +90,22 @@ enum LocalSearch {
     private static func ranked<Value>(_ query: String, values: [Value], candidates: (Value) -> [String]) -> [Value] {
         let query = normalized(query)
         guard !query.isEmpty else { return [] }
-        return values.enumerated().compactMap { offset, value -> (Value, Int, Int)? in
-            let score = candidates(value).map { matchScore(query, in: $0) }.min() ?? .max
-            return score == .max ? nil : (value, score, offset)
+        // Three stable buckets avoid sorting or allocating a score for every field.
+        var exact: [Value] = [], prefix: [Value] = [], partial: [Value] = []
+        for value in values {
+            var best = Int.max
+            for field in candidates(value) where !field.isEmpty {
+                best = min(best, matchScore(query, in: field))
+                if best == 0 { break }
+            }
+            switch best {
+            case 0: exact.append(value)
+            case 1: prefix.append(value)
+            case 2: partial.append(value)
+            default: break
+            }
         }
-        .sorted { $0.1 == $1.1 ? $0.2 < $1.2 : $0.1 < $1.1 }
-        .map(\.0)
+        return exact + prefix + partial
     }
 
     private static func normalized(_ value: String) -> String {
@@ -96,6 +133,7 @@ struct SearchResults: View {
 
     @AppStorage(PlatformSearchRoute.experimentalKey) private var experimental = false
     @Environment(RuleStore.self) private var ruleStore
+    @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @Environment(ConnectivityMonitor.self) private var connectivity
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var savedItems: [WatchLaterItem]
@@ -108,42 +146,47 @@ struct SearchResults: View {
         settings.filter(\.isEnabled).compactMap { ruleStore.platform(id: $0.platformID) }
     }
 
-    private var platformMatches: [Platform] {
-        Array(LocalSearch.platforms(matching: search, in: enabledPlatforms).prefix(8))
-    }
-
-    private var savedMatches: [WatchLaterItem] {
-        Array(LocalSearch.savedVideos(matching: search, items: savedItems,
-                                      platforms: ruleStore.platforms,
-                                      collections: savedCollections,
-                                      memberships: savedMemberships).prefix(8))
-    }
-
-    private var collectionMatches: [SavedCollection] {
-        Array(LocalSearch.collections(matching: search, in: savedCollections).prefix(8))
-    }
-
-    private var filterMatches: [LocalSearch.FilterMatch] {
-        Array(LocalSearch.filters(matching: search, platforms: enabledPlatforms,
-                                  toggles: ruleStore.toggles(for:)).prefix(8))
-    }
+    @State private var scope = LocalSearch.Scope.all
 
     var body: some View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let destinations = LocalSearch.searchDestinations(for: query, in: enabledPlatforms, experimental: experimental)
-        let played = LocalSearch.playback(matching: query, in: history, platforms: ruleStore.platforms)
-        let hasLocalResults = !played.isEmpty || !platformMatches.isEmpty || !savedMatches.isEmpty
+        let enabled = enabledPlatforms
+        let all = scope == .all
+        let destinations = all ? LocalSearch.searchDestinations(for: query, in: enabled, experimental: experimental) : []
+        let platformMatches = all ? LocalSearch.platforms(matching: query, in: enabled) : []
+        let filterMatches = all ? LocalSearch.filters(matching: query, platforms: enabled, toggles: ruleStore.toggles(for:)) : []
+        let collectionMatches = all || scope == .saved ? LocalSearch.collections(matching: query, in: savedCollections) : []
+        let mediaOnly = scope == .videos || scope == .music
+        let savedMatches = scope == .history ? [] : LocalSearch.savedVideos(
+            matching: query, items: mediaOnly ? savedItems.filter { scope.includes($0.mediaType, platformID: $0.platformID) } : savedItems,
+            platforms: ruleStore.platforms, collections: savedCollections, memberships: savedMemberships)
+        let played = scope == .saved ? [] : LocalSearch.playback(
+            matching: query, in: mediaOnly ? history.filter { scope.includes($0.mediaType, platformID: $0.platformID) } : history,
+            platforms: ruleStore.platforms)
+        let tracks = all || scope == .music ? LocalSearch.tracks(matching: query, in: offlineAudio.tracks) : []
+        let hasLocalResults = !tracks.isEmpty || !played.isEmpty || !platformMatches.isEmpty || !savedMatches.isEmpty
             || !collectionMatches.isEmpty || !filterMatches.isEmpty
         VStack(alignment: .leading, spacing: Space.s16) {
+            Picker("Search in", selection: $scope) {
+                ForEach(LocalSearch.Scope.allCases, id: \.self) { option in
+                    Text(LocalizedStringKey(option.rawValue)).tag(option)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(Theme.color.accent)
+            .frame(minHeight: Layout.minTap)
             if !platformMatches.isEmpty {
                 PlatformSearchSection(platforms: platformMatches, open: openPlatform)
             }
             if !savedMatches.isEmpty {
                 SavedVideoSearchSection(items: savedMatches, platforms: ruleStore.platforms, open: openSavedVideo)
             }
+            if !tracks.isEmpty {
+                OfflineTrackSearchSection(tracks: tracks)
+            }
             if !played.isEmpty {
                 SearchResultSection(title: "Playback History", symbol: "clock.arrow.circlepath") {
-                    ForEach(played.prefix(8)) { item in
+                    SearchRows(items: played) { item in
                         SearchResultButton(title: item.title,
                                            context: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
                                            symbol: "play.circle") {
@@ -188,13 +231,14 @@ struct SearchResults: View {
                 ContentUnavailableView(
                     "No Local Results",
                     systemImage: "magnifyingglass",
-                    description: query.count > 200
+                    description: !all ? Text("Try another search or choose All.") : query.count > 200
                         ? Text("Use 200 characters or fewer to search a platform.")
                         : Text("Try another search.")
                 )
                 .frame(maxWidth: .infinity)
             }
         }
+        .environment(\.searchExpansionKey, scope.rawValue + "|" + query)
         .sheet(item: $selectedFilter) { match in
             if let setting = settings.first(where: { $0.platformID == match.platformID }) {
                 FilterSearchDetail(match: match, setting: setting)
@@ -214,12 +258,61 @@ struct SearchResults: View {
     }
 }
 
+private extension EnvironmentValues {
+    @Entry var searchExpansionKey: String = ""
+}
+
+/// Expand a single result group without rerunning the parent search.
+private struct SearchRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+    @Environment(\.searchExpansionKey) private var query
+    @State private var expanded = false
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(items.prefix(expanded ? items.count : 8)) { item in row(item) }
+            if items.count > 8 {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    Text(expanded ? "Show Less" : "View All (\(items.count))")
+                        .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                }
+                .tint(Theme.color.accent)
+            }
+        }
+        .onChange(of: query) { _, _ in expanded = false }
+    }
+}
+
+private struct OfflineTrackSearchSection: View {
+    let tracks: [OfflineTrack]
+    @Environment(OfflineAudioLibrary.self) private var library
+
+    var body: some View {
+        SearchResultSection(title: "Offline Audio", symbol: "music.note") {
+            SearchRows(items: tracks) { track in
+                let playing = library.playingTrackID == track.id && library.isPlaying
+                Button {
+                    library.togglePlayback(of: track)
+                } label: {
+                    Label(track.title, systemImage: playing ? "pause.circle.fill" : "play.circle.fill")
+                        .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
+                }
+                .accessibilityLabel("\(playing ? "Pause" : "Play") \(track.title)")
+            }
+            if let error = library.lastError { Text(error).foregroundStyle(Theme.color.danger) }
+        }
+    }
+}
+
 private struct PlatformSearchSection: View {
     let platforms: [Platform]
     let open: (Platform) -> Void
     var body: some View {
         SearchResultSection(title: "Platforms", symbol: "square.grid.2x2") {
-            ForEach(platforms) { platform in
+            SearchRows(items: platforms) { platform in
                 SearchResultButton(title: platform.name, context: "Open with current start preference", symbol: platform.symbol) {
                     open(platform)
                 }
@@ -233,8 +326,8 @@ private struct SavedVideoSearchSection: View {
     let platforms: [Platform]
     let open: (WatchLaterItem) -> Void
     var body: some View {
-        SearchResultSection(title: "Saved Videos", symbol: "bookmark.fill") {
-            ForEach(items) { item in
+        SearchResultSection(title: "Saved Media", symbol: "bookmark.fill") {
+            SearchRows(items: items) { item in
                 SearchResultButton(title: item.title,
                                    context: platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID,
                                    symbol: "play.rectangle") { open(item) }
@@ -248,9 +341,10 @@ private struct CollectionSearchSection: View {
     let memberships: [SavedCollectionMembership]
     let open: (SavedCollection) -> Void
     var body: some View {
+        let counts = memberships.reduce(into: [UUID: Int]()) { $0[$1.collectionID, default: 0] += 1 }
         SearchResultSection(title: "Collections", symbol: "rectangle.stack") {
-            ForEach(collections) { collection in
-                let count = memberships.count { $0.collectionID == collection.id }
+            SearchRows(items: collections) { collection in
+                let count = counts[collection.id, default: 0]
                 SearchResultButton(title: collection.name,
                                    context: "\(count) saved \(count == 1 ? "video" : "videos")",
                                    symbol: "rectangle.stack") { open(collection) }
@@ -265,7 +359,7 @@ private struct FilterSearchSection: View {
     let open: (LocalSearch.FilterMatch) -> Void
     var body: some View {
         SearchResultSection(title: "Filters", symbol: "line.3.horizontal.decrease.circle") {
-            ForEach(matches) { match in
+            SearchRows(items: matches) { match in
                 let isOn = settings.first(where: { $0.platformID == match.platformID })?.ruleToggles[match.toggle.key]
                     ?? match.toggle.defaultOn
                 SearchResultButton(title: match.toggle.title,
@@ -383,7 +477,7 @@ private final class VoiceSearchSession: ObservableObject {
     private var recognition: SFSpeechRecognitionTask?
     private var restoreAudio: (() -> Void)?
 
-    func start(write: @escaping @MainActor @Sendable (String) -> Void) {
+    func start(player: PlayerSession, library: OfflineAudioLibrary, write: @escaping @MainActor @Sendable (String) -> Void) {
         stop()
         let token = generation
         requesting = true
@@ -411,9 +505,18 @@ private final class VoiceSearchSession: ObservableObject {
             do {
                 let audio = AVAudioSession.sharedInstance()
                 let category = audio.category, mode = audio.mode, options = audio.categoryOptions
-                try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
-                self.restoreAudio = {
-                    try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+                // Preserve Bluetooth stereo output while using the device microphone.
+                var recordingOptions: AVAudioSession.CategoryOptions = [.allowBluetoothA2DP, .mixWithOthers]
+                if audio.currentRoute.outputs.contains(where: { $0.portType == .builtInSpeaker }) {
+                    recordingOptions.insert(.defaultToSpeaker)
+                }
+                try audio.setCategory(.playAndRecord, mode: .default, options: recordingOptions)
+                self.restoreAudio = { [weak player, weak library] in
+                    guard audio.category == .playAndRecord else { return }
+                    // Deactivation interrupts an active mini-player. Restore its category in place.
+                    let playing = player.map { NowPlayingFormat.isPlaying($0.playbackSnapshot) } ?? false
+                    let keepActive = library?.isPlaying == true || playing
+                    if !keepActive { try? audio.setActive(false, options: .notifyOthersOnDeactivation) }
                     try? audio.setCategory(category, mode: mode, options: options)
                 }
                 try audio.setActive(true)
@@ -483,13 +586,14 @@ struct VoiceSearchButton: View {
     @StateObject private var voice = VoiceSearchSession()
     @Environment(\.scenePhase) private var phase
     @Environment(PlayerSession.self) private var player
+    @Environment(OfflineAudioLibrary.self) private var offlineAudio
 
     var body: some View {
         Button {
             if voice.listening { voice.stop() }
             else {
                 let target = $query
-                voice.start { target.wrappedValue = $0 }
+                voice.start(player: player, library: offlineAudio) { target.wrappedValue = $0 }
             }
         } label: {
             Image(systemName: voice.listening ? "stop.circle.fill" : "mic.fill")
@@ -505,6 +609,12 @@ struct VoiceSearchButton: View {
         .onChange(of: player.isMinimized) { _, _ in voice.stop() }
         .onChange(of: phase) { _, next in
             if next == .background || (next == .inactive && voice.listening) { voice.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { event in
+            guard voice.listening,
+                  let raw = event.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  AVAudioSession.RouteChangeReason(rawValue: raw) == .oldDeviceUnavailable else { return }
+            voice.stop()
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)) { _ in
             if voice.listening { voice.stop() }
