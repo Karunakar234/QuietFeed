@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-SEARCH-002 (part 2) — native validation (2026-12-12)
+
+Native suite on the merge passes on the iPhone 17 simulator: 276 tests, 0 failed, 1 skipped (live YouTube probe).
+
 ## QF-SEARCH-002 (part 1) — merge and store-link prompt fix (2026-12-12)
 
 Merged local QF-SOCIAL-036…074 with QF-SEARCH-001. Fixed the in-progress open-app rule gap: App/Play Store hand-off links are now hidden on all 20 non-social providers through a separate selector-only rule under the existing Stay in QuietFeed switch. JS 283/283 (was 263/283).

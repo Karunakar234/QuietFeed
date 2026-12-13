@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SEARCH-002 (part 2) — native validation of the merge (2026-12-12)
+
+Owner ran Product › Test on `2001eff`. On the physical iPhone the build succeeded but 0 tests ran (free-profile 3-app limit blocked the UI test runner; the unit test bundle failed to load on device). On the iPhone 17 simulator: 276 tests, 0 failed, 1 skipped (the live YouTube probe `providerLoadsUnderObsidianAppearance`). This covers `CandidateSearchRouteTests` (4), `PlatformSearchRouteTests`, `everyPlatformInheritsTheLogoOnlyCapsule` and `expansionPlatformsAreRegisteredOnceOverHTTPS` (failing since QF-SOCIAL-055, now passing). Candidate search routes remain unverified on live sites.
+
 ## QF-SEARCH-002 (part 1) — merge, open-app store links, validation (2026-12-12)
 
 Merged GitHub `main` (QF-SEARCH-001) into the owner's unpushed local `main` (QF-SOCIAL-036…074) as `5266acb`, keeping both; Reddit was already a verified search route locally (QF-SOCIAL-045), so it left the candidate list. The full JS suite on the merge was 263/283: the 20 `open-app-prompts` failures recorded as in-progress in QF-SOCIAL-055. Cause: on the 20 non-social providers, App/Play Store hand-off selectors were either missing or (Prime) inside the same rule as the "Open app" text pattern, and a rule's text pattern applies to all its selectors, so a store link labelled "Install" never matched. Each of those providers now has one selector-only hide rule (`itms-apps:`, `intent:`, `market:`) under its existing app-prompt key and title, so the Filters switch is unchanged; Prime's text rule drops the unreachable store selectors. `expansionPlatformsAreRegisteredOnceOverHTTPS` now expects the ad rule plus two app-prompt hide rules with one shared title. JS 283/283. Swift build and tests still pending (Xcode access here is click-only; owner to run ⌘U).

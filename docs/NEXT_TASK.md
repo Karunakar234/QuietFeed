@@ -1,10 +1,10 @@
 # Next Task
 
-## QF-SEARCH-002 — compile QF-SEARCH-001 and verify candidate search routes signed in
+## QF-SEARCH-003 — verify candidate search routes signed in
 
-QF-SEARCH-001 Swift changes (`PlatformCapabilities.swift`, `PlatformScreen.swift`, `CandidateSearchRouteTests`) were written without a Swift toolchain. First: Xcode build for testing, then `PlatformSearchRouteTests`, `CandidateSearchRouteTests`, `PlatformSearchHistoryTests` and the `everyPlatformInheritsTheLogoOnlyCapsule` test. Fix any compile errors before other work.
+QF-SEARCH-001/002 compile and pass natively (276 tests, 0 failed, iPhone 17 simulator; see TEST_STATUS). Run native tests on a simulator: the physical iPhone hits the free-profile 3-app limit.
 
-Then, in a DEBUG build launched with `-QFCandidateSearch` (combine with `-QFCandidateFooters` for social providers), signed in: for each candidate in `PlatformSearchRoute.candidatePlatformIDs`, search from page actions → Search, confirm the provider applies the query and a result opens inside QuietFeed with Back returning to results. Promote passing ones to `url(for:query:)`, update `PlatformSearchRouteTests` and the grid in `docs/PROVIDER_FEATURE_PARITY.md`.
+In a DEBUG build launched with `-QFCandidateSearch` (combine with `-QFCandidateFooters` for social providers), signed in: for each candidate in `PlatformSearchRoute.candidatePlatformIDs` (Facebook, X, Threads, TikTok, LinkedIn, Twitch, Netflix, Apple TV, Tubi, Crunchyroll, Amazon Music), search from page actions → Search, confirm the provider applies the query and a result opens inside QuietFeed with Back returning to results. Promote passing ones to `url(for:query:)`, update `PlatformSearchRouteTests`, `CandidateSearchRouteTests` and the grid in `docs/PROVIDER_FEATURE_PARITY.md`.
 
 ## QF-SOCIAL-074 — verify TikTok full-screen header
 
