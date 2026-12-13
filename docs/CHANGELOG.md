@@ -1,5 +1,16 @@
 # Development Changelog
 
+## QF-SOCIAL-078 — Revert YouTube and YouTube Music chrome to Dec 11 (2026-12-13)
+
+- **Behaviour:** at the owner's request, YouTube and YouTube Music again behave as at `ad6a156` (Dec 11).
+  - The header and footer hide while scrolling, as before.
+  - There is no full-screen video mode, Back-only view or touch reveal, and no swipe lock on watch or Shorts pages.
+  - Restored sizes: 48 pt header, 52 pt footer tabs with 20 pt icons, and the footer sits on the safe area.
+  - Removed: QF-SOCIAL-076's touch reveal and QF-SOCIAL-077's fixed bars.
+- **Regression fixed:** YouTube Music playback could have turned on the Back-only video mode. It is now detected by address only, like YouTube.
+- **Scope:** other providers keep every later fix. The `youtube_music` store-link filter rule (QF-SEARCH-002) is kept.
+- **Tests:** build passed; PlatformTabs and NavigationGuard tests 37/37 passed. Not checked on the simulator.
+
 ## QF-SOCIAL-077 — YouTube header and footer stay fixed on Home (2026-12-13)
 
 - **Behaviour:** on YouTube Home and every other non-video page, the header and footer no longer hide while scrolling, and the page starts below the header (`PlatformScreen.keepsChromeFixed`). YouTube's player pages keep touch-to-reveal (QF-SOCIAL-076). Other providers keep scroll auto-hide.

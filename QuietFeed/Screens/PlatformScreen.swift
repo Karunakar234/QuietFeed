@@ -150,9 +150,14 @@ struct PlatformScreen: View {
         #else
         let bottom = homeIndicatorHeight
         #endif
+        // YouTube and YouTube Music keep their Dec 11 footer position, on the safe area.
+        if usesClassicYouTubeChrome { return 0 }
         // The bar adds its own 4 pt below the capsule.
         return bottom > 0 ? max(0, bottom - 24) : Space.s4
     }
+    /// YouTube and YouTube Music keep the header, footer and scrolling behaviour they had before the
+    /// QF-SOCIAL-073…077 chrome changes (reverted at the person's request).
+    private var usesClassicYouTubeChrome: Bool { PlatformTabs.usesClassicYouTubeChrome(platform.id) }
     /// Keeps the floating header clear of the clock; the window's inset covers the case where the
     /// measured safe area reads zero because the screen extends under the status bar.
     private var floatingHeaderTopInset: CGFloat {
@@ -165,8 +170,9 @@ struct PlatformScreen: View {
     /// While the person scrolls down, the floating header, footer and Back step aside so the page uses
     /// the entire screen; they return when the scroll settles or reverses. VoiceOver and an open search
     /// field keep them.
-    /// Reels, TikTok and YouTube videos/Shorts play like the apps: the video runs from the top edge (under
-    /// the clock) to the home indicator, with no header or footer and only a floating Back button.
+    /// Reels and TikTok play like the apps: the video runs from the top edge (under the clock) to the home
+    /// indicator, with no header or footer and only a floating Back button. YouTube and YouTube Music are never
+    /// video pages here (`PlatformTabs.holdsVideoStill` / `hasActiveVideo` exclude them).
     private var isVideoPage: Bool {
         usesFloatingChrome && (
             PlatformTabs.holdsVideoStill(platformID: platform.id, url: model?.currentURL)
@@ -175,35 +181,14 @@ struct PlatformScreen: View {
     }
     /// TikTok's feed is itself a video surface, so removing all top chrome made the app look broken.
     /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
-    /// YouTube's player: QuietFeed's header and footer stay hidden until the screen is touched, then show
-    /// for a few seconds like YouTube's own player controls.
-    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || youTubeChromeShown }
-    private var revealsChromeOnTouch: Bool { isVideoPage && platform.id == "youtube" }
-    /// VoiceOver can't rely on a touch to reveal them, so they stay while it runs.
-    private var youTubeChromeShown: Bool { revealsChromeOnTouch && (youTubeChromeRevealed || voiceOverEnabled) }
-    @State private var youTubeChromeRevealed = false
-    @State private var youTubeChromeHide: Task<Void, Never>?
-    private func revealYouTubeChrome() {
-        guard revealsChromeOnTouch else { return }
-        withAnimation(reduceMotion ? nil : Motion.gentle) { youTubeChromeRevealed = true }
-        youTubeChromeHide?.cancel()
-        // They step aside again after 4 s without a touch.
-        youTubeChromeHide = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? nil : Motion.gentle) { youTubeChromeRevealed = false }
-        }
-    }
-    /// Where a video page starts. YouTube's watch page puts its player at the very top, so it stays below the
-    /// clock and Dynamic Island. Reels, Shorts and TikTok use the full screen, under the status bar.
+    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" }
+    /// Where a video page starts. A Facebook watch page puts its player at the very top, so it stays below the
+    /// clock and Dynamic Island. Reels and TikTok use the full screen, under the status bar.
     private func videoPageTopInset(for model: WebModel) -> CGFloat {
         model.currentURL?.path == "/watch" ? max(0, floatingHeaderTopInset - webFrame.minY) : 0
     }
-    /// YouTube keeps its header and footer fixed on Home and every other non-video page, with the page
-    /// always starting below the header (its player pages show them on touch instead).
-    private var keepsChromeFixed: Bool { platform.id == "youtube" }
     private var chromeHidden: Bool {
-        usesFloatingChrome && !keepsChromeFixed && !isVideoPage && !voiceOverEnabled && !showSearch
+        usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
     }
     @State private var overlayHeaderBottom: CGFloat?
@@ -376,8 +361,7 @@ struct PlatformScreen: View {
                         WebViewContainer(
                             model: model,
                             colorScheme: colorScheme,
-                            holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL),
-                            onTouch: { revealYouTubeChrome() }
+                            holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL)
                         )
                             .accessibilityHidden(minimized)
                             // The page fills the screen, under the status bar and the floating bars.
@@ -472,9 +456,10 @@ struct PlatformScreen: View {
                     if usesFloatingChrome && !minimized && !videoFullscreen {
                         VStack(alignment: .leading, spacing: Space.s8) {
                             // Hidden while typing so it does not cover a comment composer.
-                            if !platformTabs.isEmpty && !isKeyboardVisible && (!isVideoPage || youTubeChromeShown) {
+                            if !platformTabs.isEmpty && !isKeyboardVisible && !isVideoPage {
                                 PlatformNavigationBar(items: platformTabs, style: usesProviderAppStyle ? .capsule : .labeled,
-                                                      accent: PlatformAccentProvider.color(for: platform.id))
+                                                      accent: PlatformAccentProvider.color(for: platform.id),
+                                                      isClassicSize: usesClassicYouTubeChrome)
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
                                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
                                         if !chromeHidden { overlayFooterTop = $0 }
@@ -680,11 +665,6 @@ struct PlatformScreen: View {
         }
         .onChange(of: appliedOverlayInsets) { applyOverlayInsets() }
         .onChange(of: chromeHidden) { if !usesProviderAppStyle { applyOverlayInsets() } }
-        // Leaving YouTube's player hides the touch-revealed bars state, so the next video starts clean.
-        .onChange(of: revealsChromeOnTouch) {
-            youTubeChromeHide?.cancel()
-            youTubeChromeRevealed = false
-        }
         .onChange(of: connectivity.isOnline) { _, online in
             model?.connectivityChanged(isOnline: online)
         }
@@ -1526,6 +1506,8 @@ private struct PlatformNavigationBar: View {
     var style: Style = .labeled
     /// The platform's accent (`PlatformAccentProvider`); each app's bar carries its own colour.
     var accent: Color = ObsidianGlass.cyan
+    /// YouTube and YouTube Music keep the larger Dec 11 tabs (52 pt rows, 20 pt icons).
+    var isClassicSize = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Compact height (iPhone landscape): a shorter row, icon beside label, and a capped width, so the bar
     /// takes less of the short screen.
@@ -1597,10 +1579,10 @@ private struct PlatformNavigationBar: View {
         HStack(spacing: Space.s4) {
             ForEach(items) { item in
                 Button(action: item.action) {
-                    let layout = isShort ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 1))
+                    let layout = isShort ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: isClassicSize ? 3 : 1))
                     layout {
                         Image(systemName: item.symbol)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.system(size: isClassicSize ? 20 : 17, weight: .semibold))
                             .shadow(color: item.isActive ? .white.opacity(0.45) : .clear, radius: 6)
                         // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
                         if !dynamicTypeSize.isAccessibilitySize {
@@ -1610,7 +1592,7 @@ private struct PlatformNavigationBar: View {
                         }
                     }
                     .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.72))
-                    .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : 40)
+                    .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : (isClassicSize ? 52 : 40))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1618,7 +1600,7 @@ private struct PlatformNavigationBar: View {
                 .accessibilityAddTraits(item.isActive ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(isClassicSize ? 6 : 4)
         .platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
         .frame(maxWidth: isShort ? 520 : .infinity)
         .padding(.horizontal, Space.s12)

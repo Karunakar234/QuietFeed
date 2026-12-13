@@ -1734,8 +1734,12 @@ private func makeDefaults() -> (UserDefaults, String) {
 
     @Test func videoPlayersHoldStillWhileSwiping() {
         let still = { (id: String, url: String) in PlatformTabs.holdsVideoStill(platformID: id, url: URL(string: url)) }
-        #expect(still("youtube", "https://m.youtube.com/watch?v=abc"))
-        #expect(still("youtube", "https://m.youtube.com/shorts/abc"))
+        // YouTube keeps its Dec 11 page behaviour: its players are ordinary pages (revert of QF-SOCIAL-073…077).
+        #expect(!still("youtube", "https://m.youtube.com/watch?v=abc"))
+        #expect(!still("youtube", "https://m.youtube.com/shorts/abc"))
+        #expect(PlatformTabs.usesClassicYouTubeChrome("youtube"))
+        #expect(PlatformTabs.usesClassicYouTubeChrome("youtube_music"))
+        #expect(!PlatformTabs.usesClassicYouTubeChrome("facebook"))
         #expect(still("instagram", "https://www.instagram.com/reels/abc/"))
         #expect(still("tiktok", "https://www.tiktok.com/foryou"))
         #expect(!still("youtube", "https://m.youtube.com/"))
@@ -1764,7 +1768,8 @@ private func makeDefaults() -> (UserDefaults, String) {
         snapshot = PlaybackSnapshot(platformID: "spotify", phase: .playing)
         #expect(!PlatformTabs.hasActiveVideo(platformID: "spotify", snapshot: snapshot))
         // Social feeds autoplay inline video; only their reel addresses are full-screen (QF-SOCIAL-075).
-        for id in ["facebook", "instagram", "tiktok", "youtube"] {
+        // YouTube Music never becomes a full-screen player either; its bars stay while music plays.
+        for id in ["facebook", "instagram", "tiktok", "youtube", "youtube_music"] {
             #expect(!PlatformTabs.hasActiveVideo(platformID: id, snapshot: PlaybackSnapshot(platformID: id, phase: .playing)))
         }
     }

@@ -526,14 +526,16 @@ enum PlatformTabs {
 
     /// Full-height video players (Reels, TikTok): fixed app screens rather than scrolling documents
     /// (QF-SOCIAL-058). They get the space below QuietFeed's header, with no footer over the video.
-    /// Pages where a playing video must stay put: reels/TikTok, plus YouTube's watch and Shorts players.
-    /// The web view then never pans sideways or rubber-bands, so the video doesn't drift while swiping.
+    /// Pages where a playing video must stay put (reels/TikTok). The web view then never pans sideways or
+    /// rubber-bands, so the video doesn't drift while swiping. YouTube's players keep their own page behaviour.
     static func holdsVideoStill(platformID: String, url: URL?) -> Bool {
-        if isVideoPage(platformID: platformID, url: url) { return true }
-        guard platformID == "youtube", url?.scheme == "https", let host = url?.host?.lowercased(),
-              host == "youtube.com" || host.hasSuffix(".youtube.com") else { return false }
-        let path = url?.path.lowercased() ?? ""
-        return path == "/watch" || path.hasPrefix("/shorts/")
+        isVideoPage(platformID: platformID, url: url)
+    }
+
+    /// YouTube and YouTube Music keep the Dec 11 (`ad6a156`) chrome: auto-hiding bars, no full-screen video
+    /// mode, 48 pt header and the larger footer. The later QF-SOCIAL-073…077 changes were reverted for them.
+    static func usesClassicYouTubeChrome(_ platformID: String) -> Bool {
+        platformID == "youtube" || platformID == "youtube_music"
     }
 
     /// Every provider that can present video in QuietFeed. The playback registry owns streaming services;
@@ -549,7 +551,8 @@ enum PlatformTabs {
     /// (`holdsVideoStill`): social feeds autoplay videos inline, and YouTube keeps playing in its mini player
     /// on Home. Playback there never means a full-screen player; otherwise the feed or Home lost its header and
     /// footer after leaving a video (simulator, QF-SOCIAL-075/076).
-    static let addressDetectedVideoProviders: Set<String> = ["instagram", "facebook", "tiktok", "youtube"]
+    /// YouTube Music plays audio and video in the same page and never becomes a full-screen player.
+    static let addressDetectedVideoProviders: Set<String> = ["instagram", "facebook", "tiktok", "youtube", "youtube_music"]
 
     static func hasActiveVideo(platformID: String, snapshot: PlaybackSnapshot) -> Bool {
         guard isVideoProvider(platformID), !addressDetectedVideoProviders.contains(platformID),

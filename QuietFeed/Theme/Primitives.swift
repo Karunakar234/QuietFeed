@@ -574,7 +574,8 @@ struct WebTopBar: View {
         // Chrome, not content: the bar stops growing at the first accessibility size so its controls stay
         // inside the capsule. Larger text still reaches the page and the native sheets.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .frame(height: isShort ? 36 : 40)
+        // YouTube and YouTube Music keep their Dec 11 height.
+        .frame(height: PlatformTabs.usesClassicYouTubeChrome(platformID) ? (isShort ? 40 : 48) : (isShort ? 36 : 40))
         .foregroundStyle(ObsidianGlass.primaryText)
         .buttonStyle(.plain)
         .platformCapsuleGlass(accent: accent, underlineWidth: isCompact ? 54 : 118)
