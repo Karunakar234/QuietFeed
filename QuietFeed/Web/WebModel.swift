@@ -382,8 +382,44 @@ final class WebModel: NSObject {
             });
             window.addEventListener('popstate', apply);
             document.addEventListener('DOMContentLoaded', apply);
+            var queued = false;
+            function queueAlign() {
+                if (queued) return;
+                queued = true;
+                requestAnimationFrame(function () { queued = false; alignUnderPlayer(); });
+            }
+            window.addEventListener('scroll', queueAlign, { passive: true });
+            window.addEventListener('resize', queueAlign);
+        }
+        // The watch page's pinned rows under the player (the "All · Related · For you" chips) keep YouTube's
+        // offset for its 48px bar, which QuietFeed hides, so related videos showed through a gap between them
+        // and the player. Pin each such row at the player's bottom edge. Only rows pinned lower than the player
+        // are moved; it never changes the player or anything aligned already.
+        function alignUnderPlayer() {
+            if (!inScope(location) || location.pathname !== '/watch') return;
+            var player = document.querySelector('.player-container');
+            if (!player) return;
+            var edge = Math.round(player.getBoundingClientRect().bottom);
+            if (edge <= 0) return;
+            var chips = document.querySelectorAll('.ytChipShapeChip, ytm-chip-cloud-chip-renderer, [class*="chip-bar"]');
+            var seen = [];
+            for (var i = 0; i < chips.length; i++) {
+                for (var el = chips[i].parentElement; el && el !== document.body; el = el.parentElement) {
+                    if (seen.indexOf(el) !== -1) break;
+                    var style = getComputedStyle(el);
+                    if (style.position !== 'sticky' && style.position !== 'fixed') continue;
+                    seen.push(el);
+                    var top = parseFloat(style.top);
+                    // A row moved earlier follows the player when its height changes (rotation).
+                    if (!(top > edge) && !el.hasAttribute('data-quietfeed-under-player')) break;
+                    if (top !== edge) el.style.setProperty('top', edge + 'px', 'important');
+                    el.setAttribute('data-quietfeed-under-player', '');
+                    break;
+                }
+            }
         }
         apply();
+        alignUnderPlayer();
     })();
     """
 

@@ -1,5 +1,12 @@
 # Development Changelog
 
+## QF-SOCIAL-079 — YouTube watch page: chips row sits right under the player (2026-12-13)
+
+- **Problem:** while a video played, YouTube's pinned "All · Related · For you" row kept the offset for YouTube's own 48 px bar, which QuietFeed hides. Related videos showed through the gap between the player and the row (owner screenshot, signed in).
+- **Fix:** `youTubeStyleSource` now pins any row that holds chips and sits below the player at the player's bottom edge (`alignUnderPlayer`). It runs on load, scroll and resize, only on `/watch`, and never moves the player or rows that are already aligned.
+- **YouTube Music:** a signed-out live probe with the QuietFeed skin showed its chips row is not pinned and has no gap. Its Now Playing "Up next" panel is pinned at 64 px; that was not checked while open.
+- **Tests:** `youtube-style-adapter.test.js` 15/15 (2 new); build passed. The signed-out live probe could not show the chips row (it appears only for signed-in accounts), so the fix is not yet checked on the device.
+
 ## QF-SOCIAL-078 — Revert YouTube and YouTube Music chrome to Dec 11 (2026-12-13)
 
 - **Behaviour:** at the owner's request, YouTube and YouTube Music again behave as at `ad6a156` (Dec 11).

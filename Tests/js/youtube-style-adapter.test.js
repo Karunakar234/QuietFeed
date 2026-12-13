@@ -153,3 +153,37 @@ test('the inline ⋮ wrapper is never styled as a sheet', () => {
   assert.match(css(dom), /\.ytSpecBottomSheetLayoutContainer \{ background: var\(--qf-sheet\)/);
   dom.window.close();
 });
+
+// Watch page: the pinned chips row kept YouTube's offset for its hidden 48px bar, leaving a gap under the player
+// where related videos showed through. It is pinned at the player's bottom edge instead.
+function watch(chipTop, url = 'https://m.youtube.com/watch?v=abc') {
+  const dom = new JSDOM(`<!doctype html><html><head></head><body>
+    <div class="player-container"></div>
+    <div id="row" style="position: sticky; top: ${chipTop}px"><div><button class="ytChipShapeChip">Related</button></div></div>
+    <div id="other" style="position: sticky; top: 400px"><p>not a chip row</p></div>
+  </body></html>`, { url, runScripts: 'outside-only' });
+  const w = dom.window;
+  w.Element.prototype.getBoundingClientRect = function () {
+    return this.classList.contains('player-container') ? { top: 0, bottom: 247, height: 247 } : { top: 0, bottom: 0, height: 0 };
+  };
+  w.eval(SOURCE);
+  return dom;
+}
+
+test('the watch page chips row is pinned at the player bottom, closing the gap', () => {
+  const dom = watch(295);
+  const row = dom.window.document.getElementById('row');
+  assert.equal(row.style.top, '247px');
+  assert.equal(row.style.getPropertyPriority('top'), 'important');
+  assert.equal(dom.window.document.getElementById('other').style.top, '400px', 'rows without chips are untouched');
+  dom.window.close();
+});
+
+test('rows already at or above the player edge, and other pages, are left alone', () => {
+  let dom = watch(247);
+  assert.equal(dom.window.document.getElementById('row').hasAttribute('data-quietfeed-under-player'), false);
+  dom.window.close();
+  dom = watch(295, 'https://m.youtube.com/');
+  assert.equal(dom.window.document.getElementById('row').style.top, '295px');
+  dom.window.close();
+});

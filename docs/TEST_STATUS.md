@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| YouTube watch chips row under the player (QF-SOCIAL-079) | `node --test youtube-style-adapter.test.js`; Xcode `BuildProject`; live probe (temporary, removed) | 2026-12-13 | Working tree on `b05985b` | 15 | 15 | 0 | Signed-in device check pending | Node; iPhone 17 simulator, iOS 27.2 (probe signed out: no chips row rendered) |
 | YouTube/YouTube Music revert to Dec 11 chrome (QF-SOCIAL-078) | Xcode `BuildProject`; `RunSomeTests` (PlatformTabs, NavigationGuard) | 2026-12-13 | Working tree on `bdc5442` | 37 | 37 | 0 | Simulator UI not run | iPhone 17 simulator, iOS 27.2 |
 | YouTube fixed bars on Home (QF-SOCIAL-077) | Xcode `BuildProject`; simulator device interaction | 2026-12-13 | Working tree on `4fcc055` | 5 flows | 5 | 0 | Sticky chips row pins at y=53 while scrolled | iPhone 17 simulator, iOS 27.2, signed out |
 | YouTube touch-revealed bars (QF-SOCIAL-076) | Xcode `RunSomeTests` (PlatformTabs); simulator device interaction | 2026-12-13 | Working tree on `3d4db78` | 15 tests + 4 flows | 15 + 4 | 0 | — | iPhone 17 simulator, iOS 27.2, signed out |
