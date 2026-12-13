@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SEARCH-002 (part 1) — merge, open-app store links, validation (2026-12-12)
+
+Merged GitHub `main` (QF-SEARCH-001) into the owner's unpushed local `main` (QF-SOCIAL-036…074) as `5266acb`, keeping both; Reddit was already a verified search route locally (QF-SOCIAL-045), so it left the candidate list. The full JS suite on the merge was 263/283: the 20 `open-app-prompts` failures recorded as in-progress in QF-SOCIAL-055. Cause: on the 20 non-social providers, App/Play Store hand-off selectors were either missing or (Prime) inside the same rule as the "Open app" text pattern, and a rule's text pattern applies to all its selectors, so a store link labelled "Install" never matched. Each of those providers now has one selector-only hide rule (`itms-apps:`, `intent:`, `market:`) under its existing app-prompt key and title, so the Filters switch is unchanged; Prime's text rule drops the unreachable store selectors. `expansionPlatformsAreRegisteredOnceOverHTTPS` now expects the ad rule plus two app-prompt hide rules with one shared title. JS 283/283. Swift build and tests still pending (Xcode access here is click-only; owner to run ⌘U).
+
 ## QF-SEARCH-001 — candidate search routes and provider parity inventory (2026-12-12)
 
 Full parity request (all providers, all phases). Work possible without Xcode, devices or provider accounts:

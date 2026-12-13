@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-SEARCH-002 (part 1) — merge and store-link prompt fix (2026-12-12)
+
+Merged local QF-SOCIAL-036…074 with QF-SEARCH-001. Fixed the in-progress open-app rule gap: App/Play Store hand-off links are now hidden on all 20 non-social providers through a separate selector-only rule under the existing Stay in QuietFeed switch. JS 283/283 (was 263/283).
+
 ## QF-SEARCH-001 — candidate search routes and parity inventory (2026-12-12)
 
 Added DEBUG-only candidate search routes (`-QFCandidateSearch`) for 11 providers (Reddit since verified in QF-SOCIAL-045) so each can be checked signed in before promotion; release search is unchanged. Added `docs/PROVIDER_FEATURE_PARITY.md`, a capability inventory for all 28 providers, guarded by a JS test. JS suite passes locally; Swift not compiled (no toolchain here).
