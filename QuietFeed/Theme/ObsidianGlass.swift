@@ -559,6 +559,9 @@ struct ObsidianHomeHeader: View {
                     TextField("Search QuietFeed", text: $search)
                         .focused(searchFocused)
                         .submitLabel(.search)
+                    #if os(iOS)
+                    VoiceSearchButton(query: $search)
+                    #endif
                 }
                 .padding(.horizontal, Space.s12)
                 .frame(minHeight: 44)

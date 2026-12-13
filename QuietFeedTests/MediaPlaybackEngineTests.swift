@@ -124,6 +124,15 @@ import Testing
         #expect(instagram.externalControls == .unavailable)
     }
 
+    @Test func backgroundMusicRemainsProviderControlled() {
+        for id in ["youtube", "youtube_music", "spotify", "amazon_music", "pandora"] {
+            #expect(PlatformPlaybackCapabilities.forPlatform(id).backgroundAudio == .providerControlled)
+        }
+        for id in ["amazon_prime", "netflix", "instagram", "unknown"] {
+            #expect(PlatformPlaybackCapabilities.forPlatform(id).backgroundAudio == .unavailable)
+        }
+    }
+
     @Test func miniPlayerSizingAndClampingStayInsideSafeBounds() {
         let small = MiniPlayerLayout.size(preferredWidth: 80, availableWidth: 390)
         let large = MiniPlayerLayout.size(preferredWidth: 400, availableWidth: 390)

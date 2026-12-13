@@ -129,6 +129,53 @@ final class WebModel: NSObject {
         webView.evaluateJavaScript("window.__quietfeedFacebook?.compose(\(photos))")
     }
 
+    /// Explicit handoff only. The site renders its own suggestions. Never read them,
+    /// submit the form, or inject a query into an authentication or embedded frame.
+    func openWebsiteSearch(_ text: String) async -> Bool {
+        guard !hasShutdown, activeTab == nil, text.count <= 200,
+              let host = platform.baseUrl.host?.lowercased(),
+              webView.url?.scheme == "https", webView.url?.host?.lowercased() == host else { return false }
+        let result = try? await webView.callAsyncJavaScript(Self.websiteSearchScript,
+            arguments: ["expectedHost": host, "query": text], in: nil, contentWorld: .page)
+        return result as? Bool == true
+    }
+
+    static let websiteSearchScript = #"""
+    const allowedPage = () => location.protocol === 'https:' && location.hostname === expectedHost &&
+      !/(?:^|\/)(?:login|signin|auth|password|checkout)(?:\/|$)/i.test(location.pathname);
+    if (!allowedPage()) return false;
+    const visible = el => {
+      if (el.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+      const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' &&
+        style.display !== 'none' && Number(style.opacity) > 0;
+    };
+    const findField = () => Array.from(document.querySelectorAll(
+      'input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
+    )).find(el => visible(el) && !el.disabled && !el.readOnly &&
+      ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"])'));
+    let field = findField();
+    if (!field) {
+      const trigger = Array.from(document.querySelectorAll(
+        'button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]'
+      )).find(el => visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
+      if (!trigger) return false;
+      trigger.click();
+      for (let i = 0; i < 8 && !field; i++) {
+        await new Promise(resolve => setTimeout(resolve, 80));
+        field = findField();
+      }
+    }
+    if (!field || !allowedPage()) return false;
+    field.focus();
+    if (document.activeElement !== field || !allowedPage() || field !== findField()) return false;
+    if (query) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, query);
+      field.dispatchEvent(new Event('input', {bubbles:true}));
+    }
+    return true;
+    """#
+
     /// Opens Facebook's own search (its control or search page) from QuietFeed's Facebook header.
     func openFacebookSearch() {
         guard platform.id == "facebook", !hasShutdown else { return }
@@ -236,6 +283,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var playbackProgressHandler: ((URL, Double, Bool, MediaMetadata?, String?) -> Void)?
     @ObservationIgnored private var playbackStateHandler: ((PlaybackPhase, Double, Double?) -> Void)?
     @ObservationIgnored private var isApplicationActive = true
+    @ObservationIgnored private var backgroundGeneration = 0
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
     @ObservationIgnored private var wasPlayingBeforeAudioInterruption = false
@@ -879,6 +927,7 @@ final class WebModel: NSObject {
     func park() {
         guard !hasShutdown else { return }
         logPrimeLifecycle("park")
+        backgroundGeneration += 1
         if platform.id == "amazon_prime" {
             pictureInPictureCloseTask?.cancel()
             pictureInPictureCloseTask = nil
@@ -894,6 +943,8 @@ final class WebModel: NSObject {
     func unpark() {
         guard !hasShutdown else { return }
         logPrimeLifecycle("unpark")
+        isApplicationActive = true
+        backgroundGeneration += 1
         if platform.id == "amazon_prime" {
             pictureInPictureCloseTask?.cancel()
             pictureInPictureCloseTask = nil
@@ -1058,19 +1109,22 @@ final class WebModel: NSObject {
           var selectedVideo = null;
           if (\(enabled ? "true" : "false")) {
             var videos = Array.from(document.querySelectorAll('video'));
-            var candidates = videos.filter(function (candidate) {
-              var bounds = candidate.getBoundingClientRect();
-              return !candidate.ended && candidate.readyState >= 2 && candidate.videoWidth > 0 &&
-                bounds.width > 0 && bounds.height > 0;
+            // Rank just the visible portion. A muted preview below the fold must
+            // not replace the movie the viewer is watching.
+            var best = -1;
+            videos.forEach(function (video) {
+              if (video.ended || video.error || video.readyState < 2 || !video.videoWidth ||
+                  video.closest('[hidden],[inert],[aria-hidden="true"]')) return;
+              var style = getComputedStyle(video);
+              if (style.visibility !== 'visible' || Number(style.opacity) === 0) return;
+              var b = video.getBoundingClientRect();
+              var w = Math.min(innerWidth, b.right) - Math.max(0, b.left);
+              var h = Math.min(innerHeight, b.bottom) - Math.max(0, b.top);
+              if (w <= 0 || h <= 0) return;
+              var audible = !video.muted && video.volume > 0;
+              var score = (video.paused ? 0 : audible ? 4 : 2) + w * h / (innerWidth * innerHeight);
+              if (score > best) { selectedVideo = video; best = score; }
             });
-            candidates.sort(function (left, right) {
-              function score(candidate) {
-                var bounds = candidate.getBoundingClientRect();
-                return bounds.width * bounds.height + (candidate.paused ? 0 : 10000000);
-              }
-              return score(right) - score(left);
-            });
-            selectedVideo = candidates[0] || null;
             if (!selectedVideo) return false;
           }
           var styleID = 'quietfeed-mini-player-style';
@@ -1277,11 +1331,12 @@ final class WebModel: NSObject {
     func applicationWillResignActive() {
         guard !hasShutdown else { return }
         logPrimeLifecycle("app-inactive")
+        backgroundGeneration += 1
         isApplicationActive = false
         notePlaybackBeforeBackground()
     }
 
-    func applicationBecameActive(miniPlayerMode: Bool) {
+    func applicationBecameActive(miniPlayerMode: Bool, onMissingVideo: (() -> Void)? = nil) {
         guard !hasShutdown else { return }
         logPrimeLifecycle("app-active")
         isApplicationActive = true
@@ -1289,7 +1344,10 @@ final class WebModel: NSObject {
         pictureInPictureCloseTask = nil
         // Foregrounding must mirror SwiftUI's player state. This only toggles page styling;
         // it does not navigate, replace the media element, or disturb playback state.
-        setMiniPlayerMode(miniPlayerMode)
+        backgroundGeneration += 1
+        setMiniPlayerMode(miniPlayerMode) { found in
+            if miniPlayerMode && !found { onMissingVideo?() }
+        }
         exitPictureInPicture()
     }
 
@@ -1324,7 +1382,9 @@ final class WebModel: NSObject {
         diagnostics.summary()
     }
 
-    private var playsInBackground: Bool { platform.id == "youtube" || platform.id == "youtube_music" }
+    private var playsInBackground: Bool {
+        PlatformPlaybackCapabilities.forPlatform(platform.id).backgroundAudio.isAvailable
+    }
 
     /// Called as the app starts leaving the foreground, before iOS pauses anything: remembers
     /// which media the person actually has playing, so a paused song stays paused.
@@ -1333,7 +1393,9 @@ final class WebModel: NSObject {
         guard playsInBackground else { return }
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
-          media.__quietfeedWasPlaying = !media.paused && !media.ended;
+          media.__quietfeedWasPlaying = !media.paused && !media.ended && !media.muted &&
+            media.volume > 0 && !media.error && media.currentSrc
+              ? {source: media.currentSrc, generation: \(backgroundGeneration)} : null;
         });
         """)
     }
@@ -1343,24 +1405,39 @@ final class WebModel: NSObject {
     /// apps' audio, and leaving QuietFeed with a paused video shouldn't stop someone's music.
     func continuePlaybackInBackground() {
         guard !hasShutdown else { return }
-        guard playsInBackground else { return }
+        guard playsInBackground, !isApplicationActive else { return }
+        let generation = backgroundGeneration
+        // Other music sites own their transport. Keep their existing audio
+        // session available only if they are still playing on background entry.
+        let mayResume = platform.id == "youtube" || platform.id == "youtube_music"
         let source = """
         (function () {
           var resumed = 0;
           document.querySelectorAll('video, audio').forEach(function (media) {
-            if (!media.__quietfeedWasPlaying) return;
+            var previous = media.__quietfeedWasPlaying;
+            if (!previous || previous.generation !== \(generation)) return;
+            delete media.__quietfeedWasPlaying;
+            if (previous.source !== media.currentSrc || media.ended || media.error ||
+                media.muted || media.volume <= 0) return;
+            if (media.paused) {
+              if (!\(mayResume ? "true" : "false")) return;
+              media.play().catch(function () {});
+            }
             resumed++;
-            if (media.paused) media.play().catch(function () {});
           });
           return resumed;
         })();
         """
         webView.evaluateJavaScript(source) { [weak self] result, _ in
-            guard let self, !self.hasShutdown, let resumed = result as? Int, resumed > 0 else { return }
+            guard let self, !self.hasShutdown, !self.isApplicationActive,
+                  self.backgroundGeneration == generation,
+                  let resumed = result as? Int, resumed > 0 else { return }
             #if canImport(AVFAudio) && !os(macOS)
             AVAudioSession.sharedInstance().activate { _, _ in }
             #endif
-            self.webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+            if mayResume {
+                self.webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+            }
         }
     }
 

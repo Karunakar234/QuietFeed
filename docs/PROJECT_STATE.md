@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SEARCH-082 — Search and media controls (2026-12-13)
+
+Home searches saved media and playback history. Settings → Search can hide and pause remembered searches or opt into candidate destinations. Home and platform bars offer on-device voice input on iOS. Website suggestions require a matching search control on the provider page. Media selection and background transitions have fixture coverage. Native build, permissions and signed-in behavior await device verification.
+
 ## QF-SEARCH-081 — Search from Home and local suggestions (2026-12-13)
 
 Home uses enabled release routes. Provider search filters local history and supports individual removal. Focus blocks shortcut searches before navigation and history writes. Native validation is pending.

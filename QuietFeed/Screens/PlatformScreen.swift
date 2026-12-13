@@ -69,6 +69,7 @@ struct PlatformScreen: View {
     @State private var showFilters = false
     @State private var showSessions = false
     @State private var showSearch = false
+    @AppStorage(PlatformSearchRoute.experimentalKey) private var experimentalSearch = false
     @State private var showPlatformSwitcher = false
     @State private var miniControlsShown = false
     @State private var miniControlsHideTask: Task<Void, Never>?
@@ -695,9 +696,15 @@ struct PlatformScreen: View {
                 // Also covers a glance at Control Center (inactive and straight back), which
                 // would otherwise leave the video floating over QuietFeed itself.
                 #if os(iOS)
-                model?.applicationBecameActive(
+                let generation = session.playbackSnapshot.generation
+                let owner = model
+                owner?.applicationBecameActive(
                     miniPlayerMode: session.webViewPresentation == .miniPlayer
-                )
+                ) { [weak owner] in
+                    guard let owner, self.model === owner, session.isMinimized,
+                          session.playbackSnapshot.generation == generation else { return }
+                    expand()
+                }
                 #endif
             }
         }
@@ -764,7 +771,10 @@ struct PlatformScreen: View {
         VStack(spacing: 0) {
             platformWebTopBar
             if showSearch {
-                PlatformSearchBar(platform: platform) { url, text in
+                PlatformSearchBar(platform: platform, websiteSearch: { text in
+                    guard let model, !session.cleanupPlatformIDs.contains(platform.id) else { return false }
+                    return await model.openWebsiteSearch(text)
+                }) { url, text in
                     guard !session.cleanupPlatformIDs.contains(platform.id) else { return }
                     session.open(platform, at: url)
                     PlatformSearchHistory().record(text, platformID: platform.id)
@@ -811,7 +821,7 @@ struct PlatformScreen: View {
             filtersPaused: filtersPaused,
             onToggleFilters: { toggleFilters() },
             onOpenInSafari: openInSafari,
-            onSearch: PlatformSearchRoute.supports(platform.id, includeCandidates: PlatformSearchRoute.candidatesEnabledAtLaunch) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
+            onSearch: PlatformSearchRoute.supports(platform.id, includeCandidates: experimentalSearch || PlatformSearchRoute.candidatesEnabledAtLaunch) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
             authStatus: model?.authStatus ?? .unknown,
             onSignIn: { showLoginMethods = true },
             onSwitchPlatform: { showPlatformSwitcher = true },
@@ -957,7 +967,13 @@ struct PlatformScreen: View {
 
     private func minimize() {
         guard let model else { return }
-        model.setMiniPlayerMode(true) { succeeded in
+        let generation = session.playbackSnapshot.generation
+        model.setMiniPlayerMode(true) { [weak model] succeeded in
+            guard let model, self.model === model, session.platform?.id == platform.id,
+                  session.playbackSnapshot.generation == generation else {
+                if succeeded, !session.isMinimized { model?.setMiniPlayerMode(false) }
+                return
+            }
             if succeeded {
                 updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
                 accessibilityFocus = .miniPlayer
@@ -1627,23 +1643,32 @@ private struct PlatformNavigationBar: View {
 }
 
 /// Platform search as a glass bar beneath the header: one field, this platform's recent searches, and
-/// navigation through the existing `PlatformSearchRoute` in the current session. It opens only where a
-/// route is verified, and it replaces the old sheet so the platform has one search surface.
+/// navigation through PlatformSearchRoute. Additional routes are opt-in and labeled.
 private struct PlatformSearchBar: View {
     let platform: Platform
+    let websiteSearch: (String) async -> Bool
     let open: (URL, String) -> Void
     let onClose: () -> Void
     @State private var query = ""
     @State private var recent: [PlatformSearchHistoryEntry] = []
+    @AppStorage(PlatformSearchHistory.enabledKey) private var remember = true
+    @AppStorage(PlatformSearchRoute.experimentalKey) private var experimental = false
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @State private var notice: String?
+    @State private var presentingWebsite = false
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
             HStack(spacing: Space.s8) {
+                #if os(iOS)
+                VoiceSearchButton(query: $query)
+                #else
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(ObsidianGlass.secondaryText)
                     .accessibilityHidden(true)
+                #endif
                 TextField("Search \(platform.name)", text: $query)
                     .focused($focused)
                     .submitLabel(.search)
@@ -1671,7 +1696,30 @@ private struct PlatformSearchBar: View {
             .background(ObsidianGlass.glassSurface, in: Capsule())
             .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
 
-            let matches = PlatformSearchHistory.suggestions(for: query, in: recent)
+            Button {
+                guard connectivity.isOnline else { notice = "Connect to search this website."; return }
+                guard query.count <= 200 else { notice = "Use 200 characters or fewer."; return }
+                focused = false
+                presentingWebsite = true
+                let text = query
+                Task {
+                    let opened = await websiteSearch(text)
+                    presentingWebsite = false
+                    if opened { onClose() }
+                    else { notice = "Website search is unavailable here. Use the keyboard Search key or try the site’s own menu." }
+                }
+            } label: {
+                Label(query.isEmpty ? "Use website suggestions" : "Send query to website for suggestions", systemImage: "globe")
+                    .font(.subheadline)
+                    .frame(minHeight: Layout.minTap)
+            }
+            .disabled(presentingWebsite)
+            .foregroundStyle(ObsidianGlass.cyan)
+            if !PlatformSearchRoute.supports(platform.id) {
+                Text("Experimental search · Results may require sign-in.").font(.caption)
+            }
+            if let notice { Text(notice).font(.footnote) }
+            let matches = PlatformSearchHistory.suggestions(for: query, in: remember ? recent : [])
             if !matches.isEmpty {
                 VStack(alignment: .leading, spacing: Space.s4) {
                     Text("Recent searches")
@@ -1726,16 +1774,22 @@ private struct PlatformSearchBar: View {
         }
         .padding(.horizontal, 12)
         .padding(.bottom, Space.s8)
-        .onAppear {
-            recent = PlatformSearchHistory().entries(for: platform.id)
-            focused = true
+        .onAppear { focused = true }
+        .onChange(of: remember, initial: true) { _, enabled in
+            recent = enabled ? PlatformSearchHistory().entries(for: platform.id) : []
         }
+        .onChange(of: query) { _, _ in notice = nil }
     }
 
     /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
     private func run(_ text: String) {
+        guard !presentingWebsite else { return }
+        guard connectivity.isOnline else { notice = "Connect to search this website."; return }
         guard let url = PlatformSearchRoute.url(for: platform.id, query: text,
-                                                includeCandidates: PlatformSearchRoute.candidatesEnabledAtLaunch) else { return }
+                                                includeCandidates: experimental || PlatformSearchRoute.candidatesEnabledAtLaunch) else {
+            notice = "Enter a valid search of up to 200 characters."
+            return
+        }
         open(url, text)
         onClose()
     }

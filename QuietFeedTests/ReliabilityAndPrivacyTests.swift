@@ -393,6 +393,35 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(results.first === exact)
     }
 
+    @Test func localMediaSearchMatchesCreatorsAndHistoryButNeverURLs() throws {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=private-key"))
+        let saved = WatchLaterItem(canonicalKey: "saved", platformID: "youtube", url: url, title: "Sunrise")
+        saved.creatorName = "Café Studio"
+        let played = PlaybackHistoryItem(canonicalKey: "played", platformID: "youtube", url: url,
+                                         title: "Morning mix", position: 60, wasPlaying: false, accountID: nil)
+        played.creatorName = saved.creatorName
+        let results = LocalSearch.savedVideos(matching: "cafe", items: [saved], platforms: platforms,
+                                              collections: [], memberships: [])
+        #expect(results.first === saved)
+        for term in ["cafe", "MORNING", "YouTube"] {
+            let matches = LocalSearch.playback(matching: term, in: [played], platforms: platforms)
+            #expect(matches.first === played)
+        }
+        #expect(LocalSearch.playback(matching: "private-key", in: [played], platforms: platforms).isEmpty)
+        #expect(LocalSearch.playback(matching: " ", in: [played], platforms: platforms).isEmpty)
+    }
+
+    @Test func experimentalSearchIsExplicitAndRespectsEnabledPlatforms() {
+        let baseline = LocalSearch.searchDestinations(for: "music", in: platforms)
+        let expanded = LocalSearch.searchDestinations(for: "music", in: platforms, experimental: true)
+        let additional = Set(expanded.map(\.id)).subtracting(baseline.map(\.id))
+        #expect(additional == Set(PlatformSearchRoute.candidatePlatformIDs))
+        #expect(additional.count == 11)
+        let restricted = platforms.filter { $0.id == "tubi" }
+        #expect(LocalSearch.searchDestinations(for: "..", in: restricted, experimental: true).isEmpty)
+        #expect(LocalSearch.searchDestinations(for: "news", in: restricted, experimental: true).count == 1)
+    }
+
     @Test func homeSearchOnlyOffersEnabledReleaseDestinations() throws {
         let enabled = platforms.filter { $0.id != "youtube_music" }
         let destinations = LocalSearch.searchDestinations(for: "quiet & travel", in: enabled)
@@ -702,6 +731,22 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(history.entries(for: "reddit") == [first])
         history.remove(first, platformID: "reddit")
         #expect(history.entries(for: "reddit").isEmpty)
+    }
+
+    @Test func turningOffHistoryHidesOldEntriesAndRejectsNewWrites() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("old", platformID: "youtube")
+        defaults.set(false, forKey: PlatformSearchHistory.enabledKey)
+        #expect(history.entries(for: "youtube").isEmpty)
+        history.record("private", platformID: "youtube")
+        defaults.set(true, forKey: PlatformSearchHistory.enabledKey)
+        #expect(history.entries(for: "youtube").map(\.query) == ["old"])
+        defaults.set(false, forKey: PlatformSearchHistory.enabledKey)
+        history.clear(platformIDs: ["youtube"])
+        defaults.set(true, forKey: PlatformSearchHistory.enabledKey)
+        #expect(history.entries(for: "youtube").isEmpty)
     }
 
     @Test func recordsNewestFirstAndMovesRepeatsToTheFront() {

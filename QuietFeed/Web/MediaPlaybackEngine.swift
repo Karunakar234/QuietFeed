@@ -157,7 +157,7 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
                          playbackPosition: .verified, seeking: .providerControlled,
                          externalControls: .providerControlled, airPlay: .providerControlled,
                          restoration: .verified)
-        case "spotify", "pandora":
+        case "spotify", "pandora", "amazon_music":
             return .init(inlinePlayback: .providerControlled, fullscreen: .unavailable,
                          inAppMiniPlayer: .unavailable, pictureInPicture: .unavailable,
                          backgroundAudio: .providerControlled, metadata: .providerControlled,

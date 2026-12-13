@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-SEARCH-082 website, media and inventory | node --test search-media-bridge.test.js provider-parity-doc.test.js | 2026-12-13 | Changes on 3bab591 | 14 | 14 | 0 | 0 | Node and jsdom. Swift suites and signed-in device testing pending. |
 | Home search provider inventory (QF-SEARCH-081) | `node --test provider-parity-doc.test.js` | 2026-12-13 | Changes on `f0b9923` | 4 | 4 | 0 | 0 | Registry and documentation consistency only. New Swift tests await Xcode 27.2. |
 | Platform switching and website controls (QF-PROVIDER-080) | `node --test --test-force-exit scroll-chrome.test.js open-app-prompts.test.js social-sponsored.test.js` plus `provider-parity-doc.test.js` | 2026-12-13 | Changes on `39629ab` | 58 | 58 | 0 | Swift, simulator and live site checks pending | Node 24, jsdom |
 | YouTube watch chips row under the player (QF-SOCIAL-079) | `node --test youtube-style-adapter.test.js`; Xcode `BuildProject`; live probe (temporary, removed) | 2026-12-13 | Working tree on `b05985b` | 15 | 15 | 0 | Signed-in device check pending | Node; iPhone 17 simulator, iOS 27.2 (probe signed out: no chips row rendered) |

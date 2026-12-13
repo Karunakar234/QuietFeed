@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-SEARCH-082 — Search and media controls (2026-12-13)
+
+With Xcode 27.2, run LocalSearchTests, PlatformSearchHistoryTests, CandidateSearchRouteTests and MediaPlaybackEngineTests. Check permission denial, on-device dictation, stopping after 15 seconds, app switching and restoration of audio routes on an iPhone. Confirm no query leaves the device before an explicit handoff or search. Test history disabled across relaunch, clear while disabled, offline and Focus. Verify the 11 experimental destinations signed in before promoting any route. Check video switching, speaker and headphone audio, paused tracks and app foreground recovery. Keep the existing validation list below.
+
 ## QF-SEARCH-081 — Validate Home and platform search
 
 Run LocalSearchTests and PlatformSearchHistoryTests with Xcode 27.2. On Home, check YouTube, YouTube Music, Prime Video and Reddit, then disable one and verify its action disappears. Try offline, active Focus and a search shortcut. Confirm blocked searches do not enter history. Check keyboard and VoiceOver in landscape, switching providers mid-query, removing one recent item and clearing the list.

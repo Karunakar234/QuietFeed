@@ -45,7 +45,7 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | Pluto TV (`pluto_tv`) | IVP | M | NA | IVP | P | M | M | NA | NA |
 | ZEE5 (`zee5`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
 | Pandora (`pandora`) | IVP | M | NA | IVP | P | M | NA | IVP | M |
-| Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | M | NA | M | M |
+| Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | M | NA | IVP | M |
 | Twitch (`twitch`) | IVP | IVP | NA | IVP | P | M | M | M | NA |
 | Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
 | Facebook (`facebook`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
@@ -55,13 +55,13 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | TikTok (`tiktok`) | V | IVP | NA | IVP | IVP | NA | NA | NA | NA |
 | LinkedIn (`linkedin`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
 
-Column sources: Search `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates need DEBUG `-QFCandidateSearch`); Nav bar `PlatformTabs`
+Column sources: Search `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates require Settings → Search → Experimental platform search or the DEBUG launch flag); Nav bar `PlatformTabs`
 (candidates need DEBUG `-QFCandidateFooters`; Facebook uses the live destination bridge); Sign-in
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `TrackButtons`.
 
-**Counted from this grid (2026-12-12):** 168 applicable cells (84 NA excluded): 7 V, 96 IVP, 11 P, 40 M, 14 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **61.3%** (103/168). The low
+**Counted from this grid (2026-12-13):** 168 applicable cells (84 NA excluded): 7 V, 97 IVP, 11 P, 39 M, 14 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **61.9%** (104/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares
@@ -186,7 +186,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: M (route unknown). Background audio provider controlled; track buttons M.
 
 ### amazon_music
-- Search: candidate `music.amazon.com/search/<query>`. Track buttons and background audio: M.
+- Search: candidate `music.amazon.com/search/<query>`. Track buttons remain missing. Background audio depends on an already playing provider stream.
 
 ## Native modules and other targets
 

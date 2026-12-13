@@ -58,8 +58,9 @@ struct PlatformCapabilities {
                     availability: supportsPiP ? .dependsOnSite : .unavailable,
                     note: supportsPiP ? "Use the Picture in Picture control during playback. The video and iOS settings decide." : nil),
             Feature(title: "Background audio",
-                    availability: .dependsOnSite,
-                    note: "Playback continues when the site allows it."),
+                    availability: PlatformPlaybackCapabilities.forPlatform(platform.id).backgroundAudio.isAvailable
+                        ? .dependsOnSite : .unavailable,
+                    note: "Only supported players can continue when you leave QuietFeed."),
             Feature(title: "Mini-player song controls",
                     availability: hasTrackButtons ? .available : .unavailable,
                     note: nil),
@@ -79,6 +80,7 @@ struct PlatformCapabilities {
 /// Server-side checks: HBO Max, Disney+, and Peacock returned 404 for their `?q=` pages; Netflix and
 /// Instagram require sign-in; Paramount+, Hulu, and YouTube Music were inconclusive.
 enum PlatformSearchRoute {
+    static let experimentalKey = "experimentalPlatformSearch"
     static func url(for platformID: String, query rawQuery: String) -> URL? {
         let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty, query.count <= 200 else { return nil }
@@ -105,7 +107,7 @@ enum PlatformSearchRoute {
     }
 
     /// The verified route, or, when `includeCandidates` is set, a candidate route for a platform without one.
-    /// Validation is identical for both; only DEBUG builds launched with `-QFCandidateSearch` pass `true`.
+    /// Home and the platform bar can opt in. Shortcuts and history use verified routes only.
     static func url(for platformID: String, query rawQuery: String, includeCandidates: Bool) -> URL? {
         if let verified = url(for: platformID, query: rawQuery) { return verified }
         return includeCandidates ? candidateURL(for: platformID, query: rawQuery) : nil
@@ -121,7 +123,7 @@ enum PlatformSearchRoute {
     }
 
     /// DEBUG only: offers candidate search routes (`-QFCandidateSearch`) so each can be checked in a
-    /// signed-in WebView before it is promoted to the verified list above. Release builds never do.
+    /// signed-in WebView. Release users have a separate, opt-in experiment.
     static var candidatesEnabledAtLaunch: Bool {
         #if DEBUG
         ProcessInfo.processInfo.arguments.contains("-QFCandidateSearch")
@@ -151,6 +153,7 @@ enum PlatformSearchRoute {
         }
         /// The query as a single path segment: `/`, `?`, `#` and `;` are escaped so it cannot leave the route.
         func pathRoute(_ base: String) -> URL? {
+            guard query != ".", query != ".." else { return nil }
             var allowed = CharacterSet.urlPathAllowed
             allowed.remove(charactersIn: "/?#;")
             guard let segment = query.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
@@ -183,6 +186,8 @@ struct PlatformSearchHistoryEntry: Codable, Equatable {
 /// page opened, and only if `PlatformSearchRoute` accepts it and it contains no URL.
 struct PlatformSearchHistory {
     static let retention = 10
+    static let enabledKey = "rememberPlatformSearches"
+    private var enabled: Bool { (defaults.object(forKey: Self.enabledKey) as? Bool) ?? true }
 
     private let defaults: UserDefaults
 
@@ -198,7 +203,7 @@ struct PlatformSearchHistory {
 
     /// Stored queries, most recent first. Entries that no longer pass `isStorable` are dropped on read.
     func entries(for platformID: String) -> [PlatformSearchHistoryEntry] {
-        guard let data = defaults.data(forKey: Self.key(platformID)),
+        guard enabled, let data = defaults.data(forKey: Self.key(platformID)),
               let stored = try? JSONDecoder().decode([PlatformSearchHistoryEntry].self, from: data) else { return [] }
         return stored.filter { Self.isStorable($0.query, platformID: platformID) }
     }
@@ -218,6 +223,7 @@ struct PlatformSearchHistory {
     }
 
     func remove(_ entry: PlatformSearchHistoryEntry, platformID: String) {
+        guard enabled else { return }
         let kept = entries(for: platformID).filter { $0 != entry }
         if kept.isEmpty { clear(platformIDs: [platformID]); return }
         if let data = try? JSONEncoder().encode(kept) { defaults.set(data, forKey: Self.key(platformID)) }
@@ -226,7 +232,7 @@ struct PlatformSearchHistory {
     /// Records a successful search. A repeated query moves to the front rather than duplicating.
     func record(_ query: String, platformID: String, at date: Date = .now) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard Self.isStorable(trimmed, platformID: platformID) else { return }
+        guard enabled, Self.isStorable(trimmed, platformID: platformID) else { return }
         var list = entries(for: platformID).filter { $0.query.caseInsensitiveCompare(trimmed) != .orderedSame }
         list.insert(PlatformSearchHistoryEntry(query: trimmed, searchedAt: date), at: 0)
         list = Array(list.prefix(Self.retention))

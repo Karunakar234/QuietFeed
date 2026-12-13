@@ -1,5 +1,11 @@
 # Home
 
+## QF-SEARCH-082 — Search and media controls (2026-12-13)
+
+Type a title, creator or platform to find saved items and playback history. Each section shows up to eight matches. Playback History uses the existing account-aware resume path. Search text stays local until a user chooses a platform. Settings → Search → Experimental platform search adds 11 optional destinations to the four default routes. Experimental searches stay out of recent searches. Turning off Remember platform searches hides stored entries and stops new writes. Clear Search History remains available separately.
+
+The microphone appears in Home and platform search on iOS. Speech recognition requires on-device support for the current locale and user permission. Audio is processed in memory. Stop with the mic control or wait up to 15 seconds. Review text before submitting.
+
 ## QF-SEARCH-081 — Search on a platform
 
 Home builds choices from enabled settings in display order and checks the release version of `PlatformSearchRoute`. Selecting a service opens the query through the normal Home navigation path. Offline and Focus checks precede navigation. Typing alone never contacts a provider.

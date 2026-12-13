@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-SEARCH-082 — Search and media controls (2026-12-13)
+
+Tap Use website suggestions to hand input to a visible site search field on the platform’s HTTPS host. With text present, the button explicitly sends that query to the site. The website owns results and suggestions. The bridge neither submits forms nor reads suggestion text. Unsupported pages keep the native search bar. Experimental routes require explicit opt-in or the existing DEBUG launch argument. Shortcuts keep the verified route list.
+
 ## QF-SEARCH-081 — Local search history
 
 PlatformSearchBar ranks recent searches by prefix then substring, preserving recency within each group. The list scrolls after three rows. Remove one query with its labeled x button or clear this platform’s history with the field empty. Changing platform resets the search view. No autocomplete service is contacted.

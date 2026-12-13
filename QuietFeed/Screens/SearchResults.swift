@@ -41,7 +41,7 @@ enum LocalSearch {
         let platformNames = Dictionary(uniqueKeysWithValues: platforms.map { ($0.id, $0.name) })
         let collectionNames = Dictionary(uniqueKeysWithValues: collections.map { ($0.id, $0.name) })
         return ranked(query, values: items) { item in
-            [item.title, platformNames[item.platformID] ?? ""] + memberships.lazy
+            [item.title, item.creatorName ?? "", platformNames[item.platformID] ?? ""] + memberships.lazy
                 .filter { $0.itemKey == item.canonicalKey }
                 .compactMap { collectionNames[$0.collectionID] }
         }
@@ -51,9 +51,13 @@ enum LocalSearch {
         ranked(query, values: collections) { [$0.name] }
     }
 
-    /// Only enabled platforms with a release search route. No requests while typing.
-    static func searchDestinations(for query: String, in enabled: [Platform]) -> [Platform] {
-        enabled.filter { PlatformSearchRoute.url(for: $0.id, query: query) != nil }
+    static func playback(matching query: String, in items: [PlaybackHistoryItem], platforms: [Platform]) -> [PlaybackHistoryItem] {
+        let names = Dictionary(uniqueKeysWithValues: platforms.map { ($0.id, $0.name) })
+        return ranked(query, values: items) { [$0.title, $0.creatorName ?? "", names[$0.platformID] ?? ""] }
+    }
+
+    static func searchDestinations(for query: String, in enabled: [Platform], experimental: Bool = false) -> [Platform] {
+        enabled.filter { PlatformSearchRoute.url(for: $0.id, query: query, includeCandidates: experimental) != nil }
     }
 
     private static func ranked<Value>(_ query: String, values: [Value], candidates: (Value) -> [String]) -> [Value] {
@@ -83,11 +87,14 @@ enum LocalSearch {
 
 struct SearchResults: View {
     let search: String
+    let history: [PlaybackHistoryItem]
+    let resumeHistory: (PlaybackHistoryItem) -> Void
     let openPlatform: (Platform) -> Void
     let openSearch: (Platform, URL, String) -> Void
     let openVideo: (Platform, URL) -> Void
     let openCollection: (SavedCollection) -> Void
 
+    @AppStorage(PlatformSearchRoute.experimentalKey) private var experimental = false
     @Environment(RuleStore.self) private var ruleStore
     @Environment(ConnectivityMonitor.self) private var connectivity
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
@@ -121,19 +128,30 @@ struct SearchResults: View {
                                   toggles: ruleStore.toggles(for:)).prefix(8))
     }
 
-    private var hasLocalResults: Bool {
-        !platformMatches.isEmpty || !savedMatches.isEmpty || !collectionMatches.isEmpty || !filterMatches.isEmpty
-    }
-
     var body: some View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let destinations = LocalSearch.searchDestinations(for: query, in: enabledPlatforms)
+        let destinations = LocalSearch.searchDestinations(for: query, in: enabledPlatforms, experimental: experimental)
+        let played = LocalSearch.playback(matching: query, in: history, platforms: ruleStore.platforms)
+        let hasLocalResults = !played.isEmpty || !platformMatches.isEmpty || !savedMatches.isEmpty
+            || !collectionMatches.isEmpty || !filterMatches.isEmpty
         VStack(alignment: .leading, spacing: Space.s16) {
             if !platformMatches.isEmpty {
                 PlatformSearchSection(platforms: platformMatches, open: openPlatform)
             }
             if !savedMatches.isEmpty {
                 SavedVideoSearchSection(items: savedMatches, platforms: ruleStore.platforms, open: openSavedVideo)
+            }
+            if !played.isEmpty {
+                SearchResultSection(title: "Playback History", symbol: "clock.arrow.circlepath") {
+                    ForEach(played.prefix(8)) { item in
+                        SearchResultButton(title: item.title,
+                                           context: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
+                                           symbol: "play.circle") {
+                            guard connectivity.isOnline else { showOffline = true; return }
+                            resumeHistory(item)
+                        }
+                    }
+                }
             }
             if !collectionMatches.isEmpty {
                 CollectionSearchSection(collections: collectionMatches, memberships: savedMemberships, open: openCollection)
@@ -144,15 +162,17 @@ struct SearchResults: View {
             if !destinations.isEmpty {
                 SearchResultSection(title: "Search on a platform", symbol: "magnifyingglass") {
                     ForEach(destinations) { platform in
+                        let verified = PlatformSearchRoute.supports(platform.id)
+                        let label = verified ? platform.name : platform.name + " (experimental)"
                         Button {
                             guard connectivity.isOnline else { showOffline = true; return }
-                            guard let url = PlatformSearchRoute.url(for: platform.id, query: query) else { return }
+                            guard let url = PlatformSearchRoute.url(for: platform.id, query: query, includeCandidates: experimental) else { return }
                             openSearch(platform, url, query)
                         } label: {
                             HStack(spacing: Space.s12) {
                                 PlatformBrandIcon(platformID: platform.id, size: 28)
                                     .accessibilityHidden(true)
-                                Text(platform.name).foregroundStyle(Theme.color.text)
+                                Text(label).foregroundStyle(Theme.color.text)
                                 Spacer(minLength: 0)
                                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.color.accent)
                             }
@@ -160,7 +180,7 @@ struct SearchResults: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Search \(platform.name) for \(query)")
+                        .accessibilityLabel("Search \(label) for \(query)")
                     }
                 }
             }
@@ -336,3 +356,163 @@ private struct FilterSearchDetail: View {
         .presentationDetents([.medium, .large])
     }
 }
+
+#if os(iOS)
+@preconcurrency import Speech
+import UIKit
+import Combine
+import AVFAudio
+
+/// The tap writes audio only to this recognition request, never to disk.
+nonisolated private final class SpeechInput: @unchecked Sendable {
+    let request = SFSpeechAudioBufferRecognitionRequest()
+    nonisolated func append(_ buffer: AVAudioPCMBuffer) { request.append(buffer) }
+}
+
+@MainActor
+private final class VoiceSearchSession: ObservableObject {
+    @Published var listening = false
+    @Published var requesting = false
+    @Published var message: String?
+    private var pending: Task<Void, Never>?
+    private var timeout: Task<Void, Never>?
+    private var generation = 0
+    private var engine: AVAudioEngine?
+    private var input: SpeechInput?
+    private var recognizer: SFSpeechRecognizer?
+    private var recognition: SFSpeechRecognitionTask?
+    private var restoreAudio: (() -> Void)?
+
+    func start(write: @escaping @MainActor @Sendable (String) -> Void) {
+        stop()
+        let token = generation
+        requesting = true
+        pending = Task { [weak self] in
+            defer { if self?.generation == token { self?.requesting = false } }
+            guard !Task.isCancelled else { return }
+            guard let recognizer = SFSpeechRecognizer(locale: .current),
+                  recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+                self?.message = "On-device speech is unavailable for this language. Type your search instead."
+                return
+            }
+            let permission = await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { @Sendable status in continuation.resume(returning: status) }
+            }
+            guard !Task.isCancelled else { return }
+            guard permission == .authorized, await AVAudioApplication.requestRecordPermission() else {
+                self?.message = "Allow Speech Recognition and Microphone access in Settings to use voice search."
+                return
+            }
+            guard let self, !Task.isCancelled, token == self.generation else { return }
+            guard UIApplication.shared.applicationState == .active else {
+                self.message = "Tap the microphone again when QuietFeed is active."
+                return
+            }
+            do {
+                let audio = AVAudioSession.sharedInstance()
+                let category = audio.category, mode = audio.mode, options = audio.categoryOptions
+                try audio.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
+                self.restoreAudio = {
+                    try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+                    try? audio.setCategory(category, mode: mode, options: options)
+                }
+                try audio.setActive(true)
+                let engine = AVAudioEngine()
+                let node = engine.inputNode
+                let format = node.outputFormat(forBus: 0)
+                guard format.sampleRate > 0, format.channelCount > 0 else {
+                    self.stop()
+                    self.message = "No microphone is available."
+                    return
+                }
+                let input = SpeechInput()
+                input.request.requiresOnDeviceRecognition = true
+                input.request.shouldReportPartialResults = true
+                self.recognizer = recognizer
+                self.input = input
+                node.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
+                    input.append(buffer)
+                }
+                self.engine = engine
+                self.recognition = recognizer.recognitionTask(with: input.request) { @Sendable [weak self] result, error in
+                    let text = result?.bestTranscription.formattedString
+                    let finished = result?.isFinal == true || error != nil
+                    Task { @MainActor in
+                        guard let self, token == self.generation else { return }
+                        if let text, !text.isEmpty { write(String(text.prefix(200))) }
+                        if finished { self.stop() }
+                    }
+                }
+                try engine.start()
+                self.listening = true
+                self.timeout = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(15))
+                    guard !Task.isCancelled else { return }
+                    self?.stop()
+                }
+            } catch {
+                self.stop()
+                self.message = "Voice search could not start. Check your microphone or type instead."
+            }
+        }
+    }
+
+    func stop() {
+        generation += 1
+        pending?.cancel()
+        pending = nil
+        timeout?.cancel()
+        timeout = nil
+        engine?.stop()
+        engine?.inputNode.removeTap(onBus: 0)
+        engine = nil
+        input?.request.endAudio()
+        recognition?.cancel()
+        recognition = nil
+        recognizer = nil
+        input = nil
+        restoreAudio?()
+        restoreAudio = nil
+        listening = false
+        requesting = false
+    }
+}
+
+struct VoiceSearchButton: View {
+    @Binding var query: String
+    @StateObject private var voice = VoiceSearchSession()
+    @Environment(\.scenePhase) private var phase
+    @Environment(PlayerSession.self) private var player
+
+    var body: some View {
+        Button {
+            if voice.listening { voice.stop() }
+            else {
+                let target = $query
+                voice.start { target.wrappedValue = $0 }
+            }
+        } label: {
+            Image(systemName: voice.listening ? "stop.circle.fill" : "mic.fill")
+                .foregroundStyle(voice.listening ? ObsidianGlass.destructive : ObsidianGlass.cyan)
+                .frame(width: Layout.minTap, height: Layout.minTap)
+        }
+        .buttonStyle(.plain)
+        .disabled(voice.requesting)
+        .accessibilityLabel(voice.listening ? "Stop listening" : "Voice search")
+        .accessibilityHint("Dictate a query on this device, then review it before searching.")
+        .onDisappear { voice.stop() }
+        .onChange(of: player.playbackSnapshot.generation) { _, _ in voice.stop() }
+        .onChange(of: player.isMinimized) { _, _ in voice.stop() }
+        .onChange(of: phase) { _, next in
+            if next == .background || (next == .inactive && voice.listening) { voice.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)) { _ in
+            if voice.listening { voice.stop() }
+        }
+        .alert("Voice Search", isPresented: Binding(get: { voice.message != nil },
+                                                   set: { if !$0 { voice.message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(voice.message ?? "") }
+    }
+}
+#endif

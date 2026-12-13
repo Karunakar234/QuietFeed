@@ -586,6 +586,8 @@ struct SettingsScreen: View {
     @State private var showOfflineAudio = false
     @State private var showPlatforms = false
     @State private var showData = false
+    @AppStorage(PlatformSearchHistory.enabledKey) private var rememberSearches = true
+    @AppStorage(PlatformSearchRoute.experimentalKey) private var experimentalSearch = false
     @State private var confirmClearSearches = false
     @State private var showWidgetGuide = false
     @State private var showEditHome = false
@@ -745,6 +747,15 @@ struct SettingsScreen: View {
                             .font(.footnote)
                             .foregroundStyle(Theme.color.textMuted)
                     }
+                }
+
+                ThemedSection("Search") {
+                    Toggle("Remember platform searches", isOn: $rememberSearches)
+                    Text("Turn off to hide recent searches and stop saving new ones. Clear Search History below to erase previous searches. Website history is separate.")
+                        .font(.footnote).foregroundStyle(Theme.color.textMuted)
+                    Toggle("Experimental platform search", isOn: $experimentalSearch)
+                    Text("Adds 11 search destinations on Home. Some sites require sign-in or may ignore the query. QuietFeed never saves experimental searches.")
+                        .font(.footnote).foregroundStyle(Theme.color.textMuted)
                 }
 
                 ThemedSection("Storage and Cache") {

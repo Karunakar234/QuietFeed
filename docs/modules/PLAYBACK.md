@@ -1,5 +1,9 @@
 # Playback
 
+## QF-SEARCH-082 — Search and media controls (2026-12-13)
+
+The in-app mini-player chooses visible video using playback state, audibility and viewport overlap. A delayed result cannot minimize a different session. Returning without eligible video restores the full page. YouTube and YouTube Music retain their existing continuation path with single-use, source-matched snapshots. Spotify, Pandora and Amazon Music can keep an active audio session only while the provider continues audible playback. No new system Picture in Picture path is claimed.
+
 ## QF-VIDEO-067 — universal full-screen video surface (2026-12-12)
 
 All providers in `WebModel.videoPlatformIDs`, plus Instagram, Facebook and TikTok, use the edge-to-edge video layout after the playback bridge reports active or paused media. Known Reel/watch URLs still transition before the first playback event. Provider home/catalog pages remain normal until actual media is detected. Playback controls remain provider-owned so QuietFeed does not duplicate play/pause, seeking or progress UI; music-only providers are excluded. Runtime behavior remains pending.

@@ -1,5 +1,12 @@
 # Development Changelog
 
+## QF-SEARCH-082 — Search and media controls (2026-12-13)
+
+- Search Home by creator, saved title and playback history. Resume with the original account and playback position.
+- Dictate editable search text on supported iOS devices. Use the website’s search field for its own suggestions by explicit request.
+- Settings → Search controls remembered searches and 11 experimental destinations.
+- Reject stale background and mini-player callbacks. Support ongoing provider-managed music sessions without forcing playback.
+
 ## QF-SEARCH-081 — Search from Home (2026-12-13)
 
 - Choose an enabled search provider directly from Home. Added YouTube Music, Prime Video and Reddit alongside YouTube.

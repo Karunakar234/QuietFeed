@@ -147,6 +147,8 @@ struct HomeScreen: View {
                     if !search.isEmpty {
                         SearchResults(
                             search: search,
+                            history: playbackHistory,
+                            resumeHistory: { openHistory($0) },
                             openPlatform: { open($0) },
                             openSearch: { open($0, at: $1, searchQuery: $2) },
                             openVideo: { open($0, at: $1) },
@@ -485,6 +487,7 @@ struct HomeScreen: View {
     private func openHistory(_ item: PlaybackHistoryItem) {
         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
         guard !(focus.isActive && focus.blocksPlatforms) else { showBlockedMessage = true; return }
+        isSearchFocused = false
         if let accountID = item.accountID,
            let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
             AccountSelection.select(account, in: accounts)
