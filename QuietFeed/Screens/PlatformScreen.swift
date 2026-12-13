@@ -1322,6 +1322,10 @@ struct PlatformScreen: View {
             session.receivePlaybackEvent(.ready, generation: generation, position: 0, duration: nil)
         }
         model?.setPlaybackProgressHandler { url, position, wasPlaying, metadata, album in
+            guard session.playbackSnapshot.generation == generation,
+                  session.activeDataStoreID == accountID,
+                  session.platform?.id == platform.id,
+                  !session.cleanupPlatformIDs.contains(platform.id) else { return }
             // Ephemeral now-playing state for YouTube Music's mini player. Nothing here is persisted.
             if platform.id == "youtube_music", let metadata, let title = metadata.title {
                 session.receiveNowPlaying(NowPlayingInfo(
@@ -1330,10 +1334,11 @@ struct PlatformScreen: View {
             }
             guard persistencePolicy.shouldPersist(position: position, force: !wasPlaying || metadata != nil) else { return }
             guard let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
-                  link.hasStableContentID else { return }
-            let key = link.canonicalKey
+                  link.platformID == platform.id, link.hasStableContentID else { return }
+            let key = PlaybackHistoryItem.storageKey(content: link.canonicalKey, account: accountID)
             let descriptor = FetchDescriptor<PlaybackHistoryItem>(predicate: #Predicate { $0.canonicalKey == key })
-            if let existing = try? context.fetch(descriptor).first {
+            guard let matches = try? context.fetch(descriptor) else { return }
+            if let existing = matches.first {
                 existing.update(url: link.url, position: position, wasPlaying: wasPlaying, accountID: accountID)
                 if let metadata { existing.apply(metadata) }
             } else {

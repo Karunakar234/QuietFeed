@@ -17,6 +17,8 @@ Check this registry before adding a type.
 | `FilterEngine.js` | `QuietFeed/Filtering/FilterEngine.js` | Event-coalesced DOM filtering | Injected by WebModel; selectors are provider-sensitive |
 | `PlatformSetting`, `Account` | `QuietFeed/Models/Models.swift` | Enabled/favorite/order/start page and isolated accounts | SwiftData/UI/WebKit stores |
 | Library models/logic | `QuietFeed/Models/SavedLibrary.swift` | History metadata, collections, memberships, smart views, dedupe | Home/library/search/widgets |
+| `SharedWatchLaterValidator` | `QuietFeedShared/WatchLaterHandoff.swift` | Content host registry and provider-specific identifiers | App and Share extension |
+| `MediaIdentityRepair` | `QuietFeed/Models/SavedLibrary.swift` | Reconcile legacy media and membership keys | RootView startup |
 | `WatchLaterLinkValidator` | `QuietFeed/Models/WatchLater.swift` | Supported URL validation/canonical identity | Share/app save flows |
 | `LauncherSnapshot` | `QuietFeed/Models/LauncherSnapshot.swift` | Typed deep links and sanitized widget snapshot publication | App/widgets; mirrored DTOs in extension |
 | `ObsidianGlassSurface` | `QuietFeed/Theme/ObsidianGlass.swift` | Shared efficient glass treatment and provider accents | App UI |

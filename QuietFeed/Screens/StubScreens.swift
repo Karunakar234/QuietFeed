@@ -214,7 +214,6 @@ struct AccountsScreen: View {
     @Environment(PlayerSession.self) private var session
     @Environment(RuleStore.self) private var ruleStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var confirmSignOut = false
     @State private var isSigningOut = false
     @State private var cleanupError: String?
     @State private var accountToSwitch: Account?
@@ -229,8 +228,6 @@ struct AccountsScreen: View {
         accounts.filter { $0.platformID == platform.id }.sorted { $0.createdAt < $1.createdAt }
     }
 
-    private var supportsMultipleAccounts: Bool { platform.id == "youtube" }
-
     private var accountRowLayout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s8))
@@ -239,38 +236,6 @@ struct AccountsScreen: View {
 
     private var capabilities: PlatformCapabilities {
         PlatformCapabilities(platform: platform, filterCount: ruleStore.toggles(for: platform.id).count)
-    }
-
-    /// Signs out of this platform only: its page is closed, its website data (cookies, storage)
-    /// deleted, and its account record removed. The next open starts a fresh, signed-out session.
-    private func signOut() async {
-        guard !isSigningOut else { return }
-        isSigningOut = true
-        defer { isSigningOut = false }
-        // Captured first: closing the page dismisses this sheet, and its queries with it.
-        let signedIn = platformAccounts
-        let ids = Set(signedIn.map(\.id))
-        let context = context
-        let cleanupPlatforms: Set<String> = [platform.id]
-        session.beginCleanup(platformIDs: cleanupPlatforms)
-        defer { session.endCleanup(platformIDs: cleanupPlatforms) }
-        // Give WebKit a moment to release the closed page's data store.
-        try? await Task.sleep(for: .milliseconds(300))
-        let failed = await WebsiteDataCleaner.remove(ids)
-        guard failed.isEmpty else {
-            CleanupRetryLedger().add(failed)
-            cleanupError = "Some website data is still in use. Close other QuietFeed windows and try signing out again."
-            return
-        }
-        for account in signedIn { context.delete(account) }
-        do {
-            try context.save()
-            CleanupRetryLedger().resolve(ids)
-            dismiss()
-        } catch {
-            context.rollback()
-            cleanupError = "QuietFeed removed the website session but could not save the account change. Please try again."
-        }
     }
 
     private func addAccount() {
@@ -322,15 +287,16 @@ struct AccountsScreen: View {
 
     private func removeAccount(_ account: Account) async {
         guard !isSigningOut else { return }
+        let removedID = account.id
         isSigningOut = true
         defer {
             isSigningOut = false
-            session.endAccountCleanup(dataStoreID: account.id)
+            session.endAccountCleanup(dataStoreID: removedID)
         }
-        releaseAccountStore(account.id)
-        session.beginAccountCleanup(platformID: platform.id, dataStoreID: account.id)
+        releaseAccountStore(removedID)
+        session.beginAccountCleanup(platformID: platform.id, dataStoreID: removedID)
         try? await Task.sleep(for: .milliseconds(300))
-        let failed = await WebsiteDataCleaner.remove(Set([account.id]))
+        let failed = await WebsiteDataCleaner.remove(Set([removedID]))
         guard failed.isEmpty else {
             CleanupRetryLedger().add(failed)
             accountToRetry = account
@@ -340,14 +306,24 @@ struct AccountsScreen: View {
 
         let wasActive = account.isActive
         let replacement = platformAccounts.first(where: { $0.id != account.id })
+        do {
+            let rows = try context.fetch(FetchDescriptor<PlaybackHistoryItem>(
+                predicate: #Predicate<PlaybackHistoryItem> { $0.accountID == removedID }
+            ))
+            for row in rows { context.delete(row) }
+        } catch {
+            accountToRetry = account
+            cleanupError = "Unable to remove account history. Try again."
+            return
+        }
         context.delete(account)
         if wasActive, let replacement {
             AccountSelection.select(replacement, in: accounts)
         }
         do {
             try context.save()
-            PlatformSearchHistory(accountID: account.id).clear(platformIDs: [platform.id])
-            CleanupRetryLedger().resolve([account.id])
+            PlatformSearchHistory(accountID: removedID).clear(platformIDs: [platform.id])
+            CleanupRetryLedger().resolve([removedID])
             accountToRemove = nil
             accountToRetry = nil
             if wasActive {
@@ -356,6 +332,7 @@ struct AccountsScreen: View {
             }
         } catch {
             context.rollback()
+            accountToRetry = account
             cleanupError = "The website session was removed, but QuietFeed could not save the account change. Please retry."
         }
     }
@@ -415,7 +392,7 @@ struct AccountsScreen: View {
                     }
                     .buttonStyle(.app(.secondary, .md))
                 }
-                if supportsMultipleAccounts, let active = AccountSelection.activeAccount(for: platform.id, in: platformAccounts) {
+                if let active = AccountSelection.activeAccount(for: platform.id, in: platformAccounts) {
                     // Removes only this account's local data. The provider account is not touched.
                     Button("Sign Out…", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                         accountToRemove = active
@@ -435,7 +412,7 @@ struct AccountsScreen: View {
                         Label(account.label, systemImage: account.isActive ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(account.isActive ? Neon.glow : Theme.color.textMuted)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if supportsMultipleAccounts, !account.isActive {
+                        if !account.isActive {
                             Button("Switch") { requestSwitch(to: account) }
                                 .buttonStyle(.bordered)
                         }
@@ -458,19 +435,14 @@ struct AccountsScreen: View {
                     .accessibilityElement(children: .contain)
                 }
 
-                if supportsMultipleAccounts {
-                    Divider()
-                    Button("Add account", systemImage: "person.badge.plus") {
-                        newAccountName = ""
-                        showAddAccount = true
-                    }
-                    Text("Each account has separate website cookies. Sign-in happens only on YouTube’s website.")
-                        .font(TypeRole.footnote)
-                        .foregroundStyle(Theme.color.textMuted)
-                } else if !platformAccounts.isEmpty {
-                    Button("Sign out of \(platform.name)", role: .destructive) { confirmSignOut = true }
-                        .buttonStyle(.app(.danger, .md))
+                Divider()
+                Button("Add account", systemImage: "person.badge.plus") {
+                    newAccountName = ""
+                    showAddAccount = true
                 }
+                Text("Each QuietFeed profile keeps its own cookies, searches and playback history. Saved titles and collections are shared. Sign in on the provider’s website after switching.")
+                    .font(TypeRole.footnote)
+                    .foregroundStyle(Theme.color.textMuted)
             }
 
             GlassSectionCard("What works here", symbol: "checklist") {
@@ -504,16 +476,9 @@ struct AccountsScreen: View {
             }
             .buttonStyle(.app(.secondary, .md))
         }
-        // An alert, not a confirmation dialog: the dialog hid its Cancel when shown from this sheet.
-        .alert("Sign out of \(platform.name)?", isPresented: $confirmSignOut) {
-            Button("Sign out", role: .destructive) { Task { await signOut() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This closes \(platform.name) and deletes its cookies and website data from QuietFeed. Your \(platform.name) account itself isn't touched.")
-        }
-        // An alert, not a dialog: a dialog hid its Cancel when shown from this sheet.
+        .disabled(isSigningOut)
         .alert(
-            "Switch YouTube accounts?",
+            "Switch \(platform.name) accounts?",
             isPresented: Binding(get: { accountToSwitch != nil }, set: { if !$0 { accountToSwitch = nil } })
         ) {
             if let accountToSwitch {
@@ -521,7 +486,7 @@ struct AccountsScreen: View {
             }
             Button("Cancel", role: .cancel) { accountToSwitch = nil }
         } message: {
-            Text("Switching closes the current YouTube page and stops any active video. Your platform filter choices stay unchanged.")
+            Text("Switching closes the current \(platform.name) page and stops playback. Your platform filter choices stay unchanged.")
         }
         // An alert, not a dialog: a dialog hid its Cancel when shown from this sheet.
         .alert(
@@ -535,14 +500,14 @@ struct AccountsScreen: View {
             }
             Button("Cancel", role: .cancel) { accountToRemove = nil }
         } message: {
-            Text("QuietFeed deletes only this account’s local cookies and website data. Other accounts remain signed in.")
+            Text("This removes the account’s website data, recent searches and playback history from QuietFeed. Shared saves and other accounts stay intact.")
         }
-        .alert("Add YouTube account", isPresented: $showAddAccount) {
+        .alert("Add \(platform.name) account", isPresented: $showAddAccount) {
             TextField("Account name", text: $newAccountName)
             Button("Add") { addAccount() }.disabled(newAccountName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Cancel", role: .cancel) { newAccountName = "" }
         } message: {
-            Text("Use a name you recognize. You’ll enter credentials only on YouTube’s website after switching to it.")
+            Text("Use a name you recognize. You’ll enter credentials only on the provider’s website after switching.")
         }
         .alert("Rename account", isPresented: Binding(get: { accountToRename != nil }, set: { if !$0 { accountToRename = nil } })) {
             TextField("Account name", text: $renamedAccountName)
@@ -860,7 +825,7 @@ struct SettingsScreen: View {
         .onChange(of: showWidgetGuide) { _, isPresented in
             if !isPresented {
                 LauncherSnapshot.publish(
-                    settings: settings, platforms: ruleStore.platforms, history: playbackHistory,
+                    settings: settings, platforms: ruleStore.platforms, history: PlaybackHistoryItem.visible(playbackHistory, accounts: accounts),
                     saved: watchLaterItems, collections: savedCollections, memberships: savedMemberships
                 )
             }
@@ -948,6 +913,9 @@ struct SettingsScreen: View {
             deletionMessage = "Website sessions were removed, but QuietFeed could not save the local reset. Please try again."
             return
         }
+        PlatformSearchHistory().clear(platformIDs: settings.map(\.platformID))
+        WatchLaterInbox.replaceSavedKeys([])
+        for entry in WatchLaterInbox.pending() { WatchLaterInbox.acknowledge(entry.id) }
         insights.reset()
         usage.reset()
         focus.stop()

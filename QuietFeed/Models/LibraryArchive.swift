@@ -87,8 +87,8 @@ enum LibraryArchiveCodec {
                 .init(canonicalKey: $0.canonicalKey, platformID: $0.platformID, urlString: $0.urlString,
                       title: $0.title, savedAt: $0.savedAt, thumbnailURLString: $0.thumbnailURLString,
                       creatorName: $0.creatorName, mediaType: $0.mediaTypeRawValue,
-                      totalDuration: $0.totalDuration, playbackPosition: $0.playbackPosition,
-                      lastPlayedAt: $0.lastPlayedAt, isFavorite: $0.isFavorite, tags: $0.tags,
+                      totalDuration: $0.totalDuration, playbackPosition: 0,
+                      lastPlayedAt: nil, isFavorite: $0.isFavorite, tags: $0.tags,
                       availability: $0.availabilityRawValue)
             },
             collections: collections.map {
@@ -98,7 +98,7 @@ enum LibraryArchiveCodec {
             },
             memberships: memberships.map { .init(collectionID: $0.collectionID, canonicalKey: $0.itemKey) },
             history: includeHistory ? history.map {
-                .init(canonicalKey: $0.canonicalKey, platformID: $0.platformID, urlString: $0.urlString,
+                .init(canonicalKey: $0.contentKey, platformID: $0.platformID, urlString: $0.urlString,
                       title: $0.title, position: $0.position, totalDuration: $0.totalDuration,
                       updatedAt: $0.updatedAt)
             } : []

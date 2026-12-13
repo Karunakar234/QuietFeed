@@ -12,7 +12,10 @@ struct HomeScreen: View {
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var watchLaterItems: [WatchLaterItem]
-    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var allHistory: [PlaybackHistoryItem]
+    private var playbackHistory: [PlaybackHistoryItem] {
+        PlaybackHistoryItem.visible(allHistory, accounts: accounts)
+    }
     @Query(sort: \SavedCollection.sortOrder) private var savedCollections: [SavedCollection]
     @Environment(\.modelContext) private var context
     @Environment(ConnectivityMonitor.self) private var connectivity
@@ -430,7 +433,7 @@ struct HomeScreen: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Space.s8) {
                     ForEach(watchLaterItems.prefix(8)) { item in
-                        let history = playbackHistory.first { $0.canonicalKey == item.canonicalKey }
+                        let history = playbackHistory.first { $0.contentKey == item.canonicalKey }
                         ObsidianWatchLaterCard(
                             title: item.title,
                             platformName: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
@@ -507,10 +510,7 @@ struct HomeScreen: View {
         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
         guard !(focus.isActive && focus.blocksPlatforms) else { showBlockedMessage = true; return }
         isSearchFocused = false
-        if let accountID = item.accountID,
-           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
-            AccountSelection.select(account, in: accounts)
-        }
+        guard !PlaybackHistoryItem.visible([item], accounts: accounts).isEmpty else { return }
         setting(for: platform)?.lastOpenedAt = .now
         session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying,
                      returnFocusToPlatformID: platform.id)

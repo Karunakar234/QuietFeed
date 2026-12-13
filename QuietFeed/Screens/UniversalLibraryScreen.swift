@@ -8,7 +8,10 @@ struct SavedLibraryScreen: View {
     @Environment(ConnectivityMonitor.self) private var connectivity
     @Environment(IntentRouter.self) private var intentRouter
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var savedItems: [WatchLaterItem]
-    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var history: [PlaybackHistoryItem]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var allHistory: [PlaybackHistoryItem]
+    private var history: [PlaybackHistoryItem] {
+        PlaybackHistoryItem.visible(allHistory, accounts: accounts)
+    }
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
     @Query private var memberships: [SavedCollectionMembership]
     @Query private var accounts: [Account]
@@ -100,13 +103,11 @@ struct SavedLibraryScreen: View {
         guard !(focus.isActive && focus.blocksPlatforms) else { showFocusBlocked = true; return }
         guard let item = libraryItems.first(where: { $0.canonicalKey == canonicalKey }),
               let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
-        if let historyItem = history.first(where: { $0.canonicalKey == canonicalKey }),
-           let accountID = historyItem.accountID,
-           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
-            AccountSelection.select(account, in: accounts)
-        }
         showSearch = false
-        session.open(platform, at: url, resumePosition: item.isCompleted ? 0 : item.position, resumeShouldPlay: true)
+        let current = history.first { $0.contentKey == item.id }
+        guard current != nil || item.isSaved else { return }
+        session.open(platform, at: url, resumePosition: (current?.progress ?? 0) >= 0.9 ? 0 : current?.position,
+                     resumeShouldPlay: true)
     }
 }
 
@@ -484,7 +485,10 @@ struct LibraryShelfScreen: View {
     @Environment(ConnectivityMonitor.self) private var connectivity
     @Environment(\.modelContext) private var context
     @Query private var saved: [WatchLaterItem]
-    @Query private var history: [PlaybackHistoryItem]
+    @Query private var allHistory: [PlaybackHistoryItem]
+    private var history: [PlaybackHistoryItem] {
+        PlaybackHistoryItem.visible(allHistory, accounts: accounts)
+    }
     @Query private var accounts: [Account]
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
     @Query private var memberships: [SavedCollectionMembership]
@@ -577,11 +581,10 @@ struct LibraryShelfScreen: View {
         guard !(focus.isActive && focus.blocksPlatforms) else { issue = "Focus is blocking playback."; return }
         guard let platform = rules.platform(id: item.platformID), let url = item.url,
               !session.cleanupPlatformIDs.contains(item.platformID) else { issue = "Title unavailable."; return }
-        if let id = history.first(where: { $0.canonicalKey == item.id })?.accountID,
-           let account = accounts.first(where: { $0.id == id && $0.platformID == item.platformID }) {
-            AccountSelection.select(account, in: accounts)
-        }
-        session.open(platform, at: url, resumePosition: item.isCompleted ? 0 : item.position, resumeShouldPlay: true)
+        let current = history.first { $0.contentKey == item.id }
+        guard current != nil || item.isSaved else { return }
+        session.open(platform, at: url, resumePosition: (current?.progress ?? 0) >= 0.9 ? 0 : current?.position,
+                     resumeShouldPlay: true)
     }
 
     private func saveIfNeeded(_ item: UniversalLibraryItem) -> WatchLaterItem? {
@@ -596,8 +599,6 @@ struct LibraryShelfScreen: View {
         record.creatorName = item.creatorName
         record.mediaTypeRawValue = item.mediaType.rawValue
         record.totalDuration = item.duration
-        record.playbackPosition = item.position
-        record.lastPlayedAt = item.lastPlayed
         context.insert(record)
         return record
     }

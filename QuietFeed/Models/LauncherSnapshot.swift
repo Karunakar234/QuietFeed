@@ -129,7 +129,7 @@ enum LauncherSnapshot {
             .prefix(8)
             .map {
                 WidgetMediaSummary(
-                    id: routeID(for: $0.canonicalKey), canonicalKey: $0.canonicalKey,
+                    id: routeID(for: $0.contentKey), canonicalKey: $0.contentKey,
                     platformID: $0.platformID,
                     platformName: platformNames[$0.platformID] ?? $0.platformID,
                     title: privacy.hideMediaTitles ? nil : $0.title,

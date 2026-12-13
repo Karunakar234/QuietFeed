@@ -16,7 +16,10 @@ struct LegacySavedLibraryScreen: View {
     @Query(sort: \WatchLaterItem.savedAt, order: .reverse) private var items: [WatchLaterItem]
     @Query(sort: \SavedCollection.sortOrder) private var collections: [SavedCollection]
     @Query private var memberships: [SavedCollectionMembership]
-    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var playbackHistory: [PlaybackHistoryItem]
+    @Query(sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var allHistory: [PlaybackHistoryItem]
+    private var playbackHistory: [PlaybackHistoryItem] {
+        PlaybackHistoryItem.visible(allHistory, accounts: accounts)
+    }
     @Query private var accounts: [Account]
     @State private var selectedPlatformID = "all"
     @AppStorage("savedLibrarySort") private var sortValue = LibrarySort.recent.rawValue
@@ -322,10 +325,7 @@ struct LegacySavedLibraryScreen: View {
         guard connectivity.isOnline else { showOfflineMessage = true; return }
         guard !(focus.isActive && focus.blocksPlatforms) else { showFocusMessage = true; return }
         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
-        if let accountID = item.accountID,
-           let account = accounts.first(where: { $0.id == accountID && $0.platformID == item.platformID }) {
-            AccountSelection.select(account, in: accounts)
-        }
+        guard !PlaybackHistoryItem.visible([item], accounts: accounts).isEmpty else { return }
         session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying)
     }
 }
@@ -449,7 +449,10 @@ struct SavedCollectionScreen: View {
     @Environment(FocusSessionStore.self) private var focus
     @Environment(ConnectivityMonitor.self) private var connectivity
     @Query private var accounts: [Account]
-    @Query private var history: [PlaybackHistoryItem]
+    @Query private var allHistory: [PlaybackHistoryItem]
+    private var history: [PlaybackHistoryItem] {
+        PlaybackHistoryItem.visible(allHistory, accounts: accounts)
+    }
     @AppStorage("homePinnedCollection") private var pinnedID = ""
     @State private var oldestFirst = false
     @Query private var items: [WatchLaterItem]
@@ -476,13 +479,9 @@ struct SavedCollectionScreen: View {
                         guard connectivity.isOnline else { showOffline = true; return }
                         guard !(focus.isActive && focus.blocksPlatforms) else { showFocusBlocked = true; return }
                         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
-                        let latest = history.first { $0.canonicalKey == item.canonicalKey }
-                        if let id = latest?.accountID,
-                           let account = accounts.first(where: { $0.id == id && $0.platformID == item.platformID }) {
-                            AccountSelection.select(account, in: accounts)
-                        }
-                        let progress = latest?.progress ?? item.progress ?? 0
-                        let position = latest?.position ?? item.playbackPosition
+                        let latest = history.first { $0.contentKey == item.canonicalKey }
+                        let progress = latest?.progress ?? 0
+                        let position = latest?.position ?? 0
                         session.open(platform, at: url, resumePosition: progress >= 0.9 ? 0 : position, resumeShouldPlay: true)
                     } label: {
                         Label(item.title, systemImage: ruleStore.platform(id: item.platformID)?.symbol ?? "bookmark")

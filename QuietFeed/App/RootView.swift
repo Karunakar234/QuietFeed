@@ -17,7 +17,11 @@ struct RootView: View {
     @Environment(FocusSessionStore.self) private var focus
     @Query private var settings: [PlatformSetting]
     @Query private var watchLaterItems: [WatchLaterItem]
-    @Query private var playbackHistory: [PlaybackHistoryItem]
+    @Query private var accounts: [Account]
+    @Query private var allHistory: [PlaybackHistoryItem]
+    private var playbackHistory: [PlaybackHistoryItem] {
+        PlaybackHistoryItem.visible(allHistory, accounts: accounts)
+    }
     @Query private var savedCollections: [SavedCollection]
     @Query private var collectionMemberships: [SavedCollectionMembership]
     @AppStorage("didOnboard") private var didOnboard = false
@@ -91,6 +95,7 @@ struct RootView: View {
         .task {
             await ruleStore.load()
             await AdBlocker.prepare()
+            repairMediaKeys()
             seedSettings()
             publishLauncher()
             updateNativeIntegrations()
@@ -114,6 +119,9 @@ struct RootView: View {
         .onChange(of: didOnboard) { _, _ in openRequestedPlatform() }
         .onChange(of: launcherSignature) { _, _ in publishLauncher() }
         .onChange(of: widgetLibrarySignature) { _, _ in publishLauncher() }
+        .onChange(of: watchLaterItems.map(\.canonicalKey)) { _, keys in
+            WatchLaterInbox.replaceSavedKeys(keys)
+        }
         .onChange(of: widgetLibrarySignature) { _, _ in updateNativeIntegrations() }
         .onChange(of: launcherSignature) { _, _ in updateNativeIntegrations() }
         .onChange(of: spotlightEnabled) { _, _ in updateNativeIntegrations() }
@@ -146,6 +154,7 @@ struct RootView: View {
             if phase != .active { insights.flush() }
             if phase == .background { appLock.lock() }
             if phase == .active {
+                importWatchLaterInbox()
                 takeWidgetRequest()
                 takeQuickAction()
                 Task { await appLock.promptIfNeeded() }
@@ -161,7 +170,7 @@ struct RootView: View {
             intentRouter.pendingPlatformID = id
             openRequestedPlatform()
         case .resumeMedia(let canonicalKey):
-            let historyItem = playbackHistory.first(where: { $0.canonicalKey == canonicalKey })
+            let historyItem = playbackHistory.first(where: { $0.contentKey == canonicalKey })
             let savedItem = watchLaterItems.first(where: { $0.canonicalKey == canonicalKey })
             guard let platformID = historyItem?.platformID ?? savedItem?.platformID,
                   let platform = ruleStore.platform(id: platformID),
@@ -177,7 +186,7 @@ struct RootView: View {
             intentRouter.pendingDeepLink = nil
             settings.first { $0.platformID == platform.id }?.lastOpenedAt = .now
             withAnimation(Motion.gentle) {
-                session.open(platform, at: url, resumePosition: historyItem?.position ?? savedItem?.playbackPosition,
+                session.open(platform, at: url, resumePosition: historyItem?.position,
                              resumeShouldPlay: historyItem?.wasPlaying ?? true)
             }
         case .platformSearch(let id, let query):
@@ -245,10 +254,10 @@ struct RootView: View {
         }
         if indexPlaybackHistory {
             let savedKeys = Set(watchLaterItems.map(\.canonicalKey))
-            records += playbackHistory.filter { !savedKeys.contains($0.canonicalKey) }.prefix(200).map {
-                SpotlightRecord(id: "history:\($0.canonicalKey)", domain: "quietfeed.history", title: $0.title,
+            records += playbackHistory.filter { !savedKeys.contains($0.contentKey) }.prefix(200).map {
+                SpotlightRecord(id: "history:\($0.contentKey)", domain: "quietfeed.history", title: $0.title,
                                 subtitle: ruleStore.platform(id: $0.platformID)?.name,
-                                keywords: ["Playback History", $0.platformID], route: .resumeMedia($0.canonicalKey))
+                                keywords: ["Playback History", $0.platformID], route: .resumeMedia($0.contentKey))
             }
         }
         records.append(SpotlightRecord(id: "settings:automation", domain: "quietfeed.settings",
@@ -326,12 +335,27 @@ struct RootView: View {
         )
     }
 
+    private func repairMediaKeys() {
+        guard !ruleStore.platforms.isEmpty else { return }
+        do {
+            let saved = try context.fetch(FetchDescriptor<WatchLaterItem>())
+            let rows = try context.fetch(FetchDescriptor<PlaybackHistoryItem>())
+            let links = try context.fetch(FetchDescriptor<SavedCollectionMembership>())
+            MediaIdentityRepair.apply(saved: saved, history: rows, memberships: links)
+            if context.hasChanges { try context.save() }
+        } catch {
+            // Leave the original rows intact and retry on the next launch.
+            context.rollback()
+        }
+    }
+
     private func importWatchLaterInbox() {
-        if let direct = intentRouter.pendingWatchLaterURL {
-            _ = WatchLaterInbox.enqueue(direct)
+        guard ruleStore.isLoaded, !ruleStore.platforms.isEmpty else { return }
+        if let direct = intentRouter.pendingWatchLaterURL,
+           WatchLaterInbox.enqueue(direct) != .failed {
             intentRouter.pendingWatchLaterURL = nil
         }
-        for item in watchLaterItems { WatchLaterInbox.markSaved(item.canonicalKey) }
+        WatchLaterInbox.replaceSavedKeys(watchLaterItems.map(\.canonicalKey))
         var knownKeys = Set(watchLaterItems.map(\.canonicalKey))
         for entry in WatchLaterInbox.pending() {
             guard let url = entry.url,

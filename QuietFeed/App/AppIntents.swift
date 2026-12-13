@@ -164,6 +164,7 @@ enum QuietFeedIntentError: Error, CustomLocalizedStringResourceConvertible {
     case missingMedia
     case missingCollection
     case invalidSearch
+    case shareUnavailable
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -171,6 +172,7 @@ enum QuietFeedIntentError: Error, CustomLocalizedStringResourceConvertible {
         case .focusBlocksPlatforms: "A focus session is active, so platforms can't be opened in QuietFeed right now."
         case .unknownPlatform: "QuietFeed doesn't know that platform."
         case .unsupportedLink: "This link isn't from a supported QuietFeed platform."
+        case .shareUnavailable: "QuietFeed could not save this link. Try again."
         case .missingMedia: "That saved media item is no longer available in QuietFeed."
         case .missingCollection: "That collection is no longer available in QuietFeed."
         case .invalidSearch: "Enter a search containing between 1 and 200 characters."
@@ -255,10 +257,12 @@ struct SaveToQuietFeedIntent: AppIntent {
             WatchLaterLinkValidator.validate(url, platforms: BundledRuleProvider.loadNow().platforms)
         }
         guard let validated else { throw QuietFeedIntentError.unsupportedLink }
-        await MainActor.run {
-            _ = WatchLaterInbox.enqueue(validated.url)
+        let queued = await MainActor.run {
+            guard WatchLaterInbox.enqueue(validated.url) != .failed else { return false }
             router.pendingWatchLaterURL = validated.url
+            return true
         }
+        guard queued else { throw QuietFeedIntentError.shareUnavailable }
         return .result(dialog: "Queued for Watch Later in QuietFeed.")
     }
 }

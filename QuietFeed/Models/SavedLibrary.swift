@@ -63,7 +63,7 @@ final class PlaybackHistoryItem {
 
     init(canonicalKey: String, platformID: String, url: URL, title: String,
          position: Double, wasPlaying: Bool, accountID: UUID?, updatedAt: Date = .now) {
-        self.canonicalKey = canonicalKey
+        self.canonicalKey = Self.storageKey(content: canonicalKey, account: accountID)
         self.platformID = platformID
         self.urlString = url.absoluteString
         self.title = title
@@ -89,7 +89,32 @@ final class PlaybackHistoryItem {
         return max(0, totalDuration - position)
     }
 
+    // Keep the existing SwiftData unique column. Only the storage layer sees
+    // the account prefix. Links, widgets, metadata and archives use contentKey.
+    static func storageKey(content: String, account: UUID?) -> String {
+        guard let account else { return content }
+        return "account/\(account.uuidString)/" + content
+    }
+
+    var contentKey: String {
+        let prefix = Self.storageKey(content: "", account: accountID)
+        return canonicalKey.hasPrefix(prefix) ? String(canonicalKey.dropFirst(prefix.count)) : canonicalKey
+    }
+
+    static func visible(_ rows: [PlaybackHistoryItem], accounts: [Account]) -> [PlaybackHistoryItem] {
+        let groups = Dictionary(grouping: accounts, by: \.platformID)
+        let active = groups.compactMapValues { group in
+            group.first(where: \.isActive)?.id
+        }
+        return rows.filter { row in
+            guard let owner = row.accountID else { return groups[row.platformID] == nil }
+            // Unresolved legacy conflicts remain stored but cannot supply another profile's resume link.
+            return active[row.platformID] == owner && row.canonicalKey.hasPrefix(storageKey(content: "", account: owner))
+        }
+    }
+
     func update(url: URL, position: Double, wasPlaying: Bool, accountID: UUID?, at date: Date = .now) {
+        guard self.accountID == accountID else { return }
         urlString = url.absoluteString
         self.position = max(0, position)
         self.wasPlaying = wasPlaying
@@ -98,7 +123,7 @@ final class PlaybackHistoryItem {
     }
 
     func apply(_ metadata: MediaMetadata) {
-        guard metadata.canonicalKey == canonicalKey else { return }
+        guard metadata.canonicalKey == contentKey else { return }
         if let title = metadata.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             self.title = title
         }
@@ -196,7 +221,7 @@ enum MusicLibraryCounts {
 enum UniversalLibraryLogic {
     static func merge(saved: [WatchLaterItem], history: [PlaybackHistoryItem]) -> [UniversalLibraryItem] {
         let savedByKey = Dictionary(saved.map { ($0.canonicalKey, $0) }, uniquingKeysWith: { first, _ in first })
-        let historyByKey = Dictionary(history.map { ($0.canonicalKey, $0) }, uniquingKeysWith: { first, second in
+        let historyByKey = Dictionary(history.map { ($0.contentKey, $0) }, uniquingKeysWith: { first, second in
             first.updatedAt >= second.updatedAt ? first : second
         })
         let keys = Set(savedByKey.keys).union(historyByKey.keys)
@@ -214,9 +239,9 @@ enum UniversalLibraryLogic {
                 creatorName: historyItem?.creatorName ?? savedItem?.creatorName,
                 mediaType: historyItem?.mediaType ?? savedItem?.mediaType ?? .unknown,
                 duration: historyItem?.totalDuration ?? savedItem?.totalDuration,
-                position: historyItem?.position ?? savedItem?.playbackPosition ?? 0,
+                position: historyItem?.position ?? 0,
                 dateAdded: savedItem?.savedAt,
-                lastPlayed: historyItem?.updatedAt ?? savedItem?.lastPlayedAt,
+                lastPlayed: historyItem?.updatedAt,
                 isFavorite: savedItem?.isFavorite ?? false,
                 tags: savedItem?.tags ?? [],
                 availability: savedItem?.availability ?? .unknown,
@@ -324,5 +349,48 @@ struct SavedItemRemovalSnapshot {
 
     func restoredMemberships() -> [SavedCollectionMembership] {
         collectionIDs.map { SavedCollectionMembership(collectionID: $0, itemKey: canonicalKey) }
+    }
+}
+
+/// Repair old identities in place. Never resolve a uniqueness conflict by
+/// overwriting a saved title, its memberships or another account's history.
+enum MediaIdentityRepair {
+    static func apply(saved: [WatchLaterItem], history: [PlaybackHistoryItem],
+                      memberships: [SavedCollectionMembership]) {
+        let providers = SharedWatchLaterValidator.defaultProviders
+        var keys = Set(saved.map(\.canonicalKey))
+        let grouped = Dictionary(grouping: memberships, by: \.itemKey)
+        var membershipIDs = Set(memberships.map(\.id))
+        for item in saved {
+            guard let url = item.url,
+                  let link = SharedWatchLaterValidator.validate(url, providers: providers) else { continue }
+            if item.platformID != link.platformID { item.platformID = link.platformID }
+            let old = item.canonicalKey
+            guard old != link.canonicalKey, !keys.contains(link.canonicalKey) else { continue }
+            let members = grouped[old] ?? []
+            let targets = members.map {
+                SavedCollectionMembership.identifier(collectionID: $0.collectionID, itemKey: link.canonicalKey)
+            }
+            guard membershipIDs.isDisjoint(with: targets) else { continue }
+            item.canonicalKey = link.canonicalKey
+            keys.insert(link.canonicalKey)
+            for (member, target) in zip(members, targets) {
+                member.itemKey = link.canonicalKey
+                member.id = target
+                membershipIDs.insert(target)
+            }
+        }
+        var historyKeys = Set(history.map(\.canonicalKey))
+        for row in history where !row.canonicalKey.hasPrefix("account/") {
+            guard let url = row.url,
+                  let link = SharedWatchLaterValidator.validate(url, providers: providers),
+                  link.hasStableContentID else { continue }
+            // Do not transfer an account ID to a different service.
+            guard row.platformID == link.platformID || (row.platformID == "max" && link.platformID == "hbo_max") else { continue }
+            let target = PlaybackHistoryItem.storageKey(content: link.canonicalKey, account: row.accountID)
+            guard target != row.canonicalKey, historyKeys.insert(target).inserted else { continue }
+            row.platformID = link.platformID
+            row.canonicalKey = target
+        }
     }
 }

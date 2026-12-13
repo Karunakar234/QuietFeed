@@ -1,5 +1,12 @@
 # Development Changelog
 
+## QF-084 — Phase 1 media identity and profile isolation (2026-12-13)
+
+- Use one content host registry for Share, app saves and shortcuts. Resolve the longest matching host and use hbo_max consistently.
+- Match recognized media paths and keep other bookmarks out of new playback history. Recheck the inbox on foreground and refresh the saved-key cache after deletion.
+- Offer separate local profiles on each platform. Switching clears the previous page, timer and playback position. Removing a profile also removes its local searches and history after confirmation.
+- Keep saved titles and playlists shared. Restrict resume positions, exports, widgets, Spotlight and Home search to active profiles.
+
 ## QF-083 — Search privacy, library and playback (2026-12-13)
 
 - Filter Home results, expand sections and search saved tags, collections and imported tracks.

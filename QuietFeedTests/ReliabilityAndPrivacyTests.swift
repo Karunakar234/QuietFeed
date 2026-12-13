@@ -1745,12 +1745,12 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 
     @Test func historyKeepsExactLinkLatestPositionAndPlaybackState() {
+        let account = UUID()
         let first = URL(string: "https://m.youtube.com/watch?v=exact")!
         let item = PlaybackHistoryItem(
             canonicalKey: "youtube:video:exact", platformID: "youtube", url: first,
-            title: "YouTube", position: 12, wasPlaying: true, accountID: UUID()
+            title: "YouTube", position: 12, wasPlaying: true, accountID: account
         )
-        let account = UUID()
         item.update(url: first, position: 93.5, wasPlaying: false, accountID: account)
 
         #expect(item.url == first)
@@ -2107,5 +2107,135 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(groups.map(\.category) == [.social, .streaming, .music])
         #expect(groups[0].items == ["tiktok", "instagram"])
         #expect(groups[2].items == ["spotify", "youtube_music"])
+    }
+}
+
+@MainActor
+@Suite struct MediaIdentityTests {
+    private let providers = SharedWatchLaterValidator.defaultProviders
+
+    private func resolve(_ url: String) throws -> SharedValidatedWatchLaterLink {
+        let link = try #require(URL(string: url))
+        return try #require(SharedWatchLaterValidator.validate(link, providers: providers))
+    }
+
+    @Test func registryAndShareExtensionAgree() throws {
+        let platforms = BundledRuleProvider.loadNow().platforms
+        #expect(Set(platforms.map(\.id)) == Set(providers.map(\.id)))
+        for platform in platforms {
+            let result = try resolve(platform.baseUrl.absoluteString)
+            #expect(result.platformID == platform.id)
+            #expect(!result.hasStableContentID)
+        }
+    }
+
+    @Test func exactContentOwnerWinsOverLoginOrParentHosts() throws {
+        let samples = [
+            ("https://music.youtube.com/watch?v=same", "youtube_music:video:same"),
+            ("https://youtu.be/same", "youtube:video:same"),
+            ("https://www.youtube.com/shorts/same", "youtube:video:same"),
+            ("https://music.amazon.com/albums/album?trackAsin=track", "amazon_music:tracks:track"),
+            ("https://m.facebook.com/watch/?v=123", "facebook:video:123"),
+            ("https://www.instagram.com/reel/abc/", "instagram:reel:abc"),
+            ("https://www.max.com/video/abc", "hbo_max:video:abc"),
+            ("https://www.hbomax.com/video/abc", "hbo_max:video:abc"),
+            ("https://www.reddit.com/r/test/comments/123/story", "reddit:post:123"),
+            ("https://redd.it/123", "reddit:post:123"),
+            ("https://x.com/creator/status/123/video/1", "x:status:123"),
+            ("https://www.crunchyroll.com/watch/E1/same-title", "crunchyroll:watch:E1")
+        ]
+        for (address, expected) in samples {
+            let link = try resolve(address)
+            #expect(link.canonicalKey == expected)
+            #expect(link.hasStableContentID)
+        }
+        let onlyVideo = providers.filter { $0.id == "youtube" }
+        let music = try #require(URL(string: samples[0].0))
+        #expect(SharedWatchLaterValidator.validate(music, providers: onlyVideo) == nil)
+        let firstSeries = try resolve("https://www.etvwin.com/shows/sample/1")
+        let secondSeries = try resolve("https://www.etvwin.com/shows/another/1")
+        #expect(firstSeries.canonicalKey != secondSeries.canonicalKey)
+        let page = try resolve("https://www.reddit.com/search/?q=sample")
+        #expect(!page.hasStableContentID)
+        for input in ["https://youtube.com.evil.example/watch?v=x", "https://user:pass@youtube.com/watch?v=x",
+                      "https://accounts.google.com/login", "https://www.facebook.com/login/",
+                      "https://www.youtube.com/watch?v=x&access_token=private"] {
+            let url = try #require(URL(string: input))
+            #expect(SharedWatchLaterValidator.validate(url, providers: providers) == nil)
+        }
+    }
+
+    @Test func switchingProfilesDropsThePreviousPlaybackDestination() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = PlayerSession(defaults: defaults)
+        let platform = try #require(BundledRuleProvider.loadNow().platforms.first { $0.id == "spotify" })
+        let url = try #require(URL(string: "https://open.spotify.com/track/one"))
+        session.open(platform, at: url, resumePosition: 72, resumeShouldPlay: true)
+        session.accountDidChange(platformID: platform.id)
+        #expect(session.startURL == nil)
+        #expect(session.resumePosition == nil)
+        #expect(!session.resumeShouldPlay)
+    }
+
+    @Test func sharedLinkDeduplicationAndResaving() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = try resolve("https://youtu.be/one")
+        let second = try resolve("https://m.youtube.com/watch?v=one&t=5")
+        #expect(WatchLaterInbox.enqueue(first.url, defaults: defaults) == .queued)
+        #expect(WatchLaterInbox.enqueue(second.url, defaults: defaults) == .duplicate)
+        WatchLaterInbox.replaceSavedKeys([first.canonicalKey], defaults: defaults)
+        #expect(WatchLaterInbox.isKnownSaved(second.canonicalKey, defaults: defaults))
+        WatchLaterInbox.replaceSavedKeys([], defaults: defaults)
+        #expect(!WatchLaterInbox.isKnownSaved(second.canonicalKey, defaults: defaults))
+    }
+
+    @Test func twoProfilesCanResumeTheSameVideoIndependently() throws {
+        let a = Account(platformID: "youtube", label: "A")
+        let b = Account(platformID: "youtube", label: "B", isActive: false)
+        let link = try resolve("https://m.youtube.com/watch?v=history")
+        func makeRow(_ id: UUID?, _ position: Double) -> PlaybackHistoryItem {
+            PlaybackHistoryItem(canonicalKey: link.canonicalKey, platformID: link.platformID,
+                url: link.url, title: "Title", position: position, wasPlaying: true, accountID: id)
+        }
+        let first = makeRow(a.id, 10)
+        let second = makeRow(b.id, 40)
+        let rows = [first, second, makeRow(nil, 5)]
+        #expect(first.canonicalKey != second.canonicalKey)
+        #expect(first.contentKey == second.contentKey)
+        first.update(url: link.url, position: 90, wasPlaying: false, accountID: b.id)
+        #expect(first.position == 10)
+        #expect(PlaybackHistoryItem.visible(rows, accounts: [a,b]).map(\.position) == [10])
+        AccountSelection.select(b, in: [a,b])
+        let visible = PlaybackHistoryItem.visible(rows, accounts: [a,b])
+        #expect(visible.map(\.position) == [40])
+        let archive = LibraryArchiveCodec.makeArchive(saved: [], collections: [], memberships: [], history: visible)
+        #expect(archive.history.first?.canonicalKey == link.canonicalKey)
+        let text = String(decoding: try LibraryArchiveCodec.encode(archive), as: UTF8.self)
+        #expect(!text.contains(b.id.uuidString))
+        let saved = WatchLaterItem(canonicalKey: link.canonicalKey, platformID: "youtube", url: link.url, title: "Saved")
+        saved.playbackPosition = 55
+        #expect(UniversalLibraryLogic.merge(saved: [saved], history: []).first?.position == 0)
+        #expect(UniversalLibraryLogic.merge(saved: [saved], history: visible).first?.position == 40)
+    }
+
+    @Test func repairPreservesMembershipAndExistingProfiles() throws {
+        let url = try #require(URL(string: "https://music.youtube.com/watch?v=sample"))
+        let saved = WatchLaterItem(canonicalKey: "youtube:video:sample", platformID: "youtube", url: url, title: "Edited")
+        let member = SavedCollectionMembership(collectionID: UUID(), itemKey: saved.canonicalKey)
+        let row = PlaybackHistoryItem(canonicalKey: "youtube_music:video:sample", platformID: "youtube_music",
+            url: url, title: "Title", position: 42, wasPlaying: false, accountID: UUID())
+        let key = row.canonicalKey
+        row.canonicalKey = row.contentKey
+        for _ in 0..<2 {
+            MediaIdentityRepair.apply(saved: [saved], history: [row], memberships: [member])
+            #expect(saved.platformID == "youtube_music")
+            #expect(saved.title == "Edited")
+            #expect(member.itemKey == saved.canonicalKey)
+            #expect(member.id == SavedCollectionMembership.identifier(collectionID: member.collectionID, itemKey: saved.canonicalKey))
+            #expect(row.canonicalKey == key)
+            #expect(row.position == 42)
+        }
     }
 }

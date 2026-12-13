@@ -95,11 +95,8 @@ struct ValidatedWatchLaterLink: Equatable {
 
 enum WatchLaterLinkValidator {
     static func validate(_ input: URL, platforms: [Platform]) -> ValidatedWatchLaterLink? {
-        let providers = platforms.map {
-            SharedWatchLaterProvider(id: $0.id, name: $0.name,
-                                     allowedHosts: $0.allowedHosts + ($0.id == "youtube" ? ["youtu.be"] : []))
-        }
-        guard let shared = SharedWatchLaterValidator.validate(input, providers: providers) else { return nil }
+        guard let shared = SharedWatchLaterValidator.validate(input, providers: SharedWatchLaterValidator.defaultProviders),
+              platforms.contains(where: { $0.id == shared.platformID }) else { return nil }
         return ValidatedWatchLaterLink(platformID: shared.platformID, url: shared.url,
                                        canonicalKey: shared.canonicalKey,
                                        hasStableContentID: shared.hasStableContentID)

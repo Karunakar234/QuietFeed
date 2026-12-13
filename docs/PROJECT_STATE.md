@@ -1,5 +1,9 @@
 # Project State
 
+## QF-084 — Phase 1 media identity and profile isolation (2026-12-13)
+
+All 28 provider IDs now have explicit share hosts and media rules. The active QuietFeed profile supplies playback history. SwiftData migration, iOS Share and signed-in device checks are pending.
+
 ## QF-083 — Search privacy, library and playback (2026-12-13)
 
 Home filters, local playlists, account-scoped recents, provider privacy controls and playback changes are implemented. Native validation and provider testing remain pending.

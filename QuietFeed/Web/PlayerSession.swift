@@ -357,11 +357,11 @@ final class PlayerSession {
         discardPreloaded(platformID: platformID)
         guard platform?.id == platformID else { return }
         activeDataStoreID = nil
-        // Never replay another account's starting query when rebuilding the page.
-        if isSearchLaunch {
-            isSearchLaunch = false
-            startURL = nil
-        }
+        // An account switch always starts on a clean provider page.
+        isSearchLaunch = false
+        startURL = nil
+        resumePosition = nil
+        resumeShouldPlay = false
         releasePlaybackOwner()
         playbackStateMachine.begin(platformID: platformID)
         visitRevision += 1

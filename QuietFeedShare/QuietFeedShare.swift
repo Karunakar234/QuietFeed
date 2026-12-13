@@ -53,7 +53,7 @@ final class ShareViewController: UIViewController {
     private func importSharedLink() async {
         guard let url = await sharedURL(),
               let validated = SharedWatchLaterValidator.validate(url, providers: SharedWatchLaterValidator.defaultProviders) else {
-            showResult("Unsupported link", detail: "QuietFeed can save supported video and media links from its available platforms.", symbol: "exclamationmark.triangle.fill")
+            showResult("Unsupported link", detail: "Share an HTTPS media link from a supported platform. Sign-in and checkout links cannot be saved.", symbol: "exclamationmark.triangle.fill")
             return
         }
         if WatchLaterInbox.isKnownSaved(validated.canonicalKey) {
@@ -65,7 +65,7 @@ final class ShareViewController: UIViewController {
             .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         switch WatchLaterInbox.enqueue(validated.url, suggestedTitle: suggestedTitle) {
         case .queued:
-            showResult("Queued for Watch Later", detail: "QuietFeed will finish saving this item when the app next opens.", symbol: "checkmark.circle.fill")
+            showResult("Queued for Watch Later", detail: "Open QuietFeed to finish saving this link to your shared library.", symbol: "checkmark.circle.fill")
         case .duplicate:
             showResult("Already queued", detail: "QuietFeed will save this item when the app next opens.", symbol: "clock.badge.checkmark")
         case .failed:
