@@ -1,5 +1,12 @@
 # Development Changelog
 
+## QF-SOCIAL-073 — TikTok header restored (2026-12-12)
+
+- TikTok full-screen video now keeps QuietFeed's shared header visible.
+- Removed the separate full-screen Back overlay on TikTok so Back is not duplicated.
+- Other full-screen video providers remain unchanged.
+- Build and runtime validation are pending.
+
 ## QF-FILTER-069 — Hide Continue Watching filter (2026-12-12)
 
 - Added Hide Continue Watching under Settings → Home Screen.

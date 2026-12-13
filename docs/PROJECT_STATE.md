@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SOCIAL-073 — restore TikTok header over video (2026-12-12)
+
+TikTok remains an edge-to-edge video surface but now keeps QuietFeed's shared header floating above it. The standalone video Back control is suppressed on TikTok to avoid duplication; other full-screen providers retain their existing Back-only chrome. Build and runtime validation are pending.
+
 ## QF-FILTER-069 — Hide Continue Watching (2026-12-12)
 
 Settings → Home Screen now includes hide switches for every optional Home section: Continue Watching, Favorite Platforms, Saved Library, Recently Opened, Usage Insights, Focus Mode, Pick Up Where You Left Off and Recommended for a Quieter Feed. Each uses a persistent preference observed by Home; the first five stay synchronized with Edit Home. Hiding sections does not delete recovery state, playback history, Watch Later, saved content, favorites or usage data.

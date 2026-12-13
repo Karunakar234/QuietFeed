@@ -1,7 +1,7 @@
 # Next Task
 
-## QF-HOME-072 — verify Home section visibility settings
+## QF-SOCIAL-074 — verify TikTok full-screen header
 
-Toggle each Settings → Home Screen hide option and confirm only its corresponding section disappears and returns immediately, including Pick Up Where You Left Off and Recommended for a Quieter Feed. Confirm the five shared sections remain synchronized with Edit Home after relaunch, and verify hiding does not discard recovery state or delete playback history, saved content, favorites, recents or insight data.
+Open TikTok and confirm the shared header remains visible over its full-screen video feed, Back/Close remain usable, no second Back control appears, vertical swiping still advances videos, and TikTok's own bottom navigation clears the home indicator. Check signed-out and signed-in states, portrait, landscape and VoiceOver.
 
 Preserve account data, provider navigation, Obsidian Glass and public Apple/provider APIs. Do not record private URLs or account data.

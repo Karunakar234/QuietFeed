@@ -173,6 +173,9 @@ struct PlatformScreen: View {
                 || PlatformTabs.hasActiveVideo(platformID: platform.id, snapshot: session.playbackSnapshot)
         )
     }
+    /// TikTok's feed is itself a video surface, so removing all top chrome made the app look broken.
+    /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
+    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" }
     /// Where a video page starts. YouTube's watch page puts its player at the very top, so it stays below the
     /// clock and Dynamic Island. Reels, Shorts and TikTok use the full screen, under the status bar.
     private func videoPageTopInset(for model: WebModel) -> CGFloat {
@@ -398,7 +401,7 @@ struct PlatformScreen: View {
                 }
                 // Every app: header and footer float over the full-screen page.
                 .overlay(alignment: .top) {
-                    if usesFloatingChrome && !minimized && !videoFullscreen && !isVideoPage {
+                    if usesFloatingChrome && !minimized && !videoFullscreen && (!isVideoPage || keepsHeaderOnVideoPage) {
                         Group {
                             if isFacebookAppStyle {
                                 FacebookHeader(
@@ -458,7 +461,7 @@ struct PlatformScreen: View {
                 // Video pages: the only control is Back, floating over the video's top-left corner. With no
                 // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
                 .overlay(alignment: .topLeading) {
-                    if isVideoPage && !minimized && !videoFullscreen {
+                    if isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
                         let canGoBack = (model?.isSingleItem ?? false) || (model?.canGoBack ?? false)
                         Button {
                             if canGoBack { model?.goBack() } else { model?.loadHome() }
