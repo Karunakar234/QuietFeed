@@ -100,9 +100,73 @@ enum PlatformSearchRoute {
         }
     }
 
+    /// The verified route, or, when `includeCandidates` is set, a candidate route for a platform without one.
+    /// Validation is identical for both; only DEBUG builds launched with `-QFCandidateSearch` pass `true`.
+    static func url(for platformID: String, query rawQuery: String, includeCandidates: Bool) -> URL? {
+        if let verified = url(for: platformID, query: rawQuery) { return verified }
+        return includeCandidates ? candidateURL(for: platformID, query: rawQuery) : nil
+    }
+
     /// Whether search is offered for this platform at all.
     static func supports(_ platformID: String) -> Bool {
         url(for: platformID, query: "search") != nil
+    }
+
+    static func supports(_ platformID: String, includeCandidates: Bool) -> Bool {
+        url(for: platformID, query: "search", includeCandidates: includeCandidates) != nil
+    }
+
+    /// DEBUG only: offers candidate search routes (`-QFCandidateSearch`) so each can be checked in a
+    /// signed-in WebView before it is promoted to the verified list above. Release builds never do.
+    static var candidatesEnabledAtLaunch: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-QFCandidateSearch")
+        #else
+        false
+        #endif
+    }
+
+    /// Platforms with a candidate route (QF-SEARCH-001). Each is the provider's public search URL pattern
+    /// and is unverified in the in-app browser: it may require sign-in, ignore the query, or change.
+    /// Deliberately absent: Spotify (its route ignored the query, 2026-12-05), HBO Max, Disney+, Peacock
+    /// (404 on `?q=`), Hulu and Paramount+ (inconclusive), Instagram (no query route), and providers whose
+    /// pattern is unknown (aha, ETV Win, Sun NXT, ZEE5, Pluto TV, Pandora).
+    static let candidatePlatformIDs: [String] = [
+        "facebook", "x", "reddit", "threads", "tiktok", "linkedin",
+        "twitch", "netflix", "apple_tv", "tubi", "crunchyroll", "amazon_music"
+    ]
+
+    /// A candidate route, validated exactly like a verified one. `nil` for any other platform.
+    static func candidateURL(for platformID: String, query rawQuery: String) -> URL? {
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty, query.count <= 200 else { return nil }
+        func queryRoute(_ base: String, _ name: String, extra: [URLQueryItem] = []) -> URL? {
+            var parts = URLComponents(string: base)
+            parts?.queryItems = [URLQueryItem(name: name, value: query)] + extra
+            return parts?.url
+        }
+        /// The query as a single path segment: `/`, `?`, `#` and `;` are escaped so it cannot leave the route.
+        func pathRoute(_ base: String) -> URL? {
+            var allowed = CharacterSet.urlPathAllowed
+            allowed.remove(charactersIn: "/?#;")
+            guard let segment = query.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+            return URL(string: base + segment)
+        }
+        switch platformID {
+        case "facebook": return queryRoute("https://m.facebook.com/search/top/", "q")
+        case "x": return queryRoute("https://x.com/search", "q", extra: [URLQueryItem(name: "src", value: "typed_query")])
+        case "reddit": return queryRoute("https://www.reddit.com/search/", "q")
+        case "threads": return queryRoute("https://www.threads.com/search", "q")
+        case "tiktok": return queryRoute("https://www.tiktok.com/search", "q")
+        case "linkedin": return queryRoute("https://www.linkedin.com/search/results/all/", "keywords")
+        case "twitch": return queryRoute("https://www.twitch.tv/search", "term")
+        case "netflix": return queryRoute("https://www.netflix.com/search", "q")
+        case "apple_tv": return queryRoute("https://tv.apple.com/search", "term")
+        case "crunchyroll": return queryRoute("https://www.crunchyroll.com/search", "q")
+        case "tubi": return pathRoute("https://tubitv.com/search/")
+        case "amazon_music": return pathRoute("https://music.amazon.com/search/")
+        default: return nil
+        }
     }
 }
 

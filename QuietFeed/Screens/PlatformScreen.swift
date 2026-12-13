@@ -552,7 +552,7 @@ struct PlatformScreen: View {
             filtersPaused: filtersPaused,
             onToggleFilters: { toggleFilters() },
             onOpenInSafari: openInSafari,
-            onSearch: PlatformSearchRoute.supports(platform.id) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
+            onSearch: PlatformSearchRoute.supports(platform.id, includeCandidates: PlatformSearchRoute.candidatesEnabledAtLaunch) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
             authStatus: model?.authStatus ?? .unknown,
             onSignIn: { showLoginMethods = true },
             onSwitchPlatform: { showPlatformSwitcher = true },
@@ -1289,7 +1289,9 @@ private struct PlatformSearchBar: View {
 
     /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
     private func run(_ text: String) {
-        guard let url = PlatformSearchRoute.url(for: platform.id, query: text) else { return }
+        guard let url = PlatformSearchRoute.url(for: platform.id, query: text,
+                                                includeCandidates: PlatformSearchRoute.candidatesEnabledAtLaunch) else { return }
+        // History keeps verified routes only (`PlatformSearchHistory.isStorable`); candidate searches aren't stored.
         PlatformSearchHistory().record(text, platformID: platform.id)
         open(url)
         onClose()

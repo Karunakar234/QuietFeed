@@ -624,6 +624,55 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 }
 
+/// QF-SEARCH-001: candidate routes exist for unverified providers but never change the default answer.
+@Suite struct CandidateSearchRouteTests {
+    @Test func candidatesNeverLeakIntoTheVerifiedRoutes() {
+        for id in PlatformSearchRoute.candidatePlatformIDs {
+            #expect(PlatformSearchRoute.url(for: id, query: "quietfeed") == nil, "\(id) stays unverified by default")
+            #expect(!PlatformSearchRoute.supports(id))
+            #expect(!PlatformSearchRoute.supports(id, includeCandidates: false))
+            #expect(PlatformSearchRoute.supports(id, includeCandidates: true), "\(id) has a candidate route")
+            #expect(PlatformHeaderStyle.forPlatform(id).showsSearch == false, "\(id) shows no release search")
+        }
+        #expect(!PlatformSearchRoute.candidatesEnabledAtLaunch, "tests never launch with -QFCandidateSearch")
+    }
+
+    @Test func candidateRoutesStayOnTheProviderHost() throws {
+        let hosts: [String: String] = [
+            "facebook": "m.facebook.com", "x": "x.com", "reddit": "www.reddit.com", "threads": "www.threads.com",
+            "tiktok": "www.tiktok.com", "linkedin": "www.linkedin.com", "twitch": "www.twitch.tv",
+            "netflix": "www.netflix.com", "apple_tv": "tv.apple.com", "tubi": "tubitv.com",
+            "crunchyroll": "www.crunchyroll.com", "amazon_music": "music.amazon.com"
+        ]
+        #expect(Set(hosts.keys) == Set(PlatformSearchRoute.candidatePlatformIDs))
+        for (id, host) in hosts {
+            let url = try #require(PlatformSearchRoute.candidateURL(for: id, query: "a/b?c#d"))
+            #expect(url.scheme == "https" && url.host == host, "\(id)")
+            #expect(url.fragment == nil, "\(id) query cannot add a fragment")
+        }
+        #expect(PlatformSearchRoute.candidateURL(for: "tubi", query: "a/b?c#d")?.absoluteString
+            == "https://tubitv.com/search/a%2Fb%3Fc%23d")
+        #expect(PlatformSearchRoute.candidateURL(for: "reddit", query: " quiet feed ")?.absoluteString
+            == "https://www.reddit.com/search/?q=quiet%20feed")
+        #expect(PlatformSearchRoute.candidateURL(for: "x", query: "quiet")?.absoluteString
+            == "https://x.com/search?q=quiet&src=typed_query")
+    }
+
+    @Test func verifiedRoutesWinAndExcludedProvidersStayOff() {
+        #expect(PlatformSearchRoute.url(for: "youtube", query: "q", includeCandidates: true)
+            == PlatformSearchRoute.url(for: "youtube", query: "q"))
+        for id in ["spotify", "hbo_max", "disney_plus", "peacock", "hulu", "paramount_plus", "instagram"] {
+            #expect(!PlatformSearchRoute.supports(id, includeCandidates: true), "\(id) has no candidate")
+        }
+        #expect(PlatformSearchRoute.candidateURL(for: "reddit", query: "   ") == nil)
+        #expect(PlatformSearchRoute.candidateURL(for: "reddit", query: String(repeating: "a", count: 201)) == nil)
+    }
+
+    @Test func candidateSearchesAreNotStoredInHistory() {
+        #expect(!PlatformSearchHistory.isStorable("quietfeed", platformID: "reddit"))
+    }
+}
+
 @Suite struct PlatformSearchHistoryTests {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
