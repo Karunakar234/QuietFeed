@@ -203,6 +203,26 @@ struct PlatformSearchHistory {
         return stored.filter { Self.isStorable($0.query, platformID: platformID) }
     }
 
+    /// Rank existing device history only. Keep recency order within each group.
+    static func suggestions(for query: String, in recent: [PlatformSearchHistoryEntry]) -> [PlatformSearchHistoryEntry] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return recent }
+        var starts: [PlatformSearchHistoryEntry] = []
+        var contains: [PlatformSearchHistoryEntry] = []
+        for entry in recent {
+            guard let match = entry.query.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
+            if match.lowerBound == entry.query.startIndex { starts.append(entry) }
+            else { contains.append(entry) }
+        }
+        return starts + contains
+    }
+
+    func remove(_ entry: PlatformSearchHistoryEntry, platformID: String) {
+        let kept = entries(for: platformID).filter { $0 != entry }
+        if kept.isEmpty { clear(platformIDs: [platformID]); return }
+        if let data = try? JSONEncoder().encode(kept) { defaults.set(data, forKey: Self.key(platformID)) }
+    }
+
     /// Records a successful search. A repeated query moves to the front rather than duplicating.
     func record(_ query: String, platformID: String, at date: Date = .now) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)

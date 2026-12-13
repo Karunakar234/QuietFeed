@@ -393,11 +393,17 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(results.first === exact)
     }
 
-    @Test func youtubeSearchRoutingKeepsTheQueryLocalUntilRequested() throws {
-        let url = try #require(LocalSearch.youtubeSearchURL(for: "quiet travel"))
-        #expect(url.host == "m.youtube.com")
-        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "quiet travel")
-        #expect(LocalSearch.youtubeSearchURL(for: "  ") == nil)
+    @Test func homeSearchOnlyOffersEnabledReleaseDestinations() throws {
+        let enabled = platforms.filter { $0.id != "youtube_music" }
+        let destinations = LocalSearch.searchDestinations(for: "quiet & travel", in: enabled)
+        #expect(Set(destinations.map(\.id)) == Set(["youtube", "reddit", "amazon_prime"]))
+        #expect(LocalSearch.searchDestinations(for: "   ", in: platforms).isEmpty)
+        #expect(LocalSearch.searchDestinations(for: String(repeating: "a", count: 201), in: platforms).isEmpty)
+        #expect(LocalSearch.searchDestinations(for: "music", in: platforms).contains { $0.id == "youtube_music" })
+        for platform in destinations {
+            let url = try #require(PlatformSearchRoute.url(for: platform.id, query: "quiet & travel"))
+            #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "quiet & travel")
+        }
     }
 }
 
@@ -676,6 +682,27 @@ private func makeDefaults() -> (UserDefaults, String) {
 
 @Suite struct PlatformSearchHistoryTests {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func suggestionsRankPrefixesAndRemoveOnlyOneProviderEntry() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        for query in ["Café walk", "Cafe music", "Quiet cafe", "Unrelated"] {
+            history.record(query, platformID: "youtube", at: start)
+        }
+        history.record("Cafe music", platformID: "reddit", at: start)
+        let recent = history.entries(for: "youtube")
+        let matches = PlatformSearchHistory.suggestions(for: " CAFE ", in: recent)
+        #expect(matches.map(\.query) == ["Cafe music", "Café walk", "Quiet cafe"])
+        #expect(PlatformSearchHistory.suggestions(for: " ", in: recent) == recent)
+        #expect(PlatformSearchHistory.suggestions(for: "unknown", in: recent).isEmpty)
+        let first = try #require(matches.first)
+        history.remove(first, platformID: "youtube")
+        #expect(history.entries(for: "youtube").map(\.query) == ["Unrelated", "Quiet cafe", "Café walk"])
+        #expect(history.entries(for: "reddit") == [first])
+        history.remove(first, platformID: "reddit")
+        #expect(history.entries(for: "reddit").isEmpty)
+    }
 
     @Test func recordsNewestFirstAndMovesRepeatsToTheFront() {
         let (defaults, suite) = makeDefaults()

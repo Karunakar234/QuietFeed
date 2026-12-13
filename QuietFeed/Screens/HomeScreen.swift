@@ -148,6 +148,7 @@ struct HomeScreen: View {
                         SearchResults(
                             search: search,
                             openPlatform: { open($0) },
+                            openSearch: { open($0, at: $1, searchQuery: $2) },
                             openVideo: { open($0, at: $1) },
                             openCollection: {
                                 searchCollection = $0
@@ -574,7 +575,7 @@ struct HomeScreen: View {
         session.preload(model)
     }
 
-    private func open(_ platform: Platform, at url: URL? = nil) {
+    private func open(_ platform: Platform, at url: URL? = nil, searchQuery: String? = nil) {
         guard !(focus.isActive && focus.blocksPlatforms) else {
             showBlockedMessage = true
             return
@@ -587,6 +588,9 @@ struct HomeScreen: View {
             : setting(for: platform)?.preferredStartURL(for: platform))
         withAnimation(Motion.gentle) {
             session.open(platform, at: destination, returnFocusToPlatformID: platform.id)
+        }
+        if let searchQuery, !session.cleanupPlatformIDs.contains(platform.id) {
+            PlatformSearchHistory().record(searchQuery, platformID: platform.id)
         }
     }
 

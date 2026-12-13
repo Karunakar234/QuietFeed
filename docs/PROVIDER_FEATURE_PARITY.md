@@ -70,8 +70,8 @@ verified figure reflects missing signed-in device runs, not known failures.
 |---|---|---|---|
 | Embedded provider site in one WKWebView per account | IVP | `WebModel`, `PlayerSession` | Bounded pool; parked pages reused on reopen |
 | Obsidian Glass capsule header (logo, Back, actions, Close) | IVP | `WebTopBar` (`Primitives.swift`), `PlatformHeaderStyle` | Default for all; Immersive opt-in for social |
-| Recent searches / clear / cancel | IVP | `PlatformSearchBar`, `PlatformSearchHistory` | Verified routes only; candidates not stored |
-| Live search suggestions / trending | PR | — | Provider endpoints are private; the site's own search UI provides them after the route opens |
+| Recent searches / type-ahead / individual removal / clear / cancel | IVP | `PlatformSearchBar`, `PlatformSearchHistory` | Verified routes only; candidates not stored |
+| Live provider suggestions / trending | PR | — | Provider endpoints are private; the site's own search UI provides them after the route opens |
 | Process-termination and load-failure recovery | IVP | `WebModel` watchdog/retry, `PlaybackDiagnostics` | Fixtures and unit tests; no device crash run |
 | Account isolation (UUID WebKit stores) | IVP | `docs/modules/SESSION_MANAGER.md` | Never log cookies/tokens |
 | Ad protection (global press-only rule + network blocks) | IVP | `FilterEngine.js`, `AdBlocker.swift` | JS 233/233 on 2026-12-12; live behavior unverified |

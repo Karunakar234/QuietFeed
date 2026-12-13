@@ -1,5 +1,9 @@
 # Home
 
+## QF-SEARCH-081 — Search on a platform
+
+Home builds choices from enabled settings in display order and checks the release version of `PlatformSearchRoute`. Selecting a service opens the query through the normal Home navigation path. Offline and Focus checks precede navigation. Typing alone never contacts a provider.
+
 **Purpose:** Launch platforms and expose favorites, Continue Watching, Watch Later, library, recents, and optional local insights.
 
 ## QF-HOME-071 — Settings visibility controls (2026-12-12)

@@ -764,11 +764,14 @@ struct PlatformScreen: View {
         VStack(spacing: 0) {
             platformWebTopBar
             if showSearch {
-                PlatformSearchBar(platform: platform) { url in
+                PlatformSearchBar(platform: platform) { url, text in
+                    guard !session.cleanupPlatformIDs.contains(platform.id) else { return }
                     session.open(platform, at: url)
+                    PlatformSearchHistory().record(text, platformID: platform.id)
                 } onClose: {
                     withAnimation(Motion.gentle) { showSearch = false }
                 }
+                .id(platform.id)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -1628,7 +1631,7 @@ private struct PlatformNavigationBar: View {
 /// route is verified, and it replaces the old sheet so the platform has one search surface.
 private struct PlatformSearchBar: View {
     let platform: Platform
-    let open: (URL) -> Void
+    let open: (URL, String) -> Void
     let onClose: () -> Void
     @State private var query = ""
     @State private var recent: [PlatformSearchHistoryEntry] = []
@@ -1668,40 +1671,55 @@ private struct PlatformSearchBar: View {
             .background(ObsidianGlass.glassSurface, in: Capsule())
             .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
 
-            // Recent searches show while the field is empty; typing replaces them.
-            if query.isEmpty && !recent.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
+            let matches = PlatformSearchHistory.suggestions(for: query, in: recent)
+            if !matches.isEmpty {
+                VStack(alignment: .leading, spacing: Space.s4) {
                     Text("Recent searches")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(ObsidianGlass.secondaryText)
                         .padding(.top, Space.s8)
                         .accessibilityAddTraits(.isHeader)
-                    ForEach(recent, id: \.searchedAt) { entry in
-                        Button { run(entry.query) } label: {
-                            HStack(spacing: Space.s12) {
-                                Image(systemName: "clock")
-                                    .foregroundStyle(ObsidianGlass.secondaryText)
-                                    .accessibilityHidden(true)
-                                Text(entry.query)
-                                    .foregroundStyle(ObsidianGlass.primaryText)
-                                Spacer(minLength: 0)
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(matches, id: \.query) { entry in
+                                HStack(spacing: Space.s8) {
+                                    Button { run(entry.query) } label: {
+                                        HStack(spacing: Space.s8) {
+                                            Image(systemName: "clock").accessibilityHidden(true)
+                                            Text(entry.query).lineLimit(1)
+                                            Spacer(minLength: 0)
+                                        }
+                                        .frame(minHeight: Layout.minTap)
+                                        .contentShape(Rectangle())
+                                    }
+                                    .accessibilityLabel("Search again for \(entry.query)")
+                                    Button {
+                                        let history = PlatformSearchHistory()
+                                        history.remove(entry, platformID: platform.id)
+                                        recent = history.entries(for: platform.id)
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .frame(width: Layout.minTap, height: Layout.minTap)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .accessibilityLabel("Remove \(entry.query) from recent searches")
+                                }
                             }
-                            .frame(minHeight: Layout.minTap)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
                     }
-                    Button {
-                        PlatformSearchHistory().clear(platformIDs: [platform.id])
-                        recent = []
-                    } label: {
-                        Text("Clear recent searches")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(ObsidianGlass.destructive)
-                            .frame(minHeight: Layout.minTap)
+                    .frame(height: Layout.minTap * CGFloat(min(matches.count, 3)))
+                    .scrollBounceBehavior(.basedOnSize)
+                    if query.isEmpty {
+                        Button("Clear recent searches") {
+                            PlatformSearchHistory().clear(platformIDs: [platform.id])
+                            recent = []
+                        }
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(ObsidianGlass.destructive)
+                        .frame(minHeight: Layout.minTap)
                     }
-                    .buttonStyle(.plain)
                 }
+                .buttonStyle(.plain)
                 .padding(.horizontal, Space.s16)
                 .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
@@ -1718,9 +1736,7 @@ private struct PlatformSearchBar: View {
     private func run(_ text: String) {
         guard let url = PlatformSearchRoute.url(for: platform.id, query: text,
                                                 includeCandidates: PlatformSearchRoute.candidatesEnabledAtLaunch) else { return }
-        // History keeps verified routes only (`PlatformSearchHistory.isStorable`); candidate searches aren't stored.
-        PlatformSearchHistory().record(text, platformID: platform.id)
-        open(url)
+        open(url, text)
         onClose()
     }
 }

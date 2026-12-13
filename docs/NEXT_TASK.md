@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-SEARCH-081 — Validate Home and platform search
+
+Run LocalSearchTests and PlatformSearchHistoryTests with Xcode 27.2. On Home, check YouTube, YouTube Music, Prime Video and Reddit, then disable one and verify its action disappears. Try offline, active Focus and a search shortcut. Confirm blocked searches do not enter history. Check keyboard and VoiceOver in landscape, switching providers mid-query, removing one recent item and clearing the list.
+
 ## QF-PROVIDER-080 — verify the switcher and scroll filters
 
 On an iPhone simulator, run NavigationGuardTests including the new platform-switcher test. Check the normal menu and long-press Close in immersive mode. Try “Music YouTube”, clear the query, and verify the current checkmark, empty search result, VoiceOver, keyboard dismissal, Focus restrictions and account continuity. Confirm the five new streaming marks are legible on Home and in the capsule.

@@ -51,12 +51,9 @@ enum LocalSearch {
         ranked(query, values: collections) { [$0.name] }
     }
 
-    static func youtubeSearchURL(for query: String) -> URL? {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return nil }
-        var components = URLComponents(string: "https://m.youtube.com/results")
-        components?.queryItems = [URLQueryItem(name: "search_query", value: query)]
-        return components?.url
+    /// Only enabled platforms with a release search route. No requests while typing.
+    static func searchDestinations(for query: String, in enabled: [Platform]) -> [Platform] {
+        enabled.filter { PlatformSearchRoute.url(for: $0.id, query: query) != nil }
     }
 
     private static func ranked<Value>(_ query: String, values: [Value], candidates: (Value) -> [String]) -> [Value] {
@@ -87,6 +84,7 @@ enum LocalSearch {
 struct SearchResults: View {
     let search: String
     let openPlatform: (Platform) -> Void
+    let openSearch: (Platform, URL, String) -> Void
     let openVideo: (Platform, URL) -> Void
     let openCollection: (SavedCollection) -> Void
 
@@ -123,12 +121,13 @@ struct SearchResults: View {
                                   toggles: ruleStore.toggles(for:)).prefix(8))
     }
 
-    private var youtube: Platform? { enabledPlatforms.first { $0.id == "youtube" } }
     private var hasLocalResults: Bool {
         !platformMatches.isEmpty || !savedMatches.isEmpty || !collectionMatches.isEmpty || !filterMatches.isEmpty
     }
 
     var body: some View {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let destinations = LocalSearch.searchDestinations(for: query, in: enabledPlatforms)
         VStack(alignment: .leading, spacing: Space.s16) {
             if !platformMatches.isEmpty {
                 PlatformSearchSection(platforms: platformMatches, open: openPlatform)
@@ -142,25 +141,35 @@ struct SearchResults: View {
             if !filterMatches.isEmpty {
                 FilterSearchSection(matches: filterMatches, settings: settings) { selectedFilter = $0 }
             }
-            if let youtube, let url = LocalSearch.youtubeSearchURL(for: search) {
-                Button {
-                    openVideo(youtube, url)
-                } label: {
-                    Label("Search YouTube for “\(search.trimmingCharacters(in: .whitespacesAndNewlines))”", systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
-                        .contentShape(Rectangle())
+            if !destinations.isEmpty {
+                SearchResultSection(title: "Search on a platform", symbol: "magnifyingglass") {
+                    ForEach(destinations) { platform in
+                        Button {
+                            guard connectivity.isOnline else { showOffline = true; return }
+                            guard let url = PlatformSearchRoute.url(for: platform.id, query: query) else { return }
+                            openSearch(platform, url, query)
+                        } label: {
+                            HStack(spacing: Space.s12) {
+                                PlatformBrandIcon(platformID: platform.id, size: 28)
+                                    .accessibilityHidden(true)
+                                Text(platform.name).foregroundStyle(Theme.color.text)
+                                Spacer(minLength: 0)
+                                Image(systemName: "magnifyingglass").foregroundStyle(Theme.color.accent)
+                            }
+                            .frame(minHeight: Layout.minTap)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Search \(platform.name) for \(query)")
+                    }
                 }
-                .buttonStyle(.app(.secondary, .md))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Search YouTube for \(search.trimmingCharacters(in: .whitespacesAndNewlines))")
             }
-            if !hasLocalResults {
+            if !hasLocalResults && destinations.isEmpty {
                 ContentUnavailableView(
                     "No Local Results",
                     systemImage: "magnifyingglass",
-                    // Mention the YouTube action only when it is actually shown above.
-                    description: youtube != nil && LocalSearch.youtubeSearchURL(for: search) != nil
-                        ? Text("Try another search, or use the YouTube action above.")
+                    description: query.count > 200
+                        ? Text("Use 200 characters or fewer to search a platform.")
                         : Text("Try another search.")
                 )
                 .frame(maxWidth: .infinity)
@@ -174,7 +183,7 @@ struct SearchResults: View {
         .alert("Connection Required", isPresented: $showOffline) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Saved titles and collections remain available offline. Connect to start playback.")
+            Text("Saved titles and collections remain available offline. Connect to search a platform or start playback.")
         }
     }
 

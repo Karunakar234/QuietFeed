@@ -1,5 +1,10 @@
 # Development Changelog
 
+## QF-SEARCH-081 — Search from Home (2026-12-13)
+
+- Choose an enabled search provider directly from Home. Added YouTube Music, Prime Video and Reddit alongside YouTube.
+- Filter recent searches while typing inside a platform and remove a single entry. Platform search deep links now honor Focus.
+
 ## QF-PROVIDER-080 — Find a platform and keep website controls usable (2026-12-13)
 
 - Search Switch Platform by name or alias, including from the immersive Close menu. Give HBO Max, Disney+, Hulu, Paramount+ and Peacock distinct marks.

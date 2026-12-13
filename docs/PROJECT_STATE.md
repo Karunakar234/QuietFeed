@@ -1,5 +1,9 @@
 # Project State
 
+## QF-SEARCH-081 — Search from Home and local suggestions (2026-12-13)
+
+Home uses enabled release routes. Provider search filters local history and supports individual removal. Focus blocks shortcut searches before navigation and history writes. Native validation is pending.
+
 ## QF-PROVIDER-080 — Platform switching and website controls (2026-12-13)
 
 The switcher now searches provider names and aliases on device. Every registered platform has a dedicated mark. Immersive browsing exposes the same switcher from Close. Social and Spotify dismissals require promotion context, and scroll filters protect editing, playback and provider styling. See [provider coverage](PROVIDER_FEATURE_PARITY.md) and [test status](TEST_STATUS.md). Swift compilation and signed-in behavior remain unverified.

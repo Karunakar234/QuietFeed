@@ -174,7 +174,13 @@ struct RootView: View {
                              resumeShouldPlay: historyItem?.wasPlaying ?? true)
             }
         case .platformSearch(let id, let query):
-            guard let platform = ruleStore.platform(id: id),
+            guard !(focus.isActive && focus.blocksPlatforms) else {
+                intentRouter.pendingDeepLink = nil
+                showFocusBlocked = true
+                return
+            }
+            guard !session.cleanupPlatformIDs.contains(id),
+                  let platform = ruleStore.platform(id: id),
                   let url = PlatformSearchRoute.url(for: id, query: query) else {
                 intentRouter.pendingDeepLink = nil
                 return

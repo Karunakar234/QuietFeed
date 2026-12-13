@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-SEARCH-081 — Local search history
+
+PlatformSearchBar ranks recent searches by prefix then substring, preserving recency within each group. The list scrolls after three rows. Remove one query with its labeled x button or clear this platform’s history with the field empty. Changing platform resets the search view. No autocomplete service is contacted.
+
 ## QF-PROVIDER-080 — Shared platform switcher
 
 `PlatformSwitcherSheet` uses the same provider marks as Home, including five new streaming lettermarks. Search terms match the name and registry ID locally in any order. Clearing the query restores registry order. The immersive Close menu and standard platform menu both route selection through the existing Focus-aware handler.
