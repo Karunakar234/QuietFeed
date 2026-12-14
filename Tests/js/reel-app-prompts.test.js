@@ -11,7 +11,7 @@ function extract(open) {
   const start = swift.indexOf(open) + open.length;
   return swift.slice(start, swift.indexOf('"""#', start)).replace(/\\#\((enabled)\)/, 'true');
 }
-const APP_PROMPT = extract('appExperiencePromptSource = #"""');
+const APP_PROMPT = require('./bundled-script').bundledScript('AppExperiencePrompt');
 const TIKTOK = extract('private static func tiktokPromotionSource(_ rules: [FilterRule]) -> String {\n        let enabled = rules.contains { $0.key == "stay_in_quietfeed" }\n        return #"""');
 
 function shut(w) {

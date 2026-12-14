@@ -2,13 +2,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {JSDOM} = require('jsdom');
+const { bundledScript } = require('./bundled-script');
 const source = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../QuietFeed/Web/WebModel.swift'), 'utf8');
 function extract(anchor) {
   const start = source.indexOf(anchor);
   assert.ok(start !== -1, anchor);
   return source.slice(start).split('"""')[1];
 }
-const search = extract('static let websiteSearchScript');
+const search = bundledScript('WebsiteSearch');
 function miniScript(enabled,streaming) {
   return extract('func setMiniPlayerMode')
     .replaceAll('\\(enabled ? "true" : "false")',String(enabled))
@@ -16,7 +17,7 @@ function miniScript(enabled,streaming) {
 }
 const mini = miniScript(true,false);
 const miniStatus = (w,toggle=false) =>
-  w.eval('(async function(toggle){'+extract('static let miniVideoStatusScript')+'})')(toggle);
+  w.eval('(async function(toggle){'+bundledScript('MiniVideoStatus')+'})')(toggle);
 const rememberFor = twitch => extract('func notePlaybackBeforeBackground').replaceAll('\\(twitch ? "true" : "false")',String(twitch)).replaceAll('\\(backgroundGeneration)', '7');
 const remember = rememberFor(false);
 const resume = extract('func continuePlaybackInBackground').replaceAll('\\(generation)', '7');
@@ -167,7 +168,7 @@ test('Picture in Picture selects active video and respects provider denial',asyn
   assert.equal(await start(),false);
 });
 
-const controls = extract('static let playerActionScript');
+const controls = bundledScript('PlayerAction');
 const command = (w, service, action, value=0, token='') =>
   w.eval('(async function(service,action,value,token){'+controls+'})')(service,action,value,token);
 const siteSearch = (w,q) => w.eval('(async function(expectedHost,query,requestID){'+search+'})')(w.location.hostname,q,'q2');
@@ -254,7 +255,7 @@ test('YouTube bars return only when both native and HTML fullscreen end',()=>{
   const w=page('<video></video>','https://m.youtube.com/watch?v=one');
   const changes=[];
   w.webkit={messageHandlers:{stillfeed:{postMessage:msg=>changes.push(msg.active)}}};
-  w.eval(extract('static let youtubePresentationSource'));
+  w.eval(bundledScript('YoutubePresentation'));
   const video=w.document.querySelector('video');
   video.dispatchEvent(new w.Event('webkitbeginfullscreen'));
   w.document.fullscreenElement=video;
@@ -267,7 +268,7 @@ test('YouTube bars return only when both native and HTML fullscreen end',()=>{
   assert.deepEqual(changes,[true,false]);
 });
 
-const shortcuts = extract('static let siteShortcutScript');
+const shortcuts = bundledScript('SiteShortcut');
 function siteItems(w,social=false,selection='',id='scan',host=w.location.hostname) {
   return Array.from(w.eval('(function(expectedHost,social,selection,requestID){'+shortcuts+'})')(host,social,selection,id));
 }
@@ -575,7 +576,7 @@ test('Twitch only keeps an audible playing stream eligible and never restarts a 
   }
 });
 
-const checkSource=extract('static let pageCheckScript');
+const checkSource=bundledScript('PageCheck');
 const pageCheck=(w,music=false)=>w.eval('(function(musicVideo){'+checkSource+'})')(music);
 test('page checks return only fixed boolean flags across the provider registry without changing the page',()=>{
   const registry=JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../QuietFeed/Filtering/rules.json'),'utf8'));

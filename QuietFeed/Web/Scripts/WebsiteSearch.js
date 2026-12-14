@@ -1,0 +1,73 @@
+const initialURL = location.href;
+let searchDestination = null;
+window.__quietFeedSearchRequest = requestID;
+const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
+  (location.href === initialURL || location.href === searchDestination) && location.origin === 'https://' + expectedHost &&
+  !/(?:^|\/)(?:login|log-in|sign-in|signin|auth|oauth|password|checkout|payment|register|signup|sign-up)(?:\/|$)/i.test(location.pathname);
+if (!allowedPage()) return false;
+const visible = el => {
+  if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
+  const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+  return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' &&
+    style.display !== 'none' && Number(style.opacity) > 0;
+};
+window.__quietFeedEndSearch?.();
+const style=document.createElement('style');
+const music=expectedHost==='music.youtube.com', youtube=expectedHost==='m.youtube.com';
+const spotify=expectedHost==='open.spotify.com';
+let opened=false;
+let field;
+function cleanup() {
+  style.remove();
+  document.removeEventListener('focusout', blur, true);
+  window.removeEventListener('pagehide', cleanup);
+  if (window.__quietFeedEndSearch===cleanup) delete window.__quietFeedEndSearch;
+}
+function blur(event) {
+  if (event.target===field) setTimeout(()=>{ if(document.activeElement!==field) cleanup(); },250);
+}
+try {
+  if (music || youtube) {
+    // Restore the provider's own search surface below the floating capsule.
+    const header=music ? 'ytmusic-nav-bar' : 'ytm-mobile-topbar-renderer';
+    style.textContent='html body '+header+' { display:flex !important; position:fixed !important; top:calc(env(safe-area-inset-top) + 60px) !important; left:0 !important; width:100% !important; z-index:2147483640 !important; }';
+    document.head.appendChild(style);
+    window.__quietFeedEndSearch=cleanup;
+    window.addEventListener('pagehide',cleanup);
+  }
+  const findField = () => Array.from(document.querySelectorAll(
+    spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
+    'input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
+  )).find(el => visible(el) && !el.disabled && !el.readOnly &&
+    ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
+    !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
+  field=findField();
+  if (!field) {
+    const selector='button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]' +
+      ',button[data-uia="search-box-launcher"],button[data-testid="search-button"],a[href="/search"],a[href="/search/"],a[href="/explore/search/"]' + (music ? ',ytmusic-search-box #search-icon' : '');
+    const trigger=Array.from(document.querySelectorAll(selector))
+      .find(el=>visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
+    if (!trigger) return false;
+    if (trigger.tagName==='A') {
+      if (trigger.origin!==location.origin || trigger.hasAttribute('download') ||
+          (trigger.target && trigger.target!=='_self')) return false;
+      searchDestination=trigger.href;
+    }
+    trigger.click();
+    for (let i=0; i<12 && !field; i++) {
+      await new Promise(resolve=>setTimeout(resolve,80));
+      if (!allowedPage()) return false;
+      field=findField();
+    }
+  }
+  if (!field || !allowedPage()) return false;
+  field.focus();
+  if (document.activeElement!==field || !allowedPage() || field!==findField()) return false;
+  if (music || youtube) document.addEventListener('focusout',blur,true);
+  if (query) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,query);
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  opened=true;
+} finally { if (!opened) cleanup(); }
+return true;

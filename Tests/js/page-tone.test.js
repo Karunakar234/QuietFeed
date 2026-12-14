@@ -6,10 +6,7 @@ const { JSDOM } = require('jsdom');
 
 // WebModel.pageToneSource: reports only whether the page under the status bar is light, so QuietFeed can draw
 // a scrim behind its white clock (QF-SOCIAL-075).
-const swift = fs.readFileSync(path.join(__dirname, '..', '..', 'QuietFeed', 'Web', 'WebModel.swift'), 'utf8');
-const open = 'pageToneSource = #"""';
-const start = swift.indexOf(open) + open.length;
-const SOURCE = swift.slice(start, swift.indexOf('"""#', start));
+const SOURCE = require('./bundled-script').bundledScript('PageTone');
 
 function load(bodyStyle, url = 'https://m.facebook.com/') {
   const dom = new JSDOM(`<!doctype html><html><body style="${bodyStyle}"><div id="top">x</div></body></html>`,

@@ -4,21 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
 
-// The playback status script lives in WebModel.swift as a Swift multi-line string. Read it from there
-// so the test checks the shipped script (QF-021).
-function playbackStatusSource() {
-  const swift = fs.readFileSync(path.join(__dirname, '..', '..', 'QuietFeed', 'Web', 'WebModel.swift'), 'utf8');
-  const marker = 'private static let playbackStatusSource = """\n';
-  const start = swift.indexOf(marker);
-  assert.notEqual(start, -1, 'playbackStatusSource not found');
-  const bodyStart = start + marker.length;
-  const end = swift.indexOf('\n    """', bodyStart);
-  return swift.slice(bodyStart, end)
-    .split('\n').map(line => line.replace(/^    /, '')).join('\n')
-    .replace(/\\\\/g, '\\');
-}
-
-const SOURCE = playbackStatusSource();
+// The shipped playback status script (QF-021), exactly as WebKit receives it.
+const { bundledScript } = require('./bundled-script');
+const SOURCE = bundledScript('PlaybackStatus');
 
 // Runs the script on `url` and returns the metadata sent with the first playing event.
 function firstMetadata({ url, title, session }) {

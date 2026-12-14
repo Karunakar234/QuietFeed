@@ -6,9 +6,7 @@ const { JSDOM } = require('jsdom');
 
 // WebModel.instagramUnifiedHeaderSource: Instagram's chevron, + and heart move into QuietFeed's capsule,
 // and Instagram's own top row is hidden only once all three are found in one compact row.
-const swift = fs.readFileSync(path.join(__dirname, '..', '..', 'QuietFeed', 'Web', 'WebModel.swift'), 'utf8');
-const start = swift.indexOf('instagramUnifiedHeaderSource = #"""') + 'instagramUnifiedHeaderSource = #"""'.length;
-const SOURCE = swift.slice(start, swift.indexOf('"""#', start));
+const SOURCE = require('./bundled-script').bundledScript('InstagramUnifiedHeader');
 
 // Closing jsdom removes the DOM, which wakes the script's observer after the window is gone; stop its timers first.
 function shut(w) {
