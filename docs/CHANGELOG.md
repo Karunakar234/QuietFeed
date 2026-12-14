@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-096 — Phase 11 provider privacy (2026-12-14)
+
+Aligned website search, shortcut and health checks on account, billing, OAuth and verification screens. Discarded stale shortcut targets on restricted pages. Added four regression cases.
+
 ## QF-095 — Phase 10 performance and battery (2026-12-14)
 
 Deduplicated feed scans across observer deliveries, skipped detached elements and shared the navigation fallback timer with player checks. Added nested rendering benchmarks and tests for incremental rendering, moved cards, large deliveries and filter toggles.

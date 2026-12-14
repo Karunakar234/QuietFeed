@@ -1,5 +1,9 @@
 # Home
 
+## QF-096 — Phase 11 provider privacy (2026-12-14)
+
+Website search rechecks the current route and sensitive inputs before launching, while waiting for a field and after focus. A password, payment autocomplete token or verification field anywhere on the page prevents handoff. Local search and direct provider routes are unchanged.
+
 ## QF-094 — Phase 9 adaptive layout (2026-12-14)
 
 The Home search scope uses segments at 540 points of result width or more. Narrow windows and accessibility sizes use a menu bound to the same selection.

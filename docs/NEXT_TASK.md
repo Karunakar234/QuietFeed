@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-096 — Phase 11 provider privacy (2026-12-14)
+
+Next review Spotify, Amazon Music and Pandora for session changes during playback controls and stale commands. When device testing resumes, verify ordinary signed-in search and shortcut availability, including sites that preload hidden sign-in fields. Check account transitions on Netflix, YouTube and Instagram without recording account details. Keep the analyzer and profiling checks below pending.
+
 ## QF-095 — Phase 10 performance and battery (2026-12-14)
 
 When native testing resumes, profile 996544a and QF-095 on the same device using the flow in PERFORMANCE.md. Compare idle and scrolling traces, memory after session churn, background playback and responsiveness after navigation. Check iPad resizing and the pending simulator validations below.

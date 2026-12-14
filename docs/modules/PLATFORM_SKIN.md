@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-096 — Phase 11 provider privacy (2026-12-14)
+
+Page shortcuts invalidate cached selections on a restricted page or blocking dialog. Search, shortcuts and health checks recognize sensitive path segments, hash routes and credential or payment inputs. This conservative policy can also suppress controls when providers preload hidden password fields. Validate on device before promoting any provider status.
+
 ## QF-094 — Phase 9 adaptive layout (2026-12-14)
 
 The shared provider header and bottom tabs use centered width limits and at least 44 points of control height. In short windows the keyboard temporarily collapses the header during search. Website suggestions, notices and recent searches scroll under the field.

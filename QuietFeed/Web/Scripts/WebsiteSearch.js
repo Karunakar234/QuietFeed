@@ -1,9 +1,22 @@
+// These standalone bridges share the restricted-page contract in search-media-bridge.test.js.
+const restrictedPage = () => {
+  const sensitive = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth|oauth2|authorize|password|checkout|payment|register|callback|account|accounts|billing|purchase|wallet|security|reset-password)(?:\/|$)/i;
+  // A hash route can switch screens. Ordinary fragments and query text are not routes.
+  const hashPath = location.hash.match(/^#!?(\/[^?#]*)/);
+  try {
+    if (sensitive.test(decodeURIComponent(location.pathname)) ||
+        (hashPath && sensitive.test(decodeURIComponent(hashPath[1])))) return true;
+  } catch { return true; }
+  if (document.querySelector('input[type="password"]')) return true;
+  return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
+    /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
+};
 const initialURL = location.href;
 let searchDestination = null;
 window.__quietFeedSearchRequest = requestID;
 const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
   (location.href === initialURL || location.href === searchDestination) && location.origin === 'https://' + expectedHost &&
-  !/(?:^|\/)(?:login|log-in|sign-in|signin|auth|oauth|password|checkout|payment|register|signup|sign-up)(?:\/|$)/i.test(location.pathname);
+  !restrictedPage();
 if (!allowedPage()) return false;
 const visible = el => {
   if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;

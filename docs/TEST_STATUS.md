@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-096 provider privacy | node --test --test-force-exit Tests/js/search-media-bridge.test.js Tests/js/provider-parity-doc.test.js | 2026-12-14 | QF-096 | 52 | 52 | 0 | 0 | Linux Node 24, jsdom fixtures. No native run. |
 | QF-095 filter engine and provider regressions | cd Tests/js && node --test --test-force-exit --test-concurrency=6 *.test.js (26 files), then node --test bundled-scripts.test.js separately | 2026-12-14 | QF-095 | 372 | 372 | 0 | 0 | Linux Node 24.24.0, 368 + 4. See PERFORMANCE.md for synthetic benchmark results. |
 | QF-094 provider regressions | cd Tests/js && node --test --test-force-exit --test-concurrency=4 scroll-chrome.test.js provider-parity-doc.test.js youtube*.test.js search-media-bridge.test.js instagram-header.test.js reel-app-prompts.test.js playback-metadata.test.js share-registry.test.js | 2026-12-14 | QF-094 | 110 | 110 | 0 | 0 | Linux, Node 24. Swift and visual resize checks pending. |
 | QF-092 maintainability pass | `cd Tests/js && npm test` (Node 22, Linux) | 2026-12-13 | c3b799a + QF-092 | 368 | 368 | 0 | Swift not run | Baseline on c3b799a 364/364. New `bundled-scripts.test.js` (4). All 15 extracted scripts byte-identical to the compiled Swift literals (literal evaluator). Swift build/tests pending owner ⌘U |

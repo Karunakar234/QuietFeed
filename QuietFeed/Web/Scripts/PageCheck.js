@@ -1,6 +1,17 @@
-if (location.protocol !== 'https:' ||
-    /\/(login|log-in|signin|sign-in|signup|sign-up|auth|oauth|authorize|password|checkout|payment|register|callback|account|accounts|billing|purchase|wallet|security|reset-password)(\/|$)/i.test(location.pathname) ||
-    document.querySelector('input[type="password"],input[autocomplete="one-time-code"],input[autocomplete^="cc-"]')) {
+// These standalone bridges share the restricted-page contract in search-media-bridge.test.js.
+const restrictedPage = () => {
+  const sensitive = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth|oauth2|authorize|password|checkout|payment|register|callback|account|accounts|billing|purchase|wallet|security|reset-password)(?:\/|$)/i;
+  // A hash route can switch screens. Ordinary fragments and query text are not routes.
+  const hashPath = location.hash.match(/^#!?(\/[^?#]*)/);
+  try {
+    if (sensitive.test(decodeURIComponent(location.pathname)) ||
+        (hashPath && sensitive.test(decodeURIComponent(hashPath[1])))) return true;
+  } catch { return true; }
+  if (document.querySelector('input[type="password"]')) return true;
+  return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
+    /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
+};
+if (location.protocol !== 'https:' || restrictedPage()) {
   return {restricted:true};
 }
 const visible = el => {

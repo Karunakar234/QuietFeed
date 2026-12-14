@@ -636,3 +636,72 @@ test('disabled, read-only and offscreen search controls do not produce a positiv
   assert.equal(flags.search,false);
   assert.equal(flags.launcher,false);
 });
+
+test('all registered hosts keep account surfaces out of search, shortcuts and page checks', async () => {
+  const {platforms} = require('../../QuietFeed/Filtering/rules.json');
+  for (const provider of platforms) {
+    const w = page('<input type="search" value="original"><nav><button>My List</button></nav>', provider.base_url);
+    try {
+      const input = w.document.querySelector('input');
+      let events = 0;
+      input.oninput = () => events++;
+      w.history.replaceState({}, '', '/browse?title=account#billing');
+      assert.deepEqual(siteItems(w), ['Watchlist'], provider.id);
+      assert.equal(await siteSearch(w, ''), true, provider.id);
+      input.blur();
+      for (const route of ['/account/billing', '/authorize', '/en/reset-password', '/#/wallet', '/%61ccount', '/oauth2/consent', '/billing', '/bad%/route']) {
+        w.history.replaceState({}, '', route);
+        assert.equal(await siteSearch(w, 'private'), false, provider.id + route);
+        assert.deepEqual(siteItems(w), [], provider.id + route);
+        assert.equal(pageCheck(w).restricted, true, provider.id + route);
+      }
+      assert.equal(events, 0);
+      assert.equal(input.value, 'original');
+    } finally { w.close(); }
+  }
+});
+
+test('sensitive forms appearing after discovery invalidate pending shortcut selections', async () => {
+  for (const attr of ['type="password"', 'autocomplete="section-login one-time-code"',
+    'autocomplete="section-pay billing cc-number"', 'autocomplete="CURRENT-PASSWORD"']) {
+    const w = page('<nav><button>My List</button></nav><input type="search">','https://www.netflix.com/browse');
+    try {
+      let clicks = 0;
+      w.document.querySelector('button').onclick = () => clicks++;
+      assert.deepEqual(siteItems(w), ['Watchlist']);
+      w.document.body.insertAdjacentHTML('beforeend', '<form><input '+attr+'></form>');
+      assert.deepEqual(siteItems(w,false,'Watchlist'), []);
+      assert.equal(pageCheck(w).restricted, true);
+      assert.equal(await siteSearch(w,'private'), false);
+      w.document.querySelector('form').remove();
+      assert.deepEqual(siteItems(w,false,'Watchlist'), []);
+      assert.equal(clicks,0);
+    } finally { w.close(); }
+  }
+});
+
+test('provider focus opening a verification form stops handoff before writing any query',async()=>{
+  const w=page('<ytm-searchbox><input type="search"></ytm-searchbox>','https://m.youtube.com/');
+  try {
+    const field=w.document.querySelector('input');
+    field.onfocus=()=>w.document.body.insertAdjacentHTML('beforeend','<input autocomplete="one-time-code">');
+    assert.equal(await siteSearch(w,'private'),false);
+    assert.equal(field.value,'');
+    assert.equal(w.document.querySelector('style'),null);
+  } finally { w.close(); }
+});
+
+test('social navigation remains available on ordinary pages and stops at account routes', () => {
+  for (const host of ['www.instagram.com','www.facebook.com','www.reddit.com']) {
+    const w=page('<nav><a href="/messages">Messages</a></nav>', 'https://'+host+'/feed');
+    try {
+      let clicks=0;
+      w.document.querySelector('a').onclick=e=>{ e.preventDefault(); clicks++; };
+      assert.deepEqual(siteItems(w,true),['Messages']);
+      assert.deepEqual(siteItems(w,true,'Messages'),['Messages']);
+      w.history.pushState({},'','/accounts/security');
+      assert.deepEqual(siteItems(w,true),[]);
+      assert.equal(clicks,1);
+    } finally { w.close(); }
+  }
+});
