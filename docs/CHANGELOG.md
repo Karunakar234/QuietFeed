@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-111 — Offscreen drawers after closing (2026-12-14)
+
+The open-modal guard and streaming shortcut dialog check treat a dialog moved entirely outside the viewport as closed, so slide-out episode and audio drawers no longer block shortcuts, the mini-player, Picture in Picture or music dock commands.
+
 ## QF-110 — Streaming panels after closing (2026-12-14)
 
 Streaming playback shortcuts ignore videos and dialogs under a display:none container, so a closed episode panel left in the player no longer hides Next Episode, Skip Intro or Audio & Subtitles.

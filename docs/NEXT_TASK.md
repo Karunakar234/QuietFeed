@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-111 — Offscreen drawers after closing (2026-12-14)
+
+Review aha, ETV Win, Sun NXT and ZEE5 for playback shortcuts, the mini-player and Picture in Picture after language, episode and profile panels close, including panels that slide offscreen or stay hidden. Build in Xcode first, because setMiniPlayerMode and startPictureInPicture changed. On a signed-in iPhone, open and close the Hulu, HBO Max, Paramount+ and Peacock episode and audio drawers during playback. Confirm that shortcuts, the mini-player and Picture in Picture return, and that a half-open drawer still blocks them. Keep the earlier device checklist and native checks open.
+
 ## QF-110 — Streaming panels after closing (2026-12-14)
 
 Review Hulu, HBO Max, Paramount+ and Peacock for playback shortcuts, the mini-player and Picture in Picture after episode, audio and profile panels close but stay in the page. On a signed-in iPhone, open and close the Netflix, Prime Video and Disney+ episode panels during playback. Confirm that Next Episode, Skip Intro and Audio & Subtitles return, and that the mini-player and Picture in Picture keep the main video. Keep the QF-107 to QF-109 device checklist and prior native checks open.

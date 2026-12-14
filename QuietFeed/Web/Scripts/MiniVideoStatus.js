@@ -4,6 +4,10 @@ function shownModal() {
   return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
     if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
     for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+    // A drawer moved fully offscreen is closed; a zero-size wrapper is not.
+    const r = m.getBoundingClientRect();
+    if ((r.width > 0 && (r.right <= 0 || r.left >= innerWidth)) ||
+        (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight))) return false;
     return true;
   });
 }

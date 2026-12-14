@@ -1185,6 +1185,47 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
 }
 
 for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['hulu','hbo_max','paramount_plus','peacock'].includes(id)) continue;
+
+  test(id+' an episode drawer slid out of view releases shortcuts, the mini-player and Picture in Picture',async t=>{
+    // Slide-out drawers often stay mounted and move offscreen when closed.
+    const w=page('<div class="video-player"><video></video><div role="toolbar"><button>Next Episode</button></div></div>'+
+      '<div role="dialog" aria-modal="true" aria-label="Episodes"><button>Season 1</button></div>',base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    video.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=video;};
+    const drawer=w.document.querySelector('[role="dialog"]');
+    const at=left=>{drawer.getBoundingClientRect=()=>({width:320,height:600,top:0,bottom:600,left,right:left+320});};
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    at(w.innerWidth-320);
+    assert.deepEqual(siteItems(w),[]);
+    assert.equal(w.eval(miniScript(true,true)),false);
+    at(w.innerWidth);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks,1);
+    assert.equal(w.eval(miniScript(true,true)),true);
+    assert.equal(await miniStatus(w),true);
+    // Sliding back in while minimized hands control back to the page.
+    at(w.innerWidth-320);
+    assert.equal(await miniStatus(w),false);
+    assert.equal(w.eval(miniScript(false,true)),true);
+    at(-320);
+    assert.equal(await startPiP(w),true);
+  });
+
+  test(id+' a zero-height modal wrapper at the top still counts as open',t=>{
+    const w=page('<div class="video-player"><video></video><div role="toolbar"><button>Next Episode</button></div></div>'+
+      '<div role="dialog" aria-modal="true" aria-label="Profiles"></div>',base_url);
+    t.after(()=>w.close());
+    media(w.document.querySelector('video'));
+    w.document.querySelector('[role="dialog"]').getBoundingClientRect=()=>({width:390,height:0,top:0,bottom:0,left:0,right:390});
+    assert.equal(w.eval(miniScript(true,true)),false);
+  });
+}
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
   if (!['aha','etv_win','sun_nxt','zee5'].includes(id)) continue;
 
   test(id+' opens a referenced search button and fills its labeled field once',async t=>{

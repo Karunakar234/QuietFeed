@@ -1,5 +1,9 @@
 # Project State
 
+## QF-111 — Offscreen drawers after closing (2026-12-14)
+
+On simulated Hulu, HBO Max, Paramount+ and Peacock players, an episode drawer that slides fully offscreen but stays mounted kept blocking Page Shortcuts, the mini-player and Picture in Picture. Both now release once the drawer is out of view and block again when it slides back. A zero-height modal wrapper still counts as open. Real drawer markup, signed-in playback and an Xcode build of the two Swift-embedded scripts are pending.
+
 ## QF-110 — Streaming panels after closing (2026-12-14)
 
 On simulated Netflix, Prime Video and Disney+ players, an episode panel that the site hides with display:none while keeping its trailer video in the player hid the playback shortcuts. Shortcuts now come back when the panel closes and are dropped if it reopens before selection. The mini-player and Picture in Picture already skipped such a trailer and now have regression cases. Signed-in players, real panel markup and on-device checks are still pending.

@@ -5,6 +5,10 @@ function shownModal() {
   return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
     if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
     for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+    // A drawer moved fully offscreen is closed; a zero-size wrapper is not.
+    const r = m.getBoundingClientRect();
+    if ((r.width > 0 && (r.right <= 0 || r.left >= innerWidth)) ||
+        (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight))) return false;
     return true;
   });
 }
@@ -29,7 +33,8 @@ const blockingDialog = () => Array.from(document.querySelectorAll('[role="dialog
   if (dialog.closest('[hidden],[inert],[aria-hidden="true"]') || !displayed(dialog) ||
       (social && !dialog.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'))) return false;
   const rect=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
-  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0';
+  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0' &&
+    rect.right>0 && rect.left<innerWidth && rect.bottom>0 && rect.top<innerHeight;
 });
 // Leaving the page discards a half-written post, reply or message on these sites.
 const unsentDraft = () => Array.from(document.querySelectorAll(

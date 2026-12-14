@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-111 — Offscreen drawers after closing (2026-12-14)
+
+`shownModal()` (SiteShortcut, PlayerAction, MiniVideoStatus, setMiniPlayerMode, startPictureInPicture) treats a modal with a non-zero width wholly left or right of the viewport, or a non-zero height wholly above or below it, as closed. A zero-size wrapper at the edge stays open. SiteShortcut's role=dialog check also requires the dialog to intersect the viewport. A partly visible drawer still blocks.
+
 ## QF-110 — Streaming panels after closing (2026-12-14)
 
 `SiteShortcut.js` uses `displayed()` (no display:none on the element or an ancestor) when counting player videos and when deciding whether a role=dialog blocks shortcuts. A shown panel still blocks, and reopening it between discovery and selection invalidates the pending shortcut. A player whose only video is hidden still offers no playback shortcuts.
