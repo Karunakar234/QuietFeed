@@ -254,3 +254,89 @@ test('YouTube bars return only when both native and HTML fullscreen end',()=>{
   w.document.dispatchEvent(new w.Event('webkitfullscreenchange'));
   assert.deepEqual(changes,[true,false]);
 });
+
+const shortcuts = extract('static let siteShortcutScript');
+function siteItems(w,social=false,selection='',id='scan',host=w.location.hostname) {
+  return Array.from(w.eval('(function(expectedHost,social,selection,requestID){'+shortcuts+'})')(host,social,selection,id));
+}
+test('streaming shortcuts discover existing controls without pressing them or changing lists',()=>{
+  const w=page('<nav><a href="/my-list">My List</a><button aria-pressed="false">Watchlist</button></nav>'+
+    '<button role="tab">Episodes</button><div role="toolbar"><button aria-haspopup="menu" aria-label="Audio &amp; Subtitles"></button></div>'+
+    '<button>Add to Watchlist</button><h2>Continue watching</h2><a href="/live">Live TV</a>');
+  let hits=0;
+  w.document.addEventListener('click',e=>{e.preventDefault();hits++});
+  assert.deepEqual(siteItems(w),['Watchlist','Episodes','Audio & Subtitles','Continue Watching','Live TV']);
+  assert.equal(hits,0);
+  assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+  assert.equal(hits,1);
+  assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),[]);
+  w.document.querySelector('h2').scrollIntoView=()=>hits++;
+  siteItems(w);
+  assert.deepEqual(siteItems(w,false,'Continue Watching'),['Continue Watching']);
+  assert.equal(hits,2);
+});
+test('social shortcuts exclude posts, toggle buttons, unrelated sites and forms',()=>{
+  const w=page('<article><a href="/foo">Saved</a></article><nav><button aria-pressed="true">Following</button>'+
+    '<button disabled>Alerts</button><a href="https://elsewhere.org/">Messages</a><button hidden>Saved</button></nav>'+
+    '<form><button>Messages</button></form><a target="_blank" href="/other">Saved</a>');
+  assert.deepEqual(siteItems(w,true),[]);
+  w.document.body.innerHTML='<nav><a href="/messages">Inbox</a><a href="/bookmarks">Bookmarks</a>'+
+    '<button aria-label="Notifications"></button><button role="tab">Following</button></nav>';
+  assert.deepEqual(siteItems(w,true),['Messages','Saved','Notifications','Following']);
+  assert.deepEqual(siteItems(w,false),[]);
+});
+test('page navigation, element replacement, retargeting and modal dialogs invalidate shortcuts',()=>{
+  for(const change of [
+    (w,a)=>a.replaceWith(a.cloneNode(true)), (w,a)=>a.href='/changed',
+    w=>w.history.pushState({},'','/other'),w=>w.document.body.insertAdjacentHTML('beforeend','<dialog open></dialog>')
+  ]){
+    const w=page('<a href="/list">Watchlist</a>');
+    assert.deepEqual(siteItems(w),['Watchlist']);
+    w.document.addEventListener('click',()=>assert.fail('stale link pressed'));
+    change(w,w.document.querySelector('a'));
+    assert.deepEqual(siteItems(w,false,'Watchlist'),[]);
+  }
+});
+test('shortcuts require the original site, session request and a non-auth page',()=>{
+  const w=page('<a href="/tv">TV Guide</a>');
+  assert.deepEqual(siteItems(w,false,'','a','other.org'),[]);
+  assert.deepEqual(siteItems(w),['Live TV']);
+  assert.deepEqual(siteItems(w,false,'Live TV','other'),[]);
+  w.history.pushState({},'','/sign-in');
+  assert.deepEqual(siteItems(w),[]);
+});
+test('website search handles provider launchers, exact search links and dynamic fields',async()=>{
+  for(const [url,launcher,field,path] of [
+    ['https://www.netflix.com/','<button data-uia="search-box-launcher"></button>','data-uia="search-box-input"','/'],
+    ['https://www.instagram.com/','<a href="/explore/search/">Search</a>','placeholder="Search"','/explore/search/'],
+    ['https://www.hulu.com/','<a href="/search">Search</a>','aria-label="Search titles"','/search']
+  ]){
+    const w=page(launcher+'<input hidden '+field+'>',url);
+    w.document.querySelector('a,button').onclick=e=>{
+      e.preventDefault(); w.history.pushState({},'',path); w.document.querySelector('input').hidden=false;
+    };
+    assert.equal(await siteSearch(w,'A & B'),true);
+    assert.equal(w.document.activeElement.value,'A & B');
+  }
+});
+test('website search ignores credentials, disabled inputs and links that open new windows',async()=>{
+  for(const html of ['<input name="search" autocomplete="username">','<input name="search" aria-disabled="true">',
+    '<form id="login"><input type="password"></form><input name="search" form="login">',
+    '<a href="/search" target="_blank">Search</a>','<dialog open><input type="password"><input placeholder="Search"></dialog>']){
+    const w=page(html);
+    assert.equal(await siteSearch(w,'private'),false);
+    assert.ok(Array.from(w.document.querySelectorAll('input')).every(el=>!el.value));
+  }
+});
+test('episode actions require a player control and a separate deliberate selection',()=>{
+  const w=page('<button>Skip Intro</button><div data-testid="video-player">'+
+    '<button>Skip Opening</button><button>Skip Recap</button><button aria-label="Next episode"></button>'+
+    '<button>Skip Ad</button><button aria-disabled="true">Subtitles</button></div>');
+  const taps=[];
+  w.document.addEventListener('click',e=>taps.push(e.target.textContent));
+  assert.deepEqual(siteItems(w),['Skip Intro','Skip Recap','Next Episode']);
+  assert.deepEqual(taps,[]);
+  assert.deepEqual(siteItems(w,false,'Skip Intro'),['Skip Intro']);
+  assert.deepEqual(taps,['Skip Opening']);
+  assert.deepEqual(siteItems(w,true),[]);
+});

@@ -163,15 +163,14 @@ final class WebModel: NSObject {
 
     static let websiteSearchScript = #"""
     const initialURL = location.href;
-    let spotifySearch = false;
+    let searchDestination = null;
     window.__quietFeedSearchRequest = requestID;
     const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
-      (location.href === initialURL || (spotifySearch && location.origin === 'https://open.spotify.com' &&
-       location.pathname === '/search' && !location.search && !location.hash)) && location.protocol === 'https:' && location.hostname === expectedHost &&
-      !/(?:^|\/)(?:login|signin|auth|password|checkout)(?:\/|$)/i.test(location.pathname);
+      (location.href === initialURL || location.href === searchDestination) && location.origin === 'https://' + expectedHost &&
+      !/(?:^|\/)(?:login|log-in|sign-in|signin|auth|oauth|password|checkout|payment|register|signup|sign-up)(?:\/|$)/i.test(location.pathname);
     if (!allowedPage()) return false;
     const visible = el => {
-      if (el.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+      if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
       const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
       return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' &&
         style.display !== 'none' && Number(style.opacity) > 0;
@@ -202,18 +201,22 @@ final class WebModel: NSObject {
       }
       const findField = () => Array.from(document.querySelectorAll(
         spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
-        'ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
+        'input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
       )).find(el => visible(el) && !el.disabled && !el.readOnly &&
-        ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"])'));
+        ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
+        !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
       field=findField();
       if (!field) {
         const selector='button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]' +
-          (spotify ? ',a[href="/search"]' : '') + (music ? ',ytmusic-search-box #search-icon' : '');
+          ',button[data-uia="search-box-launcher"],button[data-testid="search-button"],a[href="/search"],a[href="/search/"],a[href="/explore/search/"]' + (music ? ',ytmusic-search-box #search-icon' : '');
         const trigger=Array.from(document.querySelectorAll(selector))
           .find(el=>visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
         if (!trigger) return false;
-        spotifySearch=spotify && trigger.matches('a[href="/search"]') && trigger.origin===location.origin;
-        if (trigger.tagName==='A' && !spotifySearch) return false;
+        if (trigger.tagName==='A') {
+          if (trigger.origin!==location.origin || trigger.hasAttribute('download') ||
+              (trigger.target && trigger.target!=='_self')) return false;
+          searchDestination=trigger.href;
+        }
         trigger.click();
         for (let i=0; i<12 && !field; i++) {
           await new Promise(resolve=>setTimeout(resolve,80));
@@ -232,6 +235,91 @@ final class WebModel: NSObject {
       opened=true;
     } finally { if (!opened) cleanup(); }
     return true;
+    """#
+
+    enum SiteShortcut: String, CaseIterable {
+        case continueWatching = "Continue Watching"
+        case watchlist = "Watchlist"
+        case episodes = "Episodes"
+        case skipIntro = "Skip Intro"
+        case skipRecap = "Skip Recap"
+        case nextEpisode = "Next Episode"
+        case subtitles = "Audio & Subtitles"
+        case live = "Live TV"
+        case messages = "Messages"
+        case notifications = "Notifications"
+        case saved = "Saved"
+        case following = "Following"
+    }
+
+    /// Return only known labels. Re-check the document and target on every tap.
+    func siteShortcuts(social: Bool, request: UUID, selecting shortcut: SiteShortcut? = nil) async -> [SiteShortcut] {
+        guard !hasShutdown, activeTab == nil, !Task.isCancelled,
+              let url = webView.url, url.scheme == "https",
+              let host = platform.baseUrl.host, url.host == host else { return [] }
+        let result = try? await webView.callAsyncJavaScript(Self.siteShortcutScript,
+            arguments: ["expectedHost": host, "social": social, "requestID": request.uuidString, "selection": shortcut?.rawValue ?? ""],
+            in: nil, contentWorld: .page)
+        guard !hasShutdown, activeTab == nil, !Task.isCancelled,
+              let labels = result as? [String] else { return [] }
+        return SiteShortcut.allCases.filter { labels.contains($0.rawValue) }
+    }
+
+    static let siteShortcutScript = #"""
+    if (location.origin !== 'https://' + expectedHost ||
+        /\/(login|log-in|sign-in|signin|auth|password|checkout|payment|register|signup)(\/|$)/i.test(location.pathname) ||
+        document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return [];
+    const previous=window.__quietFeedShortcuts;
+    if (selection && (previous?.id!==requestID || previous.url!==location.href)) return [];
+    const definitions = social ? [
+      ['Messages', ['messages','messaging','inbox','direct messages','chat']],
+      ['Notifications', ['notifications','alerts','activity']],
+      ['Saved', ['saved','saved posts','saved items','bookmarks']],
+      ['Following', ['following','subscriptions']]
+    ] : [
+      ['Continue Watching', ['continue watching','resume watching','keep watching']],
+      ['Watchlist', ['my list','watchlist','my watchlist','my stuff','my queue']],
+      ['Skip Intro', ['skip intro','skip opening']],
+      ['Skip Recap', ['skip recap']],
+      ['Next Episode', ['next episode','play next episode']],
+      ['Episodes', ['episodes','episodes & more','seasons and episodes','episodes and more']],
+      ['Audio & Subtitles', ['audio & subtitles','audio and subtitles','subtitles and audio','subtitles & audio','audio & captions','subtitles','closed captions']],
+      ['Live TV', ['live tv','live channels','tv guide','channel guide']]
+    ];
+    const targets = new Map();
+    for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
+      if (el.closest('form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
+      const heading=el.matches('h1,h2,h3,[role="heading"]');
+      const label=(el.getAttribute('aria-label') || el.title || el.textContent || '').trim().replace(/\s+/g,' ').toLowerCase();
+      const item=definitions.find(([,aliases])=>aliases.includes(label));
+      if (!item || targets.has(item[0])) continue;
+      const playback=['Skip Intro','Skip Recap','Next Episode','Audio & Subtitles'].includes(item[0]);
+      if (playback && (heading || !el.closest('[data-uia="player"],[data-testid="player"],[data-testid="video-player"],[role="toolbar"],.watch-video,.video-player,.atvwebplayersdk-player-container'))) continue;
+      if (!heading) {
+        if (el.matches('a')) {
+          if (!el.getAttribute("href") || el.origin!==location.origin || el.target && el.target!=='_self' || el.hasAttribute('download')) continue;
+        } else if (item[0]==='Following' && !el.matches('[role="tab"]')) continue;
+        else if (!playback && !el.matches('[role="tab"]') &&
+                   !el.closest('header,nav,[role="navigation"],[role="toolbar"]') &&
+                   !el.hasAttribute('aria-haspopup') && !el.hasAttribute('aria-expanded')) continue;
+        if (el.hasAttribute('aria-pressed') || el.matches('[role="switch"],[role="checkbox"]')) continue;
+      }
+      const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
+      if (!rect.width || !rect.height || style.visibility!=='visible' || style.display==='none' || style.opacity==='0') continue;
+      targets.set(item[0],{el,heading});
+    }
+    if (!selection) {
+      window.__quietFeedShortcuts={id:requestID,url:location.href,items:new Map(
+        Array.from(targets, ([key,{el}])=>[key,{ref:new WeakRef(el),href:el.href}]))};
+      return Array.from(targets.keys());
+    }
+    delete window.__quietFeedShortcuts;
+    const original=previous.items.get(selection);
+    const target=targets.get(selection);
+    if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];
+    if (target.heading) target.el.scrollIntoView({block:'center',behavior:'instant'});
+    else target.el.click();
+    return [selection];
     """#
 
     /// Opens Facebook's own search (its control or search page) from QuietFeed's Facebook header.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+
+Added website search fallback, provider navigation shortcuts and player actions. Page Shortcuts lists recognized visible controls or sections. Selecting a shortcut rechecks the original page and target. No change to Home search routes or provider subscriptions.
+
 ## QF-085 — Phase 2 playback and search (2026-12-14)
 
 Updated YouTube search and fullscreen handling, added playback speed and a reorderable session queue, and added music mini-players with artwork and transport controls. YouTube Music supports seeking on seekable tracks. Spotify shows read-only progress and can open website search and playlists. Added bridge fixtures and Swift regression cases.

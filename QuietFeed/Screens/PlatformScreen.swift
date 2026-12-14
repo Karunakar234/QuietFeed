@@ -69,7 +69,9 @@ struct PlatformScreen: View {
     @State private var showFilters = false
     @State private var showSessions = false
     @State private var showSearch = false
-    @AppStorage(PlatformSearchRoute.experimentalKey) private var experimentalSearch = false
+    @State private var shortcutRequest = UUID()
+    @State private var pageShortcuts: [WebModel.SiteShortcut] = []
+    @State private var showShortcuts = false
     @State private var showPlatformSwitcher = false
     @State private var miniControlsShown = false
     @State private var miniControlsHideTask: Task<Void, Never>?
@@ -193,7 +195,10 @@ struct PlatformScreen: View {
     }
     /// TikTok's feed is itself a video surface, so removing all top chrome made the app look broken.
     /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
-    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" }
+    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || showSearch }
+    private var streamingProvider: Bool {
+        WebModel.videoPlatformIDs.contains(platform.id) && !["youtube", "youtube_music"].contains(platform.id)
+    }
     /// Where a video page starts. A Facebook watch page puts its player at the very top, so it stays below the
     /// clock and Dynamic Island. Reels and TikTok use the full screen, under the status bar.
     private func videoPageTopInset(for model: WebModel) -> CGFloat {
@@ -286,7 +291,12 @@ struct PlatformScreen: View {
                     Button(String(format: "%g×", speed)) { playerCommand(.speed, speed) }
                 }
             }
-            .alert("Playback Controls", isPresented: Binding(
+            .confirmationDialog("Page Shortcuts", isPresented: $showShortcuts, titleVisibility: .visible) {
+                ForEach(pageShortcuts, id: \.rawValue) { item in
+                    Button(item.rawValue) { siteAction(item) }
+                }
+            }
+            .alert("Page Controls", isPresented: Binding(
                 get: { playerNotice != nil }, set: { if !$0 { playerNotice = nil } }
             )) { Button("OK", role: .cancel) {} } message: { Text(playerNotice ?? "") }
             .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
@@ -503,7 +513,23 @@ struct PlatformScreen: View {
                         .animation(reduceMotion ? nil : Motion.gentle, value: chromeHidden)
                     }
                 }
-                // Video pages: the only control is Back, floating over the video's top-left corner. With no
+                // Keep page shortcuts reachable when playback hides the main toolbar.
+                .overlay(alignment: .topTrailing) {
+                    if streamingProvider && isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
+                        Button { siteAction() } label: {
+                            Image(systemName: "list.bullet.rectangle")
+                                .font(.title3)
+                                .foregroundStyle(.white)
+                                .frame(width: Layout.minTap, height: Layout.minTap)
+                                .background(.black.opacity(0.55), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Page Shortcuts")
+                        .padding(.top, floatingHeaderTopInset + Space.s4)
+                        .padding(.trailing, Space.s8)
+                    }
+                }
+                // Back floats over the video's top-left corner. With no
                 // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
                 .overlay(alignment: .topLeading) {
                     if isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
@@ -866,7 +892,7 @@ struct PlatformScreen: View {
             filtersPaused: filtersPaused,
             onToggleFilters: { toggleFilters() },
             onOpenInSafari: openInSafari,
-            onSearch: (platform.id == "spotify" || PlatformSearchRoute.supports(platform.id, includeCandidates: experimentalSearch || PlatformSearchRoute.candidatesEnabledAtLaunch)) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
+            onSearch: { withAnimation(Motion.gentle) { showSearch.toggle() } },
             authStatus: model?.authStatus ?? .unknown,
             onSignIn: { showLoginMethods = true },
             onSwitchPlatform: { showPlatformSwitcher = true },
@@ -902,6 +928,11 @@ struct PlatformScreen: View {
                 moveEdgeControls(to: edgeCorner.next)
             }
         }
+        Button("Search", systemImage: "magnifyingglass") {
+            setImmersive(false)
+            showSearch = true
+        }
+        Button("Page Shortcuts", systemImage: "list.bullet.rectangle") { siteAction() }
         Button("Show Header", systemImage: "rectangle.topthird.inset.filled") { setImmersive(false) }
         if model?.authStatus != .signedIn {
             Button("Sign In", systemImage: "person.crop.circle.badge.plus") { showLoginMethods = true }
@@ -1017,8 +1048,37 @@ struct PlatformScreen: View {
 
     private var musicProvider: Bool { platform.id == "youtube_music" || platform.id == "spotify" }
 
+    private func siteAction(_ selection: WebModel.SiteShortcut? = nil) {
+        guard let model else { return }
+        if selection == nil { shortcutRequest = UUID() }
+        let request = shortcutRequest
+        let generation = session.playbackSnapshot.generation
+        let social = Self.edgeToEdgePlatformIDs.contains(platform.id)
+        Task { @MainActor in
+            guard shortcutRequest == request, self.model === model,
+                  session.playbackSnapshot.generation == generation, !session.isMinimized else { return }
+            let items = await model.siteShortcuts(social: social, request: request, selecting: selection)
+            guard shortcutRequest == request, self.model === model,
+                  session.playbackSnapshot.generation == generation, !session.isMinimized else { return }
+            if items.isEmpty {
+                playerNotice = selection == nil
+                    ? "No supported shortcuts are visible here. Try the website’s navigation or open a title."
+                    : "The page changed. Open Page Shortcuts again."
+            } else if selection == nil {
+                pageShortcuts = items
+                showShortcuts = true
+            }
+        }
+    }
+
     private var playerEntries: [OverflowEntry] {
         var entries: [OverflowEntry] = []
+        if Self.edgeToEdgePlatformIDs.contains(platform.id) || streamingProvider {
+            entries.append(OverflowEntry(id: "page-shortcuts", title: "Page Shortcuts",
+                                         subtitle: "Find controls on this page", symbol: "list.bullet.rectangle") {
+                siteAction()
+            })
+        }
         if platform.id == "youtube" {
             entries.append(OverflowEntry(id: "speed", title: "Playback Speed", symbol: "speedometer") {
                 showSpeed = true
@@ -1849,6 +1909,9 @@ private struct PlatformSearchBar: View {
     @AppStorage(PlatformSearchRoute.experimentalKey) private var experimental = false
     @Environment(ConnectivityMonitor.self) private var connectivity
     @State private var notice: String?
+    private var usesWebsiteSearch: Bool {
+        !PlatformSearchRoute.supports(platform.id, includeCandidates: experimental || PlatformSearchRoute.candidatesEnabledAtLaunch)
+    }
     @State private var presentingWebsite = false
     @FocusState private var focused: Bool
 
@@ -1899,8 +1962,8 @@ private struct PlatformSearchBar: View {
             }
             .disabled(presentingWebsite)
             .foregroundStyle(ObsidianGlass.cyan)
-            if platform.id == "spotify" {
-                Text("Search opens Spotify’s own suggestions.").font(.caption)
+            if usesWebsiteSearch {
+                Text("Search sends your text to \(platform.name)’s search field when available. You may need to sign in.").font(.caption)
             } else if !PlatformSearchRoute.supports(platform.id) {
                 Text("Experimental search · Results may require sign-in.").font(.caption)
             }
@@ -1997,7 +2060,7 @@ private struct PlatformSearchBar: View {
     private func run(_ text: String) {
         guard !presentingWebsite else { return }
         guard connectivity.isOnline else { notice = "Connect to search this website."; return }
-        if platform.id == "spotify" { handOffToProvider(text); return }
+        if usesWebsiteSearch { handOffToProvider(text); return }
         guard let url = PlatformSearchRoute.url(for: platform.id, query: text,
                                                 includeCandidates: experimental || PlatformSearchRoute.candidatesEnabledAtLaunch) else {
             notice = "Enter a valid search of up to 200 characters."

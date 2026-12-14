@@ -1,5 +1,9 @@
 # Project State
 
+## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+
+The shared header offers explicit website search for providers without an enabled results URL. Page Shortcuts scans the current page on demand for streaming and social destinations. Device checks are pending for signed-in pages, alternate hosts, localization and player overlays.
+
 ## QF-085 — Phase 2 playback and search (2026-12-14)
 
 YouTube has speed controls and a manual Up Next list for the current session. YouTube Music and Spotify can keep a compact player above Home. Website search, queue, lyrics and library access depend on the controls available on each provider page. Signed-in iPhone checks remain pending.

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+
+Use Search in the capsule or Page Actions. Without an enabled route, submit hands the text to a compatible field on the configured base host. The bridge never submits the form. A full document navigation may require another attempt. Page Shortcuts recognizes English navigation labels for Messages, Notifications, Saved and Following. An immersive layout can expose the actions from the Close menu.
+
 ## QF-085 — Phase 2 playback and search (2026-12-14)
 
 Expose website search for suggestions and restore the surrounding controls on dismissal. Track native video and document fullscreen independently on YouTube. Keep music playback in the same WebView when minimizing. Show the compact player above Home and expand it by tapping the track. Queue, lyrics and playlist actions depend on provider controls.

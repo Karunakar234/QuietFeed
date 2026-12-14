@@ -51,6 +51,8 @@ struct PlatformCapabilities {
             Feature(title: "Filters",
                     availability: filterCount > 0 ? .available : .unavailable,
                     note: filterCount == 1 ? "1 switch" : "\(filterCount) switches"),
+            Feature(title: "Website search", availability: .dependsOnSite,
+                    note: "Search can open a compatible field on the current page. Some sites require sign-in."),
             Feature(title: "Full-screen video",
                     availability: isVideo ? .available : .unavailable,
                     note: nil),
@@ -72,7 +74,7 @@ struct PlatformCapabilities {
 }
 
 /// The search pages QuietFeed opens for a platform. Only routes checked against the live site are
-/// listed; every other platform reports search as unavailable.
+/// listed as verified. In-page search is independent of these URL routes.
 ///
 /// Confirmed in the simulator's in-app browser on 2026-12-05: YouTube's results route applies the
 /// query; YouTube Music's `/search?q=` applies it too; Prime Video's `/search/?phrase=` renders results. Spotify's `/search/{query}` opened an
@@ -113,7 +115,7 @@ enum PlatformSearchRoute {
         return includeCandidates ? candidateURL(for: platformID, query: rawQuery) : nil
     }
 
-    /// Whether search is offered for this platform at all.
+    /// Whether a verified results URL exists.
     static func supports(_ platformID: String) -> Bool {
         url(for: platformID, query: "search") != nil
     }

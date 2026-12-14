@@ -487,6 +487,15 @@ private func makeDefaults() -> (UserDefaults, String) {
 @Suite struct PlatformCapabilitiesTests {
     private let platforms = BundledRuleProvider.loadNow().platforms
 
+    @Test func websiteSearchDoesNotEnableUnverifiedRoutes() {
+        for platform in platforms {
+            let features = PlatformCapabilities(platform: platform, filterCount: 0).features
+            #expect(features.first { $0.title == "Website search" }?.availability == .dependsOnSite)
+            let verified = ["youtube", "youtube_music", "amazon_prime", "reddit"].contains(platform.id)
+            #expect(PlatformSearchRoute.supports(platform.id) == verified)
+        }
+    }
+
     @Test func offlineDownloadsAreNeverClaimed() {
         for platform in platforms {
             let features = PlatformCapabilities(platform: platform, filterCount: 1).features
@@ -714,7 +723,7 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(!PlatformSearchRoute.supports(id))
             #expect(!PlatformSearchRoute.supports(id, includeCandidates: false))
             #expect(PlatformSearchRoute.supports(id, includeCandidates: true), "\(id) has a candidate route")
-            #expect(PlatformHeaderStyle.forPlatform(id).showsSearch == false, "\(id) shows no release search")
+            #expect(PlatformHeaderStyle.forPlatform(id).showsSearch == false, "\(id) keeps website search in Page Actions")
         }
         #expect(!PlatformSearchRoute.candidatesEnabledAtLaunch, "tests never launch with -QFCandidateSearch")
     }

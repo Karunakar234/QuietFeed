@@ -1,5 +1,9 @@
 # Playback
 
+## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+
+On streaming video pages with hidden navigation, the top-right Page Shortcuts button remains available outside native fullscreen. It can locate Continue Watching, Watchlist, Episodes and Live TV. Audio & Subtitles, Skip Intro, Skip Recap and Next Episode require matching site controls. Discovery alone never clicks or changes playback. New documents and replaced controls require a fresh scan.
+
 ## QF-085 — Phase 2 playback and search (2026-12-14)
 
 MusicDock reads the active provider page while minimized in the foreground. Track commands carry the observed track token. YouTube Music seeking requires an active seekable range. Spotify uses website controls and a read-only clock. YouTube Up Next is a manual, in-memory list. Selecting an item navigates to its page. There is no automatic advance or provider queue synchronization.

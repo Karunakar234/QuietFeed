@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+
+Check Page Shortcuts and search on signed-in iPhones. Start with Prime Video, Netflix, Disney+, Instagram, Facebook and Reddit. Verify search field focus, playback overlays, sign-in redirects, different profile sessions, VoiceOver and landscape. Confirm a replaced player action cannot run from an old menu. Record representative device evidence before marking any provider verified.
+
 ## QF-085 — Phase 2 playback and search (2026-12-14)
 
 When builds resume, run MediaPlaybackEngineTests and ReliabilityAndPrivacyTests. On signed-in iPhones check YouTube suggestions, speed, queue edits and fullscreen rotation. Check track changes during dragging, missing artwork, background return and disabled controls in both music players. Verify YouTube Music lyrics and website queue access, Spotify search and playlists, and small-screen layouts.

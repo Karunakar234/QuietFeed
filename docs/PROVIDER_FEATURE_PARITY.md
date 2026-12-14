@@ -26,25 +26,25 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 
 | Provider | Home | Search | Nav bar | Sign-in | Filters | Mini-player | PiP | Bg audio | Track ctrl |
 |---|---|---|---|---|---|---|---|---|---|
-| Instagram (`instagram`) | IVP | PR | NA | IVP | IVP | NA | NA | NA | NA |
+| Instagram (`instagram`) | IVP | IVP | NA | IVP | IVP | NA | NA | NA | NA |
 | YouTube (`youtube`) | IVP | V | V | IVP | IVP | V | IVP | IVP | NA |
 | YouTube Music (`youtube_music`) | IVP | V | V | IVP | IVP | IVP | M | IVP | IVP |
 | Netflix (`netflix`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
 | Prime Video (`amazon_prime`) | IVP | V | NA | IVP | IVP | M | PR | NA | NA |
 | Spotify (`spotify`) | IVP | IVP | NA | IVP | IVP | IVP | NA | IVP | IVP |
-| HBO Max (`hbo_max`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
-| Disney+ (`disney_plus`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
-| Hulu (`hulu`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
-| Paramount+ (`paramount_plus`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
-| Peacock (`peacock`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
-| aha (`aha`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
-| ETV Win (`etv_win`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
-| Sun NXT (`sun_nxt`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
+| HBO Max (`hbo_max`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
+| Disney+ (`disney_plus`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
+| Hulu (`hulu`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
+| Paramount+ (`paramount_plus`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
+| Peacock (`peacock`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
+| aha (`aha`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
+| ETV Win (`etv_win`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
+| Sun NXT (`sun_nxt`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
 | Apple TV (`apple_tv`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
 | Tubi (`tubi`) | IVP | IVP | NA | IVP | P | M | IVP | NA | NA |
-| Pluto TV (`pluto_tv`) | IVP | M | NA | IVP | P | M | IVP | NA | NA |
-| ZEE5 (`zee5`) | IVP | M | NA | IVP | P | M | PR | NA | NA |
-| Pandora (`pandora`) | IVP | M | NA | IVP | P | M | NA | IVP | M |
+| Pluto TV (`pluto_tv`) | IVP | IVP | NA | IVP | P | M | IVP | NA | NA |
+| ZEE5 (`zee5`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
+| Pandora (`pandora`) | IVP | IVP | NA | IVP | P | M | NA | IVP | M |
 | Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | M | NA | IVP | M |
 | Twitch (`twitch`) | IVP | IVP | NA | IVP | P | M | IVP | M | NA |
 | Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
@@ -55,13 +55,13 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | TikTok (`tiktok`) | V | IVP | NA | IVP | IVP | NA | NA | NA | NA |
 | LinkedIn (`linkedin`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
 
-Column sources: Spotify uses website search only. Other search routes use `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates require Settings → Search → Experimental platform search or the DEBUG launch flag); Nav bar `PlatformTabs`
+Search includes explicit handoff to a compatible field on the provider’s base host. This is conditional on the current page and sign-in. Direct search routes use `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates require Settings → Search → Experimental platform search or the DEBUG launch flag); Nav bar `PlatformTabs`
 (candidates need DEBUG `-QFCandidateFooters`; Facebook uses the live destination bridge); Sign-in
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `TrackButtons`.
 
-**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 103 IVP, 11 P, 33 M, 14 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **65.5%** (110/168). The low
+**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 115 IVP, 11 P, 22 M, 13 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **72.6%** (122/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares
@@ -76,6 +76,10 @@ verified figure reflects missing signed-in device runs, not known failures.
 | Account isolation (UUID WebKit stores) | IVP | `docs/modules/SESSION_MANAGER.md` | Never log cookies/tokens |
 | Ad protection (global press-only rule + network blocks) | IVP | `FilterEngine.js`, `AdBlocker.swift` | JS 233/233 on 2026-12-12; live behavior unverified |
 | DRM / paid entitlement bypass | NA | — | Out of scope by policy |
+
+## Phase 3 page shortcuts
+
+On social and streaming pages, Page Shortcuts looks for visible supported controls and headings. It can open site navigation or scroll to a section. Player actions require matching provider controls. The English labels and page structure may vary by region. No signed-in provider has been verified for these additions.
 
 ## Provider review on 2026-12-13
 
@@ -107,7 +111,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 
 ### instagram
 - Filters: hide_reels, hide_explore, hide_suggested, lock_single_reel, hide_sponsored (experimental), stay_in_quietfeed.
-- Search: PR — instagram.com has no query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
+- Search: website field only. Instagram has no verified query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
 
 ### facebook
 - Live bottom destination bridge (Home, Watch, Friends, Groups, Messages, Alerts, Marketplace, Menu as present). Open-app promotion hiding.
@@ -141,31 +145,31 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - In-page search uses the website field. Direct query URLs remain off. The music bar shows read-only progress and invokes available transport controls. Library, Playlists and Queue use existing website controls. Device checks pending.
 
 ### hbo_max
-- Search: M (`?q=` returned 404). block_ad_banners only. Playback DRM: PR.
+- Search: website field only (`?q=` returned 404). block_ad_banners only. Playback DRM: PR.
 
 ### disney_plus
-- Search: M (`?q=` returned 404). block_ad_banners only.
+- Search: website field only (`?q=` returned 404). block_ad_banners only.
 
 ### hulu
-- Search: M (inconclusive server check). block_ad_banners only.
+- Search: website field only (inconclusive server check). block_ad_banners only.
 
 ### paramount_plus
-- Search: M (inconclusive server check). block_ad_banners only.
+- Search: website field only (inconclusive server check). block_ad_banners only.
 
 ### peacock
-- Search: M (`?q=` returned 404). block_ad_banners only.
+- Search: website field only (`?q=` returned 404). block_ad_banners only.
 
 ### aha
-- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
 
 ### etv_win
-- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
 
 ### sun_nxt
-- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
 
 ### zee5
-- Search: M (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
 
 ### apple_tv
 - Search: candidate `tv.apple.com/search?term=`. Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
@@ -174,7 +178,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: candidate `tubitv.com/search/<query>` (query as one escaped path segment). Free, ad-supported: ad skipping is not claimed.
 
 ### pluto_tv
-- Search: M (route unknown). Live channels are the site's own guide.
+- Search: website field only (route unknown). Live channels are the site's own guide.
 
 ### crunchyroll
 - Search: candidate `/search?q=`. Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
@@ -183,7 +187,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: candidate `/search?term=`. Background audio and PiP: M (no QuietFeed start path).
 
 ### pandora
-- Search: M (route unknown). Background audio provider controlled; track buttons M.
+- Search: website field only (route unknown). Background audio provider controlled; track buttons M.
 
 ### amazon_music
 - Search: candidate `music.amazon.com/search/<query>`. Track buttons remain missing. Background audio depends on an already playing provider stream.
