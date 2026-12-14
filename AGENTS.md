@@ -28,7 +28,7 @@ Use this order for every task:
 
 - Before starting: `git pull --ff-only` on `main`. After each commit: push. Never leave commits unpushed between sessions; two agents (Xcode and cloud) share `main`.
 - If a push is rejected, merge `origin/main` (do not rebase pushed or shared commits) and keep both sides of doc conflicts.
-- Never add `[skip ci]`. CI (`.github/workflows/iphone-pr.yml`) is the only check that runs on every push.
+- Never add `[skip ci]`. CI (`.github/workflows/iphone-pr.yml`) is the only check that runs on every push. GitHub-hosted runners lack Xcode 27.2, so they run the JS suite and skip Swift with a warning; Swift is checked locally (⌘U on a simulator) or on a self-hosted runner named in the `QUIETFEED_MACOS_RUNNER` repository variable.
 
 ## Page scripts
 

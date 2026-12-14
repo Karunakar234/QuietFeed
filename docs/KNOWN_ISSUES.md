@@ -2,6 +2,7 @@
 
 | ID | Title | Severity | Module | Status / workaround | Proposed verification |
 |---|---|---|---|---|---|
+| QF-CI-001 | Swift build and tests do not run in CI | Medium | CI | OPEN 2026-12-13: GitHub-hosted macOS images ship Xcode 26.6 at most; QuietFeed needs Xcode/iOS SDK 27.2. The iOS job now skips with a warning instead of failing every push | Register the Mac as a self-hosted runner and set `QUIETFEED_MACOS_RUNNER`, or wait for a hosted image with Xcode 27.2 |
 | QF-001 | Physical-device media capability matrix incomplete | High | Playback/platforms | UNVERIFIED; use browser/Safari fallback when provider refuses playback/PiP | Test each registry provider: sign-in, play, fullscreen, PiP, background, interruption |
 | QF-002 | YouTube/WebKit long-session hangs not profiled on current build | High | Browser/performance | IN_PROGRESS; document-wide JSON interception removed, recovery/retry and bounded sessions remain | Reproduce with Instruments and Web Inspector; compare filters on/off and record before/after latency, hangs, bridge rate, and memory |
 | QF-003 | iPad/resizable layout not fully audited | Medium | Adaptive layout | PARTIAL 2026-12-10: Watch Later card fixed; iPad simulator run fixed tab-bar clearance on all tabs. Software-keyboard behavior unverified (hardware keyboard attached); split widths and Stage Manager not run | Verify portrait, landscape, split widths, keyboard, mini-player/tab overlap |

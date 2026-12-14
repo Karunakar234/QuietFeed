@@ -6,6 +6,7 @@
 - `ReliabilityAndPrivacyTests.swift` (2,284 lines, 35 suites) split by area into five files plus `TestDefaults.swift`; suite code unchanged apart from the shared helper's name.
 - `StubScreens.swift` renamed `SettingsScreens.swift` (it holds the real Accounts and Settings screens).
 - Docs: entries through 2026-12-11 moved unchanged to `docs/archive/`; Phase dates corrected from 2026-12-14 to 2026-12-13 (commit dates, owner's time zone); AGENTS.md gains Git/CI rules (no `[skip ci]`, pull before, push after) and the page-script rule. One screenshot re-saved losslessly without its unused alpha channel (2.2 → 1.6 MB).
+- CI: every push since at least QF-PROVIDER-080 failed before compiling: GitHub-hosted macOS images ship Xcode 26.6 at most and QuietFeed needs Xcode/iOS SDK 27.2. On hosted runners the iOS job now skips its Swift steps with a warning annotation (a self-hosted runner set in `QUIETFEED_MACOS_RUNNER` still fails hard if it lacks 27.2), so a red check means a real failure again. Swift is therefore not checked in CI until GitHub ships Xcode 27.2 or a self-hosted runner is registered.
 - Validation: JS 368/368. Swift build and tests pending owner ⌘U on a simulator.
 
 ## QF-091 — Phase 8 platform health (2026-12-13)
