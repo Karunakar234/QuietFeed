@@ -46,11 +46,24 @@ if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[serv
 const visible = el => {
   if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
-  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none' && style.opacity!=='0';
+  if (!(rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none' && style.opacity!=='0')) return false;
+  // A closed panel may keep a copy of the player faded out and untappable on a wrapper.
+  for (let n=el.parentElement; n; n=n.parentElement) {
+    const outer=getComputedStyle(n);
+    if (outer.display==='none' || (outer.opacity==='0' && outer.pointerEvents==='none')) return false;
+  }
+  return true;
 };
-const find = (selector, root=document) => Array.from(root.querySelectorAll(selector)).find(visible);
+// Controls must also be on screen: a closed player page or sheet can slide out of view.
+// Videos skip this check, because a watch page can scroll its player away.
+const shown = el => {
+  if (!visible(el)) return false;
+  const rect=el.getBoundingClientRect();
+  return rect.right>0 && rect.bottom>0 && rect.left<innerWidth && rect.top<innerHeight;
+};
+const find = (selector, root=document) => Array.from(root.querySelectorAll(selector)).find(shown);
 const press = button => {
-  if (!visible(button) || button.closest('form') || button.form) return null;
+  if (!shown(button) || button.closest('form') || button.form) return null;
   if (button.matches('a') && (button.origin!==location.origin || button.hasAttribute('download') ||
       (button.target && button.target!=='_self'))) return null;
   if (button.getAttribute('aria-selected')!=='true' && button.getAttribute('aria-expanded')!=='true') button.click();
@@ -74,17 +87,17 @@ if (action==='queue') {
   if (service==='youtube') return press(find('button[aria-label="Show queue" i],button[aria-label="Show playlist" i],button[aria-label="Queue" i]'));
   return press(find('button[aria-label="Up next" i],button[aria-label="Queue" i]') ||
     Array.from(document.querySelectorAll('ytmusic-player-page [role="tab"],ytmusic-player-page tp-yt-paper-tab'))
-      .find(el=>visible(el) && /^up next$/i.test(el.textContent.trim())));
+      .find(el=>shown(el) && /^up next$/i.test(el.textContent.trim())));
 }
 if (action==='lyrics' && service==='youtube_music') {
   return press(find('button[aria-label="Lyrics" i]') ||
     Array.from(document.querySelectorAll('ytmusic-player-page [role="tab"],ytmusic-player-page tp-yt-paper-tab'))
-      .find(el=>visible(el) && /^lyrics$/i.test(el.textContent.trim())));
+      .find(el=>shown(el) && /^lyrics$/i.test(el.textContent.trim())));
 }
 if (spotify && action==='library') return press(find('a[href="/collection"],a[href="/collection/playlists"],button[aria-label="Your Library" i]'));
 if (spotify && action==='playlists') return press(find('a[href="/collection/playlists"],button[aria-label="Playlists" i]') ||
   Array.from(document.querySelectorAll('[data-testid="your-library"] button,nav button'))
-    .find(el=>visible(el) && /^playlists$/i.test(el.textContent.trim())));
+    .find(el=>shown(el) && /^playlists$/i.test(el.textContent.trim())));
 if (service==='youtube') {
   if (action!=='speed' || ![0.5,0.75,1,1.25,1.5,1.75,2].includes(value)) return null;
   // A feed card can precede the watch player during same-document navigation.

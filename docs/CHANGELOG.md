@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-114 — Music controls after closing panels (2026-12-14)
+
+The music dock ignores controls under a display:none or faded, untappable ancestor and requires controls to be on screen. Video lookups for YouTube speed keep their previous rule.
+
 ## QF-113 — Panels closed with visibility (2026-12-14)
 
 Outside mini mode, the open-modal guard treats a visibility:hidden dialog as closed. In mini mode it does so only for dialogs that were hidden, with the same class and style, when mini mode began. The snapshot is cleared when mini mode ends.

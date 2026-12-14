@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-114 — Music controls after closing panels (2026-12-14)
+
+In `PlayerAction.js`, `visible()` also rejects elements with an ancestor that has `display: none` or combines `opacity: 0` with `pointer-events: none`. `shown()` adds an on-screen test and is used for every control lookup, press and tab search. YouTube speed still uses `visible()` for videos, so a scrolled-away watch player keeps working.
+
 ## QF-113 — Panels closed with visibility (2026-12-14)
 
 `shownModal()` treats computed `visibility: hidden` as closed when `html.quietfeed-mini-player` is absent. When it is present, it does so only if `window.__quietFeedMiniClosedModals` holds the dialog with an identical `className|style` snapshot. `setMiniPlayerMode` fills that WeakMap before adding the mini class, only on the first enable, and deletes it on disable. A dialog first shown during mini mode, or changed since the snapshot, counts as open.

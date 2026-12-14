@@ -243,6 +243,50 @@ test('queue and lyrics use available tabs and reject account pages',async()=>{
   assert.equal(await command(w,'youtube_music','lyrics'),null);
   assert.deepEqual(selected,['Up next','Lyrics']);
 });
+const musicBars = {
+  spotify:['open.spotify.com',t=>'<div data-testid="now-playing-bar"><button data-testid="control-button-playpause" aria-label="Pause"></button>'+
+    '<button data-testid="control-button-skip-forward"></button><div data-testid="context-item-info-title">'+t+'</div></div>'],
+  youtube_music:['music.youtube.com',t=>'<ytmusic-player-bar><button id="play-pause-button" aria-label="Pause"></button>'+
+    '<button class="next-button"></button><div class="title">'+t+'</div></ytmusic-player-bar>'],
+  pandora:['www.pandora.com',t=>'<div class="Tuner"><button data-qa="pause_button" aria-label="Pause"></button>'+
+    '<button data-qa="skip_button"></button><span data-qa="playing_track_title">'+t+'</span></div>'],
+  amazon_music:['music.amazon.com',t=>'<div id="transport"><button id="playPauseButton" aria-label="Pause"></button>'+
+    '<button id="nextButton"></button><span id="nowPlayingTitle">'+t+'</span></div>']
+};
+for (const [service,[host,bar]] of Object.entries(musicBars)) {
+  test(service+' music controls skip a player copy left in a closed panel',async()=>{
+    for (const closing of ['faded','offscreen']) {
+      const w=page('<div class="panel"'+(closing==='faded' ? ' style="opacity:0;pointer-events:none"' : '')+'>'+
+        bar('Closed copy')+'</div>'+bar('Now playing'),'https://'+host+'/');
+      if (closing==='offscreen') w.document.querySelectorAll('.panel *').forEach(el=>{
+        el.getBoundingClientRect=()=>({width:200,height:40,top:900,bottom:940,left:0,right:200});
+      });
+      const pressed=[];
+      w.document.addEventListener('click',e=>pressed.push(e.target.closest('.panel') ? 'closed' : 'live'));
+      const state=JSON.parse(await command(w,service,'inspect'));
+      assert.equal(state.title,'Now playing',closing);
+      assert.equal(await command(w,service,'next',0,state.token),'ok',closing);
+      assert.deepEqual(pressed,['live'],closing);
+      w.close();
+    }
+  });
+}
+
+test('YouTube Music tabs inside a closed player page are not pressed',async()=>{
+  const w=page('<ytmusic-player-page><button role="tab">Up next</button><button role="tab">Lyrics</button></ytmusic-player-page>','https://music.youtube.com/');
+  const tabs=w.document.querySelectorAll('[role="tab"]');
+  const at=top=>tabs.forEach(tab=>{tab.getBoundingClientRect=()=>({width:120,height:40,top,bottom:top+40,left:0,right:120});});
+  let clicks=0;
+  w.document.addEventListener('click',()=>clicks++);
+  // The closed player page slides below the viewport.
+  at(w.innerHeight);
+  for (const action of ['queue','lyrics']) assert.equal(await command(w,'youtube_music',action),null);
+  assert.equal(clicks,0);
+  at(300);
+  for (const action of ['queue','lyrics']) assert.equal(await command(w,'youtube_music',action),'ok');
+  assert.equal(clicks,2);
+});
+
 test('Spotify library shortcuts reject external actions and inactive controls',async()=>{
   const w=page('<button aria-label="Your Library"></button><button aria-label="Playlists" disabled></button><button data-testid="control-button-queue"></button>','https://open.spotify.com/');
   assert.equal(await command(w,'spotify','library'),'ok');

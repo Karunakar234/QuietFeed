@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-114 — Music controls after closing panels (2026-12-14)
+
+Build in Xcode and run ⌘U first; the Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113. Then review YouTube, Twitch and Reddit for search, shortcuts, the mini-player and Picture in Picture after comment, description and chat sheets close but stay in the page (hidden, offscreen, faded or visibility). On a signed-in iPhone, open and close the queue, lyrics and device panels on Spotify, YouTube Music, Pandora and Amazon Music. Confirm that the music dock shows the current track, and that its controls act on the live player. Keep the earlier device checklist and native checks open.
+
 ## QF-113 — Panels closed with visibility (2026-12-14)
 
 Build in Xcode and run ⌘U first; setMiniPlayerMode and startPictureInPicture changed in QF-111 to QF-113. Then review Spotify, Pandora, Amazon Music and YouTube Music for music dock commands, the mini-player and background playback after queue, lyrics and device panels close but stay in the page. On a signed-in iPhone, minimize Apple TV, Tubi, Pluto TV and Crunchyroll after closing an episode panel. Confirm that mini mode stays up, and that reopening the panel hands control back. Keep the earlier device checklist and native checks open.

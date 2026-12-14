@@ -1,5 +1,9 @@
 # Project State
 
+## QF-114 — Music controls after closing panels (2026-12-14)
+
+On simulated Spotify, YouTube Music, Pandora and Amazon Music pages, a player copy left in a closed panel, faded out on a wrapper or slid offscreen, could be read and pressed by the music dock before the live player bar. YouTube Music's Up next and Lyrics tabs inside a closed, offscreen player page were pressed and reported as done. Both now skip such copies. Real panel markup, signed-in playback and the pending Xcode build from QF-109 to QF-113 remain open.
+
 ## QF-113 — Panels closed with visibility (2026-12-14)
 
 On simulated Apple TV, Tubi, Pluto TV and Crunchyroll players, an episode panel closed with visibility:hidden kept blocking Page Shortcuts, the mini-player and Picture in Picture. Mini mode hides the page with visibility too, so setMiniPlayerMode now remembers which dialogs were already closed, by class and style, when it starts. A remembered dialog that changes reopens control to the page. Hidden, offscreen and faded panels on these four already released control and now have regression cases. Xcode build, real panel markup and device checks are pending.
