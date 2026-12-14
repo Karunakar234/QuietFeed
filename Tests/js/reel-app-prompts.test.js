@@ -121,3 +121,92 @@ test('Facebook reel viewer is centred on a black page only on reel pages', async
   assert.equal(feed.w.document.documentElement.hasAttribute('data-quietfeed-reel-page'), false);
   shut(feed.w);
 });
+
+test('Facebook releases a hidden prompt when the provider reuses it for comments', async t => {
+  const {w,events}=load('https://m.facebook.com/',
+    '<div role="dialog" aria-label="Get the full experience"><span>Log in</span></div>', APP_PROMPT);
+  t.after(()=>shut(w));
+  const dialog=w.document.querySelector('[role=dialog]');
+  await wait(80);
+  assert.ok(dialog.hasAttribute('data-quietfeed-app-prompt'));
+  dialog.setAttribute('aria-label','Comments');
+  await wait(80);
+  assert.ok(!dialog.hasAttribute('data-quietfeed-app-prompt'));
+  assert.deepEqual(events,[]);
+});
+
+for(const [provider,url,script,marker] of [
+  ['Facebook','https://m.facebook.com/',APP_PROMPT,'data-quietfeed-app-prompt'],
+  ['Instagram','https://www.instagram.com/',APP_PROMPT,'data-quietfeed-app-prompt'],
+  ['TikTok','https://www.tiktok.com/',TIKTOK,'data-quietfeed-tiktok-promotion']
+]){
+  test(provider+' keeps editors and media visible even with app promotion text',async t=>{
+    const {w,events}=load(url,
+      '<div role="dialog">Get the full app experience Open TikTok<form><input><button id="submit">Close</button></form></div>'+
+      '<div role="dialog">Get the full app experience Open TikTok<video></video></div>',script);
+    t.after(()=>shut(w));
+    await wait(80);
+    assert.deepEqual(events,[]);
+    assert.equal(w.document.querySelector('['+marker+']'),null);
+  });
+  test(provider+' never dismisses a sibling dialog sharing a fixed layer',async t=>{
+    const {w,events}=load(url,
+      '<div style="position:fixed"><div role="dialog">Comments<button id="comments">Close</button></div>'+
+      '<div role="dialog">Get the full app experience Open TikTok<button id="cancel">Not now</button></div></div>',script);
+    t.after(()=>shut(w));
+    await wait(80);
+    assert.ok(events.includes('cancel:click'));
+    assert.ok(!events.some(e=>e.startsWith('comments:')));
+    assert.equal(w.document.querySelector('['+marker+']'),null);
+  });
+}
+
+test('TikTok skips a small unnamed button before the real dismissal control',async t=>{
+  const {w,events}=load('https://www.tiktok.com/',
+    '<div role="dialog">Get the full app experience Open TikTok<button id="unknown"></button>'+
+    '<button id="dismiss">Not now</button></div>',TIKTOK);
+  t.after(()=>shut(w));
+  await wait(80);
+  assert.ok(events.includes('dismiss:click'));
+  assert.ok(!events.some(e=>e.startsWith('unknown:')));
+});
+
+const REDDIT=require('./bundled-script').bundledScript('RedditUnifiedHeader');
+test('Reddit revalidates a recycled menu and restores the header when controls disappear',t=>{
+  const {w,events}=load('https://www.reddit.com/',
+    '<header><button id="menu" aria-label="Menu"></button><input type="search"></header>',REDDIT);
+  t.after(()=>shut(w));
+  const header=w.document.querySelector('header');
+  assert.ok(header.hasAttribute('data-quietfeed-reddit-header'));
+  w.document.getElementById('menu').setAttribute('aria-label','Delete');
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  assert.ok(!header.hasAttribute('data-quietfeed-reddit-header'));
+  assert.deepEqual(events,[]);
+});
+
+test('Reddit rejects a moved menu and blocks navigation behind an open dialog',t=>{
+  const {w,events}=load('https://www.reddit.com/',
+    '<header><button id="menu" aria-label="Menu"></button><input type="search"></header>',REDDIT);
+  t.after(()=>shut(w));
+  w.document.body.insertAdjacentHTML('beforeend','<dialog open>Comments</dialog>');
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  w.document.querySelector('dialog').remove();
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),true);
+  w.document.body.append(w.document.getElementById('menu'));
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  assert.deepEqual(events,['menu:click']);
+});
+
+test('Reddit restores the site header when the menu is disabled or retargeted',t=>{
+  const {w,events}=load('https://www.reddit.com/',
+    '<header><a id="menu" href="/menu">Menu</a><input type="search"></header>',REDDIT);
+  t.after(()=>shut(w));
+  const link=w.document.getElementById('menu');
+  link.setAttribute('aria-disabled','true');
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  link.removeAttribute('aria-disabled');
+  link.href='https://example.org/menu';
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  assert.ok(!link.parentElement.hasAttribute('data-quietfeed-reddit-header'));
+  assert.deepEqual(events,[]);
+});

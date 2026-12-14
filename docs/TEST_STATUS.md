@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-099 social dialogs and navigation | cd Tests/js && node --test reel-app-prompts.test.js search-media-bridge.test.js playback-metadata.test.js provider-parity-doc.test.js | 2026-12-14 | QF-099 | 95 | 95 | 0 | 0 | Node 24, jsdom. Ten new cases reproduced issues before fixes. No native run. |
 | QF-098 playback transitions and registry | cd Tests/js && node --test search-media-bridge.test.js playback-metadata.test.js provider-parity-doc.test.js | 2026-12-14 | QF-098 | 76 | 76 | 0 | 0 | Node 24, jsdom. Eight new cases failed before the respective fixes. No native run. |
 | QF-097 dock, metadata and registry | cd Tests/js && node --test --test-force-exit search-media-bridge.test.js playback-metadata.test.js provider-parity-doc.test.js | 2026-12-14 | QF-097 | 68 | 68 | 0 | 0 | Linux Node 24, jsdom. Eight added cases reproduced stale actions before the fix. No native run. |
 | QF-096 provider privacy | node --test --test-force-exit Tests/js/search-media-bridge.test.js Tests/js/provider-parity-doc.test.js | 2026-12-14 | QF-096 | 52 | 52 | 0 | 0 | Linux Node 24, jsdom fixtures. No native run. |

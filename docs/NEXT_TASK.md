@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-099 — Social dialogs and navigation (2026-12-14)
+
+Review X, Threads and LinkedIn for feed navigation, search, composer safety and shortcut selection. On device, verify Facebook and Instagram comments after a promotion, TikTok scrolling after dismissal and the Reddit drawer after a route change. Check that video continues through these transitions. Keep earlier device and analyzer checks pending.
+
 ## QF-098 — Video playback transitions (2026-12-14)
 
 Review Facebook, TikTok and Reddit for playback transitions, dialogs and provider navigation during feed changes. On device, switch Instagram Reels quickly, minimize and restore YouTube during buffering, and move Twitch between the mini-player, PiP and the background. Confirm lock-screen state, player recovery and session continuity. Keep prior device and analyzer checks open.

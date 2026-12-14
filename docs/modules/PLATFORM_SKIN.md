@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-099 — Social dialogs and navigation (2026-12-14)
+
+Facebook and Instagram release promotion markers when the site reuses a dialog. Their prompt script and the TikTok bridge leave dialogs with media, forms, editors or nested dialogs alone. A fixed wrapper containing a separate dialog cannot supply its dismissal control. TikTok requires a named dismissal action before pressing. Reddit checks that menu and search remain eligible inside the same header, restores the provider row if discovery fails and declines navigation behind an open modal.
+
 ## QF-096 — Phase 11 provider privacy (2026-12-14)
 
 Page shortcuts invalidate cached selections on a restricted page or blocking dialog. Search, shortcuts and health checks recognize sensitive path segments, hash routes and credential or payment inputs. This conservative policy can also suppress controls when providers preload hidden password fields. Validate on device before promoting any provider status.

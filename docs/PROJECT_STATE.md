@@ -1,5 +1,9 @@
 # Project State
 
+## QF-099 — Social dialogs and navigation (2026-12-14)
+
+Facebook, Instagram and TikTok prompt handling now preserves dialogs with editors or media and separates adjacent dialogs. Reddit rechecks header controls before navigation. Signed-in layouts, touch behavior and playback continuity remain pending on device.
+
 ## QF-098 — Video playback transitions (2026-12-14)
 
 Playback reporting now ignores late events from another element while the current one plays. Mini-player commands recheck the selected session after asynchronous play. Background snapshots respect pinned video identity. Device transitions and live provider policies remain unverified.

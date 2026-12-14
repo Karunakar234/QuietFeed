@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-099 — Social dialogs and navigation (2026-12-14)
+
+Stopped TikTok from clicking unlabeled controls based on size. Protected media, forms and adjacent social dialogs, restored repurposed Facebook and Instagram layers and revalidated Reddit navigation. Added eleven regression cases.
+
 ## QF-098 — Video playback transitions (2026-12-14)
 
 Prevented a previous player from reporting stale status over active video. Rechecked pending play requests and pinned background snapshots. Excluded Twitch previews during background entry. Added eight regression tests.

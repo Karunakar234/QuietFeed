@@ -16,22 +16,33 @@
   function visible(node) {
     return !!node && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
   }
+  const candidates = 'a[href], button, [role="button"], input, [role="searchbox"], [slot]';
+  function eligible(node) {
+    return node.matches(candidates) && !node.closest('article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[disabled],[aria-disabled="true"],[aria-hidden="true"]') &&
+      (!node.matches('a') || (node.hasAttribute('href') && node.origin===location.origin &&
+        !node.hasAttribute('download') && (!node.target || node.target==='_self')));
+  }
+  function isMenu(node) {
+    return eligible(node) && !node.form && !node.closest('form') &&
+      (/^(open )?(navigation )?menu$/i.test(label(node)) ||
+       (!label(node) && /hamburger/i.test(node.getAttribute('slot') || '')));
+  }
+  function isSearch(node) {
+    return eligible(node) && (/^search\b/i.test(label(node)) ||
+      node.matches('input[type="search"], [role="searchbox"], a[href^="/search"]'));
+  }
   function sync() {
     pending = false;
-    if (header?.isConnected && menu?.isConnected && search?.isConnected) return;
+    if (header?.isConnected && header.contains(menu) && header.contains(search) &&
+        isMenu(menu) && isSearch(search)) return;
     header?.removeAttribute(marker);
     header = menu = search = undefined;
     const bars = document.querySelectorAll('shreddit-header, reddit-header-large, header');
     for (const bar of bars) {
       if (!visible(bar) || bar.getBoundingClientRect().top > 180) continue;
-      const controls = [...bar.querySelectorAll('a[href], button, [role="button"], input, [role="searchbox"], [slot]')];
-      const foundMenu = controls.find(node =>
-        /^(open )?(navigation )?menu$/i.test(label(node)) ||
-        /hamburger/i.test(node.getAttribute('slot') || '')
-      );
-      const foundSearch = controls.find(node =>
-        /^search\b/i.test(label(node)) || node.matches('input[type="search"], [role="searchbox"], a[href^="/search"]')
-      );
+      const controls = [...bar.querySelectorAll(candidates)];
+      const foundMenu = controls.find(node => isMenu(node) && visible(node));
+      const foundSearch = controls.find(node => node !== foundMenu && isSearch(node) && visible(node));
       if (!foundMenu || !foundSearch) continue;
       header = bar;
       menu = foundMenu;
@@ -47,6 +58,8 @@
   }
   window.__quietfeedRedditHeader = {
     press(kind) {
+      if (kind !== 'menu' && kind !== 'search') return false;
+      if (document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return false;
       sync();
       const control = kind === 'menu' ? menu : search;
       if (!control) return false;
@@ -56,6 +69,6 @@
     }
   };
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['aria-label', 'title', 'slot', 'href'] });
+    attributeFilter: ['aria-label','title','slot','href','role','type','disabled','aria-disabled','hidden','aria-hidden','inert','form','target','download'] });
   sync();
 })();
