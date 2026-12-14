@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-112 faded sheets | cd Tests/js && npm test | 2026-12-14 | QF-112 | 547 | 547 | 0 | 0 | Node 22, jsdom. Four new provider cases failed before the fix; the first fix covered sheet-level fades only, and the backdrop variant caught the shortcut check. No Xcode build or native run. |
 | QF-111 offscreen drawers | cd Tests/js && npm test | 2026-12-14 | QF-111 | 543 | 543 | 0 | 0 | Node 22, jsdom with stubbed drawer positions. Four drawer cases failed before the fix; four zero-height wrapper cases passed before and after. No Xcode build or native run. |
 | QF-110 streaming panels | cd Tests/js && npm test | 2026-12-14 | QF-110 | 535 | 535 | 0 | 0 | Node 22, jsdom. Three shortcut cases failed before the fix; three mini-player and Picture in Picture cases passed before and after as regression guards. No Xcode build or native run. |
 | QF-109 social drafts and dialogs | cd Tests/js && npm test | 2026-12-14 | QF-109 | 529 | 529 | 0 | 0 | Node 22, jsdom. Seven new cases failed before the fix. One existing mini-player case caught a first fix that misread mini mode as a closed dialog. No Xcode build or native run (Linux cloud session). |

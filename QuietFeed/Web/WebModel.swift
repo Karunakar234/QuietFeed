@@ -1227,7 +1227,11 @@ final class WebModel: NSObject {
             // a signal: the mini-player itself hides the rest of the page with it.
             return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
               if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
-              for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+              for (let n = m; n; n = n.parentElement) {
+                const style = getComputedStyle(n);
+                // A faded-out sheet that no longer takes taps is closed; one fading in still takes them.
+                if (style.display === 'none' || (style.opacity === '0' && style.pointerEvents === 'none')) return false;
+              }
               // A drawer moved fully offscreen is closed; a zero-size wrapper is not.
               const r = m.getBoundingClientRect();
               if ((r.width > 0 && (r.right <= 0 || r.left >= innerWidth)) ||
@@ -1431,7 +1435,11 @@ final class WebModel: NSObject {
               // a signal: the mini-player itself hides the rest of the page with it.
               return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
                 if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
-                for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+                for (let n = m; n; n = n.parentElement) {
+                  const style = getComputedStyle(n);
+                  // A faded-out sheet that no longer takes taps is closed; one fading in still takes them.
+                  if (style.display === 'none' || (style.opacity === '0' && style.pointerEvents === 'none')) return false;
+                }
                 // A drawer moved fully offscreen is closed; a zero-size wrapper is not.
                 const r = m.getBoundingClientRect();
                 if ((r.width > 0 && (r.right <= 0 || r.left >= innerWidth)) ||

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-112 — Faded sheets after closing (2026-12-14)
+
+`shownModal()` and SiteShortcut's `displayed()` stop at any node in the ancestor chain that has `display: none`, or that combines `opacity: 0` with `pointer-events: none`. Opacity alone does not close a dialog, because sheets fade in from 0 while taking taps. Mini mode uses only visibility, so it does not trigger this rule.
+
 ## QF-111 — Offscreen drawers after closing (2026-12-14)
 
 `shownModal()` (SiteShortcut, PlayerAction, MiniVideoStatus, setMiniPlayerMode, startPictureInPicture) treats a modal with a non-zero width wholly left or right of the viewport, or a non-zero height wholly above or below it, as closed. A zero-size wrapper at the edge stays open. SiteShortcut's role=dialog check also requires the dialog to intersect the viewport. A partly visible drawer still blocks.

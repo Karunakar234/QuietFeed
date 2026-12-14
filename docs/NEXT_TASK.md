@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-112 — Faded sheets after closing (2026-12-14)
+
+Build in Xcode and run ⌘U first, because setMiniPlayerMode and startPictureInPicture changed in QF-111 and QF-112. Then review Apple TV, Tubi, Pluto TV and Crunchyroll for playback shortcuts, the mini-player and Picture in Picture after episode, language and profile panels close, including panels that are hidden, slid offscreen or faded out. On a signed-in iPhone, open and close the aha, ETV Win, Sun NXT and ZEE5 audio-language sheets during playback. Confirm that shortcuts, the mini-player and Picture in Picture return. Keep the earlier device checklist and native checks open.
+
 ## QF-111 — Offscreen drawers after closing (2026-12-14)
 
 Review aha, ETV Win, Sun NXT and ZEE5 for playback shortcuts, the mini-player and Picture in Picture after language, episode and profile panels close, including panels that slide offscreen or stay hidden. Build in Xcode first, because setMiniPlayerMode and startPictureInPicture changed. On a signed-in iPhone, open and close the Hulu, HBO Max, Paramount+ and Peacock episode and audio drawers during playback. Confirm that shortcuts, the mini-player and Picture in Picture return, and that a half-open drawer still blocks them. Keep the earlier device checklist and native checks open.

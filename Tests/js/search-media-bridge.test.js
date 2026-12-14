@@ -1228,6 +1228,40 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
 for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
   if (!['aha','etv_win','sun_nxt','zee5'].includes(id)) continue;
 
+  test(id+' a language sheet faded out after closing releases shortcuts, the mini-player and Picture in Picture',async t=>{
+    // Closed sheets stay mounted, transparent and untappable, on the sheet or on its wrapper.
+    for (const sheet of [
+      '<div role="dialog" aria-modal="true" aria-label="Audio language" class="sheet">',
+      '<div class="backdrop"><div role="dialog" aria-modal="true" aria-label="Audio language">'
+    ]) {
+      const close=sheet.includes('backdrop') ? '</div></div>' : '</div>';
+      const w=page('<style>.faded{opacity:0;pointer-events:none}.entering{opacity:0}</style>'+
+        '<div class="video-player"><video></video><div role="toolbar"><button>Next Episode</button></div></div>'+
+        sheet+'<button>Telugu</button>'+close,base_url);
+      const video=media(w.document.querySelector('video'));
+      video.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=video;};
+      const target=w.document.querySelector(sheet.includes('backdrop') ? '.backdrop' : '.sheet');
+      let clicks=0;
+      w.document.onclick=()=>clicks++;
+      assert.deepEqual(siteItems(w),[],sheet);
+      assert.equal(w.eval(miniScript(true,true)),false,sheet);
+      // A sheet that is still fading in takes taps and stays open.
+      target.className=(target.className+' entering').trim();
+      assert.deepEqual(siteItems(w),[],sheet);
+      assert.equal(w.eval(miniScript(true,true)),false,sheet);
+      target.classList.replace('entering','faded');
+      assert.deepEqual(siteItems(w),['Next Episode'],sheet);
+      assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode'],sheet);
+      assert.equal(clicks,1);
+      assert.equal(w.eval(miniScript(true,true)),true,sheet);
+      assert.equal(await miniStatus(w),true,sheet);
+      assert.equal(w.eval(miniScript(false,true)),true);
+      assert.equal(await startPiP(w),true,sheet);
+      w.close();
+    }
+  });
+
+
   test(id+' opens a referenced search button and fills its labeled field once',async t=>{
     const w=page('<header><span id="open">Open</span><span id="find">Search</span>'+
       '<button aria-labelledby="open find"></button><input hidden aria-labelledby="find"></header>',base_url);

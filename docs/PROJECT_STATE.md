@@ -1,5 +1,9 @@
 # Project State
 
+## QF-112 — Faded sheets after closing (2026-12-14)
+
+On simulated aha, ETV Win, Sun NXT and ZEE5 players, an audio-language sheet that stays mounted but fully transparent and untappable kept blocking Page Shortcuts, the mini-player and Picture in Picture. This applied whether the fade was on the sheet or on its backdrop. Both now release once the sheet has faded out, and a sheet that is still fading in keeps blocking. Real sheet markup, signed-in playback and the pending Xcode build of the Swift-embedded scripts remain open.
+
 ## QF-111 — Offscreen drawers after closing (2026-12-14)
 
 On simulated Hulu, HBO Max, Paramount+ and Peacock players, an episode drawer that slides fully offscreen but stays mounted kept blocking Page Shortcuts, the mini-player and Picture in Picture. Both now release once the drawer is out of view and block again when it slides back. A zero-height modal wrapper still counts as open. Real drawer markup, signed-in playback and an Xcode build of the two Swift-embedded scripts are pending.

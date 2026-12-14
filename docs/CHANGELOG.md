@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-112 — Faded sheets after closing (2026-12-14)
+
+The open-modal guard and streaming shortcut checks treat a dialog as closed when it or an ancestor has opacity 0 together with pointer-events none. A transparent sheet that still takes taps (fading in) stays open.
+
 ## QF-111 — Offscreen drawers after closing (2026-12-14)
 
 The open-modal guard and streaming shortcut dialog check treat a dialog moved entirely outside the viewport as closed, so slide-out episode and audio drawers no longer block shortcuts, the mini-player, Picture in Picture or music dock commands.
