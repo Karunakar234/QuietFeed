@@ -13,8 +13,9 @@ const restrictedPage = () => {
 };
 const initialURL = location.href;
 let searchDestination = null;
+let cancelled = false;
 window.__quietFeedSearchRequest = requestID;
-const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
+const allowedPage = () => !cancelled && window.__quietFeedSearchRequest === requestID &&
   (location.href === initialURL || location.href === searchDestination) && location.origin === 'https://' + expectedHost &&
   !restrictedPage();
 if (!allowedPage()) return false;
@@ -34,6 +35,8 @@ const spotify=expectedHost==='open.spotify.com';
 let opened=false;
 let field;
 function cleanup() {
+  cancelled=true;
+  window.removeEventListener('popstate',cleanup);
   style.remove();
   document.removeEventListener('focusout', blur, true);
   window.removeEventListener('pagehide', cleanup);
@@ -43,13 +46,15 @@ function blur(event) {
   if (event.target===field) setTimeout(()=>{ if(document.activeElement!==field) cleanup(); },250);
 }
 try {
+  // History traversal and page cache restoration can keep the same URL.
+  window.__quietFeedEndSearch=cleanup;
+  window.addEventListener('pagehide',cleanup);
+  window.addEventListener('popstate',cleanup);
   if (music || youtube) {
     // Restore the provider's own search surface below the floating capsule.
     const header=music ? 'ytmusic-nav-bar' : 'ytm-mobile-topbar-renderer';
     style.textContent='html body '+header+' { display:flex !important; position:fixed !important; top:calc(env(safe-area-inset-top) + 60px) !important; left:0 !important; width:100% !important; z-index:2147483640 !important; }';
     document.head.appendChild(style);
-    window.__quietFeedEndSearch=cleanup;
-    window.addEventListener('pagehide',cleanup);
   }
   // Re-evaluate after launcher clicks and focus changes. Never reach through a
   // dialog into the header or treat a composer's people picker as global search.
@@ -120,5 +125,5 @@ try {
     field.dispatchEvent(new Event('input',{bubbles:true}));
   }
   opened=true;
-} finally { if (!opened) cleanup(); }
+} finally { if (!opened || !(music || youtube)) cleanup(); }
 return true;

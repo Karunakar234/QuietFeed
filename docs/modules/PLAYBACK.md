@@ -1,5 +1,9 @@
 # Playback
 
+## QF-107 — Search and navigation recovery (2026-12-14)
+
+YouTube speed changes prefer the movie_player container over feed players. Only a single eligible main video or a single unambiguous fallback receives a speed change. Marked previews and ad containers are excluded. Real player transitions need device verification.
+
 ## QF-106 — Chat and playback transitions (2026-12-14)
 
 Twitch excludes .ad-interrupting as well as .ad-showing when taking and consuming a background playback snapshot. Streaming shortcuts recheck these markers on the control and associated video before acting. These checks do not pause, resume, seek or skip provider media.

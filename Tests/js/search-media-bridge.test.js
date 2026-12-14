@@ -1353,3 +1353,50 @@ for (const before of [true,false]) {
     assert.equal(v.paused,false);
   });
 }
+
+for (const host of ['m.youtube.com','music.youtube.com','www.reddit.com']) {
+  for (const event of ['pagehide','popstate']) {
+    test(host+' cancels delayed search on '+event+' even at the same URL',async t=>{
+      const w=page('<button aria-label="Search"></button><input hidden type="search">','https://'+host+'/');
+      t.after(()=>w.close());
+      const field=w.document.querySelector('input');
+      w.document.querySelector('button').onclick=()=>{
+        w.dispatchEvent(new w.Event(event));
+        field.hidden=false;
+      };
+      assert.equal(await siteSearch(w,'private'),false);
+      assert.equal(field.value,'');
+      assert.notEqual(w.document.activeElement,field);
+      assert.equal(w.document.querySelector('style'),null);
+      assert.equal(await siteSearch(w,'fresh'),true);
+      assert.equal(field.value,'fresh');
+      w.dispatchEvent(new w.Event('popstate'));
+      assert.equal(w.document.querySelector('style'),null);
+    });
+  }
+}
+
+test('YouTube speed prefers the watch player over an earlier feed player',async t=>{
+  const w=page('<div class="html5-video-player"><video></video></div>'+
+    '<div id="movie_player"><video></video></div>','https://m.youtube.com/watch?v=test');
+  t.after(()=>w.close());
+  const [card,watch]=w.document.querySelectorAll('video');
+  for (const v of [card,watch]) Object.defineProperty(media(v),'duration',{value:300});
+  assert.equal(await command(w,'youtube','speed',1.5),'ok');
+  assert.equal(card.playbackRate,1);
+  assert.equal(watch.playbackRate,1.5);
+});
+
+test('YouTube speed ignores marked previews and ambiguous player replacements',async t=>{
+  const w=page('<div id="movie_player"><video></video><video></video></div>','https://m.youtube.com/watch?v=test');
+  t.after(()=>w.close());
+  const [first,second]=w.document.querySelectorAll('video');
+  for (const v of [first,second]) Object.defineProperty(media(v),'duration',{value:300});
+  assert.equal(await command(w,'youtube','speed',2),null);
+  first.dataset.preview='true';
+  assert.equal(await command(w,'youtube','speed',2),'ok');
+  assert.equal(first.playbackRate,1);
+  assert.equal(second.playbackRate,2);
+  second.closest('div').parentElement.classList.add('ad-interrupting');
+  assert.equal(await command(w,'youtube','speed',1),null);
+});

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-107 — Search and navigation recovery (2026-12-14)
+
+Website search cancels pending focus and query delivery on popstate and pagehide, even at an unchanged URL. YouTube and YouTube Music remove the temporary header style on those events. Reddit header actions wait for visible dialogs to close and ignore hidden dialogs.
+
 ## QF-106 — Chat and playback transitions (2026-12-14)
 
 Website search ignores fields and launchers inside role="log" containers. Page Shortcuts exclude links, headings and controls inside those logs on discovery and selection. Chat widgets without this role need separate live review.

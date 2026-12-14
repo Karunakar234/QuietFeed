@@ -210,3 +210,17 @@ test('Reddit restores the site header when the menu is disabled or retargeted',t
   assert.ok(!link.parentElement.hasAttribute('data-quietfeed-reddit-header'));
   assert.deepEqual(events,[]);
 });
+
+test('Reddit menu respects visible comment dialogs and recovers on dismissal',t=>{
+  const {w,events}=load('https://www.reddit.com/',
+    '<header><button id="menu" aria-label="Menu"></button><input type="search"></header>',REDDIT);
+  t.after(()=>shut(w));
+  w.document.body.insertAdjacentHTML('beforeend','<div role="dialog"><textarea>draft</textarea></div>');
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  assert.deepEqual(events,[]);
+  const dialog=w.document.querySelector('[role="dialog"]');
+  dialog.setAttribute('aria-modal','true');
+  dialog.hidden=true;
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),true);
+  assert.deepEqual(events,['menu:click']);
+});

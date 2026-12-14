@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-107 — Search and navigation recovery (2026-12-14)
+
+Review Facebook, Instagram and TikTok for scrolling, comment sheets and playback after returning to a short video. Keep signed-in Facebook Reels snap checks open. On device, verify YouTube and YouTube Music keyboard dismissal, Back and page restoration, YouTube playback speed and Reddit drawer recovery.
+
 ## QF-106 — Chat and playback transitions (2026-12-14)
 
 Review YouTube and Reddit for search focus, back navigation and media controls after route changes. On device, check Twitch chat and background transitions and Crunchyroll episode controls across provider breaks. Signed-in Facebook Reels snap validation below remains pending.

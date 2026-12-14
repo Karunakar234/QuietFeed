@@ -66,9 +66,14 @@ if (spotify && action==='playlists') return press(find('a[href="/collection/play
     .find(el=>visible(el) && /^playlists$/i.test(el.textContent.trim())));
 if (service==='youtube') {
   if (action!=='speed' || ![0.5,0.75,1,1.25,1.5,1.75,2].includes(value)) return null;
-  const player=document.querySelector('#movie_player, .html5-video-player');
-  if (!player || player.matches('.ad-showing,.ad-interrupting')) return null;
-  const video=find('video.html5-main-video',player) || find('video',player);
+  // A feed card can precede the watch player during same-document navigation.
+  const player=document.getElementById('movie_player');
+  const candidates=Array.from((player || document).querySelectorAll(player ? 'video' : '.html5-video-player video'))
+    .filter(v=>visible(v) && !v.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'));
+  const primary=candidates.filter(v=>v.matches('.html5-main-video'));
+  const targets=primary.length ? primary : candidates;
+  if (targets.length!==1) return null;
+  const video=targets[0];
   if (!video || video.readyState<2 || video.ended || video.error || !Number.isFinite(video.duration)) return null;
   try { video.playbackRate=value; return video.playbackRate===value ? 'ok' : null; } catch { return null; }
 }

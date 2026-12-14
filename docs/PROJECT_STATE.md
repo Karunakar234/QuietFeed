@@ -1,5 +1,9 @@
 # Project State
 
+## QF-107 — Search and navigation recovery (2026-12-14)
+
+Simulated YouTube, YouTube Music and Reddit pages reproduced pending searches surviving history traversal or page hide. YouTube speed selection and Reddit comment dialogs also needed fixes. Native keyboard, page cache, signed-in pages and media behavior remain unverified.
+
 ## QF-106 — Chat and playback transitions (2026-12-14)
 
 Simulated Twitch and Crunchyroll pages exposed search and shortcut conflicts inside chat logs. Playback checks also missed provider interruption markers. Live chat layouts, episode changes and native audio transitions still need device validation.

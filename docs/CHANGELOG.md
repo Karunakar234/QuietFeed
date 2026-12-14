@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-107 — Search and navigation recovery (2026-12-14)
+
+Cancel delayed website searches on history traversal and page hide. Prefer the YouTube watch player for speed changes and keep Reddit header actions out of visible dialogs.
+
 ## QF-106 — Chat and playback transitions (2026-12-14)
 
 Website search and page shortcuts ignore controls inside chat logs. Streaming playback shortcuts and Twitch background checks now respect both supported ad markers.
