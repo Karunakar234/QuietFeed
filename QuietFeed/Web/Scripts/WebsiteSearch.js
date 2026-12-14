@@ -19,7 +19,7 @@ const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
   !restrictedPage();
 if (!allowedPage()) return false;
 // Ignore post-local tools and duplicate controls parked outside the viewport.
-const postContext='article,[role="article"],[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)';
+const postContext='[role="log"],article,[role="article"],[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)';
 const visible = el => {
   if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect = el.getBoundingClientRect(), style = getComputedStyle(el);

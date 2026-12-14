@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-106 — Chat and playback transitions (2026-12-14)
+
+Website search ignores fields and launchers inside role="log" containers. Page Shortcuts exclude links, headings and controls inside those logs on discovery and selection. Chat widgets without this role need separate live review.
+
 ## QF-103 — Website search labels (2026-12-14)
 
 Website search resolves plain text aria-labelledby references in order. A referenced launch button must read Search or Open Search. Generic text fields with references must have a complete Search label, rechecked after focus. Explicit search inputs and searchbox roles still support localized names. Other localized launchers may require manual navigation.

@@ -1585,7 +1585,7 @@ final class WebModel: NSObject {
           var twitchStream = \(twitch ? "true" : "false");
           if (twitchStream) {
             if (media.tagName !== 'VIDEO' || media.loop || media.readyState < 2 || !media.videoWidth ||
-                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing')) return;
+                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting')) return;
             var rect = media.getBoundingClientRect(), style = getComputedStyle(media);
             if (media.webkitPresentationMode !== 'picture-in-picture' && document.pictureInPictureElement !== media &&
                 (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= innerHeight ||
@@ -1617,7 +1617,7 @@ final class WebModel: NSObject {
             delete media.__quietfeedWasPlaying;
             if (previous.mini !== window.__quietFeedMiniVideo) return;
             if (previous.twitchStream && (media.loop ||
-                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing'))) return;
+                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'))) return;
             if (previous.url !== location.href || previous.source !== media.currentSrc || media.ended || media.error ||
                 media.muted || media.volume <= 0) return;
             if (media.paused) {

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-106 — Chat and playback transitions (2026-12-14)
+
+Simulated Twitch and Crunchyroll pages exposed search and shortcut conflicts inside chat logs. Playback checks also missed provider interruption markers. Live chat layouts, episode changes and native audio transitions still need device validation.
+
 ## QF-FB-REELS-002 — one Reel per snap (2026-12-14)
 
 The full-height Facebook Reels fit now marks the actual direct snap items instead of inferring them from the taller viewer height. Each item occupies one viewport with mandatory one-at-a-time snapping, and the active Reel is realigned once when the layout changes. The focused synthetic 694/644-point regression passes; signed-in visual verification remains pending.

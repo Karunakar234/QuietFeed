@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-106 — Chat and playback transitions (2026-12-14)
+
+Website search and page shortcuts ignore controls inside chat logs. Streaming playback shortcuts and Twitch background checks now respect both supported ad markers.
+
 ## QF-FB-REELS-002 — prevent between-Reel stops (2026-12-14)
 
 - Fixed Facebook's full-height fit using the actual direct scroll-snap items rather than the viewer's different inline height.

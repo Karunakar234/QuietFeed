@@ -1283,3 +1283,73 @@ for (const [service,host,html] of dockFixtures) {
     }
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['twitch','crunchyroll'].includes(id)) continue;
+  const label=id==='twitch' ? 'Live TV' : 'Episodes';
+
+  test(id+' website search leaves chat search and drafts untouched',async t=>{
+    const w=page('<div role="log"><input type="search" value="draft"></div>'+
+      '<header><input type="search"></header>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'series'),true);
+    assert.equal(w.document.querySelector('[role="log"] input').value,'draft');
+    assert.equal(w.document.querySelector('header input').value,'series');
+  });
+
+  test(id+' ignores chat search buttons and navigation links',async t=>{
+    const w=page('<div role="log"><button aria-label="Search"></button><a href="/post">'+label+'</a></div>'+
+      '<nav><a href="/catalog">'+label+'</a></nav>',base_url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.onclick=e=>{e.preventDefault(); hits.push(e.target.pathname)};
+    w.document.querySelector('button').onclick=()=>w.history.pushState({},'','/chat');
+    assert.equal(await siteSearch(w,'show'),false);
+    assert.deepEqual(siteItems(w),[label]);
+    assert.deepEqual(siteItems(w,false,label),[label]);
+    assert.deepEqual(hits,['/catalog']);
+  });
+
+  test(id+' cancels a shortcut moved into a chat log',t=>{
+    const w=page('<div role="log"></div><a href="/catalog">'+label+'</a>',base_url);
+    t.after(()=>w.close());
+    assert.deepEqual(siteItems(w),[label]);
+    w.document.querySelector('div').append(w.document.querySelector('a'));
+    w.document.onclick=e=>e.preventDefault();
+    assert.deepEqual(siteItems(w,false,label),[]);
+  });
+}
+
+for (const marker of ['ad-showing','ad-interrupting']) {
+  test('Crunchyroll rechecks episode controls during '+marker,t=>{
+    const w=page('<nav><a href="/episodes">Episodes</a></nav><div class="video-player">'+
+      '<video></video><button>Next Episode</button></div>','https://www.crunchyroll.com/watch/example');
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.querySelector('button').onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Episodes','Next Episode']);
+    const video=w.document.querySelector('video');
+    video.classList.add(marker);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,0);
+    video.classList.remove(marker);
+    video.parentElement.classList.add(marker);
+    assert.deepEqual(siteItems(w),['Episodes']);
+    video.parentElement.classList.remove(marker);
+    assert.deepEqual(siteItems(w),['Episodes','Next Episode']);
+  });
+}
+
+for (const before of [true,false]) {
+  test('Twitch ignores ad-interrupting '+(before?'before capture':'after capture'),t=>{
+    const w=page('<main><video></video></main>','https://www.twitch.tv/example');
+    t.after(()=>w.close());
+    const v=media(w.document.querySelector('video'));
+    v.play=()=>assert.fail('forced playback');
+    if (before) v.parentElement.classList.add('ad-interrupting');
+    w.eval(rememberFor(true));
+    v.parentElement.classList.toggle('ad-interrupting',!before);
+    assert.equal(enter(w),0);
+    assert.equal(v.paused,false);
+  });
+}

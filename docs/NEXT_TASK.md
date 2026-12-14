@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-106 — Chat and playback transitions (2026-12-14)
+
+Review YouTube and Reddit for search focus, back navigation and media controls after route changes. On device, check Twitch chat and background transitions and Crunchyroll episode controls across provider breaks. Signed-in Facebook Reels snap validation below remains pending.
+
 ## QF-FB-REELS-002 — verify one-Reel snapping on device (2026-12-14)
 
 Rebuild and open signed-in Facebook Reels. Swipe slowly and quickly in both directions and confirm the view always settles on exactly one Reel with no black gap or adjacent Reel visible. Repeat after rotation, comments, loading more Reels and returning from background. Confirm aspect ratio, controls, sound choice and one-active-video behavior remain intact.

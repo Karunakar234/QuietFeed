@@ -42,6 +42,7 @@ const definitions = social ? [
 // A toolbar can survive multiple episodes at the same page URL. Bind a tap to
 // the containing player and its media, without retaining either DOM node.
 const playerSelector='[data-uia="player"],[data-testid="player"],[data-testid="video-player"],.watch-video,.video-player,.atvwebplayersdk-player-container';
+const interruption='.ad-showing,.ad-interrupting';
 const preview='[data-preview="true"],[data-testid="preview"]';
 function rememberPlayer(root,video) {
   const owner=new WeakRef(root);
@@ -52,7 +53,7 @@ function rememberPlayer(root,video) {
 }
 const targets = new Map();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
-  if (el.closest('form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
+  if (el.closest('[role="log"],form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
   if (social && el.closest('[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) continue;
   const heading=el.matches('h1,h2,h3,[role="heading"]');
   // A referenced name takes precedence over stale inline labels.
@@ -67,12 +68,13 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   let player=null, video=null;
   if (playback) {
     player=el.closest(playerSelector) || el.closest('[role="toolbar"]');
-    if (heading || !player || el.closest(preview)) continue;
+    if (heading || !player || el.closest(preview) || el.closest(interruption)) continue;
     const videos=Array.from(player.querySelectorAll('video')).filter(v=>
       !v.closest(preview+', [hidden],[inert],[aria-hidden="true"]'));
     // Preserve controls-only toolbars, but do not guess between multiple videos.
     if (videos.length>1 || (!videos.length && player.querySelector('video'))) continue;
     video=videos[0] || null;
+    if (video?.closest(interruption)) continue;
   }
   if (!heading) {
     if (el.matches('a')) {

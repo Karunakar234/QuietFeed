@@ -1,5 +1,9 @@
 # Playback
 
+## QF-106 — Chat and playback transitions (2026-12-14)
+
+Twitch excludes .ad-interrupting as well as .ad-showing when taking and consuming a background playback snapshot. Streaming shortcuts recheck these markers on the control and associated video before acting. These checks do not pause, resume, seek or skip provider media.
+
 ## QF-FB-REELS-002 — full-height snap alignment (2026-12-14)
 
 `FacebookReels.js` identifies the direct child of Facebook's vertical snap list for every Reel and sizes those items—not only same-height descendants—to the current viewport. It applies mandatory start/always snapping and, after a fit change, aligns the list to the active item's offset once. The normal scroll path returns early and does not force `scrollTop` during a person's swipe. Synthetic layout fixture passes; signed-in device behavior remains pending.
