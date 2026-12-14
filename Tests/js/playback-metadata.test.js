@@ -71,3 +71,52 @@ test('other sites never send an album, even when a Media Session has one', () =>
   });
   assert.equal(meta.album, '');
 });
+
+function playbackPair(t, url) {
+  const {window:w}=new JSDOM('<video></video><video></video>', {url,runScripts:'outside-only'});
+  t.after(()=>w.close());
+  const messages=[];
+  w.webkit={messageHandlers:{stillfeed:{postMessage:m=>messages.push(m)}}};
+  w.eval(SOURCE);
+  const [first,second]=w.document.querySelectorAll('video');
+  for (const v of [first,second]) Object.defineProperty(v,'paused',{value:false,writable:true});
+  first.currentTime=14;
+  second.currentTime=71;
+  const emit=(video,type)=>video.dispatchEvent(new w.Event(type));
+  return {w,first,second,messages,emit};
+}
+
+for (const url of ['https://www.instagram.com/reel/abc/','https://m.youtube.com/watch?v=abc','https://www.twitch.tv/example']) {
+  test(new URL(url).hostname+' ignores late events from the previous player', t=>{
+    const {first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    emit(second,'playing');
+    first.paused=true;
+    for (const event of ['pause','waiting','stalled','error','timeupdate']) emit(first,event);
+    assert.deepEqual(messages.map(m=>m.position),[14,71]);
+    second.currentTime=72;
+    emit(second,'timeupdate');
+    assert.equal(messages.at(-1).position,72);
+    emit(second,'waiting');
+    emit(second,'error');
+    second.paused=true;
+    emit(second,'pause');
+    assert.deepEqual(messages.slice(-3).map(m=>m.status),['buffering','error','paused']);
+    first.paused=false;
+    emit(first,'playing');
+    assert.equal(messages.at(-1).position,14);
+  });
+}
+
+test('a pinned video keeps reporting while a second player starts, then releases ownership',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.twitch.tv/example');
+  emit(first,'playing');
+  w.__quietFeedMiniVideo={element:new w.WeakRef(first)};
+  emit(second,'playing');
+  emit(second,'timeupdate');
+  assert.equal(messages.length,1);
+  delete w.__quietFeedMiniVideo;
+  first.remove();
+  emit(second,'timeupdate');
+  assert.equal(messages.at(-1).position,71);
+});

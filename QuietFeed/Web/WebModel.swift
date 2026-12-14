@@ -1565,10 +1565,14 @@ final class WebModel: NSObject {
         }
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
-          if (\(twitch ? "true" : "false")) {
-            delete media.__quietfeedWasPlaying;
+          delete media.__quietfeedWasPlaying;
+          var mini = window.__quietFeedMiniVideo;
+          if (mini && (mini.element?.deref?.() !== media || mini.source !== media.currentSrc ||
+              mini.url !== location.href)) return;
+          var twitchStream = \(twitch ? "true" : "false");
+          if (twitchStream) {
             if (media.tagName !== 'VIDEO' || media.loop || media.readyState < 2 || !media.videoWidth ||
-                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],.ad-showing')) return;
+                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing')) return;
             var rect = media.getBoundingClientRect(), style = getComputedStyle(media);
             if (media.webkitPresentationMode !== 'picture-in-picture' && document.pictureInPictureElement !== media &&
                 (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= innerHeight ||
@@ -1576,7 +1580,7 @@ final class WebModel: NSObject {
           }
           media.__quietfeedWasPlaying = !media.paused && !media.ended && !media.muted &&
             media.volume > 0 && !media.error && media.currentSrc
-              ? {source: media.currentSrc, url: location.href, generation: \(backgroundGeneration)} : null;
+              ? {source: media.currentSrc, url: location.href, generation: \(backgroundGeneration), mini, twitchStream} : null;
         });
         """)
     }
@@ -1598,6 +1602,9 @@ final class WebModel: NSObject {
             var previous = media.__quietfeedWasPlaying;
             if (!previous || previous.generation !== \(generation)) return;
             delete media.__quietfeedWasPlaying;
+            if (previous.mini !== window.__quietFeedMiniVideo) return;
+            if (previous.twitchStream && (media.loop ||
+                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing'))) return;
             if (previous.url !== location.href || previous.source !== media.currentSrc || media.ended || media.error ||
                 media.muted || media.volume <= 0) return;
             if (media.paused) {

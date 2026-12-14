@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-098 — Video playback transitions (2026-12-14)
+
+Review Facebook, TikTok and Reddit for playback transitions, dialogs and provider navigation during feed changes. On device, switch Instagram Reels quickly, minimize and restore YouTube during buffering, and move Twitch between the mini-player, PiP and the background. Confirm lock-screen state, player recovery and session continuity. Keep prior device and analyzer checks open.
+
 ## QF-097 — Music dock command stability (2026-12-14)
 
 Review Twitch, YouTube and Instagram for stale video selection during minimize, restore and background transitions. On device, switch tracks and accounts with the music dock open on Spotify, Amazon Music, Pandora and YouTube Music. Confirm interrupted commands do not affect the new player and fresh controls recover after a refresh. Native profiling and analyzer checks remain pending.

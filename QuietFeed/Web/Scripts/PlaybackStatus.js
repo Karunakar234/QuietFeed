@@ -21,7 +21,28 @@
     return { url: location.href, title: title, thumbnail: thumbnail,
       creator: creator, album: album, duration: duration, mediaType: type };
   }
-  function send(status, media) {
+  // A feed can keep the previous video in the DOM after the next one starts.
+  // Only a real playing event can take over from a still-playing element.
+  var activeMedia;
+  function send(status, media, progress) {
+    if (!(media instanceof HTMLMediaElement)) return;
+    var pinned = window.__quietFeedMiniVideo?.element?.deref?.();
+    if (pinned?.isConnected && pinned !== media) return;
+    var active = activeMedia?.deref();
+    if (active !== media) {
+      if (!pinned?.isConnected && active?.isConnected && !active.paused && !active.ended && !active.error &&
+          (progress || status !== 'playing')) return;
+      if (status === 'playing' || media === pinned) {
+        activeMedia = new WeakRef(media);
+        lastTime = 0;
+      }
+    }
+    // Rejected updates must not consume the current player's reporting interval.
+    if (progress) {
+      var now = Date.now();
+      if (now - lastTime < 5000) return;
+      lastTime = now;
+    }
     try {
       var pageMetadata = metadata(media);
       window.webkit.messageHandlers.stillfeed.postMessage({
@@ -43,7 +64,6 @@
     if (e.target && /^(VIDEO|AUDIO)$/.test(e.target.tagName || '')) send('error', e.target);
   }, true);
   document.addEventListener('timeupdate', function (e) {
-    var now = Date.now();
-    if (now - lastTime >= 5000) { lastTime = now; send(e.target.paused ? 'paused' : 'playing', e.target); }
+    send(e.target.paused ? 'paused' : 'playing', e.target, true);
   }, true);
 })();

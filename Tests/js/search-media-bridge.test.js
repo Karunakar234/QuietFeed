@@ -790,3 +790,82 @@ test('YouTube Music rejects a stale seek after video replacement but tolerates c
   assert.equal(await command(w,service,'seek',90,await inspect()),'ok');
   assert.equal(replacement.currentTime,90);
 });
+
+test('pending mini-player play checks the original session again when playback resolves',async()=>{
+  for(const change of [
+    (w,v)=>v.currentSrc='replacement',
+    (w,v)=>v.remove(),
+    w=>{w.eval(miniScript(false,false)); w.eval(mini);},
+    w=>w.history.pushState({},'','/another'),
+    (w,v)=>v.webkitDisplayingFullscreen=true
+  ]){
+    const w=page('<video></video>','https://m.youtube.com/watch?v=abc');
+    try {
+      const v=media(w.document.querySelector('video'),true);
+      let finish;
+      v.play=()=>new Promise(resolve=>{finish=resolve;});
+      assert.equal(w.eval(mini),true);
+      const pending=miniStatus(w,true);
+      change(w,v);
+      v.paused=false;
+      finish();
+      assert.equal(await pending,false);
+    } finally { w.close(); }
+  }
+});
+
+test('mini-player leaves transport to fullscreen, PiP and recycled previews',async()=>{
+  for(const change of [
+    (w,v)=>v.webkitDisplayingFullscreen=true,
+    (w,v)=>v.webkitPresentationMode='picture-in-picture',
+    (w,v)=>Object.defineProperty(w.document,'pictureInPictureElement',{value:v}),
+    (w,v)=>Object.defineProperty(w.document,'fullscreenElement',{value:v}),
+    (w,v)=>v.dataset.preview='true',
+    (w,v)=>v.dataset.testid='preview'
+  ]){
+    const w=page('<video></video>','https://www.twitch.tv/example');
+    try {
+      const v=media(w.document.querySelector('video'));
+      let taps=0;
+      v.pause=()=>taps++;
+      assert.equal(w.eval(mini),true);
+      change(w,v);
+      assert.equal(await miniStatus(w,true),false);
+      assert.equal(taps,0);
+    } finally { w.close(); }
+  }
+});
+
+test('YouTube background entry only resumes the original pinned video',()=>{
+  for(const switchSession of [false,true]){
+    const w=page('<video></video><video></video>','https://m.youtube.com/watch?v=abc');
+    try {
+      const [first,other]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+      const plays=[];
+      for (const v of [first,other]) v.play=async()=>{plays.push(v);};
+      assert.equal(w.eval(mini),true);
+      w.eval(remember);
+      if(switchSession){
+        w.eval(miniScript(false,false));
+        w.eval(mini);
+      }
+      first.paused=other.paused=true;
+      assert.equal(enter(w,true),switchSession?0:1);
+      assert.deepEqual(plays,switchSession?[]:[first]);
+      assert.equal(enter(w,true),0);
+    } finally { w.close(); }
+  }
+});
+
+test('Twitch background entry drops a stream recycled into a preview',()=>{
+  for(const before of [false,true]){
+    const w=page('<video></video>','https://www.twitch.tv/example');
+    try {
+      const v=media(w.document.querySelector('video'));
+      if (before) v.dataset.testid='preview';
+      w.eval(rememberFor(true));
+      if (!before) v.dataset.preview='true';
+      assert.equal(enter(w),0);
+    } finally { w.close(); }
+  }
+});

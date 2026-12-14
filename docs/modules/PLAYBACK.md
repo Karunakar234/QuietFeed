@@ -1,5 +1,9 @@
 # Playback
 
+## QF-098 — Video playback transitions (2026-12-14)
+
+PlaybackStatus tracks the latest playing element weakly. Late pause, progress, error and buffering events from another element cannot supersede a still-playing owner. A connected pinned video takes priority. Rejected progress events leave the reporting interval available for the active element. MiniVideoStatus rechecks the same selection after play resolves and declines controls during fullscreen, PiP or marked previews. Background entry discards snapshots after a mini-player session change and checks Twitch preview markers again. Instagram keeps its own controls. No provider gained new background playback eligibility.
+
 ## QF-097 — Music dock command stability (2026-12-14)
 
 PlayerAction generates an opaque token on inspection and retains one snapshot with weak references to the player bar, toggle and applicable video. A new document, pagehide, observed missing player, restricted route, changed track identity or replacement player invalidates the old command. Ordinary clock progress keeps the token stable. An observed transition from song A to B and back to A produces a fresh token. Changes that happen entirely between observations with identical elements and metadata cannot be distinguished. This check prevents stale UI actions within the page and does not authenticate a provider account.

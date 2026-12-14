@@ -1,5 +1,9 @@
 # Project State
 
+## QF-098 — Video playback transitions (2026-12-14)
+
+Playback reporting now ignores late events from another element while the current one plays. Mini-player commands recheck the selected session after asynchronous play. Background snapshots respect pinned video identity. Device transitions and live provider policies remain unverified.
+
 ## QF-097 — Music dock command stability (2026-12-14)
 
 Music dock commands now require the latest observed player and track on the same document. Fixtures covered Spotify, Amazon Music, Pandora and YouTube Music. Account switching and real playback in WKWebView remain unverified.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-098 — Video playback transitions (2026-12-14)
+
+Prevented a previous player from reporting stale status over active video. Rechecked pending play requests and pinned background snapshots. Excluded Twitch previews during background entry. Added eight regression tests.
+
 ## QF-097 — Music dock command stability (2026-12-14)
 
 Replaced metadata-only dock command tokens with document-local playback snapshots. Added ten regression cases for replacement players, page changes, repeated songs, blocked screens and seeking.
