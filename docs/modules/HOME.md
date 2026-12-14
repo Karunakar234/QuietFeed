@@ -29,7 +29,7 @@ Settings → Home Screen exposes inverse toggles for all optional Home preferenc
 
 **Limits:** Metadata can be partial; no fake cards. Current screenshot/device fidelity is not reverified. Adaptive iPad behavior is pending.
 
-**Tests:** favorite reordering/cancel/hide/widget order and search ranking/routing in `ReliabilityAndPrivacyTests.swift`; run relevant Swift tests plus UI visual checks.
+**Tests:** favorite reordering/cancel/hide/widget order and search ranking/routing in `LibraryTests.swift` (HomeLayoutDraftTests) and `SearchTests.swift`; run relevant Swift tests plus UI visual checks.
 
 **Pending:** QF-ADAPT-001, screenshot/accessibility recheck.
 

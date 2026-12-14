@@ -1,26 +1,26 @@
 # Playback
 
-## QF-091 — Phase 8 platform health (2026-12-14)
+## QF-091 — Phase 8 platform health (2026-12-13)
 
 Open Platform Health and choose Check current page. WebModel inspects the current main frame in an isolated WebKit content world. It returns only fixed boolean signals for visible controls, media state and filter markers. It skips recognized sensitive pages and obstructed states. No actions are invoked. Page observations do not enter the ledger or exported summary. Hidden players, cross-origin frames and custom controls may be missed. A detected PiP API does not establish permission. Recovery suggestions stop at a later navigation or successful playback event.
 
-## QF-089 — Phase 6 system playback (2026-12-14)
+## QF-089 — Phase 6 system playback (2026-12-13)
 
 System PiP requires a playing, visible video, a supported provider and an observed presentation change. YouTube Music targets its main video player. The request ID scopes callbacks to one presentation. Closing PiP in the background pauses only the same video after a short delay. Foreground return detaches the observer and restores the inline player. Twitch background entry checks a recognized channel or video URL and a still-playing audible source. QuietFeed does not restart Twitch playback or take over its interruption recovery.
 
-## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+## QF-088 — Phase 5 streaming mini-player (2026-12-13)
 
 PlatformPlaybackCapabilities.streamingVideoIDs lists the 16 streaming services. Use validated title URLs or a Twitch channel URL for in-app minimization. Live channel eligibility does not create resume history. The bridge keeps a weak reference to the selected video and checks its source, document URL, visibility and playback state before acting. Two consecutive failed foreground checks restore the full page. A rejected playback command expands immediately. The app never clones a video or requests a stream URL.
 
-## QF-087 — Phase 4 music controls (2026-12-14)
+## QF-087 — Phase 4 music controls (2026-12-13)
 
 PlatformPlaybackCapabilities.musicDockIDs controls in-app music presentation. WebModel looks for a supported transport and title on the configured host. The bar uses provider buttons for track changes and respects disabled skips. The time display is read-only on Pandora and Amazon Music. Missing times leave the clock hidden. Only YouTube Music has a seek slider. The lock-screen fallback remains separate.
 
-## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+## QF-086 — Phase 3 streaming and social controls (2026-12-13)
 
 On streaming video pages with hidden navigation, the top-right Page Shortcuts button remains available outside native fullscreen. It can locate Continue Watching, Watchlist, Episodes and Live TV. Audio & Subtitles, Skip Intro, Skip Recap and Next Episode require matching site controls. Discovery alone never clicks or changes playback. New documents and replaced controls require a fresh scan.
 
-## QF-085 — Phase 2 playback and search (2026-12-14)
+## QF-085 — Phase 2 playback and search (2026-12-13)
 
 MusicDock reads the active provider page while minimized in the foreground. Track commands carry the observed track token. YouTube Music seeking requires an active seekable range. Spotify uses website controls and a read-only clock. YouTube Up Next is a manual, in-memory list. Selecting an item navigates to its page. There is no automatic advance or provider queue synchronization.
 
@@ -124,6 +124,6 @@ Prime does not support app-initiated PiP. Its presentation-stop callback now lea
 
 **Limits:** PiP, background audio, seeking, metadata, remote controls, AirPlay, and interruptions depend on provider/WebKit and are physically UNVERIFIED. No protected-stream extraction.
 
-**Tests:** `MediaPlaybackEngineTests`, playback/history cases in `ReliabilityAndPrivacyTests`; device flow required for real media.
+**Tests:** `MediaPlaybackEngineTests`, playback/history cases in `PlaybackReliabilityTests`; device flow required for real media.
 
 **Pending:** capability matrix, interruption/PiP/device verification, Instruments profiling.

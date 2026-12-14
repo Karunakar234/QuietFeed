@@ -1,32 +1,37 @@
 # Next Task
 
-## QF-091 — Phase 8 platform health (2026-12-14)
+
+## QF-092 validation — build and test the maintainability pass
+
+On an iPhone simulator (the physical iPhone hits the free-profile app limit): Product › Test. Expect the same Swift test count as before the split; any failure loading a page script shows as an `assertionFailure` naming `Scripts/<Name>.js`. Then a quick simulator smoke check: open YouTube, Instagram and Reddit, use Search and the mini-player, confirm the provider headers and app-prompt hiding still work.
+
+## QF-091 — Phase 8 platform health (2026-12-13)
 
 When builds resume, run PlatformHealthReportTests. On an iPhone check the Platform Health menu, VoiceOver, large text, playback errors and the streaming Page Shortcuts long press. Test a login page, offline mode, provider navigation, profile changes and dismissal during a check. Verify that copied and shared summaries contain no check results. Validate actual playback and search separately before promoting any provider matrix status.
 
-## QF-090 — Phase 7 provider filters (2026-12-14)
+## QF-090 — Phase 7 provider filters (2026-12-13)
 
 When builds resume, run NavigationGuardTests and expansionPlatformsAreRegisteredOnceOverHTTPS. Check banner and recommendation switches on signed-in devices for all 11 expansion services. Verify library, search, profile switching, VoiceOver, live channels and subscription pages. Capture provider-specific misses before expanding the label list.
 
-## QF-089 — Phase 6 system playback (2026-12-14)
+## QF-089 — Phase 6 system playback (2026-12-13)
 
 When native testing resumes, run MediaPlaybackEngineTests and PlatformCapabilitiesTests. Verify YouTube Music audio-only and video modes, provider denial and inline return. Check Twitch live, VOD, pause, backgrounding, interruption recovery and media changes after PiP closes. Record actual iPhone results separately from fixture coverage.
 
-## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+## QF-088 — Phase 5 streaming mini-player (2026-12-13)
 
 When native validation resumes, run MediaPlaybackEngineTests and check streaming playback on a signed-in iPhone. Exercise Twitch live, Tubi, Pluto TV and a subscription service. Test failed minimization, landscape, VoiceOver, background return, player replacement, close and expand. Confirm provider restrictions leave the original page usable. Record results per service.
 
-## QF-087 — Phase 4 music controls (2026-12-14)
+## QF-087 — Phase 4 music controls (2026-12-13)
 
 When builds resume, run MediaPlaybackEngineTests. On signed-in devices check Pandora radio with a disabled skip, Amazon Music queue and playlist navigation, missing artwork, player replacement, station changes and background return. Confirm switching accounts clears the compact player. Retest Spotify and YouTube Music on narrow screens.
 
-## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+## QF-086 — Phase 3 streaming and social controls (2026-12-13)
 
 Check Page Shortcuts and search on signed-in iPhones. Start with Prime Video, Netflix, Disney+, Instagram, Facebook and Reddit. Verify search field focus, playback overlays, sign-in redirects, different profile sessions, VoiceOver and landscape. Confirm a replaced player action cannot run from an old menu. Record representative device evidence before marking any provider verified.
 
-## QF-085 — Phase 2 playback and search (2026-12-14)
+## QF-085 — Phase 2 playback and search (2026-12-13)
 
-When builds resume, run MediaPlaybackEngineTests and ReliabilityAndPrivacyTests. On signed-in iPhones check YouTube suggestions, speed, queue edits and fullscreen rotation. Check track changes during dragging, missing artwork, background return and disabled controls in both music players. Verify YouTube Music lyrics and website queue access, Spotify search and playlists, and small-screen layouts.
+When builds resume, run MediaPlaybackEngineTests and the suites in PlaybackReliabilityTests, SearchTests, PlatformBehaviorTests, AccountPrivacyTests and LibraryTests (formerly ReliabilityAndPrivacyTests). On signed-in iPhones check YouTube suggestions, speed, queue edits and fullscreen rotation. Check track changes during dragging, missing artwork, background return and disabled controls in both music players. Verify YouTube Music lyrics and website queue access, Spotify search and playlists, and small-screen layouts.
 
 When native builds resume, run MediaIdentityTests, WatchLaterLinkTests, SavedLibraryTests, AccountSelectionTests and PlayerSessionRecoveryTests. Exercise Share while QuietFeed is active and suspended. Verify save, delete, reshare, old HBO Max links, redirects, conflicting keys and membership preservation on an upgraded test store. Switch profiles while playing the same item at different positions. Verify Home, Library, widgets, Spotlight, shortcuts and exports update without crossing profiles. Test removal and failure recovery. Verify live link shapes for all 28 services before promoting support claims.
 

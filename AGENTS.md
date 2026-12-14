@@ -24,6 +24,18 @@ Use this order for every task:
 - Preserve unrelated working-tree changes.
 - Keep responses and plans concise; do not repeat facts already recorded here.
 
+## Git and CI
+
+- Before starting: `git pull --ff-only` on `main`. After each commit: push. Never leave commits unpushed between sessions; two agents (Xcode and cloud) share `main`.
+- If a push is rejected, merge `origin/main` (do not rebase pushed or shared commits) and keep both sides of doc conflicts.
+- Never add `[skip ci]`. CI (`.github/workflows/iphone-pr.yml`) is the only check that runs on every push.
+
+## Page scripts
+
+- Scripts injected into provider pages live in `QuietFeed/Web/Scripts/<Name>.js` and load with `BundledScript.source("<Name>")`. File names must be unique across the `QuietFeed` folder (resources are flattened).
+- Keep a Swift string literal only when the script needs Swift interpolation; prefer passing values as `callAsyncJavaScript` arguments instead.
+- Tests read the shipped file through `Tests/js/bundled-script.js`; `bundled-scripts.test.js` checks that every file is loaded and parses.
+
 ## Documentation after implementation
 
 Update only affected documents:
@@ -32,6 +44,7 @@ Update only affected documents:
 - `docs/TEST_STATUS.md` only for tests actually executed.
 - The relevant `docs/modules/*.md` file.
 - `docs/CHANGELOG.md` with a concise result.
+- Keep `PROJECT_STATE.md` and `CHANGELOG.md` to the last two days of entries; move older ones, unchanged, into `docs/archive/`.
 - Replace `docs/NEXT_TASK.md` with the next actionable task.
 - Update registries/matrices only when architecture or capabilities changed.
 

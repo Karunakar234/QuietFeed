@@ -60,7 +60,7 @@ Search includes explicit handoff to a compatible field on the provider’s base 
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `WebModel.playerActionScript`.
 
-**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 148 IVP, 0 P, 0 M, 13 PR,
+**Counted from this grid (2026-12-13):** 168 applicable cells (84 NA excluded): 7 V, 148 IVP, 0 P, 0 M, 13 PR,
 0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **92.3%** (155/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 

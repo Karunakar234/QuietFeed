@@ -12,7 +12,7 @@
 - `Screens/HomeScreen.swift`, `HomeCards.swift`, `EditHomeScreen.swift`, `SearchResults.swift` — Home and local search.
 - `Screens/PlatformScreen.swift` — browser/player chrome and recovery UI.
 - `Screens/UniversalLibraryScreen.swift`, `SavedLibraryScreen.swift` — current and legacy library views.
-- `Screens/FiltersScreen.swift`, `ControlCenterScreens.swift`, `StubScreens.swift` — Filters, Blocking, Stats, Settings/accounts.
+- `Screens/FiltersScreen.swift`, `ControlCenterScreens.swift`, `SettingsScreens.swift` — Filters, Blocking, Stats, Settings/accounts.
 - `Screens/BrowserSessionScreens.swift`, `AutomationCenterScreen.swift`, `OnboardingFlow.swift` — session, native integration, onboarding.
 - `Theme/ObsidianGlass.swift`, `Theme.swift`, `Primitives.swift` — design tokens and components.
 
@@ -20,6 +20,7 @@
 
 - `Web/PlayerSession.swift` — authoritative browser/playback owner.
 - `Web/WebModel.swift`, `WebViewContainer.swift` — WKWebView lifecycle and bridge.
+- `Web/Scripts/*.js`, `Web/BundledScript.swift` — page scripts shipped as bundle resources (loaded with `BundledScript.source`).
 - `Web/BrowserSessionEngine.swift`, `MediaPlaybackEngine.swift` — pure state/policy.
 - `Web/PlatformCapabilities.swift`, `PlaybackDiagnostics.swift`, `ConnectivityMonitor.swift` — capability, diagnostics, recovery support.
 - `Filtering/rules.json`, `RuleStore.swift`, `RuleSet.swift`, `NavigationGuard.swift`, `FilterEngine.js` — registry and content controls.
@@ -35,7 +36,7 @@
 
 - `QuietFeedWidgets/` — WidgetKit/App Intent extension.
 - `QuietFeedShare/`, `QuietFeedShared/WatchLaterHandoff.swift` — share UI and durable inbox.
-- `QuietFeedTests/` — Swift Testing plus XCTest performance tests.
+- `QuietFeedTests/` — Swift Testing plus XCTest performance tests. Former `ReliabilityAndPrivacyTests.swift` is split by area: `PlaybackReliabilityTests`, `AccountPrivacyTests`, `SearchTests`, `PlatformBehaviorTests`, `LibraryTests` (shared `TestDefaults.swift`).
 - `QuietFeedUITests/QuietFeedUITests.swift` — launch/stability smoke tests.
 - `Tests/js/` — Node fixture tests for rules/filter engine; `provider-parity-doc.test.js` keeps `docs/PROVIDER_FEATURE_PARITY.md` in step with `rules.json`.
 - `docs/PROVIDER_FEATURE_PARITY.md` — per-provider capability inventory and status grid.

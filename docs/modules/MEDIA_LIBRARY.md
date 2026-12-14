@@ -18,6 +18,6 @@ MediaIdentityRepair updates recognizable legacy keys and collection membership i
 
 **Limits:** references only, no provider media downloads. Metadata is optional and applied only to matching canonical keys. iCloud sync is not implemented.
 
-**Tests:** dedupe, membership/delete/undo, migration defaults, metadata, search, 10k synthetic search, archive security in `ReliabilityAndPrivacyTests`.
+**Tests:** dedupe, membership/delete/undo, migration defaults, metadata, search, 10k synthetic search, archive security in `LibraryTests` (SavedLibraryTests) and `SearchTests`.
 
 **Pending:** device Share/open flow, large-library UI profiling, optional iCloud prerequisites evaluation.

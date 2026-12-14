@@ -1,26 +1,26 @@
 # Platform Skin (YouTube, YouTube Music)
 
-## QF-091 — Phase 8 platform health (2026-12-14)
+## QF-091 — Phase 8 platform health (2026-12-13)
 
 Open Platform Health from the platform menu or immersive controls. On a streaming video page, long-press Page Shortcuts or use its Platform Health accessibility action. Check current page runs once. After changing playback or opening search, use Check again to refresh. The privacy-safe summary remains separate.
 
-## QF-089 — Phase 6 system playback (2026-12-14)
+## QF-089 — Phase 6 system playback (2026-12-13)
 
 For YouTube Music, open a playing video and choose Picture in Picture in Page Actions. Audio-only tracks stay in the music bar. Twitch, Tubi and Pluto TV also expose PiP beside the in-app shrink control when video hides the toolbar. The two presentations remain separate.
 
-## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+## QF-088 — Phase 5 streaming mini-player (2026-12-13)
 
 When the streaming toolbar hides, Shrink to Mini Player sits beside Page Shortcuts outside native fullscreen. Tap the minimized picture to reveal playback, expand and close. With VoiceOver active the buttons stay visible. Expanding removes the temporary layout and the injected style element.
 
-## QF-087 — Phase 4 music controls (2026-12-14)
+## QF-087 — Phase 4 music controls (2026-12-13)
 
 From Page Actions, choose Shrink to Mini Player during playback. Tap the track to expand. Pandora offers My Collection and Stations. Amazon Music offers Open Website Queue, Your Library and Playlists. These commands look for existing website controls and report when a destination is unavailable.
 
-## QF-086 — Phase 3 streaming and social controls (2026-12-14)
+## QF-086 — Phase 3 streaming and social controls (2026-12-13)
 
 Use Search in the capsule or Page Actions. Without an enabled route, submit hands the text to a compatible field on the configured base host. The bridge never submits the form. A full document navigation may require another attempt. Page Shortcuts recognizes English navigation labels for Messages, Notifications, Saved and Following. An immersive layout can expose the actions from the Close menu.
 
-## QF-085 — Phase 2 playback and search (2026-12-14)
+## QF-085 — Phase 2 playback and search (2026-12-13)
 
 Expose website search for suggestions and restore the surrounding controls on dismissal. Track native video and document fullscreen independently on YouTube. Keep music playback in the same WebView when minimizing. Show the compact player above Home and expand it by tapping the track. Queue, lyrics and playlist actions depend on provider controls.
 

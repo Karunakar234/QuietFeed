@@ -2,7 +2,7 @@
 
 **Purpose:** Manage app, playback, browser, content, Home, widgets, privacy/storage, accessibility, diagnostics, accounts, and native integrations.
 
-**Implementation:** `SettingsScreen` and `AccountsScreen` are in legacy-named `StubScreens.swift`; browser settings/switcher live in `BrowserSessionScreens.swift`; automation UI in `AutomationCenterScreen.swift`. Destructive cleanup releases PlayerSession stores, uses `WebsiteDataCleaner`, records retry failures, and saves SwiftData errors.
+**Implementation:** `SettingsScreen` and `AccountsScreen` are in legacy-named `SettingsScreens.swift`; browser settings/switcher live in `BrowserSessionScreens.swift`; automation UI in `AutomationCenterScreen.swift`. Destructive cleanup releases PlayerSession stores, uses `WebsiteDataCleaner`, records retry failures, and saves SwiftData errors.
 
 **Flow:** native grouped controls → AppStorage/SwiftData/environment services → relevant coordinator. Confirmations guard deletion.
 

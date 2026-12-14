@@ -10,7 +10,7 @@
 
 **Limits:** no eligible media means full page stays open. Outside-app playback is native PiP only. Physical-device drag, rotation, foreground/PiP return remain UNVERIFIED.
 
-**Tests:** mini-player expand/reopen/ineligible/foreground tests in `ReliabilityAndPrivacyTests`; geometry tests in `MediaPlaybackEngineTests`.
+**Tests:** mini-player expand/reopen/ineligible/foreground tests in `PlaybackReliabilityTests` (PlayerSessionRecoveryTests); geometry tests in `MediaPlaybackEngineTests`.
 
 **Pending:** adaptive iPad placement and physical-device continuity.
 

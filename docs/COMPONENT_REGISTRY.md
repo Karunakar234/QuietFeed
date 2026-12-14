@@ -33,7 +33,7 @@ Check this registry before adding a type.
 | `SavedLibraryScreen` | `QuietFeed/Screens/UniversalLibraryScreen.swift` | Universal library/search/filter/detail surfaces | Home/routes |
 | `FiltersScreen` | `QuietFeed/Screens/FiltersScreen.swift` | Presets and per-platform rule controls | Main tab |
 | `BlockingScreen`, `StatsScreen` | `QuietFeed/Screens/ControlCenterScreens.swift` | Local protection and analytics dashboards | Main tabs |
-| `SettingsScreen` | `QuietFeed/Screens/StubScreens.swift` | Settings, accounts, cleanup, integrations | Main tab; file name is legacy |
+| `SettingsScreen` | `QuietFeed/Screens/SettingsScreens.swift` | Settings, accounts, cleanup, integrations | Main tab; file name is legacy |
 | Widget types | `QuietFeedWidgets/*.swift` | Launcher/media/library/Lock Screen/control widgets | App Group snapshot only; no WebView |
 | `ShareViewController` | `QuietFeedShare/QuietFeedShare.swift` | Validates and queues shared URLs | Share extension; no direct SwiftData access |
 | `WebModel.youTubeStyleSource` | `QuietFeed/Web/WebModel.swift` | Versioned YouTube skin (v5): maps YouTube theme variables to `--qf-*` tokens and restyles original components; visual only | All `m.`/`www.youtube.com` pages except sign-in, account, and consent; see `modules/PLATFORM_SKIN.md` |

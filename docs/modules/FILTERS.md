@@ -1,6 +1,6 @@
 # Filters
 
-## QF-090 — Phase 7 provider filters (2026-12-14)
+## QF-090 — Phase 7 provider filters (2026-12-13)
 
 Rules version 17 adds block_ad_banners and hide_recommendation_rows to the 11 expansion providers. Balanced enables banners. Distraction Free also hides recommendation sections. Exact matches use the section label, an internal heading reference or a direct heading. Item text alone never triggers the filter. Sections with media, buttons, editors, navigation or focus stay visible. Recognized library and search paths suppress recommendation filtering. The engine rechecks changed containers, releases only its own markers and retains the count marker across toggles. Check localized headings, custom controls and client-side navigation on signed-in devices.
 
