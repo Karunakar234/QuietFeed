@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-085 — Phase 2 playback and search (2026-12-14)
+
+Updated YouTube search and fullscreen handling, added playback speed and a reorderable session queue, and added music mini-players with artwork and transport controls. YouTube Music supports seeking on seekable tracks. Spotify shows read-only progress and can open website search and playlists. Added bridge fixtures and Swift regression cases.
+
 ## QF-084 — Phase 1 media identity and profile isolation (2026-12-13)
 
 - Use one content host registry for Share, app saves and shortcuts. Resolve the longest matching host and use hbo_max consistently.

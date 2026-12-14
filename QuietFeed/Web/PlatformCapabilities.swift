@@ -62,8 +62,8 @@ struct PlatformCapabilities {
                         ? .dependsOnSite : .unavailable,
                     note: "Only supported players can continue when you leave QuietFeed."),
             Feature(title: "Mini-player song controls",
-                    availability: hasTrackButtons ? .available : .unavailable,
-                    note: nil),
+                    availability: hasTrackButtons ? .dependsOnSite : .unavailable,
+                    note: hasTrackButtons ? "Start a track, then choose Shrink to Mini Player. Controls depend on the website." : nil),
             Feature(title: "Offline downloads",
                     availability: .unavailable,
                     note: "Provider content is DRM protected. Import your own audio in Settings instead.")
@@ -438,10 +438,9 @@ enum AccountScreenRules {
 
 /// Which page-actions items a platform's header offers. Kept pure so tests can cover it.
 enum PlatformHeaderMenuRules {
-    /// Shrink needs a playing video with a stable ID. YouTube Music plays audio, so the item would always
-    /// fail there; its own mini player is shown instead (QF-022).
+    /// Music pages validate their own track controls. Video pages require a stable player.
     static func offersShrinkToMiniPlayer(_ platformID: String) -> Bool {
-        platformID != "youtube_music"
+        !platformID.isEmpty
     }
 }
 
@@ -820,7 +819,7 @@ struct PlatformHeaderStyle: Equatable {
             return PlatformHeaderStyle(logoOnly: true, showsLocalAvatar: false, showsSearch: false,
                                        showsProviderProfile: false, inlineControls: [.accountMenu, .create, .activity])
         default:
-            return PlatformHeaderStyle(showsSearch: PlatformSearchRoute.supports(id))
+            return PlatformHeaderStyle(showsSearch: id == "spotify" || PlatformSearchRoute.supports(id))
         }
     }
 }

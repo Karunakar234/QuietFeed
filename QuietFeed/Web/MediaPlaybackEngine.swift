@@ -152,14 +152,14 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
                          restoration: .verified)
         case "youtube_music":
             return .init(inlinePlayback: .verified, fullscreen: .unavailable,
-                         inAppMiniPlayer: .unavailable, pictureInPicture: .unavailable,
+                         inAppMiniPlayer: .providerControlled, pictureInPicture: .unavailable,
                          backgroundAudio: .providerControlled, metadata: .providerControlled,
                          playbackPosition: .verified, seeking: .providerControlled,
                          externalControls: .providerControlled, airPlay: .providerControlled,
                          restoration: .verified)
         case "spotify", "pandora", "amazon_music":
             return .init(inlinePlayback: .providerControlled, fullscreen: .unavailable,
-                         inAppMiniPlayer: .unavailable, pictureInPicture: .unavailable,
+                         inAppMiniPlayer: id == "spotify" ? .providerControlled : .unavailable, pictureInPicture: .unavailable,
                          backgroundAudio: .providerControlled, metadata: .providerControlled,
                          playbackPosition: .providerControlled, seeking: .providerControlled,
                          externalControls: .providerControlled, airPlay: .providerControlled,

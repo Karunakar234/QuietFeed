@@ -994,7 +994,7 @@ private func makeDefaults() -> (UserDefaults, String) {
         #expect(PlatformOverflowRules.isOffered(.refresh, platformID: "youtube_music"))
         #expect(PlatformOverflowRules.isOffered(.closePlatform, platformID: "youtube_music"))
         #expect(PlatformOverflowRules.isOffered(.minimize, platformID: "youtube"))
-        #expect(!PlatformOverflowRules.isOffered(.minimize, platformID: "youtube_music"))
+        #expect(PlatformOverflowRules.isOffered(.minimize, platformID: "youtube_music"))
     }
 
     @Test func quietFeedActionsAndPageActionsAreKeptApart() {
@@ -1075,8 +1075,8 @@ private func makeDefaults() -> (UserDefaults, String) {
 }
 
 @Suite struct PlatformHeaderMenuRulesTests {
-    @Test func youTubeMusicOffersNoShrinkButYouTubeKeepsIt() {
-        #expect(!PlatformHeaderMenuRules.offersShrinkToMiniPlayer("youtube_music"))
+    @Test func musicAndVideoOfferTheirOwnMiniPlayers() {
+        #expect(PlatformHeaderMenuRules.offersShrinkToMiniPlayer("youtube_music"))
         #expect(PlatformHeaderMenuRules.offersShrinkToMiniPlayer("youtube"))
         #expect(PlatformHeaderMenuRules.offersShrinkToMiniPlayer("netflix"))
     }
@@ -1998,14 +1998,14 @@ private func makeDefaults() -> (UserDefaults, String) {
     }
 
     /// QF-GLOBAL-SKIN-004: every other platform, and any added later, gets the logo-only capsule with no
-    /// local avatar or status, and Search only where a verified search route exists.
+    /// local avatar or status. Spotify uses an in-page search field.
     @Test func everyPlatformInheritsTheLogoOnlyCapsule() {
         let ids = BundledRuleProvider.loadNow().platforms.map(\.id) + ["a_platform_added_later"]
         for id in ids {
             let style = PlatformHeaderStyle.forPlatform(id)
             #expect(style.logoOnly, "\(id) shows only its symbol")
             #expect(!style.showsLocalAvatar, "\(id) has no M avatar or status dot")
-            #expect(style.showsSearch == PlatformSearchRoute.supports(id), "\(id) search only where verified")
+            #expect(style.showsSearch == (id == "spotify" || PlatformSearchRoute.supports(id)), "\(id) search entry")
         }
         #expect(PlatformHeaderStyle.forPlatform("amazon_prime").showsSearch)
         #expect(PlatformHeaderStyle.forPlatform("reddit").showsSearch)

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-085 — Phase 2 playback and search (2026-12-14)
+
+YouTube has speed controls and a manual Up Next list for the current session. YouTube Music and Spotify can keep a compact player above Home. Website search, queue, lyrics and library access depend on the controls available on each provider page. Signed-in iPhone checks remain pending.
+
 ## QF-084 — Phase 1 media identity and profile isolation (2026-12-13)
 
 All 28 provider IDs now have explicit share hosts and media rules. The active QuietFeed profile supplies playback history. SwiftData migration, iOS Share and signed-in device checks are pending.

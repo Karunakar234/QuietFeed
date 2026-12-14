@@ -138,7 +138,7 @@ final class WebModel: NSObject {
         guard websiteRequest != nil else { return }
         websiteRequest = nil
         searchOutcome = "Cancelled"
-        webView.evaluateJavaScript("window.__quietFeedSearchRequest = null")
+        webView.evaluateJavaScript("window.__quietFeedSearchRequest = null; window.__quietFeedEndSearch?.()")
     }
 
     /// Explicit handoff only. The site renders its own suggestions. Never read them,
@@ -163,9 +163,11 @@ final class WebModel: NSObject {
 
     static let websiteSearchScript = #"""
     const initialURL = location.href;
+    let spotifySearch = false;
     window.__quietFeedSearchRequest = requestID;
     const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
-      location.href === initialURL && location.protocol === 'https:' && location.hostname === expectedHost &&
+      (location.href === initialURL || (spotifySearch && location.origin === 'https://open.spotify.com' &&
+       location.pathname === '/search' && !location.search && !location.hash)) && location.protocol === 'https:' && location.hostname === expectedHost &&
       !/(?:^|\/)(?:login|signin|auth|password|checkout)(?:\/|$)/i.test(location.pathname);
     if (!allowedPage()) return false;
     const visible = el => {
@@ -174,30 +176,61 @@ final class WebModel: NSObject {
       return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' &&
         style.display !== 'none' && Number(style.opacity) > 0;
     };
-    const findField = () => Array.from(document.querySelectorAll(
-      'input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
-    )).find(el => visible(el) && !el.disabled && !el.readOnly &&
-      ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"])'));
-    let field = findField();
-    if (!field) {
-      const trigger = Array.from(document.querySelectorAll(
-        'button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]'
-      )).find(el => visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
-      if (!trigger) return false;
-      trigger.click();
-      for (let i = 0; i < 8 && !field; i++) {
-        await new Promise(resolve => setTimeout(resolve, 80));
-        if (!allowedPage()) return false;
-        field = findField();
+    window.__quietFeedEndSearch?.();
+    const style=document.createElement('style');
+    const music=expectedHost==='music.youtube.com', youtube=expectedHost==='m.youtube.com';
+    const spotify=expectedHost==='open.spotify.com';
+    let opened=false;
+    let field;
+    function cleanup() {
+      style.remove();
+      document.removeEventListener('focusout', blur, true);
+      window.removeEventListener('pagehide', cleanup);
+      if (window.__quietFeedEndSearch===cleanup) delete window.__quietFeedEndSearch;
+    }
+    function blur(event) {
+      if (event.target===field) setTimeout(()=>{ if(document.activeElement!==field) cleanup(); },250);
+    }
+    try {
+      if (music || youtube) {
+        // Restore the provider's own search surface below the floating capsule.
+        const header=music ? 'ytmusic-nav-bar' : 'ytm-mobile-topbar-renderer';
+        style.textContent='html body '+header+' { display:flex !important; position:fixed !important; top:calc(env(safe-area-inset-top) + 60px) !important; left:0 !important; width:100% !important; z-index:2147483640 !important; }';
+        document.head.appendChild(style);
+        window.__quietFeedEndSearch=cleanup;
+        window.addEventListener('pagehide',cleanup);
       }
-    }
-    if (!field || !allowedPage()) return false;
-    field.focus();
-    if (document.activeElement !== field || !allowedPage() || field !== findField()) return false;
-    if (query) {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, query);
-      field.dispatchEvent(new Event('input', {bubbles:true}));
-    }
+      const findField = () => Array.from(document.querySelectorAll(
+        spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
+        'ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
+      )).find(el => visible(el) && !el.disabled && !el.readOnly &&
+        ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"])'));
+      field=findField();
+      if (!field) {
+        const selector='button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]' +
+          (spotify ? ',a[href="/search"]' : '') + (music ? ',ytmusic-search-box #search-icon' : '');
+        const trigger=Array.from(document.querySelectorAll(selector))
+          .find(el=>visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
+        if (!trigger) return false;
+        spotifySearch=spotify && trigger.matches('a[href="/search"]') && trigger.origin===location.origin;
+        if (trigger.tagName==='A' && !spotifySearch) return false;
+        trigger.click();
+        for (let i=0; i<12 && !field; i++) {
+          await new Promise(resolve=>setTimeout(resolve,80));
+          if (!allowedPage()) return false;
+          field=findField();
+        }
+      }
+      if (!field || !allowedPage()) return false;
+      field.focus();
+      if (document.activeElement!==field || !allowedPage() || field!==findField()) return false;
+      if (music || youtube) document.addEventListener('focusout',blur,true);
+      if (query) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,query);
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+      }
+      opened=true;
+    } finally { if (!opened) cleanup(); }
     return true;
     """#
 
@@ -995,6 +1028,10 @@ final class WebModel: NSObject {
     /// the page stays loaded in the background.
     func park() {
         guard !hasShutdown else { return }
+        cancelWebsiteSearch()
+        if platform.id == "youtube" || platform.id == "youtube_music" {
+            webView.evaluateJavaScript("window.__quietFeedEndSearch?.()")
+        }
         logPrimeLifecycle("park")
         backgroundGeneration += 1
         if platform.id == "amazon_prime" {
@@ -1037,6 +1074,161 @@ final class WebModel: NSObject {
     }
 
     /// Whether the page is a music player with next and previous songs.
+    /// Only the selected provider's main document can operate its own player.
+    enum PlayerAction: String {
+        case inspect, previous, toggle, next, seek, speed, queue, lyrics, library, playlists
+    }
+
+    struct MusicState: Decodable {
+        let title: String
+        let artist: String
+        let artwork: String
+        let playing: Bool
+        let position: Double
+        let duration: Double
+        let seekable: Bool
+        let previous: Bool
+        let next: Bool
+        let token: String
+
+        var coverURL: URL? {
+            guard let url = URL(string: artwork), url.scheme == "https", url.user == nil,
+                  url.password == nil, let host = url.host?.lowercased(),
+                  ["ytimg.com", "googleusercontent.com", "scdn.co", "spotifycdn.com"]
+                    .contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
+            return url
+        }
+    }
+
+    func playerAction(_ action: PlayerAction, value: Double = 0, token: String = "") async -> String? {
+        guard !Task.isCancelled, !hasShutdown, activeTab == nil, value.isFinite,
+              ["youtube", "youtube_music", "spotify"].contains(platform.id),
+              let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
+        let result = try? await webView.callAsyncJavaScript(Self.playerActionScript,
+            arguments: ["service": platform.id, "action": action.rawValue, "value": value, "token": token],
+            in: nil, contentWorld: .page)
+        guard !Task.isCancelled, !hasShutdown, activeTab == nil else { return nil }
+        return result as? String
+    }
+
+    func musicState() async -> MusicState? {
+        guard let json = await playerAction(.inspect), json.utf8.count < 16384 else { return nil }
+        guard let state = try? JSONDecoder().decode(MusicState.self, from: Data(json.utf8)),
+              (0...604800).contains(state.position), (0...604800).contains(state.duration) else { return nil }
+        return state
+    }
+
+    // Native iPhone playback and the HTML Fullscreen API can overlap. Keep
+    // chrome hidden until both have left fullscreen, regardless of event order.
+    static let youtubePresentationSource = #"""
+    (() => {
+      if (location.origin !== 'https://m.youtube.com' || window.__qfPresentationInstalled) return;
+      window.__qfPresentationInstalled=true;
+      let nativeVideo=null, previous=false;
+      const report=()=>{
+        if (nativeVideo && !nativeVideo.isConnected) nativeVideo=null;
+        const active=!!(nativeVideo || document.fullscreenElement || document.webkitFullscreenElement);
+        if (active===previous) return;
+        previous=active;
+        window.webkit.messageHandlers.stillfeed.postMessage({type:'videoFullscreen',active});
+      };
+      document.addEventListener('webkitbeginfullscreen',e=>{
+        if(e.target.tagName==='VIDEO') { nativeVideo=e.target; report(); }
+      },true);
+      document.addEventListener('webkitendfullscreen',e=>{
+        if(nativeVideo===e.target) { nativeVideo=null; report(); }
+      },true);
+      for(const event of ['fullscreenchange','webkitfullscreenchange']) document.addEventListener(event,report,true);
+      document.addEventListener('emptied',e=>{
+        if(nativeVideo===e.target && !e.target.webkitDisplayingFullscreen) { nativeVideo=null; report(); }
+      },true);
+      window.addEventListener('pageshow',report);
+    })();
+    """#
+
+    static let playerActionScript = #"""
+    const hosts = { youtube:'m.youtube.com', youtube_music:'music.youtube.com', spotify:'open.spotify.com' };
+    if (location.origin !== 'https://' + hosts[service] ||
+        /\/(login|signin|auth|password|checkout)(\/|$)/i.test(location.pathname)) return null;
+    const visible = el => {
+      if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
+      const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
+      return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none' && style.opacity!=='0';
+    };
+    const find = (selector, root=document) => Array.from(root.querySelectorAll(selector)).find(visible);
+    const press = button => {
+      if (!visible(button) || button.closest('form') || button.form) return null;
+      if (button.matches('a') && new URL(button.href,location.href).origin!==location.origin) return null;
+      if (button.getAttribute('aria-selected')!=='true' && button.getAttribute('aria-expanded')!=='true') button.click();
+      return 'ok';
+    };
+    const spotify = service==='spotify';
+    if (action==='queue') {
+      if (spotify) return press(find('button[data-testid="control-button-queue"],button[aria-label="Queue" i]'));
+      if (service==='youtube') return press(find('button[aria-label="Show queue" i],button[aria-label="Show playlist" i],button[aria-label="Queue" i]'));
+      return press(find('button[aria-label="Up next" i],button[aria-label="Queue" i]') ||
+        Array.from(document.querySelectorAll('ytmusic-player-page [role="tab"],ytmusic-player-page tp-yt-paper-tab'))
+          .find(el=>visible(el) && /^up next$/i.test(el.textContent.trim())));
+    }
+    if (action==='lyrics' && service==='youtube_music') {
+      return press(find('button[aria-label="Lyrics" i]') ||
+        Array.from(document.querySelectorAll('ytmusic-player-page [role="tab"],ytmusic-player-page tp-yt-paper-tab'))
+          .find(el=>visible(el) && /^lyrics$/i.test(el.textContent.trim())));
+    }
+    if (spotify && action==='library') return press(find('a[href="/collection"],a[href="/collection/playlists"],button[aria-label="Your Library" i]'));
+    if (spotify && action==='playlists') return press(find('a[href="/collection/playlists"],button[aria-label="Playlists" i]') ||
+      Array.from(document.querySelectorAll('[data-testid="your-library"] button,nav button'))
+        .find(el=>visible(el) && /^playlists$/i.test(el.textContent.trim())));
+    if (service==='youtube') {
+      if (action!=='speed' || ![0.5,0.75,1,1.25,1.5,1.75,2].includes(value)) return null;
+      const player=document.querySelector('#movie_player, .html5-video-player');
+      if (!player || player.matches('.ad-showing,.ad-interrupting')) return null;
+      const video=find('video.html5-main-video',player) || find('video',player);
+      if (!video || video.readyState<2 || video.ended || video.error || !Number.isFinite(video.duration)) return null;
+      try { video.playbackRate=value; return video.playbackRate===value ? 'ok' : null; } catch { return null; }
+    }
+    const bar=document.querySelector(spotify ? '[data-testid="now-playing-bar"],footer[aria-label="Now playing" i]' : 'ytmusic-player-bar');
+    if (!bar) return null;
+    const control=sel=>find(sel,bar);
+    const toggle=control(spotify ? '[data-testid="control-button-playpause"]' : '#play-pause-button,button.play-pause-button');
+    if (!toggle) return null;
+    const previous=control(spotify ? '[data-testid="control-button-skip-back"]' : '.previous-button,button[aria-label="Previous song" i]');
+    const next=control(spotify ? '[data-testid="control-button-skip-forward"]' : '.next-button,button[aria-label="Next song" i]');
+    const metadata=navigator.mediaSession?.metadata;
+    const text=sel=>bar.querySelector(sel)?.textContent?.trim() || '';
+    const title=(text(spotify ? '[data-testid="context-item-info-title"]' : '.title') || metadata?.title || '').slice(0,200);
+    const artist=(text(spotify ? '[data-testid="context-item-info-subtitles"]' : '.byline') || metadata?.artist || '').slice(0,200);
+    if (!title) return null;
+    const artwork=(bar.querySelector('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
+    const media=spotify ? null : document.querySelector('#movie_player video.html5-main-video,ytmusic-player video');
+    const clock=sel=>{
+      const str=text(sel);
+      return /^\d{1,3}(:\d{2}){1,2}$/.test(str) ? str.split(':').reduce((s,n)=>60*s+Number(n),0) : 0;
+    };
+    const position=spotify ? clock('[data-testid="playback-position"]') : media?.currentTime;
+    const duration=spotify ? clock('[data-testid="playback-duration"]') : media?.duration;
+    const seekable=!!(media && !media.ended && !media.error && !media.closest('.ad-showing,.ad-interrupting') &&
+      Number.isFinite(duration) && duration>0 && media.seekable?.length);
+    const identity=JSON.stringify([title,artist,bar.querySelector('a[href]')?.pathname || '',duration || 0]);
+    if (action==='inspect') return JSON.stringify({title,artist,artwork,token:identity,
+      playing:media ? !media.paused : /pause/i.test(toggle.getAttribute('aria-label') || '') || navigator.mediaSession?.playbackState==='playing',
+      position:Number.isFinite(position)?Math.max(0,position):0,duration:Number.isFinite(duration)?Math.max(0,duration):0,
+      seekable,previous:!!previous,next:!!next});
+    if (!token || token!==identity) return null;
+    if (action==='toggle') return press(toggle);
+    if (action==='previous') return press(previous);
+    if (action==='next') return press(next);
+    if (action==='seek' && seekable && Number.isFinite(value) && value>=0 && value<=duration) {
+      for (let i=0;i<media.seekable.length;i++) {
+        if (value>=media.seekable.start(i) && value<=media.seekable.end(i)) {
+          media.currentTime=value;
+          return 'ok';
+        }
+      }
+    }
+    return null;
+    """#
+
     var hasTrackControls: Bool { TrackButtons.forPlatform(platform.id) != nil }
 
     /// The mini player's Next and Previous buttons; the same actions as the lock screen's.
@@ -2593,6 +2785,11 @@ final class WebModel: NSObject {
         }
         if platform.id == "youtube" {
             controller.addUserScript(WKUserScript(
+                source: Self.youtubePresentationSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+            controller.addUserScript(WKUserScript(
                 source: Self.youTubeStyleSource,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
@@ -3245,6 +3442,7 @@ final class WebModel: NSObject {
             guard message.frameInfo.isMainFrame, let immersive = body["immersive"] as? Bool else { return }
             if immersive != isImmersive { isImmersive = immersive }
         case "videoFullscreen":
+            guard message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false
             if active != isVideoFullscreen { isVideoFullscreen = active }
         case "navAnchor":

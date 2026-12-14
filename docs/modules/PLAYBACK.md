@@ -1,5 +1,9 @@
 # Playback
 
+## QF-085 — Phase 2 playback and search (2026-12-14)
+
+MusicDock reads the active provider page while minimized in the foreground. Track commands carry the observed track token. YouTube Music seeking requires an active seekable range. Spotify uses website controls and a read-only clock. YouTube Up Next is a manual, in-memory list. Selecting an item navigates to its page. There is no automatic advance or provider queue synchronization.
+
 ## QF-083 — Search privacy, library and playback (2026-12-13)
 
 Set a 5–90 minute sleep timer in the platform filters or Settings. It pauses the current web session. Switching pages or accounts cancels it and iOS suspension can delay it. Losing an audio output pauses web playback. Voice input preserves active playback when restoring the audio category.

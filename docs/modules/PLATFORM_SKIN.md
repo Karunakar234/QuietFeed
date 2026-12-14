@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-085 — Phase 2 playback and search (2026-12-14)
+
+Expose website search for suggestions and restore the surrounding controls on dismissal. Track native video and document fullscreen independently on YouTube. Keep music playback in the same WebView when minimizing. Show the compact player above Home and expand it by tapping the track. Queue, lyrics and playlist actions depend on provider controls.
+
 ## QF-083 — Search privacy, library and playback (2026-12-13)
 
 Settings → Search → Search privacy by platform controls local recents. Website history is separate. Old unscoped queries stay hidden until cleared. A standard search must finish loading the matching URL with a successful HTTP response to enter the current account’s recents. Redirects can therefore omit entries. Query edits, cancellation and route changes invalidate pending website handoffs. Diagnostics report status without text. Retry resets the attempt count and reuses a pending app destination.

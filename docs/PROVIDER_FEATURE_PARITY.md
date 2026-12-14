@@ -28,10 +28,10 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 |---|---|---|---|---|---|---|---|---|---|
 | Instagram (`instagram`) | IVP | PR | NA | IVP | IVP | NA | NA | NA | NA |
 | YouTube (`youtube`) | IVP | V | V | IVP | IVP | V | IVP | IVP | NA |
-| YouTube Music (`youtube_music`) | IVP | V | V | IVP | IVP | M | M | IVP | IVP |
+| YouTube Music (`youtube_music`) | IVP | V | V | IVP | IVP | IVP | M | IVP | IVP |
 | Netflix (`netflix`) | IVP | IVP | NA | IVP | IVP | M | PR | NA | NA |
 | Prime Video (`amazon_prime`) | IVP | V | NA | IVP | IVP | M | PR | NA | NA |
-| Spotify (`spotify`) | IVP | M | NA | IVP | IVP | M | NA | IVP | IVP |
+| Spotify (`spotify`) | IVP | IVP | NA | IVP | IVP | IVP | NA | IVP | IVP |
 | HBO Max (`hbo_max`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
 | Disney+ (`disney_plus`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
 | Hulu (`hulu`) | IVP | M | NA | IVP | IVP | M | PR | NA | NA |
@@ -55,13 +55,13 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | TikTok (`tiktok`) | V | IVP | NA | IVP | IVP | NA | NA | NA | NA |
 | LinkedIn (`linkedin`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
 
-Column sources: Search `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates require Settings → Search → Experimental platform search or the DEBUG launch flag); Nav bar `PlatformTabs`
+Column sources: Spotify uses website search only. Other search routes use `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates require Settings → Search → Experimental platform search or the DEBUG launch flag); Nav bar `PlatformTabs`
 (candidates need DEBUG `-QFCandidateFooters`; Facebook uses the live destination bridge); Sign-in
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `TrackButtons`.
 
-**Counted from this grid (2026-12-13):** 168 applicable cells (84 NA excluded): 7 V, 100 IVP, 11 P, 36 M, 14 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **63.7%** (107/168). The low
+**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 103 IVP, 11 P, 33 M, 14 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **65.5%** (110/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares
@@ -99,11 +99,11 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 
 ### youtube
 - Verified: search route, nav bar, in-app mini-player. Filters: hide_shorts, clean_player_controls, skip_ads (owner decision QF-024).
-- Missing: none structural. Pending: signed-in PiP/background audio on device.
+- Playback Speed, manual Up Next and provider search handoff have new code paths. Signed-in playback, native fullscreen, PiP and background audio need device checks.
 
 ### youtube_music
 - Verified: search route, nav bar. Track controls via `TrackButtons`.
-- Missing: mini-player (capability unavailable; would need a music-style bar), lyrics/queue are the site's own. Blocker: design decision.
+- A compact music bar reads the active track and available controls. Seeking requires a seekable media range. Lyrics and Up Next open the corresponding provider tabs when present. Device checks pending.
 
 ### instagram
 - Filters: hide_reels, hide_explore, hide_suggested, lock_single_reel, hide_sponsored (experimental), stay_in_quietfeed.
@@ -138,7 +138,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Verified search route `/search/?phrase=`. skip_ads, hide_upsells (Prime DEBUG-only experimental behavior preserved). Stall recovery strip.
 
 ### spotify
-- Search: M — `/search/{query}` opened an empty search screen (2026-12-05); needs a different route or in-page input. Track controls via `TrackButtons`.
+- In-page search uses the website field. Direct query URLs remain off. The music bar shows read-only progress and invokes available transport controls. Library, Playlists and Queue use existing website controls. Device checks pending.
 
 ### hbo_max
 - Search: M (`?q=` returned 404). block_ad_banners only. Playback DRM: PR.

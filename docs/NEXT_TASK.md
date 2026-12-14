@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-085 — Phase 2 playback and search (2026-12-14)
+
+When builds resume, run MediaPlaybackEngineTests and ReliabilityAndPrivacyTests. On signed-in iPhones check YouTube suggestions, speed, queue edits and fullscreen rotation. Check track changes during dragging, missing artwork, background return and disabled controls in both music players. Verify YouTube Music lyrics and website queue access, Spotify search and playlists, and small-screen layouts.
+
 When native builds resume, run MediaIdentityTests, WatchLaterLinkTests, SavedLibraryTests, AccountSelectionTests and PlayerSessionRecoveryTests. Exercise Share while QuietFeed is active and suspended. Verify save, delete, reshare, old HBO Max links, redirects, conflicting keys and membership preservation on an upgraded test store. Switch profiles while playing the same item at different positions. Verify Home, Library, widgets, Spotlight, shortcuts and exports update without crossing profiles. Test removal and failure recovery. Verify live link shapes for all 28 services before promoting support claims.
 
 Validate QF-083 with Xcode and iOS Simulator SDK 27.2 or newer when builds resume. Run PlayerSessionRecoveryTests, LocalSearchTests, PlatformSearchHistoryTests, PlatformCapabilitiesTests and MediaPlaybackEngineTests. Verify Cancel during delayed search, offline shortcuts, account switching, failed-load Retry, large libraries, playlist pinning, VoiceOver and landscape. On a device, check Bluetooth disconnection during voice input, timer expiry, PiP denial, fullscreen transitions and returning from background. Verify signed-in provider destinations before promoting any experimental routes.

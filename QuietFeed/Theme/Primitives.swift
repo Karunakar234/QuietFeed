@@ -610,7 +610,7 @@ struct WebTopBar: View {
                                      action: onToggleFilters))
         if let onMinimize, PlatformOverflowRules.isOffered(.minimize, platformID: platformID) {
             entries.append(OverflowEntry(id: "minimize", title: "Shrink to Mini Player",
-                                         subtitle: "Keeps the video in a small window", symbol: "arrow.down.right.and.arrow.up.left", action: onMinimize))
+                                         subtitle: ["spotify", "youtube_music"].contains(platformID) ? "Keep music controls above the tabs" : "Keeps the video in a small window", symbol: "arrow.down.right.and.arrow.up.left", action: onMinimize))
         }
         if let onPictureInPicture {
             entries.append(OverflowEntry(id: "pip", title: "Picture in Picture", symbol: "pip", action: onPictureInPicture))

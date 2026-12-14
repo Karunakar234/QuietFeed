@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-085 playback and provider fixtures | cd Tests/js && node --test --test-force-exit youtube*.test.js spotify*.test.js search-media-bridge.test.js playback-metadata.test.js scroll-chrome.test.js share-registry.test.js provider-parity-doc.test.js | 2026-12-14 | QF-085 | 79 | 79 | 0 | 0 | Linux, Node 24, jsdom. Swift and device tests pending. |
 | QF-084 registry, parity and media fixtures | node --test Tests/js/{provider-parity-doc,search-media-bridge,share-registry}.test.js | 2026-12-13 | QF-084 | 19 | 19 | 0 | 0 | Linux, Node 24. Registry checks inspect source. Swift and device testing pending. |
 | QF-083 regression suite before final PiP fixture | npm test | 2026-12-13 | QF-083 | 312 | 312 | 0 | 0 | Linux, Node 24, jsdom |
 | QF-083 final search, media and inventory fixtures | node --test Tests/js/*.test.js (focused workspace) | 2026-12-13 | QF-083 | 16 | 16 | 0 | 0 | Linux, Node 24, jsdom. Overlaps full suite. No native build or Swift tests. |

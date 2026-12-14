@@ -15,7 +15,7 @@ const resume = extract('func continuePlaybackInBackground').replaceAll('\\(gener
 function page(html, url = 'https://example.org/') {
   const {window} = new JSDOM(html, {runScripts:'outside-only',url});
   window.HTMLElement.prototype.getBoundingClientRect = () => ({width:200,height:100,left:0,right:200,top:0,bottom:100});
-  window.document.querySelectorAll('input,button,video').forEach(el => { el.style.opacity = '1'; });
+  window.document.querySelectorAll('input,button,video,a').forEach(el => { el.style.opacity = '1'; });
   return window;
 }
 const handoff = (w,q) => w.eval('(async function(expectedHost,query,requestID){'+search+'})')('example.org',q,'test-id');
@@ -153,4 +153,104 @@ test('Picture in Picture selects active video and respects provider denial',asyn
   player.removeAttribute('disablepictureinpicture');
   player.requestPictureInPicture=async()=>{throw Error('provider declined')};
   assert.equal(await start(),false);
+});
+
+const controls = extract('static let playerActionScript');
+const command = (w, service, action, value=0, token='') =>
+  w.eval('(async function(service,action,value,token){'+controls+'})')(service,action,value,token);
+const siteSearch = (w,q) => w.eval('(async function(expectedHost,query,requestID){'+search+'})')(w.location.hostname,q,'q2');
+
+test('YouTube speed changes only the primary player and rejects invalid rates and unavailable media',async()=>{
+  const w=page('<video></video><div id="movie_player"><video class="html5-main-video"></video></div>','https://m.youtube.com/watch?v=a');
+  const [preview,video]=[...w.document.querySelectorAll('video')].map(v=>media(v));
+  Object.defineProperty(video,'duration',{value:300});
+  assert.equal(await command(w,'youtube','speed',1.5),'ok');
+  assert.equal(video.playbackRate,1.5);
+  assert.equal(preview.playbackRate,1);
+  assert.equal(await command(w,'youtube','speed',10),null);
+  video.parentElement.className='ad-showing';
+  assert.equal(await command(w,'youtube','speed',2),null);
+  assert.equal(video.playbackRate,1.5);
+});
+test('YouTube Music dock reads track details and validates seek range and track identity',async()=>{
+  const w=page('<ytmusic-player-bar><b class="title">Track</b><span class="byline">Artist</span><button id="play-pause-button"></button><button class="next-button"></button></ytmusic-player-bar><ytmusic-player><video></video></ytmusic-player>','https://music.youtube.com/');
+  const v=media(w.document.querySelector('video'));
+  Object.defineProperties(v,{duration:{value:210},seekable:{value:{length:1,start:()=>5,end:()=>200}}});
+  const run=(...args)=>command(w,'youtube_music',...args);
+  const snap=JSON.parse(await run('inspect'));
+  assert.equal(snap.playing,true);
+  assert.equal(snap.artist,'Artist');
+  assert.equal(snap.next,true);
+  assert.equal(snap.previous,false);
+  assert.equal(await run('seek',4,snap.token),null);
+  assert.equal(await run('seek',75,snap.token),'ok');
+  assert.equal(v.currentTime,75);
+  w.document.querySelector('.title').textContent='Next song';
+  assert.equal(await run('seek',170,snap.token),null);
+  assert.equal(v.currentTime,75);
+});
+test('Spotify dock uses only available provider buttons and shows read-only time',async()=>{
+  const w=page('<div data-testid="now-playing-bar"><span data-testid="context-item-info-title">Track</span><span data-testid="playback-position">1:02</span><span data-testid="playback-duration">4:00</span><button data-testid="control-button-playpause" aria-label="Pause"></button><button data-testid="control-button-skip-back" disabled></button><button data-testid="control-button-skip-forward"></button></div>','https://open.spotify.com/');
+  const run=(...args)=>command(w,'spotify',...args);
+  const snap=JSON.parse(await run('inspect'));
+  assert.equal(snap.position,62);
+  assert.equal(snap.duration,240);
+  assert.equal(snap.seekable,false);
+  let clicks=0;
+  w.document.addEventListener('click',()=>clicks++);
+  for (const action of ['next','toggle']) assert.equal(await run(action,0,snap.token),'ok');
+  for (const action of ['previous','seek']) assert.equal(await run(action,0,snap.token),null);
+  assert.equal(clicks,2);
+});
+test('Spotify search accepts its own Search link without submitting or leaving the site',async()=>{
+  const w=page('<a href="/search">Search</a><input type="text" data-testid="search-input" hidden>','https://open.spotify.com/');
+  const field=w.document.querySelector('input');
+  w.document.querySelector('a').onclick=e=>{e.preventDefault(); w.history.pushState({},'','/search'); field.hidden=false};
+  assert.equal(await siteSearch(w,'hello'),true);
+  assert.equal(field.value,'hello');
+});
+test('YouTube and Music temporarily reveal provider search and clean up after blur',async()=>{
+  for (const [host,tag] of [['music.youtube.com','ytmusic-search-box'],['m.youtube.com','ytm-searchbox']]){
+    const w=page('<'+tag+'><input type="text"></'+tag+'>','https://'+host+'/');
+    const input=w.document.querySelector('input');
+    assert.equal(await siteSearch(w,'new song'),true);
+    assert.equal(input.value,'new song');
+    assert.ok(w.document.querySelector('style'));
+    input.blur();
+    await new Promise(resolve=>setTimeout(resolve,300));
+    assert.equal(w.document.querySelector('style'),null);
+  }
+});
+test('queue and lyrics use available tabs and reject account pages',async()=>{
+  const w=page('<ytmusic-player-page><button role="tab">Up next</button><button role="tab">Lyrics</button></ytmusic-player-page>','https://music.youtube.com/');
+  const selected=[];
+  w.document.addEventListener('click',e=>selected.push(e.target.textContent));
+  for(const action of ['queue','lyrics']) assert.equal(await command(w,'youtube_music',action),'ok');
+  w.history.pushState({},'','/login');
+  assert.equal(await command(w,'youtube_music','lyrics'),null);
+  assert.deepEqual(selected,['Up next','Lyrics']);
+});
+test('Spotify library shortcuts reject external actions and inactive controls',async()=>{
+  const w=page('<button aria-label="Your Library"></button><button aria-label="Playlists" disabled></button><button data-testid="control-button-queue"></button>','https://open.spotify.com/');
+  assert.equal(await command(w,'spotify','library'),'ok');
+  assert.equal(await command(w,'spotify','playlists'),null);
+  assert.equal(await command(w,'spotify','queue'),'ok');
+  assert.equal(await command(w,'youtube_music','queue'),null);
+});
+
+test('YouTube bars return only when both native and HTML fullscreen end',()=>{
+  const w=page('<video></video>','https://m.youtube.com/watch?v=one');
+  const changes=[];
+  w.webkit={messageHandlers:{stillfeed:{postMessage:msg=>changes.push(msg.active)}}};
+  w.eval(extract('static let youtubePresentationSource'));
+  const video=w.document.querySelector('video');
+  video.dispatchEvent(new w.Event('webkitbeginfullscreen'));
+  w.document.fullscreenElement=video;
+  w.document.dispatchEvent(new w.Event('fullscreenchange'));
+  video.dispatchEvent(new w.Event('webkitendfullscreen'));
+  assert.deepEqual(changes,[true]);
+  w.document.fullscreenElement=null;
+  w.document.dispatchEvent(new w.Event('fullscreenchange'));
+  w.document.dispatchEvent(new w.Event('webkitfullscreenchange'));
+  assert.deepEqual(changes,[true,false]);
 });

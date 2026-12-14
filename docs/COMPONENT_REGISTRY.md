@@ -11,6 +11,8 @@ Check this registry before adding a type.
 | `WebModel` | `QuietFeed/Web/WebModel.swift` | WKWebView, delegates, bridge, recovery, media/PiP events | `PlatformScreen`; main actor, large integration surface |
 | `WebViewContainer` | `QuietFeed/Web/WebViewContainer.swift` | UIKit/AppKit representable for existing WebView | Platform presentation only |
 | `BrowserSessionStateMachine` | `QuietFeed/Web/BrowserSessionEngine.swift` | Pure lifecycle generation checks and pool policy | PlayerSession/tests; no WebKit ownership |
+| `MusicDock` | `QuietFeed/Screens/PlatformScreen.swift` | Compact music transport and progress | YouTube Music and Spotify |
+| `WebModel.playerAction` | `QuietFeed/Web/WebModel.swift` | Provider page controls and track state | Website availability varies |
 | `PlaybackStateMachine` | `QuietFeed/Web/MediaPlaybackEngine.swift` | Generation-safe transport/presentation state | PlayerSession/tests; provider actions remain WebKit-dependent |
 | `RuleStore` | `QuietFeed/Filtering/RuleStore.swift` | Loads bundled registry/rules and preference toggles | App/screens/WebModel |
 | `NavigationGuard` | `QuietFeed/Filtering/NavigationGuard.swift` | Host/scheme/origin decisions | WebModel/tests |

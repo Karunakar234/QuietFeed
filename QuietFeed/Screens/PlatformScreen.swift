@@ -75,6 +75,17 @@ struct PlatformScreen: View {
     @State private var miniControlsHideTask: Task<Void, Never>?
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
+    private struct QueuedVideo: Identifiable {
+        let id: String
+        let title: String
+        let url: URL
+    }
+    @State private var showSpeed = false
+    @State private var showQueue = false
+    @State private var queueHint: String?
+    @State private var videoQueue: [QueuedVideo] = []
+    @State private var playerNotice: String?
+    @State private var dockState: WebModel.MusicState?
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
     @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
@@ -208,6 +219,7 @@ struct PlatformScreen: View {
     /// Facebook and Instagram are excluded: their own bars are already removed, and resizing the visible
     /// area makes Instagram re-show its header as if scrolled up (QF-SOCIAL-056).
     private var appliedOverlayInsets: EdgeInsets {
+        if platform.id == "youtube" && model?.isVideoFullscreen == true { return EdgeInsets() }
         guard chromeHidden, !usesProviderAppStyle, webFrame.height > 0 else { return overlayInsets }
         return EdgeInsets(top: max(0, floatingHeaderTopInset - webFrame.minY), leading: 0, bottom: 0, trailing: 0)
     }
@@ -268,6 +280,15 @@ struct PlatformScreen: View {
                 onSignIn: { showLoginMethods = true },
                 onOpenInSafari: openInSafari
             ))
+            .sheet(isPresented: $showQueue) { queuePanel }
+            .confirmationDialog("Playback Speed", isPresented: $showSpeed, titleVisibility: .visible) {
+                ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { speed in
+                    Button(String(format: "%g×", speed)) { playerCommand(.speed, speed) }
+                }
+            }
+            .alert("Playback Controls", isPresented: Binding(
+                get: { playerNotice != nil }, set: { if !$0 { playerNotice = nil } }
+            )) { Button("OK", role: .cancel) {} } message: { Text(playerNotice ?? "") }
             .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
             .alert("Reels are hidden", isPresented: $showReelsHidden) {
                 Button("Open Filters") { showFilters = true }
@@ -329,6 +350,9 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
+            let docked = minimized && musicProvider
+            let dockWidth = max(1, min(540, geo.size.width - 2 * MiniPlayer.margin))
+            let dockHeight: CGFloat = 96
             let miniSize = MiniPlayerLayout.size(
                 preferredWidth: MiniPlayer.preferredWidth,
                 availableWidth: geo.size.width - MiniPlayer.margin * 2
@@ -364,6 +388,8 @@ struct PlatformScreen: View {
                             colorScheme: colorScheme,
                             holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL)
                         )
+                            .frame(width: docked ? geo.size.width : nil, height: docked ? geo.size.height : nil)
+                            .allowsHitTesting(!docked)
                             .accessibilityHidden(minimized)
                             // The page fills the screen, under the status bar and the floating bars.
                             // A video page is a fixed-height app screen: it gets the space below the header, so
@@ -381,7 +407,7 @@ struct PlatformScreen: View {
                     } else {
                         ProgressView().accessibilityLabel("Loading")
                     }
-                    if minimized { miniControls }
+                    if minimized && !docked { miniControls }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // QuietFeed's floating navigation replaces the provider's own bottom bar (hidden by the
@@ -573,18 +599,26 @@ struct PlatformScreen: View {
                 }
                 .background(isEdgeToEdge && !minimized ? Color.black : Theme.color.bg)
             }
-            .frame(width: minimized ? miniSize.width : geo.size.width,
-                   height: minimized ? miniSize.height : geo.size.height)
+            .frame(width: docked ? dockWidth : (minimized ? miniSize.width : geo.size.width),
+                   height: docked ? dockHeight : (minimized ? miniSize.height : geo.size.height))
+            .overlay {
+                if docked, let dockState {
+                    MusicDock(state: dockState, expand: expand, close: close, command: playerCommand)
+                        .task(id: scenePhase) { await refreshDock() }
+                }
+            }
             .background(minimized ? Theme.color.bg : .clear)
             .clipShape(RoundedRectangle(cornerRadius: minimized ? Radius.md : 0, style: .continuous))
             .overlay {
                 if minimized { glassEdge(cornerRadius: Radius.md) }
             }
             .shadow(color: minimized ? Shadow.pop.color : .clear, radius: Shadow.pop.radius, y: Shadow.pop.y)
-            .position(minimized
+            .position(docked
+                      ? CGPoint(x: geo.size.width / 2, y: max(dockHeight / 2, geo.size.height - MiniPlayer.tabBarClearance - dockHeight / 2))
+                      : minimized
                       ? miniCenter(in: geo.size, miniSize: miniSize, dragging: miniDrag)
                       : CGPoint(x: geo.size.width / 2, y: geo.size.height / 2))
-            .gesture(miniDragGesture(in: geo.size, miniSize: miniSize), including: minimized ? .all : .none)
+            .gesture(miniDragGesture(in: geo.size, miniSize: miniSize), including: minimized && !docked ? .all : .subviews)
         }
         // Every provider uses the same edge-to-edge browser viewport at the bottom.
         // The native top bar still keeps content clear of the status area. Facebook's app-style layout
@@ -671,6 +705,14 @@ struct PlatformScreen: View {
         }
         .onChange(of: model?.isVideoFullscreen ?? false) { _, active in
             session.setVideoFullscreen(active)
+            if platform.id == "youtube" {
+                showSearch = false
+                if active && session.isMinimized { expand() }
+                if !active {
+                    model?.revealBrowserControls()
+                    applyOverlayInsets()
+                }
+            }
         }
         .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
             session.setPictureInPicture(active)
@@ -678,7 +720,10 @@ struct PlatformScreen: View {
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
             // this view's tap handler. Always restore the page on every expansion path.
-            if !minimized { model?.setMiniPlayerMode(false) }
+            if !minimized {
+                dockState = nil
+                if !musicProvider { model?.setMiniPlayerMode(false) }
+            }
         }
         .onChange(of: scenePhase) { previous, phase in
             #if DEBUG
@@ -699,7 +744,7 @@ struct PlatformScreen: View {
                 let generation = session.playbackSnapshot.generation
                 let owner = model
                 owner?.applicationBecameActive(
-                    miniPlayerMode: session.webViewPresentation == .miniPlayer
+                    miniPlayerMode: !musicProvider && session.webViewPresentation == .miniPlayer
                 ) { [weak owner] in
                     guard let owner, self.model === owner, session.isMinimized,
                           session.playbackSnapshot.generation == generation else { return }
@@ -821,7 +866,7 @@ struct PlatformScreen: View {
             filtersPaused: filtersPaused,
             onToggleFilters: { toggleFilters() },
             onOpenInSafari: openInSafari,
-            onSearch: PlatformSearchRoute.supports(platform.id, includeCandidates: experimentalSearch || PlatformSearchRoute.candidatesEnabledAtLaunch) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
+            onSearch: (platform.id == "spotify" || PlatformSearchRoute.supports(platform.id, includeCandidates: experimentalSearch || PlatformSearchRoute.candidatesEnabledAtLaunch)) ? { withAnimation(Motion.gentle) { showSearch.toggle() } } : nil,
             authStatus: model?.authStatus ?? .unknown,
             onSignIn: { showLoginMethods = true },
             onSwitchPlatform: { showPlatformSwitcher = true },
@@ -845,7 +890,7 @@ struct PlatformScreen: View {
                 let item = control.menuItem(platformName: platform.name)
                 return OverflowEntry(id: "provider-\(control.rawValue)", title: item.title, subtitle: item.subtitle,
                                      symbol: item.symbol) { model?.pressProviderHeaderControl(control) }
-            } + tabEntries
+            } + playerEntries + tabEntries
         )
     }
 
@@ -970,14 +1015,142 @@ struct PlatformScreen: View {
         session.releaseActiveDataStore(id)
     }
 
+    private var musicProvider: Bool { platform.id == "youtube_music" || platform.id == "spotify" }
+
+    private var playerEntries: [OverflowEntry] {
+        var entries: [OverflowEntry] = []
+        if platform.id == "youtube" {
+            entries.append(OverflowEntry(id: "speed", title: "Playback Speed", symbol: "speedometer") {
+                showSpeed = true
+            })
+            entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: "Queue videos for this session",
+                                         symbol: "text.badge.plus") { showQueue = true })
+        }
+        if musicProvider || platform.id == "youtube" {
+            entries.append(OverflowEntry(id: "provider-queue", title: "Open Website Queue", symbol: "list.bullet") {
+                playerCommand(.queue)
+            })
+        }
+        if platform.id == "youtube_music" {
+            entries.append(OverflowEntry(id: "lyrics", title: "Lyrics", symbol: "quote.bubble") { playerCommand(.lyrics) })
+        }
+        if platform.id == "spotify" {
+            entries.append(OverflowEntry(id: "library", title: "Your Library", symbol: "books.vertical") { playerCommand(.library) })
+            entries.append(OverflowEntry(id: "playlists", title: "Playlists", symbol: "music.note.list") { playerCommand(.playlists) })
+        }
+        return entries
+    }
+
+    private func playerCommand(_ action: WebModel.PlayerAction, _ value: Double = 0, _ token: String = "") {
+        guard let model else { return }
+        let generation = session.playbackSnapshot.generation
+        Task { @MainActor in
+            guard session.playbackSnapshot.generation == generation, self.model === model else { return }
+            let result = await model.playerAction(action, value: value, token: token)
+            guard session.playbackSnapshot.generation == generation, self.model === model else { return }
+            if result != "ok" {
+                playerNotice = "This control is unavailable on the current page. Open the provider’s player or library and try again."
+            }
+        }
+    }
+
+    private func refreshDock() async {
+        guard let model, scenePhase == .active else { return }
+        let generation = session.playbackSnapshot.generation
+        var misses = 0
+        while !Task.isCancelled && session.isMinimized && scenePhase == .active {
+            let state = await model.musicState()
+            guard !Task.isCancelled, self.model === model, session.isMinimized,
+                  session.playbackSnapshot.generation == generation else { return }
+            if let state {
+                dockState = state
+                misses = 0
+            } else {
+                misses += 1
+                if misses >= 3 { expand(); return }
+            }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+        }
+    }
+
+    private var queuePanel: some View {
+        NavigationStack {
+            List {
+                Button("Add current video", systemImage: "plus.circle") {
+                    guard let model else { return }
+                    Task { @MainActor in
+                        guard let (link, title) = await model.currentSavedVideoMetadata(platforms: [platform]),
+                              link.hasStableContentID, self.model === model, showQueue else {
+                            queueHint = "Open a YouTube video to add it."
+                            return
+                        }
+                        guard !videoQueue.contains(where: { $0.id == link.canonicalKey }) else {
+                            queueHint = "This video is already queued."
+                            return
+                        }
+                        videoQueue.append(QueuedVideo(id: link.canonicalKey, title: title, url: link.url))
+                        queueHint = nil
+                    }
+                }
+                if let queueHint { Text(queueHint).foregroundStyle(.secondary) }
+                Section {
+                    ForEach(videoQueue) { video in
+                        Button {
+                            guard connectivity.isOnline, let model, model.activeTab == nil else {
+                                queueHint = "Connect and return to YouTube to play this video."
+                                return
+                            }
+                            videoQueue.removeAll { $0.id == video.id }
+                            showQueue = false
+                            model.open(video.url)
+                        } label: {
+                            Label(video.title, systemImage: "play.circle")
+                        }
+                    }
+                    .onDelete { videoQueue.remove(atOffsets: $0) }
+                    .onMove { videoQueue.move(fromOffsets: $0, toOffset: $1) }
+                } footer: {
+                    Text("Choose a video to play it. This list clears when you close or switch sessions.")
+                }
+            }
+            .navigationTitle("Up Next")
+            .toolbar {
+                #if os(iOS)
+                ToolbarItem(placement: .automatic) { EditButton() }
+                #endif
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { showQueue = false } }
+            }
+        }
+    }
+
     // MARK: - Mini-player
 
     private func minimize() {
         guard let model else { return }
         let generation = session.playbackSnapshot.generation
+        guard !model.isVideoFullscreen, !model.isPictureInPictureActive, model.activeTab == nil else {
+            miniPlayerExplanation = "Return to the main player first."
+            return
+        }
+        if musicProvider {
+            Task { @MainActor in
+                let state = await model.musicState()
+                guard self.model === model, session.playbackSnapshot.generation == generation,
+                      !session.isMinimized, !model.isVideoFullscreen, model.activeTab == nil else { return }
+                guard let state else {
+                    miniPlayerExplanation = "Start a track in \(platform.name) and make sure its player is visible."
+                    return
+                }
+                showSearch = false
+                dockState = state
+                updatePlayerPresentation { _ = session.minimize() }
+            }
+            return
+        }
         model.setMiniPlayerMode(true) { [weak model] succeeded in
             guard let model, self.model === model, session.platform?.id == platform.id,
-                  session.playbackSnapshot.generation == generation else {
+                  session.playbackSnapshot.generation == generation, !model.isVideoFullscreen,
+                  !model.isPictureInPictureActive else {
                 if succeeded, !session.isMinimized { model?.setMiniPlayerMode(false) }
                 return
             }
@@ -991,7 +1164,7 @@ struct PlatformScreen: View {
     }
 
     private func expand() {
-        model?.setMiniPlayerMode(false)
+        if !musicProvider { model?.setMiniPlayerMode(false) }
         updatePlayerPresentation { session.expand() }
         accessibilityFocus = .browserControls
     }
@@ -1006,7 +1179,8 @@ struct PlatformScreen: View {
     }
     private func close() {
         if let model {
-            model.setMiniPlayerMode(false)
+            if musicProvider && session.isMinimized { model.pauseForListeningBreak() }
+            if !musicProvider { model.setMiniPlayerMode(false) }
             // A working page is paused and kept, so opening this platform again is instant.
             // A page showing an error is released, so the next open starts afresh.
             switch model.state {
@@ -1327,7 +1501,7 @@ struct PlatformScreen: View {
                   session.platform?.id == platform.id,
                   !session.cleanupPlatformIDs.contains(platform.id) else { return }
             // Ephemeral now-playing state for YouTube Music's mini player. Nothing here is persisted.
-            if platform.id == "youtube_music", let metadata, let title = metadata.title {
+            if musicProvider, let metadata, let title = metadata.title {
                 session.receiveNowPlaying(NowPlayingInfo(
                     platformID: platform.id, title: title, creator: metadata.creatorName,
                     thumbnailURL: metadata.thumbnailURL, duration: metadata.duration, album: album))
@@ -1717,20 +1891,7 @@ private struct PlatformSearchBar: View {
             .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
 
             Button {
-                guard connectivity.isOnline else { notice = "Connect to search this website."; return }
-                guard query.count <= 200 else { notice = "Use 200 characters or fewer."; return }
-                focused = false
-                presentingWebsite = true
-                let text = query
-                handoff = Task { @MainActor in
-                    guard !Task.isCancelled else { return }
-                    let opened = await websiteSearch(text)
-                    guard !Task.isCancelled else { return }
-                    handoff = nil
-                    presentingWebsite = false
-                    if opened { onClose() }
-                    else { notice = "Website search is unavailable here. Use the keyboard Search key or try the site’s own menu." }
-                }
+                handOffToProvider(query)
             } label: {
                 Label(query.isEmpty ? "Use website suggestions" : "Send query to website for suggestions", systemImage: "globe")
                     .font(.subheadline)
@@ -1738,7 +1899,9 @@ private struct PlatformSearchBar: View {
             }
             .disabled(presentingWebsite)
             .foregroundStyle(ObsidianGlass.cyan)
-            if !PlatformSearchRoute.supports(platform.id) {
+            if platform.id == "spotify" {
+                Text("Search opens Spotify’s own suggestions.").font(.caption)
+            } else if !PlatformSearchRoute.supports(platform.id) {
                 Text("Experimental search · Results may require sign-in.").font(.caption)
             }
             if let notice { Text(notice).font(.footnote) }
@@ -1813,10 +1976,28 @@ private struct PlatformSearchBar: View {
         presentingWebsite = false
     }
 
+    private func handOffToProvider(_ text: String) {
+        guard !presentingWebsite else { return }
+        guard connectivity.isOnline else { notice = "Connect to search this website."; return }
+        guard text.count <= 200 else { notice = "Use 200 characters or fewer."; return }
+        focused = false
+        presentingWebsite = true
+        handoff = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            let opened = await websiteSearch(text)
+            guard !Task.isCancelled else { return }
+            handoff = nil
+            presentingWebsite = false
+            if opened { onClose() }
+            else { notice = "Website search is unavailable here. Open the website’s search field and try again." }
+        }
+    }
+
     /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
     private func run(_ text: String) {
         guard !presentingWebsite else { return }
         guard connectivity.isOnline else { notice = "Connect to search this website."; return }
+        if platform.id == "spotify" { handOffToProvider(text); return }
         guard let url = PlatformSearchRoute.url(for: platform.id, query: text,
                                                 includeCandidates: experimental || PlatformSearchRoute.candidatesEnabledAtLaunch) else {
             notice = "Enter a valid search of up to 200 characters."
@@ -2037,5 +2218,81 @@ enum EdgeControlsPlacement {
 
     static func nearest(to point: CGPoint, in bounds: CGSize) -> Corner {
         Corner(isTop: point.y < bounds.height / 2, isLeading: point.x < bounds.width / 2)
+    }
+}
+
+/// A compact remote for the existing provider page. No alternate audio source.
+private struct MusicDock: View {
+    let state: WebModel.MusicState
+    let expand: () -> Void
+    let close: () -> Void
+    let command: (WebModel.PlayerAction, Double, String) -> Void
+    @State private var drag: Double?
+    @State private var dragToken: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Button(action: expand) {
+                    HStack(spacing: 8) {
+                        AsyncImage(url: state.coverURL) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Image(systemName: "music.note").foregroundStyle(ObsidianGlass.cyan)
+                        }
+                        .frame(width: 38, height: 38)
+                        .background(ObsidianGlass.elevatedSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(state.title).font(.subheadline.bold())
+                            Text(state.artist).font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                        }.lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Expand \(state.title), \(state.artist)")
+                control("backward.fill", "Previous track", .previous).disabled(!state.previous)
+                control(state.playing ? "pause.fill" : "play.fill", state.playing ? "Pause" : "Play", .toggle)
+                control("forward.fill", "Next track", .next).disabled(!state.next)
+                Button(action: close) {
+                    Image(systemName: "xmark").frame(width: Layout.minTap, height: Layout.minTap)
+                }.accessibilityLabel("Close music player")
+            }
+            if state.duration > 0 {
+                HStack(spacing: 8) {
+                    Text(NowPlayingFormat.time(drag ?? state.position))
+                    if state.seekable {
+                        Slider(value: Binding(get: { min(drag ?? state.position, state.duration) },
+                                              set: { drag = $0; dragToken = state.token }),
+                               in: 0...state.duration) { editing in
+                            if !editing, let drag, let dragToken {
+                                command(.seek, drag, dragToken)
+                                self.drag = nil
+                                self.dragToken = nil
+                            }
+                        }
+                        .id(state.token)
+                        .accessibilityLabel("Playback position")
+                    } else {
+                        ProgressView(value: min(state.position / state.duration, 1))
+                    }
+                    Text(NowPlayingFormat.time(state.duration))
+                }.font(.caption2.monospacedDigit()).tint(ObsidianGlass.cyan)
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(ObsidianGlass.background)
+        .background(.ultraThinMaterial)
+        .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
+    }
+
+    private func control(_ symbol: String, _ label: String, _ action: WebModel.PlayerAction) -> some View {
+        Button { command(action, 0, state.token) } label: {
+            Image(systemName: symbol).frame(width: Layout.minTap, height: Layout.minTap)
+        }.accessibilityLabel(Text(label))
     }
 }

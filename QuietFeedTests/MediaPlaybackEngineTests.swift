@@ -121,6 +121,10 @@ import Testing
         #expect(youtube.inAppMiniPlayer == .verified)
         #expect(youtube.pictureInPicture.isAvailable)
         #expect(spotify.pictureInPicture == .unavailable)
+        #expect(spotify.inAppMiniPlayer == .providerControlled)
+        #expect(PlatformPlaybackCapabilities.forPlatform("youtube_music").inAppMiniPlayer == .providerControlled)
+        #expect(PlatformPlaybackCapabilities.forPlatform("pandora").inAppMiniPlayer == .unavailable)
+        #expect(PlatformPlaybackCapabilities.forPlatform("amazon_music").inAppMiniPlayer == .unavailable)
         #expect(instagram.externalControls == .unavailable)
     }
 
