@@ -9,7 +9,14 @@ function extract(anchor) {
   return source.slice(start).split('"""')[1];
 }
 const search = extract('static let websiteSearchScript');
-const mini = extract('func setMiniPlayerMode').replaceAll('\\(enabled ? "true" : "false")', 'true');
+function miniScript(enabled,streaming) {
+  return extract('func setMiniPlayerMode')
+    .replaceAll('\\(enabled ? "true" : "false")',String(enabled))
+    .replaceAll('\\(streaming ? "true" : "false")',String(streaming));
+}
+const mini = miniScript(true,false);
+const miniStatus = (w,toggle=false) =>
+  w.eval('(async function(toggle){'+extract('static let miniVideoStatusScript')+'})')(toggle);
 const remember = extract('func notePlaybackBeforeBackground').replaceAll('\\(backgroundGeneration)', '7');
 const resume = extract('func continuePlaybackInBackground').replaceAll('\\(generation)', '7');
 function page(html, url = 'https://example.org/') {
@@ -422,4 +429,66 @@ test('Amazon Music can read a custom transport while honoring hidden and disable
   assert.deepEqual([snap.title,snap.playing,snap.next,snap.duration],['Radio',true,false,0]);
   root.hidden=true;
   assert.equal(await command(w,'amazon_music','toggle',0,snap.token),null);
+});
+
+test('streaming mini-player uses the same element and restores the original layout',async()=>{
+  const w=page('<main class="original"><video></video></main>','https://www.netflix.com/watch/123');
+  const v=media(w.document.querySelector('video'));
+  v.currentTime=47;
+  let taps=0;
+  v.pause=()=>{v.paused=true;taps++};
+  v.play=async()=>{v.paused=false;taps++};
+  assert.equal(w.eval(miniScript(true,true)),true);
+  assert.equal(await miniStatus(w),true);
+  assert.equal(await miniStatus(w,true),true);
+  assert.equal(v.paused,true);
+  assert.equal(await miniStatus(w,true),true);
+  assert.equal(taps,2);
+  assert.equal(w.eval(miniScript(false,true)),true);
+  assert.equal(await miniStatus(w,true),false);
+  assert.equal(taps,2);
+  assert.equal(w.document.querySelector('video'),v);
+  assert.equal(v.currentTime,47);
+  assert.equal(v.parentElement.className,'original');
+  assert.equal(w.document.querySelectorAll('#quietfeed-mini-player-style,.quietfeed-mini-player-video,.quietfeed-mini-player-path').length,0);
+  assert.equal(w.document.documentElement.classList.contains('quietfeed-mini-player'),false);
+});
+test('streaming players reject previews, posters, small cards and obstructed pages',()=>{
+  for(const change of [
+    v=>v.loop=true,v=>v.paused=true,v=>v.parentElement.dataset.preview='true',
+    v=>v.parentElement.className='ad-showing',v=>v.webkitDisplayingFullscreen=true,
+    v=>v.getBoundingClientRect=()=>({left:0,top:0,right:80,bottom:45}),
+    v=>v.parentElement.insertAdjacentHTML('beforeend','<dialog open></dialog>')
+  ]){
+    const w=page('<main><video></video></main>');
+    change(media(w.document.querySelector('video')));
+    assert.equal(w.eval(miniScript(true,true)),false);
+    assert.equal(w.document.querySelector('style'),null);
+  }
+});
+test('same-document navigation and replaced, ended or hidden videos never transfer play to a preview',async()=>{
+  for(const change of [
+    (w,v)=>w.history.pushState({},'','/other'),(w,v)=>v.replaceWith(v.cloneNode()),
+    (w,v)=>v.currentSrc='next-episode',(w,v)=>v.hidden=true,(w,v)=>Object.defineProperty(v,'ended',{value:true}),
+    (w,v)=>v.insertAdjacentHTML('afterend','<div aria-modal="true"></div>')
+  ]){
+    const w=page('<video></video><video muted></video>');
+    const [v,preview]=Array.from(w.document.querySelectorAll('video'),x=>media(x));
+    preview.muted=true;
+    v.pause=preview.pause=()=>assert.fail('unexpected pause');
+    assert.equal(w.eval(miniScript(true,true)),true);
+    change(w,v);
+    assert.equal(await miniStatus(w,true),false);
+    assert.equal(w.eval(miniScript(false,true)),true);
+    assert.equal(w.document.querySelector('.quietfeed-mini-player-video'),null);
+  }
+});
+test('a paused in-progress stream can shrink and a rejected play request returns control to the page',async()=>{
+  const w=page('<video></video>');
+  const v=media(w.document.querySelector('video'),true);
+  v.currentTime=22;
+  v.play=async()=>{ throw Error('unavailable') };
+  assert.equal(w.eval(miniScript(true,true)),true);
+  assert.equal(await miniStatus(w,true),false);
+  assert.equal(v.currentTime,22);
 });

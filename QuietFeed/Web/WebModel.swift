@@ -946,11 +946,7 @@ final class WebModel: NSObject {
     }
 
     /// Platforms whose pages play video: full screen and Picture in Picture.
-    static let videoPlatformIDs: Set<String> = [
-        "youtube", "youtube_music", "netflix", "amazon_prime", "hbo_max",
-        "disney_plus", "hulu", "paramount_plus", "peacock",
-        "aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5", "twitch", "crunchyroll"
-    ]
+    static let videoPlatformIDs = PlatformPlaybackCapabilities.streamingVideoIDs.union(["youtube", "youtube_music"])
 
     func loadHome() {
         guard !hasShutdown else { return }
@@ -1385,9 +1381,6 @@ final class WebModel: NSObject {
         webView.evaluateJavaScript("window.__quietfeedTrack && window.__quietfeedTrack('\(action)');")
     }
 
-    /// Plays or pauses the page's video. The mini-player's button, since the page's own
-    /// controls are too small to use there. Music players use their own play button instead,
-    /// since Spotify's audio isn't on the page.
     /// Clicks one item in YouTube Music's own ⋮ menu by its visible label (QF-HEADER-010). The label comes
     /// from a fixed list in the app, never from user input. Only the click is made: no link target, text
     /// or account data is read back or logged. Returns nothing; a missing control simply does nothing.
@@ -1487,26 +1480,43 @@ final class WebModel: NSObject {
         """)
     }
 
-    func togglePlayback() {
-        if hasTrackControls { return runTrackAction("playpause") }
-        webView.evaluateJavaScript("""
-        (function () {
-          var media = document.querySelector('video.quietfeed-mini-player-video') || document.querySelector('video');
-          if (!media) return;
-          if (media.paused) { media.play().catch(function () {}); } else { media.pause(); }
-        })();
-        """)
+    /// Never fall back to the first video. It could be a different episode or a preview.
+    func checkMiniVideo(toggle: Bool = false) async -> Bool {
+        guard !hasShutdown, !Task.isCancelled, activeTab == nil, !isVideoFullscreen,
+              !isPictureInPictureActive, let url = webView.url else { return false }
+        let result = try? await webView.callAsyncJavaScript(Self.miniVideoStatusScript,
+            arguments: ["toggle": toggle], in: nil, contentWorld: .page)
+        return !Task.isCancelled && !hasShutdown && webView.url == url && result as? Bool == true
     }
+
+    static let miniVideoStatusScript = #"""
+    const state = window.__quietFeedMiniVideo;
+    const video = state?.element?.deref?.();
+    if (!video || !video.isConnected || location.href !== state.url || video.currentSrc !== state.source ||
+        !document.documentElement.classList.contains('quietfeed-mini-player') ||
+        !video.matches('video.quietfeed-mini-player-video') || video.ended || video.error ||
+        video.closest('[hidden],[inert],[aria-hidden="true"]') ||
+        document.querySelector('dialog[open], [aria-modal="true"]:not([aria-hidden="true"])')) return false;
+    const rect=video.getBoundingClientRect(), style=getComputedStyle(video);
+    if (rect.width<=0 || rect.height<=0 || style.visibility!=='visible' || style.opacity==='0') return false;
+    if (toggle) {
+      if (video.paused) {
+        try { await video.play(); } catch { return false; }
+      } else video.pause();
+    }
+    return true;
+    """#
 
     /// Shows only the active video inside this same WebView while the in-app mini-player is
     /// visible. Removing the class restores the page and scroll position without navigating,
     /// reloading, or creating another media element.
     func setMiniPlayerMode(_ enabled: Bool, completion: ((Bool) -> Void)? = nil) {
+        let streaming = PlatformPlaybackCapabilities.streamingVideoIDs.contains(platform.id)
+        let pageURL = webView.url
         if enabled {
-            guard let url = webView.url,
-                  let link = WatchLaterLinkValidator.validate(
-                    url, platforms: [platform]
-                  ), link.hasStableContentID else {
+            guard !hasShutdown, activeTab == nil, !isVideoFullscreen, !isPictureInPictureActive,
+                  let url = pageURL, let link = WatchLaterLinkValidator.validate(url, platforms: [platform]),
+                  link.hasStableContentID || Self.isLiveChannel(platformID: platform.id, url: url) else {
                 completion?(false)
                 return
             }
@@ -1515,6 +1525,9 @@ final class WebModel: NSObject {
         (function () {
           var selectedVideo = null;
           if (\(enabled ? "true" : "false")) {
+            var streaming = \(streaming ? "true" : "false");
+            if (document.fullscreenElement || document.pictureInPictureElement ||
+                document.querySelector('dialog[open], [aria-modal="true"]:not([aria-hidden="true"])')) return false;
             var videos = Array.from(document.querySelectorAll('video'));
             // Rank just the visible portion. A muted preview below the fold must
             // not replace the movie the viewer is watching.
@@ -1528,6 +1541,10 @@ final class WebModel: NSObject {
               var w = Math.min(innerWidth, b.right) - Math.max(0, b.left);
               var h = Math.min(innerHeight, b.bottom) - Math.max(0, b.top);
               if (w <= 0 || h <= 0) return;
+              if (streaming && (video.loop || video.webkitDisplayingFullscreen ||
+                  video.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting') ||
+                  (video.paused && !(video.currentTime > 0)) ||
+                  w < Math.min(160, innerWidth * 0.65) || h < Math.min(90, innerHeight * 0.65))) return;
               var audible = !video.muted && video.volume > 0;
               var score = (video.paused ? 0 : audible ? 4 : 2) + w * h / (innerWidth * innerHeight);
               if (score > best) { selectedVideo = video; best = score; }
@@ -1535,10 +1552,11 @@ final class WebModel: NSObject {
             if (!selectedVideo) return false;
           }
           var styleID = 'quietfeed-mini-player-style';
-          var style = document.getElementById(styleID);
-          if (!style) {
+          var style = document.querySelector('style#quietfeed-mini-player-style[data-quietfeed-owned]');
+          if (!style && \(enabled ? "true" : "false")) {
             style = document.createElement('style');
             style.id = styleID;
+            style.setAttribute('data-quietfeed-owned', '');
             style.textContent = `
               html.quietfeed-mini-player,
               html.quietfeed-mini-player body {
@@ -1577,17 +1595,40 @@ final class WebModel: NSObject {
             element.classList.remove('quietfeed-mini-player-video');
           });
           if (\(enabled ? "true" : "false")) {
+            window.__quietFeedMiniVideo = {element: new WeakRef(selectedVideo), url: location.href, source: selectedVideo.currentSrc};
             selectedVideo.classList.add('quietfeed-mini-player-video');
             for (var element = selectedVideo.parentElement; element && element !== document.body; element = element.parentElement) {
               element.classList.add('quietfeed-mini-player-path');
             }
+          } else {
+            delete window.__quietFeedMiniVideo;
+            if (style) style.remove();
           }
           document.documentElement.classList.toggle('quietfeed-mini-player', \(enabled ? "true" : "false"));
           return true;
         })();
-        """) { result, _ in
-            Task { @MainActor in completion?(result as? Bool == true) }
+        """) { [weak self] result, _ in
+            Task { @MainActor in
+                guard let self else { completion?(false); return }
+                if enabled && (self.webView.url != pageURL || self.activeTab != nil || self.hasShutdown) {
+                    if !self.hasShutdown { self.setMiniPlayerMode(false) }
+                    completion?(false)
+                } else {
+                    completion?(result as? Bool == true)
+                }
+            }
         }
+    }
+
+    /// Live channels may lack a resumable media ID. Never persist the channel as a video.
+    static func isLiveChannel(platformID: String, url: URL) -> Bool {
+        guard platformID == "twitch", url.scheme == "https",
+              ["www.twitch.tv", "twitch.tv", "m.twitch.tv"].contains(url.host ?? ""),
+              url.pathComponents.count == 2, let channel = url.pathComponents.last?.lowercased(),
+              !["directory", "search", "settings", "downloads", "subscriptions", "inventory",
+                "login", "signup", "videos", "browse", "wallet", "turbo", "friends"].contains(channel)
+        else { return false }
+        return channel.range(of: "^[a-z0-9_]{1,25}$", options: .regularExpression) != nil
     }
 
     /// Reads the title and URL together from the page, then validates that they describe the
@@ -1760,8 +1801,14 @@ final class WebModel: NSObject {
         // Foregrounding must mirror SwiftUI's player state. This only toggles page styling;
         // it does not navigate, replace the media element, or disturb playback state.
         backgroundGeneration += 1
-        setMiniPlayerMode(miniPlayerMode) { found in
-            if miniPlayerMode && !found { onMissingVideo?() }
+        if miniPlayerMode {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let valid = await self.checkMiniVideo()
+                if !valid && self.isApplicationActive { onMissingVideo?() }
+            }
+        } else {
+            setMiniPlayerMode(false)
         }
         exitPictureInPicture()
     }

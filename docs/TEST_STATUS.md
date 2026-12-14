@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-088 video mini-player and provider regression fixtures | cd Tests/js && node --test --test-force-exit search-media-bridge.test.js playback-metadata.test.js provider-parity-doc.test.js youtube*.test.js scroll-chrome.test.js share-registry.test.js | 2026-12-14 | QF-088 | 84 | 84 | 0 | 0 | Linux, Node 24, jsdom. Swift and device tests pending. |
 | QF-087 music controls and regression fixtures | cd Tests/js && node --test --test-force-exit search-media-bridge.test.js playback-metadata.test.js provider-parity-doc.test.js spotify*.test.js youtube*.test.js scroll-chrome.test.js share-registry.test.js | 2026-12-14 | QF-087 | 91 | 91 | 0 | 0 | Linux, Node 24, jsdom. Swift and device tests pending. |
 | QF-086 full JavaScript regression suite | cd Tests/js && node --test --test-force-exit --test-concurrency=3 *.test.js | 2026-12-14 | QF-086 | 331 | 331 | 0 | 0 | Linux, Node 24, jsdom. Swift and live device checks pending. |
 | QF-085 playback and provider fixtures | cd Tests/js && node --test --test-force-exit youtube*.test.js spotify*.test.js search-media-bridge.test.js playback-metadata.test.js scroll-chrome.test.js share-registry.test.js provider-parity-doc.test.js | 2026-12-14 | QF-085 | 79 | 79 | 0 | 0 | Linux, Node 24, jsdom. Swift and device tests pending. |

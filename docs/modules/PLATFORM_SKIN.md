@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+
+When the streaming toolbar hides, Shrink to Mini Player sits beside Page Shortcuts outside native fullscreen. Tap the minimized picture to reveal playback, expand and close. With VoiceOver active the buttons stay visible. Expanding removes the temporary layout and the injected style element.
+
 ## QF-087 — Phase 4 music controls (2026-12-14)
 
 From Page Actions, choose Shrink to Mini Player during playback. Tap the track to expand. Pandora offers My Collection and Stations. Amazon Music offers Open Website Queue, Your Library and Playlists. These commands look for existing website controls and report when a destination is unavailable.

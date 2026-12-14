@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+
+Added a shrink button beside Page Shortcuts during streaming playback, live Twitch channel eligibility and automatic expansion after the selected video is lost. A stale command cannot target the first video on the page. VoiceOver keeps revealed mini-player controls available.
+
 ## QF-087 — Phase 4 music controls (2026-12-14)
 
 Added conditional music mini-players for Pandora and Amazon Music. Added My Collection and Stations for Pandora and Queue, Library and Playlists for Amazon Music. Player commands check the current track and playback state. Destination controls must be present on the website.

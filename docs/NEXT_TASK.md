@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+
+When native validation resumes, run MediaPlaybackEngineTests and check streaming playback on a signed-in iPhone. Exercise Twitch live, Tubi, Pluto TV and a subscription service. Test failed minimization, landscape, VoiceOver, background return, player replacement, close and expand. Confirm provider restrictions leave the original page usable. Record results per service.
+
 ## QF-087 — Phase 4 music controls (2026-12-14)
 
 When builds resume, run MediaPlaybackEngineTests. On signed-in devices check Pandora radio with a disabled skip, Amazon Music queue and playlist navigation, missing artwork, player replacement, station changes and background return. Confirm switching accounts clears the compact player. Retest Spotify and YouTube Music on narrow screens.

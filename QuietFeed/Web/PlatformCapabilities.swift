@@ -63,6 +63,11 @@ struct PlatformCapabilities {
                     availability: PlatformPlaybackCapabilities.forPlatform(platform.id).backgroundAudio.isAvailable
                         ? .dependsOnSite : .unavailable,
                     note: "Only supported players can continue when you leave QuietFeed."),
+            Feature(title: "Video mini-player",
+                    availability: hasTrackButtons ? .unavailable :
+                        (platform.id == "youtube" ? .available :
+                            (PlatformPlaybackCapabilities.streamingVideoIDs.contains(platform.id) ? .dependsOnSite : .unavailable)),
+                    note: isVideo && !hasTrackButtons ? "Start a video, then choose Shrink to Mini Player. Some websites require their full player." : nil),
             Feature(title: "Mini-player song controls",
                     availability: hasTrackButtons ? .dependsOnSite : .unavailable,
                     note: hasTrackButtons ? "Start a track, then choose Shrink to Mini Player. Controls depend on the website." : nil),

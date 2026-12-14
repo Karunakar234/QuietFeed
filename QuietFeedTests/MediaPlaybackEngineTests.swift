@@ -133,6 +133,25 @@ import Testing
         #expect(instagram.externalControls == .unavailable)
     }
 
+    @MainActor @Test func streamingMiniPlayerIsSeparateFromSystemPiP() throws {
+        let ids = PlatformPlaybackCapabilities.streamingVideoIDs
+        #expect(ids.count == 16)
+        #expect(ids.isDisjoint(with: PlatformPlaybackCapabilities.musicDockIDs))
+        for id in ids {
+            let features = PlatformPlaybackCapabilities.forPlatform(id)
+            #expect(features.inAppMiniPlayer == .providerControlled)
+            #expect(features.pictureInPicture.isAvailable == ["twitch", "tubi", "pluto_tv"].contains(id))
+        }
+        let channel = try #require(URL(string: "https://www.twitch.tv/channel_7"))
+        #expect(WebModel.isLiveChannel(platformID: "twitch", url: channel))
+        #expect(!WebModel.isLiveChannel(platformID: "netflix", url: channel))
+        for path in ["https://www.twitch.tv/directory", "https://twitch.tv/search", "https://twitch.tv/e/a",
+                     "https://twitch.tv.example.org/channel_7", "http://twitch.tv/test"] {
+            let url = try #require(URL(string: path))
+            #expect(!WebModel.isLiveChannel(platformID: "twitch", url: url))
+        }
+    }
+
     @Test func backgroundMusicRemainsProviderControlled() {
         for id in ["youtube", "youtube_music", "spotify", "amazon_music", "pandora"] {
             #expect(PlatformPlaybackCapabilities.forPlatform(id).backgroundAudio == .providerControlled)

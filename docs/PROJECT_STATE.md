@@ -1,5 +1,9 @@
 # Project State
 
+## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+
+The streaming registry now reports conditional in-app video minimization for 16 services. A compatible main-document player must be active. Confirm on signed-in devices before marking individual services verified. System PiP, DRM and background policies are unchanged.
+
 ## QF-087 — Phase 4 music controls (2026-12-14)
 
 Pandora and Amazon Music now share the compact music bar with Spotify and YouTube Music. Track changes, sign-in, skip availability, artwork and page destinations need signed-in iPhone checks. The existing system media control and background policies are unchanged.

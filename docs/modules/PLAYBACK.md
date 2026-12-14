@@ -1,5 +1,9 @@
 # Playback
 
+## QF-088 — Phase 5 streaming mini-player (2026-12-14)
+
+PlatformPlaybackCapabilities.streamingVideoIDs lists the 16 streaming services. Use validated title URLs or a Twitch channel URL for in-app minimization. Live channel eligibility does not create resume history. The bridge keeps a weak reference to the selected video and checks its source, document URL, visibility and playback state before acting. Two consecutive failed foreground checks restore the full page. A rejected playback command expands immediately. The app never clones a video or requests a stream URL.
+
 ## QF-087 — Phase 4 music controls (2026-12-14)
 
 PlatformPlaybackCapabilities.musicDockIDs controls in-app music presentation. WebModel looks for a supported transport and title on the configured host. The bar uses provider buttons for track changes and respects disabled skips. The time display is read-only on Pandora and Amazon Music. Missing times leave the clock hidden. Only YouTube Music has a seek slider. The lock-screen fallback remains separate.

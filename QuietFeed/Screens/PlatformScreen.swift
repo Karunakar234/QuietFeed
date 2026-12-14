@@ -197,7 +197,7 @@ struct PlatformScreen: View {
     /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
     private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || showSearch }
     private var streamingProvider: Bool {
-        WebModel.videoPlatformIDs.contains(platform.id) && !["youtube", "youtube_music"].contains(platform.id)
+        PlatformPlaybackCapabilities.streamingVideoIDs.contains(platform.id)
     }
     /// Where a video page starts. A Facebook watch page puts its player at the very top, so it stays below the
     /// clock and Dynamic Island. Reels and TikTok use the full screen, under the status bar.
@@ -417,7 +417,9 @@ struct PlatformScreen: View {
                     } else {
                         ProgressView().accessibilityLabel("Loading")
                     }
-                    if minimized && !docked { miniControls }
+                    if minimized && !docked {
+                        miniControls.task(id: scenePhase) { await monitorMiniVideo() }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // QuietFeed's floating navigation replaces the provider's own bottom bar (hidden by the
@@ -516,15 +518,22 @@ struct PlatformScreen: View {
                 // Keep page shortcuts reachable when playback hides the main toolbar.
                 .overlay(alignment: .topTrailing) {
                     if streamingProvider && isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
-                        Button { siteAction() } label: {
-                            Image(systemName: "list.bullet.rectangle")
-                                .font(.title3)
-                                .foregroundStyle(.white)
-                                .frame(width: Layout.minTap, height: Layout.minTap)
-                                .background(.black.opacity(0.55), in: Circle())
+                        HStack(spacing: Space.s4) {
+                            Button(action: minimize) {
+                                Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                    .frame(width: Layout.minTap, height: Layout.minTap)
+                            }
+                            .accessibilityLabel("Shrink to Mini Player")
+                            Button { siteAction() } label: {
+                                Image(systemName: "list.bullet.rectangle")
+                                    .frame(width: Layout.minTap, height: Layout.minTap)
+                            }
+                            .accessibilityLabel("Page Shortcuts")
                         }
+                        .font(.title3)
+                        .foregroundStyle(.white)
+                        .background(.black.opacity(0.55), in: Capsule())
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Page Shortcuts")
                         .padding(.top, floatingHeaderTopInset + Space.s4)
                         .padding(.trailing, Space.s8)
                     }
@@ -1219,6 +1228,8 @@ struct PlatformScreen: View {
                 return
             }
             if succeeded {
+                showSearch = false
+                miniControlsShown = false
                 updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
                 accessibilityFocus = .miniPlayer
             } else {
@@ -1332,10 +1343,32 @@ struct PlatformScreen: View {
         }
     }
 
-    /// The minimized player is deliberately just the video. Tap restores it; VoiceOver exposes
-    /// Expand and Close without placing controls or metadata over the picture.
-    /// Tapping the video shows three temporary controls (play or pause, expand, close) for a few seconds.
-    /// The picture itself carries no metadata. Expand stays on VoiceOver's Expand action as well.
+    /// Stop monitoring when the player expands or the app leaves the foreground.
+    private func monitorMiniVideo() async {
+        guard let model, scenePhase == .active else { return }
+        let generation = session.playbackSnapshot.generation
+        var misses = 0
+        while !Task.isCancelled && session.isMinimized && scenePhase == .active {
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard self.model === model, session.playbackSnapshot.generation == generation,
+                  session.isMinimized, scenePhase == .active else { return }
+            let valid = await model.checkMiniVideo()
+            guard !Task.isCancelled, self.model === model, session.isMinimized,
+                  session.playbackSnapshot.generation == generation, scenePhase == .active else { return }
+            misses = valid ? 0 : misses + 1
+            if misses >= 2 { expand(); return }
+        }
+    }
+
+    private func checkMiniTransport() async {
+        guard let model, session.isMinimized else { return }
+        let generation = session.playbackSnapshot.generation
+        let handled = await model.checkMiniVideo(toggle: true)
+        guard !handled, self.model === model, session.isMinimized,
+              session.playbackSnapshot.generation == generation else { return }
+        expand()
+    }
+
     private var miniControls: some View {
         ZStack {
             Button(action: revealMiniControls) {
@@ -1360,7 +1393,7 @@ struct PlatformScreen: View {
         let isPlaying = session.playbackSnapshot.phase == .playing
         return HStack(spacing: Space.s4) {
             Button {
-                model?.togglePlayback()
+                Task { @MainActor in await checkMiniTransport() }
                 revealMiniControls()
             } label: {
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
@@ -1395,6 +1428,7 @@ struct PlatformScreen: View {
     private func revealMiniControls() {
         miniControlsHideTask?.cancel()
         withAnimation(reduceMotion ? nil : Motion.gentle) { miniControlsShown = true }
+        guard !voiceOverEnabled else { return }
         miniControlsHideTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }

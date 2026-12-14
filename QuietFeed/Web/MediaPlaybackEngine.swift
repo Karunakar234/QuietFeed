@@ -141,6 +141,12 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
     let airPlay: PlaybackCapabilityAvailability
     let restoration: PlaybackCapabilityAvailability
 
+    static let streamingVideoIDs: Set<String> = [
+        "netflix", "amazon_prime", "hbo_max",
+        "disney_plus", "hulu", "paramount_plus", "peacock",
+        "aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5", "twitch", "crunchyroll"
+    ]
+
     /// The in-app music bar is independent of lock-screen command registration.
     static let musicDockIDs: Set<String> = ["youtube_music", "spotify", "pandora", "amazon_music"]
 
@@ -167,9 +173,11 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
                          playbackPosition: .providerControlled, seeking: .providerControlled,
                          externalControls: .providerControlled, airPlay: .providerControlled,
                          restoration: .providerControlled)
-        case "twitch", "tubi", "pluto_tv":
+        case let service where streamingVideoIDs.contains(service):
+            let supportsPiP = ["twitch", "tubi", "pluto_tv"].contains(service)
             return .init(inlinePlayback: .providerControlled, fullscreen: .providerControlled,
-                         inAppMiniPlayer: .unavailable, pictureInPicture: .providerControlled,
+                         inAppMiniPlayer: .providerControlled,
+                         pictureInPicture: supportsPiP ? .providerControlled : .unavailable,
                          backgroundAudio: .unavailable, metadata: .providerControlled,
                          playbackPosition: .providerControlled, seeking: .providerControlled,
                          externalControls: .unavailable, airPlay: .providerControlled,
