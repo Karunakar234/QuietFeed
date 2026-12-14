@@ -1,5 +1,9 @@
 # Playback
 
+## QF-087 — Phase 4 music controls (2026-12-14)
+
+PlatformPlaybackCapabilities.musicDockIDs controls in-app music presentation. WebModel looks for a supported transport and title on the configured host. The bar uses provider buttons for track changes and respects disabled skips. The time display is read-only on Pandora and Amazon Music. Missing times leave the clock hidden. Only YouTube Music has a seek slider. The lock-screen fallback remains separate.
+
 ## QF-086 — Phase 3 streaming and social controls (2026-12-14)
 
 On streaming video pages with hidden navigation, the top-right Page Shortcuts button remains available outside native fullscreen. It can locate Continue Watching, Watchlist, Episodes and Live TV. Audio & Subtitles, Skip Intro, Skip Recap and Next Episode require matching site controls. Discovery alone never clicks or changes playback. New documents and replaced controls require a fresh scan.

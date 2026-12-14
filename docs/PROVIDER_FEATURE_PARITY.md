@@ -44,8 +44,8 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | Tubi (`tubi`) | IVP | IVP | NA | IVP | P | M | IVP | NA | NA |
 | Pluto TV (`pluto_tv`) | IVP | IVP | NA | IVP | P | M | IVP | NA | NA |
 | ZEE5 (`zee5`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
-| Pandora (`pandora`) | IVP | IVP | NA | IVP | P | M | NA | IVP | M |
-| Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | M | NA | IVP | M |
+| Pandora (`pandora`) | IVP | IVP | NA | IVP | P | IVP | NA | IVP | IVP |
+| Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | IVP | NA | IVP | IVP |
 | Twitch (`twitch`) | IVP | IVP | NA | IVP | P | M | IVP | M | NA |
 | Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | P | M | PR | NA | NA |
 | Facebook (`facebook`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
@@ -58,10 +58,10 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 Search includes explicit handoff to a compatible field on the provider’s base host. This is conditional on the current page and sign-in. Direct search routes use `PlatformSearchRoute` (verified: YouTube, YouTube Music, Prime Video, Reddit; candidates require Settings → Search → Experimental platform search or the DEBUG launch flag); Nav bar `PlatformTabs`
 (candidates need DEBUG `-QFCandidateFooters`; Facebook uses the live destination bridge); Sign-in
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
-for every provider; playback columns `PlatformPlaybackCapabilities` and `TrackButtons`.
+for every provider; playback columns `PlatformPlaybackCapabilities` and `WebModel.playerActionScript`.
 
-**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 115 IVP, 11 P, 22 M, 13 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **72.6%** (122/168). The low
+**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 119 IVP, 11 P, 18 M, 13 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **75.0%** (126/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares
@@ -187,10 +187,10 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: candidate `/search?term=`. Background audio and PiP: M (no QuietFeed start path).
 
 ### pandora
-- Search: website field only (route unknown). Background audio provider controlled; track buttons M.
+- Search: website field only (route unknown). The music bar reads the tuner and offers available transport buttons. Skip limits and background playback depend on the site. My Collection and Stations use existing destinations.
 
 ### amazon_music
-- Search: candidate `music.amazon.com/search/<query>`. Track buttons remain missing. Background audio depends on an already playing provider stream.
+- Search: candidate `music.amazon.com/search/<query>`. The music bar reads the active player. Queue, library and playlist access require matching website controls. Background audio depends on an already playing provider stream.
 
 ## Native modules and other targets
 

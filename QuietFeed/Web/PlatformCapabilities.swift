@@ -38,7 +38,7 @@ struct PlatformCapabilities {
 
     init(platform: Platform, filterCount: Int) {
         let isVideo = WebModel.videoPlatformIDs.contains(platform.id)
-        let hasTrackButtons = TrackButtons.forPlatform(platform.id) != nil
+        let hasTrackButtons = PlatformPlaybackCapabilities.musicDockIDs.contains(platform.id)
         // Only claim PiP where QuietFeed starts it (PlatformScreen's Picture in Picture control,
         // WebModel.startPictureInPicture). Availability still depends on the current video and website.
         #if os(macOS)

@@ -123,8 +123,13 @@ import Testing
         #expect(spotify.pictureInPicture == .unavailable)
         #expect(spotify.inAppMiniPlayer == .providerControlled)
         #expect(PlatformPlaybackCapabilities.forPlatform("youtube_music").inAppMiniPlayer == .providerControlled)
-        #expect(PlatformPlaybackCapabilities.forPlatform("pandora").inAppMiniPlayer == .unavailable)
-        #expect(PlatformPlaybackCapabilities.forPlatform("amazon_music").inAppMiniPlayer == .unavailable)
+        let expected: Set<String> = ["youtube_music", "spotify", "pandora", "amazon_music"]
+        #expect(PlatformPlaybackCapabilities.musicDockIDs == expected)
+        for id in expected {
+            let features = PlatformPlaybackCapabilities.forPlatform(id)
+            #expect(features.inAppMiniPlayer == .providerControlled)
+            #expect(features.pictureInPicture == .unavailable)
+        }
         #expect(instagram.externalControls == .unavailable)
     }
 

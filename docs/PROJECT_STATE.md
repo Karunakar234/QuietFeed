@@ -1,5 +1,9 @@
 # Project State
 
+## QF-087 — Phase 4 music controls (2026-12-14)
+
+Pandora and Amazon Music now share the compact music bar with Spotify and YouTube Music. Track changes, sign-in, skip availability, artwork and page destinations need signed-in iPhone checks. The existing system media control and background policies are unchanged.
+
 ## QF-086 — Phase 3 streaming and social controls (2026-12-14)
 
 The shared header offers explicit website search for providers without an enabled results URL. Page Shortcuts scans the current page on demand for streaming and social destinations. Device checks are pending for signed-in pages, alternate hosts, localization and player overlays.

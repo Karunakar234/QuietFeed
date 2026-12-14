@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-087 — Phase 4 music controls (2026-12-14)
+
+From Page Actions, choose Shrink to Mini Player during playback. Tap the track to expand. Pandora offers My Collection and Stations. Amazon Music offers Open Website Queue, Your Library and Playlists. These commands look for existing website controls and report when a destination is unavailable.
+
 ## QF-086 — Phase 3 streaming and social controls (2026-12-14)
 
 Use Search in the capsule or Page Actions. Without an enabled route, submit hands the text to a compatible field on the configured base host. The bridge never submits the form. A full document navigation may require another attempt. Page Shortcuts recognizes English navigation labels for Messages, Notifications, Saved and Following. An immersive layout can expose the actions from the Close menu.

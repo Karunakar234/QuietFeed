@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-087 — Phase 4 music controls (2026-12-14)
+
+Added conditional music mini-players for Pandora and Amazon Music. Added My Collection and Stations for Pandora and Queue, Library and Playlists for Amazon Music. Player commands check the current track and playback state. Destination controls must be present on the website.
+
 ## QF-086 — Phase 3 streaming and social controls (2026-12-14)
 
 Added website search fallback, provider navigation shortcuts and player actions. Page Shortcuts lists recognized visible controls or sections. Selecting a shortcut rechecks the original page and target. No change to Home search routes or provider subscriptions.

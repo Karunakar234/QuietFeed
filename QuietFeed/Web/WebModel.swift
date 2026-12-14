@@ -1164,7 +1164,7 @@ final class WebModel: NSObject {
     /// Whether the page is a music player with next and previous songs.
     /// Only the selected provider's main document can operate its own player.
     enum PlayerAction: String {
-        case inspect, previous, toggle, next, seek, speed, queue, lyrics, library, playlists
+        case inspect, previous, toggle, next, seek, speed, queue, lyrics, library, playlists, stations
     }
 
     struct MusicState: Decodable {
@@ -1182,7 +1182,8 @@ final class WebModel: NSObject {
         var coverURL: URL? {
             guard let url = URL(string: artwork), url.scheme == "https", url.user == nil,
                   url.password == nil, let host = url.host?.lowercased(),
-                  ["ytimg.com", "googleusercontent.com", "scdn.co", "spotifycdn.com"]
+                  ["ytimg.com", "googleusercontent.com", "scdn.co", "spotifycdn.com",
+                   "images-na.ssl-images-amazon.com", "m.media-amazon.com", "p-cdn.com"]
                     .contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
             return url
         }
@@ -1190,7 +1191,7 @@ final class WebModel: NSObject {
 
     func playerAction(_ action: PlayerAction, value: Double = 0, token: String = "") async -> String? {
         guard !Task.isCancelled, !hasShutdown, activeTab == nil, value.isFinite,
-              ["youtube", "youtube_music", "spotify"].contains(platform.id),
+              platform.id == "youtube" || PlatformPlaybackCapabilities.musicDockIDs.contains(platform.id),
               let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
         let result = try? await webView.callAsyncJavaScript(Self.playerActionScript,
             arguments: ["service": platform.id, "action": action.rawValue, "value": value, "token": token],
@@ -1235,9 +1236,11 @@ final class WebModel: NSObject {
     """#
 
     static let playerActionScript = #"""
-    const hosts = { youtube:'m.youtube.com', youtube_music:'music.youtube.com', spotify:'open.spotify.com' };
-    if (location.origin !== 'https://' + hosts[service] ||
-        /\/(login|signin|auth|password|checkout)(\/|$)/i.test(location.pathname)) return null;
+    const hosts = { youtube:'m.youtube.com', youtube_music:'music.youtube.com', spotify:'open.spotify.com',
+                    amazon_music:'music.amazon.com', pandora:'www.pandora.com' };
+    if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[service] ||
+        /\/(login|signin|sign-in|auth|oauth|password|checkout|payment|register|signup)(\/|$)/i.test(location.pathname) ||
+        document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return null;
     const visible = el => {
       if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
       const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
@@ -1246,11 +1249,24 @@ final class WebModel: NSObject {
     const find = (selector, root=document) => Array.from(root.querySelectorAll(selector)).find(visible);
     const press = button => {
       if (!visible(button) || button.closest('form') || button.form) return null;
-      if (button.matches('a') && new URL(button.href,location.href).origin!==location.origin) return null;
+      if (button.matches('a') && (button.origin!==location.origin || button.hasAttribute('download') ||
+          (button.target && button.target!=='_self'))) return null;
       if (button.getAttribute('aria-selected')!=='true' && button.getAttribute('aria-expanded')!=='true') button.click();
       return 'ok';
     };
     const spotify = service==='spotify';
+    if (service==='amazon_music' || service==='pandora') {
+      const destinations=service==='pandora' ? {
+        library:'a[href="/collection"],a[href="/collection/"],nav button[aria-label="My Collection" i]',
+        stations:'a[href="/collection/stations"],nav button[aria-label="Stations" i],[role="tab"][aria-label="Stations" i]'
+      } : {
+        library:'a[href="/library"],a[href="/my/library"],nav button[aria-label="Library" i]',
+        playlists:'a[href="/library/playlists"],a[href="/my/playlists"],nav button[aria-label="Playlists" i]',
+        queue:'#transport #queueButton,#transport [aria-label="Play Queue" i],music-player [aria-label="Queue" i]'
+      };
+      if (Object.hasOwn(destinations,action)) return press(find(destinations[action]));
+      if (!['inspect','toggle','previous','next'].includes(action)) return null;
+    }
     if (action==='queue') {
       if (spotify) return press(find('button[data-testid="control-button-queue"],button[aria-label="Queue" i]'));
       if (service==='youtube') return press(find('button[aria-label="Show queue" i],button[aria-label="Show playlist" i],button[aria-label="Queue" i]'));
@@ -1275,31 +1291,73 @@ final class WebModel: NSObject {
       if (!video || video.readyState<2 || video.ended || video.error || !Number.isFinite(video.duration)) return null;
       try { video.playbackRate=value; return video.playbackRate===value ? 'ok' : null; } catch { return null; }
     }
-    const bar=document.querySelector(spotify ? '[data-testid="now-playing-bar"],footer[aria-label="Now playing" i]' : 'ytmusic-player-bar');
+    // Only read controls inside a provider player. A catalog card may also have a Play button.
+    const players = {
+      spotify: {
+        root:'[data-testid="now-playing-bar"],footer[aria-label="Now playing" i]',
+        toggle:'[data-testid="control-button-playpause"]',
+        previous:'[data-testid="control-button-skip-back"]', next:'[data-testid="control-button-skip-forward"]',
+        title:'[data-testid="context-item-info-title"]', artist:'[data-testid="context-item-info-subtitles"]',
+        position:'[data-testid="playback-position"]', duration:'[data-testid="playback-duration"]'
+      },
+      youtube_music: {
+        root:'ytmusic-player-bar', toggle:'#play-pause-button,button.play-pause-button',
+        previous:'.previous-button,button[aria-label="Previous song" i]', next:'.next-button,button[aria-label="Next song" i]',
+        title:'.title', artist:'.byline'
+      },
+      pandora: {
+        root:'.Tuner,[data-qa="tuner"],[data-testid="player-bar"],.PlayerBar',
+        toggle:'button[data-qa="play_button"],button[data-qa="pause_button"],button.PlayButton,button.PauseButton,button[aria-label="Play" i],button[aria-label="Pause" i]',
+        previous:'button[data-qa="previous_button"],button[aria-label="Previous track" i]',
+        next:'button[data-qa="skip_button"],button.SkipButton,button[aria-label="Skip" i],button[aria-label="Next track" i]',
+        title:'[data-qa="playing_track_title"],.Tuner__Audio__TrackDetail__title,.Tuner__Audio__TrackDetail__titleLink',
+        artist:'[data-qa="playing_artist_name"],.Tuner__Audio__TrackDetail__artist,.Tuner__Audio__TrackDetail__artistLink',
+        position:'[data-qa="elapsed_time"],.VolumeDurationControl__Duration__current',
+        duration:'[data-qa="total_time"],.VolumeDurationControl__Duration__total'
+      },
+      amazon_music: {
+        root:'#transport, music-player, music-transport, [data-testid="player-bar"]',
+        toggle:'#playPauseButton,button[aria-label="Play" i],button[aria-label="Pause" i],music-button[icon-name="play"],music-button[icon-name="pause"]',
+        previous:'#previousButton,button[aria-label="Previous" i],music-button[icon-name="previous"]',
+        next:'#nextButton,button[aria-label="Next" i],music-button[icon-name="next"]',
+        title:'#nowPlayingTitle,[data-testid="track-title"],[slot="title"]',
+        artist:'#nowPlayingSubtitle,[data-testid="track-artist"],[slot="subtitle"]',
+        position:'#currentTime,[data-testid="elapsed-time"]', duration:'#totalTime,[data-testid="duration"]'
+      }
+    };
+    const spec=players[service];
+    if (!spec) return null;
+    // Some providers render transport controls inside an open custom element.
+    const bar=Array.from(document.querySelectorAll(spec.root)).find(root=>
+      !root.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled],form') &&
+      (find(spec.toggle,root) || (root.shadowRoot && find(spec.toggle,root.shadowRoot))));
     if (!bar) return null;
-    const control=sel=>find(sel,bar);
-    const toggle=control(spotify ? '[data-testid="control-button-playpause"]' : '#play-pause-button,button.play-pause-button');
-    if (!toggle) return null;
-    const previous=control(spotify ? '[data-testid="control-button-skip-back"]' : '.previous-button,button[aria-label="Previous song" i]');
-    const next=control(spotify ? '[data-testid="control-button-skip-forward"]' : '.next-button,button[aria-label="Next song" i]');
+    const control=sel=>find(sel,bar) || (bar.shadowRoot && find(sel,bar.shadowRoot));
+    const detail=sel=>bar.querySelector(sel) || bar.shadowRoot?.querySelector(sel);
+    const toggle=control(spec.toggle);
+    const previous=control(spec.previous), next=control(spec.next);
     const metadata=navigator.mediaSession?.metadata;
-    const text=sel=>bar.querySelector(sel)?.textContent?.trim() || '';
-    const title=(text(spotify ? '[data-testid="context-item-info-title"]' : '.title') || metadata?.title || '').slice(0,200);
-    const artist=(text(spotify ? '[data-testid="context-item-info-subtitles"]' : '.byline') || metadata?.artist || '').slice(0,200);
+    const text=sel=>detail(sel)?.textContent?.trim() || '';
+    const title=(text(spec.title) || metadata?.title || '').slice(0,200);
+    const artist=(text(spec.artist) || metadata?.artist || '').slice(0,200);
     if (!title) return null;
-    const artwork=(bar.querySelector('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
-    const media=spotify ? null : document.querySelector('#movie_player video.html5-main-video,ytmusic-player video');
+    const artwork=(detail('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
+    const media=service==='youtube_music' ? document.querySelector('#movie_player video.html5-main-video,ytmusic-player video') : null;
     const clock=sel=>{
       const str=text(sel);
-      return /^\d{1,3}(:\d{2}){1,2}$/.test(str) ? str.split(':').reduce((s,n)=>60*s+Number(n),0) : 0;
+      return /^\d{1,3}(:[0-5]\d){1,2}$/.test(str) ? str.split(':').reduce((s,n)=>60*s+Number(n),0) : 0;
     };
-    const position=spotify ? clock('[data-testid="playback-position"]') : media?.currentTime;
-    const duration=spotify ? clock('[data-testid="playback-duration"]') : media?.duration;
+    const position=spec.position ? clock(spec.position) : media?.currentTime;
+    const duration=spec.duration ? clock(spec.duration) : media?.duration;
     const seekable=!!(media && !media.ended && !media.error && !media.closest('.ad-showing,.ad-interrupting') &&
       Number.isFinite(duration) && duration>0 && media.seekable?.length);
-    const identity=JSON.stringify([title,artist,bar.querySelector('a[href]')?.pathname || '',duration || 0]);
+    const transportLabel=toggle.getAttribute('aria-label') || toggle.getAttribute('icon-name') ||
+      toggle.getAttribute('data-qa') || toggle.title || (toggle.matches('.PauseButton') ? 'Pause' : '');
+    const playing=media ? !media.paused : /pause/i.test(transportLabel) ? true :
+      /^play(?:$|[ _])/i.test(transportLabel) ? false : navigator.mediaSession?.playbackState==='playing';
+    const identity=JSON.stringify([service,title,artist,detail('a[href]')?.pathname || '',duration || 0,playing]);
     if (action==='inspect') return JSON.stringify({title,artist,artwork,token:identity,
-      playing:media ? !media.paused : /pause/i.test(toggle.getAttribute('aria-label') || '') || navigator.mediaSession?.playbackState==='playing',
+      playing,
       position:Number.isFinite(position)?Math.max(0,position):0,duration:Number.isFinite(duration)?Math.max(0,duration):0,
       seekable,previous:!!previous,next:!!next});
     if (!token || token!==identity) return null;

@@ -1046,7 +1046,7 @@ struct PlatformScreen: View {
         session.releaseActiveDataStore(id)
     }
 
-    private var musicProvider: Bool { platform.id == "youtube_music" || platform.id == "spotify" }
+    private var musicProvider: Bool { PlatformPlaybackCapabilities.musicDockIDs.contains(platform.id) }
 
     private func siteAction(_ selection: WebModel.SiteShortcut? = nil) {
         guard let model else { return }
@@ -1086,7 +1086,7 @@ struct PlatformScreen: View {
             entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: "Queue videos for this session",
                                          symbol: "text.badge.plus") { showQueue = true })
         }
-        if musicProvider || platform.id == "youtube" {
+        if (musicProvider && platform.id != "pandora") || platform.id == "youtube" {
             entries.append(OverflowEntry(id: "provider-queue", title: "Open Website Queue", symbol: "list.bullet") {
                 playerCommand(.queue)
             })
@@ -1094,7 +1094,11 @@ struct PlatformScreen: View {
         if platform.id == "youtube_music" {
             entries.append(OverflowEntry(id: "lyrics", title: "Lyrics", symbol: "quote.bubble") { playerCommand(.lyrics) })
         }
-        if platform.id == "spotify" {
+        if platform.id == "pandora" {
+            entries.append(OverflowEntry(id: "collection", title: "My Collection", symbol: "books.vertical") { playerCommand(.library) })
+            entries.append(OverflowEntry(id: "stations", title: "Stations", symbol: "radio") { playerCommand(.stations) })
+        }
+        if platform.id == "spotify" || platform.id == "amazon_music" {
             entries.append(OverflowEntry(id: "library", title: "Your Library", symbol: "books.vertical") { playerCommand(.library) })
             entries.append(OverflowEntry(id: "playlists", title: "Playlists", symbol: "music.note.list") { playerCommand(.playlists) })
         }
@@ -1560,7 +1564,7 @@ struct PlatformScreen: View {
                   session.activeDataStoreID == accountID,
                   session.platform?.id == platform.id,
                   !session.cleanupPlatformIDs.contains(platform.id) else { return }
-            // Ephemeral now-playing state for YouTube Music's mini player. Nothing here is persisted.
+            // Ephemeral now-playing state for the music bar. Nothing here is persisted.
             if musicProvider, let metadata, let title = metadata.title {
                 session.receiveNowPlaying(NowPlayingInfo(
                     platformID: platform.id, title: title, creator: metadata.creatorName,

@@ -141,6 +141,9 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
     let airPlay: PlaybackCapabilityAvailability
     let restoration: PlaybackCapabilityAvailability
 
+    /// The in-app music bar is independent of lock-screen command registration.
+    static let musicDockIDs: Set<String> = ["youtube_music", "spotify", "pandora", "amazon_music"]
+
     static func forPlatform(_ id: String) -> Self {
         switch id {
         case "youtube":
@@ -159,7 +162,7 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
                          restoration: .verified)
         case "spotify", "pandora", "amazon_music":
             return .init(inlinePlayback: .providerControlled, fullscreen: .unavailable,
-                         inAppMiniPlayer: id == "spotify" ? .providerControlled : .unavailable, pictureInPicture: .unavailable,
+                         inAppMiniPlayer: .providerControlled, pictureInPicture: .unavailable,
                          backgroundAudio: .providerControlled, metadata: .providerControlled,
                          playbackPosition: .providerControlled, seeking: .providerControlled,
                          externalControls: .providerControlled, airPlay: .providerControlled,

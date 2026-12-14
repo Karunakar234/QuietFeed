@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-087 — Phase 4 music controls (2026-12-14)
+
+When builds resume, run MediaPlaybackEngineTests. On signed-in devices check Pandora radio with a disabled skip, Amazon Music queue and playlist navigation, missing artwork, player replacement, station changes and background return. Confirm switching accounts clears the compact player. Retest Spotify and YouTube Music on narrow screens.
+
 ## QF-086 — Phase 3 streaming and social controls (2026-12-14)
 
 Check Page Shortcuts and search on signed-in iPhones. Start with Prime Video, Netflix, Disney+, Instagram, Facebook and Reddit. Verify search field focus, playback overlays, sign-in redirects, different profile sessions, VoiceOver and landscape. Confirm a replaced player action cannot run from an old menu. Record representative device evidence before marking any provider verified.

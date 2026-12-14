@@ -340,3 +340,86 @@ test('episode actions require a player control and a separate deliberate selecti
   assert.deepEqual(taps,['Skip Opening']);
   assert.deepEqual(siteItems(w,true),[]);
 });
+
+test('Pandora radio reads the tuner and respects the provider skip limit',async()=>{
+  const w=page('<button aria-label="Play"></button><div class="Tuner">'+
+    '<span data-qa="playing_track_title">Blue</span><span data-qa="playing_artist_name">Sky</span>'+
+    '<button data-qa="pause_button"></button><button data-qa="skip_button" aria-disabled="true"></button></div>',
+    'https://www.pandora.com/station/play/1');
+  const run=(...args)=>command(w,'pandora',...args);
+  const snap=JSON.parse(await run('inspect'));
+  assert.deepEqual([snap.title,snap.artist,snap.playing,snap.previous,snap.next,snap.duration,snap.seekable],
+    ['Blue','Sky',true,false,false,0,false]);
+  const clicks=[];
+  w.document.addEventListener('click',e=>clicks.push(e.target.dataset.qa));
+  for(const action of ['previous','next','seek','queue']) assert.equal(await run(action,1,snap.token),null);
+  assert.equal(await run('toggle',0,snap.token),'ok');
+  const skip=w.document.querySelector('[data-qa="skip_button"]');
+  skip.removeAttribute('aria-disabled');
+  assert.equal(JSON.parse(await run('inspect')).next,true);
+  assert.equal(await run('next',0,snap.token),'ok');
+  w.document.querySelector('[data-qa="playing_track_title"]').textContent='Changed';
+  assert.equal(await run('next',0,snap.token),null);
+  assert.deepEqual(clicks,['pause_button','skip_button']);
+});
+test('Amazon Music uses the active transport and ignores stale pause commands and non-player buttons',async()=>{
+  const w=page('<button aria-label="Play"></button><div id="transport">'+
+    '<span id="nowPlayingTitle">Album song</span><span id="nowPlayingSubtitle">Artist</span>'+
+    '<span id="currentTime">1:02:03</span><span id="totalTime">1:10:00</span>'+
+    '<button id="playPauseButton" aria-label="Play"></button><button id="previousButton"></button>'+
+    '<button id="nextButton"></button><button id="queueButton"></button></div>','https://music.amazon.com/');
+  const run=(...args)=>command(w,'amazon_music',...args);
+  const snap=JSON.parse(await run('inspect'));
+  assert.deepEqual([snap.playing,snap.previous,snap.next,snap.position,snap.duration,snap.seekable],
+    [false,true,true,3723,4200,false]);
+  const clicks=[];
+  w.document.addEventListener('click',e=>clicks.push(e.target.id));
+  for(const action of ['previous','next','queue','toggle']) assert.equal(await run(action,0,snap.token),'ok');
+  assert.equal(await run('seek',100,snap.token),null);
+  w.document.querySelector('#playPauseButton').setAttribute('aria-label','Pause');
+  assert.equal(await run('toggle',0,snap.token),null);
+  assert.equal(JSON.parse(await run('inspect')).playing,true);
+  assert.deepEqual(clicks,['previousButton','nextButton','queueButton','playPauseButton']);
+});
+test('music controls require a known provider player and reject auth, modals and mismatched hosts',async()=>{
+  for(const [provider,origin] of [['pandora','https://www.pandora.com'],['amazon_music','https://music.amazon.com']]){
+    const html='<button aria-label="Play"></button><span data-qa="playing_track_title" id="nowPlayingTitle">Title</span>';
+    assert.equal(await command(page(html,origin),provider,'inspect'),null);
+    const player='<div class="Tuner" id="transport">'+html+'</div>';
+    for(const url of [origin+'/signin','https://example.org/',origin+'/checkout',origin+'/ap/signin']){
+      assert.equal(await command(page(player,url),provider,'inspect'),null);
+    }
+    for(const barrier of ['<dialog open></dialog>','<div aria-modal="true"></div>']){
+      assert.equal(await command(page(barrier+player,origin),provider,'inspect'),null);
+    }
+    const w=page('<div hidden>'+player+'</div>',origin);
+    assert.equal(await command(w,provider,'inspect'),null);
+  }
+});
+test('collection and playlist actions use existing same-window destinations only',async()=>{
+  for(const [service,url,path,action] of [['pandora','https://www.pandora.com/','/collection/stations','stations'],
+      ['amazon_music','https://music.amazon.com/','/library/playlists','playlists']]){
+    const w=page('<a href="'+path+'">Open</a>',url);
+    let count=0;
+    const a=w.document.querySelector('a');
+    a.onclick=e=>{e.preventDefault();count++};
+    assert.equal(await command(w,service,action),'ok');
+    a.target='_blank';
+    assert.equal(await command(w,service,action),null);
+    a.target='_self';
+    a.setAttribute('download','');
+    assert.equal(await command(w,service,action),null);
+    assert.equal(count,1);
+  }
+});
+test('Amazon Music can read a custom transport while honoring hidden and disabled controls',async()=>{
+  const w=page('<music-transport></music-transport>','https://music.amazon.com/');
+  const root=w.document.querySelector('music-transport');
+  const shadow=root.attachShadow({mode:'open'});
+  shadow.innerHTML='<span slot="title">Radio</span><music-button icon-name="pause"></music-button>'+
+    '<music-button icon-name="next" disabled></music-button><span id="totalTime">2:80</span>';
+  const snap=JSON.parse(await command(w,'amazon_music','inspect'));
+  assert.deepEqual([snap.title,snap.playing,snap.next,snap.duration],['Radio',true,false,0]);
+  root.hidden=true;
+  assert.equal(await command(w,'amazon_music','toggle',0,snap.token),null);
+});
