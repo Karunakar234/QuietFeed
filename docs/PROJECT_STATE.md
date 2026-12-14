@@ -1,5 +1,9 @@
 # Project State
 
+## QF-109 — Social drafts and dialog return (2026-12-14)
+
+X, Threads and LinkedIn fixtures showed that Page Shortcuts and a website search link could leave the page while an inline post, reply or message had text in it. A closed dialog that the site hides instead of removing also kept blocking the mini-player, Picture in Picture, music dock commands and shortcuts. Signed-in composers, real dialog markup and on-device media still need checking.
+
 ## QF-108 — Facebook Reels gestures and comments (2026-12-14)
 
 Facebook Reels fixtures reproduced unintended Like presses after swipes and stale playback restoration after comments. Instagram and TikTok prompt and editor fixtures passed. Native gestures, signed-in playback and one-Reel snapping remain unverified.

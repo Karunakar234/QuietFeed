@@ -1,3 +1,12 @@
+function shownModal() {
+  // Sites may hide a dismissed dialog instead of removing it. Visibility is not
+  // a signal: the mini-player itself hides the rest of the page with it.
+  return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
+    if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+    for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+    return true;
+  });
+}
 const hosts = { youtube:'m.youtube.com', youtube_music:'music.youtube.com', spotify:'open.spotify.com',
                 amazon_music:'music.amazon.com', pandora:'www.pandora.com' };
 // Keep only the latest inspection for this document. A token sent to Swift must
@@ -21,7 +30,7 @@ const restrictedPage = () => {
     /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
 };
 if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[service] || restrictedPage() ||
-    document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return invalidate();
+    shownModal()) return invalidate();
 const visible = el => {
   if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);

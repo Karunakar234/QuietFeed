@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-109 — Social drafts and dialog return (2026-12-14)
+
+On X, Threads and LinkedIn, Page Shortcuts are hidden while a visible editor has text, and website search does not follow a search link away from a draft. Mini-player, Picture in Picture, music dock and shortcut guards now ignore dialogs that are hidden, inert, aria-hidden or inside a display:none container.
+
 ## QF-108 — Facebook Reels gestures and comments (2026-12-14)
 
 Facebook Reels rejects swipes and taps across different videos for double-tap Like. Closing comments no longer restores the previous position to a changed or offscreen Reel.

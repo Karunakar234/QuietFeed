@@ -1,3 +1,12 @@
+function shownModal() {
+  // Sites may hide a dismissed dialog instead of removing it. Visibility is not
+  // a signal: the mini-player itself hides the rest of the page with it.
+  return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
+    if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+    for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+    return true;
+  });
+}
 const state = window.__quietFeedMiniVideo;
 const video = state?.element?.deref?.();
 function current() {
@@ -9,7 +18,7 @@ function current() {
       (state.streaming && (video.loop || video.closest('.ad-showing,.ad-interrupting'))) ||
       !video.matches('video.quietfeed-mini-player-video') || video.ended || video.error ||
       video.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"]') ||
-      document.querySelector('dialog[open], [aria-modal="true"]:not([aria-hidden="true"])')) return false;
+      shownModal()) return false;
   const rect=video.getBoundingClientRect(), style=getComputedStyle(video);
   return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0';
 }

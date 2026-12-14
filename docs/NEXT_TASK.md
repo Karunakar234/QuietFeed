@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-109 — Social drafts and dialog return (2026-12-14)
+
+Review Netflix, Prime Video and Disney+ for player shortcuts, the mini-player and Picture in Picture after profile pickers and episode dialogs close but stay hidden in the page. On a signed-in iPhone, type an unsent X, Threads and LinkedIn post, reply and message. Confirm that shortcuts hide and that a search keeps the draft. After closing a media viewer, confirm the mini-player, Picture in Picture and shortcuts recover. The device checklist covers QF-107 to QF-109; keep prior native checks open.
+
 ## QF-108 — Facebook Reels gestures and comments (2026-12-14)
 
 Review X, Threads and LinkedIn for draft preservation, feed navigation and media after returning from dialogs. On a signed-in iPhone, check Facebook Reels snapping, swipe then tap, double tap, comments, rotation and video recycling. Verify Instagram and TikTok comment scrolling after app prompts. Keep prior native checks open.

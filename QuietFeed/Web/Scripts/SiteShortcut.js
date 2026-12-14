@@ -1,4 +1,13 @@
 // These standalone bridges share the restricted-page contract in search-media-bridge.test.js.
+function shownModal() {
+  // Sites may hide a dismissed dialog instead of removing it. Visibility is not
+  // a signal: the mini-player itself hides the rest of the page with it.
+  return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
+    if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+    for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+    return true;
+  });
+}
 const restrictedPage = () => {
   const sensitive = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth|oauth2|authorize|password|checkout|payment|register|callback|account|accounts|billing|purchase|wallet|security|reset-password)(?:\/|$)/i;
   // A hash route can switch screens. Ordinary fragments and query text are not routes.
@@ -17,8 +26,20 @@ const blockingDialog = () => Array.from(document.querySelectorAll('[role="dialog
   const rect=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
   return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0';
 });
+// Leaving the page discards a half-written post, reply or message on these sites.
+const unsentDraft = () => Array.from(document.querySelectorAll(
+  'textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)'
+)).some(el => {
+  if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-readonly="true"]') ||
+      el.disabled || el.readOnly) return false;
+  const text=(el.matches('textarea') ? el.value : el.textContent) || '';
+  if (!text.replace(/[\s\u200b-\u200d\ufeff]/g,'')) return false;
+  const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
+  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none';
+});
 if (location.origin !== 'https://' + expectedHost || restrictedPage() || blockingDialog() ||
-    document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) {
+    (social && unsentDraft()) ||
+    shownModal()) {
   delete window.__quietFeedShortcuts;
   return [];
 }

@@ -889,9 +889,9 @@ for (const {id,base_url} of socialSites) {
     assert.equal(old.value,'');
   });
 
-  test(id+' social navigation ignores drafts and rechecks a link moved into a feed',t=>{
-    const w=page('<div contenteditable="true"><a href="/draft">Messages</a></div>'+
-      '<div role="feed"><a href="/post">Saved</a></div><nav><a href="/alerts">Notifications</a></nav>',base_url);
+  test(id+' social navigation ignores feed links and rechecks a link moved into a feed',t=>{
+    // A link inside a non-empty editor is now covered by the unsent-draft test below.
+    const w=page('<div role="feed"><a href="/post">Saved</a></div><nav><a href="/alerts">Notifications</a></nav>',base_url);
     t.after(()=>w.close());
     let clicks=0;
     w.document.onclick=e=>{e.preventDefault();clicks++;};
@@ -912,6 +912,72 @@ for (const {id,base_url} of socialSites) {
     assert.equal(w.document.querySelector('textarea').value,'draft');
   });
 }
+
+for (const {id,base_url} of socialSites) {
+  test(id+' an unsent inline draft hides navigation shortcuts until it is cleared',t=>{
+    const w=page('<nav><a href="/messages">Messages</a></nav>'+
+      '<div role="textbox" contenteditable="true" id="post"><p>half-written post</p></div>'+
+      '<textarea id="reply"></textarea>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    const post=w.document.querySelector('#post'), reply=w.document.querySelector('#reply');
+    assert.deepEqual(siteItems(w,true),[]);
+    // Empty composers keep only placeholders, line breaks or zero-width characters.
+    post.innerHTML='<p><br></p>​';
+    assert.deepEqual(siteItems(w,true),['Messages']);
+    // Typing after the menu opened must not let the selection navigate away.
+    reply.value='reply in progress';
+    assert.deepEqual(siteItems(w,true,'Messages'),[]);
+    assert.equal(clicks,0);
+    assert.equal(reply.value,'reply in progress');
+    reply.value='';
+    assert.deepEqual(siteItems(w,true),['Messages']);
+    assert.deepEqual(siteItems(w,true,'Messages'),['Messages']);
+    assert.equal(clicks,1);
+  });
+
+  test(id+' website search keeps an unsent draft by not following a search link',async t=>{
+    const w=page('<textarea>reply in progress</textarea><nav><a href="/search" aria-label="Search">Search</a></nav>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.equal(clicks,0);
+    assert.equal(w.document.querySelector('textarea').value,'reply in progress');
+    // A search overlay in the same page leaves the draft where it is.
+    w.document.querySelector('nav').innerHTML='<button aria-label="Search"></button><input type="search" hidden>';
+    w.document.querySelector('nav button').onclick=()=>{w.document.querySelector('nav input').hidden=false;};
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(w.document.querySelector('nav input').value,'topic');
+    assert.equal(w.document.querySelector('textarea').value,'reply in progress');
+  });
+}
+
+test('a dismissed dialog left hidden in the page does not block media controls',async()=>{
+  for (const closed of [
+    '<div role="dialog" aria-modal="true" hidden></div>',
+    '<div style="display:none"><div role="dialog" aria-modal="true"></div></div>',
+    '<div inert><div role="dialog" aria-modal="true"></div></div>',
+    '<div aria-hidden="true"><dialog open></dialog></div>'
+  ]) {
+    const w=page(closed+'<video></video>');
+    const v=media(w.document.querySelector('video'));
+    v.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=v;};
+    assert.equal(w.eval(miniScript(true,false)),true,closed);
+    assert.equal(await miniStatus(w),true,closed);
+    assert.equal(w.eval(miniScript(false,false)),true);
+    w.document.pictureInPictureEnabled=true;
+    assert.equal(await startPiP(w),true,closed);
+    const player='<div class="Tuner" id="transport"><button aria-label="Play"></button><span data-qa="playing_track_title" id="nowPlayingTitle">Title</span></div>';
+    assert.notEqual(await command(page(closed+player,'https://www.pandora.com'),'pandora','inspect'),null,closed);
+    w.close();
+  }
+  // A dialog that is still showing keeps blocking, including one sized only by its fixed content.
+  const w=page('<div role="dialog" aria-modal="true" style="height:0"></div><video></video>');
+  media(w.document.querySelector('video'));
+  assert.equal(w.eval(miniScript(true,false)),false);
+});
 
 test('search only writes inside an active provider search dialog',async t=>{
   const w=page('<input type="search"><dialog open aria-label="Search"><input type="search" id="active"></dialog>','https://x.com/');

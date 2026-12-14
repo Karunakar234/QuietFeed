@@ -1222,11 +1222,20 @@ final class WebModel: NSObject {
         }
         webView.evaluateJavaScript("""
         (function () {
+          function shownModal() {
+            // Sites may hide a dismissed dialog instead of removing it. Visibility is not
+            // a signal: the mini-player itself hides the rest of the page with it.
+            return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
+              if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+              for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+              return true;
+            });
+          }
           var selectedVideo = null;
           if (\(enabled ? "true" : "false")) {
             var streaming = \(streaming ? "true" : "false");
             if (document.fullscreenElement || document.pictureInPictureElement ||
-                document.querySelector('dialog[open], [aria-modal="true"]:not([aria-hidden="true"])')) return false;
+                shownModal()) return false;
             var videos = Array.from(document.querySelectorAll('video'));
             // WebKit may report the video's presentation before the document catches up.
             if (videos.some(video => video.webkitDisplayingFullscreen ||
@@ -1413,8 +1422,17 @@ final class WebModel: NSObject {
                 return
             }
             let value = try? await self.webView.callAsyncJavaScript("""
+            function shownModal() {
+              // Sites may hide a dismissed dialog instead of removing it. Visibility is not
+              // a signal: the mini-player itself hides the rest of the page with it.
+              return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
+                if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+                for (let n = m; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+                return true;
+              });
+            }
             if (document.pictureInPictureEnabled === false || document.pictureInPictureElement || document.fullscreenElement ||
-                document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return false;
+                shownModal()) return false;
             if (music && location.origin !== 'https://music.youtube.com') return false;
             const selector = music ? '#movie_player video.html5-main-video,ytmusic-player video' : 'video';
             let video = null, best = -1;
