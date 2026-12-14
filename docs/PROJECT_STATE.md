@@ -1,5 +1,9 @@
 # Project State
 
+## QF-089 — Phase 6 system playback (2026-12-14)
+
+YouTube Music can request system Picture in Picture for eligible visible music videos. Twitch can keep the audio session active when its stream remains audible in the background. The registry still requires device validation. No system playback behavior is guaranteed.
+
 ## QF-088 — Phase 5 streaming mini-player (2026-12-14)
 
 The streaming registry now reports conditional in-app video minimization for 16 services. A compatible main-document player must be active. Confirm on signed-in devices before marking individual services verified. System PiP, DRM and background policies are unchanged.

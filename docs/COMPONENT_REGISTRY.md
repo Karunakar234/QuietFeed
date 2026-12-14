@@ -26,6 +26,7 @@ Check this registry before adding a type.
 | `ObsidianGlassSurface` | `QuietFeed/Theme/ObsidianGlass.swift` | Shared efficient glass treatment and provider accents | App UI |
 | `PlatformBrandIcon` | `QuietFeed/Theme/ObsidianGlass.swift` | Central provider icon rendering | Home/control screens; some marks are drawn fallbacks |
 | `HomeScreen` | `QuietFeed/Screens/HomeScreen.swift` | Home sections, favorites, search, routing | Main tab |
+| `WebModel.startPictureInPicture` | `QuietFeed/Web/WebModel.swift` | Request-scoped system presentation, inline return and background close | Supported video services and eligible YouTube Music videos |
 | `WebModel.checkMiniVideo` | `QuietFeed/Web/WebModel.swift` | Validates the minimized video before playback commands and foreground recovery | PlatformScreen monitors only while minimized and active |
 | `PlatformScreen` | `QuietFeed/Screens/PlatformScreen.swift` | Browser toolbar, overlays, mini-player/full-page presentation | Root overlay |
 | `SavedLibraryScreen` | `QuietFeed/Screens/UniversalLibraryScreen.swift` | Universal library/search/filter/detail surfaces | Home/routes |

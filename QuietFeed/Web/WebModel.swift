@@ -430,6 +430,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var playbackStateHandler: ((PlaybackPhase, Double, Double?) -> Void)?
     @ObservationIgnored private var isApplicationActive = true
     @ObservationIgnored private var backgroundGeneration = 0
+    @ObservationIgnored private var pictureInPictureRequest: String?
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
     @ObservationIgnored private var wasPlayingBeforeAudioInterruption = false
@@ -1031,6 +1032,7 @@ final class WebModel: NSObject {
     func shutdown() {
         cancelWebsiteSearch()
         guard !hasShutdown else { return }
+        exitPictureInPicture()
         hasShutdown = true
         logPrimeLifecycle("shutdown")
         cancelAuthCheck()
@@ -1086,9 +1088,9 @@ final class WebModel: NSObject {
             return
         }
         wasPlayingBeforeAudioInterruption = false
-        // Prime's own player owns interruption recovery. The first document media
+        // Prime and Twitch own interruption recovery. The first document media
         // element may be a preview rather than the active player (or live in a child frame).
-        guard platform.id != "amazon_prime" else {
+        guard platform.id != "amazon_prime", platform.id != "twitch" else {
             logPrimeLifecycle("audio-recovery-provider-owned")
             return
         }
@@ -1116,12 +1118,9 @@ final class WebModel: NSObject {
         if platform.id == "youtube" || platform.id == "youtube_music" {
             webView.evaluateJavaScript("window.__quietFeedEndSearch?.()")
         }
+        exitPictureInPicture()
         logPrimeLifecycle("park")
         backgroundGeneration += 1
-        if platform.id == "amazon_prime" {
-            pictureInPictureCloseTask?.cancel()
-            pictureInPictureCloseTask = nil
-        }
         isVideoFullscreen = false
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) { media.pause(); });
@@ -1135,10 +1134,7 @@ final class WebModel: NSObject {
         logPrimeLifecycle("unpark")
         isApplicationActive = true
         backgroundGeneration += 1
-        if platform.id == "amazon_prime" {
-            pictureInPictureCloseTask?.cancel()
-            pictureInPictureCloseTask = nil
-        }
+        resetPictureInPicture()
         webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
     }
 
@@ -1717,13 +1713,26 @@ final class WebModel: NSObject {
     """
 
     /// Back in QuietFeed, the video returns from the floating window to the page and keeps playing.
+    private func resetPictureInPicture() {
+        pictureInPictureCloseTask?.cancel()
+        pictureInPictureCloseTask = nil
+        pictureInPictureRequest = nil
+        isPictureInPictureActive = false
+    }
+
     func exitPictureInPicture() {
+        guard pictureInPictureRequest != nil || pictureInPictureCloseTask != nil else { return }
+        resetPictureInPicture()
         webView.evaluateJavaScript("""
         (function () {
-          document.querySelectorAll('video').forEach(function (video) {
-            if (video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode('inline');
-          });
-          if (document.pictureInPictureElement && document.exitPictureInPicture) {
+          const owner = window.__quietFeedPiP;
+          if (!owner) return;
+          const video = owner.video.deref();
+          owner.detach();
+          if (!video) return;
+          if (video.webkitPresentationMode === 'picture-in-picture') {
+            video.webkitSetPresentationMode('inline');
+          } else if (document.pictureInPictureElement === video && document.exitPictureInPicture) {
             document.exitPictureInPicture().catch(function () {});
           }
         })();
@@ -1731,55 +1740,87 @@ final class WebModel: NSObject {
     }
 
     func startPictureInPicture(completion: @escaping (Bool) -> Void) {
-        guard !hasShutdown, activeTab == nil,
+        guard !hasShutdown, activeTab == nil, !isVideoFullscreen, pictureInPictureRequest == nil,
+              let url = webView.url, url.scheme == "https",
+              WatchLaterLinkValidator.validate(url, platforms: [platform]) != nil,
               PlatformPlaybackCapabilities.forPlatform(platform.id).pictureInPicture.isAvailable else {
             completion(false)
             return
         }
+        let request = UUID().uuidString
+        pictureInPictureRequest = request
+        pictureInPictureCloseTask?.cancel()
+        pictureInPictureCloseTask = nil
         Task { @MainActor [weak self] in
-            guard let self, !self.hasShutdown else { completion(false); return }
-            let value = try? await self.webView.callAsyncJavaScript("""
-            var videos = Array.from(document.querySelectorAll('video'));
-            var video = null, best = -1;
-            videos.forEach(function (candidate) {
-              if (candidate.paused || candidate.ended || candidate.error || candidate.readyState < 2 ||
-                  !candidate.videoWidth || candidate.closest('[hidden],[inert],[aria-hidden="true"]')) return;
-              var rect = candidate.getBoundingClientRect(), style = getComputedStyle(candidate);
-              var width = Math.min(innerWidth, rect.right) - Math.max(0, rect.left);
-              var height = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
-              if (width <= 0 || height <= 0 || style.visibility !== 'visible' || Number(style.opacity) === 0) return;
-              var score = width * height + (candidate.muted || candidate.volume <= 0 ? 0 : innerWidth * innerHeight);
-              if (score > best) { video = candidate; best = score; }
-            });
-            if (!video || video.disablePictureInPicture || video.hasAttribute('disablepictureinpicture')) return false;
-            if (!video.__quietfeedPictureInPictureObserver) {
-              video.__quietfeedPictureInPictureObserver = true;
-              var report = function () {
-                var active = video.webkitPresentationMode === 'picture-in-picture' ||
-                  document.pictureInPictureElement === video;
-                window.webkit.messageHandlers.stillfeed.postMessage({
-                  type: 'pictureInPictureStatus', active: active
-                });
-              };
-              video.addEventListener('enterpictureinpicture', report);
-              video.addEventListener('leavepictureinpicture', report);
-              video.addEventListener('webkitpresentationmodechanged', report);
+            guard let self, !self.hasShutdown, self.pictureInPictureRequest == request else {
+                completion(false)
+                return
             }
+            let value = try? await self.webView.callAsyncJavaScript("""
+            if (document.pictureInPictureEnabled === false || document.pictureInPictureElement || document.fullscreenElement ||
+                document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return false;
+            if (music && location.origin !== 'https://music.youtube.com') return false;
+            const selector = music ? '#movie_player video.html5-main-video,ytmusic-player video' : 'video';
+            let video = null, best = -1;
+            for (const candidate of document.querySelectorAll(selector)) {
+              if (candidate.paused || candidate.ended || candidate.error || candidate.readyState < 2 ||
+                  !candidate.videoWidth || candidate.webkitDisplayingFullscreen ||
+                  candidate.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"]')) continue;
+              const rect = candidate.getBoundingClientRect(), style = getComputedStyle(candidate);
+              const width = Math.min(innerWidth, rect.right) - Math.max(0, rect.left);
+              const height = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
+              if (width <= 0 || height <= 0 || style.visibility !== 'visible' || Number(style.opacity) === 0) continue;
+              const score = width * height + (candidate.muted || candidate.volume <= 0 ? 0 : innerWidth * innerHeight);
+              if (score > best) { video = candidate; best = score; }
+            }
+            if (!video || video.disablePictureInPicture || video.hasAttribute('disablepictureinpicture') ||
+                video.webkitPresentationMode === 'picture-in-picture') return false;
+            window.__quietFeedPiP?.detach();
+            const source = video.currentSrc, url = location.href;
+            const events = ['enterpictureinpicture','leavepictureinpicture','webkitpresentationmodechanged'];
+            const active = () => video.webkitPresentationMode === 'picture-in-picture' ||
+              document.pictureInPictureElement === video;
+            const detach = () => {
+              events.forEach(name=>video.removeEventListener(name, report));
+              if (window.__quietFeedPiP === owner) delete window.__quietFeedPiP;
+            };
+            const owner = {id: requestID, video: new WeakRef(video), detach};
+            const report = () => {
+              if (window.__quietFeedPiP !== owner) return;
+              const showing = active();
+              if (!showing) {
+                detach();
+                window.__quietFeedPiP = {id:requestID, video:new WeakRef(video), source, url,
+                  detach() { if (window.__quietFeedPiP===this) delete window.__quietFeedPiP; }};
+              }
+              window.webkit?.messageHandlers?.stillfeed?.postMessage({
+                type:'pictureInPictureStatus', active:showing, requestID
+              });
+            };
+            window.__quietFeedPiP = owner;
+            events.forEach(name=>video.addEventListener(name, report));
             try {
-              if (video.webkitSupportsPresentationMode && video.webkitSupportsPresentationMode('picture-in-picture')) {
+              if (video.webkitSupportsPresentationMode?.('picture-in-picture') && video.webkitSetPresentationMode) {
                 video.webkitSetPresentationMode('picture-in-picture');
-                return true;
-              }
-              if (video.requestPictureInPicture) {
+                for (let i=0; i<20 && !active() && window.__quietFeedPiP===owner; i++) {
+                  await new Promise(resolve=>setTimeout(resolve,50));
+                }
+              } else if (document.pictureInPictureEnabled !== false && video.requestPictureInPicture) {
                 await video.requestPictureInPicture();
-                return true;
               }
-            } catch (error) { return false; }
+              if (window.__quietFeedPiP===owner && active()) return true;
+            } catch {}
+            detach();
             return false;
-            """, arguments: [:], in: nil, contentWorld: .page)
-            guard !self.hasShutdown else { completion(false); return }
-            let succeeded = value as? Bool == true
-            if succeeded { self.isPictureInPictureActive = true }
+            """, arguments: ["music": self.platform.id == "youtube_music", "requestID": request],
+                 in: nil, contentWorld: .page)
+            guard self.pictureInPictureRequest == request else { completion(false); return }
+            let succeeded = value as? Bool == true && !self.hasShutdown && self.activeTab == nil && self.webView.url == url
+            if succeeded {
+                self.isPictureInPictureActive = true
+            } else {
+                self.exitPictureInPicture()
+            }
             completion(succeeded)
         }
     }
@@ -1796,8 +1837,6 @@ final class WebModel: NSObject {
         guard !hasShutdown else { return }
         logPrimeLifecycle("app-active")
         isApplicationActive = true
-        pictureInPictureCloseTask?.cancel()
-        pictureInPictureCloseTask = nil
         // Foregrounding must mirror SwiftUI's player state. This only toggles page styling;
         // it does not navigate, replace the media element, or disturb playback state.
         backgroundGeneration += 1
@@ -1813,23 +1852,26 @@ final class WebModel: NSObject {
         exitPictureInPicture()
     }
 
-    private func pictureInPictureDidStop() {
-        // Prime has no app-initiated PiP support. Do not schedule a blanket
-        // pause in response to a provider presentation-mode transition.
-        if platform.id == "amazon_prime" {
-            logPrimeLifecycle("pip-stopped-provider-owned")
-            return
-        }
-        guard !isApplicationActive else { return }
+    private func pictureInPictureDidStop(request: String) {
         pictureInPictureCloseTask?.cancel()
         pictureInPictureCloseTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled, let self, !self.hasShutdown, !self.isApplicationActive else { return }
-            _ = try? await self.webView.evaluateJavaScript(
-                "document.querySelectorAll('video').forEach(function (video) { video.pause(); });"
-            )
+            guard !Task.isCancelled, let self, !self.hasShutdown,
+                  self.pictureInPictureRequest == nil else { return }
+            _ = try? await self.webView.callAsyncJavaScript("""
+            const owner = window.__quietFeedPiP;
+            if (!owner || owner.id !== requestID) return;
+            const video = owner.video.deref();
+            owner.detach();
+            if (!shouldPause || !video?.isConnected || owner.url !== location.href ||
+                owner.source !== video.currentSrc || video.paused || video.ended ||
+                video.webkitPresentationMode === 'picture-in-picture' || document.pictureInPictureElement) return;
+            video.pause();
+            """, arguments: ["requestID": request, "shouldPause": !self.isApplicationActive],
+                 in: nil, contentWorld: .page)
         }
     }
+
 
     /// Read-only copy of the recent diagnostics for the Platform Health view. Doesn't create a WebView.
     var diagnosticsSnapshot: PlaybackDiagnostics { diagnostics }
@@ -1852,12 +1894,27 @@ final class WebModel: NSObject {
     /// which media the person actually has playing, so a paused song stays paused.
     func notePlaybackBeforeBackground() {
         guard !hasShutdown else { return }
-        guard playsInBackground else { return }
+        guard playsInBackground, activeTab == nil else { return }
+        let twitch = platform.id == "twitch"
+        if twitch {
+            guard let url = webView.url,
+                  let link = WatchLaterLinkValidator.validate(url, platforms: [platform]),
+                  link.hasStableContentID || Self.isLiveChannel(platformID: platform.id, url: url) else { return }
+        }
         webView.evaluateJavaScript("""
         document.querySelectorAll('video, audio').forEach(function (media) {
+          if (\(twitch ? "true" : "false")) {
+            delete media.__quietfeedWasPlaying;
+            if (media.tagName !== 'VIDEO' || media.loop || media.readyState < 2 || !media.videoWidth ||
+                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],.ad-showing')) return;
+            var rect = media.getBoundingClientRect(), style = getComputedStyle(media);
+            if (media.webkitPresentationMode !== 'picture-in-picture' && document.pictureInPictureElement !== media &&
+                (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= innerHeight ||
+                 rect.left >= innerWidth || rect.right <= 0 || style.visibility !== 'visible' || style.opacity === '0')) return;
+          }
           media.__quietfeedWasPlaying = !media.paused && !media.ended && !media.muted &&
             media.volume > 0 && !media.error && media.currentSrc
-              ? {source: media.currentSrc, generation: \(backgroundGeneration)} : null;
+              ? {source: media.currentSrc, url: location.href, generation: \(backgroundGeneration)} : null;
         });
         """)
     }
@@ -1867,9 +1924,9 @@ final class WebModel: NSObject {
     /// apps' audio, and leaving QuietFeed with a paused video shouldn't stop someone's music.
     func continuePlaybackInBackground() {
         guard !hasShutdown else { return }
-        guard playsInBackground, !isApplicationActive else { return }
+        guard playsInBackground, !isApplicationActive, activeTab == nil else { return }
         let generation = backgroundGeneration
-        // Other music sites own their transport. Keep their existing audio
+        // Twitch and music sites outside YouTube own their transport. Keep their existing audio
         // session available only if they are still playing on background entry.
         let mayResume = platform.id == "youtube" || platform.id == "youtube_music"
         let source = """
@@ -1879,7 +1936,7 @@ final class WebModel: NSObject {
             var previous = media.__quietfeedWasPlaying;
             if (!previous || previous.generation !== \(generation)) return;
             delete media.__quietfeedWasPlaying;
-            if (previous.source !== media.currentSrc || media.ended || media.error ||
+            if (previous.url !== location.href || previous.source !== media.currentSrc || media.ended || media.error ||
                 media.muted || media.volume <= 0) return;
             if (media.paused) {
               if (!\(mayResume ? "true" : "false")) return;
@@ -1891,7 +1948,7 @@ final class WebModel: NSObject {
         })();
         """
         webView.evaluateJavaScript(source) { [weak self] result, _ in
-            guard let self, !self.hasShutdown, !self.isApplicationActive,
+            guard let self, !self.hasShutdown, !self.isApplicationActive, self.activeTab == nil,
                   self.backgroundGeneration == generation,
                   let resumed = result as? Int, resumed > 0 else { return }
             #if canImport(AVFAudio) && !os(macOS)
@@ -3687,9 +3744,13 @@ final class WebModel: NSObject {
         case "pictureInPictureStatus":
             guard PlatformPlaybackCapabilities.forPlatform(platform.id).pictureInPicture.isAvailable,
                   message.frameInfo.isMainFrame else { return }
-            let wasActive = isPictureInPictureActive
-            isPictureInPictureActive = (body["active"] as? Bool) ?? false
-            if wasActive && !isPictureInPictureActive { pictureInPictureDidStop() }
+            guard let request = body["requestID"] as? String, request == pictureInPictureRequest,
+                  let active = body["active"] as? Bool else { return }
+            isPictureInPictureActive = active
+            if !active {
+                pictureInPictureRequest = nil
+                pictureInPictureDidStop(request: request)
+            }
         #if DEBUG
         case "debug":
             print("[QF-TAP]", body["message"] as? String ?? "")
@@ -3827,6 +3888,7 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard !hasShutdown else { return }
         isVideoFullscreen = false
+        resetPictureInPicture()
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
         clearPrimeFrameState()
         siteNavAnchor = .missing
@@ -3971,6 +4033,7 @@ extension WebModel: WKNavigationDelegate {
         primePlaybackStalled = false
         cancelLoadWatchdog()
         isVideoFullscreen = false
+        resetPictureInPicture()
         diagnostics.record(.processTerminated)
         // Reload after a crash, but not forever: a page that keeps taking its process down
         // (out of memory, say) would otherwise reload, crash and drain the battery in a loop.

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-089 — Phase 6 system playback (2026-12-14)
+
+When native testing resumes, run MediaPlaybackEngineTests and PlatformCapabilitiesTests. Verify YouTube Music audio-only and video modes, provider denial and inline return. Check Twitch live, VOD, pause, backgrounding, interruption recovery and media changes after PiP closes. Record actual iPhone results separately from fixture coverage.
+
 ## QF-088 — Phase 5 streaming mini-player (2026-12-14)
 
 When native validation resumes, run MediaPlaybackEngineTests and check streaming playback on a signed-in iPhone. Exercise Twitch live, Tubi, Pluto TV and a subscription service. Test failed minimization, landscape, VoiceOver, background return, player replacement, close and expand. Confirm provider restrictions leave the original page usable. Record results per service.

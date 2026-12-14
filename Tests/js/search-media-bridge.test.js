@@ -17,7 +17,8 @@ function miniScript(enabled,streaming) {
 const mini = miniScript(true,false);
 const miniStatus = (w,toggle=false) =>
   w.eval('(async function(toggle){'+extract('static let miniVideoStatusScript')+'})')(toggle);
-const remember = extract('func notePlaybackBeforeBackground').replaceAll('\\(backgroundGeneration)', '7');
+const rememberFor = twitch => extract('func notePlaybackBeforeBackground').replaceAll('\\(twitch ? "true" : "false")',String(twitch)).replaceAll('\\(backgroundGeneration)', '7');
+const remember = rememberFor(false);
 const resume = extract('func continuePlaybackInBackground').replaceAll('\\(generation)', '7');
 function page(html, url = 'https://example.org/') {
   const {window} = new JSDOM(html, {runScripts:'outside-only',url});
@@ -143,17 +144,21 @@ test('pending suggestions stop when navigation changes the route or the user can
   }
 });
 
+const startPiP=(w,music=false,id='pip-1')=>w.eval('(async function(music,requestID){'+extract('func startPictureInPicture')+'})')(music,id);
+const stopPiP=(w,shouldPause,id='pip-1')=>w.eval('(async function(shouldPause,requestID){'+extract('func pictureInPictureDidStop')+'})')(shouldPause,id);
+
 test('Picture in Picture selects active video and respects provider denial',async()=>{
-  const script=extract('func startPictureInPicture');
+
   const w=page('<video></video><video></video>');
   const [preview,player]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
   preview.muted=true;
   let calls=0;
   preview.requestPictureInPicture=async()=>assert.fail('preview selected');
-  player.requestPictureInPicture=async()=>{calls++};
-  const start=()=>w.eval('(async function(){'+script+'})()');
+  player.requestPictureInPicture=async()=>{calls++;w.document.pictureInPictureElement=player};
+  const start=()=>startPiP(w);
   assert.equal(await start(),true);
   assert.equal(calls,1);
+  w.document.pictureInPictureElement=null;
   player.setAttribute('disablepictureinpicture','');
   assert.equal(await start(),false);
   assert.equal(calls,1);
@@ -491,4 +496,81 @@ test('a paused in-progress stream can shrink and a rejected play request returns
   assert.equal(w.eval(miniScript(true,true)),true);
   assert.equal(await miniStatus(w,true),false);
   assert.equal(v.currentTime,22);
+});
+
+test('YouTube Music PiP uses the visible video player and verifies WebKit presentation',async()=>{
+  const w=page('<video></video><ytmusic-player><video></video></ytmusic-player>','https://music.youtube.com/watch?v=abc');
+  const [preview,v]=Array.from(w.document.querySelectorAll('video'),x=>media(x));
+  preview.requestPictureInPicture=async()=>assert.fail('preview selected');
+  const messages=[];
+  w.webkit={messageHandlers:{stillfeed:{postMessage:m=>messages.push(m)}}};
+  v.webkitSupportsPresentationMode=mode=>mode==='picture-in-picture';
+  v.webkitSetPresentationMode=mode=>{
+    v.webkitPresentationMode=mode;
+    v.dispatchEvent(new w.Event('webkitpresentationmodechanged'));
+  };
+  assert.equal(await startPiP(w,true),true);
+  assert.equal(messages.length,1);
+  assert.equal(messages[0].requestID,'pip-1');
+  assert.equal(messages[0].active,true);
+  w.eval(extract('func exitPictureInPicture'));
+  assert.equal(v.webkitPresentationMode,'inline');
+  assert.equal(w.__quietFeedPiP,undefined);
+  assert.equal(messages.length,1);
+});
+test('music PiP rejects audio-only, hidden, paused, advertising and unsupported players',async()=>{
+  for(const html of ['<audio></audio>','<video></video>','<ytmusic-player hidden><video></video></ytmusic-player>',
+    '<ytmusic-player class="ad-showing"><video></video></ytmusic-player>','<ytmusic-player><video disablepictureinpicture></video></ytmusic-player>']){
+    const w=page(html,'https://music.youtube.com/');
+    for(const v of w.document.querySelectorAll('video')) media(v).requestPictureInPicture=async()=>assert.fail('ineligible');
+    assert.equal(await startPiP(w,true),false);
+  }
+  const w=page('<ytmusic-player><video></video></ytmusic-player>','https://music.youtube.com/');
+  const v=media(w.document.querySelector('video'),true);
+  v.requestPictureInPicture=async()=>assert.fail('paused');
+  assert.equal(await startPiP(w,true),false);
+  v.paused=false;
+  w.document.pictureInPictureEnabled=false;
+  assert.equal(await startPiP(w,true),false);
+  w.document.pictureInPictureEnabled=true;
+  v.requestPictureInPicture=async()=>{};
+  assert.equal(await startPiP(w,true),false);
+  assert.equal(w.__quietFeedPiP,undefined);
+});
+test('a background PiP close affects only the original, unchanged player and request',async()=>{
+  for(const variant of ['normal','foreground','switched-before-close','new-source','new-page','different-request','removed','new-pip']){
+    const w=page('<video></video><video></video>');
+    const [v,other]=Array.from(w.document.querySelectorAll('video'),x=>media(x));
+    let pauses=0;
+    v.pause=()=>pauses++;
+    other.pause=()=>assert.fail('paused unrelated video');
+    v.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=v};
+    assert.equal(await startPiP(w),true);
+    if(variant==='switched-before-close') v.currentSrc='another';
+    w.document.pictureInPictureElement=null;
+    v.dispatchEvent(new w.Event('leavepictureinpicture'));
+    if(variant==='new-source') v.currentSrc='changed';
+    if(variant==='new-page') w.history.pushState({},'','/next');
+    if(variant==='removed') v.remove();
+    if(variant==='new-pip') w.document.pictureInPictureElement=other;
+    await stopPiP(w,variant!=='foreground',variant==='different-request'?'prior':'pip-1');
+    assert.equal(pauses,variant==='normal'?1:0,variant);
+  }
+});
+test('Twitch only keeps an audible playing stream eligible and never restarts a paused stream',()=>{
+  for(const variant of ['playing','paused','muted','hidden','offscreen','preview','audio','new-page','replaced','stopped']){
+    const w=page(variant==='audio'?'<audio></audio>':'<video></video>','https://www.twitch.tv/example');
+    const v=media(w.document.querySelector('audio,video'),variant==='paused');
+    v.play=()=>assert.fail('forced playback');
+    if(variant==='muted') v.muted=true;
+    if(variant==='hidden') v.hidden=true;
+    if(variant==='offscreen') v.getBoundingClientRect=()=>({width:200,height:110,left:0,right:200,top:-300,bottom:-190});
+    if(variant==='preview') v.dataset.preview='true';
+    w.eval(rememberFor(true));
+    if(variant==='new-page') w.history.pushState({},'','/another');
+    if(variant==='replaced') v.currentSrc='other';
+    if(variant==='stopped') v.paused=true;
+    assert.equal(enter(w),variant==='playing'?1:0,variant);
+    assert.equal(enter(w),0);
+  }
 });

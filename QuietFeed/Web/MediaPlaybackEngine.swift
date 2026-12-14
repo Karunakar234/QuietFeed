@@ -161,7 +161,7 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
                          restoration: .verified)
         case "youtube_music":
             return .init(inlinePlayback: .verified, fullscreen: .unavailable,
-                         inAppMiniPlayer: .providerControlled, pictureInPicture: .unavailable,
+                         inAppMiniPlayer: .providerControlled, pictureInPicture: .providerControlled,
                          backgroundAudio: .providerControlled, metadata: .providerControlled,
                          playbackPosition: .verified, seeking: .providerControlled,
                          externalControls: .providerControlled, airPlay: .providerControlled,
@@ -178,7 +178,8 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
             return .init(inlinePlayback: .providerControlled, fullscreen: .providerControlled,
                          inAppMiniPlayer: .providerControlled,
                          pictureInPicture: supportsPiP ? .providerControlled : .unavailable,
-                         backgroundAudio: .unavailable, metadata: .providerControlled,
+                         backgroundAudio: service == "twitch" ? .providerControlled : .unavailable,
+                         metadata: .providerControlled,
                          playbackPosition: .providerControlled, seeking: .providerControlled,
                          externalControls: .unavailable, airPlay: .providerControlled,
                          restoration: .providerControlled)

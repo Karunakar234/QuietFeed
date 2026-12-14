@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-089 — Phase 6 system playback (2026-12-14)
+
+For YouTube Music, open a playing video and choose Picture in Picture in Page Actions. Audio-only tracks stay in the music bar. Twitch, Tubi and Pluto TV also expose PiP beside the in-app shrink control when video hides the toolbar. The two presentations remain separate.
+
 ## QF-088 — Phase 5 streaming mini-player (2026-12-14)
 
 When the streaming toolbar hides, Shrink to Mini Player sits beside Page Shortcuts outside native fullscreen. Tap the minimized picture to reveal playback, expand and close. With VoiceOver active the buttons stay visible. Expanding removes the temporary layout and the injected style element.

@@ -1,5 +1,9 @@
 # Playback
 
+## QF-089 — Phase 6 system playback (2026-12-14)
+
+System PiP requires a playing, visible video, a supported provider and an observed presentation change. YouTube Music targets its main video player. The request ID scopes callbacks to one presentation. Closing PiP in the background pauses only the same video after a short delay. Foreground return detaches the observer and restores the inline player. Twitch background entry checks a recognized channel or video URL and a still-playing audible source. QuietFeed does not restart Twitch playback or take over its interruption recovery.
+
 ## QF-088 — Phase 5 streaming mini-player (2026-12-14)
 
 PlatformPlaybackCapabilities.streamingVideoIDs lists the 16 streaming services. Use validated title URLs or a Twitch channel URL for in-app minimization. Live channel eligibility does not create resume history. The bridge keeps a weak reference to the selected video and checks its source, document URL, visibility and playback state before acting. Two consecutive failed foreground checks restore the full page. A rejected playback command expands immediately. The app never clones a video or requests a stream URL.

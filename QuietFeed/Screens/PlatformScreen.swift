@@ -524,6 +524,13 @@ struct PlatformScreen: View {
                                     .frame(width: Layout.minTap, height: Layout.minTap)
                             }
                             .accessibilityLabel("Shrink to Mini Player")
+                            if let pictureInPictureAction {
+                                Button(action: pictureInPictureAction) {
+                                    Image(systemName: "pip")
+                                        .frame(width: Layout.minTap, height: Layout.minTap)
+                                }
+                                .accessibilityLabel("Picture in Picture")
+                            }
                             Button { siteAction() } label: {
                                 Image(systemName: "list.bullet.rectangle")
                                     .frame(width: Layout.minTap, height: Layout.minTap)
@@ -970,7 +977,11 @@ struct PlatformScreen: View {
     }
 
     private var pictureInPictureAction: (() -> Void)? {
-        guard session.playbackCapabilities?.pictureInPicture.isAvailable == true else { return nil }
+        #if os(macOS)
+        return nil
+        #else
+        guard session.playbackCapabilities?.pictureInPicture.isAvailable == true,
+              model?.isPictureInPictureActive != true else { return nil }
         return {
             guard let requestedModel = model else { return }
             let generation = session.playbackSnapshot.generation
@@ -978,10 +989,13 @@ struct PlatformScreen: View {
                 guard let requestedModel, model === requestedModel,
                       session.playbackSnapshot.generation == generation else { return }
                 if !succeeded {
-                    pictureInPictureExplanation = "Play an eligible video first. Picture in Picture also depends on the video, provider, and your iOS settings."
+                    pictureInPictureExplanation = platform.id == "youtube_music"
+                        ? "Open a music video and switch to Video mode. Picture in Picture needs a visible, playing video and provider support."
+                        : "Play an eligible video first. Picture in Picture also depends on the video, provider, and your iOS settings."
                 }
             }
         }
+        #endif
     }
 
     /// Passive health from observations this screen's WebModel already holds; nil model means no page opened yet.

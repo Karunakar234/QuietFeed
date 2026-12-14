@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-089 — Phase 6 system playback (2026-12-14)
+
+Added a YouTube Music Picture in Picture action for compatible video and provider-controlled Twitch audio continuity. Streaming controls now expose PiP alongside shrink on supported services. A PiP close in the background checks the original request, player, URL and source before pausing.
+
 ## QF-088 — Phase 5 streaming mini-player (2026-12-14)
 
 Added a shrink button beside Page Shortcuts during streaming playback, live Twitch channel eligibility and automatic expansion after the selected video is lost. A stale command cannot target the first video on the page. VoiceOver keeps revealed mini-player controls available.

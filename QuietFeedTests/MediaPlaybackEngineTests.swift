@@ -128,7 +128,7 @@ import Testing
         for id in expected {
             let features = PlatformPlaybackCapabilities.forPlatform(id)
             #expect(features.inAppMiniPlayer == .providerControlled)
-            #expect(features.pictureInPicture == .unavailable)
+            #expect(features.pictureInPicture.isAvailable == (id == "youtube_music"))
         }
         #expect(instagram.externalControls == .unavailable)
     }
@@ -153,10 +153,10 @@ import Testing
     }
 
     @Test func backgroundMusicRemainsProviderControlled() {
-        for id in ["youtube", "youtube_music", "spotify", "amazon_music", "pandora"] {
+        for id in ["youtube", "youtube_music", "spotify", "amazon_music", "pandora", "twitch"] {
             #expect(PlatformPlaybackCapabilities.forPlatform(id).backgroundAudio == .providerControlled)
         }
-        for id in ["amazon_prime", "netflix", "instagram", "unknown"] {
+        for id in ["amazon_prime", "netflix", "instagram", "tubi", "pluto_tv", "unknown"] {
             #expect(PlatformPlaybackCapabilities.forPlatform(id).backgroundAudio == .unavailable)
         }
     }

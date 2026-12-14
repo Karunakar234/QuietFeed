@@ -28,7 +28,7 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 |---|---|---|---|---|---|---|---|---|---|
 | Instagram (`instagram`) | IVP | IVP | NA | IVP | IVP | NA | NA | NA | NA |
 | YouTube (`youtube`) | IVP | V | V | IVP | IVP | V | IVP | IVP | NA |
-| YouTube Music (`youtube_music`) | IVP | V | V | IVP | IVP | IVP | M | IVP | IVP |
+| YouTube Music (`youtube_music`) | IVP | V | V | IVP | IVP | IVP | IVP | IVP | IVP |
 | Netflix (`netflix`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
 | Prime Video (`amazon_prime`) | IVP | V | NA | IVP | IVP | IVP | PR | NA | NA |
 | Spotify (`spotify`) | IVP | IVP | NA | IVP | IVP | IVP | NA | IVP | IVP |
@@ -46,7 +46,7 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | ZEE5 (`zee5`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
 | Pandora (`pandora`) | IVP | IVP | NA | IVP | P | IVP | NA | IVP | IVP |
 | Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | IVP | NA | IVP | IVP |
-| Twitch (`twitch`) | IVP | IVP | NA | IVP | P | IVP | IVP | M | NA |
+| Twitch (`twitch`) | IVP | IVP | NA | IVP | P | IVP | IVP | IVP | NA |
 | Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
 | Facebook (`facebook`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
 | X (`x`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
@@ -60,8 +60,8 @@ Search includes explicit handoff to a compatible field on the provider’s base 
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `WebModel.playerActionScript`.
 
-**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 135 IVP, 11 P, 2 M, 13 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **84.5%** (142/168). The low
+**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 137 IVP, 11 P, 0 M, 13 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **85.7%** (144/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares
@@ -76,6 +76,10 @@ verified figure reflects missing signed-in device runs, not known failures.
 | Account isolation (UUID WebKit stores) | IVP | `docs/modules/SESSION_MANAGER.md` | Never log cookies/tokens |
 | Ad protection (global press-only rule + network blocks) | IVP | `FilterEngine.js`, `AdBlocker.swift` | JS 233/233 on 2026-12-12; live behavior unverified |
 | DRM / paid entitlement bypass | NA | — | Out of scope by policy |
+
+## Phase 6 system playback
+
+The grid now has an implementation path for each previously missing cell. This is a source inventory. Signed-in device behavior remains unverified for these additions. Twitch audio continuity depends on the website continuing playback. YouTube Music audio-only tracks cannot enter system PiP.
 
 ## Phase 5 streaming mini-player
 
@@ -111,7 +115,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 
 ### youtube_music
 - Verified: search route, nav bar. Track controls via `TrackButtons`.
-- A compact music bar reads the active track and available controls. Seeking requires a seekable media range. Lyrics and Up Next open the corresponding provider tabs when present. Device checks pending.
+- System PiP requires a visible playing music video and permission from the provider and iOS. A compact music bar reads the active track and available controls. Seeking requires a seekable media range. Lyrics and Up Next open the corresponding provider tabs when present. Device checks pending.
 
 ### instagram
 - Filters: hide_reels, hide_explore, hide_suggested, lock_single_reel, hide_sponsored (experimental), stay_in_quietfeed.
@@ -188,7 +192,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: candidate `/search?q=`. Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
 
 ### twitch
-- Search: candidate `/search?term=`. Background audio is missing. System PiP and the in-app mini-player depend on the active stream.
+- Search: candidate `/search?term=`. Background audio can continue when the website keeps an audible stream playing. System PiP and the in-app mini-player depend on the active stream.
 
 ### pandora
 - Search: website field only (route unknown). The music bar reads the tuner and offers available transport buttons. Skip limits and background playback depend on the site. My Collection and Stations use existing destinations.
