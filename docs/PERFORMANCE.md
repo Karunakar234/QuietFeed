@@ -1,5 +1,21 @@
 # Performance
 
+## QF-095 — Phase 10 performance and battery (2026-12-14)
+
+The original observer queued a newly inserted wrapper and each child rendered inside it. The engine now resolves overlapping roots once at the end of the debounce. History fallback checks share the player safety timer while it is active.
+
+From `Tests/js`, run `node bench/engine-cost.js --nested` on the current engine. To reproduce the baseline with the same instrumentation, run `git show 996544a:QuietFeed/Filtering/FilterEngine.js > /tmp/qf-baseline.js` and `node bench/engine-cost.js /tmp/qf-baseline.js --nested`. Omit `--nested` to fill the wrapper before insertion.
+
+Linux, Node 24.24.0, jsdom, 400 initial cards plus 40 batches of 10. Each row is one sample. CPU includes fixture work and varies with host load.
+
+| Engine and insertion order | Subtree queries per batch | Document queries per batch | Process CPU while streaming (ms) | Idle timer callbacks in 5 s |
+|---|---:|---:|---:|---:|
+| 996544a, nested | 55 | 0 | 656 | 8 |
+| QF-095, nested | 5 | 0 | 340 | 6 |
+| QF-095, prefilled | 5 | 0 | 321 | 6 |
+
+These are synthetic JavaScript observations. The timer count includes callbacks scheduled around the sampling boundary. Device energy, WebKit CPU, and frame rate remain unmeasured.
+
 ## Current concerns
 
 - YouTube's default ad rule previously replaced global JSON parsing and recursively traversed all parsed response objects. This source-confirmed cost was removed on 2026-12-04; the existing bounded DOM/player-state detection remains. JavaScript fixtures verify behavior, but no live latency, CPU, memory, or hang improvement is claimed yet.

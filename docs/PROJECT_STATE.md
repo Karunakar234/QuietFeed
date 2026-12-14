@@ -1,5 +1,9 @@
 # Project State
 
+## QF-095 — Phase 10 performance and battery (2026-12-14)
+
+Phase 10 reduces repeated feed scans and shares a timer for fallback navigation checks. The nested jsdom fixture measured 55 then 5 subtree queries per batch and 8 then 6 idle callbacks over five seconds. See PERFORMANCE.md for scope and reproduction. Live WebKit and energy measurements remain pending.
+
 ## QF-094 — Phase 9 adaptive layout (2026-12-14)
 
 The video mini-player now fits both window dimensions. The music dock, Home search scopes, provider search and navigation adapt to available space. Native compilation and visual validation remain pending under the no-build request.

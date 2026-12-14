@@ -323,3 +323,35 @@ test('YouTube: a burst of page changes runs at most two ad checks per second', a
   assert.ok(lookups.n >= 1, 'changes on a page with a player still trigger a check');
   page.close();
 });
+
+test('history fallback shares the player timer and survives repeated rule changes', t => {
+  const intervals = new Map();
+  let next = 0, changePath;
+  const enabled = defaultRules('youtube', { skip_ads: true });
+  const disabled = enabled.filter(r => !['skip_ads', 'skip_ad_button'].includes(r.action));
+  const page = load({
+    url: 'https://m.youtube.com/', rules: disabled,
+    beforeBoot(w) {
+      changePath = w.history.replaceState.bind(w.history);
+      w.setInterval = (fn, delay) => { intervals.set(++next, { fn, delay }); return next; };
+      w.clearInterval = id => intervals.delete(id);
+    }
+  });
+  t.after(page.close);
+  for (const [rules, delay] of [[disabled, 2000], [enabled, 1000], [enabled, 1000], [disabled, 2000]]) {
+    page.window.__stillfeed.update(rules);
+    assert.equal(intervals.size, 1);
+    const timer = [...intervals.values()][0];
+    assert.equal(timer.delay, delay);
+    const id = 'clip' + page.navigations.length;
+    changePath({}, '', '/shorts/' + id);
+    const before = page.navigations.length;
+    if (delay === 1000) {
+      timer.fn();
+      assert.equal(page.navigations.length, before);
+    }
+    timer.fn();
+    assert.equal(page.navigations.at(-1), '/watch?v=' + id);
+    changePath({}, '', '/');
+  }
+});

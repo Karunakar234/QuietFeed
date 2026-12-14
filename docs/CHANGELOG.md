@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-095 — Phase 10 performance and battery (2026-12-14)
+
+Deduplicated feed scans across observer deliveries, skipped detached elements and shared the navigation fallback timer with player checks. Added nested rendering benchmarks and tests for incremental rendering, moved cards, large deliveries and filter toggles.
+
 ## QF-094 — Phase 9 adaptive layout (2026-12-14)
 
 Constrained the mini-player to the available window, added stacked and compact music controls, bounded the provider bars and made search details scroll independently. Added Swift geometry tests. All 110 selected JavaScript regressions passed.

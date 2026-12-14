@@ -1,5 +1,9 @@
 # Filters
 
+## QF-095 — Phase 10 performance and battery (2026-12-14)
+
+Pending roots are deduplicated across observer deliveries. At scan time, discard detached roots and descendants already covered by an ancestor. Apply the 256-root full-scan fallback to independent roots only, with a 4,096-entry emergency limit before flush. Both limits exclude the dedicated YouTube path. Document-scoped rules retain their existing scope. The two-second history fallback uses every other tick of the player safety timer when enabled and a separate interval otherwise.
+
 ## QF-090 — Phase 7 provider filters (2026-12-13)
 
 Rules version 17 adds block_ad_banners and hide_recommendation_rows to the 11 expansion providers. Balanced enables banners. Distraction Free also hides recommendation sections. Exact matches use the section label, an internal heading reference or a direct heading. Item text alone never triggers the filter. Sections with media, buttons, editors, navigation or focus stay visible. Recognized library and search paths suppress recommendation filtering. The engine rechecks changed containers, releases only its own markers and retains the count marker across toggles. Check localized headings, custom controls and client-side navigation on signed-in devices.

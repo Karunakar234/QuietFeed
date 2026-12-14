@@ -21,10 +21,11 @@
     locked: false,
     lastPath: null,
     timer: null,
-    scanRoots: [],
+    scanRoots: new Set(),
     scanFull: false,
     observer: null,
     adTimer: null,
+    historyTimer: null,
     adCheckTimer: null,
     adMedia: null,
     adDiagnostics: false,
@@ -265,11 +266,26 @@
       return other !== button && controlText(other).some(function (label) { return APP_PROMPT_TEXT.test(label); });
     });
   }
+  // Resolve ancestry at flush time. Sites may move a card to a new parent between
+  // observer deliveries. A queued ancestor already covers its descendants.
+  function connectedRoots(pending) {
+    var roots = [];
+    pending.forEach(function (node) {
+      if (!node || node.nodeType !== 1 || !node.isConnected || node.ownerDocument !== document) return;
+      if (pending.size > 1) {
+        for (var parent = node.parentElement; parent; parent = parent.parentElement) {
+          if (pending.has(parent)) return;
+        }
+      }
+      roots.push(node);
+    });
+    return roots;
+  }
   function scan() {
     state.timer = null;
-    var roots = state.scanRoots;
-    var full = state.scanFull;
-    state.scanRoots = [];
+    var roots = connectedRoots(state.scanRoots);
+    var full = state.scanFull || (roots.length > 256 && !dedicatedYouTube());
+    state.scanRoots.clear();
     state.scanFull = false;
     var hidden = 0;
     state.rules.forEach(function (r) {
@@ -357,12 +373,17 @@
   function scheduleScan(roots) {
     if (!hasScanRules()) return;
     if (roots && !roots.length && !state.rules.some(needsDocumentScope)) return;
-    if (roots) {
-      if (!dedicatedYouTube() && (state.scanFull || state.scanRoots.length + roots.length > 256)) {
-        state.scanRoots = [];
+    if (!roots) {
+      state.scanFull = true;
+      state.scanRoots.clear();
+    } else if (!state.scanFull) {
+      roots.forEach(function (node) { state.scanRoots.add(node); });
+      // Bound retained references during large bursts, even before the debounce fires.
+      if (state.scanRoots.size > 4096 && !dedicatedYouTube()) {
         state.scanFull = true;
-      } else state.scanRoots.push.apply(state.scanRoots, roots);
-    } else state.scanFull = true;
+        state.scanRoots.clear();
+      }
+    }
     if (state.timer === null) state.timer = setTimeout(scan, 50);
   }
   function unhideAll() {
@@ -1357,7 +1378,14 @@
       // One quick follow-up catches players initialized just after document start. Thereafter,
       // mutations drive checks and this low-frequency timer is only a safety net.
       state.adCheckTimer = setTimeout(checkForAd, 200);
+      // Share the existing one-second timer with the two-second history fallback.
+      // History hooks remain immediate, including when the player is idle.
+      if (state.historyTimer !== null) clearInterval(state.historyTimer);
+      state.historyTimer = null;
+      var historyTick = false;
       state.adTimer = setInterval(function () {
+        historyTick = !historyTick;
+        if (!historyTick) checkHistoryFallback();
         if (state.adCheckTimer === null && Date.now() - lastAdCheck >= 900) checkForAd();
       }, 1000);
     } else if (!enabled && state.adTimer !== null) {
@@ -1375,6 +1403,9 @@
       if (!dedicatedYouTube()) state.playedMedia = null;
       restoreMedia();
       setAdMarker(false);
+    }
+    if (!enabled && state.historyTimer === null) {
+      state.historyTimer = setInterval(checkHistoryFallback, 2000);
     }
   }
 
@@ -1572,9 +1603,10 @@
       };
     });
     window.addEventListener('popstate', checkLocation);
-    // History hooks handle normal SPA navigation. This is only a fallback for sites that mutate
-    // location without using those hooks, so it need not wake the page twice a second.
-    setInterval(function () { if (currentPath() !== state.lastPath) checkLocation(); }, 2000);
+  }
+
+  function checkHistoryFallback() {
+    if (currentPath() !== state.lastPath) checkLocation();
   }
 
   // Ad schedule removal (YouTube). A rule may name `ad_response_keys`. While that rule is on, the
@@ -2025,7 +2057,7 @@
         if (records.every(function (record) {
           return record.type === 'characterData' && !record.target.parentElement?.closest('h2,h3,[role="heading"]');
         })) return;
-        // One scan per batch: a node added twice, or inside another added node, is only queued once.
+        // Deduplicate this delivery before merging with the pending scan.
         var seen = new Set();
         var roots = [];
         function add(el) { if (!seen.has(el)) { seen.add(el); roots.push(el); } }

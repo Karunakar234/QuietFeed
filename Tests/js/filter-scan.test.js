@@ -115,3 +115,73 @@ test('a removal-only batch does not scan subtree-only hide rules', async () => {
   assert.equal(counts.n, 0, 'a batch that only removes nodes has nothing for a subtree rule to inspect');
   page.close();
 });
+
+test('incremental card rendering scans one connected subtree across observer deliveries', async t => {
+  const queries = [];
+  const page = load({
+    url: 'https://open.spotify.com/',
+    html: '<main></main>',
+    rules: [hideRule(['section.card'], ['Advertisement'])],
+    beforeBoot(w) {
+      const query = w.Element.prototype.querySelectorAll;
+      w.Element.prototype.querySelectorAll = function (selector) {
+        if (selector === 'section.card') queries.push(this);
+        return query.call(this, selector);
+      };
+    }
+  });
+  t.after(page.close);
+  await tick();
+  queries.length = 0;
+  const main = page.document.querySelector('main');
+  const wrapper = page.document.createElement('div');
+  main.appendChild(wrapper);
+  await Promise.resolve();
+  wrapper.innerHTML = '<section class="card"></section><span></span>';
+  const card = wrapper.firstChild;
+  await Promise.resolve();
+  card.textContent = 'Advertisement';
+  const stale = card.cloneNode(true);
+  main.appendChild(stale);
+  stale.remove();
+  await tick();
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0], wrapper);
+  assert.ok(card.hasAttribute('data-stillfeed-hidden'));
+  assert.ok(!stale.hasAttribute('data-stillfeed-counted'));
+  assert.equal(page.messages.filter(m => m.type === 'hidden').reduce((n, m) => n + m.count, 0), 1);
+});
+
+test('moving a child out of a queued wrapper before the scan preserves both matches', async t => {
+  const page = load({
+    url: 'https://open.spotify.com/', html: '<main></main>',
+    rules: [hideRule(['section.card'], ['Advertisement'])]
+  });
+  t.after(page.close);
+  await tick();
+  const main = page.document.querySelector('main');
+  const wrapper = page.document.createElement('div');
+  main.appendChild(wrapper);
+  wrapper.innerHTML = '<section class="card">Advertisement</section>'.repeat(2);
+  await Promise.resolve();
+  main.appendChild(wrapper.lastChild);
+  await tick();
+  assert.equal(main.querySelectorAll('[data-stillfeed-hidden]').length, 2);
+});
+
+test('a large nested delivery stays scoped instead of scanning the document', async t => {
+  const { counts, beforeBoot } = countDocumentQueries(s => s === 'section.card');
+  const page = load({
+    url: 'https://open.spotify.com/', html: '<main></main>',
+    rules: [hideRule(['section.card'], ['Advertisement'])], beforeBoot
+  });
+  t.after(page.close);
+  await tick();
+  counts.n = 0;
+  const wrapper = page.document.createElement('div');
+  page.document.querySelector('main').appendChild(wrapper);
+  wrapper.innerHTML = '<span></span>'.repeat(260) + '<section class="card">Advertisement</section>';
+  await tick();
+  assert.equal(counts.n, 0);
+  assert.ok(wrapper.lastChild.hasAttribute('data-stillfeed-hidden'));
+});
