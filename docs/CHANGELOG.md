@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-115 — Search after sheets close (2026-12-14)
+
+Website search and Page Check ignore elements under a display:none or faded, untappable ancestor, so closed comment and chat sheets no longer block search or hide the live search field.
+
 ## QF-114 — Music controls after closing panels (2026-12-14)
 
 The music dock ignores controls under a display:none or faded, untappable ancestor and requires controls to be on screen. Video lookups for YouTube speed keep their previous rule.

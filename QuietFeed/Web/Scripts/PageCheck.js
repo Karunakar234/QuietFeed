@@ -17,8 +17,14 @@ if (location.protocol !== 'https:' || restrictedPage()) {
 const visible = el => {
   if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
-  return rect.width>0 && rect.height>0 && rect.bottom>0 && rect.right>0 &&
-    rect.top<innerHeight && rect.left<innerWidth && style.visibility==='visible' && style.opacity!=='0';
+  if (!(rect.width>0 && rect.height>0 && rect.bottom>0 && rect.right>0 &&
+    rect.top<innerHeight && rect.left<innerWidth && style.visibility==='visible' && style.opacity!=='0')) return false;
+  // A closed sheet may stay mounted, faded out and untappable on a wrapper.
+  for (let n=el.parentElement; n; n=n.parentElement) {
+    const outer=getComputedStyle(n);
+    if (outer.display==='none' || (outer.opacity==='0' && outer.pointerEvents==='none')) return false;
+  }
+  return true;
 };
 const any = selector => Array.from(document.querySelectorAll(selector)).some(visible);
 if (any('dialog[open],[aria-modal="true"]')) return {obstructed:true};

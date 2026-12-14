@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-115 — Search after sheets close (2026-12-14)
+
+`visible()` in `WebsiteSearch.js` and `PageCheck.js` now applies the same ancestor rule as `shownModal()` and `PlayerAction.js`: stop at `display: none`, or at `opacity: 0` combined with `pointer-events: none`. This affects dialog detection, field lookup and launcher lookup. A wrapper with opacity 0 that still takes taps keeps its dialog open.
+
 ## QF-114 — Music controls after closing panels (2026-12-14)
 
 In `PlayerAction.js`, `visible()` also rejects elements with an ancestor that has `display: none` or combines `opacity: 0` with `pointer-events: none`. `shown()` adds an on-screen test and is used for every control lookup, press and tab search. YouTube speed still uses `visible()` for videos, so a scrolled-away watch player keeps working.

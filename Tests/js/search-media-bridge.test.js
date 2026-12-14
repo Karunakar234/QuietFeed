@@ -624,6 +624,15 @@ test('Twitch only keeps an audible playing stream eligible and never restarts a 
 
 const checkSource=bundledScript('PageCheck');
 const pageCheck=(w,music=false)=>w.eval('(function(musicVideo){'+checkSource+'})')(music);
+test('page check ignores a sheet faded out on its wrapper but not one fading in',()=>{
+  const w=page('<div class="wrap" style="opacity:0;pointer-events:none"><div role="dialog" aria-modal="true"></div></div>'+
+    '<input type="search">','https://m.youtube.com/');
+  assert.equal(pageCheck(w).obstructed,undefined);
+  assert.equal(pageCheck(w).search,true);
+  w.document.querySelector('.wrap').style.pointerEvents='auto';
+  assert.equal(pageCheck(w).obstructed,true);
+  w.close();
+});
 test('page checks return only fixed boolean flags across the provider registry without changing the page',()=>{
   const registry=JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../QuietFeed/Filtering/rules.json'),'utf8'));
   const keys=['audio','banner','launcher','pip','playing','search','shelf','style','video'];
@@ -1591,6 +1600,46 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
       media(w.document.querySelector('video'));
       assert.deepEqual(siteItems(w),open ? [] : ['Next Episode'],panel);
       assert.equal(w.eval(miniScript(true,true)),!open,panel);
+      w.close();
+    }
+  });
+}
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['youtube','twitch','reddit'].includes(id)) continue;
+  const faded='<div class="sheet-wrap" style="opacity:0;pointer-events:none">';
+
+  test(id+' website search works after a comment or chat sheet fades out but stays in the page',async t=>{
+    const w=page(faded+'<div role="dialog" aria-label="Comments"><div role="search"><input type="search" id="stale"></div>'+
+      '<textarea>unsent reply</textarea></div></div><header><input type="search" id="live"></header>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'lofi'),true);
+    assert.equal(w.document.getElementById('live').value,'lofi');
+    assert.equal(w.document.getElementById('stale').value,'');
+    assert.equal(w.document.querySelector('textarea').value,'unsent reply');
+    // A sheet still fading in takes taps and keeps search out of the page behind it.
+    w.document.querySelector('.sheet-wrap').style.pointerEvents='auto';
+    w.document.getElementById('live').value='';
+    assert.equal(await siteSearch(w,'lofi'),false);
+    assert.equal(w.document.getElementById('live').value,'');
+  });
+
+  test(id+' closed sheets release shortcuts, the mini-player and Picture in Picture',async t=>{
+    for (const sheet of [
+      faded+'<div role="dialog" aria-modal="true" aria-label="Chat"></div></div>',
+      '<div role="dialog" aria-modal="true" aria-label="Description" style="display:none"></div>',
+      '<div role="dialog" aria-modal="true" aria-label="Comments" class="slid"></div>'
+    ]) {
+      const w=page('<nav><a href="/feed/subscriptions">Subscriptions</a><a href="/directory/following">Following</a>'+
+        '<a href="/user/me/saved">Saved</a><a href="/live">Live TV</a></nav><main><video></video></main>'+sheet,base_url);
+      const slid=w.document.querySelector('.slid');
+      if (slid) slid.getBoundingClientRect=()=>({width:390,height:500,top:w.innerHeight,bottom:w.innerHeight+500,left:0,right:390});
+      const video=media(w.document.querySelector('video'));
+      video.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=video;};
+      assert.notDeepEqual(siteItems(w,id==='reddit'),[],sheet);
+      assert.equal(w.eval(miniScript(true,false)),true,sheet);
+      assert.equal(w.eval(miniScript(false,false)),true);
+      assert.equal(await startPiP(w),true,sheet);
       w.close();
     }
   });

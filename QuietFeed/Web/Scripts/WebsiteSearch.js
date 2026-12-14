@@ -24,9 +24,15 @@ const postContext='[role="log"],article,[role="article"],[role="feed"],[contente
 const visible = el => {
   if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
-  return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
+  if (!(rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
     rect.top < innerHeight && rect.left < innerWidth && style.visibility === 'visible' &&
-    style.display !== 'none' && style.opacity !== '0';
+    style.display !== 'none' && style.opacity !== '0')) return false;
+  // A closed comment or chat sheet may stay mounted, faded out and untappable on a wrapper.
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    const outer = getComputedStyle(n);
+    if (outer.display === 'none' || (outer.opacity === '0' && outer.pointerEvents === 'none')) return false;
+  }
+  return true;
 };
 // Leaving the page discards a half-written post, reply or message on these sites.
 const unsentDraft = () => Array.from(document.querySelectorAll(

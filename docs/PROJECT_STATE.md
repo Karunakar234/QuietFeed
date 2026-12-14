@@ -1,5 +1,9 @@
 # Project State
 
+## QF-115 — Search after sheets close (2026-12-14)
+
+On simulated YouTube, Twitch and Reddit pages, a comment or chat sheet closed by fading out its wrapper, while staying mounted and untappable, still counted as an open dialog. Website search refused to run, and a search field inside the closed sheet could be chosen. Page Check also reported the page as obstructed. Both now ignore such sheets, and a sheet still fading in keeps blocking. Shortcuts, the mini-player and Picture in Picture already handled these sheets and now have regression cases. Xcode build and device checks are pending.
+
 ## QF-114 — Music controls after closing panels (2026-12-14)
 
 On simulated Spotify, YouTube Music, Pandora and Amazon Music pages, a player copy left in a closed panel, faded out on a wrapper or slid offscreen, could be read and pressed by the music dock before the live player bar. YouTube Music's Up next and Lyrics tabs inside a closed, offscreen player page were pressed and reported as done. Both now skip such copies. Real panel markup, signed-in playback and the pending Xcode build from QF-109 to QF-113 remain open.

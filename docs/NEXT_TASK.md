@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-115 — Search after sheets close (2026-12-14)
+
+Build in Xcode and run ⌘U first; the Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113. Then review Facebook, Instagram and TikTok for search, Page Check, shortcuts and the mini-player after comment and share sheets close but stay mounted (hidden, offscreen, faded or visibility), including Facebook Reels comment recovery. On a signed-in iPhone, close the YouTube comments and description sheets, the Twitch chat sheet and the Reddit comment sheet. Run a QuietFeed search and confirm that it uses the header field. Keep the earlier device checklist and native checks open.
+
 ## QF-114 — Music controls after closing panels (2026-12-14)
 
 Build in Xcode and run ⌘U first; the Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113. Then review YouTube, Twitch and Reddit for search, shortcuts, the mini-player and Picture in Picture after comment, description and chat sheets close but stay in the page (hidden, offscreen, faded or visibility). On a signed-in iPhone, open and close the queue, lyrics and device panels on Spotify, YouTube Music, Pandora and Amazon Music. Confirm that the music dock shows the current track, and that its controls act on the live player. Keep the earlier device checklist and native checks open.
