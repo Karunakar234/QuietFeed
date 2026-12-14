@@ -18,6 +18,9 @@
   const DOUBLE_TAP_MS = 320;
   const DOUBLE_TAP_SLOP = 32;
   const LIKE_CONFIRM_MS = 2500;
+  const FIT_FRAME = 'data-quietfeed-reel-fit';
+  const FIT_ITEM = 'data-quietfeed-reel-fit-item';
+  const FIT_TOP = 'data-quietfeed-reel-fit-top';
   const controls = 'button,[role="button"],a[href],input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="slider"]';
 
   function post(message) {
@@ -65,6 +68,8 @@
       saved: null,
       stalled: false,
       pausedAt: 0,
+      fit: null,
+      fitStyle: null,
       resumeOnShow: false,
       stallTimer: 0,
       loopTimer: 0,
@@ -151,6 +156,82 @@
       report(true);
     }
 
+    // Facebook's reel viewer keeps room for Facebook's own top bar and bottom tab bar, which QuietFeed replaces,
+    // so on its own it stops short of the screen (measured on the simulator: a 694 px viewer and 644 px reels on
+    // an 874 px screen; no resize, viewport or orientation event and no reload changes that). One stylesheet
+    // gives the viewer and every reel item, including ones Facebook adds later, the full screen height, matched by
+    // the height Facebook gave them. Facebook's own values and elements are left as they are, nothing is written
+    // per frame, and scroll snapping stays native.
+    function viewerParts(video) {
+      for (let node = video; node && node !== document.body; node = node.parentElement) {
+        if (/y/.test(getComputedStyle(node).scrollSnapType || '')) {
+          return node.parentElement && node.parentElement !== document.body ? { list: node, frame: node.parentElement } : null;
+        }
+      }
+      return null;
+    }
+
+    function fitViewer() {
+      const v = s.active;
+      const parts = v && viewerParts(v);
+      if (!parts) return;
+      // Facebook's own sizes, from its inline styles (the computed ones may already be ours).
+      const itemHeight = parseFloat(parts.list.style.height);
+      const screenHeight = Math.round(window.innerHeight);
+      if (!(itemHeight > 0) || !(screenHeight > 0) || itemHeight >= screenHeight - 1) { clearFit(); return; }
+      if (s.fit && s.fit.frame !== parts.frame) clearFit();
+      // Facebook re-renders these nodes, dropping marks, and adds reels as the list grows: re-mark when needed.
+      const count = parts.list.getElementsByTagName('div').length;
+      const kids = parts.frame.childElementCount;
+      if (s.fit && s.fit.item === itemHeight && s.fit.screen === screenHeight && s.fit.count === count &&
+          s.fit.kids === kids && parts.frame.hasAttribute(FIT_FRAME) && parts.list.hasAttribute(FIT_ITEM)) return;
+      parts.frame.setAttribute(FIT_FRAME, '');
+      for (const node of [parts.list, ...parts.list.getElementsByTagName('div')]) {
+        const height = parseFloat(node.style.height);
+        if (height === itemHeight) { if (!node.hasAttribute(FIT_ITEM)) node.setAttribute(FIT_ITEM, ''); }
+        else if (node.hasAttribute(FIT_ITEM)) node.removeAttribute(FIT_ITEM);
+        // Each reel's shade under Facebook's title bar: a short dark-to-clear gradient, top to bottom. With the bar
+        // gone and the reel taller, it would cut a hard edge across the picture.
+        if (height > 0 && height < 300 && !node.hasAttribute(FIT_TOP) && topShade(getComputedStyle(node).backgroundImage)) {
+          node.setAttribute(FIT_TOP, '');
+        }
+      }
+      // Facebook's Reels title bar and its shade are overlays pinned to the top of the viewer. At full height they
+      // sit behind QuietFeed's own Reels capsule, which replaces them, so they are hidden while the fit is on.
+      for (const child of parts.frame.children) {
+        if (child === parts.list || child.contains(parts.list) || child.hasAttribute(FIT_TOP)) continue;
+        const rect = child.getBoundingClientRect();
+        if (rect.height > 0 && rect.top < 120 && rect.bottom < screenHeight * 0.4) child.setAttribute(FIT_TOP, '');
+      }
+      if (!s.fitStyle) {
+        s.fitStyle = document.createElement('style');
+        s.fitStyle.setAttribute('data-quietfeed-reel-fit-style', '');
+        (document.head || document.documentElement).appendChild(s.fitStyle);
+      }
+      const css = `[${FIT_FRAME}] { height: ${screenHeight}px !important; top: 0 !important; overflow: hidden !important; }\n` +
+        `[${FIT_ITEM}] { height: ${screenHeight}px !important; }\n` +
+        `[${FIT_TOP}] { visibility: hidden !important; }`;
+      if (s.fitStyle.textContent !== css) s.fitStyle.textContent = css;
+      s.fit = { frame: parts.frame, item: itemHeight, screen: screenHeight, count, kids };
+    }
+
+    function topShade(image) {
+      const match = /^linear-gradient\((rgba?\([^)]*\)),.*(rgba?\([^)]*\))\)$/.exec(image || '');
+      if (!match) return false;
+      const alpha = (color) => { const parts = color.slice(color.indexOf('(') + 1, -1).split(','); return parts.length > 3 ? parseFloat(parts[3]) : 1; };
+      return alpha(match[1]) > alpha(match[2]) + 0.1;
+    }
+
+    function clearFit() {
+      for (const node of document.querySelectorAll(`[${FIT_FRAME}],[${FIT_ITEM}],[${FIT_TOP}]`)) {
+        node.removeAttribute(FIT_FRAME);
+        node.removeAttribute(FIT_ITEM);
+        node.removeAttribute(FIT_TOP);
+      }
+      s.fit = null;
+      if (s.fitStyle) s.fitStyle.textContent = '';
+    }
+
     function choose() {
       s.frame = 0;
       if (!onReelPage()) return;
@@ -162,6 +243,7 @@
       }
       if (best) setActive(best);
       syncDialog();
+      fitViewer();
     }
 
     function schedule() {
@@ -366,6 +448,8 @@
       clearTimeout(s.stallTimer);
       clearTimeout(s.loopTimer);
       clearTimeout(s.likeTimer);
+      clearFit();
+      if (s.fitStyle) s.fitStyle.remove();
       if (s.frame) cancelAnimationFrame(s.frame);
       post({ type: 'facebookReels', active: false });
     };
