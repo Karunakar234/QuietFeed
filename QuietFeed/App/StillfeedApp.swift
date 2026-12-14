@@ -122,6 +122,6 @@ struct StillfeedApp: App {
             canonicalKey: first.canonicalKey, platformID: "youtube", url: firstURL,
             title: "A calm evening playlist"
         ))
-        try? context.save()
+        context.saveLoggingFailure()
     }
 }

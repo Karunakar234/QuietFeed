@@ -141,7 +141,7 @@ private struct PickPlatformsScreen: View {
     }
 
     private func finish() {
-        try? context.save()
+        context.saveLoggingFailure()
         onFinish()
     }
 }

@@ -331,7 +331,7 @@ struct HomeScreen: View {
               let current = setting(for: platform),
               let other = setting(for: favorites[destination]) else { return }
         (current.sortOrder, other.sortOrder) = (other.sortOrder, current.sortOrder)
-        try? context.save()
+        context.saveLoggingFailure()
     }
 
     @ViewBuilder
@@ -450,7 +450,7 @@ struct HomeScreen: View {
                                     context.delete(membership)
                                 }
                                 context.delete(item)
-                                try? context.save()
+                                context.saveLoggingFailure()
                             }
                         )
                     }
@@ -493,7 +493,7 @@ struct HomeScreen: View {
                                 },
                                 remove: {
                                     context.delete(item)
-                                    try? context.save()
+                                    context.saveLoggingFailure()
                                 }
                             )
                         }

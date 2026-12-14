@@ -282,7 +282,7 @@ struct RootView: View {
                 setting.ruleToggles = FilterPresetLogic.values(for: preset, toggles: toggles)
             }
         }
-        try? context.save()
+        context.saveLoggingFailure()
     }
 
 

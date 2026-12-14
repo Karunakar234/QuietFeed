@@ -81,7 +81,7 @@ struct FiltersScreen: View {
                     Menu("Filter options", systemImage: "ellipsis.circle") {
                         Button("Restore all defaults", systemImage: "arrow.counterclockwise") {
                             activeSettings.forEach(ruleStore.restoreDefaults)
-                            try? context.save()
+                            context.saveLoggingFailure()
                         }
                     }
                     .labelStyle(.iconOnly)
@@ -106,7 +106,7 @@ struct FiltersScreen: View {
             let toggles = ruleStore.toggles(for: setting.platformID)
             setting.ruleToggles = FilterPresetLogic.values(for: preset, toggles: toggles)
         }
-        try? context.save()
+        context.saveLoggingFailure()
         presetToPreview = nil
     }
 }

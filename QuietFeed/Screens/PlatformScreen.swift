@@ -1643,21 +1643,21 @@ struct PlatformScreen: View {
                 if let metadata { item.apply(metadata) }
                 context.insert(item)
             }
-            try? context.save()
+            context.saveLoggingFailure()
         }
     }
 
     /// The signed-in session for this platform; the first visit creates one.
     private func activeAccount() -> Account {
         if let existing = AccountSelection.ensureActiveAccount(for: platform.id, in: accounts) {
-            try? context.save()
+            context.saveLoggingFailure()
             return existing
         }
         let created = Account(platformID: platform.id, label: "Main")
         context.insert(created)
         // Persist the identifier immediately so WebKit reuses this account’s cookie store
         // after the app relaunches. Credentials remain managed by the website.
-        try? context.save()
+        context.saveLoggingFailure()
         return created
     }
 }

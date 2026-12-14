@@ -80,7 +80,7 @@ struct LegacySavedLibraryScreen: View {
                             Spacer()
                             Button("Remove from history", systemImage: "trash", role: .destructive) {
                                 context.delete(item)
-                                try? context.save()
+                                context.saveLoggingFailure()
                             }
                             .labelStyle(.iconOnly)
                             .frame(width: 44, height: 44)
@@ -238,7 +238,7 @@ struct LegacySavedLibraryScreen: View {
         let name = newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         context.insert(SavedCollection(name: name, sortOrder: (collections.map(\.sortOrder).max() ?? -1) + 1))
-        try? context.save()
+        context.saveLoggingFailure()
         newCollectionName = ""
     }
 
@@ -257,7 +257,7 @@ struct LegacySavedLibraryScreen: View {
         var ordered = collections
         ordered.move(fromOffsets: source, toOffset: destination)
         for (index, collection) in ordered.enumerated() { collection.sortOrder = index }
-        try? context.save()
+        context.saveLoggingFailure()
     }
 
     private func deleteCollection(_ collection: SavedCollection) {
@@ -265,7 +265,7 @@ struct LegacySavedLibraryScreen: View {
             context.delete(membership)
         }
         context.delete(collection)
-        try? context.save()
+        context.saveLoggingFailure()
         collectionToDelete = nil
     }
 
@@ -275,7 +275,7 @@ struct LegacySavedLibraryScreen: View {
         } else {
             context.insert(SavedCollectionMembership(collectionID: collection.id, itemKey: item.canonicalKey))
         }
-        try? context.save()
+        context.saveLoggingFailure()
     }
 
     private func remove(_ item: WatchLaterItem) {
@@ -518,7 +518,7 @@ struct SavedCollectionScreen: View {
             TextField("Collection name", text: $renamedValue)
             Button("Save") {
                 let name = renamedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty { collection.name = name; try? context.save() }
+                if !name.isEmpty { collection.name = name; context.saveLoggingFailure() }
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -533,7 +533,7 @@ struct SavedCollectionScreen: View {
     private func removeMembership(for item: WatchLaterItem) {
         if let membership = memberships.first(where: { $0.collectionID == collection.id && $0.itemKey == item.canonicalKey }) {
             context.delete(membership)
-            try? context.save()
+            context.saveLoggingFailure()
         }
     }
 }
