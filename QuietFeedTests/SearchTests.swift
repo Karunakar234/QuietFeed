@@ -1,0 +1,339 @@
+import Foundation
+import SwiftUI
+import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
+@testable import QuietFeed
+
+@MainActor
+@Suite struct LocalSearchTests {
+    private let platforms = BundledRuleProvider.loadNow().platforms
+    private let store = RuleStore(provider: BundledRuleProvider(), preloaded: BundledRuleProvider.loadNow())
+
+    @Test func findsFiltersByTitleAndPlatformName() throws {
+        let youtube = try #require(platforms.first { $0.id == "youtube" })
+        let firstToggle = try #require(store.toggles(for: "youtube").first)
+
+        let byTitle = LocalSearch.filters(matching: firstToggle.title, platforms: platforms, toggles: store.toggles(for:))
+        #expect(byTitle.contains { $0.platformID == "youtube" && $0.toggle.key == firstToggle.key })
+
+        let byPlatform = LocalSearch.filters(matching: youtube.name, platforms: [youtube], toggles: store.toggles(for:))
+        #expect(byPlatform.count == store.toggles(for: "youtube").count)
+    }
+
+    @Test func blankQueriesMatchNothing() {
+        #expect(LocalSearch.filters(matching: "  ", platforms: platforms, toggles: store.toggles(for:)).isEmpty)
+        #expect(LocalSearch.tracks(matching: "", in: [OfflineTrack(id: UUID(), title: "Song", fileName: "a.m4a", importedAt: .now)]).isEmpty)
+    }
+
+    @Test func tracksMatchCaseAndDiacriticInsensitively() {
+        let track = OfflineTrack(id: UUID(), title: "Café Morning", fileName: "a.m4a", importedAt: .now)
+        #expect(LocalSearch.tracks(matching: "cafe", in: [track]) == [track])
+        #expect(LocalSearch.tracks(matching: "evening", in: [track]).isEmpty)
+    }
+
+    @Test func mediaFiltersPreferReportedTypesAndHandleOlderRecords() {
+        let music = LocalSearch.Scope.music
+        let videos = LocalSearch.Scope.videos
+        #expect(music.includes(.audio, platformID: "youtube"))
+        #expect(!music.includes(.video, platformID: "youtube_music"))
+        #expect(music.includes(.unknown, platformID: "youtube_music"))
+        #expect(videos.includes(.video, platformID: "youtube_music"))
+        #expect(!videos.includes(.unknown, platformID: "youtube_music"))
+        #expect(videos.includes(.unknown, platformID: "youtube"))
+        #expect(!videos.includes(.unknown, platformID: "reddit"))
+    }
+
+    @Test func savedSearchPreservesAllMatchesAndIndexesTagsAndCollections() throws {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=sample"))
+        let items = (0..<12).map { index in
+            WatchLaterItem(canonicalKey: "key-\(index)", platformID: "youtube", url: url, title: "Music \(index)")
+        }
+        items[10].tags = ["Café"]
+        let collection = SavedCollection(name: "Café Mix", sortOrder: 0)
+        let membership = SavedCollectionMembership(collectionID: collection.id, itemKey: items[0].canonicalKey)
+        let stale = SavedCollectionMembership(collectionID: UUID(), itemKey: items[2].canonicalKey)
+        func matches(_ query: String) -> [String] {
+            LocalSearch.savedVideos(matching: query, items: items, platforms: platforms, collections: [collection],
+                                    memberships: [membership, stale]).map(\.canonicalKey)
+        }
+        #expect(matches("music") == items.map(\.canonicalKey))
+        #expect(matches("cafe") == ["key-10", "key-0"])
+    }
+
+    @Test func platformAliasesFindTheExpectedProvider() throws {
+        let youtube = try #require(platforms.first { $0.id == "youtube" })
+        let music = try #require(platforms.first { $0.id == "youtube_music" })
+
+        #expect(LocalSearch.platforms(matching: "yt", in: platforms).first == youtube)
+        #expect(LocalSearch.platforms(matching: "yt music", in: platforms).first == music)
+    }
+
+    @Test func exactSavedTitleRanksBeforePartialMatches() throws {
+        let youtube = try #require(platforms.first { $0.id == "youtube" })
+        let exact = WatchLaterItem(canonicalKey: "exact", platformID: youtube.id,
+                                   url: try #require(URL(string: "https://m.youtube.com/watch?v=exact")),
+                                   title: "Morning Focus")
+        let partial = WatchLaterItem(canonicalKey: "partial", platformID: youtube.id,
+                                     url: try #require(URL(string: "https://m.youtube.com/watch?v=partial")),
+                                     title: "A Morning Focus Playlist")
+
+        let results = LocalSearch.savedVideos(matching: "Morning Focus", items: [partial, exact],
+                                              platforms: platforms, collections: [], memberships: [])
+        #expect(results.first === exact)
+    }
+
+    @Test func localMediaSearchMatchesCreatorsAndHistoryButNeverURLs() throws {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=private-key"))
+        let saved = WatchLaterItem(canonicalKey: "saved", platformID: "youtube", url: url, title: "Sunrise")
+        saved.creatorName = "Café Studio"
+        let played = PlaybackHistoryItem(canonicalKey: "played", platformID: "youtube", url: url,
+                                         title: "Morning mix", position: 60, wasPlaying: false, accountID: nil)
+        played.creatorName = saved.creatorName
+        let results = LocalSearch.savedVideos(matching: "cafe", items: [saved], platforms: platforms,
+                                              collections: [], memberships: [])
+        #expect(results.first === saved)
+        for term in ["cafe", "MORNING", "YouTube"] {
+            let matches = LocalSearch.playback(matching: term, in: [played], platforms: platforms)
+            #expect(matches.first === played)
+        }
+        #expect(LocalSearch.playback(matching: "private-key", in: [played], platforms: platforms).isEmpty)
+        #expect(LocalSearch.playback(matching: " ", in: [played], platforms: platforms).isEmpty)
+    }
+
+    @Test func experimentalSearchIsExplicitAndRespectsEnabledPlatforms() {
+        let baseline = LocalSearch.searchDestinations(for: "music", in: platforms)
+        let expanded = LocalSearch.searchDestinations(for: "music", in: platforms, experimental: true)
+        let additional = Set(expanded.map(\.id)).subtracting(baseline.map(\.id))
+        #expect(additional == Set(PlatformSearchRoute.candidatePlatformIDs))
+        #expect(additional.count == 11)
+        let restricted = platforms.filter { $0.id == "tubi" }
+        #expect(LocalSearch.searchDestinations(for: "..", in: restricted, experimental: true).isEmpty)
+        #expect(LocalSearch.searchDestinations(for: "news", in: restricted, experimental: true).count == 1)
+    }
+
+    @Test func homeSearchOnlyOffersEnabledReleaseDestinations() throws {
+        let enabled = platforms.filter { $0.id != "youtube_music" }
+        let destinations = LocalSearch.searchDestinations(for: "quiet & travel", in: enabled)
+        #expect(Set(destinations.map(\.id)) == Set(["youtube", "reddit", "amazon_prime"]))
+        #expect(LocalSearch.searchDestinations(for: "   ", in: platforms).isEmpty)
+        #expect(LocalSearch.searchDestinations(for: String(repeating: "a", count: 201), in: platforms).isEmpty)
+        #expect(LocalSearch.searchDestinations(for: "music", in: platforms).contains { $0.id == "youtube_music" })
+        for platform in destinations {
+            let url = try #require(PlatformSearchRoute.url(for: platform.id, query: "quiet & travel"))
+            #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "quiet & travel")
+        }
+    }
+}
+
+@Suite struct PlatformSearchRouteTests {
+    @Test func verifiedPlatformsBuildTheirSearchPages() {
+        #expect(PlatformSearchRoute.url(for: "amazon_prime", query: "quiet feed")?.absoluteString
+            == "https://www.primevideo.com/search/?phrase=quiet%20feed")
+        #expect(PlatformSearchRoute.url(for: "youtube", query: "quiet feed")?.absoluteString
+            == "https://m.youtube.com/results?search_query=quiet%20feed")
+        #expect(PlatformSearchRoute.url(for: "youtube_music", query: "quiet feed")?.absoluteString
+            == "https://music.youtube.com/search?q=quiet%20feed")
+    }
+
+    @Test func queryCannotEscapeTheSearchPage() throws {
+        let url = try #require(PlatformSearchRoute.url(for: "amazon_prime", query: "a/b?c#d"))
+        #expect(url.fragment == nil)
+        #expect(url.host == "www.primevideo.com")
+        #expect(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value == "a/b?c#d")
+    }
+
+    @Test func uncheckedPlatformsOfferNoSearch() {
+        for id in ["spotify", "netflix", "hbo_max", "disney_plus", "hulu", "paramount_plus", "peacock", "instagram"] {
+            #expect(PlatformSearchRoute.url(for: id, query: "quietfeed") == nil, "\(id) should not offer search")
+            #expect(!PlatformSearchRoute.supports(id))
+        }
+        #expect(PlatformSearchRoute.supports("amazon_prime"))
+        #expect(PlatformSearchRoute.supports("youtube"))
+    }
+
+    @Test func emptyAndOverlongQueriesAreRejected() {
+        #expect(PlatformSearchRoute.url(for: "amazon_prime", query: "   ") == nil)
+        #expect(PlatformSearchRoute.url(for: "amazon_prime", query: String(repeating: "a", count: 201)) == nil)
+        #expect(PlatformSearchRoute.url(for: "amazon_prime", query: "  padded  ")?.absoluteString
+            == "https://www.primevideo.com/search/?phrase=padded")
+    }
+}
+
+/// QF-SEARCH-001: candidate routes exist for unverified providers but never change the default answer.
+@Suite struct CandidateSearchRouteTests {
+    @Test func candidatesNeverLeakIntoTheVerifiedRoutes() {
+        for id in PlatformSearchRoute.candidatePlatformIDs {
+            #expect(PlatformSearchRoute.url(for: id, query: "quietfeed") == nil, "\(id) stays unverified by default")
+            #expect(!PlatformSearchRoute.supports(id))
+            #expect(!PlatformSearchRoute.supports(id, includeCandidates: false))
+            #expect(PlatformSearchRoute.supports(id, includeCandidates: true), "\(id) has a candidate route")
+            #expect(PlatformHeaderStyle.forPlatform(id).showsSearch == false, "\(id) keeps website search in Page Actions")
+        }
+        #expect(!PlatformSearchRoute.candidatesEnabledAtLaunch, "tests never launch with -QFCandidateSearch")
+    }
+
+    @Test func candidateRoutesStayOnTheProviderHost() throws {
+        let hosts: [String: String] = [
+            "facebook": "m.facebook.com", "x": "x.com", "threads": "www.threads.com",
+            "tiktok": "www.tiktok.com", "linkedin": "www.linkedin.com", "twitch": "www.twitch.tv",
+            "netflix": "www.netflix.com", "apple_tv": "tv.apple.com", "tubi": "tubitv.com",
+            "crunchyroll": "www.crunchyroll.com", "amazon_music": "music.amazon.com"
+        ]
+        #expect(Set(hosts.keys) == Set(PlatformSearchRoute.candidatePlatformIDs))
+        for (id, host) in hosts {
+            let url = try #require(PlatformSearchRoute.candidateURL(for: id, query: "a/b?c#d"))
+            #expect(url.scheme == "https" && url.host == host, "\(id)")
+            #expect(url.fragment == nil, "\(id) query cannot add a fragment")
+        }
+        #expect(PlatformSearchRoute.candidateURL(for: "tubi", query: "a/b?c#d")?.absoluteString
+            == "https://tubitv.com/search/a%2Fb%3Fc%23d")
+        #expect(PlatformSearchRoute.candidateURL(for: "threads", query: " quiet feed ")?.absoluteString
+            == "https://www.threads.com/search?q=quiet%20feed")
+        #expect(PlatformSearchRoute.candidateURL(for: "x", query: "quiet")?.absoluteString
+            == "https://x.com/search?q=quiet&src=typed_query")
+    }
+
+    @Test func verifiedRoutesWinAndExcludedProvidersStayOff() {
+        #expect(PlatformSearchRoute.url(for: "youtube", query: "q", includeCandidates: true)
+            == PlatformSearchRoute.url(for: "youtube", query: "q"))
+        for id in ["spotify", "hbo_max", "disney_plus", "peacock", "hulu", "paramount_plus", "instagram"] {
+            #expect(!PlatformSearchRoute.supports(id, includeCandidates: true), "\(id) has no candidate")
+        }
+        #expect(PlatformSearchRoute.candidateURL(for: "threads", query: "   ") == nil)
+        #expect(PlatformSearchRoute.candidateURL(for: "threads", query: String(repeating: "a", count: 201)) == nil)
+        #expect(PlatformSearchRoute.candidateURL(for: "reddit", query: "q") == nil, "Reddit is verified, not a candidate")
+    }
+
+    @Test func candidateSearchesAreNotStoredInHistory() {
+        #expect(!PlatformSearchHistory.isStorable("quietfeed", platformID: "threads"))
+    }
+}
+
+@Suite struct PlatformSearchHistoryTests {
+    @Test func accountsAndPlatformPrivacyAreIndependent() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let legacy = PlatformSearchHistory(defaults: defaults)
+        let first = PlatformSearchHistory(defaults: defaults, accountID: UUID())
+        let second = PlatformSearchHistory(defaults: defaults, accountID: UUID())
+        legacy.record("old", platformID: "youtube")
+        first.record("one", platformID: "youtube")
+        #expect(second.entries(for: "youtube").isEmpty)
+        second.record("two", platformID: "youtube")
+        first.clear(platformIDs: ["youtube"])
+        #expect(second.entries(for: "youtube").map(\.query) == ["two"])
+        defaults.set(false, forKey: PlatformSearchHistory.preferenceKey("youtube"))
+        #expect(second.entries(for: "youtube").isEmpty)
+        second.record("hidden", platformID: "youtube")
+        second.record("other", platformID: "reddit")
+        defaults.set(true, forKey: PlatformSearchHistory.preferenceKey("youtube"))
+        #expect(second.entries(for: "youtube").map(\.query) == ["two"])
+        legacy.clear(platformIDs: ["youtube"])
+        #expect(second.entries(for: "youtube").isEmpty)
+        #expect(legacy.entries(for: "youtube").isEmpty)
+        #expect(second.entries(for: "reddit").count == 1)
+    }
+
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func suggestionsRankPrefixesAndRemoveOnlyOneProviderEntry() throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        for query in ["Café walk", "Cafe music", "Quiet cafe", "Unrelated"] {
+            history.record(query, platformID: "youtube", at: start)
+        }
+        history.record("Cafe music", platformID: "reddit", at: start)
+        let recent = history.entries(for: "youtube")
+        let matches = PlatformSearchHistory.suggestions(for: " CAFE ", in: recent)
+        #expect(matches.map(\.query) == ["Cafe music", "Café walk", "Quiet cafe"])
+        #expect(PlatformSearchHistory.suggestions(for: " ", in: recent) == recent)
+        #expect(PlatformSearchHistory.suggestions(for: "unknown", in: recent).isEmpty)
+        let first = try #require(matches.first)
+        history.remove(first, platformID: "youtube")
+        #expect(history.entries(for: "youtube").map(\.query) == ["Unrelated", "Quiet cafe", "Café walk"])
+        #expect(history.entries(for: "reddit") == [first])
+        history.remove(first, platformID: "reddit")
+        #expect(history.entries(for: "reddit").isEmpty)
+    }
+
+    @Test func turningOffHistoryHidesOldEntriesAndRejectsNewWrites() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("old", platformID: "youtube")
+        defaults.set(false, forKey: PlatformSearchHistory.enabledKey)
+        #expect(history.entries(for: "youtube").isEmpty)
+        history.record("private", platformID: "youtube")
+        defaults.set(true, forKey: PlatformSearchHistory.enabledKey)
+        #expect(history.entries(for: "youtube").map(\.query) == ["old"])
+        defaults.set(false, forKey: PlatformSearchHistory.enabledKey)
+        history.clear(platformIDs: ["youtube"])
+        defaults.set(true, forKey: PlatformSearchHistory.enabledKey)
+        #expect(history.entries(for: "youtube").isEmpty)
+    }
+
+    @Test func recordsNewestFirstAndMovesRepeatsToTheFront() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("first", platformID: "youtube", at: start)
+        history.record("second", platformID: "youtube", at: start.addingTimeInterval(1))
+        history.record("FIRST", platformID: "youtube", at: start.addingTimeInterval(2))
+        let queries = history.entries(for: "youtube").map(\.query)
+        #expect(queries == ["FIRST", "second"])
+        #expect(history.entries(for: "youtube").first?.searchedAt == start.addingTimeInterval(2))
+    }
+
+    @Test func keepsOnlyTheMostRecentRetentionCount() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        for index in 0..<(PlatformSearchHistory.retention + 5) {
+            history.record("query \(index)", platformID: "amazon_prime", at: start.addingTimeInterval(Double(index)))
+        }
+        let entries = history.entries(for: "amazon_prime")
+        #expect(entries.count == PlatformSearchHistory.retention)
+        #expect(entries.first?.query == "query \(PlatformSearchHistory.retention + 4)")
+    }
+
+    @Test func rejectsDisabledPlatformsEmptyQueriesAndURLs() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("quietfeed", platformID: "spotify")
+        history.record("   ", platformID: "youtube")
+        history.record("https://example.com/private", platformID: "youtube")
+        #expect(history.entries(for: "spotify").isEmpty)
+        #expect(history.entries(for: "youtube").isEmpty)
+        #expect(defaults.data(forKey: "platformSearchHistory.spotify") == nil)
+    }
+
+    @Test func platformsAreKeptSeparatelyAndClearingIsScoped() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let history = PlatformSearchHistory(defaults: defaults)
+        history.record("alpha", platformID: "youtube")
+        history.record("beta", platformID: "amazon_prime")
+        history.clear(platformIDs: ["youtube"])
+        #expect(history.entries(for: "youtube").isEmpty)
+        #expect(history.entries(for: "amazon_prime").map(\.query) == ["beta"])
+        history.clear(platformIDs: ["amazon_prime"])
+        #expect(history.entries(for: "amazon_prime").isEmpty)
+    }
+
+    @Test func invalidStoredValuesAreDroppedOnRead() throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stored = [
+            PlatformSearchHistoryEntry(query: "   ", searchedAt: start),
+            PlatformSearchHistoryEntry(query: "https://example.com", searchedAt: start),
+            PlatformSearchHistoryEntry(query: "kept", searchedAt: start)
+        ]
+        defaults.set(try JSONEncoder().encode(stored), forKey: "platformSearchHistory.youtube")
+        #expect(PlatformSearchHistory(defaults: defaults).entries(for: "youtube").map(\.query) == ["kept"])
+    }
+}

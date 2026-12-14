@@ -1,0 +1,248 @@
+import Foundation
+import SwiftUI
+import Testing
+#if canImport(UIKit)
+import UIKit
+#endif
+@testable import QuietFeed
+
+@Suite struct AccountSelectionTests {
+    @Test func selectingAnAccountDeactivatesOnlySiblingsOnTheSamePlatform() {
+        let youtubeMain = Account(platformID: "youtube", label: "Main")
+        let youtubeWork = Account(platformID: "youtube", label: "Work", isActive: false)
+        let music = Account(platformID: "youtube_music", label: "Music")
+
+        AccountSelection.select(youtubeWork, in: [youtubeMain, youtubeWork, music])
+
+        #expect(!youtubeMain.isActive)
+        #expect(youtubeWork.isActive)
+        #expect(music.isActive)
+    }
+
+    @Test func legacyMainAccountKeepsItsIdentifierAndBecomesActive() {
+        let identifier = UUID()
+        let existingMain = Account(id: identifier, platformID: "youtube", label: "Main", isActive: false)
+
+        let selected = AccountSelection.ensureActiveAccount(for: "youtube", in: [existingMain])
+
+        #expect(selected?.id == identifier)
+        #expect(existingMain.isActive)
+    }
+
+    @Test func accountChangeRebuildsAnOpenPlatformWithoutChangingItsRoute() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let session = PlayerSession(defaults: defaults)
+        let youtube = Platform(id: "youtube", name: "YouTube", baseUrl: URL(string: "https://youtube.example")!,
+                               allowedHosts: ["youtube.example"], symbol: "play", tagline: nil, isPro: false)
+        session.open(youtube)
+        let originalIdentity = session.openID
+
+        session.accountDidChange(platformID: "youtube")
+
+        #expect(session.platform?.id == "youtube")
+        #expect(session.openID != originalIdentity)
+        #expect(!session.isMinimized)
+    }
+
+    @Test func failedAccountCleanupRemainsAvailableForRetry() {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let ledger = CleanupRetryLedger(defaults: defaults)
+        let failedAccount = UUID()
+        let otherAccount = UUID()
+
+        ledger.add([failedAccount])
+        #expect(ledger.pending == [failedAccount])
+        ledger.resolve([otherAccount])
+        #expect(ledger.pending == [failedAccount])
+        ledger.resolve([failedAccount])
+        #expect(ledger.pending.isEmpty)
+    }
+}
+
+@Suite struct CleanupRetryLedgerTests {
+    @Test func partialCleanupSurvivesRelaunchAndCanBeCleared() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = UUID()
+        let second = UUID()
+        CleanupRetryLedger(defaults: defaults).record([first, second])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [first, second])
+        CleanupRetryLedger(defaults: defaults).record([second])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [second])
+        CleanupRetryLedger(defaults: defaults).add([first])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [first, second])
+        CleanupRetryLedger(defaults: defaults).resolve([first])
+        #expect(CleanupRetryLedger(defaults: defaults).pending == [second])
+        CleanupRetryLedger(defaults: defaults).record([UUID]())
+        #expect(CleanupRetryLedger(defaults: defaults).pending.isEmpty)
+    }
+}
+
+@MainActor
+@Suite struct AppLockTests {
+    /// An authenticator that answers with `results` in order and counts its calls.
+    private final class FakeAuth {
+        var results: [Result<Void, AppLock.AuthError>]
+        var calls = 0
+        init(_ results: [Result<Void, AppLock.AuthError>]) { self.results = results }
+        func callAsFunction(_ reason: String) async -> Result<Void, AppLock.AuthError> {
+            calls += 1
+            return results.isEmpty ? .failure(.failed) : results.removeFirst()
+        }
+    }
+
+    @Test func offByDefaultAndNeverLocks() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let lock = AppLock(defaults: defaults) { _ in .success(()) }
+        lock.lock()
+        #expect(!lock.isEnabled)
+        #expect(!lock.isLocked)
+    }
+
+    @Test func enablingNeedsASuccessfulUnlock() async {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let auth = FakeAuth([.failure(.unavailable), .success(())])
+        let lock = AppLock(defaults: defaults) { await auth($0) }
+        #expect(await lock.setEnabled(true) == false)
+        #expect(!lock.isEnabled)
+        #expect(lock.lastError == .unavailable)
+
+        #expect(await lock.setEnabled(true))
+        #expect(lock.isEnabled)
+        #expect(!lock.isLocked)
+        // The next launch starts locked.
+        #expect(AppLock(defaults: defaults) { _ in .success(()) }.isLocked)
+    }
+
+    @Test func backgroundLocksAndCancellingDoesNotRepromptInALoop() async {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let auth = FakeAuth([.success(()), .failure(.cancelled), .success(())])
+        let lock = AppLock(defaults: defaults) { await auth($0) }
+        await lock.setEnabled(true)
+        lock.lock()
+        #expect(lock.isLocked)
+
+        await lock.promptIfNeeded()   // cancelled
+        await lock.promptIfNeeded()   // the prompt's own inactive/active bounce: no second prompt
+        #expect(lock.isLocked)
+        #expect(auth.calls == 2)
+
+        await lock.unlock()           // the Unlock button
+        #expect(!lock.isLocked)
+    }
+
+    @Test func resetTurnsTheLockOff() async {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let lock = AppLock(defaults: defaults) { _ in .success(()) }
+        await lock.setEnabled(true)
+        lock.reset()
+        #expect(!lock.isEnabled)
+        #expect(!AppLock(defaults: defaults) { _ in .success(()) }.isLocked)
+    }
+}
+
+@Suite struct AccountScreenRulesTests {
+    @Test func signInIsOfferedOnlyWhenThePageCallsForIt() {
+        #expect(AccountScreenRules.offersSignIn(.signedOut))
+        #expect(AccountScreenRules.offersSignIn(.authenticationRequired))
+        #expect(!AccountScreenRules.offersSignIn(.signedIn))
+        // A saved account with no observed state must not offer or imply a signed-in session.
+        #expect(!AccountScreenRules.offersSignIn(.unknown))
+    }
+}
+
+@Suite struct ProviderAuthStatusTests {
+    @Test func headerLabelsAreShortDistinctAndNeverClaimSignedInWhenUnknown() {
+        let labels = [ProviderAuthStatus.signedIn, .signedOut, .authenticationRequired, .unknown].map(\.headerLabel)
+        #expect(Set(labels).count == 4)
+        #expect(ProviderAuthStatus.unknown.headerLabel == "Status unknown")
+        #expect(labels.allSatisfy { $0.count <= 20 })
+    }
+
+    @Test func resolvesOnlyUnambiguousReadings() {
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 0, authenticationRequired: 0) == .unknown)
+        #expect(ProviderAuthProbe.resolve(signedIn: 1, signedOut: 0, authenticationRequired: 0) == .signedIn)
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 1, authenticationRequired: 0) == .signedOut)
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 0, authenticationRequired: 1) == .authenticationRequired)
+        // Conflicting markers never pick a side.
+        #expect(ProviderAuthProbe.resolve(signedIn: 1, signedOut: 1, authenticationRequired: 0) == .unknown)
+        #expect(ProviderAuthProbe.resolve(signedIn: 0, signedOut: 1, authenticationRequired: 1) == .unknown)
+        #expect(ProviderAuthProbe.resolve(signedIn: 1, signedOut: 0, authenticationRequired: 1) == .unknown)
+    }
+
+    @Test func parsesOnlyWellFormedCounts() {
+        #expect(ProviderAuthProbe.status(fromScriptResult: "1,0,0") == .signedIn)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "0,1,0") == .signedOut)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "0,0,1") == .authenticationRequired)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "0,0,0") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "unknown") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "1,0") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: "a,b,c") == .unknown)
+        #expect(ProviderAuthProbe.status(fromScriptResult: nil) == .unknown)
+    }
+
+    @Test func onlyPlatformsWithVerifiedIndicatorsGetAScript() {
+        for platform in BundledRuleProvider.loadNow().platforms where platform.id != "youtube_music" {
+            #expect(ProviderAuthProbe.script(for: platform.id) == nil, "\(platform.id) has no verified indicator")
+        }
+        #expect(ProviderAuthProbe.script(for: "youtube_music") != nil)
+    }
+
+    @Test func scriptIsReadOnlyAndRunsOnlyInTheTopFrameOfTheProviderHost() {
+        let script = ProviderAuthProbe.script(for: "youtube_music") ?? ""
+        for forbidden in ["innerText", "textContent", "innerHTML", "outerHTML", "value", "cookie",
+                          "Storage", "getAttribute", "fetch(", "XMLHttpRequest", "postMessage"] {
+            #expect(!script.contains(forbidden), "script must not reference \(forbidden)")
+        }
+        #expect(script.contains("window.top !== window"))
+        #expect(script.contains("\"music.youtube.com\""))
+    }
+
+    @Test func indicatorsAreStructuralSelectorsWithoutTextMatching() {
+        for platform in BundledRuleProvider.loadNow().platforms {
+            guard let indicators = ProviderAuthProbe.indicators(for: platform.id) else { continue }
+            for selector in indicators.signedIn + indicators.signedOut + indicators.authenticationRequired {
+                #expect(!selector.contains(":contains("), "\(platform.id) selector must not match text")
+                #expect(!selector.contains("value"), "\(platform.id) selector must not read values")
+            }
+        }
+    }
+
+    @Test func hostRuleRejectsOtherHostsAndLookalikes() {
+        #expect(ProviderAuthProbe.allowsHost("music.youtube.com", platformID: "youtube_music"))
+        #expect(ProviderAuthProbe.allowsHost("x.music.youtube.com", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("xmusic.youtube.com", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("music.youtube.com.example.net", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("www.youtube.com", platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost(nil, platformID: "youtube_music"))
+        #expect(!ProviderAuthProbe.allowsHost("music.youtube.com", platformID: "youtube"))
+    }
+}
+
+@Suite struct PlatformAccountSummaryTests {
+    @Test func labelIsTrimmedAndFallsBackWhenEmpty() {
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: "  Main  ").label == "Main")
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: "   ").label == "Account")
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: nil).label == "Account")
+    }
+
+    @Test func initialIsTheUppercasedFirstCharacter() {
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: "karunakar").initial == "K")
+        #expect(PlatformAccountSummary(platformName: "YouTube", label: nil).initial == "A")
+    }
+
+    @Test func savedAccountNeverImpliesSignedIn() {
+        // A saved account is only a local label; the status must stay unknown until a page confirms it.
+        for label in ["Main", "Work", nil] {
+            #expect(PlatformAccountSummary(platformName: "YouTube Music", label: label).status == .unknown)
+        }
+    }
+}
