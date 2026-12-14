@@ -369,10 +369,12 @@ test('Pandora radio reads the tuner and respects the provider skip limit',async(
   assert.equal(await run('toggle',0,snap.token),'ok');
   const skip=w.document.querySelector('[data-qa="skip_button"]');
   skip.removeAttribute('aria-disabled');
-  assert.equal(JSON.parse(await run('inspect')).next,true);
-  assert.equal(await run('next',0,snap.token),'ok');
-  w.document.querySelector('[data-qa="playing_track_title"]').textContent='Changed';
+  const enabled=JSON.parse(await run('inspect'));
+  assert.equal(enabled.next,true);
   assert.equal(await run('next',0,snap.token),null);
+  assert.equal(await run('next',0,enabled.token),'ok');
+  w.document.querySelector('[data-qa="playing_track_title"]').textContent='Changed';
+  assert.equal(await run('next',0,enabled.token),null);
   assert.deepEqual(clicks,['pause_button','skip_button']);
 });
 test('Amazon Music uses the active transport and ignores stale pause commands and non-player buttons',async()=>{
@@ -1206,3 +1208,78 @@ test('non-streaming mini sessions still allow looping videos',async t=>{
   assert.equal(w.eval(mini),true);
   assert.equal(await miniStatus(w),true);
 });
+
+for (const [service,host,html] of dockFixtures) {
+  test(service+' rejects an old dock token when the title link changes behind a stable album link',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const title=w.document.querySelector('b');
+    title.insertAdjacentHTML('beforebegin','<a href="/album">Album</a>');
+    title.innerHTML='<a href="/track?id=one">Song</a>';
+    const inspect=async()=>JSON.parse(await command(w,service,'inspect'));
+    const old=await inspect();
+    assert.equal(JSON.stringify(old).includes('/track'),false);
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    title.firstElementChild.href='/track?id=two';
+    assert.equal(await command(w,service,'toggle',0,old.token),null);
+    assert.equal(clicks,0);
+    const fresh=await inspect();
+    assert.notEqual(fresh.token,old.token);
+    assert.equal(await command(w,service,'toggle',0,fresh.token),'ok');
+    assert.equal(clicks,1);
+  });
+
+  test(service+' invalidates music controls on account routes and credential forms',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const inspect=async()=>JSON.parse(await command(w,service,'inspect'));
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    for (const path of ['/#/account','/#!/billing','/%61uthorize','/bad%/route']) {
+      w.history.replaceState({},'','/browse?q=account#billing');
+      const old=await inspect();
+      w.history.replaceState({},'',path);
+      assert.equal(await command(w,service,'toggle',0,old.token),null,path);
+      assert.equal(await inspect(),null);
+      w.history.replaceState({},'','/browse?q=account#billing');
+      assert.equal(await command(w,service,'toggle',0,old.token),null);
+    }
+    for (const attr of ['type="password"','autocomplete="section-auth one-time-code"','autocomplete="billing cc-number"']) {
+      const old=await inspect();
+      w.document.body.insertAdjacentHTML('beforeend','<input '+attr+'>');
+      assert.equal(await command(w,service,'toggle',0,old.token),null);
+      w.document.querySelector('input').remove();
+      assert.equal(await command(w,service,'toggle',0,old.token),null);
+    }
+    assert.equal(clicks,0);
+  });
+}
+
+const skipAttributes={
+  spotify:['data-testid="control-button-skip-back"','data-testid="control-button-skip-forward"'],
+  amazon_music:['id="previousButton"','id="nextButton"'],
+  pandora:['data-qa="previous_button"','data-qa="skip_button"'],
+  youtube_music:['class="previous-button"','class="next-button"']
+};
+for (const [service,host,html] of dockFixtures) {
+  test(service+' rechecks the exact previous and next controls before a skip',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const bar=w.document.body.firstElementChild;
+    const inspect=async()=>JSON.parse(await command(w,service,'inspect'));
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    for (const [i,action] of ['previous','next'].entries()) {
+      bar.insertAdjacentHTML('beforeend','<button '+skipAttributes[service][i]+'></button>');
+      const old=await inspect();
+      assert.equal(old[action],true);
+      bar.lastElementChild.replaceWith(bar.lastElementChild.cloneNode(true));
+      assert.equal(await command(w,service,action,0,old.token),null);
+      const fresh=await inspect();
+      assert.notEqual(fresh.token,old.token);
+      assert.equal(await command(w,service,action,0,fresh.token),'ok');
+      assert.equal(clicks,i+1);
+    }
+  });
+}

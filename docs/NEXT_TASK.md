@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-105 — Music dock controls (2026-12-14)
+
+Review Twitch and Crunchyroll for live versus episode navigation, search and playback transitions. On device, check Pandora skip limits, Amazon Music and Spotify track changes and YouTube Music queue changes, including sign-in recovery. Keep prior device checks open.
+
 ## QF-104 — Mini-player transitions (2026-12-14)
 
 Review Pandora, Amazon Music and Spotify for stale dock controls and track changes. On device, verify Apple TV, Tubi and Pluto TV on eligible titles during fullscreen, Picture in Picture, guide navigation and return from provider breaks. Signed-in Facebook Reels validation below remains pending.

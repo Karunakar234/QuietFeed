@@ -1,5 +1,9 @@
 # Playback
 
+## QF-105 — Music dock controls (2026-12-14)
+
+PlayerAction checks the title link locally, including query and hash changes, without sending the destination to Swift. Previous and Next use weak references alongside the play button. Changes in availability or button replacement require a new inspection. Encoded account paths, hash routes and credential or payment fields invalidate pending commands. Hidden credential fields may also suppress controls. Indistinguishable track changes between checks remain possible.
+
 ## QF-104 — Mini-player transitions (2026-12-14)
 
 Mini mode declines entry if any document video reports fullscreen or Picture in Picture through WebKit, including when the document flags lag. Streaming sessions recheck loop, .ad-showing and .ad-interrupting on the pinned element during status and toggle checks. Invalid checks return false without skipping or seeking. Non-streaming loops remain eligible. URL eligibility is unchanged.

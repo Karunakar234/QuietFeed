@@ -7,8 +7,20 @@ const invalidate=()=>{
   if (document[dockKey]) document[dockKey].snapshot=null;
   return null;
 };
-if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[service] ||
-    /\/(login|log-in|signin|sign-in|auth|oauth|oauth2|authorize|password|checkout|payment|register|signup|sign-up|callback|account|accounts|billing|purchase|wallet|security|reset-password)(\/|$)/i.test(location.pathname) ||
+// These standalone bridges share the restricted-page contract in search-media-bridge.test.js.
+const restrictedPage = () => {
+  const sensitive = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth|oauth2|authorize|password|checkout|payment|register|callback|account|accounts|billing|purchase|wallet|security|reset-password)(?:\/|$)/i;
+  // A hash route can switch screens. Ordinary fragments and query text are not routes.
+  const hashPath = location.hash.match(/^#!?(\/[^?#]*)/);
+  try {
+    if (sensitive.test(decodeURIComponent(location.pathname)) ||
+        (hashPath && sensitive.test(decodeURIComponent(hashPath[1])))) return true;
+  } catch { return true; }
+  if (document.querySelector('input[type="password"]')) return true;
+  return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
+    /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
+};
+if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[service] || restrictedPage() ||
     document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return invalidate();
 const visible = el => {
   if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
@@ -124,9 +136,15 @@ const transportLabel=toggle.getAttribute('aria-label') || toggle.getAttribute('i
   toggle.getAttribute('data-qa') || toggle.title || (toggle.matches('.PauseButton') ? 'Pause' : '');
 const playing=media ? !media.paused : /pause/i.test(transportLabel) ? true :
   /^play(?:$|[ _])/i.test(transportLabel) ? false : navigator.mediaSession?.playbackState==='playing';
-const identity=JSON.stringify([service,title,artist,detail('a[href]')?.pathname || '',duration || 0,playing]);
+// A persistent album link can precede the song. Compare the title destination
+// locally, including query and hash routes, without returning it to Swift.
+const titleNode=detail(spec.title);
+const trackLink=titleNode?.closest('a[href]') || titleNode?.querySelector('a[href]');
+const identity=JSON.stringify([service,title,artist,detail('a[href]')?.pathname || '',
+  trackLink?.getAttribute('href') || '',duration || 0,playing]);
 const snapshot=document[dockKey]?.snapshot;
 const current=snapshot && snapshot.identity===identity && snapshot.bar.deref()===bar &&
+  snapshot.previous?.deref()===(previous || undefined) && snapshot.next?.deref()===(next || undefined) &&
   snapshot.toggle.deref()===toggle && (snapshot.media ? snapshot.media.deref() : null)===media;
 if (action==='inspect') {
   if (!current) {
@@ -135,6 +153,7 @@ if (action==='inspect') {
       window.addEventListener('pagehide',invalidate);
     }
     document[dockKey].snapshot={identity,token:crypto.randomUUID(),bar:new WeakRef(bar),
+      previous:previous ? new WeakRef(previous) : null, next:next ? new WeakRef(next) : null,
       toggle:new WeakRef(toggle),media:media ? new WeakRef(media) : null};
   }
   return JSON.stringify({title,artist,artwork,token:document[dockKey].snapshot.token,

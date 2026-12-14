@@ -1,5 +1,9 @@
 # Project State
 
+## QF-105 — Music dock controls (2026-12-14)
+
+Pandora, Amazon Music, Spotify and YouTube Music fixtures reproduced stale commands after title link or skip control changes and on sensitive routes. Signed-in playback, provider limits, hardware controls and Facebook Reels remain unverified on device.
+
 ## QF-104 — Mini-player transitions (2026-12-14)
 
 Apple TV, Tubi and Pluto TV fixtures reproduced mini mode overlapping WebKit presentation and stale controls during same-element playback changes. Search and guide fixtures passed after expansion. Native eligibility, live channels and signed-in Facebook Reels still need device checks.

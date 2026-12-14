@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-105 music dock | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-105 | 183 | 183 | 0 | 0 | Node 24, jsdom. Twelve regression cases reproduced before their fixes. No native run. |
 | QF-104 mini-player | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-104 | 171 | 171 | 0 | 0 | Node 24, jsdom. Nine failures reproduced before the fix. No native run. |
 | QF-FB-REELS-001 Facebook Reels (Swift) | Xcode `BuildProject` (build for testing); `RunSomeTests` FacebookReelsTests, PlatformTabsTests, NavigationGuardTests | 2026-12-14 | 4805a6b | 42 | 42 | 0 | Signed-in Facebook Reels on a device not run | iPhone 17 simulator, iOS 27.2 |
 | QF-FB-REELS-001 Facebook Reels (JS) | `cd Tests/js && npm test` (includes 12 new facebook-reels tests) | 2026-12-14 | 9a1c518 + QF-103 | 453 | 453 | 0 | 0 | Node, jsdom with stubbed media and layout; no real Facebook page |
