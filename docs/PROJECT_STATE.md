@@ -1,5 +1,11 @@
 # Project State
 
+## QF-093 — save-failure logging and self-hosted runner guard (2026-12-13)
+
+- The 19 `try? context.save()` calls (saved library, favourites, filters, onboarding, platform state) now call `ModelContext.saveLoggingFailure()`: same behaviour, but a failed SwiftData save is logged (category `persistence`, file and line public, error text private) instead of vanishing. Other `try?` uses reviewed: encodes of plain values, decodes with an empty fallback, and best-effort cleanup deletes were left as they are.
+- The repository is public, so the iOS CI job now refuses fork pull requests whenever `QUIETFEED_MACOS_RUNNER` points at a self-hosted runner; pushes, manual runs and same-repository pull requests still run.
+- Validation: Swift not compiled here; pending owner ⌘U on a simulator together with QF-092.
+
 ## QF-092 — maintainability pass (2026-12-13)
 
 - 15 page scripts moved from Swift literals in `WebModel.swift` to `QuietFeed/Web/Scripts/*.js`, loaded by `BundledScript.source` (synced folder, so they ship as resources). Each file was checked byte-for-byte against the string Swift compiled before the move. `WebModel.swift` 4,392 → 3,397 lines. The two YouTube style sheets keep Swift interpolation and stay inline. JS tests now read the shipped files; `bundled-scripts.test.js` guards loading, unique names and parsing.

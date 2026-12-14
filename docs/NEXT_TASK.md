@@ -1,7 +1,7 @@
 # Next Task
 
 
-## QF-092 validation — build and test the maintainability pass
+## QF-092/093 validation — build and test the maintainability pass and save logging
 
 On an iPhone simulator (the physical iPhone hits the free-profile app limit): Product › Test. Expect the same Swift test count as before the split; any failure loading a page script shows as an `assertionFailure` naming `Scripts/<Name>.js`. Then a quick simulator smoke check: open YouTube, Instagram and Reddit, use Search and the mini-player, confirm the provider headers and app-prompt hiding still work.
 

@@ -39,6 +39,12 @@ jobs:
   ios:
     name: iOS app, widgets, share extension, and Swift tests
     runs-on: ${{ vars.QUIETFEED_MACOS_RUNNER || 'macos-latest' }}
+    # The repository is public. On a self-hosted runner (the owner's Mac), never run code from a fork's pull
+    # request: only pushes, manual runs, and pull requests from branches of this repository.
+    if: >-
+      vars.QUIETFEED_MACOS_RUNNER == '' ||
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5

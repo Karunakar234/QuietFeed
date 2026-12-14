@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-093 — save-failure logging and runner guard (2026-12-13)
+
+SwiftData save failures are logged instead of silently dropped (19 call sites, one helper). The iOS CI job never runs fork pull requests on a self-hosted runner.
+
 ## QF-092 — maintainability pass (2026-12-13)
 
 Page scripts moved out of `WebModel.swift` into `Web/Scripts/*.js` (byte-identical, tested from the shipped files); big reliability test file split by area; `StubScreens.swift` renamed; older docs archived; Git/CI rules added to AGENTS.md. JS 368/368.
