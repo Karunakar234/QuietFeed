@@ -1280,13 +1280,13 @@ private func makeDefaults() -> (UserDefaults, String) {
             #expect(try #require(platforms.first { $0.id == id }).preferredLaunchMethod == .websiteWithAppFallback)
         }
         #expect(try #require(platforms.first { $0.id == "twitch" }).preferredLaunchMethod == .embeddedWebsite)
-        // New platforms get no provider-specific rules: only the global press-only ad rule (QF-ZERO-ADS-001)
-        // and the shared "Stay in QuietFeed" switch (QF-SOCIAL-040), which is two hide rules: labelled
-        // open-the-app controls (text match) and App/Play Store hand-off links (selector only, QF-SEARCH-002).
+        // Each service has a banner switch and an opt-in recommendation filter.
         let rules = BundledRuleProvider.loadNow().rules.filter { added.contains($0.platformId) }
         for id in added {
             let own = rules.filter { $0.platformId == id }
-            #expect(own.count == 3, "\(id) has only the ad and app-prompt rules")
+            #expect(own.count == 5)
+            #expect(own.filter { $0.key == "block_ad_banners" && $0.defaultOn && $0.action == FilterRule.Action.hide }.count == 1)
+            #expect(own.filter { $0.key == "hide_recommendation_rows" && !$0.defaultOn && $0.action == FilterRule.Action.hide }.count == 1)
             #expect(own.filter { $0.action == FilterRule.Action.skipAds && $0.mediaUntouched == true }.count == 1)
             #expect(own.filter { $0.key == "stay_in_quietfeed" && $0.action == FilterRule.Action.hide }.count == 2)
             #expect(Set(own.filter { $0.key == "stay_in_quietfeed" }.map(\.title)).count == 1, "\(id) shows one switch")

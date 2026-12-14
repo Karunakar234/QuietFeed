@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-090 — Phase 7 provider filters (2026-12-14)
+
+When builds resume, run NavigationGuardTests and expansionPlatformsAreRegisteredOnceOverHTTPS. Check banner and recommendation switches on signed-in devices for all 11 expansion services. Verify library, search, profile switching, VoiceOver, live channels and subscription pages. Capture provider-specific misses before expanding the label list.
+
 ## QF-089 — Phase 6 system playback (2026-12-14)
 
 When native testing resumes, run MediaPlaybackEngineTests and PlatformCapabilitiesTests. Verify YouTube Music audio-only and video modes, provider denial and inline return. Check Twitch live, VOD, pause, backgrounding, interruption recovery and media changes after PiP closes. Record actual iPhone results separately from fixture coverage.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-090 — Phase 7 provider filters (2026-12-14)
+
+Added Block ad banners and Hide recommendation rows across 11 services in rules version 17. Updated guards for interactive content, focus changes, dynamically labeled sections and navigation. Playback ad policies remain unchanged.
+
 ## QF-089 — Phase 6 system playback (2026-12-14)
 
 Added a YouTube Music Picture in Picture action for compatible video and provider-controlled Twitch audio continuity. Streaming controls now expose PiP alongside shrink on supported services. A PiP close in the background checks the original request, player, URL and source before pausing.

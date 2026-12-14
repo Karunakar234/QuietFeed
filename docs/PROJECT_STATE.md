@@ -1,5 +1,9 @@
 # Project State
 
+## QF-090 — Phase 7 provider filters (2026-12-14)
+
+The 11 providers that previously had only global ad and app-prompt protection now offer two more filters. Banner filtering defaults on and Hide recommendation rows defaults off. The engine restores reused sections and tracks each hidden element once. Live validation remains pending.
+
 ## QF-089 — Phase 6 system playback (2026-12-14)
 
 YouTube Music can request system Picture in Picture for eligible visible music videos. Twitch can keep the audio session active when its stream remains audible in the background. The registry still requires device validation. No system playback behavior is guaranteed.

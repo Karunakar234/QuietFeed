@@ -37,17 +37,17 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | Hulu (`hulu`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
 | Paramount+ (`paramount_plus`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
 | Peacock (`peacock`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
-| aha (`aha`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
-| ETV Win (`etv_win`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
-| Sun NXT (`sun_nxt`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
-| Apple TV (`apple_tv`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
-| Tubi (`tubi`) | IVP | IVP | NA | IVP | P | IVP | IVP | NA | NA |
-| Pluto TV (`pluto_tv`) | IVP | IVP | NA | IVP | P | IVP | IVP | NA | NA |
-| ZEE5 (`zee5`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
-| Pandora (`pandora`) | IVP | IVP | NA | IVP | P | IVP | NA | IVP | IVP |
-| Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | P | IVP | NA | IVP | IVP |
-| Twitch (`twitch`) | IVP | IVP | NA | IVP | P | IVP | IVP | IVP | NA |
-| Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | P | IVP | PR | NA | NA |
+| aha (`aha`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
+| ETV Win (`etv_win`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
+| Sun NXT (`sun_nxt`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
+| Apple TV (`apple_tv`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
+| Tubi (`tubi`) | IVP | IVP | NA | IVP | IVP | IVP | IVP | NA | NA |
+| Pluto TV (`pluto_tv`) | IVP | IVP | NA | IVP | IVP | IVP | IVP | NA | NA |
+| ZEE5 (`zee5`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
+| Pandora (`pandora`) | IVP | IVP | NA | IVP | IVP | IVP | NA | IVP | IVP |
+| Amazon Music (`amazon_music`) | IVP | IVP | NA | IVP | IVP | IVP | NA | IVP | IVP |
+| Twitch (`twitch`) | IVP | IVP | NA | IVP | IVP | IVP | IVP | IVP | NA |
+| Crunchyroll (`crunchyroll`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
 | Facebook (`facebook`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
 | X (`x`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
 | Reddit (`reddit`) | IVP | IVP | IVP | IVP | IVP | NA | NA | NA | NA |
@@ -60,8 +60,8 @@ Search includes explicit handoff to a compatible field on the provider’s base 
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `WebModel.playerActionScript`.
 
-**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 137 IVP, 11 P, 0 M, 13 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **85.7%** (144/168). The low
+**Counted from this grid (2026-12-14):** 168 applicable cells (84 NA excluded): 7 V, 148 IVP, 0 P, 0 M, 13 PR,
+0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **92.3%** (155/168). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares
@@ -76,6 +76,10 @@ verified figure reflects missing signed-in device runs, not known failures.
 | Account isolation (UUID WebKit stores) | IVP | `docs/modules/SESSION_MANAGER.md` | Never log cookies/tokens |
 | Ad protection (global press-only rule + network blocks) | IVP | `FilterEngine.js`, `AdBlocker.swift` | JS 233/233 on 2026-12-12; live behavior unverified |
 | DRM / paid entitlement bypass | NA | — | Out of scope by policy |
+
+## Phase 7 filters
+
+aha, ETV Win, Sun NXT, Apple TV, Tubi, Pluto TV, ZEE5, Pandora, Amazon Music, Twitch and Crunchyroll now have banner and recommendation controls in addition to app-prompt and playback rules. The grid records the presence of provider filters. It does not measure ad removal rates or live compatibility. Recommendation matching uses a small set of English labels and may miss localized, interactive or unrecognized rows.
 
 ## Phase 6 system playback
 
@@ -168,19 +172,19 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only (`?q=` returned 404). block_ad_banners only.
 
 ### aha
-- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters include banner protection and optional recommendation rows (IVP).
 
 ### etv_win
-- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters include banner protection and optional recommendation rows (IVP).
 
 ### sun_nxt
-- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters include banner protection and optional recommendation rows (IVP).
 
 ### zee5
-- Search: website field only (route unknown). Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: website field only (route unknown). Filters include banner protection and optional recommendation rows (IVP).
 
 ### apple_tv
-- Search: candidate `tv.apple.com/search?term=`. Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: candidate `tv.apple.com/search?term=`. Filters include banner protection and optional recommendation rows (IVP).
 
 ### tubi
 - Search: candidate `tubitv.com/search/<query>` (query as one escaped path segment). Free, ad-supported: ad skipping is not claimed.
@@ -189,7 +193,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only (route unknown). Live channels are the site's own guide.
 
 ### crunchyroll
-- Search: candidate `/search?q=`. Filters: Stay in QuietFeed prompt rule plus global ad protection (P).
+- Search: candidate `/search?q=`. Filters include banner protection and optional recommendation rows (IVP).
 
 ### twitch
 - Search: candidate `/search?term=`. Background audio can continue when the website keeps an audible stream playing. System PiP and the in-app mini-player depend on the active stream.

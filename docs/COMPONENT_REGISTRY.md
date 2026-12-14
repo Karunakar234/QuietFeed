@@ -16,7 +16,7 @@ Check this registry before adding a type.
 | `PlaybackStateMachine` | `QuietFeed/Web/MediaPlaybackEngine.swift` | Generation-safe transport/presentation state | PlayerSession/tests; provider actions remain WebKit-dependent |
 | `RuleStore` | `QuietFeed/Filtering/RuleStore.swift` | Loads bundled registry/rules and preference toggles | App/screens/WebModel |
 | `NavigationGuard` | `QuietFeed/Filtering/NavigationGuard.swift` | Host/scheme/origin decisions | WebModel/tests |
-| `FilterEngine.js` | `QuietFeed/Filtering/FilterEngine.js` | Event-coalesced DOM filtering | Injected by WebModel; selectors are provider-sensitive |
+| `FilterEngine.js` | `QuietFeed/Filtering/FilterEngine.js` | Event-coalesced DOM filtering with reversible banner and recommendation markers | Injected by WebModel; selectors are provider-sensitive |
 | `PlatformSetting`, `Account` | `QuietFeed/Models/Models.swift` | Enabled/favorite/order/start page and isolated accounts | SwiftData/UI/WebKit stores |
 | Library models/logic | `QuietFeed/Models/SavedLibrary.swift` | History metadata, collections, memberships, smart views, dedupe | Home/library/search/widgets |
 | `SharedWatchLaterValidator` | `QuietFeedShared/WatchLaterHandoff.swift` | Content host registry and provider-specific identifiers | App and Share extension |

@@ -114,15 +114,52 @@
   function isBannerRule(r) {
     return r.key === 'block_ad_banners' && r.platformId !== 'youtube' && r.platformId !== 'youtube_music';
   }
+  var protectedContent = 'video,audio,iframe,dialog,form,input,textarea,select,[contenteditable],nav,main[role="application"],' +
+    '[role="navigation"],[role="search"],[role="dialog"],[role="alertdialog"],[aria-modal="true"],[role="toolbar"],' +
+    '[role="menu"],[role="slider"],[role="progressbar"],.player,[data-testid="player"],[data-testid="video-player"]';
   function safeBanner(node) {
-    var protectedSelector = 'video, audio, [role="dialog"], [role="button"], button, form, .player, [role="region"]';
-    return !node.closest(protectedSelector) && !node.querySelector(protectedSelector);
+    var protectedSelector = protectedContent + ',[role="button"],button,[role="region"],header,footer,a[href],[role="link"]';
+    return !node.matches('html,body,main,[role="main"]') && !node.contains(document.activeElement) &&
+      !node.closest(protectedSelector) && !node.querySelector(protectedSelector);
+  }
+  function isShelfRule(rule) {
+    return rule.key === 'hide_recommendation_rows' && rule.action === 'hide';
+  }
+  // Match the shelf's own label, never text from its items or a nested shelf.
+  function recommendationShelf(node, rule) {
+    if (node.contains(document.activeElement) || node.closest(protectedContent) ||
+        node.matches('[role="main"],[role="application"]')) return false;
+    var label = node.getAttribute('aria-label');
+    var headings = node.querySelectorAll(':scope > h2,:scope > h3,:scope > [role="heading"],:scope > header > h2,:scope > header > h3');
+    if (headings.length > 1) return false;
+    var heading = headings[0];
+    var labelledBy = node.getAttribute('aria-labelledby');
+    if (labelledBy) {
+      var title = document.getElementById(labelledBy);
+      if (!title || (heading && heading !== title) || !node.contains(title) || !title.matches('h2,h3,[role="heading"]') ||
+          title.closest(rule.selectors.join(',')) !== node) return false;
+      heading = title;
+    }
+    function matches(value) {
+      return value && value.length <= 100 && firstMatch(rule.text, value.trim().replace(/\s+/g, ' '));
+    }
+    if ((!label && !heading) || (label && !matches(label)) || (heading && !matches(heading.textContent))) return false;
+    // A sign-in or account link can be the only way out of a gated page.
+    if (node.querySelector('a[href*="/login" i],a[href*="/signin" i],a[href*="/sign-in" i],a[href*="/account" i],a[href*="/checkout" i],a[href*="/subscribe" i]')) return false;
+    return !node.querySelector(protectedContent + ',main,h1,[role="main"],[aria-current="page"],[aria-pressed],button,[role="button"]') &&
+      !node.querySelector(rule.selectors.join(','));
+  }
+  function safeFilterTarget(node, rule) {
+    if (isBannerRule(rule)) return safeBanner(node);
+    // Never apply recommendation filters to personal collections or search results.
+    if (/(^|\/)(search|watchlist|my-list|library|collection|saved|favorites|history|queue|account|login|signin|sign-in|checkout|subscribe)(\/|$)/i.test(location.pathname)) return false;
+    return recommendationShelf(node, rule);
   }
   function writeStyle() {
     var css = '[' + HIDDEN + ']{display:none!important}' +
       'html.' + SINGLE + ',html.' + SINGLE + ' body{overscroll-behavior:none!important}';
     state.rules.forEach(function (r) {
-      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length && !r.label.length && !isBannerRule(r)) {
+      if ((r.action === 'hide' || r.action === 'remove') && r.selectors.length && !r.text.length && !r.label.length && !isBannerRule(r) && !isShelfRule(r)) {
         css += r.selectors.join(',') + '{display:none!important}';
       }
       // Ad hiding keeps the element in layout and only makes it invisible, so playback is untouched.
@@ -160,7 +197,7 @@
   // whole document: a reused pop-up's button, or a container whose text changes, isn't a new
   // subtree. Every other hide/remove rule only needs the subtrees that were just added.
   function needsDocumentScope(r) {
-    if (r.action === 'click' || isBannerRule(r)) return true;
+    if (r.action === 'click') return true;
     return r.text.length > 0 && r.selectors.some(function (s) { return s.indexOf(':has(') !== -1; });
   }
   // Sponsored-post labels: a short element whose whole text is the label ("Sponsored", "Ad",
@@ -262,20 +299,26 @@
       // A batch that added no elements has nothing for a subtree rule to inspect.
       var documentScope = full || needsDocumentScope(r);
       if (!documentScope && !roots.length) return;
-      var nodes = candidates(r.selectors.join(','), documentScope ? null : roots);
+      var guarded = isBannerRule(r) || isShelfRule(r);
+      var selector = r.selectors.join(',');
+      // A recycled container may no longer match its selector. Include the old marker
+      // and the changed node's nearest container without rescanning the whole feed.
+      var lookup = guarded ? selector + ',[' + HIDDEN + '="' + r.key + '"]' : selector;
+      var nodes = candidates(lookup, documentScope ? null : roots);
       // A feed post's label can render after the post; walk up from what was added to the post itself.
-      if (r.label.length && !documentScope) nodes = withContainers(nodes, roots, r.selectors.join(','));
-      if (isBannerRule(r)) {
-        // Reused nodes can become player controls; release only markers owned by this rule.
-        document.querySelectorAll('[' + HIDDEN + '="block_ad_banners"]').forEach(function (node) {
-          if (!node.matches(r.selectors.join(',')) || !safeBanner(node)) node.removeAttribute(HIDDEN);
-        });
+      if ((guarded || r.label.length) && !documentScope) nodes = withContainers(nodes, roots, lookup);
+      if (guarded) {
         for (var k = 0; k < nodes.length; k++) {
-          var banner = nodes[k];
-          if (!safeBanner(banner) || banner.hasAttribute(HIDDEN)) continue;
-          var counted = banner.hasAttribute(COUNTED) || (banner.parentElement && banner.parentElement.closest('[' + COUNTED + ']'));
-          banner.setAttribute(HIDDEN, r.key);
-          banner.setAttribute(COUNTED, '');
+          var target = nodes[k];
+          if (!target.isConnected) continue;
+          if (!target.matches(selector) || !safeFilterTarget(target, r)) {
+            if (target.getAttribute(HIDDEN) === r.key) target.removeAttribute(HIDDEN);
+            continue;
+          }
+          if (target.hasAttribute(HIDDEN)) continue;
+          var counted = target.hasAttribute(COUNTED) || (target.parentElement && target.parentElement.closest('[' + COUNTED + ']'));
+          target.setAttribute(HIDDEN, r.key);
+          target.setAttribute(COUNTED, '');
           if (!counted) hidden++;
         }
         return;
@@ -1478,6 +1521,7 @@
 
   function checkLocation() {
     var path = currentPath();
+    if (state.lastPath !== path && state.rules.some(isShelfRule)) scheduleScan();
     state.lastPath = path;
     if (chrome.hidden) showChrome();
     chrome.lastMissAt = 0; // a new page may have its bars already
@@ -1863,9 +1907,13 @@
   function observePageChanges() {
     if (!state.observer) return;
     var options = { childList: true, subtree: true };
-    if (state.rules.some(isBannerRule)) {
+    if (state.rules.some(isBannerRule) || state.rules.some(isShelfRule)) {
       options.attributes = true;
-      options.attributeFilter = ['aria-label', 'data-testid', 'class', 'role'];
+      options.attributeFilter = ['aria-label', 'data-testid', 'class', 'role', 'contenteditable', 'aria-modal', 'href'];
+      if (state.rules.some(isShelfRule)) {
+        options.characterData = true;
+        options.attributeFilter.push('aria-labelledby', 'aria-current', 'aria-pressed', 'id');
+      }
     }
     state.observer.observe(document.documentElement, options);
   }
@@ -1966,14 +2014,31 @@
       // YouTube, YouTube Music, Instagram, and Prime Video.
       document.addEventListener('scroll', chromeScrolled, { capture: true, passive: true });
       document.addEventListener('focusin', function (event) {
+        if (state.rules.some(isShelfRule) || state.rules.some(isBannerRule)) scheduleScan([event.target]);
         if (chrome.hidden && chrome.bars.some(function (bar) { return bar.el.contains(event.target); })) showChrome();
       }, true);
+      document.addEventListener('focusout', function (event) {
+        if (state.rules.some(isShelfRule) || state.rules.some(isBannerRule)) scheduleScan([event.target]);
+      }, true);
       state.observer = new MutationObserver(function (records) {
+        // Ignore unrelated text churn such as a player's elapsed-time clock.
+        if (records.every(function (record) {
+          return record.type === 'characterData' && !record.target.parentElement?.closest('h2,h3,[role="heading"]');
+        })) return;
         // One scan per batch: a node added twice, or inside another added node, is only queued once.
         var seen = new Set();
         var roots = [];
         function add(el) { if (!seen.has(el)) { seen.add(el); roots.push(el); } }
+        var guarded = state.rules.some(isShelfRule) || state.rules.some(isBannerRule);
         records.forEach(function (record) {
+          if (guarded) {
+            if (record.type === 'attributes') add(record.target);
+            if (record.type === 'characterData' && record.target.parentElement) add(record.target.parentElement);
+            if (record.removedNodes.length && record.target.nodeType === 1) {
+              var container = record.target.closest('section,[role="region"],[data-testid],aside,[aria-label],.ad-banner,[' + HIDDEN + ']');
+              if (container) add(container);
+            }
+          }
           var addsText = false;
           record.addedNodes.forEach(function (node) {
             if (node.nodeType === 1) add(node); else if (node.nodeType === 3) addsText = true;
