@@ -1,5 +1,9 @@
 # Playback
 
+## QF-097 — Music dock command stability (2026-12-14)
+
+PlayerAction generates an opaque token on inspection and retains one snapshot with weak references to the player bar, toggle and applicable video. A new document, pagehide, observed missing player, restricted route, changed track identity or replacement player invalidates the old command. Ordinary clock progress keeps the token stable. An observed transition from song A to B and back to A produces a fresh token. Changes that happen entirely between observations with identical elements and metadata cannot be distinguished. This check prevents stale UI actions within the page and does not authenticate a provider account.
+
 ## QF-094 — Phase 9 adaptive layout (2026-12-14)
 
 MiniPlayerLayout.Window uses the current bounds to constrain a 16:9 video and the drag limits. Music controls stack in narrow windows or at accessibility sizes. A compact fallback keeps expand, play or pause, and close available when space is limited. Native resize testing remains pending.

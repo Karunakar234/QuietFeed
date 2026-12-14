@@ -1,8 +1,15 @@
 const hosts = { youtube:'m.youtube.com', youtube_music:'music.youtube.com', spotify:'open.spotify.com',
                 amazon_music:'music.amazon.com', pandora:'www.pandora.com' };
+// Keep only the latest inspection for this document. A token sent to Swift must
+// not identify a track by its metadata alone or survive a player replacement.
+const dockKey=Symbol.for('quietfeed.musicDock');
+const invalidate=()=>{
+  if (document[dockKey]) document[dockKey].snapshot=null;
+  return null;
+};
 if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[service] ||
-    /\/(login|signin|sign-in|auth|oauth|password|checkout|payment|register|signup)(\/|$)/i.test(location.pathname) ||
-    document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return null;
+    /\/(login|log-in|signin|sign-in|auth|oauth|oauth2|authorize|password|checkout|payment|register|signup|sign-up|callback|account|accounts|billing|purchase|wallet|security|reset-password)(\/|$)/i.test(location.pathname) ||
+    document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) return invalidate();
 const visible = el => {
   if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
@@ -93,7 +100,7 @@ if (!spec) return null;
 const bar=Array.from(document.querySelectorAll(spec.root)).find(root=>
   !root.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled],form') &&
   (find(spec.toggle,root) || (root.shadowRoot && find(spec.toggle,root.shadowRoot))));
-if (!bar) return null;
+if (!bar) return invalidate();
 const control=sel=>find(sel,bar) || (bar.shadowRoot && find(sel,bar.shadowRoot));
 const detail=sel=>bar.querySelector(sel) || bar.shadowRoot?.querySelector(sel);
 const toggle=control(spec.toggle);
@@ -102,7 +109,7 @@ const metadata=navigator.mediaSession?.metadata;
 const text=sel=>detail(sel)?.textContent?.trim() || '';
 const title=(text(spec.title) || metadata?.title || '').slice(0,200);
 const artist=(text(spec.artist) || metadata?.artist || '').slice(0,200);
-if (!title) return null;
+if (!title) return invalidate();
 const artwork=(detail('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
 const media=service==='youtube_music' ? document.querySelector('#movie_player video.html5-main-video,ytmusic-player video') : null;
 const clock=sel=>{
@@ -118,11 +125,25 @@ const transportLabel=toggle.getAttribute('aria-label') || toggle.getAttribute('i
 const playing=media ? !media.paused : /pause/i.test(transportLabel) ? true :
   /^play(?:$|[ _])/i.test(transportLabel) ? false : navigator.mediaSession?.playbackState==='playing';
 const identity=JSON.stringify([service,title,artist,detail('a[href]')?.pathname || '',duration || 0,playing]);
-if (action==='inspect') return JSON.stringify({title,artist,artwork,token:identity,
-  playing,
-  position:Number.isFinite(position)?Math.max(0,position):0,duration:Number.isFinite(duration)?Math.max(0,duration):0,
-  seekable,previous:!!previous,next:!!next});
-if (!token || token!==identity) return null;
+const snapshot=document[dockKey]?.snapshot;
+const current=snapshot && snapshot.identity===identity && snapshot.bar.deref()===bar &&
+  snapshot.toggle.deref()===toggle && (snapshot.media ? snapshot.media.deref() : null)===media;
+if (action==='inspect') {
+  if (!current) {
+    if (!document[dockKey]) {
+      document[dockKey]={snapshot:null};
+      window.addEventListener('pagehide',invalidate);
+    }
+    document[dockKey].snapshot={identity,token:crypto.randomUUID(),bar:new WeakRef(bar),
+      toggle:new WeakRef(toggle),media:media ? new WeakRef(media) : null};
+  }
+  return JSON.stringify({title,artist,artwork,token:document[dockKey].snapshot.token,
+    playing,
+    position:Number.isFinite(position)?Math.max(0,position):0,duration:Number.isFinite(duration)?Math.max(0,duration):0,
+    seekable,previous:!!previous,next:!!next});
+}
+if (!current) return invalidate();
+if (!token || token!==snapshot.token) return null;
 if (action==='toggle') return press(toggle);
 if (action==='previous') return press(previous);
 if (action==='next') return press(next);

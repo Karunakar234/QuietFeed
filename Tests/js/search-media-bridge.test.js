@@ -705,3 +705,88 @@ test('social navigation remains available on ordinary pages and stops at account
     } finally { w.close(); }
   }
 });
+
+const dockFixtures = [
+  ['spotify', 'open.spotify.com', '<footer data-testid="now-playing-bar"><b data-testid="context-item-info-title">Song</b><button data-testid="control-button-playpause">Play</button></footer>'],
+  ['amazon_music', 'music.amazon.com', '<div id="transport"><b id="nowPlayingTitle">Song</b><button id="playPauseButton">Play</button></div>'],
+  ['pandora', 'www.pandora.com', '<div class="Tuner"><b data-qa="playing_track_title">Song</b><button data-qa="play_button">Play</button></div>'],
+  ['youtube_music', 'music.youtube.com', '<ytmusic-player-bar><b class="title">Song</b><button id="play-pause-button">Play</button></ytmusic-player-bar>']
+];
+for (const [service, host, html] of dockFixtures) {
+  test(service+' dock rejects a stale command after identical player replacement', async t => {
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const inspect=async()=>JSON.parse(await command(w,service,'inspect')).token;
+    let taps=0;
+    w.document.addEventListener('click',()=>taps++);
+    const token=await inspect();
+    assert.equal(await inspect(),token);
+    const player=w.document.body.firstElementChild;
+    player.replaceWith(player.cloneNode(true));
+    assert.equal(await command(w,service,'toggle',0,token),null);
+    const fresh=await inspect();
+    assert.notEqual(fresh,token);
+    assert.equal(await command(w,service,'toggle',0,token),null);
+    assert.equal(await command(w,service,'toggle',0,fresh),'ok');
+    assert.equal(taps,1);
+  });
+
+  test(service+' dock tokens stay local to one page and observed track generation', async t => {
+    const w=page(html,'https://'+host+'/');
+    const other=page(html,'https://'+host+'/');
+    t.after(()=>{w.close(); other.close();});
+    const inspect=async win=>JSON.parse(await command(win,service,'inspect')).token;
+    const old=await inspect(w);
+    await inspect(other);
+    assert.equal(await command(other,service,'toggle',0,old),null);
+    const title=w.document.querySelector('b');
+    title.textContent='Second';
+    await inspect(w);
+    title.textContent='Song';
+    const current=await inspect(w);
+    assert.notEqual(current,old);
+    assert.equal(await command(w,service,'toggle',0,old),null);
+    w.dispatchEvent(new w.Event('pagehide'));
+    assert.equal(await command(w,service,'toggle',0,current),null);
+  });
+}
+
+test('music dock invalidates a snapshot across a blocked page or missing transport', async t => {
+  const [service,host,html]=dockFixtures[0];
+  const w=page(html,'https://'+host+'/');
+  t.after(()=>w.close());
+  const inspect=async()=>JSON.parse(await command(w,service,'inspect'));
+  const first=await inspect();
+  w.history.replaceState({},'','/account/billing');
+  assert.equal(await inspect(),null);
+  w.history.replaceState({},'','/');
+  assert.equal(await command(w,service,'toggle',0,first.token),null);
+  const second=await inspect();
+  const toggle=w.document.querySelector('button');
+  toggle.hidden=true;
+  assert.equal(await inspect(),null);
+  toggle.hidden=false;
+  assert.equal(await command(w,service,'toggle',0,second.token),null);
+  const fresh=await inspect();
+  assert.equal(await command(w,service,'toggle',0,fresh.token),'ok');
+});
+
+test('YouTube Music rejects a stale seek after video replacement but tolerates clock progress', async t => {
+  const [service,host,html]=dockFixtures[3];
+  const w=page(html+'<ytmusic-player><video></video></ytmusic-player>','https://'+host+'/');
+  t.after(()=>w.close());
+  const prepare=v=>Object.defineProperties(media(v),{
+    duration:{value:180},seekable:{value:{length:1,start:()=>0,end:()=>180}}
+  });
+  const first=prepare(w.document.querySelector('video'));
+  const inspect=async()=>JSON.parse(await command(w,service,'inspect')).token;
+  const token=await inspect();
+  first.currentTime=17;
+  assert.equal(await inspect(),token);
+  const replacement=prepare(first.cloneNode(true));
+  first.replaceWith(replacement);
+  assert.equal(await command(w,service,'seek',90,token),null);
+  assert.equal(replacement.currentTime,0);
+  assert.equal(await command(w,service,'seek',90,await inspect()),'ok');
+  assert.equal(replacement.currentTime,90);
+});

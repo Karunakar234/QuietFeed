@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-097 — Music dock command stability (2026-12-14)
+
+Replaced metadata-only dock command tokens with document-local playback snapshots. Added ten regression cases for replacement players, page changes, repeated songs, blocked screens and seeking.
+
 ## QF-096 — Phase 11 provider privacy (2026-12-14)
 
 Aligned website search, shortcut and health checks on account, billing, OAuth and verification screens. Discarded stale shortcut targets on restricted pages. Added four regression cases.

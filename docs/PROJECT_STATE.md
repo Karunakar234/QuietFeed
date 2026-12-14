@@ -1,5 +1,9 @@
 # Project State
 
+## QF-097 — Music dock command stability (2026-12-14)
+
+Music dock commands now require the latest observed player and track on the same document. Fixtures covered Spotify, Amazon Music, Pandora and YouTube Music. Account switching and real playback in WKWebView remain unverified.
+
 ## QF-096 — Phase 11 provider privacy (2026-12-14)
 
 Website search, page shortcuts and the platform health check now share the same sensitive route and form exclusions. Synthetic checks covered all 28 registry hosts. Native validation, analyzer work and Phase 10 energy profiling remain pending.

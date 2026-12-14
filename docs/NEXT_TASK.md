@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-097 — Music dock command stability (2026-12-14)
+
+Review Twitch, YouTube and Instagram for stale video selection during minimize, restore and background transitions. On device, switch tracks and accounts with the music dock open on Spotify, Amazon Music, Pandora and YouTube Music. Confirm interrupted commands do not affect the new player and fresh controls recover after a refresh. Native profiling and analyzer checks remain pending.
+
 ## QF-096 — Phase 11 provider privacy (2026-12-14)
 
 Next review Spotify, Amazon Music and Pandora for session changes during playback controls and stale commands. When device testing resumes, verify ordinary signed-in search and shortcut availability, including sites that preload hidden sign-in fields. Check account transitions on Netflix, YouTube and Instagram without recording account details. Keep the analyzer and profiling checks below pending.
