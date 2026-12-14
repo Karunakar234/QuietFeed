@@ -114,6 +114,16 @@ final class WebModel: NSObject {
         let hasPhotos: Bool
     }
     private(set) var facebookComposer: FacebookComposer?
+    /// The visible reel's playback state while a Facebook Reels page is open; nil elsewhere.
+    private(set) var facebookReels: FacebookReels.Status?
+    /// Counts Likes Facebook confirmed after a double tap; the screen animates on each change.
+    private(set) var facebookReelsLikes = 0
+
+    /// Reloads the visible reel through its own video element, keeping the position (no page reload).
+    func retryFacebookReel() {
+        guard platform.id == "facebook" else { return }
+        webView.evaluateJavaScript("window.__quietfeedFacebookReels?.command('retry')")
+    }
 
     /// Only an HTTPS image on Facebook's CDN is accepted as the avatar.
     nonisolated static func facebookAvatarURL(_ raw: String?) -> URL? {
@@ -2716,6 +2726,15 @@ final class WebModel: NSObject {
             let available = Set(PlatformTabs.facebookDestinations.map(\.id))
             let recognized = Set(ids).intersection(available)
             if facebookNavigationIDs != recognized { facebookNavigationIDs = recognized }
+        case "facebookReels":
+            guard platform.id == "facebook", message.webView === webView, message.frameInfo.isMainFrame,
+                  ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host),
+                  let report = FacebookReels.report(from: body) else { return }
+            switch report {
+            case .status(let status): if facebookReels != status { facebookReels = status }
+            case .left: facebookReels = nil
+            case .liked: facebookReelsLikes &+= 1
+            }
         case "pageTone":
             guard message.webView === webView, message.frameInfo.isMainFrame,
                   let light = body["light"] as? Bool else { return }

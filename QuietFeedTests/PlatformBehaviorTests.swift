@@ -678,3 +678,49 @@ import UIKit
         #expect(groups[2].items == ["spotify", "youtube_music"])
     }
 }
+
+/// Facebook Reels bridge (QF-FB-REELS-001): only state words are accepted from the page coordinator.
+@Suite struct FacebookReelsTests {
+    @Test func reelAddressesAreRecognisedOnFacebookOnly() {
+        let reel = { FacebookReels.isReelPage(URL(string: $0)) }
+        #expect(reel("https://m.facebook.com/reel/123/"))
+        #expect(reel("https://www.facebook.com/reels/"))
+        #expect(reel("https://facebook.com/reel"))
+        #expect(!reel("https://m.facebook.com/"))
+        #expect(!reel("https://m.facebook.com/watch/?v=1"))
+        #expect(!reel("https://m.facebook.com/someone/videos/1/"), "single videos keep the Back-only player")
+        #expect(!reel("http://m.facebook.com/reel/1/"))
+        #expect(!reel("https://www.instagram.com/reel/1/"))
+        #expect(!reel("https://facebook.com.example.org/reel/1/"))
+        #expect(!FacebookReels.isReelPage(nil))
+    }
+
+    @Test func statusReportsAreValidated() {
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "state": "playing", "muted": true])
+                == .status(.init(state: .playing, muted: true)))
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "state": "stalled"])
+                == .status(.init(state: .stalled, muted: false)))
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": false]) == .left)
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "event": "liked"]) == .liked)
+    }
+
+    @Test func unknownOrContentCarryingReportsAreRejected() {
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "state": "dancing"]) == nil)
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "event": "unliked"]) == nil)
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "state": "playing"]) == nil, "active is required")
+        #expect(FacebookReels.report(from: ["type": "pageTone", "active": true, "state": "playing"]) == nil)
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "state": "playing",
+                                            "url": "https://m.facebook.com/reel/1/"]) == nil, "no links or content")
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "state": "playing",
+                                            "caption": "x"]) == nil)
+    }
+
+    @Test func onlyProblemStatesShowANotice() {
+        let attention = FacebookReels.PlaybackState.allCasesForTests.filter { FacebookReels.Status(state: $0, muted: false).needsAttention }
+        #expect(Set(attention) == [.stalled, .error, .offline])
+    }
+}
+
+private extension FacebookReels.PlaybackState {
+    static let allCasesForTests: [Self] = [.idle, .playing, .paused, .buffering, .stalled, .error, .offline]
+}

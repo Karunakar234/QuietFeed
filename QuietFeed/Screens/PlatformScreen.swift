@@ -185,7 +185,25 @@ struct PlatformScreen: View {
     }
     /// TikTok's feed is itself a video surface, so removing all top chrome made the app look broken.
     /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
-    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || showSearch }
+    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || showSearch || isFacebookReels }
+    /// Facebook Reels (QF-FB-REELS-001): the reel runs edge to edge under a compact glass header (Back, Reels,
+    /// Search, Menu, Close) like Facebook's app; the bottom navigation stays hidden until the person leaves Reels.
+    private var isFacebookReels: Bool {
+        isFacebookAppStyle && isVideoPage && FacebookReels.isReelPage(model?.currentURL)
+    }
+    /// Shown briefly after Facebook confirms a double-tap Like (never for an unconfirmed press).
+    @State private var reelLikeBurst = false
+    @State private var reelLikeBurstHide: Task<Void, Never>?
+    private func showReelLikeBurst() {
+        reelLikeBurstHide?.cancel()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6)) { reelLikeBurst = true }
+        AccessibilityNotification.Announcement("Liked").post()
+        reelLikeBurstHide = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : Motion.gentle) { reelLikeBurst = false }
+        }
+    }
     private var streamingProvider: Bool {
         PlatformPlaybackCapabilities.streamingVideoIDs.contains(platform.id)
     }
@@ -451,15 +469,19 @@ struct PlatformScreen: View {
                         Group {
                             if isFacebookAppStyle {
                                 FacebookHeader(
-                                    composer: model?.facebookComposer,
+                                    composer: isFacebookReels ? nil : model?.facebookComposer,
                                     onCompose: { model?.pressFacebookComposer(photos: $0) },
                                     onSearch: { model?.openFacebookSearch() },
                                     onMenu: { model?.pressFacebookDestination("menu") },
                                     onClose: { close() },
                                     pageActions: AnyView(edgePageActions),
-                                    showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
+                                    showsBack: isFacebookReels || (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
                                     backReturnsToChat: model?.isSingleItem ?? false,
-                                    onBack: { model?.goBack() }
+                                    onBack: {
+                                        // A reel opened directly has no history: Back goes to Facebook's feed.
+                                        if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
+                                    },
+                                    title: isFacebookReels ? "Reels" : nil
                                 )
                             } else {
                                 browserTopBar(availableHeight: geo.size.height)
@@ -539,6 +561,28 @@ struct PlatformScreen: View {
                         .padding(.trailing, Space.s8)
                     }
                 }
+                // Facebook Reels: a reel that stalls, fails or loses the network says so, with Retry where it helps.
+                .overlay(alignment: .bottom) {
+                    if isFacebookReels && !minimized && !videoFullscreen,
+                       let status = model?.facebookReels, status.needsAttention {
+                        FacebookReelNotice(state: status.state, onRetry: { model?.retryFacebookReel() })
+                            .padding(.bottom, floatingFooterBottomInset + Space.s12)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .overlay {
+                    if isFacebookReels && reelLikeBurst {
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: 96))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.4), radius: 8)
+                            .scaleEffect(reduceMotion ? 1 : 1.05)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onChange(of: model?.facebookReelsLikes ?? 0) { _, _ in if isFacebookReels { showReelLikeBurst() } }
                 // Back floats over the video's top-left corner. With no
                 // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
                 .overlay(alignment: .topLeading) {
@@ -1741,6 +1785,42 @@ struct PlatformSwitcherSheet: View {
 /// While the page offers Facebook's composer: profile photo, "What's on your mind?" and Photo (they press
 /// Facebook's own controls; its row in the page is hidden). Always: Search, Menu (three lines) and Close
 /// (long-press for page actions).
+/// A short glass notice over a Facebook reel that stalled, failed or lost the network (QF-FB-REELS-001).
+/// Retry reloads only the visible reel's own video; offline needs no button, the reel resumes on reconnect.
+private struct FacebookReelNotice: View {
+    let state: FacebookReels.PlaybackState
+    let onRetry: () -> Void
+
+    private var message: String {
+        switch state {
+        case .offline: "You're offline. The reel continues when you reconnect."
+        case .stalled: "This reel is taking a while to load."
+        default: "This reel couldn't play."
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: Space.s8) {
+            Image(systemName: state == .offline ? "wifi.slash" : "exclamationmark.triangle")
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            if state != .offline {
+                Button("Retry", action: onRetry)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: Layout.minTap)
+            }
+        }
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .padding(.horizontal, Space.s16)
+        .padding(.vertical, Space.s8)
+        .platformTintedGlass(Capsule(style: .continuous), accent: PlatformAccentProvider.color(for: "facebook"))
+        .padding(.horizontal, Space.s12)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct FacebookHeader: View {
     let composer: WebModel.FacebookComposer?
     let onCompose: (_ photos: Bool) -> Void
@@ -1752,13 +1832,23 @@ private struct FacebookHeader: View {
     var showsBack = false
     var backReturnsToChat = false
     var onBack: () -> Void = {}
+    /// Reels mode: a title in place of the composer, as in Facebook's app.
+    var title: String? = nil
 
     var body: some View {
         HStack(spacing: 0) {
             if showsBack {
                 headerButton("chevron.backward", label: backReturnsToChat ? "Back to chat" : "Back", action: onBack)
             }
-            if let composer {
+            if let title {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(ObsidianGlass.primaryText)
+                    .lineLimit(1)
+                    .padding(.leading, showsBack ? 0 : Space.s8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+            } else if let composer {
                 composerButton(composer)
                 if composer.hasPhotos {
                     headerButton("photo.on.rectangle", label: "Add Photos to a Post") { onCompose(true) }

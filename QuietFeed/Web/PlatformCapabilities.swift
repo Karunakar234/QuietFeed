@@ -502,6 +502,52 @@ enum PlatformOverflowRules {
 /// own bottom bar is hidden by the skin. Other providers' tabs are candidates: they are shown only in DEBUG
 /// with `-QFCandidateFooters` until each route is checked in a signed-in WebView, so no provider gets an
 /// unverified bar or a second bar beside its own navigation.
+/// Facebook Reels (QF-FB-REELS-001). The page coordinator (`Scripts/FacebookReels.js`) runs Facebook's own player;
+/// QuietFeed only receives state words from it. Pure, so the validation is covered by tests.
+enum FacebookReels {
+    enum PlaybackState: String, Equatable, Sendable {
+        case idle, playing, paused, buffering, stalled, error, offline
+    }
+
+    struct Status: Equatable, Sendable {
+        var state: PlaybackState
+        var muted: Bool
+
+        /// States QuietFeed explains with a Retry (or offline) banner over the reel.
+        var needsAttention: Bool { [.stalled, .error, .offline].contains(state) }
+    }
+
+    enum Report: Equatable, Sendable {
+        case status(Status)
+        /// The person left Reels; the coordinator removed everything it installed.
+        case left
+        /// Facebook marked its own Like button after a double tap.
+        case liked
+    }
+
+    /// Keys a report may carry. Anything else (content, links, account data) means the message is rejected.
+    static let allowedKeys: Set<String> = ["type", "active", "state", "muted", "event"]
+
+    static func report(from body: [String: Any]) -> Report? {
+        guard body["type"] as? String == "facebookReels", Set(body.keys).isSubset(of: allowedKeys),
+              let active = body["active"] as? Bool else { return nil }
+        guard active else { return .left }
+        if let event = body["event"] as? String {
+            return event == "liked" ? .liked : nil
+        }
+        guard let raw = body["state"] as? String, let state = PlaybackState(rawValue: raw) else { return nil }
+        return .status(Status(state: state, muted: body["muted"] as? Bool ?? false))
+    }
+
+    /// A Facebook reel address (`/reel/<id>`, `/reels/…`) on a Facebook host over HTTPS.
+    static func isReelPage(_ url: URL?) -> Bool {
+        guard url?.scheme == "https", let host = url?.host?.lowercased(),
+              host == "facebook.com" || host.hasSuffix(".facebook.com") else { return false }
+        let path = url?.path.lowercased() ?? ""
+        return path == "/reel" || path == "/reels" || path.hasPrefix("/reel/") || path.hasPrefix("/reels/")
+    }
+}
+
 enum PlatformTabs {
     struct Tab: Equatable {
         let id: String
