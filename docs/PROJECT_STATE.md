@@ -1,5 +1,9 @@
 # Project State
 
+## QF-110 — Streaming panels after closing (2026-12-14)
+
+On simulated Netflix, Prime Video and Disney+ players, an episode panel that the site hides with display:none while keeping its trailer video in the player hid the playback shortcuts. Shortcuts now come back when the panel closes and are dropped if it reopens before selection. The mini-player and Picture in Picture already skipped such a trailer and now have regression cases. Signed-in players, real panel markup and on-device checks are still pending.
+
 ## QF-109 — Social drafts and dialog return (2026-12-14)
 
 X, Threads and LinkedIn fixtures showed that Page Shortcuts and a website search link could leave the page while an inline post, reply or message had text in it. A closed dialog that the site hides instead of removing also kept blocking the mini-player, Picture in Picture, music dock commands and shortcuts. Signed-in composers, real dialog markup and on-device media still need checking.

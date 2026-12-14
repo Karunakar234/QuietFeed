@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-110 streaming panels | cd Tests/js && npm test | 2026-12-14 | QF-110 | 535 | 535 | 0 | 0 | Node 22, jsdom. Three shortcut cases failed before the fix; three mini-player and Picture in Picture cases passed before and after as regression guards. No Xcode build or native run. |
 | QF-109 social drafts and dialogs | cd Tests/js && npm test | 2026-12-14 | QF-109 | 529 | 529 | 0 | 0 | Node 22, jsdom. Seven new cases failed before the fix. One existing mini-player case caught a first fix that misread mini mode as a closed dialog. No Xcode build or native run (Linux cloud session). |
 | QF-108 Reels | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-108 | 212 | 212 | 0 | 0 | Node 24, jsdom. Seven failures reproduced before fixes, nine cases added. No native run. |
 | QF-107 navigation | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-107 | 203 | 203 | 0 | 0 | Node 24, jsdom. Nine failures reproduced before fixes. No native run. |

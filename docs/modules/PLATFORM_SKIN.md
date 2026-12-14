@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-110 — Streaming panels after closing (2026-12-14)
+
+`SiteShortcut.js` uses `displayed()` (no display:none on the element or an ancestor) when counting player videos and when deciding whether a role=dialog blocks shortcuts. A shown panel still blocks, and reopening it between discovery and selection invalidates the pending shortcut. A player whose only video is hidden still offers no playback shortcuts.
+
 ## QF-109 — Social drafts and dialog return (2026-12-14)
 
 Social Page Shortcuts return nothing while a visible, enabled textarea, contenteditable or textbox holds text other than whitespace or zero-width characters. The check runs on both discovery and selection, so text typed after the menu opened still blocks navigation. Website search refuses a search link (not an in-page search button) while such a draft exists, on every provider. The open-modal guard in SiteShortcut, PlayerAction, MiniVideoStatus, setMiniPlayerMode and startPictureInPicture uses `shownModal()`. It ignores `dialog[open]` and `[aria-modal="true"]` that are hidden, inert, aria-hidden or under a display:none ancestor, and still treats a zero-height modal as open. Visibility is ignored because mini mode hides the rest of the page with it.

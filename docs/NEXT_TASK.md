@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-110 — Streaming panels after closing (2026-12-14)
+
+Review Hulu, HBO Max, Paramount+ and Peacock for playback shortcuts, the mini-player and Picture in Picture after episode, audio and profile panels close but stay in the page. On a signed-in iPhone, open and close the Netflix, Prime Video and Disney+ episode panels during playback. Confirm that Next Episode, Skip Intro and Audio & Subtitles return, and that the mini-player and Picture in Picture keep the main video. Keep the QF-107 to QF-109 device checklist and prior native checks open.
+
 ## QF-109 — Social drafts and dialog return (2026-12-14)
 
 Review Netflix, Prime Video and Disney+ for player shortcuts, the mini-player and Picture in Picture after profile pickers and episode dialogs close but stay hidden in the page. On a signed-in iPhone, type an unsent X, Threads and LinkedIn post, reply and message. Confirm that shortcuts hide and that a search keeps the draft. After closing a media viewer, confirm the mini-player, Picture in Picture and shortcuts recover. The device checklist covers QF-107 to QF-109; keep prior native checks open.

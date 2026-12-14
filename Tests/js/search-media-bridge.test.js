@@ -1078,6 +1078,44 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(clicks,0);
     assert.deepEqual(siteItems(w),['Next Episode']);
   });
+
+  test(id+' a closed episode panel kept in the player does not hide playback shortcuts',t=>{
+    // The site hides the panel, with its trailer, instead of removing it.
+    const w=page('<style>.closed{display:none}</style>'+wrap('<video id="main"></video>'+
+      '<div role="dialog" aria-label="Episodes" class="panel"><video id="trailer"></video></div>'+
+      '<div role="toolbar"><button>Next Episode</button></div>')+
+      '<div role="dialog" aria-modal="true" aria-label="Profiles" hidden>Who is watching?</div>',base_url);
+    t.after(()=>w.close());
+    w.document.querySelectorAll('video').forEach(v=>media(v));
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    const panel=w.document.querySelector('.panel');
+    // While the panel shows, nothing behind it is offered.
+    assert.deepEqual(siteItems(w),[]);
+    panel.classList.add('closed');
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks,1);
+    // Reopening it between discovery and selection invalidates the shortcut.
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    panel.classList.remove('closed');
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,1);
+  });
+
+  test(id+' the mini-player and Picture in Picture skip a trailer in a closed panel',async t=>{
+    const w=page('<style>.closed{display:none}</style>'+wrap('<video id="main"></video>'+
+      '<div role="dialog" aria-modal="true" class="closed"><video id="trailer"></video></div>'),base_url);
+    t.after(()=>w.close());
+    const [main,trailer]=[...w.document.querySelectorAll('video')].map(v=>media(v));
+    trailer.getBoundingClientRect=()=>({width:0,height:0,left:0,right:0,top:0,bottom:0});
+    main.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=main;};
+    trailer.requestPictureInPicture=async()=>assert.fail('trailer selected');
+    assert.equal(w.eval(miniScript(true,true)),true);
+    assert.equal(w.document.querySelector('.quietfeed-mini-player-video'),main);
+    assert.equal(w.eval(miniScript(false,true)),true);
+    assert.equal(await startPiP(w),true);
+  });
 }
 
 test('moving the same episode toolbar between player roots invalidates its selection',t=>{

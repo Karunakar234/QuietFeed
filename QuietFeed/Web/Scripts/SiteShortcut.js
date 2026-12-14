@@ -20,8 +20,13 @@ const restrictedPage = () => {
   return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
     /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
 };
+// A closed panel may stay in the page with display:none on it or an ancestor.
+const displayed = el => {
+  for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+  return true;
+};
 const blockingDialog = () => Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(dialog => {
-  if (dialog.closest('[hidden],[inert],[aria-hidden="true"]') ||
+  if (dialog.closest('[hidden],[inert],[aria-hidden="true"]') || !displayed(dialog) ||
       (social && !dialog.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'))) return false;
   const rect=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
   return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0';
@@ -91,7 +96,7 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
     player=el.closest(playerSelector) || el.closest('[role="toolbar"]');
     if (heading || !player || el.closest(preview) || el.closest(interruption)) continue;
     const videos=Array.from(player.querySelectorAll('video')).filter(v=>
-      !v.closest(preview+', [hidden],[inert],[aria-hidden="true"]'));
+      !v.closest(preview+', [hidden],[inert],[aria-hidden="true"]') && displayed(v));
     // Preserve controls-only toolbars, but do not guess between multiple videos.
     if (videos.length>1 || (!videos.length && player.querySelector('video'))) continue;
     video=videos[0] || null;

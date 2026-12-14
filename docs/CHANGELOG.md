@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-110 — Streaming panels after closing (2026-12-14)
+
+Streaming playback shortcuts ignore videos and dialogs under a display:none container, so a closed episode panel left in the player no longer hides Next Episode, Skip Intro or Audio & Subtitles.
+
 ## QF-109 — Social drafts and dialog return (2026-12-14)
 
 On X, Threads and LinkedIn, Page Shortcuts are hidden while a visible editor has text, and website search does not follow a search link away from a draft. Mini-player, Picture in Picture, music dock and shortcut guards now ignore dialogs that are hidden, inert, aria-hidden or inside a display:none container.
