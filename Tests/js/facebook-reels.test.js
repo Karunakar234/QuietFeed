@@ -18,6 +18,13 @@ function reelBody(count = 3) {
   return `<div id="list" style="scroll-snap-type: y mandatory">${items}</div>`;
 }
 
+function shortSnapBody() {
+  return `<div id="frame"><div id="list" style="height: 694px; scroll-snap-type: y mandatory">
+    <div id="item0" class="item" style="height: 644px"><video id="v0" data-top="0"></video></div>
+    <div id="item1" class="item" style="height: 644px"><video id="v1" data-top="768"></video></div>
+  </div></div>`;
+}
+
 function open(url = 'https://m.facebook.com/reel/123/', body = reelBody()) {
   const dom = new JSDOM(`<!doctype html><html><head></head><body>${body}</body></html>`,
     { url, runScripts: 'outside-only', pretendToBeVisual: true });
@@ -106,6 +113,19 @@ test('swiping moves playback to the new reel and pauses the previous one', async
   swipeTo(ctx, 0);
   await wait(60);
   assert.deepEqual(ctx.playing(), ['v0']);
+  close(ctx);
+});
+
+test('full-height fitting marks the real snap items and preserves one-reel stops', async () => {
+  const ctx = open('https://m.facebook.com/reel/123/', shortSnapBody());
+  await wait(60);
+  assert.equal(ctx.$('frame').hasAttribute('data-quietfeed-reel-fit'), true);
+  assert.equal(ctx.$('list').hasAttribute('data-quietfeed-reel-fit-item'), true);
+  assert.equal(ctx.$('item0').hasAttribute('data-quietfeed-reel-fit-reel'), true);
+  assert.equal(ctx.$('item1').hasAttribute('data-quietfeed-reel-fit-reel'), true);
+  const style = ctx.w.document.querySelector('[data-quietfeed-reel-fit-style]').textContent;
+  assert.match(style, /scroll-snap-align: start !important/);
+  assert.match(style, /scroll-snap-stop: always !important/);
   close(ctx);
 });
 

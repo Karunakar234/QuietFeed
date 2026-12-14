@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-REELS-002 — one Reel per snap (2026-12-14)
+
+The full-height Facebook Reels fit now marks the actual direct snap items instead of inferring them from the taller viewer height. Each item occupies one viewport with mandatory one-at-a-time snapping, and the active Reel is realigned once when the layout changes. The focused synthetic 694/644-point regression passes; signed-in visual verification remains pending.
+
 ## QF-105 — Music dock controls (2026-12-14)
 
 Pandora, Amazon Music, Spotify and YouTube Music fixtures reproduced stale commands after title link or skip control changes and on sensitive routes. Signed-in playback, provider limits, hardware controls and Facebook Reels remain unverified on device.

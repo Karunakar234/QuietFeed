@@ -1,5 +1,12 @@
 # Development Changelog
 
+## QF-FB-REELS-002 — prevent between-Reel stops (2026-12-14)
+
+- Fixed Facebook's full-height fit using the actual direct scroll-snap items rather than the viewer's different inline height.
+- Each Reel is one viewport tall with `scroll-snap-align: start` and `scroll-snap-stop: always`.
+- The active item is realigned only after a fit/layout change, so normal swipes are not overridden.
+- Focused Facebook Reels fixtures pass 13/13, including the reported 694/644-point mismatch.
+
 ## QF-105 — Music dock controls (2026-12-14)
 
 The music dock rejects stale commands after track links or skip controls change and clears pending commands on sensitive account pages and forms.

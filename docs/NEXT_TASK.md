@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-FB-REELS-002 — verify one-Reel snapping on device (2026-12-14)
+
+Rebuild and open signed-in Facebook Reels. Swipe slowly and quickly in both directions and confirm the view always settles on exactly one Reel with no black gap or adjacent Reel visible. Repeat after rotation, comments, loading more Reels and returning from background. Confirm aspect ratio, controls, sound choice and one-active-video behavior remain intact.
+
 ## QF-105 — Music dock controls (2026-12-14)
 
 Review Twitch and Crunchyroll for live versus episode navigation, search and playback transitions. On device, check Pandora skip limits, Amazon Music and Spotify track changes and YouTube Music queue changes, including sign-in recovery. Keep prior device checks open.

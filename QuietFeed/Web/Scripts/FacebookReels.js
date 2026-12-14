@@ -20,6 +20,7 @@
   const LIKE_CONFIRM_MS = 2500;
   const FIT_FRAME = 'data-quietfeed-reel-fit';
   const FIT_ITEM = 'data-quietfeed-reel-fit-item';
+  const FIT_REEL = 'data-quietfeed-reel-fit-reel';
   const FIT_TOP = 'data-quietfeed-reel-fit-top';
   const controls = 'button,[role="button"],a[href],input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="slider"]';
 
@@ -175,6 +176,10 @@
       const v = s.active;
       const parts = v && viewerParts(v);
       if (!parts) return;
+      const activeItem = reelItem(v);
+      if (!activeItem || activeItem.parentElement !== parts.list) return;
+      const reelItems = [...new Set(videos().map(reelItem))]
+        .filter(item => item && item.parentElement === parts.list);
       // Facebook's own sizes, from its inline styles (the computed ones may already be ours).
       const itemHeight = parseFloat(parts.list.style.height);
       const screenHeight = Math.round(window.innerHeight);
@@ -184,8 +189,15 @@
       const count = parts.list.getElementsByTagName('div').length;
       const kids = parts.frame.childElementCount;
       if (s.fit && s.fit.item === itemHeight && s.fit.screen === screenHeight && s.fit.count === count &&
-          s.fit.kids === kids && parts.frame.hasAttribute(FIT_FRAME) && parts.list.hasAttribute(FIT_ITEM)) return;
+          s.fit.kids === kids && s.fit.reels === reelItems.length && parts.frame.hasAttribute(FIT_FRAME) &&
+          parts.list.hasAttribute(FIT_ITEM) && reelItems.every(item => item.hasAttribute(FIT_REEL))) return;
       parts.frame.setAttribute(FIT_FRAME, '');
+      // The list's inline height is the old viewer height, but each direct snap item can be shorter. Mark the
+      // actual items structurally instead of trying to discover them by matching that different height.
+      for (const item of parts.list.querySelectorAll(`[${FIT_REEL}]`)) {
+        if (!reelItems.includes(item)) item.removeAttribute(FIT_REEL);
+      }
+      for (const item of reelItems) item.setAttribute(FIT_REEL, '');
       for (const node of [parts.list, ...parts.list.getElementsByTagName('div')]) {
         const height = parseFloat(node.style.height);
         if (height === itemHeight) { if (!node.hasAttribute(FIT_ITEM)) node.setAttribute(FIT_ITEM, ''); }
@@ -210,9 +222,15 @@
       }
       const css = `[${FIT_FRAME}] { height: ${screenHeight}px !important; top: 0 !important; overflow: hidden !important; }\n` +
         `[${FIT_ITEM}] { height: ${screenHeight}px !important; }\n` +
+        `[${FIT_REEL}] { height: ${screenHeight}px !important; min-height: ${screenHeight}px !important; ` +
+          `flex: 0 0 ${screenHeight}px !important; scroll-snap-align: start !important; scroll-snap-stop: always !important; }\n` +
         `[${FIT_TOP}] { visibility: hidden !important; }`;
       if (s.fitStyle.textContent !== css) s.fitStyle.textContent = css;
-      s.fit = { frame: parts.frame, item: itemHeight, screen: screenHeight, count, kids };
+      s.fit = { frame: parts.frame, item: itemHeight, screen: screenHeight, count, kids, reels: reelItems.length };
+      // Resizing changes every snap offset. Keep the current reel aligned once after the layout change; the early
+      // return above ensures ordinary scroll events never fight the person's swipe.
+      const top = activeItem.offsetTop;
+      if (Number.isFinite(top) && Math.abs(parts.list.scrollTop - top) > 1) parts.list.scrollTop = top;
     }
 
     function topShade(image) {
@@ -223,9 +241,10 @@
     }
 
     function clearFit() {
-      for (const node of document.querySelectorAll(`[${FIT_FRAME}],[${FIT_ITEM}],[${FIT_TOP}]`)) {
+      for (const node of document.querySelectorAll(`[${FIT_FRAME}],[${FIT_ITEM}],[${FIT_REEL}],[${FIT_TOP}]`)) {
         node.removeAttribute(FIT_FRAME);
         node.removeAttribute(FIT_ITEM);
+        node.removeAttribute(FIT_REEL);
         node.removeAttribute(FIT_TOP);
       }
       s.fit = null;

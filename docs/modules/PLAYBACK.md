@@ -1,5 +1,9 @@
 # Playback
 
+## QF-FB-REELS-002 — full-height snap alignment (2026-12-14)
+
+`FacebookReels.js` identifies the direct child of Facebook's vertical snap list for every Reel and sizes those items—not only same-height descendants—to the current viewport. It applies mandatory start/always snapping and, after a fit change, aligns the list to the active item's offset once. The normal scroll path returns early and does not force `scrollTop` during a person's swipe. Synthetic layout fixture passes; signed-in device behavior remains pending.
+
 ## QF-105 — Music dock controls (2026-12-14)
 
 PlayerAction checks the title link locally, including query and hash changes, without sending the destination to Swift. Previous and Next use weak references alongside the play button. Changes in availability or button replacement require a new inspection. Encoded account paths, hash routes and credential or payment fields invalidate pending commands. Hidden credential fields may also suppress controls. Indistinguishable track changes between checks remain possible.
