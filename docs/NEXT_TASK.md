@@ -1,5 +1,18 @@
 # Next Task
 
+## QF-FB-REELS-001 — Validate Facebook Reels on a signed-in iPhone (2026-12-14)
+
+Open a reel from Facebook Home, from the Video tab and from a shared link (no history, so Back goes to the feed).
+
+- **Swiping:** swipe up and down at speed. Confirm one reel plays at a time, an off-screen reel never plays, the switching delay is acceptable, and aspect ratios are kept.
+- **Playback:** tap to pause and check it stays paused after swipes and sheets. Unmute and check the next reel keeps sound.
+- **Comments:** open them, reply, close, and check the position and playback resume.
+- **Double tap:** on an unliked reel the heart shows only after Facebook marks Like; on a liked reel nothing toggles.
+- **Provider actions:** exercise reactions, share, copy link, follow, save, the creator profile, hashtags, the audio page, More, Hide, Report and Not interested. Record which Facebook's website offers.
+- **Device conditions:** rotate the phone, background and return, and try airplane mode (offline notice) and a slow network (stalled notice and Retry).
+- **Regression:** afterwards check Home, Watch, Marketplace, Notifications, Search and Settings, and login persistence after relaunch.
+- **Recording:** record results per item in PROVIDER_FEATURE_PARITY.md (facebook) and TEST_STATUS.md before promoting anything to V.
+
 ## QF-103 — Website search labels (2026-12-14)
 
 Review Apple TV, Tubi and Pluto TV for search, live navigation and mini-player transitions. On device, verify localized launchers, keyboard focus, sign-in, playback and VoiceOver on aha, ETV Win, Sun NXT and ZEE5. Keep previous native checks open.

@@ -52,3 +52,4 @@ Check this registry before adding a type.
 | `PlatformSearchBar` | `QuietFeed/Screens/PlatformScreen.swift` | Account-scoped recents and cancellable website search | Standard routes plus opt-in candidates |
 | `LibraryShelfScreen` | `QuietFeed/Screens/UniversalLibraryScreen.swift` | Favorites, resume and manual playlists | Uses saved collections |
 | `PlaybackSleepTimerSection` | `QuietFeed/Theme/ObsidianGlass.swift` | Shared timer controls | PlayerSession owns the timer |
+| `FacebookReels`, `Scripts/FacebookReels.js` | `QuietFeed/Web/PlatformCapabilities.swift`, `QuietFeed/Web/Scripts/FacebookReels.js` | Reel-page detection, validated state-only reports, Facebook Reels playback coordinator (one playing reel, sheet position, confirmed double-tap Like, Retry) | `WebModel.facebookReels` / `retryFacebookReel`, `PlatformScreen` Reels header mode and `FacebookReelNotice`; Facebook's player and controls stay the provider's; device validation pending |

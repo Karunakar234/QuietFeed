@@ -139,3 +139,23 @@ Prime does not support app-initiated PiP. Its presentation-stop callback now lea
 **Tests:** `MediaPlaybackEngineTests`, playback/history cases in `PlaybackReliabilityTests`; device flow required for real media.
 
 **Pending:** capability matrix, interruption/PiP/device verification, Instruments profiling.
+
+## QF-FB-REELS-001 — Facebook Reels coordinator (2026-12-14)
+
+`Scripts/FacebookReels.js` (Facebook only, inert outside `/reel` and `/reels`) coordinates Facebook's own web player. It never replaces it.
+
+- **What it does:**
+  - **Active reel:** the most visible video (over half on screen, from layout boxes, recomputed on scroll, resize and DOM batches) is the only one playing.
+  - **Pausing:** others are paused, and a pause QuietFeed makes is never mistaken for the person's.
+  - **Resuming:** resumes after swipes, sheets and backgrounding, unless the person paused.
+  - **Sound:** the sound choice carries to the next reel.
+  - **Replay:** a reel still on screen and still ended after 700 ms is replayed.
+  - **Preload:** the next reel gets `preload="auto"`.
+  - **Comments:** a comment or other sheet saves the position and playback, which are restored if Facebook reset them when it closes.
+- **Bridge:**
+  - Reports are `{type: "facebookReels", active, state, muted}` or `{…, event: "liked"}`, validated by `FacebookReels.report`; extra keys are rejected.
+  - `WebModel.facebookReels` drives the Retry and offline notice; `facebookReelsLikes` drives the heart.
+  - `retryFacebookReel()` calls `window.__quietfeedFacebookReels.command('retry')`, which reloads only the reel's video element.
+- **Lifecycle:** history changes, `popstate`, `pagehide` and `pageshow` start or stop it, and stopping removes every listener, the observer and the timers.
+- **Limits:** English "Like" label for the double tap; signed-in device behaviour unverified.
+

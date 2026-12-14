@@ -129,6 +129,26 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Live bottom destination bridge (Home, Watch, Friends, Groups, Messages, Alerts, Marketplace, Menu as present). Open-app promotion hiding.
 - Search: candidate `m.facebook.com/search/top/?q=`. Messenger hands off (provider restricted to the app).
 - Blocker: simulator exit during Facebook load (QF-SOCIAL-017); needs signed-in device run.
+- Reels (QF-FB-REELS-001, 2026-12-14). Facebook's own web player and controls in the existing signed-in WKWebView; `Scripts/FacebookReels.js` coordinates playback, `FacebookReels` validates its reports. Status per item:
+  - **Implemented, fixture-tested, device pending (IVP):**
+    - Reel detection on `/reel` and `/reels`, including in-page navigation.
+    - Edge-to-edge reel under the compact glass Reels header (Back, Reels, Search, Menu, Close and page actions); bottom navigation hidden until you leave Reels.
+    - One playing reel at a time: off-screen and stray videos are paused; the visible reel resumes after a swipe, a comment sheet or a return from the background, never over your own pause.
+    - Sound choice carried to the next reel; replay when a reel ended without advancing; next reel preloaded with the standard `preload` hint.
+    - Playback position restored when a comment sheet resets it.
+    - Double tap presses Facebook's own Like only when it isn't liked yet. QuietFeed's heart shows only after Facebook marks the button.
+    - Stalled, error and offline notices, with Retry for the first two (Retry reloads the reel's own video, not the page).
+    - Full cleanup on leaving Reels.
+  - **Requires physical-device validation:**
+    - Every item above with real Facebook Reels signed in.
+    - Swipe smoothness and switching delay.
+    - Comments, replies, reactions, share, copy link, follow, save, profiles, hashtags, audio pages, More, Hide, Report, Not interested.
+    - Orientation, backgrounding, slow networks.
+    - Home, Watch, Marketplace, Notifications, Search and Settings after leaving Reels.
+  - **Restricted by Facebook's website:**
+    - Facebook's mobile web decides which actions it offers. Some (saving, Not interested, the reactions picker, some audio pages) may be missing or redirect to the app; QuietFeed shows the site's own result and never simulates one.
+    - The double-tap Like recognises Facebook's English "Like" label only.
+    - Facebook's tap-to-pause, looping, recommendations and video streams stay Facebook's; QuietFeed reads no stream and calls no private API.
 
 ### x
 - Candidate footer (Home, Search, Notifications, Messages); X has its own bottom bar, so a duplicate must be resolved before verification.

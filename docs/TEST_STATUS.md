@@ -4,6 +4,8 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-FB-REELS-001 Facebook Reels (Swift) | Xcode `BuildProject` (build for testing); `RunSomeTests` FacebookReelsTests, PlatformTabsTests, NavigationGuardTests | 2026-12-14 | 4805a6b | 42 | 42 | 0 | Signed-in Facebook Reels on a device not run | iPhone 17 simulator, iOS 27.2 |
+| QF-FB-REELS-001 Facebook Reels (JS) | `cd Tests/js && npm test` (includes 12 new facebook-reels tests) | 2026-12-14 | 9a1c518 + QF-103 | 453 | 453 | 0 | 0 | Node, jsdom with stubbed media and layout; no real Facebook page |
 | QF-103 website search | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-103 | 157 | 157 | 0 | 0 | Node 24, jsdom. Twelve failures reproduced before the fix. No native run. |
 | QF-102 referenced labels | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js | 2026-12-14 | QF-102 | 131 | 131 | 0 | 0 | Node 24, jsdom. Twelve new failures reproduced before the fix. No native run. |
 | QF-101 streaming shortcuts | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js | 2026-12-14 | QF-101 | 119 | 119 | 0 | 0 | Node 24, jsdom. Nine new cases failed before the fix. No native run. |
