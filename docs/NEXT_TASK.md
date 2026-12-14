@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-104 — Mini-player transitions (2026-12-14)
+
+Review Pandora, Amazon Music and Spotify for stale dock controls and track changes. On device, verify Apple TV, Tubi and Pluto TV on eligible titles during fullscreen, Picture in Picture, guide navigation and return from provider breaks. Signed-in Facebook Reels validation below remains pending.
+
 ## QF-FB-REELS-001 — Validate Facebook Reels on a signed-in iPhone (2026-12-14)
 
 Open a reel from Facebook Home, from the Video tab and from a shared link (no history, so Back goes to the feed).

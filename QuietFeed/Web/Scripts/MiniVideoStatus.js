@@ -6,6 +6,7 @@ function current() {
       document.fullscreenElement || document.pictureInPictureElement || video.webkitDisplayingFullscreen ||
       ['fullscreen','picture-in-picture'].includes(video.webkitPresentationMode) ||
       !document.documentElement.classList.contains('quietfeed-mini-player') ||
+      (state.streaming && (video.loop || video.closest('.ad-showing,.ad-interrupting'))) ||
       !video.matches('video.quietfeed-mini-player-video') || video.ended || video.error ||
       video.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"]') ||
       document.querySelector('dialog[open], [aria-modal="true"]:not([aria-hidden="true"])')) return false;

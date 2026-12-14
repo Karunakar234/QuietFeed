@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-104 — Mini-player transitions (2026-12-14)
+
+Mini mode waits for fullscreen or Picture in Picture to end. Streaming controls recheck loop and provider ad markers before acting and after asynchronous play.
+
 ## QF-FB-REELS-001 — Facebook Reels experience (2026-12-14)
 
 - **Page coordinator** (`Scripts/FacebookReels.js`, Facebook `/reel` and `/reels` only):

@@ -1228,6 +1228,9 @@ final class WebModel: NSObject {
             if (document.fullscreenElement || document.pictureInPictureElement ||
                 document.querySelector('dialog[open], [aria-modal="true"]:not([aria-hidden="true"])')) return false;
             var videos = Array.from(document.querySelectorAll('video'));
+            // WebKit may report the video's presentation before the document catches up.
+            if (videos.some(video => video.webkitDisplayingFullscreen ||
+                ['fullscreen','picture-in-picture'].includes(video.webkitPresentationMode))) return false;
             // Rank just the visible portion. A muted preview below the fold must
             // not replace the movie the viewer is watching.
             var best = -1;
@@ -1240,7 +1243,7 @@ final class WebModel: NSObject {
               var w = Math.min(innerWidth, b.right) - Math.max(0, b.left);
               var h = Math.min(innerHeight, b.bottom) - Math.max(0, b.top);
               if (w <= 0 || h <= 0) return;
-              if (streaming && (video.loop || video.webkitDisplayingFullscreen ||
+              if (streaming && (video.loop ||
                   video.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting') ||
                   (video.paused && !(video.currentTime > 0)) ||
                   w < Math.min(160, innerWidth * 0.65) || h < Math.min(90, innerHeight * 0.65))) return;
@@ -1294,7 +1297,7 @@ final class WebModel: NSObject {
             element.classList.remove('quietfeed-mini-player-video');
           });
           if (\(enabled ? "true" : "false")) {
-            window.__quietFeedMiniVideo = {element: new WeakRef(selectedVideo), url: location.href, source: selectedVideo.currentSrc};
+            window.__quietFeedMiniVideo = {element: new WeakRef(selectedVideo), streaming, url: location.href, source: selectedVideo.currentSrc};
             selectedVideo.classList.add('quietfeed-mini-player-video');
             for (var element = selectedVideo.parentElement; element && element !== document.body; element = element.parentElement) {
               element.classList.add('quietfeed-mini-player-path');

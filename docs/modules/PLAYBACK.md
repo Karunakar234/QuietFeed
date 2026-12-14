@@ -1,5 +1,9 @@
 # Playback
 
+## QF-104 — Mini-player transitions (2026-12-14)
+
+Mini mode declines entry if any document video reports fullscreen or Picture in Picture through WebKit, including when the document flags lag. Streaming sessions recheck loop, .ad-showing and .ad-interrupting on the pinned element during status and toggle checks. Invalid checks return false without skipping or seeking. Non-streaming loops remain eligible. URL eligibility is unchanged.
+
 ## QF-098 — Video playback transitions (2026-12-14)
 
 PlaybackStatus tracks the latest playing element weakly. Late pause, progress, error and buffering events from another element cannot supersede a still-playing owner. A connected pinned video takes priority. Rejected progress events leave the reporting interval available for the active element. MiniVideoStatus rechecks the same selection after play resolves and declines controls during fullscreen, PiP or marked previews. Background entry discards snapshots after a mini-player session change and checks Twitch preview markers again. Instagram keeps its own controls. No provider gained new background playback eligibility.

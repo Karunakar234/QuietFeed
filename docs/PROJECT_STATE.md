@@ -1,5 +1,9 @@
 # Project State
 
+## QF-104 — Mini-player transitions (2026-12-14)
+
+Apple TV, Tubi and Pluto TV fixtures reproduced mini mode overlapping WebKit presentation and stale controls during same-element playback changes. Search and guide fixtures passed after expansion. Native eligibility, live channels and signed-in Facebook Reels still need device checks.
+
 ## QF-FB-REELS-001 — Facebook Reels experience (2026-12-14)
 
 - **Implemented:** Facebook reel pages run edge to edge under a compact glass Reels header, with no bottom navigation. A page coordinator keeps one reel playing, restores comment-sheet positions, carries the sound choice, and reports stalls, errors and offline for a Retry notice. A double tap presses Facebook's own Like and shows a heart only once Facebook confirms it.

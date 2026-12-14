@@ -1132,3 +1132,77 @@ test('explicit search fields retain localized accessible names',async t=>{
   assert.equal(await siteSearch(w,'సినిమా'),true);
   assert.equal(w.document.querySelector('input').value,'సినిమా');
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['apple_tv','tubi','pluto_tv'].includes(id)) continue;
+
+  test(id+' refuses mini mode when WebKit already owns the video presentation',t=>{
+    const w=page('<video></video>',base_url);
+    t.after(()=>w.close());
+    const v=media(w.document.querySelector('video'));
+    for (const mode of ['picture-in-picture','fullscreen']) {
+      v.webkitPresentationMode=mode;
+      assert.equal(w.eval(miniScript(true,true)),false);
+      assert.equal(w.document.querySelector('style'),null);
+    }
+  });
+
+  test(id+' drops mini controls when the same video becomes a loop or ad',async t=>{
+    const w=page('<main><video></video></main>',base_url);
+    t.after(()=>w.close());
+    const v=media(w.document.querySelector('video'));
+    let taps=0;
+    v.pause=()=>taps++;
+    assert.equal(w.eval(miniScript(true,true)),true);
+    for (const marker of ['ad-showing','ad-interrupting','loop']) {
+      v.loop=marker==='loop';
+      v.parentElement.classList.add(marker);
+      assert.equal(await miniStatus(w,true),false);
+      assert.equal(taps,0);
+      v.loop=false;
+      v.parentElement.classList.remove(marker);
+      assert.equal(await miniStatus(w),true);
+    }
+  });
+
+  test(id+' rejects pending mini play after the provider changes to a loop',async t=>{
+    const w=page('<video></video>',base_url);
+    t.after(()=>w.close());
+    const v=media(w.document.querySelector('video'));
+    assert.equal(w.eval(miniScript(true,true)),true);
+    v.paused=true;
+    v.play=async()=>{v.paused=false; v.loop=true};
+    assert.equal(await miniStatus(w,true),false);
+  });
+
+  test(id+' navigation leaves search and guide controls available after expansion',async t=>{
+    const w=page('<nav><a href="/guide">Channel Guide</a></nav><input type="search"><video></video>',base_url);
+    t.after(()=>w.close());
+    media(w.document.querySelector('video'));
+    assert.equal(w.eval(miniScript(true,true)),true);
+    w.history.pushState({},'','/guide');
+    assert.equal(await miniStatus(w),false);
+    assert.equal(w.eval(miniScript(false,true)),true);
+    assert.deepEqual(siteItems(w),['Live TV']);
+    assert.equal(await siteSearch(w,'sport'),true);
+  });
+}
+
+test('a second inline video cannot take over while another is in Picture in Picture',t=>{
+  const w=page('<video></video><video></video>');
+  t.after(()=>w.close());
+  const [first,second]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+  first.webkitPresentationMode='picture-in-picture';
+  assert.equal(w.eval(miniScript(true,true)),false);
+  assert.equal(second.classList.contains('quietfeed-mini-player-video'),false);
+  first.webkitPresentationMode='inline';
+  assert.equal(w.eval(miniScript(true,true)),true);
+});
+
+test('non-streaming mini sessions still allow looping videos',async t=>{
+  const w=page('<video loop></video>');
+  t.after(()=>w.close());
+  media(w.document.querySelector('video'));
+  assert.equal(w.eval(mini),true);
+  assert.equal(await miniStatus(w),true);
+});
