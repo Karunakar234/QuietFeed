@@ -1223,10 +1223,14 @@ final class WebModel: NSObject {
         webView.evaluateJavaScript("""
         (function () {
           function shownModal() {
-            // Sites may hide a dismissed dialog instead of removing it. Visibility is not
-            // a signal: the mini-player itself hides the rest of the page with it.
+            // Sites may hide a dismissed dialog instead of removing it.
+            const mini = document.documentElement.classList.contains('quietfeed-mini-player');
             return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
               if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+              if (getComputedStyle(m).visibility === 'hidden' &&
+                  // Mini mode hides the page with visibility too, so there it only closes a dialog
+                  // that was already hidden, and unchanged, when mini mode began.
+                  (!mini || window.__quietFeedMiniClosedModals?.get(m) === m.className + '|' + (m.getAttribute('style') || ''))) return false;
               for (let n = m; n; n = n.parentElement) {
                 const style = getComputedStyle(n);
                 // A faded-out sheet that no longer takes taps is closed; one fading in still takes them.
@@ -1315,12 +1319,21 @@ final class WebModel: NSObject {
           });
           if (\(enabled ? "true" : "false")) {
             window.__quietFeedMiniVideo = {element: new WeakRef(selectedVideo), streaming, url: location.href, source: selectedVideo.currentSrc};
+            if (!document.documentElement.classList.contains('quietfeed-mini-player')) {
+              // Remember dialogs the site had already hidden before mini mode hides everything.
+              window.__quietFeedMiniClosedModals = new WeakMap();
+              document.querySelectorAll('dialog[open],[aria-modal="true"]').forEach(function (m) {
+                if (getComputedStyle(m).visibility === 'hidden')
+                  window.__quietFeedMiniClosedModals.set(m, m.className + '|' + (m.getAttribute('style') || ''));
+              });
+            }
             selectedVideo.classList.add('quietfeed-mini-player-video');
             for (var element = selectedVideo.parentElement; element && element !== document.body; element = element.parentElement) {
               element.classList.add('quietfeed-mini-player-path');
             }
           } else {
             delete window.__quietFeedMiniVideo;
+            delete window.__quietFeedMiniClosedModals;
             if (style) style.remove();
           }
           document.documentElement.classList.toggle('quietfeed-mini-player', \(enabled ? "true" : "false"));
@@ -1431,10 +1444,14 @@ final class WebModel: NSObject {
             }
             let value = try? await self.webView.callAsyncJavaScript("""
             function shownModal() {
-              // Sites may hide a dismissed dialog instead of removing it. Visibility is not
-              // a signal: the mini-player itself hides the rest of the page with it.
+              // Sites may hide a dismissed dialog instead of removing it.
+              const mini = document.documentElement.classList.contains('quietfeed-mini-player');
               return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
                 if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+                if (getComputedStyle(m).visibility === 'hidden' &&
+                    // Mini mode hides the page with visibility too, so there it only closes a dialog
+                    // that was already hidden, and unchanged, when mini mode began.
+                    (!mini || window.__quietFeedMiniClosedModals?.get(m) === m.className + '|' + (m.getAttribute('style') || ''))) return false;
                 for (let n = m; n; n = n.parentElement) {
                   const style = getComputedStyle(n);
                   // A faded-out sheet that no longer takes taps is closed; one fading in still takes them.

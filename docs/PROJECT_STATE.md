@@ -1,5 +1,9 @@
 # Project State
 
+## QF-113 — Panels closed with visibility (2026-12-14)
+
+On simulated Apple TV, Tubi, Pluto TV and Crunchyroll players, an episode panel closed with visibility:hidden kept blocking Page Shortcuts, the mini-player and Picture in Picture. Mini mode hides the page with visibility too, so setMiniPlayerMode now remembers which dialogs were already closed, by class and style, when it starts. A remembered dialog that changes reopens control to the page. Hidden, offscreen and faded panels on these four already released control and now have regression cases. Xcode build, real panel markup and device checks are pending.
+
 ## QF-112 — Faded sheets after closing (2026-12-14)
 
 On simulated aha, ETV Win, Sun NXT and ZEE5 players, an audio-language sheet that stays mounted but fully transparent and untappable kept blocking Page Shortcuts, the mini-player and Picture in Picture. This applied whether the fade was on the sheet or on its backdrop. Both now release once the sheet has faded out, and a sheet that is still fading in keeps blocking. Real sheet markup, signed-in playback and the pending Xcode build of the Swift-embedded scripts remain open.

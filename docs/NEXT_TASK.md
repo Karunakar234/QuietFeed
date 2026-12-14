@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-113 — Panels closed with visibility (2026-12-14)
+
+Build in Xcode and run ⌘U first; setMiniPlayerMode and startPictureInPicture changed in QF-111 to QF-113. Then review Spotify, Pandora, Amazon Music and YouTube Music for music dock commands, the mini-player and background playback after queue, lyrics and device panels close but stay in the page. On a signed-in iPhone, minimize Apple TV, Tubi, Pluto TV and Crunchyroll after closing an episode panel. Confirm that mini mode stays up, and that reopening the panel hands control back. Keep the earlier device checklist and native checks open.
+
 ## QF-112 — Faded sheets after closing (2026-12-14)
 
 Build in Xcode and run ⌘U first, because setMiniPlayerMode and startPictureInPicture changed in QF-111 and QF-112. Then review Apple TV, Tubi, Pluto TV and Crunchyroll for playback shortcuts, the mini-player and Picture in Picture after episode, language and profile panels close, including panels that are hidden, slid offscreen or faded out. On a signed-in iPhone, open and close the aha, ETV Win, Sun NXT and ZEE5 audio-language sheets during playback. Confirm that shortcuts, the mini-player and Picture in Picture return. Keep the earlier device checklist and native checks open.

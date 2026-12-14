@@ -1499,6 +1499,59 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
   });
 }
 
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['apple_tv','tubi','pluto_tv','crunchyroll'].includes(id)) continue;
+  const player='<div class="video-player"><video></video><div role="toolbar"><button>Next Episode</button></div></div>';
+
+  test(id+' a panel closed with visibility stays closed in mini mode until the site reopens it',async t=>{
+    const w=page('<style>.closed{visibility:hidden}</style>'+player+
+      '<div role="dialog" aria-modal="true" aria-label="Episodes" class="panel closed"><button>Season 1</button></div>',base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    video.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=video;};
+    const panel=w.document.querySelector('.panel');
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks,1);
+    assert.equal(w.eval(miniScript(true,true)),true);
+    // Mini mode hides the page with visibility as well; the closed panel must not end it.
+    assert.equal(await miniStatus(w),true);
+    assert.equal(await startPiP(w),true);
+    w.document.pictureInPictureElement=null;
+    // Reopening while minimized hands control back to the page.
+    panel.classList.remove('closed');
+    assert.equal(await miniStatus(w),false);
+    // Closing it again restores the remembered state, so mini mode can continue.
+    panel.classList.add('closed');
+    assert.equal(await miniStatus(w),true);
+    // A panel closed in a different way than before stays untrusted until mini mode restarts.
+    panel.setAttribute('style','visibility:hidden');
+    assert.equal(await miniStatus(w),false);
+    assert.equal(w.eval(miniScript(false,true)),true);
+    assert.equal(w.__quietFeedMiniClosedModals,undefined);
+    assert.equal(w.eval(miniScript(true,true)),true);
+    assert.equal(await miniStatus(w),true);
+  });
+
+  test(id+' hidden, offscreen and faded panels release controls; a visible one blocks',t=>{
+    for (const [panel,open] of [
+      ['<div role="dialog" aria-modal="true" hidden></div>',false],
+      ['<div style="display:none"><div role="dialog" aria-modal="true"></div></div>',false],
+      ['<div role="dialog" aria-modal="true" style="opacity:0;pointer-events:none"></div>',false],
+      ['<div role="dialog" aria-modal="true" style="opacity:0"></div>',true],
+      ['<div role="dialog" aria-modal="true"></div>',true]
+    ]) {
+      const w=page(player+panel,base_url);
+      media(w.document.querySelector('video'));
+      assert.deepEqual(siteItems(w),open ? [] : ['Next Episode'],panel);
+      assert.equal(w.eval(miniScript(true,true)),!open,panel);
+      w.close();
+    }
+  });
+}
+
 for (const marker of ['ad-showing','ad-interrupting']) {
   test('Crunchyroll rechecks episode controls during '+marker,t=>{
     const w=page('<nav><a href="/episodes">Episodes</a></nav><div class="video-player">'+

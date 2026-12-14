@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-113 — Panels closed with visibility (2026-12-14)
+
+Outside mini mode, the open-modal guard treats a visibility:hidden dialog as closed. In mini mode it does so only for dialogs that were hidden, with the same class and style, when mini mode began. The snapshot is cleared when mini mode ends.
+
 ## QF-112 — Faded sheets after closing (2026-12-14)
 
 The open-modal guard and streaming shortcut checks treat a dialog as closed when it or an ancestor has opacity 0 together with pointer-events none. A transparent sheet that still takes taps (fading in) stays open.
