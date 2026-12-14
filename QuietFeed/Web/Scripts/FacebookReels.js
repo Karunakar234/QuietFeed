@@ -1,0 +1,411 @@
+// Facebook Reels playback coordinator (QF-FB-REELS-001). Runs only on facebook.com /reel and /reels pages and
+// leaves Facebook's own player, controls, recommendations and account settings in charge. It only:
+//   - keeps one reel playing: the one that fills the screen; off-screen and stray videos are paused;
+//   - resumes the visible reel after a swipe, a comment sheet or a return from the background, unless the person
+//     paused it; a reel the person paused stays paused;
+//   - carries the person's sound choice to the next reel, and replays a reel that ended without advancing;
+//   - restores the playback position if a comment sheet resets it;
+//   - turns a double tap into a press of Facebook's own Like button, reported only once Facebook shows it liked;
+//   - reports playback state to QuietFeed (state words and booleans only, never content, links or account data).
+// Event driven (no polling); idempotent per document; every listener, observer and timer is removed on leaving Reels.
+(function () {
+  if (location.protocol !== 'https:' || !/(^|\.)facebook\.com$/i.test(location.hostname)) return;
+  if (window.__quietfeedFacebookReels) { window.__quietfeedFacebookReels.sync(); return; }
+
+  const REEL_PATH = /^\/reels?(\/|$)/i;
+  const STALL_MS = 8000;
+  const LOOP_GRACE_MS = 700;
+  const DOUBLE_TAP_MS = 320;
+  const DOUBLE_TAP_SLOP = 32;
+  const LIKE_CONFIRM_MS = 2500;
+  const controls = 'button,[role="button"],a[href],input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="slider"]';
+
+  function post(message) {
+    try { window.webkit.messageHandlers.stillfeed.postMessage(message); } catch (_) { /* no bridge */ }
+  }
+
+  let session = null;
+
+  function onReelPage() { return REEL_PATH.test(location.pathname); }
+
+  function videos() {
+    return [...document.querySelectorAll('video')];
+  }
+
+  // How much of the video is on screen (0…1), from its layout box; nothing is read from the media itself.
+  function visibleRatio(video) {
+    const rect = video.getBoundingClientRect();
+    if (!rect || rect.height <= 0 || rect.width <= 0) return 0;
+    const top = Math.max(rect.top, 0);
+    const bottom = Math.min(rect.bottom, window.innerHeight);
+    return Math.max(0, bottom - top) / rect.height;
+  }
+
+  // The reel's own item: the child of Facebook's vertical snap list that holds the video.
+  function reelItem(video) {
+    let node = video;
+    for (let depth = 0; node && node.parentElement && node !== document.body && depth < 12; depth += 1) {
+      const parent = node.parentElement;
+      const snap = getComputedStyle(parent).scrollSnapType || '';
+      if (/y/.test(snap)) return node;
+      node = parent;
+    }
+    return null;
+  }
+
+  function start() {
+    const s = {
+      active: null,
+      // Pauses QuietFeed made, so they are not mistaken for the person's own.
+      ours: new WeakSet(),
+      userPaused: new WeakSet(),
+      wantsSound: null,
+      settingSound: false,
+      dialogOpen: false,
+      saved: null,
+      stalled: false,
+      pausedAt: 0,
+      resumeOnShow: false,
+      stallTimer: 0,
+      loopTimer: 0,
+      likeTimer: 0,
+      frame: 0,
+      lastState: '',
+      lastMuted: null,
+      lastTap: null,
+      listeners: [],
+      observer: null
+    };
+    session = s;
+
+    function listen(target, type, handler, options) {
+      target.addEventListener(type, handler, options);
+      s.listeners.push(() => target.removeEventListener(type, handler, options));
+    }
+
+    function report(force) {
+      const v = s.active;
+      let state = 'idle';
+      if (!navigator.onLine) state = 'offline';
+      else if (v && v.error) state = 'error';
+      else if (v && s.stalled) state = 'stalled';
+      else if (v && !v.paused && v.readyState < 3) state = 'buffering';
+      else if (v && !v.paused) state = 'playing';
+      else if (v) state = 'paused';
+      const muted = v ? !!v.muted : null;
+      if (!force && state === s.lastState && muted === s.lastMuted) return;
+      s.lastState = state;
+      s.lastMuted = muted;
+      post({ type: 'facebookReels', active: true, state, muted: muted === true });
+    }
+
+    function pauseOurs(video) {
+      if (video.paused) return;
+      s.ours.add(video);
+      try { video.pause(); } catch (_) { /* detached */ }
+    }
+
+    function play(video) {
+      if (!video || !video.paused || s.userPaused.has(video) || s.dialogOpen || document.hidden) return;
+      let result;
+      try { result = video.play(); } catch (_) { return; }
+      // Playing with sound needs a gesture on some systems; fall back to muted rather than stopping.
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {
+          if (video === s.active && !video.muted) {
+            s.settingSound = true;
+            video.muted = true;
+            s.settingSound = false;
+            try { const retry = video.play(); if (retry && retry.catch) retry.catch(() => {}); } catch (_) { /* ignore */ }
+          }
+          report();
+        });
+      }
+    }
+
+    // A hint Facebook's player already understands; it never fetches anything Facebook didn't link.
+    function preloadNext(video) {
+      const list = videos();
+      const next = list[list.indexOf(video) + 1];
+      if (next && next.preload !== 'auto') next.preload = 'auto';
+    }
+
+    function setActive(video) {
+      if (video === s.active) return;
+      const previous = s.active;
+      s.active = video;
+      s.stalled = false;
+      clearTimeout(s.stallTimer);
+      clearTimeout(s.loopTimer);
+      if (previous) s.userPaused.delete(previous);
+      for (const other of videos()) if (other !== video) pauseOurs(other);
+      if (video) {
+        if (s.wantsSound !== null && video.muted !== !s.wantsSound) {
+          s.settingSound = true;
+          video.muted = !s.wantsSound;
+          s.settingSound = false;
+        }
+        play(video);
+        preloadNext(video);
+      }
+      report(true);
+    }
+
+    function choose() {
+      s.frame = 0;
+      if (!onReelPage()) return;
+      let best = null;
+      let bestRatio = 0.5;
+      for (const video of videos()) {
+        const ratio = visibleRatio(video);
+        if (ratio > bestRatio) { best = video; bestRatio = ratio; }
+      }
+      if (best) setActive(best);
+      syncDialog();
+    }
+
+    function schedule() {
+      if (s.frame) return;
+      s.frame = requestAnimationFrame(choose);
+    }
+
+    // Comment, share and More sheets are dialogs. While one is open the reel is left as Facebook sets it; when it
+    // closes, a position Facebook reset is restored and a reel that was playing resumes.
+    function dialogVisible() {
+      return [...document.querySelectorAll('[role="dialog"],[aria-modal="true"]')]
+        .some(node => node.getClientRects().length && !node.closest('[data-quietfeed-app-prompt]'));
+    }
+
+    function syncDialog() {
+      const open = dialogVisible();
+      if (open === s.dialogOpen) return;
+      s.dialogOpen = open;
+      const v = s.active;
+      if (open) {
+        // Facebook may pause the reel a moment before its sheet appears; that still counts as playing.
+        const justPaused = v && v.paused && Date.now() - s.pausedAt < 1000 && !s.userPaused.has(v);
+        s.saved = v ? { video: v, time: v.currentTime || 0, playing: !v.paused || justPaused } : null;
+        return;
+      }
+      const saved = s.saved;
+      s.saved = null;
+      if (!saved || saved.video !== v || !v.isConnected) return;
+      if (saved.time > 1 && (v.currentTime || 0) + 1.5 < saved.time) {
+        try { v.currentTime = saved.time; } catch (_) { /* not seekable yet */ }
+      }
+      if (saved.playing) play(v);
+    }
+
+    function isVideo(target) { return target && target.tagName === 'VIDEO'; }
+
+    listen(document, 'play', event => {
+      const video = event.target;
+      if (!isVideo(video)) return;
+      s.userPaused.delete(video);
+      // One reel at a time: a video that starts while another reel fills the screen is the stray one.
+      if (s.active && video !== s.active && visibleRatio(video) < 0.5) { pauseOurs(video); return; }
+      for (const other of videos()) if (other !== video) pauseOurs(other);
+      if (video !== s.active && visibleRatio(video) >= 0.5) setActive(video);
+      report();
+    }, true);
+
+    listen(document, 'pause', event => {
+      const video = event.target;
+      if (!isVideo(video)) return;
+      if (s.ours.has(video)) { s.ours.delete(video); report(); return; }
+      if (video === s.active) s.pausedAt = Date.now();
+      // Facebook pauses on its own tap-to-pause and when it opens a sheet; only the first is the person's. The
+      // sheet can appear a frame after the pause, so decide on the next frame.
+      requestAnimationFrame(() => {
+        if (session === s && video === s.active && video.paused && !video.ended && !document.hidden &&
+            !s.dialogOpen && !dialogVisible()) s.userPaused.add(video);
+      });
+      report();
+    }, true);
+
+    listen(document, 'volumechange', event => {
+      const video = event.target;
+      if (!isVideo(video) || video !== s.active || s.settingSound) return;
+      s.wantsSound = !video.muted;
+      report();
+    }, true);
+
+    listen(document, 'ended', event => {
+      const video = event.target;
+      if (video !== s.active) return;
+      clearTimeout(s.loopTimer);
+      // Facebook usually loops or moves on itself; replay only a reel that is still on screen and still ended.
+      s.loopTimer = setTimeout(() => {
+        if (session !== s || video !== s.active || !video.ended || visibleRatio(video) < 0.5) return;
+        try { video.currentTime = 0; } catch (_) { /* ignore */ }
+        play(video);
+      }, LOOP_GRACE_MS);
+    }, true);
+
+    for (const type of ['waiting', 'stalled']) {
+      listen(document, type, event => {
+        if (event.target !== s.active) return;
+        clearTimeout(s.stallTimer);
+        s.stallTimer = setTimeout(() => {
+          if (session !== s || event.target !== s.active || s.active.readyState >= 3) return;
+          s.stalled = true;
+          report();
+        }, STALL_MS);
+        report();
+      }, true);
+    }
+    for (const type of ['playing', 'canplay', 'timeupdate']) {
+      listen(document, type, event => {
+        if (event.target !== s.active || !s.stalled && type === 'timeupdate') return;
+        clearTimeout(s.stallTimer);
+        s.stalled = false;
+        report();
+      }, true);
+    }
+    listen(document, 'error', event => { if (event.target === s.active) report(); }, true);
+
+    listen(document, 'scroll', schedule, { capture: true, passive: true });
+    listen(window, 'resize', schedule, { passive: true });
+    listen(window, 'orientationchange', schedule, { passive: true });
+    listen(window, 'online', () => report());
+    listen(window, 'offline', () => report());
+
+    listen(document, 'visibilitychange', () => {
+      const v = s.active;
+      if (document.hidden) {
+        s.resumeOnShow = !!(v && !v.paused);
+        return;
+      }
+      if (s.resumeOnShow && v && v.isConnected) play(v);
+      s.resumeOnShow = false;
+      schedule();
+    });
+
+    // Double tap: Facebook's own Like for the visible reel, only when it isn't liked yet, never a toggle.
+    listen(document, 'touchend', event => {
+      const touch = event.changedTouches && event.changedTouches[0];
+      const v = s.active;
+      if (!touch || !v || event.touches && event.touches.length) return;
+      const target = event.target;
+      if (target && target.closest && target.closest(controls)) { s.lastTap = null; return; }
+      const item = reelItem(v);
+      if (!item || !item.contains(target)) { s.lastTap = null; return; }
+      const now = Date.now();
+      const last = s.lastTap;
+      s.lastTap = { at: now, x: touch.clientX, y: touch.clientY };
+      if (!last || now - last.at > DOUBLE_TAP_MS ||
+          Math.abs(touch.clientX - last.x) > DOUBLE_TAP_SLOP || Math.abs(touch.clientY - last.y) > DOUBLE_TAP_SLOP) return;
+      s.lastTap = null;
+      likeVisibleReel(item);
+    }, { capture: true, passive: true });
+
+    function likeButton(item) {
+      const matches = [...item.querySelectorAll('[aria-label]')]
+        .filter(node => node.matches('button,[role="button"]') && /^like$/i.test(node.getAttribute('aria-label').trim()) &&
+          node.getClientRects().length && !node.closest('[aria-disabled="true"],[disabled],[hidden],[inert]'));
+      return matches.length === 1 ? matches[0] : null;
+    }
+
+    function isLiked(button) {
+      if (!button.isConnected) return false;
+      if (button.getAttribute('aria-pressed') === 'true') return true;
+      return /^(unlike|remove like)$/i.test((button.getAttribute('aria-label') || '').trim());
+    }
+
+    function likeVisibleReel(item) {
+      const button = likeButton(item);
+      if (!button || button.getAttribute('aria-pressed') === 'true') return;
+      const init = { bubbles: true, cancelable: true, view: window };
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+        const Event = type.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
+        button.dispatchEvent(new Event(type, init));
+      }
+      button.click();
+      // Reported only after Facebook marks its own button; a press it ignored or rejected reports nothing.
+      clearTimeout(s.likeTimer);
+      const started = Date.now();
+      const check = () => {
+        if (session !== s) return;
+        const current = likeButton(item) || button;
+        if (isLiked(current) || [...item.querySelectorAll('[aria-label]')].some(node =>
+          /^(unlike|remove like)$/i.test(node.getAttribute('aria-label').trim()))) {
+          post({ type: 'facebookReels', active: true, event: 'liked' });
+          return;
+        }
+        if (Date.now() - started < LIKE_CONFIRM_MS) s.likeTimer = setTimeout(check, 250);
+      };
+      s.likeTimer = setTimeout(check, 250);
+    }
+
+    // New reels arrive as Facebook loads more; sheets open and close. One batched pass per frame.
+    s.observer = new MutationObserver(records => {
+      if (records.some(record => record.type === 'childList' ? record.addedNodes.length || record.removedNodes.length : true)) schedule();
+    });
+    s.observer.observe(document.body || document.documentElement, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal', 'hidden']
+    });
+
+    s.retry = () => {
+      const v = s.active;
+      if (!v || !v.isConnected) { schedule(); return; }
+      const time = v.currentTime || 0;
+      s.userPaused.delete(v);
+      s.stalled = false;
+      try {
+        v.load();
+        if (time > 0) v.addEventListener('loadedmetadata', () => { try { v.currentTime = time; } catch (_) { /* ignore */ } }, { once: true });
+      } catch (_) { /* ignore */ }
+      play(v);
+      report(true);
+    };
+
+    s.stop = () => {
+      for (const remove of s.listeners) remove();
+      s.listeners = [];
+      if (s.observer) s.observer.disconnect();
+      clearTimeout(s.stallTimer);
+      clearTimeout(s.loopTimer);
+      clearTimeout(s.likeTimer);
+      if (s.frame) cancelAnimationFrame(s.frame);
+      post({ type: 'facebookReels', active: false });
+    };
+
+    report(true);
+    schedule();
+  }
+
+  function sync() {
+    if (onReelPage()) {
+      if (!session) start();
+    } else if (session) {
+      const s = session;
+      session = null;
+      s.stop();
+    }
+  }
+
+  // Facebook changes pages without reloading; follow its history changes.
+  for (const name of ['pushState', 'replaceState']) {
+    const original = history[name];
+    if (typeof original !== 'function') continue;
+    history[name] = function () {
+      const result = original.apply(this, arguments);
+      setTimeout(sync, 0);
+      return result;
+    };
+  }
+  window.addEventListener('popstate', () => setTimeout(sync, 0));
+  window.addEventListener('pagehide', () => { if (session) { const s = session; session = null; s.stop(); } });
+  // A page restored from the back-forward cache starts again.
+  window.addEventListener('pageshow', () => setTimeout(sync, 0));
+
+  window.__quietfeedFacebookReels = {
+    sync,
+    command(name) {
+      if (!session) return false;
+      if (name === 'retry') { session.retry(); return true; }
+      return false;
+    }
+  };
+  sync();
+})();

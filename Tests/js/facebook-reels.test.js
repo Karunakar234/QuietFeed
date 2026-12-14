@@ -1,0 +1,245 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { JSDOM } = require('jsdom');
+const { bundledScript } = require('./bundled-script');
+
+// FacebookReels.js: one playing reel, position kept across comment sheets, provider-confirmed double-tap Like,
+// state-only messages, and full cleanup on leaving Reels (QF-FB-REELS-001).
+const SOURCE = bundledScript('FacebookReels');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ALLOWED_KEYS = new Set(['type', 'active', 'state', 'muted', 'event']);
+
+function reelBody(count = 3) {
+  let items = '';
+  for (let i = 0; i < count; i += 1) {
+    items += `<div id="item${i}" class="item"><video id="v${i}" data-top="${i * 768}"></video>
+      <div role="button" aria-label="Like" id="like${i}"></div><div role="button" aria-label="Comment" id="comment${i}"></div></div>`;
+  }
+  return `<div id="list" style="scroll-snap-type: y mandatory">${items}</div>`;
+}
+
+function open(url = 'https://m.facebook.com/reel/123/', body = reelBody()) {
+  const dom = new JSDOM(`<!doctype html><html><head></head><body>${body}</body></html>`,
+    { url, runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  const P = w.HTMLMediaElement.prototype;
+  Object.defineProperty(P, 'paused', { configurable: true, get() { return this._paused !== false; } });
+  Object.defineProperty(P, 'ended', { configurable: true, get() { return !!this._ended; } });
+  Object.defineProperty(P, 'readyState', { configurable: true, get() { return 4; } });
+  Object.defineProperty(P, 'currentTime', { configurable: true, get() { return this._time || 0; }, set(v) { this._time = v; } });
+  Object.defineProperty(P, 'muted', {
+    configurable: true, get() { return this._muted !== false; },
+    set(v) { this._muted = !!v; this.dispatchEvent(new w.Event('volumechange')); }
+  });
+  P.play = function () {
+    if (this._paused !== false) { this._paused = false; this.dispatchEvent(new w.Event('play')); this.dispatchEvent(new w.Event('playing')); }
+    return Promise.resolve();
+  };
+  P.pause = function () {
+    if (this._paused === false) { this._paused = true; this.dispatchEvent(new w.Event('pause')); }
+  };
+  P.load = function () { this._loads = (this._loads || 0) + 1; };
+  w.Element.prototype.getBoundingClientRect = function () {
+    if (this.tagName === 'VIDEO') {
+      const top = Number(this.getAttribute('data-top'));
+      return { top, bottom: top + 768, height: 768, width: 400, left: 0, right: 400 };
+    }
+    return { top: 0, bottom: 40, height: 40, width: 40, left: 0, right: 40 };
+  };
+  w.Element.prototype.getClientRects = function () { return this.hasAttribute('hidden') ? [] : [{}]; };
+  const messages = [];
+  w.webkit = { messageHandlers: { stillfeed: { postMessage: (m) => messages.push(m) } } };
+  w.eval(SOURCE);
+  const $ = (id) => w.document.getElementById(id);
+  const playing = () => [...w.document.querySelectorAll('video')].filter((v) => !v.paused).map((v) => v.id);
+  return { dom, w, messages, $, playing };
+}
+
+function swipeTo(ctx, index) {
+  for (const v of ctx.w.document.querySelectorAll('video')) {
+    const i = Number(v.id.slice(1));
+    v.setAttribute('data-top', String((i - index) * 768));
+  }
+  ctx.$('list').dispatchEvent(new ctx.w.Event('scroll'));
+}
+
+function tap(ctx, target, x = 200, y = 300) {
+  const event = new ctx.w.Event('touchend', { bubbles: true, cancelable: true });
+  event.changedTouches = [{ clientX: x, clientY: y }];
+  event.touches = [];
+  target.dispatchEvent(event);
+}
+
+function close(ctx) {
+  ctx.w.requestAnimationFrame = () => 0;
+  ctx.w.setTimeout = () => 0;
+  ctx.w.close();
+}
+
+test('does nothing outside Reels pages', async () => {
+  const ctx = open('https://m.facebook.com/', reelBody());
+  await wait(60);
+  assert.deepEqual(ctx.messages, []);
+  assert.deepEqual(ctx.playing(), []);
+  close(ctx);
+});
+
+test('plays only the reel that fills the screen and reports state words only', async () => {
+  const ctx = open();
+  await wait(60);
+  assert.deepEqual(ctx.playing(), ['v0']);
+  const last = ctx.messages.at(-1);
+  assert.equal(last.type, 'facebookReels');
+  assert.equal(last.active, true);
+  assert.equal(last.state, 'playing');
+  for (const m of ctx.messages) for (const key of Object.keys(m)) assert.ok(ALLOWED_KEYS.has(key), key);
+  assert.equal(ctx.$('v1').preload, 'auto', 'the next reel is preloaded through the standard hint');
+  close(ctx);
+});
+
+test('swiping moves playback to the new reel and pauses the previous one', async () => {
+  const ctx = open();
+  await wait(60);
+  swipeTo(ctx, 1);
+  await wait(60);
+  assert.deepEqual(ctx.playing(), ['v1']);
+  swipeTo(ctx, 0);
+  await wait(60);
+  assert.deepEqual(ctx.playing(), ['v0']);
+  close(ctx);
+});
+
+test('a stray off-screen video that starts is paused, so two reels never play together', async () => {
+  const ctx = open();
+  await wait(60);
+  ctx.$('v2').play();
+  await wait(20);
+  assert.deepEqual(ctx.playing(), ['v0']);
+  close(ctx);
+});
+
+test('a reel the person paused stays paused while the page changes around it', async () => {
+  const ctx = open();
+  await wait(60);
+  ctx.$('v0').pause();
+  await wait(60);
+  ctx.$('list').appendChild(ctx.w.document.createElement('div'));
+  ctx.$('list').dispatchEvent(new ctx.w.Event('scroll'));
+  await wait(60);
+  assert.deepEqual(ctx.playing(), []);
+  assert.equal(ctx.messages.at(-1).state, 'paused');
+  close(ctx);
+});
+
+test('the sound choice carries to the next reel', async () => {
+  const ctx = open();
+  await wait(60);
+  ctx.$('v0').muted = false;
+  swipeTo(ctx, 1);
+  await wait(60);
+  assert.equal(ctx.$('v1').muted, false);
+  assert.equal(ctx.messages.at(-1).muted, false);
+  close(ctx);
+});
+
+test('closing comments restores a reset position and resumes playback', async () => {
+  const ctx = open();
+  await wait(60);
+  const video = ctx.$('v0');
+  video.currentTime = 12;
+  // Facebook pauses, then shows its sheet, then resets the video.
+  video.pause();
+  const sheet = ctx.w.document.createElement('div');
+  sheet.setAttribute('role', 'dialog');
+  ctx.w.document.body.appendChild(sheet);
+  await wait(60);
+  video.currentTime = 0;
+  sheet.remove();
+  await wait(60);
+  assert.equal(video.currentTime, 12);
+  assert.deepEqual(ctx.playing(), ['v0']);
+  close(ctx);
+});
+
+test('double tap presses Facebook\'s Like once and reports only after Facebook confirms', async () => {
+  const ctx = open();
+  await wait(60);
+  const like = ctx.$('like0');
+  let presses = 0;
+  like.addEventListener('click', () => { presses += 1; setTimeout(() => like.setAttribute('aria-pressed', 'true'), 50); });
+  tap(ctx, ctx.$('v0'));
+  await wait(30);
+  assert.equal(presses, 0, 'a single tap is Facebook\'s own pause');
+  tap(ctx, ctx.$('v0'));
+  await wait(400);
+  assert.equal(presses, 1);
+  assert.ok(ctx.messages.some((m) => m.event === 'liked'));
+  // Already liked: a second double tap never toggles it back.
+  await wait(400);
+  tap(ctx, ctx.$('v0'));
+  tap(ctx, ctx.$('v0'));
+  await wait(60);
+  assert.equal(presses, 1);
+  close(ctx);
+});
+
+test('an unconfirmed Like press reports nothing, and taps on controls never like', async () => {
+  const ctx = open();
+  await wait(60);
+  let presses = 0;
+  ctx.$('like0').addEventListener('click', () => { presses += 1; });
+  tap(ctx, ctx.$('comment0'));
+  tap(ctx, ctx.$('comment0'));
+  await wait(30);
+  assert.equal(presses, 0);
+  tap(ctx, ctx.$('v0'));
+  tap(ctx, ctx.$('v0'));
+  await wait(2900);
+  assert.equal(presses, 1);
+  assert.ok(!ctx.messages.some((m) => m.event === 'liked'));
+  close(ctx);
+});
+
+test('Retry reloads the visible reel through its own element and keeps the position', async () => {
+  const ctx = open();
+  await wait(60);
+  const video = ctx.$('v0');
+  video.currentTime = 7;
+  assert.equal(ctx.w.__quietfeedFacebookReels.command('retry'), true);
+  assert.equal(video._loads, 1);
+  video.dispatchEvent(new ctx.w.Event('loadedmetadata'));
+  assert.equal(video.currentTime, 7);
+  assert.equal(ctx.w.__quietfeedFacebookReels.command('unknown'), false);
+  close(ctx);
+});
+
+test('leaving Reels stops everything; evaluating again keeps one coordinator', async () => {
+  const ctx = open();
+  await wait(60);
+  ctx.w.eval(SOURCE);
+  await wait(60);
+  const plays = ctx.messages.filter((m) => m.state === 'playing').length;
+  ctx.w.history.pushState({}, '', '/');
+  await wait(30);
+  assert.equal(JSON.stringify(ctx.messages.at(-1)), JSON.stringify({ type: 'facebookReels', active: false }));
+  const count = ctx.messages.length;
+  swipeTo(ctx, 1);
+  ctx.$('v2').play();
+  await wait(60);
+  assert.equal(ctx.messages.length, count, 'no listener survives leaving Reels');
+  assert.ok(plays <= 2);
+  ctx.w.history.pushState({}, '', '/reel/456/');
+  await wait(60);
+  assert.equal(ctx.messages.filter((m) => m.active === true).length > 0, true);
+  close(ctx);
+});
+
+test('other sites and insecure pages are ignored', async () => {
+  for (const url of ['http://m.facebook.com/reel/1/', 'https://www.instagram.com/reel/1/', 'https://facebook.example.com/reel/1/']) {
+    const ctx = open(url);
+    await wait(30);
+    assert.deepEqual(ctx.messages, [], url);
+    assert.equal(ctx.w.__quietfeedFacebookReels, undefined, url);
+    close(ctx);
+  }
+});

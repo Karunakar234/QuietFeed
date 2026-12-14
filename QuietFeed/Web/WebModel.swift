@@ -2034,6 +2034,8 @@ final class WebModel: NSObject {
     private static let pageToneSource = BundledScript.source("PageTone")
 
     private static let appExperiencePromptSource = BundledScript.source("AppExperiencePrompt")
+    /// Facebook Reels: one playing reel, comment-sheet position, provider-confirmed double-tap Like, state reports.
+    static let facebookReelsSource = BundledScript.source("FacebookReels")
 
     private static func tiktokPromotionSource(_ rules: [FilterRule]) -> String {
         let enabled = rules.contains { $0.key == "stay_in_quietfeed" }
@@ -2195,6 +2197,14 @@ final class WebModel: NSObject {
             facebookChromeConfiguration = Self.facebookChromeOptions(rules)
             controller.addUserScript(WKUserScript(
                 source: Self.facebookChromeSource(rules, replacesHeader: facebookHeaderReplaced),
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
+        if platform.id == "facebook" {
+            // Reels playback coordinator (QF-FB-REELS-001): inert outside /reel and /reels pages.
+            controller.addUserScript(WKUserScript(
+                source: Self.facebookReelsSource,
                 injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
             ))
