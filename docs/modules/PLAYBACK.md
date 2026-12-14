@@ -1,5 +1,9 @@
 # Playback
 
+## QF-094 — Phase 9 adaptive layout (2026-12-14)
+
+MiniPlayerLayout.Window uses the current bounds to constrain a 16:9 video and the drag limits. Music controls stack in narrow windows or at accessibility sizes. A compact fallback keeps expand, play or pause, and close available when space is limited. Native resize testing remains pending.
+
 ## QF-091 — Phase 8 platform health (2026-12-13)
 
 Open Platform Health and choose Check current page. WebModel inspects the current main frame in an isolated WebKit content world. It returns only fixed boolean signals for visible controls, media state and filter markers. It skips recognized sensitive pages and obstructed states. No actions are invoked. Page observations do not enter the ledger or exported summary. Hidden players, cross-origin frames and custom controls may be missed. A detected PiP API does not establish permission. Recovery suggestions stop at a later navigation or successful playback event.

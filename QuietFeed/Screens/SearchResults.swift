@@ -147,6 +147,17 @@ struct SearchResults: View {
     }
 
     @State private var scope = LocalSearch.Scope.all
+    @State private var resultWidth: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var scopePicker: some View {
+        Picker("Search in", selection: $scope) {
+            ForEach(LocalSearch.Scope.allCases, id: \.self) { option in
+                Text(LocalizedStringKey(option.rawValue)).tag(option)
+            }
+        }
+    }
+
 
     var body: some View {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -167,14 +178,11 @@ struct SearchResults: View {
         let hasLocalResults = !tracks.isEmpty || !played.isEmpty || !platformMatches.isEmpty || !savedMatches.isEmpty
             || !collectionMatches.isEmpty || !filterMatches.isEmpty
         VStack(alignment: .leading, spacing: Space.s16) {
-            Picker("Search in", selection: $scope) {
-                ForEach(LocalSearch.Scope.allCases, id: \.self) { option in
-                    Text(LocalizedStringKey(option.rawValue)).tag(option)
-                }
+            if resultWidth >= 540 && !dynamicTypeSize.isAccessibilitySize {
+                scopePicker.pickerStyle(.segmented).frame(minHeight: Layout.minTap)
+            } else {
+                scopePicker.pickerStyle(.menu).tint(Theme.color.accent).frame(minHeight: Layout.minTap)
             }
-            .pickerStyle(.menu)
-            .tint(Theme.color.accent)
-            .frame(minHeight: Layout.minTap)
             if !platformMatches.isEmpty {
                 PlatformSearchSection(platforms: platformMatches, open: openPlatform)
             }
@@ -238,6 +246,8 @@ struct SearchResults: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { resultWidth = $0 }
         .environment(\.searchExpansionKey, scope.rawValue + "|" + query)
         .sheet(item: $selectedFilter) { match in
             if let setting = settings.first(where: { $0.platformID == match.platformID }) {

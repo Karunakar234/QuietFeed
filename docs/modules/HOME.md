@@ -1,5 +1,9 @@
 # Home
 
+## QF-094 — Phase 9 adaptive layout (2026-12-14)
+
+The Home search scope uses segments at 540 points of result width or more. Narrow windows and accessibility sizes use a menu bound to the same selection.
+
 ## QF-083 — Search privacy, library and playback (2026-12-13)
 
 Use All, Videos, Music, Saved or History. View All expands a section beyond eight matches. Titles with unknown media type use the provider as a hint. Imported tracks play locally.

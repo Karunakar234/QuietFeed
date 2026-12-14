@@ -1,5 +1,9 @@
 # Project State
 
+## QF-094 — Phase 9 adaptive layout (2026-12-14)
+
+The video mini-player now fits both window dimensions. The music dock, Home search scopes, provider search and navigation adapt to available space. Native compilation and visual validation remain pending under the no-build request.
+
 ## QF-093 — save-failure logging and self-hosted runner guard (2026-12-13)
 
 - The 19 `try? context.save()` calls (saved library, favourites, filters, onboarding, platform state) now call `ModelContext.saveLoggingFailure()`: same behaviour, but a failed SwiftData save is logged (category `persistence`, file and line public, error text private) instead of vanishing. Other `try?` uses reviewed: encodes of plain values, decodes with an empty fallback, and best-effort cleanup deletes were left as they are.

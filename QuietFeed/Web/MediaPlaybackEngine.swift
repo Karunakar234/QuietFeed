@@ -226,6 +226,41 @@ struct MiniPlayerLayout: Equatable, Sendable {
         var trailing: CGFloat = 0
     }
 
+    /// Bounds are the current SwiftUI window after safe areas and keyboard avoidance.
+    struct Window: Equatable, Sendable {
+        let video: CGSize
+        let insets: Insets
+        let dock: CGSize
+        let stacked: Bool
+        let compact: Bool
+        let showsTimes: Bool
+
+        init(bounds: CGSize, keyboard: Bool, largeText: Bool) {
+            let width = max(0, bounds.width)
+            let height = max(0, bounds.height)
+            let margin = min(12, width / 12)
+            let available = max(0, width - 2 * margin)
+            // Keep navigation clear whenever space permits. Release top clearance
+            // first when a keyboard or a short multitasking window reduces height.
+            let bottom = min(keyboard ? 8 : 84, max(0, height - 96))
+            let top = min(110, max(0, height - bottom - 120))
+            insets = Insets(top: top, leading: margin, bottom: bottom, trailing: margin)
+            let preferred = min(240, max(184, width * 0.30))
+            let room = max(0, height - top - bottom)
+            video = MiniPlayerLayout.size(preferredWidth: preferred,
+                                          availableWidth: min(available, room * MiniPlayerLayout.aspectRatio))
+            let dockWidth = min(540, available)
+            let wantsStack = largeText || dockWidth < 360
+            let dockRoom = height - bottom
+            let dockHeight: CGFloat = wantsStack ? (largeText ? 184 : 144) : 96
+            showsTimes = dockWidth >= 280 && !largeText
+            let useCompact = dockWidth < 212 || dockRoom < dockHeight
+            compact = useCompact
+            stacked = wantsStack && !useCompact
+            dock = CGSize(width: dockWidth, height: min(dockRoom, useCompact ? 64 : dockHeight))
+        }
+    }
+
     static let minimumWidth: CGFloat = 160
     static let maximumWidth: CGFloat = 240
     static let aspectRatio: CGFloat = 16 / 9

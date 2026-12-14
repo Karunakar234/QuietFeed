@@ -5,17 +5,6 @@ import WebKit
 import UIKit
 #endif
 
-/// The compact in-app video surface, separate from native iOS Picture in Picture.
-private enum MiniPlayer {
-    /// A compact 16:9 card that shows the active video without webpage chrome.
-    static let preferredWidth: CGFloat = 184
-    static let margin: CGFloat = 12
-    /// Keeps a top-corner card below QuietFeed's navigation title and search controls.
-    static let topClearance: CGFloat = 110
-    /// Keeps the bottom corners clear of the tab bar.
-    static let tabBarClearance: CGFloat = 84
-}
-
 /// S07 and S08: a platform's own website with the switched-on filters applied.
 /// S09: when the page is one reel a friend sent, the bar turns into "Back to chat".
 /// The same view is the mini-player: shrinking only changes its frame, so the web view,
@@ -45,6 +34,7 @@ struct PlatformScreen: View {
     @State private var accountLabel: String?
     @State private var showQuickPost = false
     @State private var showAccounts = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var miniCorner = MiniCorner()
     /// The edge-to-edge Back/Close pill's corner, remembered per platform (QF-SOCIAL-005).
     @State private var edgeCorner = EdgeControlsPlacement.Corner()
@@ -364,12 +354,9 @@ struct PlatformScreen: View {
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
             let docked = minimized && musicProvider
-            let dockWidth = max(1, min(540, geo.size.width - 2 * MiniPlayer.margin))
-            let dockHeight: CGFloat = 96
-            let miniSize = MiniPlayerLayout.size(
-                preferredWidth: MiniPlayer.preferredWidth,
-                availableWidth: geo.size.width - MiniPlayer.margin * 2
-            )
+            let window = MiniPlayerLayout.Window(bounds: geo.size, keyboard: isKeyboardVisible,
+                                                 largeText: dynamicTypeSize.isAccessibilitySize)
+            let miniSize = window.video
             // Keep QuietFeed's native browser controls available during normal browsing.
             // Only true fullscreen video hides app chrome.
             let barHidden = !minimized && videoFullscreen
@@ -421,7 +408,7 @@ struct PlatformScreen: View {
                         ProgressView().accessibilityLabel("Loading")
                     }
                     if minimized && !docked {
-                        miniControls.task(id: scenePhase) { await monitorMiniVideo() }
+                        miniControls(size: miniSize).task(id: scenePhase) { await monitorMiniVideo() }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -475,7 +462,7 @@ struct PlatformScreen: View {
                                     onBack: { model?.goBack() }
                                 )
                             } else {
-                                browserTopBar
+                                browserTopBar(availableHeight: geo.size.height)
                                     .accessibilityFocused($accessibilityFocus, equals: .browserControls)
                             }
                         }
@@ -648,11 +635,11 @@ struct PlatformScreen: View {
                 }
                 .background(isEdgeToEdge && !minimized ? Color.black : Theme.color.bg)
             }
-            .frame(width: docked ? dockWidth : (minimized ? miniSize.width : geo.size.width),
-                   height: docked ? dockHeight : (minimized ? miniSize.height : geo.size.height))
+            .frame(width: docked ? window.dock.width : (minimized ? miniSize.width : geo.size.width),
+                   height: docked ? window.dock.height : (minimized ? miniSize.height : geo.size.height))
             .overlay {
                 if docked, let dockState {
-                    MusicDock(state: dockState, expand: expand, close: close, command: playerCommand)
+                    MusicDock(state: dockState, window: window, expand: expand, close: close, command: playerCommand)
                         .task(id: scenePhase) { await refreshDock() }
                 }
             }
@@ -663,11 +650,11 @@ struct PlatformScreen: View {
             }
             .shadow(color: minimized ? Shadow.pop.color : .clear, radius: Shadow.pop.radius, y: Shadow.pop.y)
             .position(docked
-                      ? CGPoint(x: geo.size.width / 2, y: max(dockHeight / 2, geo.size.height - MiniPlayer.tabBarClearance - dockHeight / 2))
+                      ? CGPoint(x: geo.size.width / 2, y: geo.size.height - window.insets.bottom - window.dock.height / 2)
                       : minimized
-                      ? miniCenter(in: geo.size, miniSize: miniSize, dragging: miniDrag)
+                      ? miniCenter(in: geo.size, window: window, dragging: miniDrag)
                       : CGPoint(x: geo.size.width / 2, y: geo.size.height / 2))
-            .gesture(miniDragGesture(in: geo.size, miniSize: miniSize), including: minimized && !docked ? .all : .subviews)
+            .gesture(miniDragGesture(in: geo.size, window: window), including: minimized && !docked ? .all : .subviews)
         }
         // Every provider uses the same edge-to-edge browser viewport at the bottom.
         // The native top bar still keeps content clear of the status area. Facebook's app-style layout
@@ -861,11 +848,14 @@ struct PlatformScreen: View {
     }
 
     /// One compact platform toolbar. QuietFeed's own branding stays on Home, not inside a platform.
-    private var browserTopBar: some View {
-        VStack(spacing: 0) {
-            platformWebTopBar
+    private func browserTopBar(availableHeight: CGFloat) -> some View {
+        let condensed = showSearch && isKeyboardVisible && availableHeight < 280
+        let remaining = availableHeight - floatingHeaderTopInset - (condensed ? 76 : 144)
+        return VStack(spacing: 0) {
+            if !condensed { platformWebTopBar }
             if showSearch {
                 PlatformSearchBar(platform: platform, accountID: model?.dataStoreID,
+                                  panelHeight: max(Layout.minTap, min(300, remaining)),
                                   cancelWebsite: { model?.cancelWebsiteSearch() }, websiteSearch: { text in
                     guard let model, !session.cleanupPlatformIDs.contains(platform.id) else { return false }
                     return await model.openWebsiteSearch(text)
@@ -1391,7 +1381,7 @@ struct PlatformScreen: View {
         expand()
     }
 
-    private var miniControls: some View {
+    private func miniControls(size: CGSize) -> some View {
         ZStack {
             Button(action: revealMiniControls) {
                 Color.clear.contentShape(Rectangle())
@@ -1405,8 +1395,20 @@ struct PlatformScreen: View {
             .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
 
             if miniControlsShown {
-                miniControlBar
-                    .transition(.opacity)
+                if size.width >= 148 {
+                    miniControlBar.transition(.opacity)
+                } else {
+                    Menu {
+                        Button("Play or pause") { Task { @MainActor in await checkMiniTransport() } }
+                        Button("Expand video", action: expand)
+                        Button("Close video", action: close)
+                    } label: {
+                        Image(systemName: "ellipsis.circle.fill")
+                            .frame(width: Layout.minTap, height: Layout.minTap)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .accessibilityLabel("Video controls")
+                }
             }
         }
     }
@@ -1472,49 +1474,42 @@ struct PlatformScreen: View {
     /// Where the mini-player's centre sits: its resting corner, moved by any drag in progress.
     private func miniCenter(
         in bounds: CGSize,
-        miniSize: CGSize,
-        corner: MiniCorner? = nil,
+        window: MiniPlayerLayout.Window,
         dragging offset: CGSize = .zero
     ) -> CGPoint {
-        let corner = corner ?? miniCorner
-        let halfWidth = miniSize.width / 2
-        let halfHeight = miniSize.height / 2
-        let x = corner.isLeading ? MiniPlayer.margin + halfWidth : bounds.width - MiniPlayer.margin - halfWidth
-        let y = corner.isTop ? MiniPlayer.margin + halfHeight : bounds.height - MiniPlayer.tabBarClearance - halfHeight
+        let insets = window.insets
+        let halfWidth = window.video.width / 2
+        let halfHeight = window.video.height / 2
+        let x = miniCorner.isLeading ? insets.leading + halfWidth : bounds.width - insets.trailing - halfWidth
+        let y = miniCorner.isTop ? insets.top + halfHeight : bounds.height - insets.bottom - halfHeight
         return MiniPlayerLayout.clampedCenter(
             CGPoint(x: x + offset.width, y: y + offset.height),
-            size: miniSize,
-            in: CGRect(origin: .zero, size: bounds),
-            insets: .init(
-                top: MiniPlayer.topClearance,
-                leading: MiniPlayer.margin,
-                bottom: MiniPlayer.tabBarClearance,
-                trailing: MiniPlayer.margin
-            )
+            size: window.video, in: CGRect(origin: .zero, size: bounds), insets: insets
         )
     }
 
     /// Drag the mini-player anywhere; when let go it settles in the nearest corner.
-    private func miniDragGesture(in bounds: CGSize, miniSize: CGSize) -> some Gesture {
+    private func miniDragGesture(in bounds: CGSize, window: MiniPlayerLayout.Window) -> some Gesture {
         DragGesture()
             .onChanged { miniDrag = $0.translation }
             .onEnded { value in
                 let horizontalVelocityProjection = abs(
                     value.predictedEndTranslation.width - value.translation.width
                 )
-                if abs(value.translation.width) > miniSize.width * 0.9,
-                   horizontalVelocityProjection > miniSize.width * 0.75 {
+                if abs(value.translation.width) > window.video.width * 0.9,
+                   horizontalVelocityProjection > window.video.width * 0.75 {
                     miniDrag = .zero
                     close()
                     return
                 }
                 let landing = miniCenter(
                     in: bounds,
-                    miniSize: miniSize,
+                    window: window,
                     dragging: value.predictedEndTranslation
                 )
                 let settle = {
-                    miniCorner = MiniCorner(isTop: landing.y < bounds.height / 2,
+                    let midY = (window.insets.top + bounds.height - window.insets.bottom) / 2
+                    miniCorner = MiniCorner(isTop: landing.y < midY,
                                             isLeading: landing.x < bounds.width / 2)
                     miniDrag = .zero
                 }
@@ -1868,7 +1863,7 @@ private struct PlatformNavigationBar: View {
             ForEach(items) { item in
                 Button(action: item.action) {
                     capsuleIcon(item)
-                        .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : 40)
+                        .frame(maxWidth: .infinity, minHeight: Layout.minTap)
                         .background {
                             // Visible over bright pages too: a filled pill with a light edge.
                             if item.isActive {
@@ -1886,7 +1881,8 @@ private struct PlatformNavigationBar: View {
         }
         .padding(4)
         .platformTintedGlass(Capsule(style: .continuous), accent: accent)
-        .frame(maxWidth: isShort ? 520 : .infinity)
+        .frame(maxWidth: isShort ? 520 : 640)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
     }
@@ -1934,7 +1930,7 @@ private struct PlatformNavigationBar: View {
                         }
                     }
                     .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.72))
-                    .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : (isClassicSize ? 52 : 40))
+                    .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : (isClassicSize ? 52 : Layout.minTap))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1944,7 +1940,8 @@ private struct PlatformNavigationBar: View {
         }
         .padding(isClassicSize ? 6 : 4)
         .platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
-        .frame(maxWidth: isShort ? 520 : .infinity)
+        .frame(maxWidth: isShort ? 520 : 640)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
     }
@@ -1955,6 +1952,8 @@ private struct PlatformNavigationBar: View {
 private struct PlatformSearchBar: View {
     let platform: Platform
     let accountID: UUID?
+    let panelHeight: CGFloat
+    @State private var detailsHeight: CGFloat = 100
     let cancelWebsite: () -> Void
     @State private var handoff: Task<Void, Never>?
     private var history: PlatformSearchHistory? {
@@ -2003,16 +2002,48 @@ private struct PlatformSearchBar: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
                 }
-                Button("Cancel") { cancelHandoff(); onClose() }
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(ObsidianGlass.cyan)
-                    .frame(minHeight: Layout.minTap)
+                Button { cancelHandoff(); onClose() } label: {
+                    Image(systemName: "chevron.up")
+                        .frame(width: Layout.minTap, height: Layout.minTap)
+                }
+                .accessibilityLabel("Cancel search")
+                .foregroundStyle(ObsidianGlass.cyan)
             }
             .padding(.horizontal, Space.s16)
             .frame(minHeight: Layout.minTap)
             .background(ObsidianGlass.glassSurface, in: Capsule())
             .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
 
+            ScrollView {
+                searchDetails
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailsHeight = $0 }
+            }
+            .frame(height: min(panelHeight, detailsHeight))
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.immediately)
+        }
+        .frame(maxWidth: 640)
+        .padding(.horizontal, 12)
+        .padding(.bottom, Space.s8)
+        .onAppear { focused = true }
+        .onChange(of: remember, initial: true) { _, enabled in
+            recent = enabled ? (history?.entries(for: platform.id) ?? []) : []
+        }
+        .onChange(of: query) { _, _ in cancelHandoff(); notice = nil }
+        .onChange(of: connectivity.isOnline) { _, online in if !online { cancelHandoff() } }
+        .onDisappear { cancelHandoff() }
+    }
+
+    private func cancelHandoff() {
+        handoff?.cancel()
+        handoff = nil
+        cancelWebsite()
+        presentingWebsite = false
+    }
+
+    private var searchDetails: some View {
+        VStack(alignment: .leading, spacing: Space.s8) {
             Button {
                 handOffToProvider(query)
             } label: {
@@ -2036,36 +2067,32 @@ private struct PlatformSearchBar: View {
                         .foregroundStyle(ObsidianGlass.secondaryText)
                         .padding(.top, Space.s8)
                         .accessibilityAddTraits(.isHeader)
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(matches, id: \.query) { entry in
-                                HStack(spacing: Space.s8) {
-                                    Button { run(entry.query) } label: {
-                                        HStack(spacing: Space.s8) {
-                                            Image(systemName: "clock").accessibilityHidden(true)
-                                            Text(entry.query).lineLimit(1)
-                                            Spacer(minLength: 0)
-                                        }
-                                        .frame(minHeight: Layout.minTap)
-                                        .contentShape(Rectangle())
+                    VStack(spacing: 0) {
+                        ForEach(matches, id: \.query) { entry in
+                            HStack(spacing: Space.s8) {
+                                Button { run(entry.query) } label: {
+                                    HStack(spacing: Space.s8) {
+                                        Image(systemName: "clock").accessibilityHidden(true)
+                                        Text(entry.query).lineLimit(1)
+                                        Spacer(minLength: 0)
                                     }
-                                    .accessibilityLabel("Search again for \(entry.query)")
-                                    Button {
-                                        guard let history else { return }
-                                        history.remove(entry, platformID: platform.id)
-                                        recent = history.entries(for: platform.id)
-                                    } label: {
-                                        Image(systemName: "xmark")
-                                            .frame(width: Layout.minTap, height: Layout.minTap)
-                                            .contentShape(Rectangle())
-                                    }
-                                    .accessibilityLabel("Remove \(entry.query) from recent searches")
+                                    .frame(minHeight: Layout.minTap)
+                                    .contentShape(Rectangle())
                                 }
+                                .accessibilityLabel("Search again for \(entry.query)")
+                                Button {
+                                    guard let history else { return }
+                                    history.remove(entry, platformID: platform.id)
+                                    recent = history.entries(for: platform.id)
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .frame(width: Layout.minTap, height: Layout.minTap)
+                                        .contentShape(Rectangle())
+                                }
+                                .accessibilityLabel("Remove \(entry.query) from recent searches")
                             }
                         }
                     }
-                    .frame(height: Layout.minTap * CGFloat(min(matches.count, 3)))
-                    .scrollBounceBehavior(.basedOnSize)
                     if query.isEmpty {
                         Button("Clear recent searches") {
                             history?.clear(platformIDs: [platform.id])
@@ -2081,22 +2108,6 @@ private struct PlatformSearchBar: View {
                 .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, Space.s8)
-        .onAppear { focused = true }
-        .onChange(of: remember, initial: true) { _, enabled in
-            recent = enabled ? (history?.entries(for: platform.id) ?? []) : []
-        }
-        .onChange(of: query) { _, _ in cancelHandoff(); notice = nil }
-        .onChange(of: connectivity.isOnline) { _, online in if !online { cancelHandoff() } }
-        .onDisappear { cancelHandoff() }
-    }
-
-    private func cancelHandoff() {
-        handoff?.cancel()
-        handoff = nil
-        cancelWebsite()
-        presentingWebsite = false
     }
 
     private func handOffToProvider(_ text: String) {
@@ -2415,6 +2426,7 @@ enum EdgeControlsPlacement {
 /// A compact remote for the existing provider page. No alternate audio source.
 private struct MusicDock: View {
     let state: WebModel.MusicState
+    let window: MiniPlayerLayout.Window
     let expand: () -> Void
     let close: () -> Void
     let command: (WebModel.PlayerAction, Double, String) -> Void
@@ -2423,36 +2435,39 @@ private struct MusicDock: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Button(action: expand) {
-                    HStack(spacing: 8) {
-                        AsyncImage(url: state.coverURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Image(systemName: "music.note").foregroundStyle(ObsidianGlass.cyan)
-                        }
-                        .frame(width: 38, height: 38)
-                        .background(ObsidianGlass.elevatedSurface)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(state.title).font(.subheadline.bold())
-                            Text(state.artist).font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
-                        }.lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
-                    .contentShape(Rectangle())
+            if window.dock.width < 3 * Layout.minTap {
+                Menu {
+                    Button("Expand music", action: expand)
+                    Button(state.playing ? "Pause" : "Play") { command(.toggle, 0, state.token) }
+                    Button("Close music player", action: close)
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(width: Layout.minTap, height: Layout.minTap)
                 }
-                .accessibilityLabel("Expand \(state.title), \(state.artist)")
-                control("backward.fill", "Previous track", .previous).disabled(!state.previous)
-                control(state.playing ? "pause.fill" : "play.fill", state.playing ? "Pause" : "Play", .toggle)
-                control("forward.fill", "Next track", .next).disabled(!state.next)
-                Button(action: close) {
-                    Image(systemName: "xmark").frame(width: Layout.minTap, height: Layout.minTap)
-                }.accessibilityLabel("Close music player")
+                .accessibilityLabel("Music controls")
+            } else if window.compact {
+                HStack(spacing: 0) {
+                    Button(action: expand) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .frame(width: Layout.minTap, height: Layout.minTap)
+                    }.accessibilityLabel("Expand \(state.title), \(state.artist)")
+                    playButton
+                    closeButton
+                }
+            } else {
+                let layout = window.stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                layout {
+                    trackButton
+                    HStack(spacing: 0) {
+                        control("backward.fill", "Previous track", .previous).disabled(!state.previous)
+                        playButton
+                        control("forward.fill", "Next track", .next).disabled(!state.next)
+                        closeButton
+                    }
+                }
             }
-            if state.duration > 0 {
+            if state.duration > 0 && !window.compact {
                 HStack(spacing: 8) {
-                    Text(NowPlayingFormat.time(drag ?? state.position))
+                    if window.showsTimes { Text(NowPlayingFormat.time(drag ?? state.position)) }
                     if state.seekable {
                         Slider(value: Binding(get: { min(drag ?? state.position, state.duration) },
                                               set: { drag = $0; dragToken = state.token }),
@@ -2468,17 +2483,51 @@ private struct MusicDock: View {
                     } else {
                         ProgressView(value: min(state.position / state.duration, 1))
                     }
-                    Text(NowPlayingFormat.time(state.duration))
+                    if window.showsTimes { Text(NowPlayingFormat.time(state.duration)) }
                 }.font(.caption2.monospacedDigit()).tint(ObsidianGlass.cyan)
             }
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .foregroundStyle(ObsidianGlass.primaryText)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, window.compact ? 0 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ObsidianGlass.background)
         .background(.ultraThinMaterial)
         .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
+        .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }
+    }
+
+    private var trackButton: some View {
+        Button(action: expand) {
+            HStack(spacing: 8) {
+                AsyncImage(url: state.coverURL) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Image(systemName: "music.note").foregroundStyle(ObsidianGlass.cyan)
+                }
+                .frame(width: 38, height: 38)
+                .background(ObsidianGlass.elevatedSurface)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.title).font(.subheadline.bold())
+                    Text(state.artist).font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                }.lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Expand \(state.title), \(state.artist)")
+    }
+
+    private var playButton: some View {
+        control(state.playing ? "pause.fill" : "play.fill", state.playing ? "Pause" : "Play", .toggle)
+    }
+
+    private var closeButton: some View {
+        Button(action: close) {
+            Image(systemName: "xmark").frame(width: Layout.minTap, height: Layout.minTap)
+        }.accessibilityLabel("Close music player")
     }
 
     private func control(_ symbol: String, _ label: String, _ action: WebModel.PlayerAction) -> some View {

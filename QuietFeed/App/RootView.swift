@@ -575,7 +575,6 @@ struct MainTabs: View {
 #if os(iOS)
 private struct ObsidianFloatingTabBar: View {
     @Binding var selection: AppTab
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let items: [(AppTab, String, String)] = [
         (.home, "Home", "house.fill"),
@@ -597,7 +596,7 @@ private struct ObsidianFloatingTabBar: View {
                     Image(systemName: symbol)
                         .font(.system(size: 19, weight: isActive ? .semibold : .regular))
                         .foregroundStyle(isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
-                        .frame(maxWidth: .infinity, minHeight: dynamicTypeSize.isAccessibilitySize ? Layout.minTap : 40)
+                        .frame(maxWidth: .infinity, minHeight: Layout.minTap)
                         .background {
                             if isActive {
                                 Capsule(style: .continuous)

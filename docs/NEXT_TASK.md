@@ -1,5 +1,8 @@
 # Next Task
 
+## QF-094 — Phase 9 adaptive layout (2026-12-14)
+
+When builds resume, run MediaPlaybackEngineTests and the pending checks below. Rotate an iPhone in both playback modes and resize an iPad through narrow Split View and wide windows. Check all four drag corners, seek during resize, expand and close, and confirm playback continuity. With accessibility text and the keyboard visible, verify provider search scrolling, dismissal and recent search deletion. Resize Home search with an active scope and verify selection and results persist.
 
 ## QF-092/093 validation — build and test the maintainability pass and save logging
 

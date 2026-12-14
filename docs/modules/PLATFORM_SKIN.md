@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-094 — Phase 9 adaptive layout (2026-12-14)
+
+The shared provider header and bottom tabs use centered width limits and at least 44 points of control height. In short windows the keyboard temporarily collapses the header during search. Website suggestions, notices and recent searches scroll under the field.
+
 ## QF-091 — Phase 8 platform health (2026-12-13)
 
 Open Platform Health from the platform menu or immersive controls. On a streaming video page, long-press Page Shortcuts or use its Platform Health accessibility action. Check current page runs once. After changing playback or opening search, use Check again to refresh. The privacy-safe summary remains separate.

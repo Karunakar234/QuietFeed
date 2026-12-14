@@ -161,6 +161,42 @@ import Testing
         }
     }
 
+    @Test func playerFitsResizedWindows() {
+        let widths: [CGFloat] = [140, 320, 390, 507, 768, 1024, 1366]
+        let heights: [CGFloat] = [100, 216, 320, 812, 1024]
+        for width in widths {
+            for height in heights {
+                let bounds = CGSize(width: width, height: height)
+                for keyboard in [false, true] {
+                    for largeText in [false, true] {
+                        let window = MiniPlayerLayout.Window(bounds: bounds, keyboard: keyboard, largeText: largeText)
+                        let inset = window.insets
+                        let available = width - inset.leading - inset.trailing
+                        #expect(window.video.width <= available + 0.001)
+                        #expect(abs(window.video.height * 16 - window.video.width * 9) < 0.001)
+                        #expect(window.video.height + inset.top + inset.bottom <= height + 0.001)
+                        #expect(window.dock.width <= available + 0.001)
+                        #expect(window.dock.height + inset.bottom <= height)
+                        #expect(!(window.compact && window.stacked))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func dockAdaptsToWidthTextAndKeyboard() {
+        let tablet = CGSize(width: 1024, height: 768)
+        let wide = MiniPlayerLayout.Window(bounds: tablet, keyboard: false, largeText: false)
+        #expect(wide.video.width == 240)
+        #expect(wide.dock.width == 540)
+        #expect(!wide.stacked && !wide.compact)
+        #expect(MiniPlayerLayout.Window(bounds: tablet, keyboard: false, largeText: true).stacked)
+        let narrow = MiniPlayerLayout.Window(bounds: CGSize(width: 320, height: 640), keyboard: false, largeText: false)
+        #expect(narrow.stacked && narrow.showsTimes)
+        let short = MiniPlayerLayout.Window(bounds: CGSize(width: 320, height: 120), keyboard: true, largeText: true)
+        #expect(short.compact && !short.showsTimes)
+    }
+
     @Test func miniPlayerSizingAndClampingStayInsideSafeBounds() {
         let small = MiniPlayerLayout.size(preferredWidth: 80, availableWidth: 390)
         let large = MiniPlayerLayout.size(preferredWidth: 400, availableWidth: 390)

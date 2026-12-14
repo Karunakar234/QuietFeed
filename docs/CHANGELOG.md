@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-094 — Phase 9 adaptive layout (2026-12-14)
+
+Constrained the mini-player to the available window, added stacked and compact music controls, bounded the provider bars and made search details scroll independently. Added Swift geometry tests. All 110 selected JavaScript regressions passed.
+
 ## QF-093 — save-failure logging and runner guard (2026-12-13)
 
 SwiftData save failures are logged instead of silently dropped (19 call sites, one helper). The iOS CI job never runs fork pull requests on a self-hosted runner.
