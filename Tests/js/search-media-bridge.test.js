@@ -1077,3 +1077,58 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(w.document.querySelector('input').value,'film');
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['aha','etv_win','sun_nxt','zee5'].includes(id)) continue;
+
+  test(id+' opens a referenced search button and fills its labeled field once',async t=>{
+    const w=page('<header><span id="open">Open</span><span id="find">Search</span>'+
+      '<button aria-labelledby="open find"></button><input hidden aria-labelledby="find"></header>',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    let events=0;
+    w.document.querySelector('button').onclick=()=>{input.hidden=false};
+    input.oninput=()=>events++;
+    assert.equal(await siteSearch(w,'తెలుగు సినిమా'),true);
+    assert.equal(input.value,'తెలుగు సినిమా');
+    assert.equal(events,1);
+  });
+
+  test(id+' skips a mislabeled profile button and leaves playback navigation available',async t=>{
+    const w=page('<span id="name">Switch profile</span><button title="Search" aria-labelledby="name"></button>'+
+      '<nav><a href="/list">Watchlist</a></nav><div role="toolbar"><button>Next Episode</button></div>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.querySelector('button').onclick=()=>{clicks++; w.location.hash='/account'};
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(clicks,0);
+    assert.deepEqual(siteItems(w),['Watchlist','Next Episode']);
+  });
+
+  test(id+' cancels a text handoff when focus changes the referenced label',async t=>{
+    const w=page('<span id="label">Search movies</span><input placeholder="Search" aria-labelledby="label">',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>{w.document.getElementById('label').textContent='Profile name'};
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(input.value,'');
+  });
+}
+
+test('empty and partial label references cannot select unrelated text fields or launchers',async t=>{
+  const w=page('<span id="find">Search</span><input aria-labelledby=" "><input aria-labelledby="find missing">'+
+    '<button aria-labelledby=""></button><button aria-labelledby="missing find"></button>');
+  t.after(()=>w.close());
+  let clicks=0;
+  w.document.onclick=()=>{clicks++; w.location.hash='/account'};
+  assert.equal(await siteSearch(w,'film'),false);
+  assert.equal(clicks,0);
+  for (const input of w.document.querySelectorAll('input')) assert.equal(input.value,'');
+});
+
+test('explicit search fields retain localized accessible names',async t=>{
+  const w=page('<span id="local">వెతకండి</span><input type="search" aria-labelledby="local">');
+  t.after(()=>w.close());
+  assert.equal(await siteSearch(w,'సినిమా'),true);
+  assert.equal(w.document.querySelector('input').value,'సినిమా');
+});

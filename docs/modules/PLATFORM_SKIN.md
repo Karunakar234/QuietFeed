@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-103 — Website search labels (2026-12-14)
+
+Website search resolves plain text aria-labelledby references in order. A referenced launch button must read Search or Open Search. Generic text fields with references must have a complete Search label, rechecked after focus. Explicit search inputs and searchbox roles still support localized names. Other localized launchers may require manual navigation.
+
 ## QF-102 — Referenced control labels (2026-12-14)
 
 Page Shortcuts resolve aria-labelledby text in ID order during discovery and selection. Website search uses the same precedence for dialog titles. Empty referenced text suppresses the action when IDs are specified. These checks support plain text labels only and do not compute the full accessibility tree. Checked controls and radio or checkbox menu items are excluded from shortcut actions.

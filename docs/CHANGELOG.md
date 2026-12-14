@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-103 — Website search labels (2026-12-14)
+
+Website search checks referenced button and text field labels before handing off a query. Added coverage for stale, incomplete and localized labels.
+
 ## QF-102 — Referenced control labels (2026-12-14)
 
 Page Shortcuts and website search dialogs now honor referenced text labels. List toggles stay out of navigation shortcuts.

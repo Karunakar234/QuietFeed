@@ -1,5 +1,9 @@
 # Project State
 
+## QF-103 — Website search labels (2026-12-14)
+
+On simulated aha, ETV Win, Sun NXT and ZEE5 pages, website search now opens controls named through referenced text and stops when a generic field changes to a profile label on focus. Live account and device behavior remains unverified.
+
 ## QF-102 — Referenced control labels (2026-12-14)
 
 Simulated Hulu, HBO Max, Paramount+ and Peacock pages exposed missed library and subtitle shortcuts, list toggles offered as navigation and search handoff into a profile dialog. All twelve new cases pass after the fix. Live markup and account behavior remain unverified.

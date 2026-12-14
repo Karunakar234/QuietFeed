@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-103 — Website search labels (2026-12-14)
+
+Review Apple TV, Tubi and Pluto TV for search, live navigation and mini-player transitions. On device, verify localized launchers, keyboard focus, sign-in, playback and VoiceOver on aha, ETV Win, Sun NXT and ZEE5. Keep previous native checks open.
+
 ## QF-102 — Referenced control labels (2026-12-14)
 
 Review aha, ETV Win, Sun NXT and ZEE5 for search handoff, navigation and playback controls. On device, check signed-in library links, profile dialogs, subtitle menus and VoiceOver labels on Hulu, HBO Max, Paramount+ and Peacock. Prior native checks remain open.

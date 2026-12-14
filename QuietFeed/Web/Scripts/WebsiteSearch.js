@@ -56,32 +56,48 @@ try {
   const dialogs = () => Array.from(document.querySelectorAll(
     'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
   )).filter(visible);
+  // Distinguish absent references from unresolved ones during page updates.
+  const referencedLabel = el => {
+    const ids=el.getAttribute('aria-labelledby')?.trim();
+    if (!ids) return el.hasAttribute('aria-labelledby') ? '' : null;
+    const nodes=ids.split(/\s+/).map(id=>document.getElementById(id));
+    return nodes.every(Boolean) ? nodes.map(node=>node.textContent).join(' ').trim().replace(/\s+/g,' ') : '';
+  };
+  const searchLabel = el => {
+    // Explicit search semantics work independently of the site's language.
+    if (el.type==='search' || el.getAttribute('role')==='searchbox') return true;
+    const label=referencedLabel(el);
+    return label===null || /^search(?:\s|$)/i.test(label);
+  };
   const findField = () => {
     const open=dialogs();
     const scope=open.length ? open[0] : document;
     if (open.length > 1) return null;
     if (open.length) {
       if (scope.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)')) return null;
-      const ids=scope.getAttribute('aria-labelledby')?.trim();
-      const label=ids ? ids.split(/\s+/).map(id=>document.getElementById(id)?.textContent).join(' ').trim()
-                      : scope.getAttribute('aria-label')?.trim();
-      if (ids && !label) return null;
+      const referenced=referencedLabel(scope);
+      if (referenced==='') return null;
+      const label=referenced ?? scope.getAttribute('aria-label')?.trim();
       if (label ? !/^search(?:\s|$)/i.test(label) : !scope.querySelector('[role="search"]')) return null;
     }
     return Array.from(scope.querySelectorAll(
       spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
-      'input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
-    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly &&
+      'input[aria-labelledby],input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
+    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && searchLabel(el) &&
       ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
       !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
   };
   field=findField();
   if (!field) {
     if (dialogs().length) return false;
-    const selector='button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]' +
+    const selector='button[aria-labelledby],button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]' +
       ',button[data-uia="search-box-launcher"],button[data-testid="search-button"],a[href="/search"],a[href="/search/"],a[href="/explore/search/"]' + (music ? ',ytmusic-search-box #search-icon' : '');
     const trigger=Array.from(document.querySelectorAll(selector))
-      .find(el=>!el.closest(postContext) && visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
+      .find(el=>{
+        if (el.closest(postContext) || !visible(el) || el.disabled || el.closest('form,dialog,[role="dialog"]') || el.form) return false;
+        const label=referencedLabel(el);
+        return label===null || /^(?:open )?search$/i.test(label);
+      });
     if (!trigger) return false;
     if (trigger.tagName==='A') {
       if (trigger.origin!==location.origin || trigger.hasAttribute('download') ||
