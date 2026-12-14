@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-116 — Reels sheets that close without leaving (2026-12-14)
+
+Stop adding fixture-only fixes until native validation catches up. 1) Build in Xcode and run ⌘U; the Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113. 2) Work through the device checklist (QF-107 to QF-116) on a signed-in iPhone, and record results in TEST_STATUS.md and PROVIDER_FEATURE_PARITY.md. 3) Then consolidate the closed-dialog rule into one source: a bundled `ClosedDialog.js` that is prepended to SiteShortcut, PlayerAction, MiniVideoStatus, WebsiteSearch, PageCheck and FacebookReels, and that is also used to build the two WebModel.swift literals. Behaviour must not change, and the existing suite is the guard.
+
 ## QF-115 — Search after sheets close (2026-12-14)
 
 Build in Xcode and run ⌘U first; the Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113. Then review Facebook, Instagram and TikTok for search, Page Check, shortcuts and the mini-player after comment and share sheets close but stay mounted (hidden, offscreen, faded or visibility), including Facebook Reels comment recovery. On a signed-in iPhone, close the YouTube comments and description sheets, the Twitch chat sheet and the Reddit comment sheet. Run a QuietFeed search and confirm that it uses the header field. Keep the earlier device checklist and native checks open.

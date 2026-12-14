@@ -184,6 +184,53 @@ test('closing comments restores a reset position and resumes playback', async ()
   close(ctx);
 });
 
+for (const closing of ['faded', 'visibility', 'aria-hidden wrapper', 'offscreen']) {
+  test('closing comments that stay mounted (' + closing + ') still restores and resumes', async () => {
+    const ctx = open();
+    const doc = ctx.w.document;
+    doc.head.insertAdjacentHTML('beforeend',
+      '<style>.faded{opacity:0;pointer-events:none}.gone{visibility:hidden}</style>');
+    await wait(60);
+    const video = ctx.$('v0');
+    video.currentTime = 12;
+    video.pause();
+    doc.body.insertAdjacentHTML('beforeend', '<div id="wrap"><div role="dialog" id="sheet" class="sheet">Comments</div></div>');
+    await wait(60);
+    video.currentTime = 0;
+    const sheet = ctx.$('sheet');
+    // Facebook closes the sheet without removing it.
+    if (closing === 'faded') sheet.classList.add('faded');
+    if (closing === 'visibility') sheet.classList.add('gone');
+    if (closing === 'aria-hidden wrapper') ctx.$('wrap').setAttribute('aria-hidden', 'true');
+    if (closing === 'offscreen') {
+      sheet.getBoundingClientRect = () => ({ top: 768, bottom: 1368, height: 600, width: 400, left: 0, right: 400 });
+      sheet.className = 'sheet closed';
+    }
+    await wait(60);
+    assert.equal(video.currentTime, 12);
+    assert.deepEqual(ctx.playing(), ['v0']);
+    close(ctx);
+  });
+}
+
+test('a comment sheet still fading in keeps the reel as Facebook set it', async () => {
+  const ctx = open();
+  const doc = ctx.w.document;
+  doc.head.insertAdjacentHTML('beforeend', '<style>.entering{opacity:0}</style>');
+  await wait(60);
+  const video = ctx.$('v0');
+  video.currentTime = 12;
+  video.pause();
+  doc.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="sheet" class="entering">Comments</div>');
+  await wait(60);
+  video.currentTime = 0;
+  ctx.$('sheet').classList.add('still');
+  await wait(60);
+  assert.equal(video.currentTime, 0);
+  assert.deepEqual(ctx.playing(), []);
+  close(ctx);
+});
+
 test('double tap presses Facebook\'s Like once and reports only after Facebook confirms', async () => {
   const ctx = open();
   await wait(60);

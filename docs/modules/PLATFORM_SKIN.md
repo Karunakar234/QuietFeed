@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-116 — Reels sheets that close without leaving (2026-12-14)
+
+`FacebookReels.js` `dialogVisible()` follows `shownModal()` with one difference: it covers `[role="dialog"]` as well as `[aria-modal="true"]`, and still excludes QuietFeed's own app-prompt marker. Its MutationObserver now also watches `aria-hidden`, `inert`, `class` and `style`. Those changes schedule a pass only when the changed node is, contains or sits inside a sheet. The closed-dialog rule now exists in seven places (five `shownModal()` copies, SiteShortcut `displayed()` and the Reels check). A shared source is the next cleanup.
+
 ## QF-115 — Search after sheets close (2026-12-14)
 
 `visible()` in `WebsiteSearch.js` and `PageCheck.js` now applies the same ancestor rule as `shownModal()` and `PlayerAction.js`: stop at `display: none`, or at `opacity: 0` combined with `pointer-events: none`. This affects dialog detection, field lookup and launcher lookup. A wrapper with opacity 0 that still takes taps keeps its dialog open.

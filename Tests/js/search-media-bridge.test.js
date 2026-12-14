@@ -1606,7 +1606,8 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
 }
 
 for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
-  if (!['youtube','twitch','reddit'].includes(id)) continue;
+  if (!['youtube','twitch','reddit','facebook','instagram','tiktok'].includes(id)) continue;
+  const socialPage=['reddit','facebook','instagram','tiktok'].includes(id);
   const faded='<div class="sheet-wrap" style="opacity:0;pointer-events:none">';
 
   test(id+' website search works after a comment or chat sheet fades out but stays in the page',async t=>{
@@ -1636,7 +1637,7 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
       if (slid) slid.getBoundingClientRect=()=>({width:390,height:500,top:w.innerHeight,bottom:w.innerHeight+500,left:0,right:390});
       const video=media(w.document.querySelector('video'));
       video.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=video;};
-      assert.notDeepEqual(siteItems(w,id==='reddit'),[],sheet);
+      assert.notDeepEqual(siteItems(w,socialPage),[],sheet);
       assert.equal(w.eval(miniScript(true,false)),true,sheet);
       assert.equal(w.eval(miniScript(false,false)),true);
       assert.equal(await startPiP(w),true,sheet);

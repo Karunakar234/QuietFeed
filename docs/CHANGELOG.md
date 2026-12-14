@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-116 — Reels sheets that close without leaving (2026-12-14)
+
+Facebook Reels uses the shared closed-dialog rule (hidden, inert or aria-hidden; faded and untappable; offscreen; visibility outside mini mode) and observes sheet-related class, style and hiding changes.
+
 ## QF-115 — Search after sheets close (2026-12-14)
 
 Website search and Page Check ignore elements under a display:none or faded, untappable ancestor, so closed comment and chat sheets no longer block search or hide the live search field.

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-116 — Reels sheets that close without leaving (2026-12-14)
+
+Facebook Reels treated any rendered comment, share or More sheet as open. A sheet closed by fading out, becoming invisible, moving offscreen or sitting inside an aria-hidden wrapper therefore kept Reels in sheet mode: no double tap, no resume and no restored position. Its observer also ignored class, style, aria-hidden and inert changes. Both are fixed, and a sheet still fading in keeps Reels as Facebook set it. Shared search, shortcut, mini-player and Picture in Picture rules already handled these sheets on Facebook, Instagram and TikTok and now have regression cases. This completes the closed-panel review across all providers. The Xcode build and device checks are still pending.
+
 ## QF-115 — Search after sheets close (2026-12-14)
 
 On simulated YouTube, Twitch and Reddit pages, a comment or chat sheet closed by fading out its wrapper, while staying mounted and untappable, still counted as an open dialog. Website search refused to run, and a search field inside the closed sheet could be chosen. Page Check also reported the page as obstructed. Both now ignore such sheets, and a sheet still fading in keeps blocking. Shortcuts, the mini-player and Picture in Picture already handled these sheets and now have regression cases. Xcode build and device checks are pending.

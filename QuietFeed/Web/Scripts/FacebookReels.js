@@ -285,11 +285,25 @@
       s.frame = requestAnimationFrame(choose);
     }
 
+    const SHEETS = '[role="dialog"],[aria-modal="true"]';
     // Comment, share and More sheets are dialogs. While one is open the reel is left as Facebook sets it; when it
     // closes, a position Facebook reset is restored and a reel that was playing resumes.
+    // Facebook may close a sheet without removing it: hidden, faded out and untappable, moved offscreen or made
+    // invisible. Mini mode hides the page with visibility too, so visibility only counts outside it.
     function dialogVisible() {
-      return [...document.querySelectorAll('[role="dialog"],[aria-modal="true"]')]
-        .some(node => node.getClientRects().length && !node.closest('[data-quietfeed-app-prompt]'));
+      const mini = document.documentElement.classList.contains('quietfeed-mini-player');
+      return [...document.querySelectorAll(SHEETS)].some(node => {
+        if (!node.getClientRects().length ||
+            node.closest('[data-quietfeed-app-prompt],[hidden],[inert],[aria-hidden="true"]')) return false;
+        if (!mini && getComputedStyle(node).visibility === 'hidden') return false;
+        for (let n = node; n; n = n.parentElement) {
+          const style = getComputedStyle(n);
+          if (style.display === 'none' || (style.opacity === '0' && style.pointerEvents === 'none')) return false;
+        }
+        const r = node.getBoundingClientRect();
+        return !((r.width > 0 && (r.right <= 0 || r.left >= innerWidth)) ||
+                 (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight)));
+      });
     }
 
     function syncDialog() {
@@ -474,11 +488,16 @@
     }
 
     // New reels arrive as Facebook loads more; sheets open and close. One batched pass per frame.
+    // Class, style and hiding changes matter only on, around or inside a sheet; skip the rest of the page's churn.
+    const sheetChange = record => ['role', 'aria-modal', 'hidden'].includes(record.attributeName) ||
+      (record.target.nodeType === 1 && (record.target.closest(SHEETS) || record.target.querySelector(SHEETS)));
     s.observer = new MutationObserver(records => {
-      if (records.some(record => record.type === 'childList' ? record.addedNodes.length || record.removedNodes.length : true)) schedule();
+      if (records.some(record => record.type === 'childList' ? record.addedNodes.length || record.removedNodes.length :
+        sheetChange(record))) schedule();
     });
     s.observer.observe(document.body || document.documentElement, {
-      childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'aria-modal', 'hidden']
+      childList: true, subtree: true, attributes: true,
+      attributeFilter: ['role', 'aria-modal', 'hidden', 'aria-hidden', 'inert', 'class', 'style']
     });
 
     s.retry = () => {
