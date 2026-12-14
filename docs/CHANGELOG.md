@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-102 — Referenced control labels (2026-12-14)
+
+Page Shortcuts and website search dialogs now honor referenced text labels. List toggles stay out of navigation shortcuts.
+
 ## QF-101 — Streaming shortcut selection (2026-12-14)
 
 Bound playback shortcuts to their original player and available media. Excluded marked previews and offscreen controls, blocked stale selections behind streaming dialogs and added eleven regression tests.

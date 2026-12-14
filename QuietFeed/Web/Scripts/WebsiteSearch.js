@@ -62,7 +62,10 @@ try {
     if (open.length > 1) return null;
     if (open.length) {
       if (scope.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)')) return null;
-      const label=scope.getAttribute('aria-label')?.trim();
+      const ids=scope.getAttribute('aria-labelledby')?.trim();
+      const label=ids ? ids.split(/\s+/).map(id=>document.getElementById(id)?.textContent).join(' ').trim()
+                      : scope.getAttribute('aria-label')?.trim();
+      if (ids && !label) return null;
       if (label ? !/^search(?:\s|$)/i.test(label) : !scope.querySelector('[role="search"]')) return null;
     }
     return Array.from(scope.querySelectorAll(

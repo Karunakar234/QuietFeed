@@ -55,7 +55,12 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   if (el.closest('form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
   if (social && el.closest('[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) continue;
   const heading=el.matches('h1,h2,h3,[role="heading"]');
-  const label=(el.getAttribute('aria-label') || el.title || el.textContent || '').trim().replace(/\s+/g,' ').toLowerCase();
+  // A referenced name takes precedence over stale inline labels.
+  const ids=el.getAttribute('aria-labelledby')?.trim();
+  const referenced=ids?.split(/\s+/)
+    .map(id=>document.getElementById(id)?.textContent).join(' ').trim();
+  if (ids && !referenced) continue;
+  const label=(referenced || el.getAttribute('aria-label') || el.title || el.textContent || '').trim().replace(/\s+/g,' ').toLowerCase();
   const item=definitions.find(([,aliases])=>aliases.includes(label));
   if (!item || targets.has(item[0])) continue;
   const playback=['Skip Intro','Skip Recap','Next Episode','Audio & Subtitles'].includes(item[0]);
@@ -76,7 +81,7 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
     else if (!playback && !el.matches('[role="tab"]') &&
                !el.closest('header,nav,[role="navigation"],[role="toolbar"]') &&
                !el.hasAttribute('aria-haspopup') && !el.hasAttribute('aria-expanded')) continue;
-    if (el.hasAttribute('aria-pressed') || el.matches('[role="switch"],[role="checkbox"]')) continue;
+    if (el.hasAttribute('aria-pressed') || el.matches('[aria-checked],[role="switch"],[role="checkbox"],[role="radio"],[role="menuitemcheckbox"],[role="menuitemradio"]')) continue;
   }
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
   if (!rect.width || !rect.height || style.visibility!=='visible' || style.display==='none' || style.opacity==='0') continue;

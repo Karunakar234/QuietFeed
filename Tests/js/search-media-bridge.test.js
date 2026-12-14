@@ -1037,3 +1037,43 @@ test('ambiguous video ownership suppresses transport without hiding library navi
   assert.deepEqual(siteItems(w,false,'Skip Intro'),[]);
   assert.deepEqual(siteItems(w),['Watchlist']);
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['hulu','hbo_max','paramount_plus','peacock'].includes(id)) continue;
+
+  test(id+' uses referenced labels for library and subtitle controls and rechecks them',t=>{
+    const w=page('<span id="list">My List</span><nav><a href="/list" aria-labelledby="list"></a></nav>'+
+      '<span id="audio">Audio and</span><span id="cc">Subtitles</span>'+
+      '<div role="toolbar"><button aria-labelledby="audio cc"></button></div>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.addEventListener('click',e=>{e.preventDefault(); clicks++});
+    assert.deepEqual(siteItems(w),['Watchlist','Audio & Subtitles']);
+    assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+    siteItems(w);
+    w.document.getElementById('list').textContent='Remove from My List';
+    w.document.querySelector('a').setAttribute('aria-label','My List');
+    assert.deepEqual(siteItems(w,false,'Watchlist'),[]);
+    w.document.getElementById('list').remove();
+    assert.deepEqual(siteItems(w),['Audio & Subtitles']);
+    assert.equal(clicks,1);
+  });
+
+  test(id+' excludes checked menu actions from library shortcuts',t=>{
+    const w=page('<nav><button role="menuitemcheckbox" aria-checked="false">My Stuff</button></nav>',base_url);
+    t.after(()=>w.close());
+    assert.deepEqual(siteItems(w),[]);
+  });
+
+  test(id+' checks the referenced dialog title before sending a website search',async t=>{
+    const w=page('<div role="dialog" aria-labelledby="title" aria-label="Search">'+
+      '<h2 id="title">Choose profile</h2><input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(w.document.querySelector('input').value,'');
+    w.document.querySelector('div').removeAttribute('aria-label');
+    w.document.querySelector('h2').textContent='Search titles';
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(w.document.querySelector('input').value,'film');
+  });
+}

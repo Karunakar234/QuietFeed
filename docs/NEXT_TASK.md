@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-102 — Referenced control labels (2026-12-14)
+
+Review aha, ETV Win, Sun NXT and ZEE5 for search handoff, navigation and playback controls. On device, check signed-in library links, profile dialogs, subtitle menus and VoiceOver labels on Hulu, HBO Max, Paramount+ and Peacock. Prior native checks remain open.
+
 ## QF-101 — Streaming shortcut selection (2026-12-14)
 
 Review Hulu, HBO Max, Paramount+ and Peacock for library actions, search and subtitle shortcuts. On device, check Netflix, Prime Video and Disney+ during autoplay, profile switching and player overlays. Verify shortcut recovery after dismissing a profile picker or selecting a new episode. Keep previous native checks open.

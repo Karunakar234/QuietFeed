@@ -1,5 +1,9 @@
 # Project State
 
+## QF-102 — Referenced control labels (2026-12-14)
+
+Simulated Hulu, HBO Max, Paramount+ and Peacock pages exposed missed library and subtitle shortcuts, list toggles offered as navigation and search handoff into a profile dialog. All twelve new cases pass after the fix. Live markup and account behavior remain unverified.
+
 ## QF-101 — Streaming shortcut selection (2026-12-14)
 
 Netflix, Prime Video and Disney+ fixtures covered playback shortcut selection across episode changes and profile dialogs. Signed-in controls, provider playback and device transitions remain unverified.

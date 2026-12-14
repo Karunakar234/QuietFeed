@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-102 — Referenced control labels (2026-12-14)
+
+Page Shortcuts resolve aria-labelledby text in ID order during discovery and selection. Website search uses the same precedence for dialog titles. Empty referenced text suppresses the action when IDs are specified. These checks support plain text labels only and do not compute the full accessibility tree. Checked controls and radio or checkbox menu items are excluded from shortcut actions.
+
 ## QF-101 — Streaming shortcut selection (2026-12-14)
 
 Skip Intro, Skip Recap, Next Episode and Audio & Subtitles recheck the player container, control and any associated video and current source before acting. A visible streaming dialog invalidates pending selection. Hidden and marked preview videos are excluded. Multiple eligible videos suppress playback shortcuts while leaving library navigation available. A toolbar without an exposed video can only be checked against its controls and container. Same-element changes with an unchanged source and page URL may be indistinguishable. No media URLs are sent to Swift by this bridge.
