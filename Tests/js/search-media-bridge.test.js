@@ -869,3 +869,86 @@ test('Twitch background entry drops a stream recycled into a preview',()=>{
     } finally { w.close(); }
   }
 });
+
+const socialSites = require('../../QuietFeed/Filtering/rules.json').platforms
+  .filter(p=>['x','threads','linkedin'].includes(p.id));
+for (const {id,base_url} of socialSites) {
+  test(id+' website search skips feed fields and offscreen copies of the header',async t=>{
+    const w=page('<article><input placeholder="Search people" value="draft"></article>'+
+      '<input type="search" id="old"><header><input type="search" id="global"></header>',base_url);
+    t.after(()=>w.close());
+    const old=w.document.querySelector('#old');
+    old.getBoundingClientRect=()=>({left:0,right:200,top:-60,bottom:-20,width:200,height:40});
+    const updated=[];
+    w.document.addEventListener('input',e=>updated.push(e.target.id));
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.deepEqual(updated,['global']);
+    assert.equal(w.document.querySelector('article input').value,'draft');
+    assert.equal(old.value,'');
+  });
+
+  test(id+' social navigation ignores drafts and rechecks a link moved into a feed',t=>{
+    const w=page('<div contenteditable="true"><a href="/draft">Messages</a></div>'+
+      '<div role="feed"><a href="/post">Saved</a></div><nav><a href="/alerts">Notifications</a></nav>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    assert.deepEqual(siteItems(w,true),['Notifications']);
+    w.document.querySelector('[role="feed"]').append(w.document.querySelector('nav a'));
+    assert.deepEqual(siteItems(w,true,'Notifications'),[]);
+    assert.equal(clicks,0);
+  });
+
+  test(id+' an open post editor blocks search and invalidates a pending shortcut',async t=>{
+    const w=page('<nav><a href="/inbox">Messages</a></nav><input type="search">',base_url);
+    t.after(()=>w.close());
+    assert.deepEqual(siteItems(w,true),['Messages']);
+    w.document.body.insertAdjacentHTML('beforeend','<div role="dialog"><textarea>draft</textarea><input placeholder="Search people"></div>');
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.deepEqual(siteItems(w,true,'Messages'),[]);
+    assert.ok([...w.document.querySelectorAll('input')].every(input=>!input.value));
+    assert.equal(w.document.querySelector('textarea').value,'draft');
+  });
+}
+
+test('search only writes inside an active provider search dialog',async t=>{
+  const w=page('<input type="search"><dialog open aria-label="Search"><input type="search" id="active"></dialog>','https://x.com/');
+  t.after(()=>w.close());
+  assert.equal(await siteSearch(w,'topic'),true);
+  assert.equal(w.document.querySelector('#active').value,'topic');
+  assert.equal(w.document.querySelector('input').value,'');
+});
+
+test('a search launcher in a feed cannot receive a website handoff',async t=>{
+  const w=page('<div role="feed"><button aria-label="Search"></button></div>','https://www.threads.com/');
+  t.after(()=>w.close());
+  let taps=0;
+  w.document.querySelector('button').onclick=()=>taps++;
+  assert.equal(await siteSearch(w,'topic'),false);
+  assert.equal(taps,0);
+});
+
+test('a recipient picker opened during focus cannot receive a pending search',async t=>{
+  const w=page('<header><input type="search"></header>','https://www.linkedin.com/');
+  t.after(()=>w.close());
+  const input=w.document.querySelector('input');
+  input.onfocus=()=>{
+    const dialog=w.document.createElement('div');
+    dialog.setAttribute('role','dialog');
+    dialog.setAttribute('aria-label','New message');
+    dialog.innerHTML='<input type="search" placeholder="Search people">';
+    w.document.body.append(dialog);
+  };
+  assert.equal(await siteSearch(w,'topic'),false);
+  assert.equal(await siteSearch(w,'topic'),false);
+  assert.ok([...w.document.querySelectorAll('input')].every(el=>!el.value));
+});
+
+test('a hidden draft does not block a visible search or navigation',async t=>{
+  const w=page('<div role="dialog" hidden><textarea>draft</textarea></div>'+
+    '<header><input type="search"><a href="/activity">Activity</a></header>','https://www.threads.com/');
+  t.after(()=>w.close());
+  assert.equal(await siteSearch(w,'topic'),true);
+  assert.deepEqual(siteItems(w,true),['Notifications']);
+  assert.equal(w.document.querySelector('textarea').value,'draft');
+});

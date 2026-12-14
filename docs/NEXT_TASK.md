@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-100 — Social search and draft protection (2026-12-14)
+
+Review Netflix, Prime Video and Disney+ for player shortcut selection, episode changes and profile dialogs. On device, verify X, Threads and LinkedIn with a draft open, localized search, keyboard transitions, recipient pickers and normal navigation after dismissal. Preserve previous device and profiling checks.
+
 ## QF-099 — Social dialogs and navigation (2026-12-14)
 
 Review X, Threads and LinkedIn for feed navigation, search, composer safety and shortcut selection. On device, verify Facebook and Instagram comments after a promotion, TikTok scrolling after dismissal and the Reddit drawer after a route change. Check that video continues through these transitions. Keep earlier device and analyzer checks pending.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-100 — Social search and draft protection (2026-12-14)
+
+Scoped website search to visible controls outside feeds and editors. Rechecked dialog context after focus and prevented shortcuts from using draft links or operating behind an open editor. Added 13 regression cases.
+
 ## QF-099 — Social dialogs and navigation (2026-12-14)
 
 Stopped TikTok from clicking unlabeled controls based on size. Protected media, forms and adjacent social dialogs, restored repurposed Facebook and Instagram layers and revalidated Reddit navigation. Added eleven regression cases.

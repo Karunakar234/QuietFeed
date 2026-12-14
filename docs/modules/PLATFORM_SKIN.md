@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-100 — Social search and draft protection (2026-12-14)
+
+Social Page Shortcuts exclude feed and editor descendants on discovery and selection. An open editor dialog invalidates pending navigation. Hidden drafts leave ordinary controls available. X, Threads and LinkedIn were checked with simulated pages.
+
 ## QF-099 — Social dialogs and navigation (2026-12-14)
 
 Facebook and Instagram release promotion markers when the site reuses a dialog. Their prompt script and the TikTok bridge leave dialogs with media, forms, editors or nested dialogs alone. A fixed wrapper containing a separate dialog cannot supply its dismissal control. TikTok requires a named dismissal action before pressing. Reddit checks that menu and search remain eligible inside the same header, restores the provider row if discovery fails and declines navigation behind an open modal.

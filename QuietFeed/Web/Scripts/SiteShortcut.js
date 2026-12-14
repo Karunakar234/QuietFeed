@@ -11,7 +11,13 @@ const restrictedPage = () => {
   return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
     /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
 };
-if (location.origin !== 'https://' + expectedHost || restrictedPage() ||
+const editorOpen = () => social && Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(dialog => {
+  if (dialog.closest('[hidden],[inert],[aria-hidden="true"]') ||
+      !dialog.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) return false;
+  const rect=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
+  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0';
+});
+if (location.origin !== 'https://' + expectedHost || restrictedPage() || editorOpen() ||
     document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) {
   delete window.__quietFeedShortcuts;
   return [];
@@ -36,6 +42,7 @@ const definitions = social ? [
 const targets = new Map();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
   if (el.closest('form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
+  if (social && el.closest('[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) continue;
   const heading=el.matches('h1,h2,h3,[role="heading"]');
   const label=(el.getAttribute('aria-label') || el.title || el.textContent || '').trim().replace(/\s+/g,' ').toLowerCase();
   const item=definitions.find(([,aliases])=>aliases.includes(label));

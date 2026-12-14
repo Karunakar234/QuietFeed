@@ -1,5 +1,9 @@
 # Project State
 
+## QF-100 — Social search and draft protection (2026-12-14)
+
+X, Threads and LinkedIn fixtures covered draft protection, moved shortcut targets and website search. Search now rejects feed-local controls, offscreen duplicates and ambiguous dialogs. Signed-in provider markup and localized dialogs remain unverified.
+
 ## QF-099 — Social dialogs and navigation (2026-12-14)
 
 Facebook, Instagram and TikTok prompt handling now preserves dialogs with editors or media and separates adjacent dialogs. Reddit rechecks header controls before navigation. Signed-in layouts, touch behavior and playback continuity remain pending on device.

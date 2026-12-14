@@ -1,5 +1,9 @@
 # Home
 
+## QF-100 — Social search and draft protection (2026-12-14)
+
+Website search checks viewport intersection and skips post and editor controls. When a visible dialog is open, handoff requires one search dialog without an editor. It must have an English Search label or an unnamed dialog with a search landmark. Other or localized dialogs may need manual input. Field eligibility is checked again after focus. Direct search URLs and local search are unchanged.
+
 ## QF-096 — Phase 11 provider privacy (2026-12-14)
 
 Website search rechecks the current route and sensitive inputs before launching, while waiting for a field and after focus. A password, payment autocomplete token or verification field anywhere on the page prevents handoff. Local search and direct provider routes are unchanged.

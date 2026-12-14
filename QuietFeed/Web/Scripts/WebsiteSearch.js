@@ -18,11 +18,14 @@ const allowedPage = () => window.__quietFeedSearchRequest === requestID &&
   (location.href === initialURL || location.href === searchDestination) && location.origin === 'https://' + expectedHost &&
   !restrictedPage();
 if (!allowedPage()) return false;
+// Ignore post-local tools and duplicate controls parked outside the viewport.
+const postContext='article,[role="article"],[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)';
 const visible = el => {
   if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
-  return rect.width > 0 && rect.height > 0 && style.visibility === 'visible' &&
-    style.display !== 'none' && Number(style.opacity) > 0;
+  return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
+    rect.top < innerHeight && rect.left < innerWidth && style.visibility === 'visible' &&
+    style.display !== 'none' && style.opacity !== '0';
 };
 window.__quietFeedEndSearch?.();
 const style=document.createElement('style');
@@ -48,18 +51,34 @@ try {
     window.__quietFeedEndSearch=cleanup;
     window.addEventListener('pagehide',cleanup);
   }
-  const findField = () => Array.from(document.querySelectorAll(
-    spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
-    'input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
-  )).find(el => visible(el) && !el.disabled && !el.readOnly &&
-    ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
-    !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
+  // Re-evaluate after launcher clicks and focus changes. Never reach through a
+  // dialog into the header or treat a composer's people picker as global search.
+  const dialogs = () => Array.from(document.querySelectorAll(
+    'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
+  )).filter(visible);
+  const findField = () => {
+    const open=dialogs();
+    const scope=open.length ? open[0] : document;
+    if (open.length > 1) return null;
+    if (open.length) {
+      if (scope.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)')) return null;
+      const label=scope.getAttribute('aria-label')?.trim();
+      if (label ? !/^search(?:\s|$)/i.test(label) : !scope.querySelector('[role="search"]')) return null;
+    }
+    return Array.from(scope.querySelectorAll(
+      spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
+      'input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
+    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly &&
+      ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
+      !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
+  };
   field=findField();
   if (!field) {
+    if (dialogs().length) return false;
     const selector='button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]' +
       ',button[data-uia="search-box-launcher"],button[data-testid="search-button"],a[href="/search"],a[href="/search/"],a[href="/explore/search/"]' + (music ? ',ytmusic-search-box #search-icon' : '');
     const trigger=Array.from(document.querySelectorAll(selector))
-      .find(el=>visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
+      .find(el=>!el.closest(postContext) && visible(el) && !el.disabled && !el.closest('form,dialog,[role="dialog"]') && !el.form);
     if (!trigger) return false;
     if (trigger.tagName==='A') {
       if (trigger.origin!==location.origin || trigger.hasAttribute('download') ||
