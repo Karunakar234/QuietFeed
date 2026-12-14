@@ -481,7 +481,8 @@ private final class VoiceSearchSession: ObservableObject {
         stop()
         let token = generation
         requesting = true
-        pending = Task { [weak self] in
+        // Weak throughout: the outer task must not keep the player or library alive for the restore closure.
+        pending = Task { [weak self, weak player, weak library] in
             defer { if self?.generation == token { self?.requesting = false } }
             guard !Task.isCancelled else { return }
             guard let recognizer = SFSpeechRecognizer(locale: .current),
@@ -533,14 +534,15 @@ private final class VoiceSearchSession: ObservableObject {
                 input.request.shouldReportPartialResults = true
                 self.recognizer = recognizer
                 self.input = input
-                node.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
+                // iOS 27's tap throws on failure (its error slot imports as `error: ()`); it lands in the catch below.
+                try node.__installTap(onBus: 0, bufferSize: 1024, format: format, error: ()) { @Sendable buffer, _ in
                     input.append(buffer)
                 }
                 self.engine = engine
                 self.recognition = recognizer.recognitionTask(with: input.request) { @Sendable [weak self] result, error in
                     let text = result?.bestTranscription.formattedString
                     let finished = result?.isFinal == true || error != nil
-                    Task { @MainActor in
+                    Task { @MainActor [weak self] in
                         guard let self, token == self.generation else { return }
                         if let text, !text.isEmpty { write(String(text.prefix(200))) }
                         if finished { self.stop() }
