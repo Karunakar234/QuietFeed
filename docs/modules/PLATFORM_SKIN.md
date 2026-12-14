@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-091 — Phase 8 platform health (2026-12-14)
+
+Open Platform Health from the platform menu or immersive controls. On a streaming video page, long-press Page Shortcuts or use its Platform Health accessibility action. Check current page runs once. After changing playback or opening search, use Check again to refresh. The privacy-safe summary remains separate.
+
 ## QF-089 — Phase 6 system playback (2026-12-14)
 
 For YouTube Music, open a playing video and choose Picture in Picture in Page Actions. Audio-only tracks stay in the music bar. Twitch, Tubi and Pluto TV also expose PiP beside the in-app shrink control when video hides the toolbar. The two presentations remain separate.

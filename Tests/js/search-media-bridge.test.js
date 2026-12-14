@@ -574,3 +574,64 @@ test('Twitch only keeps an audible playing stream eligible and never restarts a 
     assert.equal(enter(w),0);
   }
 });
+
+const checkSource=extract('static let pageCheckScript');
+const pageCheck=(w,music=false)=>w.eval('(function(musicVideo){'+checkSource+'})')(music);
+test('page checks return only fixed boolean flags across the provider registry without changing the page',()=>{
+  const registry=JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../QuietFeed/Filtering/rules.json'),'utf8'));
+  const keys=['audio','banner','launcher','pip','playing','search','shelf','style','video'];
+  assert.equal(registry.platforms.length,28);
+  for(const p of registry.platforms){
+    const w=page('<title>private title</title><input type="search" value="personal query">'+
+      '<a href="/search">Search</a><style id="stillfeed-style"></style><aside data-stillfeed-hidden="block_ad_banners">private</aside>'+
+      '<section data-stillfeed-hidden="hide_recommendation_rows">private</section>',p.base_url);
+    const before=w.document.documentElement.outerHTML;
+    let actions=0;
+    for(const event of ['focus','click','input','submit']) w.document.addEventListener(event,()=>actions++,true);
+    w.fetch=()=>assert.fail('unexpected request');
+    const flags=pageCheck(w,p.id==='youtube_music');
+    assert.deepEqual(Object.keys(flags).sort(),keys,p.id);
+    assert.ok(Object.values(flags).every(v=>typeof v==='boolean'));
+    assert.ok(flags.search && flags.launcher && flags.style && flags.banner && flags.shelf);
+    assert.equal(actions,0);
+    assert.equal(w.document.documentElement.outerHTML,before);
+    w.close();
+  }
+});
+test('sensitive pages and blocking dialogs do not return page details',()=>{
+  for (const path of ['/login','/checkout','/account/billing','/oauth/callback','/sign-in','/payment']){
+    const w=page('<input type="search">','https://example.org'+path);
+    assert.equal(JSON.stringify(pageCheck(w)),'{"restricted":true}');
+    w.close();
+  }
+  for(const html of ['<input type="password">','<input autocomplete="one-time-code">','<input autocomplete="cc-number">']){
+    assert.equal(JSON.stringify(pageCheck(page(html))),'{"restricted":true}');
+  }
+  const w=page('<dialog open style="opacity:1">Hidden detail</dialog><video></video>');
+  assert.equal(JSON.stringify(pageCheck(w)),'{"obstructed":true}');
+});
+test('page health separates playing, paused, muted, provider denial and hidden players without invoking transport',()=>{
+  const w=page('<video></video><ytmusic-player><video></video></ytmusic-player>');
+  const [other,v]=Array.from(w.document.querySelectorAll('video'),el=>media(el));
+  other.muted=true;
+  v.requestPictureInPicture=()=>assert.fail('PiP invoked');
+  v.pause=v.play=()=>assert.fail('transport invoked');
+  assert.ok(pageCheck(w,true).pip && pageCheck(w,true).audio);
+  v.disablePictureInPicture=true;
+  v.muted=true;
+  assert.equal(pageCheck(w,true).pip,false);
+  assert.equal(pageCheck(w,true).audio,false);
+  v.paused=true;
+  assert.equal(pageCheck(w,true).playing,false);
+  assert.equal(pageCheck(w,true).video,true);
+  v.hidden=true;
+  assert.equal(pageCheck(w,true).video,false);
+  assert.equal(pageCheck(w).playing,true);
+});
+test('disabled, read-only and offscreen search controls do not produce a positive observation',()=>{
+  const w=page('<input type="search" readonly><input type="search" disabled><button aria-label="Search"></button>');
+  w.document.querySelector('button').getBoundingClientRect=()=>({width:40,height:40,top:-80,bottom:-40,left:0,right:40});
+  const flags=pageCheck(w);
+  assert.equal(flags.search,false);
+  assert.equal(flags.launcher,false);
+});

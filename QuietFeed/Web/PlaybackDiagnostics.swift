@@ -17,7 +17,7 @@ enum PlaybackDiagnosticOutcome: String, Sendable {
     case audioInterruptionEnded = "audio interruption ended"
     case audioRouteChanged = "audio route changed"
     // Detail recorded after `playbackFailed`: the standard HTMLMediaElement `MediaError.code` only.
-    // Collected so failures can later be classified from observed signals (QF-015); not shown to people.
+    // Only the category informs recovery guidance. Never display provider error text.
     case mediaErrorAborted = "media error: aborted (1)"
     case mediaErrorNetwork = "media error: network (2)"
     case mediaErrorDecode = "media error: decode (3)"
@@ -82,6 +82,52 @@ struct PlaybackDiagnostics: Sendable {
     }
 }
 
+/// A transient observation. The diagnostic ledger and export never receive these results.
+enum PlatformPageCheck: Equatable {
+    case loading, unavailable, restricted, obstructed, changed
+    case snapshot([PlatformHealthReport.Row])
+
+    var guidance: String? {
+        switch self {
+        case .loading: "Wait for the page to load, then check again."
+        case .unavailable: "Return to the main provider page and try again."
+        case .restricted: "Checks are unavailable on sensitive or unrecognized pages. Return to the provider’s main page."
+        case .obstructed: "Close the website’s dialog before checking the page."
+        case .changed: "The page changed. Run a new check."
+        case .snapshot: nil
+        }
+    }
+
+    static func evaluate(_ flags: [String: Bool], platformID: String) -> Self {
+        if flags["restricted"] == true { return .restricted }
+        if flags["obstructed"] == true { return .obstructed }
+        let keys: Set<String> = ["search", "launcher", "video", "playing", "pip", "audio", "style", "banner", "shelf"]
+        guard Set(flags.keys) == keys else { return .unavailable }
+        let features = PlatformPlaybackCapabilities.forPlatform(platformID)
+        var rows: [PlatformHealthReport.Row] = []
+        func add(_ id: String, _ title: String, _ value: String) {
+            rows.append(.init(id: id, title: title, value: value))
+        }
+        add("search", "Website search", flags["search"] == true ? "Field visible" :
+            (flags["launcher"] == true ? "Search button visible" : "Open the website’s search panel and check again."))
+        add("video", "Visible video", flags["playing"] == true ? "Playing" :
+            (flags["video"] == true ? "Paused or loading" : "None detected"))
+        #if !os(macOS)
+        if features.pictureInPicture.isAvailable {
+            add("pip", "Picture in Picture", flags["playing"] != true ? "Start a visible video first." :
+                (flags["pip"] == true ? "Website API detected" : "Unavailable on this player"))
+        }
+        #endif
+        if features.backgroundAudio.isAvailable {
+            add("audio", "Unmuted playback", flags["audio"] == true ? "Detected" : "None detected")
+        }
+        add("style", "Filter stylesheet", flags["style"] == true ? "Present" : "Not detected")
+        if flags["banner"] == true { add("banner", "Banner filter", "Hidden banner detected") }
+        if flags["shelf"] == true { add("shelf", "Recommendation filter", "Hidden row detected") }
+        return .snapshot(rows)
+    }
+}
+
 /// Passive health for one platform, built only from observations QuietFeed already holds: this
 /// recent diagnostic entries, connectivity, switch counts, and capability tiers. It contains no
 /// URLs, page titles, or account data, and it never polls or creates a WebView.
@@ -93,6 +139,33 @@ struct PlatformHealthReport: Equatable {
     }
 
     let rows: [Row]
+
+    /// Stop at the latest load or successful playback so old failures do not
+    /// suggest repairs on a healthy page. Never pass provider error text to the UI.
+    static func recoveryHint(online: Bool, entries: [PlaybackDiagnosticEntry]) -> String? {
+        guard online else { return "Reconnect to the internet, then retry the page." }
+        for event in entries.reversed() {
+            switch event.outcome {
+            case .loadStarted, .loadFinished, .playbackResumed: return nil
+            case .mediaErrorNetwork, .loadTimedOut:
+                return "The connection stalled. Check your connection and retry playback."
+            case .mediaErrorDecode:
+                return "The player could not decode this video. Try another quality if the provider offers one."
+            case .mediaErrorUnsupported:
+                return "This player could not use the media source. Try the provider’s website in Safari or its app."
+            case .mediaErrorAborted:
+                return "Playback was interrupted. Return to the video and press Play."
+            case .signInFailed:
+                return "The sign-in page failed to load. Try Sign In again from the provider menu."
+            case .processTerminated:
+                return "The page stopped responding. Reload it when you’re ready."
+            case .playbackFailed:
+                return "Playback failed. Retry the title or check another video on this service."
+            default: continue
+            }
+        }
+        return nil
+    }
 
     /// Outcomes that count as a problem in the recent entries.
     private static let errorOutcomes: Set<PlaybackDiagnosticOutcome> = [

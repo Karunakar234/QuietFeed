@@ -280,6 +280,9 @@ struct PlatformScreen: View {
                 setting: settings.first { $0.platformID == platform.id },
                 diagnosticsSummary: diagnosticsSummary,
                 healthReport: healthReport,
+                healthModel: model,
+                recoveryHint: PlatformHealthReport.recoveryHint(online: connectivity.isOnline,
+                    entries: model?.diagnosticsSnapshot.entries ?? []),
                 releaseAccountStore: releaseAccountStore,
                 authStatus: model?.authStatus ?? .unknown,
                 onSignIn: { showLoginMethods = true },
@@ -536,6 +539,10 @@ struct PlatformScreen: View {
                                     .frame(width: Layout.minTap, height: Layout.minTap)
                             }
                             .accessibilityLabel("Page Shortcuts")
+                            .contextMenu {
+                                Button("Platform Health", systemImage: "waveform.path.ecg") { showDiagnostics = true }
+                            }
+                            .accessibilityAction(named: "Platform Health") { showDiagnostics = true }
                         }
                         .font(.title3)
                         .foregroundStyle(.white)
@@ -949,6 +956,7 @@ struct PlatformScreen: View {
             showSearch = true
         }
         Button("Page Shortcuts", systemImage: "list.bullet.rectangle") { siteAction() }
+        Button("Platform Health", systemImage: "waveform.path.ecg") { showDiagnostics = true }
         Button("Show Header", systemImage: "rectangle.topthird.inset.filled") { setImmersive(false) }
         if model?.authStatus != .signedIn {
             Button("Sign In", systemImage: "person.crop.circle.badge.plus") { showLoginMethods = true }
@@ -1023,7 +1031,7 @@ struct PlatformScreen: View {
         Presentation: \(snapshot.presentation.rawValue)
         Platform: \(snapshot.platformID ?? "None")
         Active media sessions: \(snapshot.phase == .idle ? 0 : 1)
-        Position: \(Int(snapshot.position.rounded(.down))) seconds
+        Position available: \(snapshot.position.isFinite && snapshot.position > 0 ? "Yes" : "No")
         Duration available: \(snapshot.duration != nil ? "Yes" : "No")
         Rejected stale/invalid events: \(session.playbackStateMachine.rejectedTransitionCount)
         """
@@ -2129,9 +2137,61 @@ private struct PlaybackDiagnosticsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
 
+    let model: WebModel?
+    let filtersPaused: Bool
+    let recoveryHint: String?
+    @State private var request: UUID?
+    @State private var result: PlatformPageCheck?
+    @Environment(ConnectivityMonitor.self) private var connectivity
+
+    private func invalidateCheck() {
+        if request != nil || result != nil {
+            request = nil
+            result = .changed
+        }
+    }
+
+    @ViewBuilder private var pageCheckSection: some View {
+        Section {
+            Button {
+                result = nil
+                request = UUID()
+            } label: {
+                if request != nil {
+                    HStack { ProgressView(); Text("Checking page…") }
+                } else {
+                    Label(result == nil ? "Check current page" : "Check again", systemImage: "waveform.path.ecg")
+                }
+            }
+            .disabled(request != nil || model == nil || !connectivity.isOnline)
+            if filtersPaused {
+                Label("Filters are paused for this page.", systemImage: "pause.circle")
+            }
+            if case .snapshot(let rows)? = result {
+                ForEach(rows) { row in
+                    LabeledContent(row.title) {
+                        Text(row.value).multilineTextAlignment(.trailing)
+                    }
+                }
+            } else if let hint = result?.guidance, connectivity.isOnline {
+                Text(hint).font(.callout)
+            }
+        } header: {
+            Text("Current page")
+        } footer: {
+            Text("Checks the main page once. Embedded players may be invisible to the check. Results stay here and are excluded from shared diagnostics.")
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                if let recoveryHint {
+                    Section("What to try") {
+                        Label(recoveryHint, systemImage: "lightbulb")
+                    }
+                }
+                pageCheckSection
                 Section("Health") {
                     ForEach(report.rows) { row in
                         LabeledContent(row.title) {
@@ -2157,6 +2217,19 @@ private struct PlaybackDiagnosticsSheet: View {
             .scrollContentBackground(.hidden)
             .background { ObsidianGlassBackground() }
             .listRowBackground(ObsidianGlass.panel.opacity(0.82))
+            .task(id: request) {
+                guard let id = request, let model else { return }
+                let checked = await model.checkCurrentPage()
+                guard !Task.isCancelled, request == id else { return }
+                result = checked
+                request = nil
+            }
+            .onChange(of: model?.currentURL) { _, _ in invalidateCheck() }
+            .onChange(of: model?.authCheckGeneration) { _, _ in invalidateCheck() }
+            .onChange(of: model?.dataStoreID) { _, _ in invalidateCheck() }
+            .onChange(of: model?.activeTabID) { _, _ in invalidateCheck() }
+            .onChange(of: filtersPaused) { _, _ in invalidateCheck() }
+            .onChange(of: connectivity.isOnline) { _, _ in invalidateCheck() }
             .navigationTitle("Platform Health")
             // Inline title: the large title truncates at accessibility text sizes.
             .navigationBarTitleDisplayMode(.inline)
@@ -2176,6 +2249,8 @@ private struct PlatformSheetsPresenter: View {
     let setting: PlatformSetting?
     let diagnosticsSummary: String
     let healthReport: PlatformHealthReport
+    let healthModel: WebModel?
+    let recoveryHint: String?
     let releaseAccountStore: (UUID) -> Void
     let authStatus: ProviderAuthStatus
     let onSignIn: () -> Void
@@ -2195,7 +2270,8 @@ private struct PlatformSheetsPresenter: View {
                 )
             }
             .sheet(isPresented: $showDiagnostics) {
-                PlaybackDiagnosticsSheet(summary: diagnosticsSummary, report: healthReport)
+                PlaybackDiagnosticsSheet(summary: diagnosticsSummary, report: healthReport, model: healthModel,
+                                         filtersPaused: filtersPaused, recoveryHint: recoveryHint)
             }
             .sheet(isPresented: $showFilters) {
                 NavigationStack {

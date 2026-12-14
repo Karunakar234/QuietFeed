@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-091 — Phase 8 platform health (2026-12-14)
+
+Added Check current page in Platform Health and recovery guidance for recent network, decoding, sign-in and playback failures. Removed exact playback position from the shareable summary. Added navigation and account invalidation for transient results.
+
 ## QF-090 — Phase 7 provider filters (2026-12-14)
 
 Added Block ad banners and Hide recommendation rows across 11 services in rules version 17. Updated guards for interactive content, focus changes, dynamically labeled sections and navigation. Playback ad policies remain unchanged.

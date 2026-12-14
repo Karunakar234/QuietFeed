@@ -1,5 +1,9 @@
 # Playback
 
+## QF-091 — Phase 8 platform health (2026-12-14)
+
+Open Platform Health and choose Check current page. WebModel inspects the current main frame in an isolated WebKit content world. It returns only fixed boolean signals for visible controls, media state and filter markers. It skips recognized sensitive pages and obstructed states. No actions are invoked. Page observations do not enter the ledger or exported summary. Hidden players, cross-origin frames and custom controls may be missed. A detected PiP API does not establish permission. Recovery suggestions stop at a later navigation or successful playback event.
+
 ## QF-089 — Phase 6 system playback (2026-12-14)
 
 System PiP requires a playing, visible video, a supported provider and an observed presentation change. YouTube Music targets its main video player. The request ID scopes callbacks to one presentation. Closing PiP in the background pauses only the same video after a short delay. Foreground return detaches the observer and restores the inline player. Twitch background entry checks a recognized channel or video URL and a still-playing audible source. QuietFeed does not restart Twitch playback or take over its interruption recovery.

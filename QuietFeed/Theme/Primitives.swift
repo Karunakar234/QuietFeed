@@ -262,7 +262,7 @@ struct WebStateOverlay: View {
                            message: "The provider could not continue this video.",
                            actionTitle: "Retry", action: retry)
                 if let openInSafari { Button("Open in Safari", systemImage: "safari", action: openInSafari) }
-                if let copyDiagnostics { Button("Copy playback diagnostics", systemImage: "doc.on.doc", action: copyDiagnostics) }
+                if let copyDiagnostics { Button("Platform Health", systemImage: "waveform.path.ecg", action: copyDiagnostics) }
             }
         case .error(let msg):
             VStack(spacing: Space.s12) {
@@ -622,8 +622,8 @@ struct WebTopBar: View {
             entries.append(OverflowEntry(id: "sessions", title: "Browser Sessions", symbol: "rectangle.stack", action: onSessions))
         }
         if let onDiagnostics, PlatformOverflowRules.isOffered(.reportIssue, platformID: platformID) {
-            entries.append(OverflowEntry(id: "report", title: "Report an Issue",
-                                         subtitle: "Playback diagnostics, without page content", symbol: "doc.text", action: onDiagnostics))
+            entries.append(OverflowEntry(id: "report", title: "Platform Health",
+                                         subtitle: "Check this page or share diagnostics", symbol: "doc.text", action: onDiagnostics))
         }
         if let onClose, PlatformOverflowRules.isOffered(.closePlatform, platformID: platformID) {
             entries.append(OverflowEntry(id: "close", title: "Close \(title)", symbol: "xmark", action: onClose))

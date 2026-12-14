@@ -548,6 +548,40 @@ private func makeDefaults() -> (UserDefaults, String) {
         report.rows.first { $0.id == id }?.value
     }
 
+    @Test func pageCheckRejectsIncompleteAndUnexpectedFlags() {
+        let keys = ["search", "launcher", "video", "playing", "pip", "audio", "style", "banner", "shelf"]
+        var flags = Dictionary(uniqueKeysWithValues: keys.map { ($0, false) })
+        #expect(PlatformPageCheck.evaluate([:], platformID: "youtube") == .unavailable)
+        #expect(PlatformPageCheck.evaluate(["restricted": true], platformID: "youtube") == .restricted)
+        #expect(PlatformPageCheck.evaluate(["obstructed": true], platformID: "youtube") == .obstructed)
+        flags["video"] = true
+        flags["playing"] = true
+        flags["pip"] = true
+        if case .snapshot(let rows) = PlatformPageCheck.evaluate(flags, platformID: "netflix") {
+            #expect(!rows.contains { $0.id == "pip" || $0.id == "audio" })
+            #expect(rows.contains { $0.id == "video" && $0.value == "Playing" })
+        } else {
+            Issue.record("Expected a page snapshot")
+        }
+        flags["unknown"] = true
+        #expect(PlatformPageCheck.evaluate(flags, platformID: "youtube") == .unavailable)
+    }
+
+    @Test func recoveryGuidanceClearsAfterPlaybackOrNavigation() {
+        func hint(_ outcomes: [PlaybackDiagnosticOutcome], online: Bool = true) -> String? {
+            PlatformHealthReport.recoveryHint(online: online, entries: outcomes.map {
+                PlaybackDiagnosticEntry(outcome: $0, elapsedMilliseconds: nil, recordedAt: start)
+            })
+        }
+        #expect(hint([.playbackFailed, .mediaErrorNetwork])?.contains("connection") == true)
+        #expect(hint([.mediaErrorDecode])?.contains("decode") == true)
+        #expect(hint([.mediaErrorUnsupported])?.contains("Safari") == true)
+        #expect(hint([.playbackFailed, .playbackResumed]) == nil)
+        #expect(hint([.signInFailed, .loadStarted]) == nil)
+        #expect(hint([.processTerminated, .loadFinished]) == nil)
+        #expect(hint([.loadFinished], online: false)?.contains("Reconnect") == true)
+    }
+
     @Test func noPageOpenedReportsUnknownConnectionAndNoEvents() {
         let report = report(nil)
         #expect(value("connection", in: report) == "Unknown until a page opens")

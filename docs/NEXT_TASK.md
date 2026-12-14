@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-091 — Phase 8 platform health (2026-12-14)
+
+When builds resume, run PlatformHealthReportTests. On an iPhone check the Platform Health menu, VoiceOver, large text, playback errors and the streaming Page Shortcuts long press. Test a login page, offline mode, provider navigation, profile changes and dismissal during a check. Verify that copied and shared summaries contain no check results. Validate actual playback and search separately before promoting any provider matrix status.
+
 ## QF-090 — Phase 7 provider filters (2026-12-14)
 
 When builds resume, run NavigationGuardTests and expansionPlatformsAreRegisteredOnceOverHTTPS. Check banner and recommendation switches on signed-in devices for all 11 expansion services. Verify library, search, profile switching, VoiceOver, live channels and subscription pages. Capture provider-specific misses before expanding the label list.

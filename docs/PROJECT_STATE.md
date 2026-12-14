@@ -1,5 +1,9 @@
 # Project State
 
+## QF-091 — Phase 8 platform health (2026-12-14)
+
+Platform Health now offers a manual, read-only check for the current page across all registered providers. Its transient observations are excluded from diagnostic exports. Device validation is still required. The capability grid remains unchanged.
+
 ## QF-090 — Phase 7 provider filters (2026-12-14)
 
 The 11 providers that previously had only global ad and app-prompt protection now offer two more filters. Banner filtering defaults on and Hide recommendation rows defaults off. The engine restores reused sections and tracks each hidden element once. Live validation remains pending.
