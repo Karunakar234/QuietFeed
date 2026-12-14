@@ -1,5 +1,9 @@
 # Playback
 
+## QF-108 — Facebook Reels gestures and comments (2026-12-14)
+
+Facebook Reels requires two short single-touch taps on the same video, source and path. Movement beyond 32 CSS pixels, cancellation, a dialog transition or a new active Reel clears tap state. Comment recovery checks the same identity and requires more than half the video area in the viewport. Hidden, inert and aria-hidden items are excluded. Source and path stay in page memory. Reuse with identical source, path and element may be indistinguishable.
+
 ## QF-107 — Search and navigation recovery (2026-12-14)
 
 YouTube speed changes prefer the movie_player container over feed players. Only a single eligible main video or a single unambiguous fallback receives a speed change. Marked previews and ad containers are excluded. Real player transitions need device verification.

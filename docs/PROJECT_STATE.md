@@ -1,5 +1,9 @@
 # Project State
 
+## QF-108 — Facebook Reels gestures and comments (2026-12-14)
+
+Facebook Reels fixtures reproduced unintended Like presses after swipes and stale playback restoration after comments. Instagram and TikTok prompt and editor fixtures passed. Native gestures, signed-in playback and one-Reel snapping remain unverified.
+
 ## QF-107 — Search and navigation recovery (2026-12-14)
 
 Simulated YouTube, YouTube Music and Reddit pages reproduced pending searches surviving history traversal or page hide. YouTube speed selection and Reddit comment dialogs also needed fixes. Native keyboard, page cache, signed-in pages and media behavior remain unverified.

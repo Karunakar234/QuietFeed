@@ -70,7 +70,10 @@ function swipeTo(ctx, index) {
   ctx.$('list').dispatchEvent(new ctx.w.Event('scroll'));
 }
 
-function tap(ctx, target, x = 200, y = 300) {
+function tap(ctx, target, x = 200, y = 300, startY = y) {
+  const start = new ctx.w.Event('touchstart', { bubbles: true });
+  start.touches = [{ clientX: x, clientY: startY }];
+  target.dispatchEvent(start);
   const event = new ctx.w.Event('touchend', { bubbles: true, cancelable: true });
   event.changedTouches = [{ clientX: x, clientY: y }];
   event.touches = [];
@@ -263,3 +266,46 @@ test('other sites and insecure pages are ignored', async () => {
     close(ctx);
   }
 });
+
+for (const change of ['swipe', 'another reel', 'comments', 'source change']) {
+  test('Facebook does not combine taps across ' + change, async t => {
+    const ctx = open();
+    t.after(() => close(ctx));
+    await wait(60);
+    let presses = 0;
+    for (const id of ['like0', 'like1']) ctx.$(id).onclick = () => presses++;
+    const v = ctx.$('v0');
+    tap(ctx, v, 200, 300, change === 'swipe' ? 600 : 300);
+    if (change === 'another reel') { swipeTo(ctx, 1); await wait(60); }
+    if (change === 'comments') ctx.w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog"></div>');
+    if (change === 'source change') Object.defineProperty(v, 'currentSrc', {value:'new'});
+    tap(ctx, change === 'another reel' ? ctx.$('v1') : v);
+    assert.equal(presses, 0);
+  });
+}
+
+for (const change of ['new source', 'offscreen', 'new route', 'hidden item', 'horizontal exit']) {
+  test('Facebook discards saved comment position for ' + change, async t => {
+    const ctx = open();
+    t.after(() => close(ctx));
+    await wait(60);
+    const video = ctx.$('v0');
+    video.currentTime = 18;
+    video.pause();
+    ctx.w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog"></div>');
+    await wait(60);
+    video.currentTime = 0;
+    if (change === 'new source') Object.defineProperty(video, 'currentSrc', {value:'new'});
+    if (change === 'new route') ctx.w.history.pushState({}, '', '/reel/456/');
+    if (change === 'offscreen') video.dataset.top = '-768';
+    if (change === 'hidden item') ctx.$('item0').hidden = true;
+    if (change === 'horizontal exit') {
+      const rect = video.getBoundingClientRect();
+      video.getBoundingClientRect = () => ({ ...rect, left: -400, right: 0 });
+    }
+    ctx.w.document.querySelector('[role="dialog"]').remove();
+    await wait(60);
+    assert.equal(video.currentTime, 0);
+    assert.equal(video.paused, true);
+  });
+}

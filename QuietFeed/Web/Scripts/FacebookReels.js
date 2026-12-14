@@ -38,11 +38,14 @@
 
   // How much of the video is on screen (0…1), from its layout box; nothing is read from the media itself.
   function visibleRatio(video) {
+    if (video.closest('[hidden],[inert],[aria-hidden="true"]')) return 0;
     const rect = video.getBoundingClientRect();
     if (!rect || rect.height <= 0 || rect.width <= 0) return 0;
+    const width = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0);
+    if (width <= 0) return 0;
     const top = Math.max(rect.top, 0);
     const bottom = Math.min(rect.bottom, window.innerHeight);
-    return Math.max(0, bottom - top) / rect.height;
+    return (width / rect.width) * (Math.max(0, bottom - top) / rect.height);
   }
 
   // The reel's own item: the child of Facebook's vertical snap list that holds the video.
@@ -55,6 +58,16 @@
       node = parent;
     }
     return null;
+  }
+
+  // Facebook can reuse a video node for another reel without reloading the page.
+  function reelSnapshot(video) {
+    return { video, source: video.currentSrc, path: location.pathname };
+  }
+
+  function sameReel(saved, video) {
+    return !!saved && !!video && saved.video === video && video.isConnected &&
+      saved.source === video.currentSrc && saved.path === location.pathname;
   }
 
   function start() {
@@ -79,6 +92,7 @@
       lastState: '',
       lastMuted: null,
       lastTap: null,
+      touch: null,
       listeners: [],
       observer: null
     };
@@ -139,6 +153,7 @@
     function setActive(video) {
       if (video === s.active) return;
       const previous = s.active;
+      resetTaps();
       s.active = video;
       s.stalled = false;
       clearTimeout(s.stallTimer);
@@ -280,17 +295,18 @@
     function syncDialog() {
       const open = dialogVisible();
       if (open === s.dialogOpen) return;
+      resetTaps();
       s.dialogOpen = open;
       const v = s.active;
       if (open) {
         // Facebook may pause the reel a moment before its sheet appears; that still counts as playing.
         const justPaused = v && v.paused && Date.now() - s.pausedAt < 1000 && !s.userPaused.has(v);
-        s.saved = v ? { video: v, time: v.currentTime || 0, playing: !v.paused || justPaused } : null;
+        s.saved = v ? { ...reelSnapshot(v), time: v.currentTime || 0, playing: !v.paused || justPaused } : null;
         return;
       }
       const saved = s.saved;
       s.saved = null;
-      if (!saved || saved.video !== v || !v.isConnected) return;
+      if (!sameReel(saved, v) || visibleRatio(v) <= 0.5) return;
       if (saved.time > 1 && (v.currentTime || 0) + 1.5 < saved.time) {
         try { v.currentTime = saved.time; } catch (_) { /* not seekable yet */ }
       }
@@ -383,22 +399,41 @@
     });
 
     // Double tap: Facebook's own Like for the visible reel, only when it isn't liked yet, never a toggle.
+    function resetTaps() { s.touch = s.lastTap = null; }
+    function moved(touch) {
+      return !s.touch || !touch || touch.identifier !== s.touch.id ||
+        Math.abs(touch.clientX - s.touch.x) > DOUBLE_TAP_SLOP ||
+        Math.abs(touch.clientY - s.touch.y) > DOUBLE_TAP_SLOP;
+    }
+    const passiveCapture = { capture: true, passive: true };
+    listen(document, 'touchcancel', resetTaps, passiveCapture);
+    listen(document, 'touchstart', event => {
+      if (!s.active || event.touches.length !== 1 || s.dialogOpen || dialogVisible()) return resetTaps();
+      const touch = event.touches[0];
+      s.touch = { ...reelSnapshot(s.active), id: touch.identifier, x: touch.clientX, y: touch.clientY, at: Date.now() };
+    }, passiveCapture);
+    listen(document, 'touchmove', event => {
+      if (s.touch && moved(event.touches[0])) resetTaps();
+    }, passiveCapture);
     listen(document, 'touchend', event => {
       const touch = event.changedTouches && event.changedTouches[0];
       const v = s.active;
-      if (!touch || !v || event.touches && event.touches.length) return;
+      if (moved(touch) || event.touches.length || !sameReel(s.touch, v) ||
+          Date.now() - s.touch.at > DOUBLE_TAP_MS || visibleRatio(v) <= 0.5 ||
+          s.dialogOpen || dialogVisible()) return resetTaps();
+      s.touch = null;
       const target = event.target;
       if (target && target.closest && target.closest(controls)) { s.lastTap = null; return; }
       const item = reelItem(v);
       if (!item || !item.contains(target)) { s.lastTap = null; return; }
       const now = Date.now();
       const last = s.lastTap;
-      s.lastTap = { at: now, x: touch.clientX, y: touch.clientY };
-      if (!last || now - last.at > DOUBLE_TAP_MS ||
+      s.lastTap = { ...reelSnapshot(v), at: now, x: touch.clientX, y: touch.clientY };
+      if (!sameReel(last, v) || now - last.at > DOUBLE_TAP_MS ||
           Math.abs(touch.clientX - last.x) > DOUBLE_TAP_SLOP || Math.abs(touch.clientY - last.y) > DOUBLE_TAP_SLOP) return;
       s.lastTap = null;
       likeVisibleReel(item);
-    }, { capture: true, passive: true });
+    }, passiveCapture);
 
     function likeButton(item) {
       const matches = [...item.querySelectorAll('[aria-label]')]

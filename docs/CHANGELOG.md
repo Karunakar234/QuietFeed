@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-108 — Facebook Reels gestures and comments (2026-12-14)
+
+Facebook Reels rejects swipes and taps across different videos for double-tap Like. Closing comments no longer restores the previous position to a changed or offscreen Reel.
+
 ## QF-107 — Search and navigation recovery (2026-12-14)
 
 Cancel delayed website searches on history traversal and page hide. Prefer the YouTube watch player for speed changes and keep Reddit header actions out of visible dialogs.

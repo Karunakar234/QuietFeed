@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-108 — Facebook Reels gestures and comments (2026-12-14)
+
+Review X, Threads and LinkedIn for draft preservation, feed navigation and media after returning from dialogs. On a signed-in iPhone, check Facebook Reels snapping, swipe then tap, double tap, comments, rotation and video recycling. Verify Instagram and TikTok comment scrolling after app prompts. Keep prior native checks open.
+
 ## QF-107 — Search and navigation recovery (2026-12-14)
 
 Review Facebook, Instagram and TikTok for scrolling, comment sheets and playback after returning to a short video. Keep signed-in Facebook Reels snap checks open. On device, verify YouTube and YouTube Music keyboard dismissal, Back and page restoration, YouTube playback speed and Reddit drawer recovery.

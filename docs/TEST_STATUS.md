@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-108 Reels | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-108 | 212 | 212 | 0 | 0 | Node 24, jsdom. Seven failures reproduced before fixes, nine cases added. No native run. |
 | QF-107 navigation | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-107 | 203 | 203 | 0 | 0 | Node 24, jsdom. Nine failures reproduced before fixes. No native run. |
 | QF-106 chat and playback | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-14 | QF-106 | 194 | 194 | 0 | 0 | Node 24, jsdom. Ten failures reproduced before fixes. No native run. |
 | Facebook Reels snap alignment (QF-FB-REELS-002) | `node --test facebook-reels.test.js` | 2026-12-14 | Working tree on `376ef16` | 13 | 13 | 0 | Signed-in visual recheck pending | jsdom fixture includes Facebook's observed 694 pt viewer / 644 pt Reel mismatch |
