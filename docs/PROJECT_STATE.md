@@ -1,5 +1,9 @@
 # Project State
 
+## QF-101 — Streaming shortcut selection (2026-12-14)
+
+Netflix, Prime Video and Disney+ fixtures covered playback shortcut selection across episode changes and profile dialogs. Signed-in controls, provider playback and device transitions remain unverified.
+
 ## QF-100 — Social search and draft protection (2026-12-14)
 
 X, Threads and LinkedIn fixtures covered draft protection, moved shortcut targets and website search. Search now rejects feed-local controls, offscreen duplicates and ambiguous dialogs. Signed-in provider markup and localized dialogs remain unverified.

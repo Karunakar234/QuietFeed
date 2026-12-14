@@ -952,3 +952,88 @@ test('a hidden draft does not block a visible search or navigation',async t=>{
   assert.deepEqual(siteItems(w,true),['Notifications']);
   assert.equal(w.document.querySelector('textarea').value,'draft');
 });
+
+const playerWrappers = {
+  netflix:'data-uia="player"',
+  amazon_prime:'class="atvwebplayersdk-player-container"',
+  disney_plus:'data-testid="video-player"'
+};
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!Object.hasOwn(playerWrappers,id)) continue;
+  const wrap=body=>'<div '+playerWrappers[id]+'>'+body+'</div>';
+  const player=wrap('<video></video><div role="toolbar"><button>Next Episode</button></div>');
+
+  test(id+' rejects an episode shortcut after the video changes under the same toolbar',t=>{
+    const w=page(player,base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    video.currentSrc='second';
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    const replacement=media(video.cloneNode());
+    replacement.currentSrc='second';
+    video.replaceWith(replacement);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,0);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    replacement.currentTime=20;
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks,1);
+  });
+
+  test(id+' ignores preview players and offscreen episode buttons',t=>{
+    const w=page('<div data-preview="true">'+player+'</div>'+player+player,base_url);
+    t.after(()=>w.close());
+    const buttons=w.document.querySelectorAll('button');
+    buttons[1].getBoundingClientRect=()=>({width:100,height:30,top:-90,bottom:-60,left:0,right:100});
+    const clicks=[];
+    w.document.onclick=e=>clicks.push(e.target);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks.length,1);
+    assert.equal(clicks[0]===buttons[2],true);
+  });
+
+  test(id+' profile dialog invalidates a pending episode shortcut',t=>{
+    const w=page(player,base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    w.document.body.insertAdjacentHTML('beforeend','<div role="dialog" aria-label="Profiles">Choose a profile</div>');
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    w.document.querySelector('[role="dialog"]').hidden=true;
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,0);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+  });
+}
+
+test('moving the same episode toolbar between player roots invalidates its selection',t=>{
+  const w=page('<div class="video-player"><div role="toolbar"><button>Skip Recap</button></div></div>'+
+    '<div class="video-player"></div>','https://www.disneyplus.com/');
+  t.after(()=>w.close());
+  const toolbar=w.document.querySelector('[role="toolbar"]');
+  const destination=w.document.querySelectorAll('.video-player')[1];
+  assert.deepEqual(siteItems(w),['Skip Recap']);
+  destination.append(toolbar);
+  assert.deepEqual(siteItems(w,false,'Skip Recap'),[]);
+  assert.deepEqual(siteItems(w),['Skip Recap']);
+  assert.deepEqual(siteItems(w,false,'Skip Recap'),['Skip Recap']);
+});
+
+test('ambiguous video ownership suppresses transport without hiding library navigation',t=>{
+  const w=page('<nav><a href="/my-list">My List</a></nav><div data-uia="player">'+
+    '<video></video><video></video><button>Skip Intro</button></div>','https://www.netflix.com/');
+  t.after(()=>w.close());
+  assert.deepEqual(siteItems(w),['Watchlist']);
+  const [first,second]=w.document.querySelectorAll('video');
+  first.hidden=true;
+  assert.deepEqual(siteItems(w),['Watchlist','Skip Intro']);
+  second.dataset.preview='true';
+  assert.deepEqual(siteItems(w,false,'Skip Intro'),[]);
+  assert.deepEqual(siteItems(w),['Watchlist']);
+});

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-101 — Streaming shortcut selection (2026-12-14)
+
+Review Hulu, HBO Max, Paramount+ and Peacock for library actions, search and subtitle shortcuts. On device, check Netflix, Prime Video and Disney+ during autoplay, profile switching and player overlays. Verify shortcut recovery after dismissing a profile picker or selecting a new episode. Keep previous native checks open.
+
 ## QF-100 — Social search and draft protection (2026-12-14)
 
 Review Netflix, Prime Video and Disney+ for player shortcut selection, episode changes and profile dialogs. On device, verify X, Threads and LinkedIn with a draft open, localized search, keyboard transitions, recipient pickers and normal navigation after dismissal. Preserve previous device and profiling checks.

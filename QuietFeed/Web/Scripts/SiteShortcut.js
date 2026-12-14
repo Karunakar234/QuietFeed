@@ -11,13 +11,13 @@ const restrictedPage = () => {
   return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
     /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
 };
-const editorOpen = () => social && Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(dialog => {
+const blockingDialog = () => Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(dialog => {
   if (dialog.closest('[hidden],[inert],[aria-hidden="true"]') ||
-      !dialog.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) return false;
+      (social && !dialog.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'))) return false;
   const rect=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
   return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0';
 });
-if (location.origin !== 'https://' + expectedHost || restrictedPage() || editorOpen() ||
+if (location.origin !== 'https://' + expectedHost || restrictedPage() || blockingDialog() ||
     document.querySelector('dialog[open],[aria-modal="true"]:not([aria-hidden="true"])')) {
   delete window.__quietFeedShortcuts;
   return [];
@@ -39,6 +39,17 @@ const definitions = social ? [
   ['Audio & Subtitles', ['audio & subtitles','audio and subtitles','subtitles and audio','subtitles & audio','audio & captions','subtitles','closed captions']],
   ['Live TV', ['live tv','live channels','tv guide','channel guide']]
 ];
+// A toolbar can survive multiple episodes at the same page URL. Bind a tap to
+// the containing player and its media, without retaining either DOM node.
+const playerSelector='[data-uia="player"],[data-testid="player"],[data-testid="video-player"],.watch-video,.video-player,.atvwebplayersdk-player-container';
+const preview='[data-preview="true"],[data-testid="preview"]';
+function rememberPlayer(root,video) {
+  const owner=new WeakRef(root);
+  const element=video && new WeakRef(video);
+  const source=video?.currentSrc;
+  return (current,media)=>owner.deref()===current &&
+    (element ? element.deref()===media && source===media?.currentSrc : !media);
+}
 const targets = new Map();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
   if (el.closest('form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
@@ -48,7 +59,16 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   const item=definitions.find(([,aliases])=>aliases.includes(label));
   if (!item || targets.has(item[0])) continue;
   const playback=['Skip Intro','Skip Recap','Next Episode','Audio & Subtitles'].includes(item[0]);
-  if (playback && (heading || !el.closest('[data-uia="player"],[data-testid="player"],[data-testid="video-player"],[role="toolbar"],.watch-video,.video-player,.atvwebplayersdk-player-container'))) continue;
+  let player=null, video=null;
+  if (playback) {
+    player=el.closest(playerSelector) || el.closest('[role="toolbar"]');
+    if (heading || !player || el.closest(preview)) continue;
+    const videos=Array.from(player.querySelectorAll('video')).filter(v=>
+      !v.closest(preview+', [hidden],[inert],[aria-hidden="true"]'));
+    // Preserve controls-only toolbars, but do not guess between multiple videos.
+    if (videos.length>1 || (!videos.length && player.querySelector('video'))) continue;
+    video=videos[0] || null;
+  }
   if (!heading) {
     if (el.matches('a')) {
       if (!el.getAttribute("href") || el.origin!==location.origin || el.target && el.target!=='_self' || el.hasAttribute('download')) continue;
@@ -60,17 +80,22 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   }
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
   if (!rect.width || !rect.height || style.visibility!=='visible' || style.display==='none' || style.opacity==='0') continue;
-  targets.set(item[0],{el,heading});
+  if (playback && (rect.bottom<=0 || rect.right<=0 || rect.top>=innerHeight || rect.left>=innerWidth)) continue;
+  targets.set(item[0],{el,heading,player,video});
 }
 if (!selection) {
   window.__quietFeedShortcuts={id:requestID,url:location.href,items:new Map(
-    Array.from(targets, ([key,{el}])=>[key,{ref:new WeakRef(el),href:el.href}]))};
+    Array.from(targets, ([key,{el,player,video}])=>[key,{
+      ref:new WeakRef(el),href:el.href,
+      matchesPlayer:player ? rememberPlayer(player,video) : null
+    }]))};
   return Array.from(targets.keys());
 }
 delete window.__quietFeedShortcuts;
 const original=previous.items.get(selection);
 const target=targets.get(selection);
 if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];
+if (original.matchesPlayer && !original.matchesPlayer(target.player,target.video)) return [];
 if (target.heading) target.el.scrollIntoView({block:'center',behavior:'instant'});
 else target.el.click();
 return [selection];

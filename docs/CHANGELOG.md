@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-101 — Streaming shortcut selection (2026-12-14)
+
+Bound playback shortcuts to their original player and available media. Excluded marked previews and offscreen controls, blocked stale selections behind streaming dialogs and added eleven regression tests.
+
 ## QF-100 — Social search and draft protection (2026-12-14)
 
 Scoped website search to visible controls outside feeds and editors. Rechecked dialog context after focus and prevented shortcuts from using draft links or operating behind an open editor. Added 13 regression cases.

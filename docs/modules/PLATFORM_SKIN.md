@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-101 — Streaming shortcut selection (2026-12-14)
+
+Skip Intro, Skip Recap, Next Episode and Audio & Subtitles recheck the player container, control and any associated video and current source before acting. A visible streaming dialog invalidates pending selection. Hidden and marked preview videos are excluded. Multiple eligible videos suppress playback shortcuts while leaving library navigation available. A toolbar without an exposed video can only be checked against its controls and container. Same-element changes with an unchanged source and page URL may be indistinguishable. No media URLs are sent to Swift by this bridge.
+
 ## QF-100 — Social search and draft protection (2026-12-14)
 
 Social Page Shortcuts exclude feed and editor descendants on discovery and selection. An open editor dialog invalidates pending navigation. Hidden drafts leave ordinary controls available. X, Threads and LinkedIn were checked with simulated pages.
