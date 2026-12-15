@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Picture in Picture when leaving the app (2026-12-15)
+
+Leaving QuietFeed (Home, app switcher) while a video plays now asks for Picture in Picture through the existing `startPictureInPicture`, while the app is still inactive, because iOS refuses once it is in the background. It applies only to video providers that allow PiP and to a playing, visible video; music apps keep their background audio. Returning puts the video back in the page. The iPhone 17 simulator cannot confirm this: its WebKit reports `pictureInPictureEnabled=false`, and the existing PiP button fails there the same way. Device check pending.
+
 ## Reels simulator check and green build after QF-118 (2026-12-14)
 
 ⌘B and ⌘U pass (301 of 302 Swift tests, 1 probe skipped) and the full JS suite passes (581). On the iPhone 17 simulator, Reels passed all five checks: header, no line, comments, swiping and Back. The comment-page spinner and the restart on swipe-back are Facebook's own behaviour. No code changes.

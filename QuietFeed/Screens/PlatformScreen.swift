@@ -838,6 +838,7 @@ struct PlatformScreen: View {
             // inactive (nothing is paused yet), then resume only that once in the background.
             if previous == .active && phase == .inactive {
                 model?.applicationWillResignActive()
+                startPictureInPictureOnLeaving()
             } else if phase == .background {
                 usage.end()
                 model?.continuePlaybackInBackground()
@@ -1041,6 +1042,19 @@ struct PlatformScreen: View {
         let settle = { edgeCorner = corner; edgeDrag = .zero }
         if reduceMotion { settle() } else { withAnimation(Motion.gentle, settle) }
         UserDefaults.standard.set(corner.rawValue, forKey: EdgeControlsPlacement.defaultsKey(platform.id))
+    }
+
+    /// Leaving QuietFeed while a video plays moves it into Picture in Picture, as the YouTube app does. It must start
+    /// while the app is still inactive: iOS refuses once it is in the background. Only a playing, visible video on a
+    /// provider that allows Picture in Picture qualifies (the page check does nothing otherwise); music apps keep
+    /// their background audio instead. Returning to QuietFeed puts the video back in the page.
+    private func startPictureInPictureOnLeaving() {
+        #if os(iOS)
+        guard !musicProvider,
+              session.playbackCapabilities?.pictureInPicture.isAvailable == true,
+              let model, !model.isPictureInPictureActive else { return }
+        model.startPictureInPicture { _ in }
+        #endif
     }
 
     private var pictureInPictureAction: (() -> Void)? {
