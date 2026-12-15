@@ -253,6 +253,21 @@ test('double tap presses Facebook\'s Like once and reports only after Facebook c
   close(ctx);
 });
 
+test('a tap on the reel reports a tap word for the header, and taps on controls do not', async () => {
+  const ctx = open();
+  await wait(60);
+  const taps = () => ctx.messages.filter((m) => m.event === 'tapped').length;
+  tap(ctx, ctx.$('comment0'));
+  await wait(30);
+  assert.equal(taps(), 0);
+  tap(ctx, ctx.$('v0'));
+  await wait(30);
+  assert.equal(taps(), 1);
+  const last = ctx.messages.filter((m) => m.event === 'tapped').at(-1);
+  assert.equal(JSON.stringify(last), JSON.stringify({ type: 'facebookReels', active: true, event: 'tapped' }));
+  close(ctx);
+});
+
 test('an unconfirmed Like press reports nothing, and taps on controls never like', async () => {
   const ctx = open();
   await wait(60);

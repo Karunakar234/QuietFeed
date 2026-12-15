@@ -212,6 +212,22 @@ struct PlatformScreen: View {
     private func videoPageTopInset(for model: WebModel) -> CGFloat {
         model.currentURL?.path == "/watch" ? max(0, floatingHeaderTopInset - webFrame.minY) : 0
     }
+    /// On Reels the header stays out of the picture until the person taps the reel, then hides again after a few
+    /// seconds. With VoiceOver it always stays, so Back and Search remain reachable.
+    @State private var reelHeaderShown = false
+    @State private var reelHeaderHide: Task<Void, Never>?
+    private func showReelHeader() {
+        reelHeaderHide?.cancel()
+        reelHeaderShown = true
+        reelHeaderHide = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            reelHeaderShown = false
+        }
+    }
+    private var headerHidden: Bool {
+        chromeHidden || (isFacebookReels && !reelHeaderShown && !voiceOverEnabled)
+    }
     private var chromeHidden: Bool {
         usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
@@ -496,11 +512,11 @@ struct PlatformScreen: View {
                             if !chromeHidden { overlayHeaderBottom = $0 }
                         }
                         .onDisappear { overlayHeaderBottom = nil }
-                        .offset(y: chromeHidden ? -160 : 0)
-                        .opacity(chromeHidden ? 0 : 1)
-                        .allowsHitTesting(!chromeHidden)
-                        .accessibilityHidden(chromeHidden)
-                        .animation(reduceMotion ? nil : Motion.gentle, value: chromeHidden)
+                        .offset(y: headerHidden ? -160 : 0)
+                        .opacity(headerHidden ? 0 : 1)
+                        .allowsHitTesting(!headerHidden)
+                        .accessibilityHidden(headerHidden)
+                        .animation(reduceMotion ? nil : Motion.gentle, value: headerHidden)
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -583,6 +599,11 @@ struct PlatformScreen: View {
                     }
                 }
                 .onChange(of: model?.facebookReelsLikes ?? 0) { _, _ in if isFacebookReels { showReelLikeBurst() } }
+                .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { showReelHeader() } }
+                .onChange(of: isFacebookReels) { _, _ in
+                    reelHeaderHide?.cancel()
+                    reelHeaderShown = false
+                }
                 // Back floats over the video's top-left corner. With no
                 // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
                 .overlay(alignment: .topLeading) {

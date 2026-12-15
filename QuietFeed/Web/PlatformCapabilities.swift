@@ -523,6 +523,8 @@ enum FacebookReels {
         case left
         /// Facebook marked its own Like button after a double tap.
         case liked
+        /// A single tap on the reel (not on Facebook's controls): QuietFeed shows its Reels header briefly.
+        case tapped
     }
 
     /// Keys a report may carry. Anything else (content, links, account data) means the message is rejected.
@@ -533,7 +535,11 @@ enum FacebookReels {
               let active = body["active"] as? Bool else { return nil }
         guard active else { return .left }
         if let event = body["event"] as? String {
-            return event == "liked" ? .liked : nil
+            switch event {
+            case "liked": return .liked
+            case "tapped": return .tapped
+            default: return nil
+            }
         }
         guard let raw = body["state"] as? String, let state = PlaybackState(rawValue: raw) else { return nil }
         return .status(Status(state: state, muted: body["muted"] as? Bool ?? false))

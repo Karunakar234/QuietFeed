@@ -118,6 +118,8 @@ final class WebModel: NSObject {
     private(set) var facebookReels: FacebookReels.Status?
     /// Counts Likes Facebook confirmed after a double tap; the screen animates on each change.
     private(set) var facebookReelsLikes = 0
+    /// Counts single taps on a reel; the screen shows its hidden Reels header briefly on each change.
+    private(set) var facebookReelsTaps = 0
 
     /// Reloads the visible reel through its own video element, keeping the position (no page reload).
     func retryFacebookReel() {
@@ -2750,6 +2752,7 @@ final class WebModel: NSObject {
             case .status(let status): if facebookReels != status { facebookReels = status }
             case .left: facebookReels = nil
             case .liked: facebookReelsLikes &+= 1
+            case .tapped: facebookReelsTaps &+= 1
             }
         case "pageTone":
             guard message.webView === webView, message.frameInfo.isMainFrame,

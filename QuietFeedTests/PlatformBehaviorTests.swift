@@ -702,6 +702,7 @@ import UIKit
                 == .status(.init(state: .stalled, muted: false)))
         #expect(FacebookReels.report(from: ["type": "facebookReels", "active": false]) == .left)
         #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "event": "liked"]) == .liked)
+        #expect(FacebookReels.report(from: ["type": "facebookReels", "active": true, "event": "tapped"]) == .tapped)
     }
 
     @Test func unknownOrContentCarryingReportsAreRejected() {

@@ -440,6 +440,8 @@
       if (target && target.closest && target.closest(controls)) { s.lastTap = null; return; }
       const item = reelItem(v);
       if (!item || !item.contains(target)) { s.lastTap = null; return; }
+      // A tap on the reel itself shows QuietFeed's Reels header for a moment (it stays hidden otherwise).
+      post({ type: 'facebookReels', active: true, event: 'tapped' });
       const now = Date.now();
       const last = s.lastTap;
       s.lastTap = { ...reelSnapshot(v), at: now, x: touch.clientX, y: touch.clientY };
