@@ -213,9 +213,13 @@ struct PlatformScreen: View {
         model.currentURL?.path == "/watch" ? max(0, floatingHeaderTopInset - webFrame.minY) : 0
     }
     /// On Reels the header stays out of the picture until the person taps the reel, then hides again after a few
-    /// seconds. With VoiceOver it always stays, so Back and Search remain reachable.
+    /// seconds or on the next tap. With VoiceOver it always stays, so Back and Search remain reachable.
     @State private var reelHeaderShown = false
     @State private var reelHeaderHide: Task<Void, Never>?
+    private func toggleReelHeader() {
+        reelHeaderHide?.cancel()
+        if reelHeaderShown { reelHeaderShown = false } else { showReelHeader() }
+    }
     private func showReelHeader() {
         reelHeaderHide?.cancel()
         reelHeaderShown = true
@@ -599,7 +603,7 @@ struct PlatformScreen: View {
                     }
                 }
                 .onChange(of: model?.facebookReelsLikes ?? 0) { _, _ in if isFacebookReels { showReelLikeBurst() } }
-                .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { showReelHeader() } }
+                .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { toggleReelHeader() } }
                 .onChange(of: isFacebookReels) { _, _ in
                     reelHeaderHide?.cancel()
                     reelHeaderShown = false

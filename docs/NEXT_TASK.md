@@ -2,7 +2,7 @@
 
 ## Facebook Reels follow-up and the device checklist (2026-12-14)
 
-⌘B and ⌘U are green after QF-118 (301 of 302 Swift tests passed, 1 skipped; 581 of 581 JS; see TEST_STATUS). Reels was checked on the simulator: full height, tap-to-show header, swipes, comments layer and Back all work. 1) On a signed-in physical iPhone, run the QF-FB-REELS-001 checklist below: rotation, background and return, offline and slow-network notices, double-tap Like, sound carry-over, and provider actions. Then run the QF-107 to QF-116 checklist. Record results in TEST_STATUS.md and PROVIDER_FEATURE_PARITY.md. 2) Optional: a second tap while the Reels header shows could hide it at once; today it hides after 3 s.
+⌘B and ⌘U are green after QF-118 (301 of 302 Swift tests passed, 1 skipped; 581 of 581 JS; see TEST_STATUS). Reels was checked on the simulator: full height, tap-to-show header, swipes, comments layer and Back all work. 1) On a signed-in physical iPhone, run the QF-FB-REELS-001 checklist below: rotation, background and return, offline and slow-network notices, double-tap Like, sound carry-over, and provider actions. Then run the QF-107 to QF-116 checklist. Record results in TEST_STATUS.md and PROVIDER_FEATURE_PARITY.md.
 
 ## QF-118 — One closed-dialog rule (2026-12-14)
 
