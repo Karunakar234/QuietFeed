@@ -132,7 +132,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Reels (QF-FB-REELS-001, 2026-12-14). Facebook's own web player and controls in the existing signed-in WKWebView; `Scripts/FacebookReels.js` coordinates playback, `FacebookReels` validates its reports. Status per item:
   - **Implemented, fixture-tested, device pending (IVP):**
     - Reel detection on `/reel` and `/reels`, including in-page navigation.
-    - Edge-to-edge reel: Facebook's fixed viewer heights are fitted to the screen and its own title bar and top shade are hidden (simulator-verified). The compact glass Reels header (Back, Reels, Search, Menu, Close and page actions) stays hidden until a tap on the reel, then hides after 3 s; it is always shown with VoiceOver (tap-to-show not yet checked on the simulator). Bottom navigation is hidden until you leave Reels.
+    - Edge-to-edge reel: Facebook's fixed viewer heights are fitted to the screen and its own title bar and top shade are hidden (simulator-verified). The compact glass Reels header (Back, Reels, Search, Menu, Close and page actions) stays hidden until a tap on the reel, then hides after 3 s; it is always shown with VoiceOver (simulator-verified). Bottom navigation is hidden until you leave Reels.
     - One playing reel at a time: off-screen and stray videos are paused; the visible reel resumes after a swipe, a comment sheet or a return from the background, never over your own pause.
     - Sound choice carried to the next reel; replay when a reel ended without advancing; next reel preloaded with the standard `preload` hint.
     - Playback position restored when a comment sheet resets it.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Reels simulator check and green build after QF-118 (2026-12-14)
+
+⌘B and ⌘U pass (301 of 302 Swift tests, 1 probe skipped) and the full JS suite passes (581). On the iPhone 17 simulator, Reels passed all five checks: header, no line, comments, swiping and Back. The comment-page spinner and the restart on swipe-back are Facebook's own behaviour. No code changes.
+
 ## Facebook Reels: full-height viewer and tap-to-show header (2026-12-14)
 
 Facebook sizes its reel viewer once, while QuietFeed's feed bars cover the page (frame 694 pt, reels 644 pt on an 874 pt screen), and never measures again. That left a black band of about 140 pt. `FacebookReels.js` now overrides those fixed heights to the screen height with one stylesheet; its marks are re-applied after Facebook re-renders. While the fit is active, Facebook's own Reels title bar and the top shade on each reel are hidden. QuietFeed's Reels header is now hidden on reels; a single tap on the reel reports `tapped`, which shows it for 3 s. With VoiceOver it always shows. Simulator (iPhone 17): the reel fills 0–874, Facebook's bar is gone, and swipes land on one whole reel at a time and play. Tap-to-show is not yet checked on the simulator.
