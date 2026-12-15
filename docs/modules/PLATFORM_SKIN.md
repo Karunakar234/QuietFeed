@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-118 — One closed-dialog rule (2026-12-14)
+
+Edit the closed-dialog rule only in `Scripts/ClosedDialog.js`. `WebModel.closedDialogSource` is prefixed to `siteShortcutScript`, `playerActionScript` and `miniVideoStatusScript`, and interpolated as `\(Self.closedDialogSource)` into the setMiniPlayerMode and startPictureInPicture literals. JS tests load it the same way: the `extract()` helper substitutes the interpolation. This supersedes the QF-117 note about editing five copies.
+
 ## QF-117 — Closed-dialog contract (2026-12-14)
 
 To change the closed-dialog rule, edit all five `shownModal()` copies (SiteShortcut, PlayerAction, MiniVideoStatus and two WebModel.swift literals) identically; `every shownModal copy is the same code` enforces this. The related ancestor checks in SiteShortcut `displayed()`, PlayerAction and WebsiteSearch/PageCheck `visible()`, and FacebookReels `dialogVisible()` are not text-identical, because their scope differs. Their behaviour is covered by the per-provider fixtures.

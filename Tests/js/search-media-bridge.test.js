@@ -7,7 +7,8 @@ const source = require('node:fs').readFileSync(require('node:path').resolve(__di
 function extract(anchor) {
   const start = source.indexOf(anchor);
   assert.ok(start !== -1, anchor);
-  return source.slice(start).split('"""')[1];
+  // The app interpolates the shared closed-dialog rule into these Swift-embedded scripts.
+  return source.slice(start).split('"""')[1].replaceAll('\\(Self.closedDialogSource)',bundledScript('ClosedDialog'));
 }
 const search = bundledScript('WebsiteSearch');
 function miniScript(enabled,streaming) {
@@ -17,7 +18,7 @@ function miniScript(enabled,streaming) {
 }
 const mini = miniScript(true,false);
 const miniStatus = (w,toggle=false) =>
-  w.eval('(async function(toggle){'+bundledScript('MiniVideoStatus')+'})')(toggle);
+  w.eval('(async function(toggle){'+bundledScript('ClosedDialog')+'\n'+bundledScript('MiniVideoStatus')+'})')(toggle);
 const rememberFor = twitch => extract('func notePlaybackBeforeBackground').replaceAll('\\(twitch ? "true" : "false")',String(twitch)).replaceAll('\\(backgroundGeneration)', '7');
 const remember = rememberFor(false);
 const resume = extract('func continuePlaybackInBackground').replaceAll('\\(generation)', '7');
@@ -168,7 +169,7 @@ test('Picture in Picture selects active video and respects provider denial',asyn
   assert.equal(await start(),false);
 });
 
-const controls = bundledScript('PlayerAction');
+const controls = bundledScript('ClosedDialog')+'\n'+bundledScript('PlayerAction');
 const command = (w, service, action, value=0, token='') =>
   w.eval('(async function(service,action,value,token){'+controls+'})')(service,action,value,token);
 const siteSearch = (w,q) => w.eval('(async function(expectedHost,query,requestID){'+search+'})')(w.location.hostname,q,'q2');
@@ -312,7 +313,7 @@ test('YouTube bars return only when both native and HTML fullscreen end',()=>{
   assert.deepEqual(changes,[true,false]);
 });
 
-const shortcuts = bundledScript('SiteShortcut');
+const shortcuts = bundledScript('ClosedDialog')+'\n'+bundledScript('SiteShortcut');
 function siteItems(w,social=false,selection='',id='scan',host=w.location.hostname) {
   return Array.from(w.eval('(function(expectedHost,social,selection,requestID){'+shortcuts+'})')(host,social,selection,id));
 }
@@ -633,27 +634,26 @@ test('page check ignores a sheet faded out on its wrapper but not one fading in'
   assert.equal(pageCheck(w).obstructed,true);
   w.close();
 });
-// One closed-dialog rule, copied into each standalone bridge (they cannot share code at runtime).
-// These two tests keep the copies identical and agreeing on the same cases until one source replaces them.
-test('every shownModal copy is the same code',()=>{
+// One closed-dialog rule, in Scripts/ClosedDialog.js, loaded by every caller the way WebModel.swift loads it.
+test('the closed-dialog rule has one source and every caller loads it',()=>{
   const fs=require('node:fs'), path=require('node:path');
-  const root=path.resolve(__dirname,'../../QuietFeed/Web');
-  const copies=[];
-  for (const file of ['Scripts/SiteShortcut.js','Scripts/PlayerAction.js','Scripts/MiniVideoStatus.js','WebModel.swift']) {
-    const text=fs.readFileSync(path.join(root,file),'utf8');
-    let from=0, at;
-    while ((at=text.indexOf('function shownModal() {',from))!==-1) {
-      let depth=0, end=at;
-      for (; end<text.length; end++) {
-        if (text[end]==='{') depth++;
-        if (text[end]==='}' && --depth===0) break;
-      }
-      copies.push([file,text.slice(at,end+1).split('\n').map(line=>line.trim()).join('\n')]);
-      from=end;
-    }
+  const root=path.resolve(__dirname,'../../QuietFeed');
+  const files=[];
+  const walk=dir=>{for (const e of fs.readdirSync(dir,{withFileTypes:true})) {
+    const f=path.join(dir,e.name);
+    if (e.isDirectory()) walk(f); else if (/\.(js|swift)$/.test(e.name)) files.push(f);
+  }};
+  walk(root);
+  const defining=files.filter(f=>fs.readFileSync(f,'utf8').includes('function shownModal('));
+  assert.deepEqual(defining.map(f=>path.basename(f)),['ClosedDialog.js']);
+  const swift=fs.readFileSync(path.join(root,'Web/WebModel.swift'),'utf8');
+  for (const name of ['SiteShortcut','PlayerAction','MiniVideoStatus'])
+    assert.ok(swift.includes('closedDialogSource + "\\n" + BundledScript.source("'+name+'")'),name+' must load ClosedDialog first');
+  const quotes='"'.repeat(3);
+  for (const fn of ['func setMiniPlayerMode','func startPictureInPicture']) {
+    const literal=swift.slice(swift.indexOf(fn)).split(quotes)[1];
+    assert.ok(literal.includes('\\(Self.closedDialogSource)'),fn+' must interpolate ClosedDialog');
   }
-  assert.equal(copies.length,5,'SiteShortcut, PlayerAction, MiniVideoStatus and two WebModel.swift scripts');
-  for (const [file,code] of copies) assert.equal(code,copies[0][1],file+' differs from '+copies[0][0]);
 });
 
 test('shortcuts, the mini-player, Picture in Picture and music controls agree on which dialogs are open',async()=>{

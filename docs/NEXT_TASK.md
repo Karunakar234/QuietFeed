@@ -1,5 +1,13 @@
 # Next Task
 
+## QF-118 — One closed-dialog rule (2026-12-14)
+
+1) Run ⌘B and ⌘U again: QF-118 changed WebModel.swift (one new static, three prefixed script loads, two interpolations). 2) On a signed-in iPhone, work through the device checklist (QF-107 to QF-116), and record results in TEST_STATUS.md and PROVIDER_FEATURE_PARITY.md. Fix any failure before new work.
+
+## QF-118 — Single source for the closed-dialog rule (2026-12-14)
+
+⌘U passed on the iOS 27.2 simulator (281 of 281; see TEST_STATUS), so the Swift from QF-109 to QF-117 compiles. Move `shownModal()` into a bundled `ClosedDialog.js`. Load it ahead of SiteShortcut, PlayerAction and MiniVideoStatus, and in the two WebModel.swift scripts. Behaviour must not change: the contract tests and the 580-test JS suite are the guard. Then build again. Still open: the device checklist (QF-107 to QF-116) on a signed-in iPhone.
+
 ## QF-117 — Closed-dialog contract (2026-12-14)
 
 1) In Xcode, run ⌘B and ⌘U on a simulator. CI's green iOS job does not count, because it skips Swift on hosted runners (see TEST_STATUS). Setting QUIETFEED_MACOS_RUNNER to a Mac with Xcode 27.2 would make every push compile. The Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113 and have not been compiled. 2) On a signed-in iPhone, work through the device checklist (QF-107 to QF-116). Record results in TEST_STATUS.md and PROVIDER_FEATURE_PARITY.md, and fix any failure first. 3) Only after a green build: move `shownModal()` into a bundled `ClosedDialog.js`, prepend it where the five copies live, and keep the contract tests green.

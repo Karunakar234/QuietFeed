@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-118 — One closed-dialog rule (2026-12-14)
+
+The five `shownModal()` copies were replaced by `Scripts/ClosedDialog.js`, which is prepended or interpolated where they lived. A test enforces one definition and checks that every caller loads it.
+
 ## QF-117 — Closed-dialog contract (2026-12-14)
 
 Added contract tests: the five `shownModal()` copies must match textually, and shortcuts, mini mode, Picture in Picture and the music dock must agree on eleven open and closed dialog cases.

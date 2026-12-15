@@ -201,7 +201,9 @@ final class WebModel: NSObject {
         return SiteShortcut.allCases.filter { labels.contains($0.rawValue) }
     }
 
-    static let siteShortcutScript = BundledScript.source("SiteShortcut")
+    /// Shared by every script that must not act through an open dialog (see Scripts/ClosedDialog.js).
+    static let closedDialogSource = BundledScript.source("ClosedDialog")
+    static let siteShortcutScript = closedDialogSource + "\n" + BundledScript.source("SiteShortcut")
 
     /// Opens Facebook's own search (its control or search page) from QuietFeed's Facebook header.
     func openFacebookSearch() {
@@ -1084,7 +1086,7 @@ final class WebModel: NSObject {
     // chrome hidden until both have left fullscreen, regardless of event order.
     static let youtubePresentationSource = BundledScript.source("YoutubePresentation")
 
-    static let playerActionScript = BundledScript.source("PlayerAction")
+    static let playerActionScript = closedDialogSource + "\n" + BundledScript.source("PlayerAction")
 
     var hasTrackControls: Bool { TrackButtons.forPlatform(platform.id) != nil }
 
@@ -1204,7 +1206,7 @@ final class WebModel: NSObject {
         return !Task.isCancelled && !hasShutdown && webView.url == url && result as? Bool == true
     }
 
-    static let miniVideoStatusScript = BundledScript.source("MiniVideoStatus")
+    static let miniVideoStatusScript = closedDialogSource + "\n" + BundledScript.source("MiniVideoStatus")
 
     /// Shows only the active video inside this same WebView while the in-app mini-player is
     /// visible. Removing the class restores the page and scroll position without navigating,
@@ -1222,27 +1224,7 @@ final class WebModel: NSObject {
         }
         webView.evaluateJavaScript("""
         (function () {
-          function shownModal() {
-            // Sites may hide a dismissed dialog instead of removing it.
-            const mini = document.documentElement.classList.contains('quietfeed-mini-player');
-            return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
-              if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
-              if (getComputedStyle(m).visibility === 'hidden' &&
-                  // Mini mode hides the page with visibility too, so there it only closes a dialog
-                  // that was already hidden, and unchanged, when mini mode began.
-                  (!mini || window.__quietFeedMiniClosedModals?.get(m) === m.className + '|' + (m.getAttribute('style') || ''))) return false;
-              for (let n = m; n; n = n.parentElement) {
-                const style = getComputedStyle(n);
-                // A faded-out sheet that no longer takes taps is closed; one fading in still takes them.
-                if (style.display === 'none' || (style.opacity === '0' && style.pointerEvents === 'none')) return false;
-              }
-              // A drawer moved fully offscreen is closed; a zero-size wrapper is not.
-              const r = m.getBoundingClientRect();
-              if ((r.width > 0 && (r.right <= 0 || r.left >= innerWidth)) ||
-                  (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight))) return false;
-              return true;
-            });
-          }
+          \(Self.closedDialogSource)
           var selectedVideo = null;
           if (\(enabled ? "true" : "false")) {
             var streaming = \(streaming ? "true" : "false");
@@ -1443,27 +1425,7 @@ final class WebModel: NSObject {
                 return
             }
             let value = try? await self.webView.callAsyncJavaScript("""
-            function shownModal() {
-              // Sites may hide a dismissed dialog instead of removing it.
-              const mini = document.documentElement.classList.contains('quietfeed-mini-player');
-              return Array.from(document.querySelectorAll('dialog[open],[aria-modal="true"]')).some(m => {
-                if (m.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
-                if (getComputedStyle(m).visibility === 'hidden' &&
-                    // Mini mode hides the page with visibility too, so there it only closes a dialog
-                    // that was already hidden, and unchanged, when mini mode began.
-                    (!mini || window.__quietFeedMiniClosedModals?.get(m) === m.className + '|' + (m.getAttribute('style') || ''))) return false;
-                for (let n = m; n; n = n.parentElement) {
-                  const style = getComputedStyle(n);
-                  // A faded-out sheet that no longer takes taps is closed; one fading in still takes them.
-                  if (style.display === 'none' || (style.opacity === '0' && style.pointerEvents === 'none')) return false;
-                }
-                // A drawer moved fully offscreen is closed; a zero-size wrapper is not.
-                const r = m.getBoundingClientRect();
-                if ((r.width > 0 && (r.right <= 0 || r.left >= innerWidth)) ||
-                    (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight))) return false;
-                return true;
-              });
-            }
+            \(Self.closedDialogSource)
             if (document.pictureInPictureEnabled === false || document.pictureInPictureElement || document.fullscreenElement ||
                 shownModal()) return false;
             if (music && location.origin !== 'https://music.youtube.com') return false;

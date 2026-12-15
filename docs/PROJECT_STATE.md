@@ -1,5 +1,9 @@
 # Project State
 
+## QF-118 — One closed-dialog rule (2026-12-14)
+
+⌘U passed on the iOS 27.2 simulator (281 of 281), so the Swift from QF-109 to QF-117 compiles. `shownModal()` now lives only in `Scripts/ClosedDialog.js`. WebModel loads it ahead of SiteShortcut, PlayerAction and MiniVideoStatus, and interpolates it into setMiniPlayerMode and startPictureInPicture. The behaviour contract passes unchanged. This changes Swift again, so it needs one more ⌘B and ⌘U. The device checklist is still pending.
+
 ## QF-117 — Closed-dialog contract (2026-12-14)
 
 The five `shownModal()` copies are now held together by tests instead of code sharing. One test fails, naming the file, if any copy differs from the others; a one-character change to PlayerAction was caught. Another runs eleven dialog cases through shortcuts, mini mode, Picture in Picture and the music dock and requires them to agree. No app code changed. The Xcode build and device pass are still pending. Moving the copies to a single bundled source needs Swift loading changes, so it waits for a green build.
