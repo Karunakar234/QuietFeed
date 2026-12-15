@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-117 closed-dialog contract | cd Tests/js && npm test | 2026-12-14 | QF-117 | 580 | 580 | 0 | 0 | Node 22, jsdom. The copy-identity test was checked by temporarily changing one character in PlayerAction.js; it failed and named the file, then the file was restored. No app code changed; no Xcode build or native run. |
 | QF-116 Reels sheets | cd Tests/js && npm test | 2026-12-14 | QF-116 | 578 | 578 | 0 | 0 | Node 22, jsdom. Four Reels closed-sheet cases failed before the fix; the fading-in case passed before and after. Six Facebook, Instagram and TikTok shared-rule cases passed without code changes. No Xcode build or native run. |
 | QF-115 search after sheets | cd Tests/js && npm test | 2026-12-14 | QF-115 | 567 | 567 | 0 | 0 | Node 22, jsdom. Three search cases and one Page Check case failed before the fix; three shortcut and mini-player cases passed before and after (one fixture label corrected first). No Xcode build or native run. |
 | QF-114 music panels | cd Tests/js && npm test | 2026-12-14 | QF-114 | 560 | 560 | 0 | 0 | Node 22, jsdom with stubbed offscreen positions. Five new cases failed before the fix. No Xcode build or native run. |

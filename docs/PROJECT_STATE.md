@@ -1,5 +1,9 @@
 # Project State
 
+## QF-117 — Closed-dialog contract (2026-12-14)
+
+The five `shownModal()` copies are now held together by tests instead of code sharing. One test fails, naming the file, if any copy differs from the others; a one-character change to PlayerAction was caught. Another runs eleven dialog cases through shortcuts, mini mode, Picture in Picture and the music dock and requires them to agree. No app code changed. The Xcode build and device pass are still pending. Moving the copies to a single bundled source needs Swift loading changes, so it waits for a green build.
+
 ## QF-116 — Reels sheets that close without leaving (2026-12-14)
 
 Facebook Reels treated any rendered comment, share or More sheet as open. A sheet closed by fading out, becoming invisible, moving offscreen or sitting inside an aria-hidden wrapper therefore kept Reels in sheet mode: no double tap, no resume and no restored position. Its observer also ignored class, style, aria-hidden and inert changes. Both are fixed, and a sheet still fading in keeps Reels as Facebook set it. Shared search, shortcut, mini-player and Picture in Picture rules already handled these sheets on Facebook, Instagram and TikTok and now have regression cases. This completes the closed-panel review across all providers. The Xcode build and device checks are still pending.

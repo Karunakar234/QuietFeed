@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-117 — Closed-dialog contract (2026-12-14)
+
+1) In Xcode, run ⌘B and ⌘U on a simulator. The Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113 and have not been compiled. 2) On a signed-in iPhone, work through the device checklist (QF-107 to QF-116). Record results in TEST_STATUS.md and PROVIDER_FEATURE_PARITY.md, and fix any failure first. 3) Only after a green build: move `shownModal()` into a bundled `ClosedDialog.js`, prepend it where the five copies live, and keep the contract tests green.
+
 ## QF-116 — Reels sheets that close without leaving (2026-12-14)
 
 Stop adding fixture-only fixes until native validation catches up. 1) Build in Xcode and run ⌘U; the Swift-embedded mini-player and Picture in Picture scripts changed in QF-109 and QF-111 to QF-113. 2) Work through the device checklist (QF-107 to QF-116) on a signed-in iPhone, and record results in TEST_STATUS.md and PROVIDER_FEATURE_PARITY.md. 3) Then consolidate the closed-dialog rule into one source: a bundled `ClosedDialog.js` that is prepended to SiteShortcut, PlayerAction, MiniVideoStatus, WebsiteSearch, PageCheck and FacebookReels, and that is also used to build the two WebModel.swift literals. Behaviour must not change, and the existing suite is the guard.

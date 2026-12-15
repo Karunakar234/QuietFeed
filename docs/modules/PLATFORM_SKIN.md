@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-117 — Closed-dialog contract (2026-12-14)
+
+To change the closed-dialog rule, edit all five `shownModal()` copies (SiteShortcut, PlayerAction, MiniVideoStatus and two WebModel.swift literals) identically; `every shownModal copy is the same code` enforces this. The related ancestor checks in SiteShortcut `displayed()`, PlayerAction and WebsiteSearch/PageCheck `visible()`, and FacebookReels `dialogVisible()` are not text-identical, because their scope differs. Their behaviour is covered by the per-provider fixtures.
+
 ## QF-116 — Reels sheets that close without leaving (2026-12-14)
 
 `FacebookReels.js` `dialogVisible()` follows `shownModal()` with one difference: it covers `[role="dialog"]` as well as `[aria-modal="true"]`, and still excludes QuietFeed's own app-prompt marker. Its MutationObserver now also watches `aria-hidden`, `inert`, `class` and `style`. Those changes schedule a pass only when the changed node is, contains or sits inside a sheet. The closed-dialog rule now exists in seven places (five `shownModal()` copies, SiteShortcut `displayed()` and the Reels check). A shared source is the next cleanup.

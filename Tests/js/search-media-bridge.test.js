@@ -633,6 +633,66 @@ test('page check ignores a sheet faded out on its wrapper but not one fading in'
   assert.equal(pageCheck(w).obstructed,true);
   w.close();
 });
+// One closed-dialog rule, copied into each standalone bridge (they cannot share code at runtime).
+// These two tests keep the copies identical and agreeing on the same cases until one source replaces them.
+test('every shownModal copy is the same code',()=>{
+  const fs=require('node:fs'), path=require('node:path');
+  const root=path.resolve(__dirname,'../../QuietFeed/Web');
+  const copies=[];
+  for (const file of ['Scripts/SiteShortcut.js','Scripts/PlayerAction.js','Scripts/MiniVideoStatus.js','WebModel.swift']) {
+    const text=fs.readFileSync(path.join(root,file),'utf8');
+    let from=0, at;
+    while ((at=text.indexOf('function shownModal() {',from))!==-1) {
+      let depth=0, end=at;
+      for (; end<text.length; end++) {
+        if (text[end]==='{') depth++;
+        if (text[end]==='}' && --depth===0) break;
+      }
+      copies.push([file,text.slice(at,end+1).split('\n').map(line=>line.trim()).join('\n')]);
+      from=end;
+    }
+  }
+  assert.equal(copies.length,5,'SiteShortcut, PlayerAction, MiniVideoStatus and two WebModel.swift scripts');
+  for (const [file,code] of copies) assert.equal(code,copies[0][1],file+' differs from '+copies[0][0]);
+});
+
+test('shortcuts, the mini-player, Picture in Picture and music controls agree on which dialogs are open',async()=>{
+  const cases=[
+    ['<div role="dialog" aria-modal="true"></div>',true],
+    ['<dialog open></dialog>',true],
+    ['<div role="dialog" aria-modal="true" style="opacity:0"></div>',true],
+    ['<div role="dialog" aria-modal="true" class="top"></div>',true],
+    ['<div role="dialog" aria-modal="true" hidden></div>',false],
+    ['<div inert><div role="dialog" aria-modal="true"></div></div>',false],
+    ['<div aria-hidden="true"><div role="dialog" aria-modal="true"></div></div>',false],
+    ['<div style="display:none"><div role="dialog" aria-modal="true"></div></div>',false],
+    ['<div style="opacity:0;pointer-events:none"><div role="dialog" aria-modal="true"></div></div>',false],
+    ['<div role="dialog" aria-modal="true" style="visibility:hidden"></div>',false],
+    ['<div role="dialog" aria-modal="true" class="offscreen"></div>',false]
+  ];
+  const place=w=>{
+    const top=w.document.querySelector('.top'), off=w.document.querySelector('.offscreen');
+    if (top) top.getBoundingClientRect=()=>({width:390,height:0,top:0,bottom:0,left:0,right:390});
+    if (off) off.getBoundingClientRect=()=>({width:390,height:500,top:0,bottom:500,left:w.innerWidth,right:w.innerWidth+390});
+  };
+  for (const [dialog,open] of cases) {
+    const w=page('<nav><a href="/live">Live TV</a></nav><video></video>'+dialog,'https://www.netflix.com/');
+    place(w);
+    const video=media(w.document.querySelector('video'));
+    video.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=video;};
+    assert.deepEqual(siteItems(w),open ? [] : ['Live TV'],'shortcuts: '+dialog);
+    assert.equal(w.eval(miniScript(true,false)),!open,'mini-player: '+dialog);
+    if (!open) assert.equal(w.eval(miniScript(false,false)),true);
+    assert.equal(await startPiP(w),!open,'Picture in Picture: '+dialog);
+    w.close();
+    const bar='<div class="Tuner"><button aria-label="Pause"></button><span data-qa="playing_track_title">Title</span></div>';
+    const m=page(bar+dialog,'https://www.pandora.com/');
+    place(m);
+    assert.equal(await command(m,'pandora','inspect')===null,open,'music controls: '+dialog);
+    m.close();
+  }
+});
+
 test('page checks return only fixed boolean flags across the provider registry without changing the page',()=>{
   const registry=JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../QuietFeed/Filtering/rules.json'),'utf8'));
   const keys=['audio','banner','launcher','pip','playing','search','shelf','style','video'];

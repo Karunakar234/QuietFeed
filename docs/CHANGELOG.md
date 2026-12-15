@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-117 — Closed-dialog contract (2026-12-14)
+
+Added contract tests: the five `shownModal()` copies must match textually, and shortcuts, mini mode, Picture in Picture and the music dock must agree on eleven open and closed dialog cases.
+
 ## QF-116 — Reels sheets that close without leaving (2026-12-14)
 
 Facebook Reels uses the shared closed-dialog rule (hidden, inert or aria-hidden; faded and untappable; offscreen; visibility outside mini mode) and observes sheet-related class, style and hiding changes.
