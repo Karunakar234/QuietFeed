@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube video panel no longer slides sideways (2026-12-16)
+
+On YouTube watch and Shorts pages the web view now snaps any sideways offset back (`PlatformTabs.locksSidewaysPanning`). Vertical scrolling and bounce are unchanged, keeping YouTube's Dec 11 page behaviour. While a video uses QuietFeed's in-window full screen, the page behind it can't scroll and any zoom is reset; the web view is never left frozen when the container goes away. On the iPhone 17 simulator, three sideways swipes inline and two swipes in full screen did not move the video, and vertical scrolling worked. YouTube's full screen on iPhone is WebKit's native player. Leaving it took three Close taps and restarted the video at 0:01, which is being looked into separately.
+
 ## YouTube chips no longer cover a tall video (2026-12-16)
 
 On a portrait video the watch page's "All · Related · For you" row was pinned at the bottom of `.player-container`, which is shorter than the player, so it covered the lower half of the video and its full-screen button (owner's iPhone screenshot). The row is now pinned at the lowest edge of `.player-container`, `#movie_player`, `.html5-video-player` and the video. Only rows sitting lower than the player are moved, as before. jsdom covers the tall-video case. The simulator account shows no chip row, so the check is on the owner's iPhone.

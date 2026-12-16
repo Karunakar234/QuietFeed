@@ -487,6 +487,18 @@ import UIKit
         #expect(!still("facebook", "https://m.facebook.com/"))
     }
 
+    @Test func youTubeVideoPanelsNeverSlideSideways() {
+        let locked = { (id: String, url: String) in PlatformTabs.locksSidewaysPanning(platformID: id, url: URL(string: url)) }
+        #expect(locked("youtube", "https://m.youtube.com/watch?v=abc"))
+        #expect(locked("youtube", "https://m.youtube.com/shorts/abc"))
+        #expect(locked("instagram", "https://www.instagram.com/reels/abc/"))
+        #expect(!locked("youtube", "https://m.youtube.com/"))
+        #expect(!locked("youtube", "https://m.youtube.com/results?search_query=a"))
+        #expect(!locked("youtube", "https://youtube.example.com/watch?v=abc"))
+        #expect(!locked("youtube", "http://m.youtube.com/watch?v=abc"))
+        #expect(!locked("youtube_music", "https://music.youtube.com/watch?v=abc"))
+    }
+
     @Test func everyVideoProviderUsesFullScreenOnlyAfterMediaIsDetected() {
         #expect(PlatformTabs.isVideoProvider("netflix"))
         #expect(PlatformTabs.isVideoProvider("amazon_prime"))

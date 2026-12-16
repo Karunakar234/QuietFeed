@@ -640,6 +640,17 @@ enum PlatformTabs {
         isVideoPage(platformID: platformID, url: url)
     }
 
+    /// Pages whose video panel must never slide sideways under a finger: every page that holds still, plus the
+    /// YouTube watch and Shorts pages. Only horizontal panning is stopped there; YouTube keeps its vertical
+    /// scrolling and bounce (its Dec 11 page behaviour).
+    static func locksSidewaysPanning(platformID: String, url: URL?) -> Bool {
+        if holdsVideoStill(platformID: platformID, url: url) { return true }
+        guard platformID == "youtube", url?.scheme == "https",
+              let host = url?.host?.lowercased(), host == "m.youtube.com" || host == "www.youtube.com" else { return false }
+        let path = url?.path ?? ""
+        return path == "/watch" || path.hasPrefix("/shorts/")
+    }
+
     /// YouTube and YouTube Music keep the Dec 11 (`ad6a156`) chrome: auto-hiding bars, no full-screen video
     /// mode, 48 pt header and the larger footer. The later QF-SOCIAL-073…077 changes were reverted for them.
     static func usesClassicYouTubeChrome(_ platformID: String) -> Bool {
