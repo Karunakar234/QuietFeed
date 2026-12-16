@@ -479,7 +479,14 @@ final class WebModel: NSObject {
             if (!inScope(location) || location.pathname !== '/watch') return;
             var player = document.querySelector('.player-container');
             if (!player) return;
+            // A tall (portrait) video makes YouTube's player and video taller than .player-container, so the row
+            // is pinned at the lowest edge of any of them; otherwise it covered the video and its full-screen button.
             var edge = Math.round(player.getBoundingClientRect().bottom);
+            var parts = player.querySelectorAll('#movie_player, .html5-video-player, video');
+            for (var p = 0; p < parts.length; p++) {
+                var rect = parts[p].getBoundingClientRect();
+                if (rect.height > 0 && rect.bottom > edge) edge = Math.round(rect.bottom);
+            }
             if (edge <= 0) return;
             var chips = document.querySelectorAll('.ytChipShapeChip, ytm-chip-cloud-chip-renderer, [class*="chip-bar"]');
             var seen = [];

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube chips no longer cover a tall video (2026-12-16)
+
+On a portrait video the watch page's "All · Related · For you" row was pinned at the bottom of `.player-container`, which is shorter than the player, so it covered the lower half of the video and its full-screen button (owner's iPhone screenshot). The row is now pinned at the lowest edge of `.player-container`, `#movie_player`, `.html5-video-player` and the video. Only rows sitting lower than the player are moved, as before. jsdom covers the tall-video case. The simulator account shows no chip row, so the check is on the owner's iPhone.
+
 ## Picture in Picture when leaving the app (2026-12-15)
 
 Leaving QuietFeed (Home, app switcher) while a video plays now asks for Picture in Picture through the existing `startPictureInPicture`, while the app is still inactive, because iOS refuses once it is in the background. It applies only to video providers that allow PiP and to a playing, visible video; music apps keep their background audio. Returning puts the video back in the page. The iPhone 17 simulator cannot confirm this: its WebKit reports `pictureInPictureEnabled=false`, and the existing PiP button fails there the same way. Device check pending.

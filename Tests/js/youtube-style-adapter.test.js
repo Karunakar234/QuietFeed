@@ -156,15 +156,17 @@ test('the inline ⋮ wrapper is never styled as a sheet', () => {
 
 // Watch page: the pinned chips row kept YouTube's offset for its hidden 48px bar, leaving a gap under the player
 // where related videos showed through. It is pinned at the player's bottom edge instead.
-function watch(chipTop, url = 'https://m.youtube.com/watch?v=abc') {
+function watch(chipTop, url = 'https://m.youtube.com/watch?v=abc', videoBottom = 0) {
   const dom = new JSDOM(`<!doctype html><html><head></head><body>
-    <div class="player-container"></div>
+    <div class="player-container"><div id="movie_player"><video></video></div></div>
     <div id="row" style="position: sticky; top: ${chipTop}px"><div><button class="ytChipShapeChip">Related</button></div></div>
     <div id="other" style="position: sticky; top: 400px"><p>not a chip row</p></div>
   </body></html>`, { url, runScripts: 'outside-only' });
   const w = dom.window;
   w.Element.prototype.getBoundingClientRect = function () {
-    return this.classList.contains('player-container') ? { top: 0, bottom: 247, height: 247 } : { top: 0, bottom: 0, height: 0 };
+    if (this.classList.contains('player-container')) return { top: 0, bottom: 247, height: 247 };
+    if (this.tagName === 'VIDEO' && videoBottom) return { top: 0, bottom: videoBottom, height: videoBottom };
+    return { top: 0, bottom: 0, height: 0 };
   };
   w.eval(SOURCE);
   return dom;
@@ -176,6 +178,12 @@ test('the watch page chips row is pinned at the player bottom, closing the gap',
   assert.equal(row.style.top, '247px');
   assert.equal(row.style.getPropertyPriority('top'), 'important');
   assert.equal(dom.window.document.getElementById('other').style.top, '400px', 'rows without chips are untouched');
+  dom.window.close();
+});
+
+test('a tall video taller than the player container keeps the row below it, never over its controls', () => {
+  const dom = watch(410, 'https://m.youtube.com/watch?v=abc', 362);
+  assert.equal(dom.window.document.getElementById('row').style.top, '362px');
   dom.window.close();
 });
 
