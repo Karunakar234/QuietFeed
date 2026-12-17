@@ -1,5 +1,9 @@
 # Project State
 
+## QF-119 — Picture in Picture handoff (2026-12-17)
+
+YouTube, Twitch and Netflix fixtures reproduced Picture in Picture targeting a secondary video and overlapping WebKit presentation. Native Home, Control Center and return transitions and actual provider eligibility remain unverified.
+
 ## QF-118 — One closed-dialog rule (2026-12-14)
 
 ⌘U passed on the iOS 27.2 simulator (281 of 281), so the Swift from QF-109 to QF-117 compiles. `shownModal()` now lives only in `Scripts/ClosedDialog.js`. WebModel loads it ahead of SiteShortcut, PlayerAction and MiniVideoStatus, and interpolates it into setMiniPlayerMode and startPictureInPicture. The behaviour contract passes unchanged. This changes Swift again, so it needs one more ⌘B and ⌘U. The device checklist is still pending.

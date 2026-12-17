@@ -1786,3 +1786,65 @@ test('YouTube speed ignores marked previews and ambiguous player replacements',a
   second.closest('div').parentElement.classList.add('ad-interrupting');
   assert.equal(await command(w,'youtube','speed',1),null);
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['youtube','twitch','netflix'].includes(id)) continue;
+  function pair(t) {
+    const w=page('<video></video><video></video>',base_url);
+    t.after(()=>w.close());
+    const [first,second]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+    const calls=[];
+    for (const v of [first,second]) v.requestPictureInPicture=async()=>{
+      calls.push(v===first?'first':'second');
+      w.document.pictureInPictureElement=v;
+    };
+    return {w,first,second,calls};
+  }
+
+  test(id+' PiP excludes a marked preview even when it is audible',async t=>{
+    const {w,first,second,calls}=pair(t);
+    first.dataset.testid='preview';
+    second.muted=true;
+    assert.equal(await startPiP(w),true);
+    assert.deepEqual(calls,['second']);
+  });
+
+  test(id+' PiP stays on the pinned player when another video starts',async t=>{
+    const {w,first,second,calls}=pair(t);
+    first.paused=true;
+    assert.equal(w.eval(miniScript(true,true)),true);
+    first.style.setProperty('visibility','visible','important');
+    first.paused=false;
+    second.muted=true;
+    assert.equal(await startPiP(w),true);
+    assert.deepEqual(calls,['second']);
+  });
+
+  test(id+' PiP does not fall back after a pinned video changes or pauses',async t=>{
+    const {w,first,second,calls}=pair(t);
+    first.paused=true;
+    assert.equal(w.eval(miniScript(true,true)),true);
+    first.style.setProperty('visibility','visible','important');
+    first.paused=false;
+    second.paused=true;
+    assert.equal(await startPiP(w),false);
+    second.paused=false;
+    second.currentSrc='replacement';
+    assert.equal(await startPiP(w),false);
+    second.remove();
+    assert.equal(await startPiP(w),false);
+    assert.deepEqual(calls,[]);
+  });
+
+  test(id+' PiP waits for WebKit presentation to end on a sibling player',async t=>{
+    const {w,second,calls}=pair(t);
+    for (const mode of ['fullscreen','picture-in-picture']) {
+      second.webkitPresentationMode=mode;
+      assert.equal(await startPiP(w),false);
+    }
+    assert.deepEqual(calls,[]);
+    second.webkitPresentationMode='inline';
+    assert.equal(await startPiP(w),true);
+    assert.deepEqual(calls,['first']);
+  });
+}

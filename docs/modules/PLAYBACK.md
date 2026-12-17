@@ -1,5 +1,9 @@
 # Playback
 
+## QF-119 — Picture in Picture handoff (2026-12-17)
+
+Picture in Picture checks all document videos for WebKit fullscreen and existing Picture in Picture before requesting presentation. A mini-player handoff requires the original connected video, source, page URL and marker. If the player pauses, disappears or becomes ineligible, no other feed video is substituted. Provider permission checks remain in effect.
+
 ## QF-108 — Facebook Reels gestures and comments (2026-12-14)
 
 Facebook Reels requires two short single-touch taps on the same video, source and path. Movement beyond 32 CSS pixels, cancellation, a dialog transition or a new active Reel clears tap state. Comment recovery checks the same identity and requires more than half the video area in the viewport. Hidden, inert and aria-hidden items are excluded. Source and path stay in page memory. Reuse with identical source, path and element may be indistinguishable.

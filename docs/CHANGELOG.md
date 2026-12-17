@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-119 — Picture in Picture handoff (2026-12-17)
+
+Picture in Picture now stays with the pinned video and declines stale players, marked previews and overlapping WebKit presentations.
+
 ## YouTube video panel no longer slides sideways (2026-12-16)
 
 On YouTube watch and Shorts pages the web view now snaps any sideways offset back (`PlatformTabs.locksSidewaysPanning`). Vertical scrolling and bounce are unchanged, keeping YouTube's Dec 11 page behaviour. While a video uses QuietFeed's in-window full screen, the page behind it can't scroll and any zoom is reset; the web view is never left frozen when the container goes away. On the iPhone 17 simulator, three sideways swipes inline and two swipes in full screen did not move the video, and vertical scrolling worked. YouTube's full screen on iPhone is WebKit's native player. Leaving it took three Close taps and restarted the video at 0:01, which is being looked into separately.

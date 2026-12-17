@@ -1438,12 +1438,23 @@ final class WebModel: NSObject {
             if (document.pictureInPictureEnabled === false || document.pictureInPictureElement || document.fullscreenElement ||
                 shownModal()) return false;
             if (music && location.origin !== 'https://music.youtube.com') return false;
-            const selector = music ? '#movie_player video.html5-main-video,ytmusic-player video' : 'video';
+            // WebKit can change presentation before the document flags catch up.
+            const videos = Array.from(document.querySelectorAll('video'));
+            if (videos.some(v => v.webkitDisplayingFullscreen ||
+                ['fullscreen','picture-in-picture'].includes(v.webkitPresentationMode))) return false;
+            // A pinned video owns the handoff. Never substitute a feed card on pause or navigation.
+            const mini = window.__quietFeedMiniVideo;
+            const pinned = mini?.element?.deref?.();
+            if (mini && (!pinned?.isConnected || pinned.ownerDocument !== document ||
+                mini.url !== location.href || mini.source !== pinned.currentSrc ||
+                !pinned.matches('video.quietfeed-mini-player-video') || (mini.streaming && pinned.loop))) return false;
             let video = null, best = -1;
-            for (const candidate of document.querySelectorAll(selector)) {
+            for (const candidate of videos) {
+              if (mini && candidate !== pinned) continue;
+              if (music && !candidate.matches('#movie_player video.html5-main-video,ytmusic-player video')) continue;
               if (candidate.paused || candidate.ended || candidate.error || candidate.readyState < 2 ||
-                  !candidate.videoWidth || candidate.webkitDisplayingFullscreen ||
-                  candidate.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"]')) continue;
+                  !candidate.videoWidth ||
+                  candidate.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]')) continue;
               const rect = candidate.getBoundingClientRect(), style = getComputedStyle(candidate);
               const width = Math.min(innerWidth, rect.right) - Math.max(0, rect.left);
               const height = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);

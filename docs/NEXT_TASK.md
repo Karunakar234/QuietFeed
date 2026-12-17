@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-119 — Picture in Picture handoff (2026-12-17)
+
+On device, run the Picture in Picture checklist below with a pinned video, a competing feed preview and a paused player. Review YouTube fullscreen exit and scroll restoration separately. The reported playback restart and repeated Close taps still need native retesting. Keep signed-in Reels checks open.
+
 ## Device: Picture in Picture on leaving (2026-12-15)
 
 On a physical iPhone, play a YouTube video and press Home: it should continue in a PiP window, and reopening QuietFeed should put it back inline and playing. Also check: a paused video starts no PiP; pulling Control Center over a playing video (it may flash PiP); Twitch and a streaming provider; music apps (no PiP, audio continues). Record the results in TEST_STATUS.md.
