@@ -1,5 +1,9 @@
 # Playback
 
+## QF-120 — YouTube fullscreen exit (2026-12-17)
+
+The mobile YouTube bridge observes DOM removal only during native fullscreen. It checks the current video after synchronous DOM moves and ignores presentation events from other videos. HTML fullscreen still keeps the bars hidden independently. The bridge does not seek, reload, change scroll position or close native controls.
+
 ## QF-119 — Picture in Picture handoff (2026-12-17)
 
 Picture in Picture checks all document videos for WebKit fullscreen and existing Picture in Picture before requesting presentation. A mini-player handoff requires the original connected video, source, page URL and marker. If the player pauses, disappears or becomes ineligible, no other feed video is substituted. Provider permission checks remain in effect.
@@ -186,4 +190,3 @@ Prime does not support app-initiated PiP. Its presentation-stop callback now lea
   - `retryFacebookReel()` calls `window.__quietfeedFacebookReels.command('retry')`, which reloads only the reel's video element.
 - **Lifecycle:** history changes, `popstate`, `pagehide` and `pageshow` start or stop it, and stopping removes every listener, the observer and the timers.
 - **Limits:** English "Like" label for the double tap; signed-in device behaviour unverified.
-

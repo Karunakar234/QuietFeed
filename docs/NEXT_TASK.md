@@ -1,8 +1,8 @@
 # Next Task
 
-## QF-119 — Picture in Picture handoff (2026-12-17)
+## QF-120 — YouTube fullscreen exit (2026-12-17)
 
-On device, run the Picture in Picture checklist below with a pinned video, a competing feed preview and a paused player. Review YouTube fullscreen exit and scroll restoration separately. The reported playback restart and repeated Close taps still need native retesting. Keep signed-in Reels checks open.
+Retest a YouTube watch page on iPhone. Record playback time and vertical offset before fullscreen, exit once and compare position, scroll and bars. Check rotation and PiP separately. The reported repeated Close taps and playback restart still need native diagnosis. Continue the pinned-player and signed-in Reels checks below.
 
 ## Device: Picture in Picture on leaving (2026-12-15)
 

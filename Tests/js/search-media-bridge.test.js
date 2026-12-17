@@ -1848,3 +1848,62 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.deepEqual(calls,['first']);
   });
 }
+
+function youtubeFullscreen(t) {
+  const w=page('<div><video></video></div><video></video>','https://m.youtube.com/watch?v=one');
+  t.after(()=>w.close());
+  const changes=[];
+  w.webkit={messageHandlers:{stillfeed:{postMessage:msg=>changes.push(msg.active)}}};
+  w.eval(bundledScript('YoutubePresentation'));
+  const [video,other]=w.document.querySelectorAll('video');
+  video.dispatchEvent(new w.Event('webkitbeginfullscreen'));
+  return {w,video,other,changes};
+}
+
+test('YouTube restores bars when a removed player loses its native exit event',async t=>{
+  const {w,video,changes}=youtubeFullscreen(t);
+  video.parentElement.remove();
+  video.dispatchEvent(new w.Event('webkitendfullscreen'));
+  await Promise.resolve();
+  assert.deepEqual(changes,[true,false]);
+});
+
+test('YouTube accepts an inline mode change only from the active fullscreen player',t=>{
+  const {w,video,other,changes}=youtubeFullscreen(t);
+  const change=(v,mode)=>{
+    v.webkitPresentationMode=mode;
+    v.dispatchEvent(new w.Event('webkitpresentationmodechanged'));
+  };
+  change(other,'inline');
+  change(video,'fullscreen');
+  assert.deepEqual(changes,[true]);
+  change(video,'inline');
+  assert.deepEqual(changes,[true,false]);
+  video.dispatchEvent(new w.Event('webkitendfullscreen'));
+  assert.deepEqual(changes,[true,false]);
+});
+
+test('YouTube keeps bars hidden through reparenting and overlapping HTML fullscreen',async t=>{
+  const {w,video,changes}=youtubeFullscreen(t);
+  w.document.body.appendChild(video);
+  await Promise.resolve();
+  assert.deepEqual(changes,[true]);
+  w.document.webkitFullscreenElement=w.document.body;
+  video.remove();
+  await Promise.resolve();
+  assert.deepEqual(changes,[true]);
+  w.document.webkitFullscreenElement=null;
+  w.document.dispatchEvent(new w.Event('webkitfullscreenchange'));
+  assert.deepEqual(changes,[true,false]);
+});
+
+test('YouTube hands off fullscreen to PiP without ending a replacement player',async t=>{
+  const {w,video,other,changes}=youtubeFullscreen(t);
+  other.dispatchEvent(new w.Event('webkitbeginfullscreen'));
+  video.remove();
+  await Promise.resolve();
+  assert.deepEqual(changes,[true]);
+  other.webkitPresentationMode='picture-in-picture';
+  other.dispatchEvent(new w.Event('webkitpresentationmodechanged'));
+  assert.deepEqual(changes,[true,false]);
+});
