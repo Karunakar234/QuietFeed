@@ -860,3 +860,79 @@ struct PlaybackSleepTimerSection: View {
         }
     }
 }
+
+/// A floating Obsidian Glass segmented control: a clear glass capsule with the selected segment filled in a soft
+/// cyan, sliding between segments. Used for provider sections that map to real pages (Facebook Friends / Groups).
+struct GlassSegmentedControl: View {
+    struct Segment: Identifiable, Equatable {
+        let id: String
+        let title: String
+        var symbol: String? = nil
+    }
+
+    let segments: [Segment]
+    let selection: String?
+    let onSelect: (String) -> Void
+    @Namespace private var pill
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(segments) { segment in
+                let selected = segment.id == selection
+                Button {
+                    onSelect(segment.id)
+                } label: {
+                    HStack(spacing: 6) {
+                        if let symbol = segment.symbol {
+                            Image(systemName: symbol).accessibilityHidden(true)
+                        }
+                        Text(segment.title).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(selected ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.85))
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background {
+                        if selected {
+                            Capsule(style: .continuous)
+                                .fill(ObsidianGlass.cyan.opacity(0.18))
+                                .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.75), lineWidth: 1) }
+                                .matchedGeometryEffect(id: "pill", in: pill)
+                        }
+                    }
+                    .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(segment.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .glassEffect(.clear.tint(.black.opacity(0.34)), in: Capsule(style: .continuous))
+        .overlay { Capsule(style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1) }
+        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82), value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// A round Obsidian Glass control for overlays on video (Reels play/pause, ±10 s, mute).
+struct GlassCircleButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 48
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .glassEffect(.clear.tint(.black.opacity(0.32)), in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}

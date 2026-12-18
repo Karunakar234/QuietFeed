@@ -153,6 +153,26 @@ final class WebModel: NSObject {
         webView.evaluateJavaScript("window.__quietfeedFacebookReels?.command('retry')")
     }
 
+    /// QuietFeed's glass playback controls on a reel: `toggle`, `mute`, `skip` (± seconds) or `seekTo` (seconds).
+    /// They act on the visible reel's own video element; values travel as arguments, never as script text.
+    func facebookReelCommand(_ name: String, value: Double = 0) {
+        guard platform.id == "facebook", !hasShutdown, ["toggle", "mute", "skip", "seekTo"].contains(name) else { return }
+        Task { @MainActor [weak self] in
+            guard let self, !self.hasShutdown else { return }
+            _ = try? await self.webView.callAsyncJavaScript(
+                "return window.__quietfeedFacebookReels?.command(name, value) ?? false;",
+                arguments: ["name": name, "value": value], in: nil, contentWorld: .page)
+        }
+    }
+
+    /// The visible reel's position, length and state, read while QuietFeed's controls are on screen.
+    func facebookReelSnapshot() async -> FacebookReels.Snapshot? {
+        guard platform.id == "facebook", !hasShutdown else { return nil }
+        let result = try? await webView.callAsyncJavaScript(
+            "return window.__quietfeedFacebookReels?.snapshot() ?? null;", arguments: [:], in: nil, contentWorld: .page)
+        return FacebookReels.Snapshot(result as? [String: Any])
+    }
+
     /// Only an HTTPS image on Facebook's CDN is accepted as the avatar.
     nonisolated static func facebookAvatarURL(_ raw: String?) -> URL? {
         guard let raw, raw.count <= 4096, let url = URL(string: raw), url.scheme == "https",

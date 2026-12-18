@@ -12,22 +12,26 @@ struct FacebookMoreSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var destinations: [PlatformTabs.FacebookDestination] {
-        PlatformTabs.facebookDestinations.filter {
-            ($0.id == "messages" || PlatformTabs.facebookPinnableIDs.contains($0.id)) && !pinnedIDs.contains($0.id)
+        PlatformTabs.facebookMoreOrder.filter { !pinnedIDs.contains($0) }.compactMap { id in
+            PlatformTabs.facebookDestinations.first { $0.id == id }
         }
     }
 
     private static func detail(for id: String) -> String? {
         switch id {
         case "messages": "Facebook's website sends conversations to the Messenger app"
+        case "menu": "Memories, Birthdays, Feeds, Help and Log out"
         case "groups": "Your groups, their posts, and groups to discover"
         case "home": "Your feed and Stories"
         case "reels": "Short videos"
         case "friends": "Requests, suggestions and your friends"
         case "marketplace": "Listings, saved items and your selling"
         case "notifications": "Your Facebook notifications"
+        case "saved": "Posts, videos and links you saved"
+        case "pages": "Pages you manage and follow"
+        case "events": "Upcoming events and invitations"
+        case "settings": "Facebook's own account, privacy and dark mode settings"
         case "profile": "Your profile, photos, friends and activity"
-        case "menu": "Saved, Memories, Pages, Events, Settings & privacy, Log out"
         default: nil
         }
     }
@@ -57,7 +61,7 @@ struct FacebookMoreSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(ObsidianGlassBackground())
-            .navigationTitle("Facebook")
+            .navigationTitle("More")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -74,7 +78,7 @@ struct FacebookMoreSheet: View {
             HStack(spacing: Space.s12) {
                 Image(systemName: symbol)
                     .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(PlatformAccentProvider.color(for: "facebook"))
+                    .foregroundStyle(ObsidianGlass.cyan)
                     .frame(width: 28)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -141,7 +145,7 @@ struct FacebookTabEditor: View {
             } header: {
                 Text("Tab Bar")
             } footer: {
-                Text("Up to \(PlatformTabs.facebookMaxPinnedTabs) tabs. Menu is always last and holds everything else.")
+                Text("Up to \(PlatformTabs.facebookMaxPinnedTabs) tabs. More is always last and holds everything else.")
             }
             if !available.isEmpty {
                 Section("More Destinations") {

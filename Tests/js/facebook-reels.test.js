@@ -298,6 +298,43 @@ test('Retry reloads the visible reel through its own element and keeps the posit
   close(ctx);
 });
 
+test('glass controls act only on the visible reel: toggle, skip within bounds, seek, mute, snapshot', async () => {
+  const ctx = open();
+  await wait(60);
+  const video = ctx.$('v0');
+  Object.defineProperty(video, 'duration', { configurable: true, value: 120 });
+  const reels = ctx.w.__quietfeedFacebookReels;
+  video.currentTime = 50;
+  assert.deepEqual(JSON.parse(JSON.stringify(reels.snapshot())), { time: 50, duration: 120, paused: false, muted: true });
+  assert.equal(reels.command('skip', 10), true);
+  assert.equal(video.currentTime, 60);
+  video.currentTime = 20;
+  assert.equal(reels.command('skip', -30), true);
+  assert.equal(video.currentTime, 0, 'never before the start');
+  reels.command('seekTo', 500);
+  assert.ok(video.currentTime < 120, 'never past the end');
+  assert.equal(reels.command('skip', 600), false, 'oversized skips are refused');
+  assert.equal(reels.command('skip', Number.NaN), false);
+  assert.equal(reels.command('seekTo', -5), false);
+  reels.command('toggle');
+  assert.equal(video.paused, true);
+  await wait(30);
+  reels.command('toggle');
+  assert.equal(video.paused, false, 'a paused reel plays again from the control');
+  reels.command('mute');
+  assert.equal(video.muted, false);
+  assert.deepEqual(ctx.playing(), ['v0'], 'other reels stay paused');
+  close(ctx);
+});
+
+test('controls do nothing outside Reels', async () => {
+  const ctx = open('https://m.facebook.com/', reelBody());
+  await wait(60);
+  assert.equal(ctx.w.__quietfeedFacebookReels.command('toggle'), false);
+  assert.equal(ctx.w.__quietfeedFacebookReels.snapshot(), null);
+  close(ctx);
+});
+
 test('leaving Reels stops everything; evaluating again keeps one coordinator', async () => {
   const ctx = open();
   await wait(60);

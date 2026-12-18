@@ -533,6 +533,32 @@
       report(true);
     };
 
+    // QuietFeed's glass playback controls act on the visible reel only, through the standard media element.
+    s.toggle = () => {
+      const v = s.active;
+      if (!v || !v.isConnected) return;
+      if (v.paused) { s.userPaused.delete(v); play(v); }
+      else { try { v.pause(); } catch (_) { /* detached */ } }
+    };
+    s.seek = (delta, absolute) => {
+      const v = s.active;
+      if (!v || !v.isConnected || !Number.isFinite(v.duration) || v.duration <= 0) return;
+      const target = absolute === true ? delta : (v.currentTime || 0) + delta;
+      try { v.currentTime = Math.min(Math.max(target, 0), Math.max(v.duration - 0.1, 0)); } catch (_) { /* ignore */ }
+    };
+    s.toggleMute = () => {
+      const v = s.active;
+      if (!v || !v.isConnected) return;
+      v.muted = !v.muted;
+    };
+    // Position, length and state for the controls while they are on screen; nothing about the reel itself.
+    s.snapshot = () => {
+      const v = s.active;
+      if (!v || !v.isConnected) return null;
+      const duration = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+      return { time: Math.max(v.currentTime || 0, 0), duration, paused: !!v.paused, muted: !!v.muted };
+    };
+
     s.stop = () => {
       for (const remove of s.listeners) remove();
       s.listeners = [];
@@ -577,11 +603,16 @@
 
   window.__quietfeedFacebookReels = {
     sync,
-    command(name) {
+    command(name, value) {
       if (!session) return false;
       if (name === 'retry') { session.retry(); return true; }
+      if (name === 'toggle') { session.toggle(); return true; }
+      if (name === 'mute') { session.toggleMute(); return true; }
+      if (name === 'skip' && Number.isFinite(value) && Math.abs(value) <= 60) { session.seek(value); return true; }
+      if (name === 'seekTo' && Number.isFinite(value) && value >= 0) { session.seek(value, true); return true; }
       return false;
-    }
+    },
+    snapshot() { return session ? session.snapshot() : null; }
   };
   sync();
 })();

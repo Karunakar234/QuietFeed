@@ -505,6 +505,38 @@ enum PlatformOverflowRules {
 /// Facebook Reels (QF-FB-REELS-001). The page coordinator (`Scripts/FacebookReels.js`) runs Facebook's own player;
 /// QuietFeed only receives state words from it. Pure, so the validation is covered by tests.
 enum FacebookReels {
+    /// The visible reel's playback position for QuietFeed's glass controls. Invalid values are rejected.
+    struct Snapshot: Equatable {
+        let time: Double
+        let duration: Double
+        let paused: Bool
+        let muted: Bool
+
+        init(time: Double, duration: Double, paused: Bool, muted: Bool) {
+            self.time = time; self.duration = duration; self.paused = paused; self.muted = muted
+        }
+
+        init?(_ body: [String: Any]?) {
+            guard let body, let time = (body["time"] as? NSNumber)?.doubleValue,
+                  let duration = (body["duration"] as? NSNumber)?.doubleValue,
+                  let paused = body["paused"] as? Bool, let muted = body["muted"] as? Bool,
+                  time.isFinite, duration.isFinite, time >= 0, duration >= 0, duration < 86_400 else { return nil }
+            self.init(time: min(time, duration > 0 ? duration : time), duration: duration, paused: paused, muted: muted)
+        }
+
+        /// 0…1, or 0 while the length is unknown.
+        var progress: Double { duration > 0 ? min(max(time / duration, 0), 1) : 0 }
+        /// Skipping ±10 s only helps on reels long enough to need it.
+        var offersSkip: Bool { duration >= 30 }
+
+        static func clock(_ seconds: Double) -> String {
+            let total = Int(max(seconds, 0).rounded(.down))
+            return total >= 3600
+                ? String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+                : String(format: "%d:%02d", total / 60, total % 60)
+        }
+    }
+
     enum PlaybackState: String, Equatable, Sendable {
         case idle, playing, paused, buffering, stalled, error, offline
     }
@@ -573,35 +605,48 @@ enum PlatformTabs {
         let title: String
         let symbol: String
         let paths: [String]
+        /// The short label under the tab icon (the reference design's "Feed", "Video", "Alerts").
+        var tabTitle: String? = nil
+
+        var footerTitle: String { tabTitle ?? title }
     }
 
     /// Every Facebook destination QuietFeed can open. Each is pressed through Facebook's own link when the page
     /// shows one (keeping its in-page routing and Back history), otherwise opened in place at its first path.
-    /// Reels and Video are separate, as in Facebook's iOS app; Profile is the signed-in person's own (`/me`).
+    /// Reels is the "Video" tab: Facebook's mobile website sends `/watch` to Reels. Profile is the signed-in
+    /// person's own (`/profile.php`; Facebook rejects `/me/`).
     static let facebookDestinations = [
-        FacebookDestination(id: "home", title: "Home", symbol: "house", paths: ["/", "/home.php"]),
-        FacebookDestination(id: "reels", title: "Reels", symbol: "play.rectangle.on.rectangle", paths: ["/reel", "/reels"]),
+        FacebookDestination(id: "home", title: "Home", symbol: "house", paths: ["/", "/home.php"], tabTitle: "Feed"),
+        FacebookDestination(id: "reels", title: "Reels", symbol: "play.rectangle", paths: ["/reel", "/reels"], tabTitle: "Video"),
         FacebookDestination(id: "watch", title: "Video", symbol: "play.tv", paths: ["/watch"]),
         FacebookDestination(id: "friends", title: "Friends", symbol: "person.2", paths: ["/friends", "/friends/requests"]),
         FacebookDestination(id: "groups", title: "Groups", symbol: "person.3", paths: ["/groups", "/groups/feed"]),
         FacebookDestination(id: "marketplace", title: "Marketplace", symbol: "storefront", paths: ["/marketplace"]),
-        FacebookDestination(id: "notifications", title: "Notifications", symbol: "bell", paths: ["/notifications", "/notifications.php"]),
-        FacebookDestination(id: "messages", title: "Messages", symbol: "message", paths: ["/messages", "/messages/t"]),
+        FacebookDestination(id: "notifications", title: "Notifications", symbol: "bell", paths: ["/notifications", "/notifications.php"], tabTitle: "Alerts"),
+        FacebookDestination(id: "messages", title: "Messenger", symbol: "message", paths: ["/messages", "/messages/t"]),
         FacebookDestination(id: "profile", title: "Profile", symbol: "person.crop.circle", paths: ["/profile.php", "/me"]),
+        FacebookDestination(id: "saved", title: "Saved", symbol: "bookmark", paths: ["/saved"]),
+        FacebookDestination(id: "pages", title: "Pages", symbol: "flag", paths: ["/pages"]),
+        FacebookDestination(id: "events", title: "Events", symbol: "calendar", paths: ["/events"]),
+        FacebookDestination(id: "settings", title: "Settings & Privacy", symbol: "gearshape", paths: ["/settings"]),
         FacebookDestination(id: "menu", title: "Menu", symbol: "line.3.horizontal", paths: ["/bookmarks", "/menu"])
     ]
 
-    /// Destinations the person can pin to the footer or open from the Menu sheet. Excluded:
-    /// - Messages: Facebook's mobile website shows only "Switch Over to Messenger" (simulator, 2026-12-17), so the
-    ///   header's Messages button explains that and offers the Messenger app instead.
-    /// - Video: Facebook's mobile website sends `/watch` to Reels, so a separate Video tab would duplicate Reels.
-    ///   It stays a recognized destination so `/watch` pages still highlight correctly.
-    /// - Menu: the footer always ends with QuietFeed's Menu (the More sheet).
-    static let facebookPinnableIDs = ["home", "reels", "friends", "groups", "marketplace", "notifications", "profile"]
-    /// Facebook's iOS app order: Home, Reels, Friends, Marketplace, Notifications, then Menu.
-    static let facebookDefaultFooterIDs = ["home", "reels", "friends", "marketplace", "notifications"]
-    static let facebookMaxPinnedTabs = 5
+    /// Destinations the person can pin to the footer. Not pinnable:
+    /// - Messenger: Facebook's mobile website shows only "Switch Over to Messenger" (simulator, 2026-12-17), so it
+    ///   opens an explained Messenger app handoff from More.
+    /// - Video (`/watch`): Facebook's mobile website sends it to Reels, which is the Video tab.
+    /// - Settings & Privacy and Facebook's Menu: account areas, always in More.
+    static let facebookPinnableIDs = ["home", "reels", "friends", "groups", "marketplace", "notifications",
+                                      "profile", "saved", "pages", "events"]
+    /// The reference design's bar: Feed, Video, Friends, Alerts, then More.
+    static let facebookDefaultFooterIDs = ["home", "reels", "friends", "notifications"]
+    /// Four pinned tabs plus More keeps labelled tabs readable on the narrowest iPhone.
+    static let facebookMaxPinnedTabs = 4
     static let facebookFooterDefaultsKey = "facebookFooterTabs"
+    /// The order of the More sheet (destinations not pinned appear in this order).
+    static let facebookMoreOrder = ["groups", "marketplace", "messages", "saved", "pages", "events",
+                                    "profile", "home", "reels", "friends", "notifications", "settings"]
 
     /// The pinned tabs from the stored comma-separated choice: known, unique, at most five, Home first when present.
     /// An empty or unreadable choice falls back to the default.
@@ -615,7 +660,12 @@ enum PlatformTabs {
 
     /// Unread counts are shown only where Facebook's own tab reports them; Home's "new posts" count is not
     /// an unread state, so it is never badged.
-    static let facebookBadgeIDs: Set<String> = ["friends", "groups", "marketplace", "notifications", "messages", "menu"]
+    static let facebookBadgeIDs: Set<String> = ["friends", "groups", "marketplace", "notifications", "messages", "events", "menu"]
+
+    /// The segmented control under the header: Friends and Groups form one Discover area. Nil elsewhere.
+    static func facebookSections(for activeID: String?) -> [String]? {
+        ["friends", "groups"].contains(activeID ?? "") ? ["friends", "groups"] : nil
+    }
 
     /// The short badge text: the count, or "99+".
     static func facebookBadgeText(_ count: Int) -> String? {

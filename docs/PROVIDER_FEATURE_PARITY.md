@@ -127,6 +127,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 
 ### facebook
 - **App-style chrome (QF-FB-APP-001, 2026-12-17):** `Scripts/FacebookChrome.js`, `FacebookHeader`, `FacebookMoreSheet`. Simulator-verified while signed in (iPhone 17); jsdom and Swift tests cover the logic.
+- **Glass navigation and Reels controls (QF-FB-APP-002, 2026-12-17):** labelled Feed/Video/Friends/Alerts/More navigation, Friends/Groups segmentation, ordered More destinations and bounded controls for the visible Reel. Build and focused Swift/JS tests pass; device verification pending.
   - **Header:**
     - "facebook" on Home; the page title elsewhere (Reels, Friends, Groups, Marketplace, Notifications, Profile, Menu, Search).
     - Back except on Home.

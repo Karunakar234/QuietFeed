@@ -59,6 +59,10 @@ struct PlatformScreen: View {
     /// Facebook: the footer's Menu sheet, the Messenger handoff choice, and the pinned tabs (QuietFeed's own setting).
     @State private var showFacebookMore = false
     @State private var showMessengerChoice = false
+    /// The visible reel's position while QuietFeed's glass playback controls are on screen.
+    @State private var reelSnapshot: FacebookReels.Snapshot?
+    /// Facebook renders its pages light unless the person turns on its own Dark mode; QuietFeed explains once.
+    @AppStorage("facebookDarkModeTipDismissed") private var facebookDarkTipDismissed = false
     @AppStorage(PlatformTabs.facebookFooterDefaultsKey) private var facebookFooterStored = ""
     @Environment(\.openURL) private var openURL
     @State private var showFilters = false
@@ -527,27 +531,43 @@ struct PlatformScreen: View {
                         Group {
                             if isFacebookAppStyle {
                                 let facebookActive = model?.facebookActiveDestinationID
-                                FacebookHeader(
-                                    title: isFacebookReels ? "Reels" : model?.facebookHeaderTitle,
-                                    showsWordmark: !isFacebookReels && facebookActive == "home",
-                                    canCompose: !isFacebookReels && model?.facebookComposer != nil,
-                                    avatar: isFacebookReels ? nil : model?.facebookAvatarURL,
-                                    isReels: isFacebookReels,
-                                    onCompose: { model?.pressFacebookComposer(photos: false) },
-                                    onSearch: { model?.openFacebookSearch() },
-                                    onMessenger: { openFacebookDestination("messages") },
-                                    onProfile: { openFacebookDestination("profile") },
-                                    onClose: { close() },
-                                    pageActions: AnyView(edgePageActions),
-                                    // Home is the root, as in Facebook's app: no Back there unless it is a shared item.
-                                    showsBack: isFacebookReels || (model?.isSingleItem ?? false)
-                                        || ((model?.canGoBack ?? false) && facebookActive != "home"),
-                                    backReturnsToChat: model?.isSingleItem ?? false,
-                                    onBack: {
-                                        // A reel opened directly has no history: Back goes to Facebook's feed.
-                                        if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
+                                VStack(spacing: Space.s8) {
+                                    FacebookHeader(
+                                        title: isFacebookReels ? "Reels" : model?.facebookHeaderTitle,
+                                        showsWordmark: !isFacebookReels && facebookActive == "home",
+                                        avatar: isFacebookReels ? nil : model?.facebookAvatarURL,
+                                        isReels: isFacebookReels,
+                                        alertsBadge: model?.facebookBadges["notifications"] ?? 0,
+                                        alertsActive: facebookActive == "notifications",
+                                        onSearch: { model?.openFacebookSearch() },
+                                        onAlerts: { openFacebookDestination("notifications") },
+                                        onProfile: { openFacebookDestination("profile") },
+                                        onClose: { close() },
+                                        pageActions: AnyView(edgePageActions),
+                                        // Home is the root, as in Facebook's app: no Back there unless it is a shared item.
+                                        showsBack: isFacebookReels || (model?.isSingleItem ?? false)
+                                            || ((model?.canGoBack ?? false) && facebookActive != "home"),
+                                        backReturnsToChat: model?.isSingleItem ?? false,
+                                        onBack: {
+                                            // A reel opened directly has no history: Back goes to Facebook's feed.
+                                            if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
+                                        }
+                                    )
+                                    // Discover: Friends and Groups are one area with two real pages, as in the reference design.
+                                    if !isFacebookReels, let sections = PlatformTabs.facebookSections(for: facebookActive) {
+                                        GlassSegmentedControl(
+                                            segments: sections.compactMap { id in
+                                                PlatformTabs.facebookDestinations.first { $0.id == id }
+                                                    .map { GlassSegmentedControl.Segment(id: id, title: $0.title, symbol: $0.symbol) }
+                                            },
+                                            selection: facebookActive,
+                                            onSelect: { openFacebookDestination($0) }
+                                        )
+                                        .frame(maxWidth: 420)
+                                        .padding(.horizontal, Space.s24)
+                                        .transition(.move(edge: .top).combined(with: .opacity))
                                     }
-                                )
+                                }
                             } else {
                                 browserTopBar(availableHeight: geo.size.height)
                                     .accessibilityFocused($accessibilityFocus, equals: .browserControls)
@@ -576,7 +596,8 @@ struct PlatformScreen: View {
                             // reel stays edge to edge but the person is never left without navigation.
                             if !platformTabs.isEmpty && !isKeyboardVisible
                                 && (!isVideoPage || (isFacebookReels && (reelHeaderShown || voiceOverEnabled))) {
-                                PlatformNavigationBar(items: platformTabs, style: usesProviderAppStyle ? .capsule : .labeled,
+                                PlatformNavigationBar(items: platformTabs,
+                                                      style: isFacebookAppStyle ? .glassLabeled : (usesProviderAppStyle ? .capsule : .labeled),
                                                       accent: PlatformAccentProvider.color(for: platform.id),
                                                       isClassicSize: usesClassicYouTubeChrome)
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -637,6 +658,45 @@ struct PlatformScreen: View {
                         FacebookReelNotice(state: status.state, onRetry: { model?.retryFacebookReel() })
                             .padding(.bottom, floatingFooterBottomInset + Space.s12)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                // Reels: cinematic glass controls (−10 s, play/pause, +10 s, position, mute) with the header and tabs.
+                .overlay {
+                    if isFacebookReels && (reelHeaderShown || voiceOverEnabled) && !minimized && !videoFullscreen {
+                        FacebookReelControls(
+                            snapshot: reelSnapshot,
+                            onToggle: { model?.facebookReelCommand("toggle"); showReelHeader() },
+                            onSkip: { model?.facebookReelCommand("skip", value: $0); showReelHeader() },
+                            onSeek: { model?.facebookReelCommand("seekTo", value: $0); showReelHeader() },
+                            onMute: { model?.facebookReelCommand("mute"); showReelHeader() },
+                            onScrubbing: { showReelHeader() }
+                        )
+                        .padding(.top, floatingHeaderTopInset + 64)
+                        .padding(.bottom, floatingFooterBottomInset + 84)
+                        .transition(.opacity)
+                    }
+                }
+                .task(id: isFacebookReels && (reelHeaderShown || voiceOverEnabled)) {
+                    guard isFacebookReels && (reelHeaderShown || voiceOverEnabled) else { return }
+                    while !Task.isCancelled {
+                        let snapshot = await model?.facebookReelSnapshot()
+                        if snapshot != reelSnapshot { reelSnapshot = snapshot }
+                        try? await Task.sleep(for: .milliseconds(500))
+                    }
+                }
+                // Facebook draws its pages light unless its own Dark mode is on; say where to change it, once.
+                .overlay(alignment: .bottom) {
+                    if isFacebookAppStyle && !isFacebookReels && !facebookDarkTipDismissed && !minimized && !videoFullscreen
+                        && (model?.pageTopIsLight ?? false) && model?.facebookActiveDestinationID == "home" {
+                        FacebookDarkModeTip(
+                            onShow: {
+                                facebookDarkTipDismissed = true
+                                model?.pressFacebookDestination("menu")
+                            },
+                            onDismiss: { withAnimation(Motion.gentle) { facebookDarkTipDismissed = true } }
+                        )
+                        .padding(.bottom, floatingFooterBottomInset + 80)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
                 .overlay {
@@ -947,7 +1007,7 @@ struct PlatformScreen: View {
                 guard let destination = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return nil }
                 return PlatformNavigationBar.Item(
                     id: destination.id,
-                    title: destination.title,
+                    title: destination.footerTitle,
                     symbol: destination.symbol,
                     isActive: destination.id == active,
                     imageURL: destination.id == "profile" ? model?.facebookAvatarURL : nil,
@@ -958,7 +1018,7 @@ struct PlatformScreen: View {
             }
             let menuBadge = badges.filter { !pinned.contains($0.key) }.values.reduce(0, +)
             items.append(PlatformNavigationBar.Item(
-                id: "menu", title: "Menu", symbol: "line.3.horizontal",
+                id: "menu", title: "More", symbol: "ellipsis",
                 // Like iOS's More tab: selected on any recognized page that has no tab of its own.
                 isActive: active.map { !pinned.contains($0) } ?? false,
                 badge: menuBadge > 0 ? menuBadge : nil
@@ -1923,23 +1983,121 @@ private struct FacebookReelNotice: View {
     }
 }
 
-/// Facebook's header in the app-style layout: one floating Obsidian Glass capsule on a single line, like
-/// Facebook's app bar. Back (off Home), Facebook's name on Home or the page's title elsewhere, Create (presses
-/// Facebook's own composer while the page has one; the composer row itself stays in the feed), Search,
-/// Messages, the person's profile picture, and Close (long-press for page actions).
+/// Glass playback controls over a reel, shown with the header for a few seconds after a tap. Short reels
+/// (under 30 s) get no skip buttons. Every control acts on Facebook's own video element.
+private struct FacebookReelControls: View {
+    let snapshot: FacebookReels.Snapshot?
+    let onToggle: () -> Void
+    let onSkip: (Double) -> Void
+    let onSeek: (Double) -> Void
+    let onMute: () -> Void
+    let onScrubbing: () -> Void
+    @State private var scrub: Double?
+
+    var body: some View {
+        VStack {
+            Spacer(minLength: 0)
+            if let snapshot {
+                HStack(spacing: Space.s24) {
+                    if snapshot.offersSkip {
+                        GlassCircleButton(symbol: "gobackward.10", label: "Back 10 seconds") { onSkip(-10) }
+                    }
+                    GlassCircleButton(symbol: snapshot.paused ? "play.fill" : "pause.fill",
+                                      label: snapshot.paused ? "Play" : "Pause", size: 68, action: onToggle)
+                    if snapshot.offersSkip {
+                        GlassCircleButton(symbol: "goforward.10", label: "Forward 10 seconds") { onSkip(10) }
+                    }
+                }
+                .sensoryFeedback(.impact(weight: .light), trigger: snapshot.paused)
+            }
+            Spacer(minLength: 0)
+            if let snapshot, snapshot.duration > 0 {
+                VStack(spacing: 6) {
+                    HStack {
+                        Text("\(FacebookReels.Snapshot.clock(scrub.map { $0 * snapshot.duration } ?? snapshot.time)) / \(FacebookReels.Snapshot.clock(snapshot.duration))")
+                            .font(.caption.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.6), radius: 2)
+                        Spacer()
+                        GlassCircleButton(symbol: snapshot.muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                                          label: snapshot.muted ? "Unmute" : "Mute", size: 36, action: onMute)
+                    }
+                    Slider(value: Binding(get: { scrub ?? snapshot.progress }, set: { scrub = $0; onScrubbing() }),
+                           in: 0...1) { editing in
+                        if !editing, let scrub {
+                            onSeek(scrub * snapshot.duration)
+                            self.scrub = nil
+                        }
+                    }
+                    .tint(ObsidianGlass.cyan)
+                    .accessibilityLabel("Playback position")
+                    .accessibilityValue(FacebookReels.Snapshot.clock(snapshot.time))
+                }
+                .padding(.horizontal, Space.s16)
+                .padding(.vertical, Space.s8)
+                .glassEffect(.clear.tint(.black.opacity(0.3)), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.horizontal, Space.s12)
+            }
+        }
+    }
+}
+
+/// A one-time glass note: Facebook draws its pages light unless its own Dark mode setting is on.
+private struct FacebookDarkModeTip: View {
+    let onShow: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Space.s12) {
+            Image(systemName: "moon.stars.fill")
+                .foregroundStyle(ObsidianGlass.cyan)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Make Facebook dark").font(.subheadline.weight(.semibold))
+                Text("Facebook's own Dark mode setting (Menu → Settings & privacy → Dark mode) matches QuietFeed's Obsidian look.")
+                    .font(.caption)
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Open Facebook Menu", action: onShow)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(ObsidianGlass.cyan)
+                    .frame(minHeight: Layout.minTap)
+            }
+            Spacer(minLength: 0)
+            Button(action: onDismiss) {
+                Image(systemName: "xmark").font(.caption.weight(.bold))
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
+        }
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .padding(.leading, Space.s16)
+        .padding(.top, Space.s12)
+        .glassEffect(.clear.tint(.black.opacity(0.5)), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.3), lineWidth: 1) }
+        .padding(.horizontal, Space.s12)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Facebook's header: one floating Obsidian Glass capsule (the reference design's header). Back (off Home),
+/// Facebook's mark on Home or the page's title elsewhere, Search, Notifications (cyan dot for Facebook's own
+/// unread count), the person's profile picture, then Close (long-press for page actions). Facebook's composer
+/// row stays in the feed.
 private struct FacebookHeader: View {
     /// The page's name ("Friends", "Marketplace", "Search", "Reels"); nil on Home and unrecognized pages.
     let title: String?
     /// Home shows Facebook's name, so the platform is always identified.
     var showsWordmark = false
-    /// Create presses Facebook's own composer, so it appears only while the page offers one.
-    var canCompose = false
     var avatar: URL? = nil
     /// Reels: a compact header (Back, Reels, Search, Close) over the video.
     var isReels = false
-    let onCompose: () -> Void
+    /// Facebook's own unread notification count; a cyan dot marks the bell while there are any.
+    var alertsBadge = 0
+    var alertsActive = false
     let onSearch: () -> Void
-    let onMessenger: () -> Void
+    let onAlerts: () -> Void
     let onProfile: () -> Void
     let onClose: () -> Void
     let pageActions: AnyView
@@ -1955,10 +2113,15 @@ private struct FacebookHeader: View {
             }
             Group {
                 if showsWordmark {
-                    Text("facebook")
-                        .font(.title3.weight(.heavy))
-                        .tracking(-0.5)
-                        .accessibilityLabel("Facebook")
+                    HStack(spacing: 6) {
+                        Image(systemName: "f.circle.fill")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(ObsidianGlass.cyan)
+                        Text("Facebook")
+                            .font(.title3.weight(.bold))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Facebook")
                 } else if let title {
                     Text(title).font(.headline)
                 } else {
@@ -1971,12 +2134,9 @@ private struct FacebookHeader: View {
             .padding(.leading, showsBack ? 0 : Space.s8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
-            if canCompose {
-                headerButton("plus", label: "Create a Facebook post", action: onCompose)
-            }
             headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
             if !isReels {
-                headerButton("message", label: "Messages", action: onMessenger)
+                alertsButton
                 profileButton
             }
             headerButton("xmark", label: "Close Facebook", action: onClose)
@@ -1986,10 +2146,30 @@ private struct FacebookHeader: View {
         .buttonStyle(.plain)
         .padding(.leading, 6)
         .padding(.trailing, 2)
-        // Facebook's own blue on the dark glass.
-        .platformTintedGlass(Capsule(style: .continuous), accent: PlatformAccentProvider.color(for: "facebook"))
+        .glassEffect(.clear.tint(.black.opacity(0.42)), in: Capsule(style: .continuous))
+        .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 1) }
+        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .padding(.horizontal, Space.s12)
         .padding(.vertical, Space.s4)
+    }
+
+    private var alertsButton: some View {
+        Button(action: onAlerts) {
+            Image(systemName: alertsActive ? "bell.fill" : "bell")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(alertsActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
+                .overlay(alignment: .topTrailing) {
+                    if alertsBadge > 0 {
+                        Circle().fill(ObsidianGlass.cyan)
+                            .frame(width: 8, height: 8)
+                            .overlay { Circle().strokeBorder(.black.opacity(0.5), lineWidth: 1) }
+                            .offset(x: 3, y: -2)
+                    }
+                }
+                .frame(minWidth: 40, minHeight: 40)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(alertsBadge > 0 ? "Notifications, \(PlatformTabs.facebookBadgeText(alertsBadge) ?? "") new" : "Notifications")
     }
 
     /// The person's own picture once Facebook has shown it; a generic symbol until then.
@@ -2005,7 +2185,7 @@ private struct FacebookHeader: View {
                     }
                     .frame(width: 28, height: 28)
                     .clipShape(Circle())
-                    .overlay { Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1) }
+                    .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.6), lineWidth: 1) }
                 } else {
                     Image(systemName: "person.crop.circle")
                         .font(.system(size: 18, weight: .semibold))
@@ -2052,7 +2232,8 @@ private struct PlatformNavigationBar: View {
 
     /// `labeled`: icon over title in a rounded panel. `capsule`: Facebook's iOS app style, a floating
     /// capsule of icon-only tabs with a tinted pill behind the selected one (titles stay for VoiceOver).
-    enum Style { case labeled, capsule }
+    /// `glassLabeled`: the Obsidian Glass app bar (Facebook): icon over a short label, cyan selected state.
+    enum Style { case labeled, capsule, glassLabeled }
 
     let items: [Item]
     var style: Style = .labeled
@@ -2064,12 +2245,15 @@ private struct PlatformNavigationBar: View {
     /// Compact height (iPhone landscape): a shorter row, icon beside label, and a capped width, so the bar
     /// takes less of the short screen.
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var selectedPill
     private var isShort: Bool { verticalSizeClass == .compact }
 
     var body: some View {
         switch style {
         case .labeled: labeledBar
         case .capsule: capsuleBar
+        case .glassLabeled: glassLabeledBar
         }
     }
 
@@ -2107,11 +2291,58 @@ private struct PlatformNavigationBar: View {
         .padding(.bottom, Space.s4)
     }
 
-    @ViewBuilder private func capsuleIcon(_ item: Item) -> some View {
+    private var glassLabeledBar: some View {
+        HStack(spacing: 2) {
+            ForEach(items) { item in
+                Button(action: item.action) {
+                    VStack(spacing: 2) {
+                        capsuleIcon(item, tint: item.isActive ? ObsidianGlass.cyan : nil)
+                            .overlay(alignment: .topTrailing) {
+                                if let text = PlatformTabs.facebookBadgeText(item.badge ?? 0) {
+                                    FacebookBadge(text: text).offset(x: 12, y: -7)
+                                }
+                            }
+                        // Icon-only at accessibility sizes and in short landscape rows; the title stays for VoiceOver.
+                        if !dynamicTypeSize.isAccessibilitySize && !isShort {
+                            Text(item.title)
+                                .font(.caption2.weight(item.isActive ? .semibold : .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
+                    .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.8))
+                    .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 52)
+                    .background {
+                        if item.isActive {
+                            Capsule(style: .continuous)
+                                .fill(ObsidianGlass.cyan.opacity(0.14))
+                                .matchedGeometryEffect(id: "selected", in: selectedPill)
+                        }
+                    }
+                    .contentShape(Capsule(style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.accessibilityTitle)
+                .accessibilityAddTraits(item.isActive ? .isSelected : [])
+            }
+        }
+        .padding(5)
+        .glassEffect(.clear.tint(.black.opacity(0.42)), in: Capsule(style: .continuous))
+        .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 1) }
+        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+        .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.85), value: items.map(\.isActive))
+        .sensoryFeedback(.selection, trigger: items.firstIndex { $0.isActive })
+        .frame(maxWidth: isShort ? 520 : 640)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Space.s12)
+        .padding(.bottom, Space.s4)
+    }
+
+    @ViewBuilder private func capsuleIcon(_ item: Item, tint: Color? = nil) -> some View {
         let symbol = Image(systemName: item.symbol)
             .font(.system(size: 19, weight: item.isActive ? .semibold : .regular))
             .symbolVariant(item.isActive ? .fill : .none)
-            .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
+            .foregroundStyle(tint ?? (item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78)))
         if let url = item.imageURL {
             AsyncImage(url: url) { image in
                 image.resizable().scaledToFill()

@@ -1,8 +1,8 @@
 # Next Task
 
-## QF-FB-APP-002 — Facebook device pass and leftovers (2026-12-17)
+## QF-FB-APP-003 — validate Facebook glass navigation and Reels controls (2026-12-17)
 
-1. **Device and layout checks:** on a signed-in iPhone, check the new Facebook header (Create, Search, Messages, profile picture, Close) and the configurable tab bar and Menu sheet. Also check landscape, an iPad, and Dynamic Type at accessibility sizes, where the header may need to collapse buttons into a menu.
+1. **Device and layout checks:** on a signed-in iPhone, check the Facebook header, labelled Feed/Video/Friends/Alerts/More bar, Friends/Groups segment, More sheet, Dark mode note and Reels controls. Confirm seek/skip/mute act on only the visible Reel. Also check landscape, an iPad, and Dynamic Type at accessibility sizes.
 2. **Refresh band:** find the DOM node behind Facebook's stuck refresh band on Groups and Profile. Hide it only if it can be identified without guessing at Facebook's class names.
 3. **Gap above Menu:** close the empty gap above Facebook's Menu page.
 4. **Translated labels:** make badge counts and the Reels and Video labels work with non-English Facebook text.

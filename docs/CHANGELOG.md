@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-002 — Facebook glass navigation and Reels controls (2026-12-17)
+
+Refined Facebook with labelled Obsidian Glass tabs, a Friends/Groups Discover segment, a richer ordered More sheet, a one-time Facebook Dark mode hint, and bounded glass playback controls for the visible Reel. Focused validation passed: build-for-testing, 3 Swift tests and 38 Facebook Reels JS tests. Device validation is pending.
+
 ## QF-FB-APP-001 — Facebook app-style header, tabs and Menu (2026-12-17)
 
 Facebook in QuietFeed now has an app-style header and tab bar.

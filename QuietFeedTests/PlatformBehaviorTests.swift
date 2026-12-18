@@ -546,8 +546,12 @@ import UIKit
 
     @Test func facebookLiveNavigationMatchesTheAppStyleDestinations() {
         #expect(PlatformTabs.facebookDestinations.map(\.id) == [
-            "home", "reels", "watch", "friends", "groups", "marketplace", "notifications", "messages", "profile", "menu"
+            "home", "reels", "watch", "friends", "groups", "marketplace", "notifications", "messages", "profile",
+            "saved", "pages", "events", "settings", "menu"
         ])
+        // The reference design's short tab labels.
+        let label = { id in PlatformTabs.facebookDestinations.first { $0.id == id }?.footerTitle }
+        #expect([label("home"), label("reels"), label("friends"), label("notifications")] == ["Feed", "Video", "Friends", "Alerts"])
         // The header's profile photo is accepted only from Facebook's HTTPS image CDN.
         #expect(WebModel.facebookAvatarURL("https://scontent.xx.fbcdn.net/v/p.jpg") != nil)
         #expect(WebModel.facebookAvatarURL("http://scontent.xx.fbcdn.net/v/p.jpg") == nil)
@@ -575,19 +579,41 @@ import UIKit
 
     /// Facebook's footer: the person's pinned tabs (Facebook's app order by default), at most five, then Menu.
     @Test func facebookFooterTabsAreConfigurableAndValidated() {
-        #expect(PlatformTabs.facebookFooterIDs(stored: nil) == ["home", "reels", "friends", "marketplace", "notifications"])
+        #expect(PlatformTabs.facebookFooterIDs(stored: nil) == ["home", "reels", "friends", "notifications"])
         #expect(PlatformTabs.facebookFooterIDs(stored: "") == PlatformTabs.facebookDefaultFooterIDs)
         #expect(PlatformTabs.facebookFooterIDs(stored: "groups,home") == ["groups", "home"])
         // Unknown, duplicate, Messages (Messenger app handoff), Video (Facebook's website sends it to Reels) and
         // Menu (always last) are dropped.
         #expect(PlatformTabs.facebookFooterIDs(stored: "home,bogus,home,messages,menu,watch,groups") == ["home", "groups"])
-        #expect(PlatformTabs.facebookFooterIDs(stored: "home,reels,friends,groups,marketplace,notifications").count == 5)
+        #expect(PlatformTabs.facebookFooterIDs(stored: "home,reels,friends,groups,marketplace,notifications").count == 4)
+        #expect(PlatformTabs.facebookFooterIDs(stored: "settings,saved") == ["saved"], "Settings stays in More")
+        // More lists every destination exactly once, Messenger and Settings included.
+        #expect(Set(PlatformTabs.facebookMoreOrder) == Set(PlatformTabs.facebookPinnableIDs + ["messages", "settings"]))
+        #expect(PlatformTabs.facebookSections(for: "friends") == ["friends", "groups"])
+        #expect(PlatformTabs.facebookSections(for: "groups") == ["friends", "groups"])
+        #expect(PlatformTabs.facebookSections(for: "home") == nil)
+        #expect(PlatformTabs.facebookSections(for: nil) == nil)
         #expect(PlatformTabs.facebookFooterIDs(stored: "bogus") == PlatformTabs.facebookDefaultFooterIDs)
         // Every pinnable tab and the default open a real destination route.
         for id in PlatformTabs.facebookPinnableIDs {
             let destination = PlatformTabs.facebookDestinations.first { $0.id == id }
             #expect(destination.flatMap { PlatformTabs.facebookURL(for: $0, currentURL: nil) }?.host == "m.facebook.com", "\(id)")
         }
+    }
+
+    @Test func facebookReelSnapshotRejectsInvalidValues() {
+        let ok = FacebookReels.Snapshot(["time": 100.5, "duration": 218, "paused": false, "muted": true])
+        #expect(ok?.progress ?? 0 > 0.46 && ok?.progress ?? 0 < 0.47)
+        #expect(ok?.offersSkip == true)
+        #expect(FacebookReels.Snapshot(["time": 3, "duration": 12, "paused": true, "muted": false])?.offersSkip == false,
+                "short reels get only play/pause")
+        #expect(FacebookReels.Snapshot(["time": -1, "duration": 10, "paused": true, "muted": true]) == nil)
+        #expect(FacebookReels.Snapshot(["time": 1, "duration": Double.infinity, "paused": true, "muted": true]) == nil)
+        #expect(FacebookReels.Snapshot(["time": 1, "duration": 10, "paused": "no", "muted": true]) == nil)
+        #expect(FacebookReels.Snapshot(nil) == nil)
+        #expect(FacebookReels.Snapshot(["time": 0, "duration": 0, "paused": true, "muted": true])?.progress == 0)
+        #expect(FacebookReels.Snapshot.clock(100.9) == "1:40")
+        #expect(FacebookReels.Snapshot.clock(3725) == "1:02:05")
     }
 
     @Test func facebookHeaderTitlesAndBadgesFollowThePage() {

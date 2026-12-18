@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-002 — Facebook glass navigation and Reels controls (2026-12-17)
+
+Facebook's app-style surface now uses short labelled glass tabs (Feed, Video, Friends, Alerts, More), a Discover segment for Friends/Groups, an expanded ordered More sheet, and a one-time route to Facebook's own Dark mode. Reels expose bounded glass play/pause, ±10-second, seek and mute controls that act only on the visible provider video. Build for testing passed; focused Swift tests pass 3/3 and Facebook Reels JS tests pass 38/38. Device validation remains pending.
+
 ## QF-FB-APP-001 — Facebook app-style chrome (2026-12-17)
 
 The Facebook header, configurable tab bar, Menu sheet, unread badges, Messenger handoff and profile route work on the signed-in iPhone 17 simulator. Still unverified:
