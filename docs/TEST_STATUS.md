@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Facebook fixed-width cards | node --test Tests/js/{rounded-content,bundled-scripts}.test.js | 2026-12-18 | this commit | 26 | 26 | 0 | Native build skipped | Simulated DOM and bundle checks. Real WebKit layout pending. |
 | Rounded provider content | node --test Tests/js/{rounded-content,bundled-scripts}.test.js | 2026-12-18 | this commit | 24 | 24 | 0 | Native build skipped | 20 jsdom fixtures and four bundle checks in a focused checkout. Chromium executable missing. |
 | Facebook regression | node --test --test-concurrency=1 Tests/js/{bundled-scripts,facebook-chrome,facebook-reels}.test.js | 2026-12-18 | this commit | 188 | 188 | 0 | Device testing pending | Includes the same four bundle checks. Facebook suites run independently of the new stylesheet. |
 | QF-FB-REELS-002 Full-screen Facebook Reels | cd Tests/js && node --test facebook-reels.test.js; npm test; xcrun swiftc -parse on changed Swift files | 2026-12-18 | this commit | 59 Reels JS / 929 full suite | 59 / 929 | 0 | Native build and Swift tests skipped by request | Node, jsdom. 15 new cases; 8 fail against the previous FacebookReels.js. Swift: syntax parse only (Xcode diagnostics timed out). No simulator, device or signed-in run. |

@@ -96,3 +96,49 @@ test('generic provider shelves retain playback links and do not crop artwork', t
   assert.equal($('a').getAttribute('href'),'/custom/42');
   assert.notEqual(css('img').objectFit,'cover');
 });
+
+test('fixed mobile Facebook posts fit the list including the menu and full-width collage', async t => {
+  const {w, $, css} = page(t, 'facebook', '<div data-type="vscroller" id="list"></div>');
+  const list = $('#list');
+  let width = 393;
+  Object.defineProperty(list, 'clientWidth', {get: () => width});
+  Object.defineProperty(w, 'innerWidth', {get: () => width});
+  list.innerHTML = `<div data-tracking-duration-id="p" id="post" style="width:393px;position:relative">
+    <div style="width:393px"><button id="menu" style="position:absolute;right:0">More</button></div>
+    <div style="width:393px"><img width="196"><img width="197"></div>
+    <div data-tracking-duration-id="nested"></div></div>`;
+  const post = $('#post');
+  const settle = () => new Promise(resolve => setTimeout(resolve, 45));
+  await settle();
+  const scale = () => Number(post.style.getPropertyValue('--qf-post-scale'));
+  assert.ok(Math.abs(scale() * 393 - 369) < 0.1);
+  assert.equal(css('#post').marginInline, 'auto');
+  assert.equal(css('#post').overflow, 'clip');
+  assert.equal(css('#post').borderRadius, '22px');
+  assert.equal($('[data-tracking-duration-id="nested"]').style.getPropertyValue('--qf-post-scale'), '');
+  assert.equal($('#menu').style.right, '0px');
+  width = 375;
+  w.dispatchEvent(new w.Event('resize'));
+  await settle();
+  assert.ok(Math.abs(scale() * 393 - 351) < 0.1);
+  post.style.width = '375px';
+  await settle();
+  assert.ok(Math.abs(scale() * 375 - 351) < 0.1);
+  post.removeAttribute('data-tracking-duration-id');
+  await settle();
+  assert.equal(post.style.getPropertyValue('--qf-post-scale'), '');
+});
+
+test('fixed Facebook cards release clipping for open menus and leave Reels untouched', async t => {
+  const {w,$,css} = page(t,'facebook','<div data-type="vscroller"><div id="post" data-tracking-duration-id="p" style="width:390px"><button aria-expanded="true">More</button></div></div>');
+  Object.defineProperty(w,'innerWidth',{value:390});
+  w.dispatchEvent(new w.Event('resize'));
+  await new Promise(resolve => setTimeout(resolve,45));
+  assert.equal(css('#post').overflow,'visible');
+  $('button').setAttribute('aria-expanded','false');
+  assert.equal(css('#post').overflow,'clip');
+  w.history.replaceState({}, '', '/reel/17/');
+  w.dispatchEvent(new w.PopStateEvent('popstate'));
+  assert.notEqual(css('#post').overflow,'clip');
+  assert.notEqual(css('#post').marginInline,'12px');
+});

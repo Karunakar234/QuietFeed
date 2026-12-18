@@ -1,5 +1,9 @@
 # Project State
 
+## Facebook mobile card sizing (2026-12-18)
+
+The iPhone screenshot showed a left inset and a clipped right edge. The mobile feed now sizes inline pixel-width cards using the list width. Verify right-side controls, long-press reactions, text size and photo grids on a signed-in iPhone.
+
 ## Rounded provider content (2026-12-18)
 
 RoundedContent runs in provider main frames. Sample markup passed DOM checks. Verify signed-in layouts, especially virtualized Facebook cards, embedded media, and streaming artwork on iPhone. Provider markup varies and unmatched elements retain their original styling.
