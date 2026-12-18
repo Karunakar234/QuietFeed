@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-122 — App prompt dismissal (2026-12-17)
+
+QuietFeed stops dismissing app prompts when the site changes the button or turns the dialog into a comment editor or labelled sign-in screen.
+
 ## QF-121 — Facebook Reels Like confirmation (2026-12-17)
 
 Facebook Reels ignores repeated double taps while a Like is pending and checks that confirmation belongs to the same visible Reel.

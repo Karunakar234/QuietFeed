@@ -12,18 +12,41 @@
     return (node.getAttribute('aria-label') || node.textContent || '').replace(/\s+/g, ' ').trim();
   }
   // React sites listen for pointer/mouse events, not only click.
-  function press(node) {
+  function press(node, valid) {
     const init = { bubbles: true, cancelable: true, view: window };
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
       const Event = type.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
       node.dispatchEvent(new Event(type, init));
+      if (!valid()) return false;
     }
     node.click();
+    return true;
   }
   // The pop-up's whole layer: its fixed-position wrapper also holds the backdrop and, on some sites, the X.
   // Never a wrapper that holds the video itself.
   const protectedContent = 'video,audio,form,input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
   const dialogs = 'dialog,[role="dialog"],[aria-modal="true"]';
+  const interrupted = new WeakSet();
+  function isPromotion(dialog) {
+    if (!dialog.isConnected || !dialog.matches('[role="dialog"],[aria-modal="true"]') ||
+        dialog.closest(protectedContent + ',[hidden],[inert],[aria-hidden="true"]') ||
+        dialog.querySelector(protectedContent) || dialog.querySelector(dialogs)) return false;
+    const label = (dialog.getAttribute('aria-label') || '').trim();
+    if (/^(comments?|replies|sign in|log in|login|sign up)\b/i.test(label)) return false;
+    return about.test((label + ' ' + (dialog.textContent || '')).slice(0, 600));
+  }
+  function canDismiss(control) {
+    return control.matches('button,[role="button"]') && !control.form &&
+      !control.closest('form,a[href],[disabled],[aria-disabled="true"],[hidden],[inert],[aria-hidden="true"]') &&
+      control.getClientRects().length && dismiss.test(name(control));
+  }
+  // A provider can reuse the same node for an account action during pointerdown.
+  function dismissPrompt(dialog, root, control) {
+    pressed.set(dialog, Date.now());
+    if (!press(control, () => isPromotion(dialog) && layer(dialog) === root &&
+        root.contains(control) && canDismiss(control))) interrupted.add(dialog);
+    else setTimeout(schedule, 1600);
+  }
   function layer(dialog) {
     let root = dialog;
     for (let node = dialog.parentElement; node && node !== document.body; node = node.parentElement) {
@@ -88,19 +111,14 @@
     const now = Date.now();
     const promotions = new Set();
     for (const dialog of document.querySelectorAll('[role="dialog"], [aria-modal="true"]')) {
-      if (dialog.closest('form,[hidden],[inert],[aria-hidden="true"]') ||
-          dialog.querySelector(protectedContent) || dialog.querySelector(dialogs)) continue;
+      if (interrupted.has(dialog) || !isPromotion(dialog)) continue;
       const marked = dialog.closest(`[${marker}]`);
       if (!marked && !dialog.getClientRects().length) continue;
-      const text = ((dialog.getAttribute('aria-label') || '') + ' ' + (dialog.textContent || '')).slice(0, 600);
-      if (!about.test(text)) continue;
       const root = layer(dialog);
       if (marked === root) { promotions.add(root); continue; }
-      const control = [...root.querySelectorAll('button, [role="button"], a[role="button"]')]
-        .find(c => !c.form && !c.closest('form,a[href],[disabled],[aria-disabled="true"],[hidden],[inert],[aria-hidden="true"]') &&
-          c.getClientRects().length && dismiss.test(name(c)));
+      const control = [...root.querySelectorAll('button, [role="button"]')].find(canDismiss);
       const at = pressed.get(dialog);
-      if (control && at === undefined) { pressed.set(dialog, now); press(control); setTimeout(schedule, 1600); continue; }
+      if (control && at === undefined) { dismissPrompt(dialog, root, control); continue; }
       if (control && now - at < 1500) { setTimeout(schedule, 1600); continue; }
       promotions.add(root);
     }

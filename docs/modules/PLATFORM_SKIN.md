@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-122 — App prompt dismissal (2026-12-17)
+
+For Instagram, Facebook and TikTok, recheck the promotion, its layer and the dismissal control after each synthetic pointer or mouse event. If interrupted, leave that dialog node alone for the rest of its lifetime, including fallback hiding. Skip dialogs inside editors and release hidden prompts when their aria-label changes to Comments or Sign in. Tests use simulated pages with English labels.
+
 ## QF-118 — One closed-dialog rule (2026-12-14)
 
 Edit the closed-dialog rule only in `Scripts/ClosedDialog.js`. `WebModel.closedDialogSource` is prefixed to `siteShortcutScript`, `playerActionScript` and `miniVideoStatusScript`, and interpolated as `\(Self.closedDialogSource)` into the setMiniPlayerMode and startPictureInPicture literals. JS tests load it the same way: the `extract()` helper substitutes the interpolation. This supersedes the QF-117 note about editing five copies.

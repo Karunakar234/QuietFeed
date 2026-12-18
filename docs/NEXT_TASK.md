@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-122 — App prompt dismissal (2026-12-17)
+
+Review Reddit and Threads website navigation and search when sign-in or comment sheets are open. On iPhone check Instagram, TikTok and Facebook app prompts, sign-in transitions and comment drafts with Stay in QuietFeed enabled. Retain the device checks below.
+
 ## QF-121 — Facebook Reels Like confirmation (2026-12-17)
 
 Review Instagram and TikTok app prompts around comments and sign-in. On a signed-in iPhone, verify one Like after rapid double taps on a test Reel, no toggle on an already liked Reel and no stale confirmation after swiping. Keep YouTube exit and PiP checks below open.

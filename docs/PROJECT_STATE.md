@@ -1,5 +1,9 @@
 # Project State
 
+## QF-122 — App prompt dismissal (2026-12-17)
+
+Instagram, TikTok and Facebook simulations reproduced presses on repurposed controls and dismissal inside editors. Prompt tests cover these transitions and restoring reused dialogs. Live sign-in, comment drafts and VoiceOver remain unverified.
+
 ## QF-121 — Facebook Reels Like confirmation (2026-12-17)
 
 Facebook Reels fixtures exposed duplicate Like presses, hidden and repurposed targets and stale confirmations. Eight new cases cover these paths and button replacement. Live Facebook interaction and YouTube fullscreen continuity still require a device.

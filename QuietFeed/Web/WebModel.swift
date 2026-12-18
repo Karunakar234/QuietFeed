@@ -2102,19 +2102,42 @@ final class WebModel: NSObject {
           }
 
           // TikTok's controls react to pointer/mouse events; a bare click() is ignored.
-          function press(node) {
+          function press(node, valid) {
             const init = { bubbles: true, cancelable: true, view: window };
             for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
               const Event = type.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
               node.dispatchEvent(new Event(type, init));
+              if (!valid()) return false;
             }
             node.click();
+            return true;
           }
 
           // The pop-up's whole layer: its fixed-position wrapper also holds the backdrop and, on some sites, the X.
           // Never a wrapper that holds the video itself.
           const protectedContent = 'video,audio,form,input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
           const dialogs = 'dialog,[role="dialog"],[aria-modal="true"]';
+          const interrupted = new WeakSet();
+          function isPromotion(dialog) {
+            if (!dialog.isConnected || !dialog.matches('[role="dialog"],[aria-modal="true"]') ||
+                dialog.closest(protectedContent + ',[hidden],[inert],[aria-hidden="true"]') ||
+                dialog.querySelector(protectedContent) || dialog.querySelector(dialogs)) return false;
+            const label = (dialog.getAttribute('aria-label') || '').trim();
+            if (/^(comments?|replies|sign in|log in|login|sign up)\b/i.test(label)) return false;
+            return enabled && /get the full app experience/i.test(text(dialog)) && /open tiktok|not now/i.test(dialog.textContent || '');
+          }
+          function canDismiss(control) {
+            return control.matches('button,[role="button"]') && !control.form &&
+              !control.closest('form,a[href],[disabled],[aria-disabled="true"],[hidden],[inert],[aria-hidden="true"]') &&
+              control.getClientRects().length && /^(close|dismiss|not now|no thanks|maybe later)$/i.test(text(control));
+          }
+          // A provider can reuse the same node for an account action during pointerdown.
+          function dismissPrompt(dialog, root, control) {
+            pressed.set(dialog, Date.now());
+            if (!press(control, () => isPromotion(dialog) && layer(dialog) === root &&
+                root.contains(control) && canDismiss(control))) interrupted.add(dialog);
+            else setTimeout(schedule, 1600);
+          }
           function layer(dialog) {
             let root = dialog;
             for (let node = dialog.parentElement; node && node !== document.body; node = node.parentElement) {
@@ -2131,19 +2154,15 @@ final class WebModel: NSObject {
             let promotion;
             if (enabled) {
               for (const dialog of document.querySelectorAll('[role="dialog"], [aria-modal="true"]')) {
-                if (dialog.closest('form,[hidden],[inert],[aria-hidden="true"]') ||
-                    dialog.querySelector(protectedContent) || dialog.querySelector(dialogs)) continue;
-                if (!/get the full app experience/i.test(text(dialog)) || !/open tiktok|not now/i.test(dialog.textContent || '')) continue;
+                if (interrupted.has(dialog) || !isPromotion(dialog)) continue;
                 const root = layer(dialog);
                 if (!root.hasAttribute(marker) && !dialog.getClientRects().length) continue;
                 // TikTok's own dismiss control: its X is labelled "Not now" for assistive tech and may sit beside the card.
-                const close = [...root.querySelectorAll('button, [role="button"]')].find(control =>
-                  !control.form && !control.closest('form,a[href],[disabled],[aria-disabled="true"],[hidden],[inert],[aria-hidden="true"]') &&
-                  control.getClientRects().length && /^(close|dismiss|not now|no thanks|maybe later)$/i.test(text(control)));
+                const close = [...root.querySelectorAll('button, [role="button"]')].find(canDismiss);
                 // Pressing lets TikTok close the pop-up itself and unlock scrolling. Hiding it with CSS is the fallback
                 // when no dismiss control exists or the press is ignored for 1.5s.
                 const at = pressed.get(dialog);
-                if (close && at === undefined && !root.hasAttribute(marker)) { pressed.set(dialog, Date.now()); press(close); setTimeout(schedule, 1600); }
+                if (close && at === undefined && !root.hasAttribute(marker)) { dismissPrompt(dialog, root, close); }
                 else if (close && Date.now() - at < 1500) setTimeout(schedule, 1600);
                 else promotion = root;
                 break;

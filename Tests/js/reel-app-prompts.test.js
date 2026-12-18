@@ -140,6 +140,44 @@ for(const [provider,url,script,marker] of [
   ['Instagram','https://www.instagram.com/',APP_PROMPT,'data-quietfeed-app-prompt'],
   ['TikTok','https://www.tiktok.com/',TIKTOK,'data-quietfeed-tiktok-promotion']
 ]){
+  for (const change of ['Sign in', 'Comments', 'editor', 'retargeted button']) {
+    test(provider+' stops dismissal when a prompt becomes '+change,async t=>{
+      const {w,events}=load(url,
+        '<div role="dialog">Get the full app experience Open TikTok<button id="cancel">Not now</button></div>',script);
+      t.after(()=>shut(w));
+      const button=w.document.getElementById('cancel');
+      button.addEventListener('pointerdown',()=>{
+        if (change==='editor') button.parentElement.insertAdjacentHTML('beforeend','<textarea>draft</textarea>');
+        else if (change==='retargeted button') button.textContent='Sign in';
+        else button.parentElement.setAttribute('aria-label',change);
+      });
+      await wait(90);
+      assert.deepEqual(events,['cancel:pointerdown']);
+      assert.equal(w.document.querySelector('['+marker+']'),null);
+    });
+  }
+  for (const label of ['Comments','Sign in']) {
+    test(provider+' restores a hidden prompt reused for '+label,async t=>{
+      const {w,events}=load(url,
+        '<div role="dialog">Get the full app experience Open TikTok</div>',script);
+      t.after(()=>shut(w));
+      const dialog=w.document.querySelector('[role=dialog]');
+      await wait(80);
+      assert.ok(dialog.hasAttribute(marker));
+      dialog.setAttribute('aria-label',label);
+      await wait(80);
+      assert.ok(!dialog.hasAttribute(marker));
+      assert.deepEqual(events,[]);
+    });
+  }
+  test(provider+' leaves a promotion inside a comment editor alone',async t=>{
+    const {w,events}=load(url,
+      '<div contenteditable="true"><div role="dialog">Get the full app experience Open TikTok<button id="cancel">Close</button></div></div>',script);
+    t.after(()=>shut(w));
+    await wait(80);
+    assert.deepEqual(events,[]);
+    assert.equal(w.document.querySelector('['+marker+']'),null);
+  });
   test(provider+' keeps editors and media visible even with app promotion text',async t=>{
     const {w,events}=load(url,
       '<div role="dialog">Get the full app experience Open TikTok<form><input><button id="submit">Close</button></form></div>'+
