@@ -39,7 +39,8 @@
   const card = (post ? ':is(' + article + ',' + root + ' :is(' + post + '))' : article) + outer + safe;
   const artwork = ':not([role="button"] *,button *,[class*="avatar" i],[class*="avatar" i] *,[data-testid*="avatar" i] *,[alt*="profile picture" i],[style*="50%"])';
   const flowCard = card + ':not([data-qf-fixed-post],[style*="position: absolute"],[style*="position:absolute"],[style*="transform:"],[data-e2e="recommend-list-item-container"])';
-  const livePost = '[data-type="vscroller"] > [data-tracking-duration-id]';
+  const livePost = '[data-type="vscroller"] > :is([data-tracking-duration-id],[data-qf-feed-row])';
+  const feedRow = root + ':not([data-qf-short-video]) [data-type="vscroller"] > [data-qf-feed-row]' + safe;
   const fixedPost = root + ':not([data-qf-short-video]) ' + livePost + '[data-qf-fixed-post]' + safe;
   const glass = 'inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 0 1px rgba(126,165,185,.21), 0 3px 10px rgba(5,16,30,.12)';
   // Never change media aspect ratios, crop an infographic, clip a menu or resize a pager.
@@ -64,15 +65,32 @@
     }
     ` : ''}
     ${id === 'facebook' ? `
+    ${feedRow} {
+      box-sizing: border-box !important;
+      margin-block: 5px !important;
+      border-radius: 22px !important;
+      box-shadow: ${glass};
+      outline: 1px solid rgba(127,166,192,.2);
+      outline-offset: -1px;
+    }
+    ${feedRow}:not(:has([role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"])) {
+      clip-path: inset(0 round 22px);
+    }
+    ${feedRow}:not([data-qf-fixed-post]) {
+      margin-inline: 12px !important;
+      max-width: calc(100% - 24px) !important;
+    }
     ${fixedPost} {
       margin-inline: auto !important;
       max-width: none !important;
       box-sizing: border-box !important;
       zoom: var(--qf-post-scale) !important;
       border-radius: 22px !important;
+    }
+    ${fixedPost}:not([data-qf-feed-row]) {
       overflow: clip !important;
     }
-    ${fixedPost}:has([role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"]) {
+    ${fixedPost}:not([data-qf-feed-row]):has([role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"]) {
       overflow: visible !important;
     }
     ` : ''}
@@ -163,7 +181,7 @@
         else if (record.target.matches(candidates)) enqueue(record.target);
       }
     }).observe(document.documentElement, {childList: true, subtree: true, attributes: true,
-      attributeFilter: ['style', 'data-tracking-duration-id', 'data-type']});
+      attributeFilter: ['style', 'data-tracking-duration-id', 'data-qf-feed-row', 'data-type']});
   }
 
   function sync() {

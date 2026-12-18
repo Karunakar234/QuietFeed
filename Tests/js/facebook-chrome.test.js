@@ -1635,7 +1635,7 @@ test('live posts become full-width dark cards only under Facebook Dark mode', as
   assert.equal(html.getAttribute('data-quietfeed-facebook-tone'), 'light');
   assert.notEqual(css('post1').backgroundColor, 'rgb(23, 30, 39)');
   assert.equal(css('post1').borderRadius, '18px');
-  assert.notEqual(css('mind').borderRadius, '999px');
+  assert.equal(css('mind').borderRadius, '999px');
 });
 
 test('story tiles get rounded cards and a cyan ring only for Facebook\'s unseen stories', async t => {
@@ -1662,4 +1662,32 @@ test('story tiles get rounded cards and a cyan ring only for Facebook\'s unseen 
   w.__quietfeedFacebook.refresh();
   await wait(80);
   assert.equal(w.document.querySelectorAll('[data-quietfeed-story],[data-quietfeed-story-positioned]').length, 0);
+});
+
+test('rounded feed rows align with posts and preserve Stories scrolling and search', async t => {
+  const { w, $, css } = livePage(t);
+  Object.defineProperty(w, 'innerWidth', {value: 393, configurable: true});
+  $('stories').style.cssText = 'width:393px; overflow-x:auto';
+  w.document.body.insertAdjacentHTML('afterbegin', '<header><input type="search" id="query"></header>');
+  w.eval('(function(options){' + bundledScript('RoundedContent') + '})')({id:'facebook',host:'m.facebook.com'});
+  await wait(100);
+  await new Promise(resolve => w.requestAnimationFrame(resolve));
+  assert.equal(css('query').borderRadius, '999px');
+  assert.equal(css('composerRow').borderRadius, '22px');
+  assert.equal(css('composerRow').marginInline, '12px');
+  assert.equal(css('stories').clipPath, 'inset(0 round 22px)');
+  assert.equal(css('stories').overflowX, 'auto');
+  assert.equal($('stories').style.getPropertyValue('--qf-post-scale'), String(369/393));
+  assert.equal(w.document.querySelectorAll('[data-qf-feed-row]').length, 2);
+  for (const id of ['create','s1','photo','mind']) {
+    let taps = 0;
+    $(id).onclick = () => taps++;
+    $(id).click();
+    assert.equal(taps, 1);
+  }
+  $('stories').replaceChildren();
+  await wait(100);
+  await new Promise(resolve => w.requestAnimationFrame(resolve));
+  assert.equal($('stories').hasAttribute('data-qf-feed-row'), false);
+  assert.equal($('stories').hasAttribute('data-qf-fixed-post'), false);
 });

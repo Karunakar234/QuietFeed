@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Facebook feed rows and search (2026-12-18)
+
+Rounded the Facebook search field, composer row and Stories strip. The two rows now share the post gutters and a subtle glass edge.
+
 ## YouTube and Music graphite surfaces (2026-12-18)
 
 Unified YouTube cards and Music artwork, queue and track surfaces. Replaced bright capsule borders with graphite and reserved red for selection and progress.
