@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-135 — Shortcut navigation (2026-12-18)
+
+SiteShortcut installs one pair of popstate and pagehide listeners per document. They clear the pending menu even if the provider reuses the player and URL. Selection consumes a matching request before URL validation. A mismatched request ID leaves a newer menu available.
+
 ## YouTube card polish (2026-12-18)
 
 v11 keeps outer card menus unclipped, clips preview wrappers at the top and restores overflow in fullscreen. Thumbnail sources, captions and video fit remain provider controlled. PlatformScreen reserves measured tab height outside the WebView instead of adding another bottom scroll inset.

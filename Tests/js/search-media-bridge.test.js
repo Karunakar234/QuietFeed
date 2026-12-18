@@ -1181,6 +1181,31 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
   const wrap=body=>'<div '+playerWrappers[id]+'>'+body+'</div>';
   const player=wrap('<video></video><div role="toolbar"><button>Next Episode</button></div>');
 
+  for (const transition of ['popstate','pagehide','URL mismatch']) {
+    test(id+' expires pending episode controls after '+transition,t=>{
+      const w=page(player,base_url);
+      t.after(()=>w.close());
+      media(w.document.querySelector('video'));
+      let clicks=0;
+      w.document.onclick=()=>clicks++;
+      const original=w.location.href;
+      assert.deepEqual(siteItems(w),['Next Episode']);
+      if (transition==='URL mismatch') {
+        w.history.pushState({},'','/browse');
+        assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+        w.history.replaceState({},'',original);
+      } else {
+        w.dispatchEvent(new w.Event(transition));
+      }
+      assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+      assert.equal(clicks,0);
+      assert.deepEqual(siteItems(w,false,'','new'),['Next Episode']);
+      assert.deepEqual(siteItems(w,false,'Next Episode','scan'),[]);
+      assert.deepEqual(siteItems(w,false,'Next Episode','new'),['Next Episode']);
+      assert.equal(clicks,1);
+    });
+  }
+
   test(id+' rejects an episode shortcut after the video changes under the same toolbar',t=>{
     const w=page(player,base_url);
     t.after(()=>w.close());

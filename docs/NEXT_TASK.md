@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-135 — Shortcut navigation (2026-12-18)
+
+Review Hulu, HBO Max, Paramount+ and Peacock for search and subtitle controls during playback transitions. On iPhone check Netflix, Prime Video and Disney+ after Back and episode changes, including VoiceOver focus and reopening the shortcuts menu. Retain the earlier device checks below.
+
 ## YouTube card polish (2026-12-18)
 
 On iPhone, verify inline preview corners and the seam below playback on the current YouTube feed. Check captions, menu taps, scroll transitions, landscape, fullscreen exit and Music player clearance. Inspect the DOM if the live preview is outside the card.

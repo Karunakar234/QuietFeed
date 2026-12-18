@@ -29,7 +29,13 @@ if (location.origin !== 'https://' + expectedHost || restrictedPage() || blockin
   return [];
 }
 const previous=window.__quietFeedShortcuts;
-if (selection && (previous?.id!==requestID || previous.url!==location.href)) return [];
+if (selection) {
+  // A delayed tap must not consume a newer menu. A matching request is single-use,
+  // even when the page has changed and later returns to the same URL.
+  if (!previous || previous.id!==requestID) return [];
+  delete window.__quietFeedShortcuts;
+  if (previous.url!==location.href) return [];
+}
 const definitions = social ? [
   ['Messages', ['messages','messaging','inbox','direct messages','chat']],
   ['Notifications', ['notifications','alerts','activity']],
@@ -106,6 +112,14 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   targets.set(item[0],{el,heading,player,video});
 }
 if (!selection) {
+  // History traversal and page restoration can reuse both the URL and player.
+  const listenerKey=Symbol.for('quietfeed.shortcutNavigation');
+  if (!document[listenerKey]) {
+    const expire=()=>{ delete window.__quietFeedShortcuts; };
+    window.addEventListener('popstate',expire);
+    window.addEventListener('pagehide',expire);
+    document[listenerKey]=true;
+  }
   window.__quietFeedShortcuts={id:requestID,url:location.href,items:new Map(
     Array.from(targets, ([key,{el,player,video}])=>[key,{
       ref:new WeakRef(el),href:el.href,
@@ -114,7 +128,6 @@ if (!selection) {
     }]))};
   return Array.from(targets.keys());
 }
-delete window.__quietFeedShortcuts;
 const original=previous.items.get(selection);
 const target=targets.get(selection);
 if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];

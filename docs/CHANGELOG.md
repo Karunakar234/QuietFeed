@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-135 — Shortcut navigation (2026-12-18)
+
+Pending website shortcuts expire on history traversal or page exit. A shortcut rejected after a URL change cannot be retried when the previous URL returns.
+
 ## YouTube card polish (2026-12-18)
 
 Refined video preview clipping, badge and metadata spacing, Shorts and album touch feedback, and measured YouTube/Music footer clearance.

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-135 — Shortcut navigation (2026-12-18)
+
+Netflix, Prime Video and Disney+ simulations reproduced stale Next Episode actions after history traversal or page suspension. Signed-in playback and actual WebKit restoration still need device verification. YouTube card and Music layout checks remain pending on iPhone.
+
 ## YouTube card polish (2026-12-18)
 
 YouTube and Music v11 use continuous artwork edges, compact metadata and measured native footer clearance. Live WebKit checks pending.
