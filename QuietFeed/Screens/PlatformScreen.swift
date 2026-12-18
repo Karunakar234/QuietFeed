@@ -225,21 +225,17 @@ struct PlatformScreen: View {
     /// seconds or on the next tap. With VoiceOver it always stays, so Back and Search remain reachable.
     @State private var reelHeaderShown = false
     @State private var reelHeaderHide: Task<Void, Never>?
-    /// Opens a Facebook destination from the footer, its Menu sheet or the header. Re-pressing the current tab
-    /// scrolls back to the top, as in Facebook's app; Messages first explains the Messenger app handoff.
+    /// The live page decides whether a tab tap returns to a section or scrolls its root.
+    /// Messages first explains the Messenger app handoff.
     private func openFacebookDestination(_ id: String) {
         if id == "messages" {
             showMessengerChoice = true
             return
         }
-        if id == model?.facebookActiveDestinationID, !isFacebookReels {
-            model?.scrollFacebookToTop(animated: !reduceMotion)
-            return
-        }
         guard let model else { return }
         Task { @MainActor in
             guard self.model === model, !session.isMinimized else { return }
-            let notice = await model.facebookAction(id)
+            let notice = await model.facebookAction(id, animated: !reduceMotion)
             guard self.model === model, !session.isMinimized, let notice else { return }
             playerNotice = notice
         }
@@ -361,7 +357,7 @@ struct PlatformScreen: View {
             .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
             .sheet(isPresented: $showFacebookMore) {
                 FacebookMoreSheet(
-                    activeID: model?.facebookActiveDestinationID,
+                    activeID: PlatformTabs.facebookFooterSelection(for: model?.facebookActiveDestinationID),
                     badges: model?.facebookBadges ?? [:],
                     storedTabs: $facebookFooterStored,
                     onOpen: { openFacebookDestination($0) }
@@ -1010,7 +1006,7 @@ struct PlatformScreen: View {
         if platform.id == "facebook" {
             // The person's pinned tabs, then More. Tabs press Facebook's own link when the
             // page has one, otherwise open their route in place. Badges are Facebook's own unread counts.
-            let active = model?.facebookActiveDestinationID
+            let active = PlatformTabs.facebookFooterSelection(for: model?.facebookActiveDestinationID)
             let pinned = PlatformTabs.facebookFooterIDs(stored: facebookFooterStored)
             let badges = model?.facebookBadges ?? [:]
             var items: [PlatformNavigationBar.Item] = pinned.compactMap { id in

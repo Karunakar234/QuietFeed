@@ -140,7 +140,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
   - **Tab bar:**
     - Up to four pinned tabs. Defaults are Feed, Video, Friends and Alerts. Stored locally as `facebookFooterTabs`.
     - Then More, which opens a native sheet with the other destinations, Facebook's own Menu and Customize Tabs. More is highlighted on pages without their own tab.
-    - Tapping the current tab scrolls to the top.
+    - QF-FB-APP-006: reselect scrolls at a recognized section root and opens the section from nested items. Watch and Reels share the Video highlight. JS fixtures passed, iOS pending.
     - Badges show only unread counts that Facebook announces in its own tab labels (English and selected Spanish, French and Portuguese patterns). Home's new-post count is never shown as a badge.
   - **Routing:** a tab presses Facebook's own link when the page has one, otherwise opens the route in place. Profile opens at `/profile.php`, because `/me/` gives Facebook's broken-link page. The address Facebook redirects to is recognized for the rest of the session, in memory only.
   - **Reels:** the header and tab bar show for 3 s on arrival and on each tap, then leave the reel edge to edge.

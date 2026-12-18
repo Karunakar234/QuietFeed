@@ -683,6 +683,11 @@ enum PlatformTabs {
     /// an unread state, so it is never badged.
     static let facebookBadgeIDs: Set<String> = ["friends", "groups", "marketplace", "notifications", "messages", "events", "menu"]
 
+    /// Watch and Reels share the Video tab. Keep their actual route IDs for player and Back handling.
+    static func facebookFooterSelection(for destination: String?) -> String? {
+        destination == "watch" ? "reels" : destination
+    }
+
     /// The segmented control under the header: Friends and Groups form one Discover area. Nil elsewhere.
     static func facebookSections(for activeID: String?) -> [String]? {
         ["friends", "groups"].contains(activeID ?? "") ? ["friends", "groups"] : nil

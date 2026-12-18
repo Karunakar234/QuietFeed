@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-006 — Facebook section navigation (2026-12-17)
+
+Facebook section reselect now checks drafts, dialogs and the live URL before requesting native scrolling. The JS fixtures passed. Native scroll behavior, shared links and Video highlighting still need iOS validation.
+
 ## QF-FB-APP-005 — Facebook tab customization (2026-12-17)
 
 More reads the current pinned order directly, scales the grid and exposes pin actions to accessibility tools. Swift tests added for replacement, ordering and last-tab protection. Native checks deferred by request.

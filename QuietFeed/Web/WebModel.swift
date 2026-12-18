@@ -278,10 +278,11 @@ final class WebModel: NSObject {
 
     /// Check the current document before following a shortcut. A missing tab can also mean an editor
     /// is open. Only the bridge's explicit "missing" result permits a same-session fallback.
-    func facebookAction(_ id: String) async -> String? {
+    func facebookAction(_ id: String, animated: Bool) async -> String? {
         guard platform.id == "facebook", !hasShutdown else { return nil }
         let generation = authCheckGeneration
         let source = currentURL
+        let allowReselect = !isSingleItem && id == facebookActiveDestinationID && !FacebookReels.isReelPage(source)
         let fallback: URL?
         switch id {
         case "search":
@@ -298,11 +299,15 @@ final class WebModel: NSObject {
             if (!bridge) return 'unavailable';
             if (action === 'search') return bridge.search();
             if (action === 'compose' || action === 'photo') return bridge.compose(action === 'photo');
-            return bridge.press(action);
-            """, arguments: ["action": id], in: nil, contentWorld: .page)
+            return bridge.press(action, allowReselect);
+            """, arguments: ["action": id, "allowReselect": allowReselect], in: nil, contentWorld: .page)
         guard !hasShutdown, generation == authCheckGeneration, source == currentURL else { return nil }
         switch (result as? String) ?? "" {
         case "pressed": return nil
+        case "scroll" where allowReselect:
+            facebookProfileExpected = nil
+            if !isSingleItem { scrollFacebookToTop(animated: animated) }
+            return nil
         case "missing":
             if let fallback, fallback.scheme == "https", let host = fallback.host,
                ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host) {

@@ -1,8 +1,8 @@
 # Next Task
 
-## QF-FB-APP-006 — Facebook feed navigation
+## QF-FB-APP-007 — Facebook search and return
 
-While builds are paused, check how the active destination and tab reselect behave on nested Facebook pages and shared links. When builds resume, run the Facebook pinning tests and check More search, long press, VoiceOver actions, replacement, reordering and persistence at narrow widths. When native testing resumes, verify a blurred comment survives tapping Friends, Search, Create and an unpinned destination. Close the draft and retry. Check the real photo picker without submitting. Check compact header sizing, Create and Photo without submitting, Discover, More search including pinned tabs, VoiceOver, feed contrast in both site themes and returning from Reel comments. Retain these outstanding device checks.
+While builds are paused, check Facebook search focus, dismissal and recovery after back navigation. On iOS verify tab reselect from Marketplace listings, group posts, shared links and the feed root. Check Watch and Reels selection. When builds resume, run the Facebook pinning tests and check More search, long press, VoiceOver actions, replacement, reordering and persistence at narrow widths. When native testing resumes, verify a blurred comment survives tapping Friends, Search, Create and an unpinned destination. Close the draft and retry. Check the real photo picker without submitting. Check compact header sizing, Create and Photo without submitting, Discover, More search including pinned tabs, VoiceOver, feed contrast in both site themes and returning from Reel comments. Retain these outstanding device checks.
 
 1. **Device and layout checks:** on a signed-in iPhone, check the Facebook header, labelled Feed/Video/Friends/Alerts/More bar, Friends/Groups segment, More sheet, Dark mode note and Reels controls. Confirm seek/skip/mute act on only the visible Reel. Also check landscape, an iPad, and Dynamic Type at accessibility sizes.
 2. **Refresh band:** find the DOM node behind Facebook's stuck refresh band on Groups and Profile. Hide it only if it can be identified without guessing at Facebook's class names.

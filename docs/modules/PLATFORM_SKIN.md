@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-006 — Facebook section navigation (2026-12-17)
+
+PlatformTabs maps Watch to Video for selection only. WebModel allows scrolling only on a matching destination outside locked items and Reels. FacebookChrome checks draft and dialog guards first, then checks the live path and query. Nested routes and unknown query keys use normal navigation. A provider link pointing at an item cannot stand in for a section root. The native scroll response is discarded if navigation changed.
+
 ## QF-FB-APP-005 — Facebook tab customization (2026-12-17)
 
 FacebookMoreSheet and FacebookTabEditor share the stored tab binding and FacebookPinChoices. At capacity select a specific tab to replace. An outdated replacement ID leaves the saved order intact. More offers card context actions and accessibility actions, single-column cards at accessibility sizes, and a pinned indicator in search.

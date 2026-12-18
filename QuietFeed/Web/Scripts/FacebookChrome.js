@@ -243,6 +243,18 @@
     if (!hide) header?.removeAttribute(headerMarker);
   }
 
+  // Some paths identify a section for highlighting but open a subsection when pressed.
+  // A tracking query is harmless. Unknown queries can carry item IDs, searches or filters.
+  const trackingKeys = new Set(['ref', 'refid', 'refsrc', 'ref_source', 'ref_component', 'fbclid', 'mibextid', '__tn__']);
+  function sectionRoot(url, id) {
+    if (!url || (url.hash && url.hash !== '#_=_')) return false;
+    if (url.search && !url.search.slice(1).split('&').every(pair =>
+      trackingKeys.has(pair.split('=', 1)[0].toLowerCase()))) return false;
+    const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
+    if (path === '/friends/requests' || path === '/messages/t') return false;
+    return destinations.some(item => item.id === id && item.paths.includes(path));
+  }
+
   function destinationID(control) {
     if (!eligible(control)) return;
     if (control instanceof HTMLAnchorElement) {
@@ -408,9 +420,10 @@
       replaceHeader = value;
       schedule();
     },
-    press(id) {
+    press(id, allowReselect = false) {
       const blocked = navigationBlock();
       if (blocked) return blocked;
+      if (allowReselect && sectionRoot(location, id)) return 'scroll';
       let link = links.get(id);
       if (!row?.contains(link) || destinationID(link) !== id) {
         // Refresh once synchronously if Facebook replaced the row since our last animation frame.
@@ -418,6 +431,7 @@
         link = links.get(id);
       }
       if (!link || !row?.contains(link) || destinationID(link) !== id) return 'missing';
+      if (link instanceof HTMLAnchorElement && !sectionRoot(localURL(link), id)) return 'missing';
       link.click();
       return 'pressed';
     },

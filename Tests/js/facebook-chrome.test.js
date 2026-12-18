@@ -301,3 +301,59 @@ test('a non-editable composer prompt is not a draft, but typed text in the same 
   $('mind').textContent = "What's on your mind?";
   assert.equal(bridge.press('groups'), 'draft');
 });
+
+test('reselect scrolls only at a section root and still protects comments and dialogs', async () => {
+  const { w, $ } = page();
+  await wait(60);
+  const bridge = w.__quietfeedFacebook;
+  let clicks = 0;
+  $('tabs').onclick = e => { e.preventDefault(); clicks++; };
+  for (const [path, id] of [['/', 'home'], ['/home.php?ref=bookmarks', 'home'],
+    ['/marketplace/', 'marketplace'], ['/notifications.php', 'notifications'],
+    ['/groups/feed/', 'groups'], ['/friends/', 'friends']]) {
+    w.history.replaceState({}, '', path);
+    assert.equal(bridge.press(id, true), 'scroll', path);
+  }
+  const draft = w.document.createElement('textarea');
+  draft.value = 'comment';
+  w.document.body.append(draft);
+  assert.equal(bridge.press('friends', true), 'draft');
+  draft.remove();
+  w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog"></div>');
+  assert.equal(bridge.press('friends', true), 'sheet');
+  assert.equal(clicks, 0);
+});
+
+test('nested pages and shared item queries open the section instead of scrolling the item', async () => {
+  const { w, $ } = page({ tabs: TABS + '<a href="/groups/">G</a><a href="/profile.php">P</a>' });
+  await wait(60);
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.pathname); };
+  for (const [path, id, expected] of [
+    ['/marketplace/item/7/', 'marketplace', '/marketplace/'],
+    ['/marketplace/?item_id=7', 'marketplace', '/marketplace/'],
+    ['/friends/requests/', 'friends', '/friends/'],
+    ['/groups/7/posts/3/', 'groups', '/groups/'],
+    ['/profile.php?id=42', 'profile', '/profile.php'],
+    ['/?story_fbid=8&id=9', 'home', '/'],
+    ['/reel/5/', 'reels', '/reel/'],
+    ['/share/p/123/', 'home', '/']
+  ]) {
+    w.history.replaceState({}, '', path);
+    assert.equal(w.__quietfeedFacebook.press(id, true), 'pressed', path);
+    assert.deepEqual(clicks.splice(0), [expected], path);
+  }
+  w.history.replaceState({}, '', '/');
+  assert.equal(w.__quietfeedFacebook.press('home', false), 'pressed', 'locked item cannot reselect');
+});
+
+test('a tab reused for an item must not be pressed as a section shortcut', async () => {
+  const { w, $ } = page();
+  await wait(60);
+  const item = $('tabs').querySelector('[href="/marketplace/"]');
+  let clicks = 0;
+  item.onclick = e => { e.preventDefault(); clicks++; };
+  item.href = '/marketplace/?item_id=82';
+  assert.equal(w.__quietfeedFacebook.press('marketplace', true), 'missing');
+  assert.equal(clicks, 0);
+});

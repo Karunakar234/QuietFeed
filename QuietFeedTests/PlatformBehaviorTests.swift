@@ -601,6 +601,16 @@ import UIKit
         }
     }
 
+    @Test func facebookFooterHighlightsTheParentOfNestedPages() {
+        for (path, expected) in [("/watch/?v=7", "reels"), ("/reel/7/", "reels"),
+                                 ("/groups/7/posts/9/", "groups"), ("/marketplace/item/7/", "marketplace"),
+                                 ("/friends/requests/", "friends")] {
+            let id = PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com" + path))
+            #expect(PlatformTabs.facebookFooterSelection(for: id) == expected)
+        }
+        #expect(PlatformTabs.facebookFooterSelection(for: nil) == nil)
+    }
+
     @Test func facebookPinningPreservesOrderAndRefusesInvalidEdits() {
         let full = "home,reels,friends,notifications"
         #expect(PlatformTabs.facebookPin("saved", replacing: "friends", stored: "") == "home,reels,saved,notifications")

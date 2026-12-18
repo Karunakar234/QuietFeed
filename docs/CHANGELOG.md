@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-006 — Facebook section navigation (2026-12-17)
+
+Tapping the selected Facebook tab returns from a nested item to its section and scrolls at the section root. Watch and Reels share the Video highlight.
+
 ## QF-FB-APP-005 — Facebook tab customization (2026-12-17)
 
 Long-press a Facebook More card to add it or replace a chosen tab. Customize Tabs supports the same replacement flow. Pinned search results show their status.
