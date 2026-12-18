@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Facebook screenshot review (2026-12-18)
+
+Facebook now has darker floating bars and separate Create and Alerts controls. Reel controls appear for five seconds on entry. Eligible portrait videos use a centered crop to reduce letterboxing.
+
 ## QF-FB-APP-013 — Facebook Groups and feed navigation (2026-12-18)
 
 The Facebook Groups tab now skips post links, filtered views, recommendations and group settings when selecting the feed and reading its badge.

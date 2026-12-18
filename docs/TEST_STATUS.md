@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| Facebook screenshot review | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 121 | 121 | 0 | Native build skipped by request | Node 24, jsdom. Two new cases. Swift and actual video rendering unverified. |
 | QF-FB-APP-013 Facebook Groups | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 119 | 119 | 0 | Native build skipped by request | Node 24, jsdom. Seven new cases, five reproduced failures. Device checks pending. |
 | QF-FB-APP-012 Facebook Friends | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 112 | 112 | 0 | Native build skipped by request | Node 24, jsdom. Seven new cases reproduced failures. Device checks pending. |
 | QF-FB-APP-011 Facebook Messages | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 105 | 105 | 0 | Native build skipped by request | Node 24, jsdom. Eight new cases, six reproduced failures. Device checks pending. |

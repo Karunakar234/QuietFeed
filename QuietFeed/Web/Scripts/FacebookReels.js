@@ -18,6 +18,7 @@
   const DOUBLE_TAP_MS = 320;
   const DOUBLE_TAP_SLOP = 32;
   const LIKE_CONFIRM_MS = 2500;
+  const COVER = 'data-quietfeed-reel-cover';
   const FIT_FRAME = 'data-quietfeed-reel-fit';
   const FIT_ITEM = 'data-quietfeed-reel-fit-item';
   const FIT_REEL = 'data-quietfeed-reel-fit-reel';
@@ -267,6 +268,30 @@
       if (s.fitStyle) s.fitStyle.textContent = '';
     }
 
+    // The snap item can be full height while the video still uses its old height.
+    // Only expand an out-of-flow player so captions and actions keep their positions.
+    let covered = null;
+    const coverStyle = document.createElement('style');
+    coverStyle.textContent = `
+      video[${COVER}] { object-fit: cover !important; object-position: center !important; }
+      video[${COVER}="expand"] { height: 100dvh !important; max-height: 100dvh !important; top: 0 !important; }
+    `;
+    (document.head || document.documentElement).appendChild(coverStyle);
+
+    function coverPortrait(video) {
+      const eligible = video && !s.dialogOpen && innerWidth < innerHeight &&
+        video.videoWidth > 0 && video.videoHeight > video.videoWidth &&
+        video.videoWidth / video.videoHeight <= 1.35 * innerWidth / innerHeight &&
+        !video.closest(SHEETS) && reelItem(video);
+      const rect = eligible && video.getBoundingClientRect();
+      const next = rect && rect.width >= innerWidth * 0.9 && rect.height >= innerHeight * 0.7 ? video : null;
+      if (covered && covered !== next) covered.removeAttribute(COVER);
+      covered = next;
+      if (!next) return;
+      const mode = getComputedStyle(next).position === 'absolute' ? 'expand' : 'fit';
+      if (next.getAttribute(COVER) !== mode) next.setAttribute(COVER, mode);
+    }
+
     function choose() {
       s.frame = 0;
       if (!onReelPage()) return;
@@ -279,6 +304,7 @@
       if (best) setActive(best);
       syncDialog();
       fitViewer();
+      coverPortrait(best);
     }
 
     function schedule() {
@@ -397,6 +423,8 @@
     listen(document, 'error', event => { if (event.target === s.active) report(); }, true);
 
     listen(document, 'scroll', schedule, { capture: true, passive: true });
+    listen(document, 'loadedmetadata', schedule, true);
+    listen(document, 'emptied', schedule, true);
     listen(window, 'resize', schedule, { passive: true });
     listen(window, 'orientationchange', schedule, { passive: true });
     listen(window, 'online', () => report());
@@ -569,6 +597,8 @@
       clearTimeout(s.stallTimer);
       clearTimeout(s.loopTimer);
       clearTimeout(s.likeTimer);
+      coverPortrait(null);
+      coverStyle.remove();
       clearFit();
       if (s.fitStyle) s.fitStyle.remove();
       if (s.frame) cancelAnimationFrame(s.frame);

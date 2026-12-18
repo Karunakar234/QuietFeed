@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Facebook screenshot review (2026-12-18)
+
+Facebook adds dark capsule backing and edge gradients outside Reels. Create and Alerts are separate. The active portrait video uses object-fit cover inside a vertical snap item when already near full size. Only absolutely positioned players expand to viewport height. Cover is removed on dismissal, rotation to landscape, opening comments and leaving the route. Embedded black borders or clipping by parent wrappers can still leave a gap.
+
 ## QF-FB-APP-013 — Facebook Groups and feed navigation (2026-12-18)
 
 Groups links must pass the section root check before supplying a tab or badge. Buttons labeled Groups or Groups feed may include new or unread counts. Individual posts retain provider navigation and history.

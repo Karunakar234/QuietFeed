@@ -1,5 +1,9 @@
 # Project State
 
+## Facebook screenshot review (2026-12-18)
+
+The iPhone screenshots showed background content behind the Facebook bars and a short Reel. Changes address bar contrast and portrait video sizing. Verify actual WKWebView layout and caption legibility when native builds resume.
+
 ## QF-FB-APP-013 — Facebook Groups and feed navigation (2026-12-18)
 
 Groups navigation now rechecks links that change into filtered feeds. On a signed-in iPhone check the Groups badge, post navigation, comments and Back when builds resume.

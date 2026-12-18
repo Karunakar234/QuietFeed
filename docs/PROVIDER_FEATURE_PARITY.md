@@ -126,6 +126,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only. Instagram has no verified query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
 
 ### facebook
+- **Screenshot review** Darker bars and independent Alerts control pending iPhone checks. Portrait crop and cleanup tested in simulated pages only.
 - **QF-FB-APP-013** Simulated Groups feed routing, comment protection and Back from a post. Signed-in device checks pending.
 - **QF-FB-APP-012** Simulated Friends tab selection, pending counts and Back from profiles. Signed-in verification pending.
 - **QF-FB-APP-011** Simulated inbox routing and unsent reply protection after blur. Signed-in device checks pending.

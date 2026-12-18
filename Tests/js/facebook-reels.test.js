@@ -467,3 +467,78 @@ test('glass controls yield immediately to comments, a half swipe and a route cha
   blocked();
   close(ctx);
 });
+
+test('portrait reel fills the snap item and yields to comments, rotation and route changes', async t => {
+  const ctx = open(undefined, shortSnapBody());
+  t.after(() => close(ctx));
+  const { w, $ } = ctx;
+  w.innerWidth = 360;
+  const v = $('v0');
+  v.style.cssText = 'position:absolute;height:610px';
+  const original = v.style.cssText;
+  const marker = 'data-quietfeed-reel-cover';
+  const metadata = (width, height) => {
+    Object.defineProperties(v, {
+      videoWidth: { configurable: true, value: width },
+      videoHeight: { configurable: true, value: height }
+    });
+    v.dispatchEvent(new w.Event('loadedmetadata'));
+  };
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+  metadata(1080, 1920);
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), true);
+  assert.equal(w.getComputedStyle(v).objectFit, 'cover');
+  assert.equal($('v1').hasAttribute(marker), false);
+  const sheet = w.document.createElement('div');
+  sheet.setAttribute('role', 'dialog');
+  w.document.body.append(sheet);
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+  sheet.remove();
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), true);
+  w.innerWidth = 900;
+  w.dispatchEvent(new w.Event('resize'));
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+  w.innerWidth = 360;
+  metadata(1920, 1080);
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+  metadata(1080, 1920);
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), true);
+  w.history.pushState({}, '', '/');
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+  assert.equal(v.style.cssText, original);
+});
+
+test('cover keeps in-flow video sizing and ignores thumbnails and square clips', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  const v = ctx.$('v0');
+  ctx.w.innerWidth = 360;
+  Object.defineProperties(v, {
+    videoWidth: { value: 1080 },
+    videoHeight: { configurable: true, value: 1080 }
+  });
+  const marker = 'data-quietfeed-reel-cover';
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+  Object.defineProperty(v, 'videoHeight', { value: 1920 });
+  const bounds = v.getBoundingClientRect.bind(v);
+  v.getBoundingClientRect = () => ({ ...bounds(), width: 130, right: 130 });
+  ctx.w.dispatchEvent(new ctx.w.Event('resize'));
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+  v.getBoundingClientRect = bounds;
+  ctx.w.dispatchEvent(new ctx.w.Event('resize'));
+  await wait(70);
+  assert.equal(v.getAttribute(marker), 'fit');
+  swipeTo(ctx, 1);
+  await wait(70);
+  assert.equal(v.hasAttribute(marker), false);
+});

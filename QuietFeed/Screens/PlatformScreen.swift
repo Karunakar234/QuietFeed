@@ -248,7 +248,7 @@ struct PlatformScreen: View {
         reelHeaderHide?.cancel()
         reelHeaderShown = true
         reelHeaderHide = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
             reelHeaderShown = false
         }
@@ -580,6 +580,13 @@ struct PlatformScreen: View {
                             }
                         }
                         .padding(.top, floatingHeaderTopInset)
+                        .background {
+                            if isFacebookAppStyle && !isFacebookReels {
+                                LinearGradient(colors: [Color.black.opacity(0.94), .black.opacity(0.78), .black.opacity(0.58)],
+                                               startPoint: .top, endPoint: .bottom)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .gesture(swipeDownToMinimize)
                         // Measured only while shown, so the page keeps its insets while the bars are away.
@@ -615,6 +622,13 @@ struct PlatformScreen: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.bottom, floatingFooterBottomInset)
+                        .background {
+                            if isFacebookAppStyle && !isFacebookReels && !isKeyboardVisible && !platformTabs.isEmpty {
+                                LinearGradient(colors: [Color.clear, .black.opacity(0.68), .black.opacity(0.9)],
+                                               startPoint: .top, endPoint: .bottom)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         .offset(y: chromeHidden ? 160 : 0)
                         .opacity(chromeHidden ? 0 : 1)
                         .allowsHitTesting(!chromeHidden)
@@ -720,7 +734,7 @@ struct PlatformScreen: View {
                 }
                 .onChange(of: model?.facebookReelsLikes ?? 0) { _, _ in if isFacebookReels { showReelLikeBurst() } }
                 .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { toggleReelHeader() } }
-                .onChange(of: isFacebookReels) { _, entered in
+                .onChange(of: isFacebookReels, initial: true) { _, entered in
                     reelHeaderHide?.cancel()
                     reelHeaderShown = false
                     // Arriving in Reels shows Back, the title and the tabs briefly, so the way out is visible.
@@ -2149,25 +2163,16 @@ private struct FacebookHeader: View {
                         if composer.hasPhotos {
                             Button("Add photos", systemImage: "photo.on.rectangle") { onCompose(true) }
                         }
-                        Divider()
-                        Button("Notifications", systemImage: "bell", action: onAlerts)
                     } label: {
                         Image(systemName: "plus.circle.fill")
                             .font(.system(size: 23, weight: .medium))
                             .foregroundStyle(ObsidianGlass.cyan)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
-                            .overlay(alignment: .topTrailing) {
-                                if alertsBadge > 0 {
-                                    Circle().fill(ObsidianGlass.cyan).frame(width: 7, height: 7).padding(5)
-                                }
-                            }
                     }
-                    .accessibilityLabel("Create or view notifications")
-                    .accessibilityValue(PlatformTabs.facebookBadgeText(alertsBadge).map { "\($0) new notifications" } ?? "")
-                } else {
-                    alertsButton
+                    .accessibilityLabel("Create post")
                 }
+                alertsButton
                 profileButton
             }
             headerButton("xmark", label: "Close Facebook", action: onClose)
@@ -2177,7 +2182,8 @@ private struct FacebookHeader: View {
         .buttonStyle(.plain)
         .padding(.leading, 6)
         .padding(.trailing, 2)
-        .glassEffect(.clear.tint(.black.opacity(0.42)), in: Capsule(style: .continuous))
+        .background(Color(red: 0.055, green: 0.079, blue: 0.11).opacity(0.88), in: Capsule(style: .continuous))
+        .glassEffect(.clear.tint(.black.opacity(0.24)), in: Capsule(style: .continuous))
         .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 1) }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .padding(.horizontal, Space.s12)
@@ -2190,11 +2196,8 @@ private struct FacebookHeader: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(alertsActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
                 .overlay(alignment: .topTrailing) {
-                    if alertsBadge > 0 {
-                        Circle().fill(ObsidianGlass.cyan)
-                            .frame(width: 8, height: 8)
-                            .overlay { Circle().strokeBorder(.black.opacity(0.5), lineWidth: 1) }
-                            .offset(x: 3, y: -2)
+                    if let text = PlatformTabs.facebookBadgeText(alertsBadge) {
+                        FacebookBadge(text: text).offset(x: 10, y: -8)
                     }
                 }
                 .frame(minWidth: 44, minHeight: 44)
@@ -2358,7 +2361,8 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(5)
-        .glassEffect(.clear.tint(.black.opacity(0.42)), in: Capsule(style: .continuous))
+        .background(Color(red: 0.055, green: 0.079, blue: 0.11).opacity(0.88), in: Capsule(style: .continuous))
+        .glassEffect(.clear.tint(.black.opacity(0.24)), in: Capsule(style: .continuous))
         .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 1) }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.85), value: items.map(\.isActive))
