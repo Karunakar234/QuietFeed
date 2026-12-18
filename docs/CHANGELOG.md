@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-013 — Facebook Groups and feed navigation (2026-12-18)
+
+The Facebook Groups tab now skips post links, filtered views, recommendations and group settings when selecting the feed and reading its badge.
+
 ## QF-FB-APP-012 — Facebook Friends and requests (2026-12-18)
 
 Friends and Profile shortcuts now skip request lists, filtered links and profile subsections. The Friends badge recognizes pending requests and ignores English suggestion counts.

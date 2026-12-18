@@ -367,7 +367,7 @@
     return destinations.some(item => item.id === id && item.paths.includes(path));
   }
 
-  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile']);
+  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups']);
   const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
 
   function destinationID(control) {
@@ -390,7 +390,7 @@
     if (/^(?:reels?|रील्स|రీల్స్|ريلز)(?=$|[\s,،])/iu.test(label)) return 'reels';
     if (/^(?:watch|v[ií]d[eé]os?|वीडियो|వీడియోలు|فيديو)(?=$|[\s,،])/iu.test(label)) return 'watch';
     if (friendsTab.test(label)) return 'friends';
-    if (/^groups?\b/i.test(label)) return 'groups';
+    if (/^groups(?: feed)?(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:posts?|updates?|notifications?))?)?[.!]?$/i.test(label)) return 'groups';
     if (/^(?:messenger|messages?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: messages?)?)?)?[.!]?$/i.test(label)) return 'messages';
     if (/^(?:notifications?|alerts?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: notifications?| alerts?)?)?)?[.!]?$/i.test(label)) return 'notifications';
     if (/^marketplace\b/i.test(label)) return 'marketplace';

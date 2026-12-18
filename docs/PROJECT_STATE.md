@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-013 — Facebook Groups and feed navigation (2026-12-18)
+
+Groups navigation now rechecks links that change into filtered feeds. On a signed-in iPhone check the Groups badge, post navigation, comments and Back when builds resume.
+
 ## QF-FB-APP-012 — Facebook Friends and requests (2026-12-18)
 
 Friends and Profile use section links when a secondary control appears first. Signed-in iPhone checks remain for the request count, opening a profile and returning to the request list.

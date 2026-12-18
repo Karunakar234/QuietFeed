@@ -925,3 +925,65 @@ test('Back from a friend profile restores the requests page and rechecks the pro
   assert.equal(w.__quietfeedFacebook.press('friends', true), 'pressed');
   assert.deepEqual(clicks, ['Me', 'F']);
 });
+
+const GROUPS_FEED = '<a href="/groups/feed/?ref=bookmarks" aria-label="Groups, 3 new posts">Feed</a>';
+for (const secondary of [
+  '<a href="/groups/?group_id=9" aria-label="Groups, 7 new">Group</a>',
+  '<a href="/groups/feed/?story_fbid=12" aria-label="Groups, 8 new">Post</a>',
+  '<button aria-label="Group settings">Settings</button>',
+  '<button aria-label="Groups you may like">Discover</button>'
+]) {
+  test('Groups opens the feed even after ' + secondary, async t => {
+    const { w, $, last } = page({ tabs: secondary + TABS + GROUPS_FEED,
+      url: 'https://m.facebook.com/groups/9/posts/12/' });
+    t.after(() => w.close());
+    await wait(80);
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+    assert.equal(last('facebookNavigation').badges.groups, 3);
+    assert.equal(w.__quietfeedFacebook.press('groups', true), 'pressed');
+    assert.deepEqual(clicks, ['Feed']);
+    $('tabs').lastElementChild.remove();
+    assert.equal(w.__quietfeedFacebook.press('groups'), 'missing');
+    assert.equal(last('facebookNavigation').ids.includes('groups'), false);
+    assert.deepEqual(clicks, ['Feed']);
+  });
+}
+
+test('Groups switches immediately when its cached link becomes a filtered feed', async t => {
+  const { w, $, last } = page({ tabs: TABS + GROUPS_FEED });
+  t.after(() => w.close());
+  await wait(80);
+  $('tabs').lastElementChild.href = '/groups/feed/?sorting_setting=CHRONOLOGICAL';
+  $('tabs').insertAdjacentHTML('beforeend', '<button role="tab" aria-label="Groups feed, 5 unread posts">New feed</button>');
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  assert.equal(w.__quietfeedFacebook.press('groups'), 'pressed');
+  assert.deepEqual(clicks, ['New feed']);
+  assert.equal(last('facebookNavigation').badges.groups, 5);
+});
+
+for (const path of ['/groups/', '/groups/feed/?ref=bookmarks']) {
+  test('Back from a group post restores tab reselect and badge on ' + path, async t => {
+    const { w, $, last } = page({ tabs: TABS + GROUPS_FEED, url: 'https://m.facebook.com' + path });
+    t.after(() => w.close());
+    await wait(80);
+    const bridge = w.__quietfeedFacebook;
+    const article = w.document.querySelector('article');
+    article.innerHTML = '<a id="post" href="/groups/9/posts/12/">Open post</a><textarea id="reply"></textarea>';
+    $('post').onclick = e => { e.preventDefault(); w.history.pushState({}, '', e.currentTarget.href); };
+    $('post').click();
+    assert.equal(w.location.pathname, '/groups/9/posts/12/');
+    $('reply').value = 'unfinished comment';
+    assert.equal(bridge.press('groups', true), 'draft');
+    $('reply').value = '';
+    const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+    w.history.back();
+    await back;
+    $('tabs').innerHTML = TABS + GROUPS_FEED.replace('3 new', '1 new');
+    await wait(80);
+    assert.equal(w.location.pathname + w.location.search, path);
+    assert.equal(last('facebookNavigation').badges.groups, 1);
+    assert.equal(bridge.press('groups', true), 'scroll');
+  });
+}

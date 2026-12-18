@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-013 — Facebook Groups and feed navigation (2026-12-18)
+
+Groups links must pass the section root check before supplying a tab or badge. Buttons labeled Groups or Groups feed may include new or unread counts. Individual posts retain provider navigation and history.
+
 ## QF-FB-APP-012 — Facebook Friends and requests (2026-12-18)
 
 Friends and Profile links must pass the section root check before tab selection. The Friends button matcher excludes audience controls and request actions. English Friends labels can announce a request count without the word new. Existing localized unread labels still use the shared parser.
