@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
+
+WebsiteSearch checks explicit English conversation, chat and recipient search labels before and after focus. Ordinary people search stays available. Messages uses the shared aria-controls and aria-expanded checks without binding the shortcut to a video.
+
 ## QF-FB-APP-018b — Facebook live markup (2026-12-18)
 
 Live m.facebook.com markup, observed on the iPhone 17 simulator on 2026-12-18:

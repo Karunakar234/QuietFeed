@@ -59,7 +59,8 @@ function rememberPlayer(root,video) {
 }
 // A chat draft can appear after the shortcut menu opens.
 const streamingDraft = !social && unsentDraft();
-const opensPanel = key => ['Live TV','Episodes','Audio & Subtitles'].includes(key);
+const opensPlayerPanel = key => ['Live TV','Episodes','Audio & Subtitles'].includes(key);
+const opensPanel = key => key==='Messages' || opensPlayerPanel(key);
 const targets = new Map();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
   if (el.closest('[role="log"],form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
@@ -77,7 +78,7 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   if (streamingDraft && !heading && (!playback || item[0]==='Next Episode' || el.matches('a,[role="link"]'))) continue;
   if (!displayed(el)) continue;
   // Bind player panels to the video while keeping site-wide navigation independent.
-  const playerPanel=!heading && opensPanel(item[0]);
+  const playerPanel=!heading && opensPlayerPanel(item[0]);
   const player=(playback || playerPanel) ? el.closest(playerSelector) ||
     (playback ? el.closest('[role="toolbar"]') : null) : null;
   let video=null;

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
+
+Website search skips recognized conversation and recipient fields. Messages shortcuts leave an open panel expanded and cancel if the button now controls another panel.
+
 ## QF-FB-APP-018b — Facebook live markup (2026-12-18)
 
 Facebook's duplicate icon strip under the header is hidden again, and unread counts reach the bell and tab bar. Posts in Facebook's live mobile markup get dark rounded surfaces with spacing. Story tiles are rounded, with a cyan ring on unseen stories. The composer is a glass pill.

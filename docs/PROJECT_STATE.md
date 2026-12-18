@@ -1,5 +1,9 @@
 # Project State
 
+## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
+
+X, Threads and LinkedIn simulations reproduced misdirected queries and Messages shortcuts that closed or switched panels. Live signed-in layouts, localized labels and native focus remain unverified.
+
 ## QF-FB-APP-018b — Facebook live markup (2026-12-18)
 
 A temporary probe on the signed-in iPhone 17 simulator showed that the live site has no article, feed or main roles. Its tabs append ", N of 6" to their labels, and its theme is declared by `data-theme-color`. After the fix, simulator screenshots show the duplicate strip gone, the bell badge, rounded stories with cyan unseen rings, the composer pill and dark post surfaces. Posts stay full width because Facebook sets widths inline. Not yet checked: Reels, Groups, Dynamic Type and landscape.
