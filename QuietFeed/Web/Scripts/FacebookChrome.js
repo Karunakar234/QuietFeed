@@ -945,3 +945,36 @@
   window.addEventListener('popstate', window.__quietfeedFacebook.refresh);
   window.__quietfeedFacebook.configure(options.footer !== false, !!options.promotion);
 })();
+// TEMPORARY LAYOUT PROBE 2 (QF-FB-CARDS, remove before commit): structure and geometry only, no text, names or URLs.
+(function () {
+  if (location.protocol !== 'https:' || !/(^|\.)facebook\.com$/.test(location.hostname)) return;
+  const say = (m) => { try { window.webkit.messageHandlers.stillfeed.postMessage({ type: 'debug', message: 'FBPROBE2 ' + m }); } catch (_) {} };
+  const kind = (l) => /^(like|unlike)\b/i.test(l) ? 'LIKE' : /react/i.test(l) ? 'REACT' : /^comment/i.test(l) ? 'COMMENT' : /^share|send/i.test(l) ? 'SHARE' : /more|option|action/i.test(l) ? 'MORE' : /follow|join/i.test(l) ? 'FOLLOW' : 'other';
+  const geo = (el) => {
+    const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); const st = el.style;
+    const labels = [...el.querySelectorAll('[aria-label]')].map(e => kind(e.getAttribute('aria-label')));
+    const tally = {}; labels.forEach(k => { if (k !== 'other') tally[k] = (tally[k] || 0) + 1; });
+    const own = el.getAttribute('aria-label');
+    return `${el.tagName.toLowerCase()} role=${el.getAttribute('role') || ''} dtype=${el.getAttribute('data-type') || ''} mc=${el.getAttribute('data-mcomponent') || ''} ` +
+      `own=${own ? kind(own) : '-'} rect=${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)} ` +
+      `pos=${cs.position} disp=${cs.display} inl[w=${st.width} h=${st.height} t=${st.top} l=${st.left} pos=${st.position} pad=${st.padding}] ` +
+      `bg=${cs.backgroundColor} rad=${cs.borderRadius} fit=${cs.objectFit} kids=${el.childElementCount} img=${el.querySelectorAll('img').length} vid=${el.querySelectorAll('video').length} ` +
+      `btn=${el.querySelectorAll('[role="button"],button').length} lbl=${JSON.stringify(tally)} txt=${(el.textContent || '').trim().length > 0 ? 1 : 0}` +
+      (el.tagName === 'IMG' ? ` nat=${el.naturalWidth}x${el.naturalHeight}` : '');
+  };
+  function walk(el, depth, max, path) {
+    say(`${path} ${geo(el)}`);
+    if (depth >= max) return;
+    [...el.children].slice(0, 8).forEach((c, i) => walk(c, depth + 1, max, path + '.' + i));
+  }
+  function run() {
+    const posts = [...document.querySelectorAll('[data-type="vscroller"] > [data-tracking-duration-id]')];
+    say(`--- path=${location.pathname.replace(/\d+/g, 'N')} posts=${posts.length}`);
+    posts.slice(0, 4).forEach((p, i) => walk(p, 0, i < 2 ? 5 : 2, `P${i}`));
+    // Any Like-ish control anywhere: its ancestry up to the post.
+    const like = document.querySelector('[data-tracking-duration-id] [aria-label]');
+    const anyLabels = {}; document.querySelectorAll('[data-tracking-duration-id] [aria-label]').forEach(e => { const k = kind(e.getAttribute('aria-label')); anyLabels[k] = (anyLabels[k] || 0) + 1; });
+    say(`labels in posts ${JSON.stringify(anyLabels)} firstLabelled=${like ? like.tagName : '-'}`);
+  }
+  setTimeout(run, 9000);
+})();
