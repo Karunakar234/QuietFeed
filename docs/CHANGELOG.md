@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-016 — Facebook Menu and Saved (2026-12-18)
+
+More places Facebook Menu and Customize Tabs above the grid and includes both in search. Search for collections to find Saved. Menu and Saved shortcuts skip settings, filters and individual collections.
+
 ## QF-FB-APP-015 — Facebook Video and fullscreen (2026-12-18)
 
 Video opens the Watch feed and skips player settings, Watch Later and clip links. QuietFeed yields playback controls to fullscreen video and restores navigation on exit.

@@ -20,8 +20,9 @@ struct FacebookMoreSheet: View {
         return [GridItem(.adaptive(minimum: max(150, min(cardWidth, 212))), spacing: 10)]
     }
 
+    private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var destinations: [PlatformTabs.FacebookDestination] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return PlatformTabs.facebookMoreOrder.compactMap { id -> PlatformTabs.FacebookDestination? in
             guard let item = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return nil }
             if term.isEmpty { return pinnedIDs.contains(id) ? nil : item }
@@ -40,7 +41,7 @@ struct FacebookMoreSheet: View {
         case "friends": "Requests, suggestions and your friends"
         case "marketplace": "Listings, saved items and your selling"
         case "notifications": "Your Facebook notifications"
-        case "saved": "Posts, videos and links you saved"
+        case "saved": "Collections, saved posts, videos and links"
         case "pages": "Pages you manage and follow"
         case "events": "Upcoming events and invitations"
         case "settings": "Facebook's own account, privacy and dark mode settings"
@@ -50,36 +51,49 @@ struct FacebookMoreSheet: View {
     }
 
     var body: some View {
+        let matches = destinations
+        let menuKeywords = "Facebook Menu " + (Self.detail(for: "menu") ?? "")
+        let showMenu = term.isEmpty || menuKeywords.localizedCaseInsensitiveContains(term)
+        let showEditor = term.isEmpty || "Customize Tabs pin reorder tab bar".localizedCaseInsensitiveContains(term)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    if destinations.isEmpty {
-                        ContentUnavailableView.search(text: query)
-                    } else {
+                    if showMenu || showEditor {
+                        VStack(spacing: 0) {
+                            if showMenu {
+                                row("menu", title: "Facebook Menu", symbol: "square.grid.2x2")
+                                    .padding(14)
+                            }
+                            if showMenu && showEditor { Divider() }
+                            if showEditor {
+                                NavigationLink {
+                                    FacebookTabEditor(storedTabs: $storedTabs)
+                                } label: {
+                                    HStack(spacing: Space.s12) {
+                                        Image(systemName: "slider.horizontal.3")
+                                            .foregroundStyle(ObsidianGlass.cyan)
+                                            .frame(width: 28)
+                                        Text("Customize Tabs").font(.body.weight(.medium))
+                                        Spacer()
+                                        Image(systemName: "chevron.right").font(.caption)
+                                    }
+                                    .padding(14)
+                                    .contentShape(Rectangle())
+                                }
+                            }
+                        }
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                        .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 20))
+                    }
+                    if !matches.isEmpty {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-                            ForEach(destinations, id: \.id) { destination in
+                            ForEach(matches, id: \.id) { destination in
                                 tile(destination)
                             }
                         }
+                    } else if !showMenu && !showEditor {
+                        ContentUnavailableView.search(text: term)
                     }
-                    VStack(spacing: 0) {
-                        row("menu", title: "Facebook Menu", symbol: "square.grid.2x2")
-                            .padding(14)
-                        Divider()
-                        NavigationLink {
-                            FacebookTabEditor(storedTabs: $storedTabs)
-                        } label: {
-                            HStack {
-                                Label("Customize Tabs", systemImage: "slider.horizontal.3")
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption)
-                            }
-                            .padding(16)
-                            .contentShape(Rectangle())
-                        }
-                    }
-                    .foregroundStyle(ObsidianGlass.primaryText)
-                    .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 20))
                 }
                 .padding(16)
             }
@@ -124,6 +138,10 @@ struct FacebookMoreSheet: View {
                 if pinned {
                     Label("On tab bar", systemImage: "pin.fill")
                         .font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                } else if id == "saved" {
+                    Text("Posts and collections")
+                        .font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else if id == "messages" {
                     Label("Opens Messenger", systemImage: "arrow.up.right")
                         .font(.caption).foregroundStyle(ObsidianGlass.secondaryText)

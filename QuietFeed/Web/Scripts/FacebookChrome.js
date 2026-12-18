@@ -50,7 +50,17 @@
   const market = '[data-quietfeed-social-surface="marketplace"] :is(main,[role="main"])';
   const listing = `${market} :is(a[href^="/marketplace/item/"],a[href^="https://www.facebook.com/marketplace/item/"],a[href^="https://m.facebook.com/marketplace/item/"])${outsideSheets}`;
   const filter = `${market} :is([aria-label="Filters"],[aria-label="Marketplace filters"]) :is(button,[role="button"])[aria-pressed]${outsideSheets}`;
+  const savedCard = `:is([data-quietfeed-social-surface="menu"],[data-quietfeed-social-surface="saved"]) ` +
+    `:is(main,[role="main"]) :is(a[href="/saved"],a[href^="/saved/"],a[href^="/saved?"])${topLevel}`;
   style.textContent += `
+    ${savedCard} {
+      border-radius: 16px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24), 0 3px 10px rgba(5,16,30,.10);
+      scroll-margin-block: 12px;
+    }
+    ${savedCard}:active, ${savedCard}[aria-current="page"] {
+      box-shadow: inset 0 0 0 2px var(--qf-cyan,#0abacc);
+    }
     ${listing} {
       border-radius: 16px !important;
       box-shadow: 0 4px 12px rgba(5,16,30,.14), inset 0 0 0 1px rgba(128,165,185,.22);
@@ -109,8 +119,10 @@
   function syncSurface() {
     const path = location.pathname.replace(/\/+$/, '');
     const mode = !replaceHeader ? '' : /^(?:|\/home\.php)$/.test(path) ? 'feed'
+      : /^\/(?:bookmarks|menu)$/.test(path) ? 'menu'
+      : /^\/saved(?:\/|$)/.test(path) ? 'saved'
       : marketplaceBrowse() ? 'marketplace'
-      : /^\/(friends|groups|profile\.php|me|marketplace|notifications(?:\.php)?|saved)(?:\/|$)/.test(path) ? 'section' : '';
+      : /^\/(friends|groups|profile\.php|me|marketplace|notifications(?:\.php)?)(?:\/|$)/.test(path) ? 'section' : '';
     const root = document.documentElement;
     if (!mode) root.removeAttribute(surface);
     else if (root.getAttribute(surface) !== mode) root.setAttribute(surface, mode);
@@ -426,7 +438,7 @@
     return destinations.some(item => item.id === id && item.paths.includes(path));
   }
 
-  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace', 'watch']);
+  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace', 'watch', 'saved', 'menu']);
   const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
 
   function destinationID(control) {
@@ -452,7 +464,7 @@
     if (/^(?:messenger|messages?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: messages?)?)?)?[.!]?$/i.test(label)) return 'messages';
     if (/^(?:notifications?|alerts?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: notifications?| alerts?)?)?)?[.!]?$/i.test(label)) return 'notifications';
     if (/^marketplace(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:listings?|updates?|notifications?))?)?[.!]?$/i.test(label)) return 'marketplace';
-    if (/^menu\b/i.test(label)) return 'menu';
+    if (/^(?:facebook )?menu(?:[, ]+\d+\+? (?:new|unread)(?: notifications?)?)?$/i.test(label)) return 'menu';
   }
 
   // The unread count Facebook itself announces in a tab's label ("Notifications, 5 new", "Friends, 2 unread").

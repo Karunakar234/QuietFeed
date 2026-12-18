@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-016 — Facebook Menu and Saved (2026-12-18)
+
+The More sheet searches navigation actions and Saved descriptions. Verify the Swift layout, VoiceOver, pinned Saved search results and collection navigation on iPhone when builds resume.
+
 ## QF-FB-APP-015 — Facebook Video and fullscreen (2026-12-18)
 
 Facebook Watch and Reel controls handle both document fullscreen and native WebKit video events. The Swift changes to safe area spacing and returning controls need iPhone verification when builds resume.

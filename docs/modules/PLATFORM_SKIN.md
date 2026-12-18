@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-016 — Facebook Menu and Saved (2026-12-18)
+
+The More sheet filters Menu and Customize Tabs alongside destination matches. Pinned destinations remain searchable. The Facebook bridge validates Menu and Saved roots before selection. Recognized Saved links inside main content use rounded cards, excluding dialogs and article content. Collection names remain on the provider page.
+
 ## QF-FB-APP-015 — Facebook Video and fullscreen (2026-12-18)
 
 Watch shortcuts require a section root or recognized Video label. The Facebook scripts listen for native WebKit fullscreen events in capture phase. Navigation and Reel commands pause during fullscreen. Entry cancels pending replay and drops the portrait crop. Exit schedules a fresh scan. PlatformScreen restores the header and insets on fullscreen exit.

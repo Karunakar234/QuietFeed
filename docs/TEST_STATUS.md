@@ -5,6 +5,7 @@ Only executed results are listed as passed.
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
 | QF-132 Post search | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-132 | 370 | 370 | 0 | 0 | Node 24, jsdom, focused checkout. All 12 new cases failed before the fix. No native or live provider tests. |
+| QF-FB-APP-016 Facebook Menu and Saved | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 147 | 147 | 0 | Native build skipped by request | Node 24, jsdom. Six new cases. Swift search and layout pending. |
 | QF-FB-APP-015 Facebook Video | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 141 | 141 | 0 | Native build skipped by request | Node 24, jsdom. Nine new cases. Swift and iPhone fullscreen behavior pending. |
 | QF-FB-APP-014 Marketplace | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 132 | 132 | 0 | Native build skipped by request | Node 24, jsdom. Eight new cases. Live Marketplace rendering pending. |
 | Facebook Home styling | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 124 | 124 | 0 | Native build skipped by request | Node 24, jsdom. Three new cases. Signed-in markup and rendering pending. |

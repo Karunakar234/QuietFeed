@@ -18,6 +18,7 @@ const DESTINATIONS = [
   { id: 'notifications', title: 'Notifications', symbol: 'x', paths: ['/notifications', '/notifications.php'] },
   { id: 'messages', title: 'Messages', symbol: 'x', paths: ['/messages', '/messages/t'] },
   { id: 'profile', title: 'Profile', symbol: 'x', paths: ['/me', '/profile.php'] },
+  { id: 'saved', title: 'Saved', symbol: 'bookmark', paths: ['/saved'] },
   { id: 'menu', title: 'Menu', symbol: 'x', paths: ['/bookmarks', '/menu'] }
 ];
 
@@ -1219,4 +1220,63 @@ test('Back from an individual Watch video restores feed reselect without opening
   await wait(80);
   assert.equal(w.__quietfeedFacebook.press('watch', true), 'scroll');
   assert.deepEqual(clicks, ['Watch feed']);
+});
+
+for (const [id, shortcut, secondary] of [
+  ['menu', '/bookmarks/', '<button aria-label="Menu settings">Settings</button>'],
+  ['menu', '/menu/', '<a href="/bookmarks/?section=privacy">Privacy</a>'],
+  ['saved', '/saved/?ref=bookmarks', '<a href="/saved/?collection_id=8">Collection</a>'],
+  ['saved', '/saved/', '<a href="/saved/#posts">Posts</a>']
+]) {
+  test(id + ' shortcut skips ' + secondary, async t => {
+    const { w, $, last } = page({ tabs: secondary + TABS + '<a href="' + shortcut + '">Root</a>' });
+    t.after(() => w.close());
+    await wait(80);
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+    assert.equal(w.__quietfeedFacebook.press(id), 'pressed');
+    assert.deepEqual(clicks, ['Root']);
+    $('tabs').lastElementChild.remove();
+    assert.equal(w.__quietfeedFacebook.press(id), 'missing');
+    assert.equal(last('facebookNavigation').ids.includes(id), false);
+  });
+}
+
+test('Saved collection cards keep their own links and Back returns to the Saved root', async t => {
+  const { w, $, messages } = page({ url: 'https://m.facebook.com/saved/', tabs: TABS + '<a href="/saved/">Saved</a>' });
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = `
+    <a id="collection" href="/saved/?collection_id=87">Private collection</a>
+    <div role="dialog"><a id="inside" href="/saved/collection/87/">Choose collection</a></div>`;
+  await wait(80);
+  assert.equal(w.getComputedStyle($('collection')).borderRadius, '16px');
+  assert.notEqual(w.getComputedStyle($('inside')).borderRadius, '16px');
+  $('inside').parentElement.remove();
+  $('collection').onclick = e => { e.preventDefault(); w.history.pushState({}, '', e.currentTarget.href); };
+  $('collection').click();
+  assert.equal(w.location.search, '?collection_id=87');
+  let taps = 0;
+  $('tabs').onclick = e => { e.preventDefault(); taps++; };
+  assert.equal(w.__quietfeedFacebook.press('saved', true), 'pressed');
+  assert.equal(taps, 1);
+  const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+  w.history.back();
+  await back;
+  await wait(80);
+  assert.equal(w.__quietfeedFacebook.press('saved', true), 'scroll');
+  assert.equal(taps, 1);
+  assert.equal(JSON.stringify(messages).includes('Private collection'), false);
+});
+
+test('Menu highlights Saved shortcuts without styling account actions or leaving styles on Home', async t => {
+  const { w, $ } = page({ url: 'https://m.facebook.com/bookmarks/' });
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = '<a id="saved" href="/saved/">Saved</a><a id="account" href="/settings/">Settings</a>';
+  await wait(80);
+  assert.equal(w.getComputedStyle($('saved')).borderRadius, '16px');
+  assert.notEqual(w.getComputedStyle($('account')).borderRadius, '16px');
+  w.history.replaceState({}, '', '/');
+  w.__quietfeedFacebook.refresh();
+  await wait(80);
+  assert.notEqual(w.getComputedStyle($('saved')).borderRadius, '16px');
 });
