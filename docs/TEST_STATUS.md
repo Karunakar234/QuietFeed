@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-131 Music dock | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-131 | 358 | 358 | 0 | 0 | Node 24, jsdom, focused checkout. All 13 new tests failed on the previous revision. No native or live provider tests. |
 | QF-130 Reused search fields | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-130 | 345 | 345 | 0 | 0 | Node 24, jsdom, focused checkout. Six failures before the fix. No native or live provider tests. |
 | QF-129 Mini-player handoff | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-129 | 339 | 339 | 0 | 0 | Node 24, jsdom, focused checkout. All eight new cases failed before the fix. No native or live provider tests. |
 | QF-128 Episode panels | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-128 | 331 | 331 | 0 | 0 | Node 24, jsdom, focused checkout. Reproduced 15 failures before fixing. 27 new tests. No native or live playback tests. |

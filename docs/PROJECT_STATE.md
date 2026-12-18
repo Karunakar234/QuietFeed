@@ -1,5 +1,9 @@
 # Project State
 
+## QF-131 — Music dock track changes (2026-12-18)
+
+Simulated Spotify, Pandora, Amazon Music and YouTube Music players accepted stale commands when a hidden old title preceded the current title. The shared dock now checks duplicate metadata for visibility. Live provider transitions and native controls remain unverified.
+
 ## QF-130 — Drafts in reused search fields (2026-12-18)
 
 Twitch and Crunchyroll simulations reproduced draft replacement and navigation away from a reused search input. Live markup, localized prompts and keyboard focus remain unverified.

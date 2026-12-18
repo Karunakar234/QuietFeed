@@ -2262,3 +2262,42 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(clicks,1);
   });
 }
+
+for (const [service,host,html] of dockFixtures) {
+  for (const closed of ['hidden','style="display:none"','style="opacity:0;pointer-events:none"']) {
+    test(service+' rejects stale playback when the old track stays mounted under '+closed,async t=>{
+      const w=page(html,'https://'+host+'/');
+      t.after(()=>w.close());
+      const inspect=async()=>JSON.parse(await command(w,service,'inspect'));
+      const title=w.document.querySelector('b');
+      const old=await inspect();
+      let clicks=0;
+      w.document.onclick=()=>clicks++;
+      const fresh=title.cloneNode(true);
+      fresh.textContent='New track';
+      title.after(fresh);
+      title.outerHTML='<span '+closed+'>'+title.outerHTML+'</span>';
+      assert.equal(await command(w,service,'toggle',0,old.token),null);
+      assert.equal(clicks,0);
+      const current=await inspect();
+      assert.equal(current.title,'New track');
+      assert.notEqual(current.token,old.token);
+      assert.equal(await command(w,service,'toggle',0,current.token),'ok');
+      assert.equal(clicks,1);
+    });
+  }
+}
+
+test('Amazon Music prefers the current shadow title over a hidden compact title',async t=>{
+  const w=page('<music-player><span slot="title" hidden>Compact track</span>'+
+    '<button id="playPauseButton">Play</button></music-player>','https://music.amazon.com/');
+  t.after(()=>w.close());
+  const inspect=async()=>JSON.parse(await command(w,'amazon_music','inspect'));
+  const compact=await inspect();
+  assert.equal(compact.title,'Compact track');
+  const shadow=w.document.querySelector('music-player').attachShadow({mode:'open'});
+  shadow.innerHTML='<slot></slot><b id="nowPlayingTitle">Current track</b>';
+  const current=await inspect();
+  assert.equal(current.title,'Current track');
+  assert.notEqual(current.token,compact.token);
+});

@@ -137,12 +137,19 @@ const bar=Array.from(document.querySelectorAll(spec.root)).find(root=>
   (find(spec.toggle,root) || (root.shadowRoot && find(spec.toggle,root.shadowRoot))));
 if (!bar) return invalidate();
 const control=sel=>find(sel,bar) || (bar.shadowRoot && find(sel,bar.shadowRoot));
-const detail=sel=>bar.querySelector(sel) || bar.shadowRoot?.querySelector(sel);
+const detail=sel=>{
+  const matches=Array.from(bar.querySelectorAll(sel));
+  if (bar.shadowRoot) matches.push(...bar.shadowRoot.querySelectorAll(sel));
+  // A track transition can leave the old row mounted ahead of the current one.
+  // Keep single metadata nodes usable even when the compact layout hides them.
+  return matches.length>1 ? matches.find(visible) : matches[0];
+};
 const toggle=control(spec.toggle);
 const previous=control(spec.previous), next=control(spec.next);
 const metadata=navigator.mediaSession?.metadata;
 const text=sel=>detail(sel)?.textContent?.trim() || '';
-const title=(text(spec.title) || metadata?.title || '').slice(0,200);
+const titleNode=detail(spec.title);
+const title=(titleNode?.textContent?.trim() || metadata?.title || '').slice(0,200);
 const artist=(text(spec.artist) || metadata?.artist || '').slice(0,200);
 if (!title) return invalidate();
 const artwork=(detail('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
@@ -161,7 +168,6 @@ const playing=media ? !media.paused : /pause/i.test(transportLabel) ? true :
   /^play(?:$|[ _])/i.test(transportLabel) ? false : navigator.mediaSession?.playbackState==='playing';
 // A persistent album link can precede the song. Compare the title destination
 // locally, including query and hash routes, without returning it to Swift.
-const titleNode=detail(spec.title);
 const trackLink=titleNode?.closest('a[href]') || titleNode?.querySelector('a[href]');
 const identity=JSON.stringify([service,title,artist,detail('a[href]')?.pathname || '',
   trackLink?.getAttribute('href') || '',duration || 0,playing]);

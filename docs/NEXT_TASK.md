@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-131 — Music dock track changes (2026-12-18)
+
+Review Instagram, TikTok and Reddit search and playback when switching posts. On iPhone verify Spotify, Pandora, Amazon Music and YouTube Music during track changes with search open, compact layouts, VoiceOver and signed-in queues. Retain earlier device checks.
+
 ## QF-130 — Drafts in reused search fields (2026-12-18)
 
 Review Spotify, Pandora and Amazon Music search and transport controls during track changes. On iPhone verify Twitch chat and Crunchyroll comments during search, stream or episode changes and VoiceOver focus. Retain earlier device checks.

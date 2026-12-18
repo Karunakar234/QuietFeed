@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-131 — Music dock track changes (2026-12-18)
+
+PlayerAction checks duplicate metadata in the player bar and its open shadow root using the existing visibility test. A single match still works in compact layouts. The displayed title and the link used to validate the playback command come from the same title element.
+
 ## QF-130 — Drafts in reused search fields (2026-12-18)
 
 PageDraft checks search inputs for an explicit English composer prompt or an exact Message, Reply or Comment label. A name alone is insufficient for these fields. Message search remains eligible. Website search repeats the check after focus, and navigation shortcuts recheck drafts before selection.

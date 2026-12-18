@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-131 — Music dock track changes (2026-12-18)
+
+The music dock now uses visible track details when providers keep hidden copies of the previous song. A tap for the previous song is rejected when the current title changes.
+
 ## QF-130 — Drafts in reused search fields (2026-12-18)
 
 Website search and player shortcuts now protect unsent messages in fields that retain their search type when repurposed for chat or comments.
