@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-121 Facebook Reels | cd Tests/js && node --test facebook-reels.test.js reel-app-prompts.test.js | 2026-12-17 | QF-121 | 56 | 56 | 0 | 0 | Node 24, jsdom. Six failures reproduced before the fix. No native or account tests. |
 | QF-120 YouTube fullscreen | cd Tests/js && node --test playback-metadata.test.js search-media-bridge.test.js | 2026-12-17 | QF-120 | 235 | 235 | 0 | 0 | Node 24, jsdom. Three of four new cases failed before the fix. No native run. |
 | QF-119 Picture in Picture | cd Tests/js && node --test search-media-bridge.test.js provider-parity-doc.test.js playback-metadata.test.js reel-app-prompts.test.js facebook-reels.test.js | 2026-12-17 | QF-119 | 283 | 283 | 0 | 0 | Node 24, jsdom. Twelve failures reproduced before fixes. No native run. |
 | YouTube panel sideways lock | Xcode build; RunSomeTests PlatformTabsTests; device interaction | 2026-12-16 | this commit | 16 + 6 | 16 + 5 | 1 | 0 | iPhone 17 simulator, iOS 27.2. Passed: 3 inline sideways swipes left x at 0 and kept playing; vertical scroll up and down; 2 swipes in native full screen did not move the video; scrolling worked after exit. Failed (likely pre-existing, not caused by this change): leaving WebKit's native full screen took 3 Close taps, and the video restarted at 0:01 with the page re-rendered. Full screen also showed the volume control at 0%. |

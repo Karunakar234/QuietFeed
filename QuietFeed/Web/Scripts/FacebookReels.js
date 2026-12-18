@@ -88,6 +88,7 @@
       stallTimer: 0,
       loopTimer: 0,
       likeTimer: 0,
+      pendingLike: null,
       frame: 0,
       lastState: '',
       lastMuted: null,
@@ -451,40 +452,56 @@
       likeVisibleReel(item);
     }, passiveCapture);
 
+    function canPress(node) {
+      if (!node.getClientRects().length || visibleRatio(node) <= 0 ||
+          node.closest('[aria-disabled="true"],[disabled]')) return false;
+      const style = getComputedStyle(node);
+      return style.visibility === 'visible' && style.pointerEvents !== 'none' && style.opacity !== '0';
+    }
+
     function likeButton(item) {
-      const matches = [...item.querySelectorAll('[aria-label]')]
-        .filter(node => node.matches('button,[role="button"]') && /^like$/i.test(node.getAttribute('aria-label').trim()) &&
-          node.getClientRects().length && !node.closest('[aria-disabled="true"],[disabled],[hidden],[inert]'));
+      const matches = [...item.querySelectorAll('button[aria-label],[role="button"][aria-label]')]
+        .filter(node => /^(like|unlike|remove like)$/i.test(node.getAttribute('aria-label').trim()) &&
+          canPress(node));
       return matches.length === 1 ? matches[0] : null;
     }
 
     function isLiked(button) {
-      if (!button.isConnected) return false;
-      if (button.getAttribute('aria-pressed') === 'true') return true;
-      return /^(unlike|remove like)$/i.test((button.getAttribute('aria-label') || '').trim());
+      return button.getAttribute('aria-pressed') === 'true' ||
+        /^(unlike|remove like)$/i.test(button.getAttribute('aria-label').trim());
     }
 
     function likeVisibleReel(item) {
+      if (sameReel(s.pendingLike, s.active)) return;
       const button = likeButton(item);
-      if (!button || button.getAttribute('aria-pressed') === 'true') return;
+      if (!button || isLiked(button)) return;
+      const saved = reelSnapshot(s.active);
+      const stillVisible = () => session === s && sameReel(saved, s.active) &&
+        visibleRatio(s.active) > 0.5 && reelItem(s.active) === item && !s.dialogOpen && !dialogVisible();
       const init = { bubbles: true, cancelable: true, view: window };
       for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
         const Event = type.startsWith('pointer') && window.PointerEvent ? PointerEvent : MouseEvent;
         button.dispatchEvent(new Event(type, init));
+        // A provider handler can change the control or the reel before the click.
+        if (!stillVisible() || likeButton(item) !== button || isLiked(button)) return;
       }
-      button.click();
-      // Reported only after Facebook marks its own button; a press it ignored or rejected reports nothing.
       clearTimeout(s.likeTimer);
+      s.pendingLike = saved;
+      button.click();
+      // Accept a replacement button, but only in the same visible reel.
       const started = Date.now();
       const check = () => {
-        if (session !== s) return;
-        const current = likeButton(item) || button;
-        if (isLiked(current) || [...item.querySelectorAll('[aria-label]')].some(node =>
-          /^(unlike|remove like)$/i.test(node.getAttribute('aria-label').trim()))) {
-          post({ type: 'facebookReels', active: true, event: 'liked' });
-          return;
+        if (session !== s || s.pendingLike !== saved) return;
+        if (stillVisible()) {
+          const current = likeButton(item);
+          if (current && isLiked(current)) {
+            post({ type: 'facebookReels', active: true, event: 'liked' });
+          } else if (Date.now() - started < LIKE_CONFIRM_MS) {
+            s.likeTimer = setTimeout(check, 250);
+            return;
+          }
         }
-        if (Date.now() - started < LIKE_CONFIRM_MS) s.likeTimer = setTimeout(check, 250);
+        s.pendingLike = null;
       };
       s.likeTimer = setTimeout(check, 250);
     }

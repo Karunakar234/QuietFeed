@@ -371,3 +371,36 @@ for (const change of ['new source', 'offscreen', 'new route', 'hidden item', 'ho
     assert.equal(video.paused, true);
   });
 }
+
+for (const scenario of ['pending press', 'hidden control', 'untappable control', 'retargeted control', 'recycled video',
+  'unrelated label', 'replacement button', 'swipe before confirmation']) {
+  test('Facebook Reel Like safety: ' + scenario, async t => {
+    const ctx = open();
+    t.after(() => close(ctx));
+    await wait(60);
+    const v = ctx.$('v0'), button = ctx.$('like0');
+    let presses = 0;
+    button.onclick = () => presses++;
+    if (scenario === 'hidden control') button.setAttribute('aria-hidden', 'true');
+    if (scenario === 'untappable control') button.style.pointerEvents = 'none';
+    if (scenario === 'retargeted control') {
+      button.addEventListener('pointerdown', () => button.setAttribute('aria-label', 'Share'));
+    }
+    const doubleTap = () => { tap(ctx, v); tap(ctx, v); };
+    doubleTap();
+    if (scenario === 'pending press') doubleTap();
+    assert.equal(presses, ['hidden control', 'untappable control', 'retargeted control'].includes(scenario) ? 0 : 1);
+    if (scenario === 'recycled video') {
+      Object.defineProperty(v, 'currentSrc', {value:'new'});
+      button.setAttribute('aria-pressed', 'true');
+    }
+    if (scenario === 'swipe before confirmation') {
+      swipeTo(ctx, 1);
+      button.setAttribute('aria-pressed', 'true');
+    }
+    if (scenario === 'unrelated label') ctx.$('item0').insertAdjacentHTML('beforeend', '<span aria-label="Unlike"></span>');
+    if (scenario === 'replacement button') button.outerHTML = '<button aria-label="Unlike"></button>';
+    await wait(340);
+    assert.equal(ctx.messages.filter(m => m.event === 'liked').length, scenario === 'replacement button' ? 1 : 0);
+  });
+}

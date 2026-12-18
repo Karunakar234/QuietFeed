@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-121 — Facebook Reels Like confirmation (2026-12-17)
+
+Review Instagram and TikTok app prompts around comments and sign-in. On a signed-in iPhone, verify one Like after rapid double taps on a test Reel, no toggle on an already liked Reel and no stale confirmation after swiping. Keep YouTube exit and PiP checks below open.
+
 ## QF-120 — YouTube fullscreen exit (2026-12-17)
 
 Retest a YouTube watch page on iPhone. Record playback time and vertical offset before fullscreen, exit once and compare position, scroll and bars. Check rotation and PiP separately. The reported repeated Close taps and playback restart still need native diagnosis. Continue the pinned-player and signed-in Reels checks below.

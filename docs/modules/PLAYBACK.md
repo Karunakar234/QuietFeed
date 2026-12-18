@@ -1,5 +1,9 @@
 # Playback
 
+## QF-121 — Facebook Reels Like confirmation (2026-12-17)
+
+Before a double-tap Like, the Facebook bridge checks for one visible, enabled button. It rechecks after synthetic pointer and mouse events and stops if the control changes. During the 2.5-second confirmation window it suppresses duplicate presses on the pending Reel. A replacement button may confirm only within the same active item, video, source and path. A loose Unlike label cannot confirm.
+
 ## QF-120 — YouTube fullscreen exit (2026-12-17)
 
 The mobile YouTube bridge observes DOM removal only during native fullscreen. It checks the current video after synchronous DOM moves and ignores presentation events from other videos. HTML fullscreen still keeps the bars hidden independently. The bridge does not seek, reload, change scroll position or close native controls.

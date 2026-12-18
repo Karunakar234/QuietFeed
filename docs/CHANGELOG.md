@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-121 — Facebook Reels Like confirmation (2026-12-17)
+
+Facebook Reels ignores repeated double taps while a Like is pending and checks that confirmation belongs to the same visible Reel.
+
 ## QF-120 — YouTube fullscreen exit (2026-12-17)
 
 QuietFeed restores its bars when YouTube removes the fullscreen video or switches to inline playback or PiP without sending the usual exit event.
