@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-018b — Facebook live markup (2026-12-18)
+
+Facebook's duplicate icon strip under the header is hidden again, and unread counts reach the bell and tab bar. Posts in Facebook's live mobile markup get dark rounded surfaces with spacing. Story tiles are rounded, with a cyan ring on unseen stories. The composer is a glass pill.
+
 ## QF-FB-APP-018 — Facebook reference design (2026-12-18)
 
 The default Facebook bar is now Home, Reels, Friends, Groups and More, and Notifications moved to the header bell. Saved tab choices are kept. Groups gains Feed, Your groups and Discover chips that press Facebook's own controls. The header and bar use near-opaque #18232F glass. Reels shows Back, Reels and Close over a fade. Feed and group posts share 18 pt cards, with dark #171E27 cards only under Facebook's own Dark mode. Like, Comment and Share are compact text buttons with 44 pt targets.

@@ -1,5 +1,14 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-018b — Facebook live markup (2026-12-18)
+
+Live m.facebook.com markup, observed on the iPhone 17 simulator on 2026-12-18:
+- Tabs are `div[role=tab]` inside a `role=tablist`, labelled "Friends, 2 of 6". `tabLabel()` removes only a trailing position before matching or counting.
+- The `MScreen` container carries `data-theme-color` (#242526 in Dark mode). `pageTone()` reads it first and falls back to text colour.
+- Posts are `[data-tracking-duration-id]` units directly inside `[data-type=vscroller]`, as relatively positioned flex items. They get vertical margins, 18 pt corners and a dark #171E27 surface, with no side margins or clipping.
+- Story tiles are `role=button` tiles labelled "View …'s story. N unseen stories". Only the label's shape is checked, and names are never read. `syncStories()` marks them and their sibling tiles with `data-quietfeed-story` (value `unseen` when Facebook says so), plus `-positioned` when the tile is already positioned. Unseen tiles get a cyan ring through `::after`.
+- The semantic article and main selectors remain as fallbacks.
+
 ## QF-FB-APP-018 — Facebook reference design (2026-12-18)
 
 - **Footer:** `facebookDefaultFooterIDs` is home, reels, friends, groups, plus More (`line.3.horizontal`). It is used only while nothing is stored, so saved orders are kept. More no longer counts Notifications, which the header bell shows. Home and Reels use their own titles; Notifications keeps "Alerts" when pinned.

@@ -1560,3 +1560,106 @@ test('Groups chips protect drafts and panels, and Back restores the Feed chip', 
   w.history.pushState({}, '', '/friends/');
   assert.equal(bridge.groupsFilter('feed'), 'missing');
 });
+
+// Live m.facebook.com markup (iPhone 17 simulator, 2026-12-18): role="tab" items with position suffixes,
+// a data-theme-color screen, [data-tracking-duration-id] post units in a vscroller and labelled story tiles.
+const LIVE_TABS = `<div role="tablist" id="strip">
+  <div role="tab" id="tHome" aria-label="Home feed, 1,800 new, 1 of 6">H</div>
+  <div role="tab" id="tFriends" aria-label="Friends, 2 of 6">F</div>
+  <div role="tab" id="tMessages" aria-label="Messages, 3 of 6">M</div>
+  <div role="tab" id="tReels" aria-label="Reels, 100 new, 4 of 6">R</div>
+  <div role="tab" id="tAlerts" aria-label="Notifications, 1 new, 5 of 6">N</div>
+  <div role="tab" id="tMarket" aria-label="Marketplace, 88 new, 6 of 6">K</div></div>`;
+
+function livePage(t, theme = '#242526') {
+  const ctx = page({ tabs: '' });
+  t.after(() => ctx.w.close());
+  ctx.w.document.body.innerHTML = `<div data-type="container" data-mcomponent="MScreen" data-theme-color="${theme}">
+    <div data-type="vscroller" data-mcomponent="MContainer" id="list">
+      ${LIVE_TABS}
+      <div id="composerRow"><div role="button" id="mind" aria-label="What's on your mind? Create a post on Facebook">What's on your mind?</div>
+        <div role="button" id="photo" aria-label="Photo">Photo</div></div>
+      <div id="stories"><div><div role="button" id="create">Create story</div></div>
+        <div><div role="button" id="s1" aria-label="View Test Person's story. 1 unseen story"></div></div>
+        <div><div role="button" id="s2" aria-label="View Other Person's story"></div></div></div>
+      <div data-tracking-duration-id="1" id="post1"><div role="button" id="like" aria-label="Like"></div>
+        <div data-tracking-duration-id="2" id="inner"></div></div>
+      <div data-tracking-duration-id="3" id="post2"></div>
+    </div></div>
+    <div role="button" id="outsideStory" aria-label="View Test Person's story"></div>`;
+  // As measured live: the screen and list are page-tall; everything else keeps the harness's 40 pt rows.
+  const rect = ctx.w.Element.prototype.getBoundingClientRect;
+  ctx.w.Element.prototype.getBoundingClientRect = function () {
+    const r = rect.call(this);
+    return this.hasAttribute('data-type') ? { ...r, height: 6579, bottom: 6579 } : r;
+  };
+  return { ...ctx, css: id => ctx.w.getComputedStyle(ctx.$(id)) };
+}
+
+test('live tab strip with position suffixes is hidden and reports Facebook\'s own badges', async t => {
+  const { w, $, last } = livePage(t);
+  await wait(80);
+  const report = last('facebookNavigation');
+  assert.deepEqual(report.ids, ['friends', 'home', 'marketplace', 'messages', 'notifications', 'reels']);
+  assert.deepEqual(report.badges, { home: 999, marketplace: 88, notifications: 1, reels: 100 });
+  assert.equal($('strip').hasAttribute('data-quietfeed-facebook-tabs'), true);
+  assert.equal(w.getComputedStyle($('strip')).display, 'none');
+  const clicks = [];
+  $('strip').onclick = e => clicks.push(e.target.id);
+  assert.equal(w.__quietfeedFacebook.press('friends'), 'pressed');
+  assert.equal(w.__quietfeedFacebook.press('notifications'), 'pressed');
+  assert.deepEqual(clicks, ['tFriends', 'tAlerts']);
+  // Position suffixes are removed only from the end: secondary controls stay unrecognized.
+  $('strip').insertAdjacentHTML('afterbegin', '<div role="tab" aria-label="Groups you may like, 1 of 6">G</div>');
+  await wait(80);
+  assert.equal(last('facebookNavigation').ids.includes('groups'), false);
+});
+
+test('live posts become full-width dark cards only under Facebook Dark mode', async t => {
+  const { w, $, css } = livePage(t);
+  await wait(80);
+  const html = w.document.documentElement;
+  assert.equal(html.getAttribute('data-quietfeed-facebook-tone'), 'dark');
+  for (const id of ['post1', 'post2']) {
+    assert.equal(css(id).backgroundColor, 'rgb(23, 30, 39)');
+    assert.equal(css(id).borderRadius, '18px');
+    assert.match(css(id).getPropertyValue('margin-block'), /^6px/);
+    assert.notEqual(css(id).overflow, 'hidden');
+  }
+  assert.notEqual(css('inner').borderRadius, '18px');
+  assert.equal(css('like').minHeight, '44px');
+  assert.equal(css('mind').borderRadius, '999px');
+  // Facebook's light theme: corners stay, the dark surface does not.
+  w.document.querySelector('[data-theme-color]').setAttribute('data-theme-color', '#FFFFFF');
+  await wait(80);
+  assert.equal(html.getAttribute('data-quietfeed-facebook-tone'), 'light');
+  assert.notEqual(css('post1').backgroundColor, 'rgb(23, 30, 39)');
+  assert.equal(css('post1').borderRadius, '18px');
+  assert.notEqual(css('mind').borderRadius, '999px');
+});
+
+test('story tiles get rounded cards and a cyan ring only for Facebook\'s unseen stories', async t => {
+  const { w, $, css, messages } = livePage(t);
+  await wait(80);
+  assert.equal($('s1').getAttribute('data-quietfeed-story'), 'unseen');
+  assert.equal($('s2').getAttribute('data-quietfeed-story'), '');
+  assert.equal($('create').getAttribute('data-quietfeed-story'), '');
+  assert.equal($('outsideStory').hasAttribute('data-quietfeed-story'), false, 'only inside the feed list row');
+  for (const id of ['s1', 's2', 'create']) assert.equal(css(id).borderRadius, '16px');
+  assert.match(css('s1').outline, /2px/);
+  assert.doesNotMatch(css('s2').outline, /2px/);
+  assert.equal($('s1').hasAttribute('data-quietfeed-story-positioned'), false, 'a static tile keeps its layout');
+  $('s1').style.position = 'relative';
+  await wait(80);
+  assert.equal($('s1').hasAttribute('data-quietfeed-story-positioned'), true);
+  let taps = 0;
+  $('s1').onclick = () => taps++;
+  $('s1').click();
+  assert.equal(taps, 1);
+  assert.equal(JSON.stringify(messages).includes('Test Person'), false);
+  // Leaving the feed removes every marker.
+  w.history.pushState({}, '', '/reel/7/');
+  w.__quietfeedFacebook.refresh();
+  await wait(80);
+  assert.equal(w.document.querySelectorAll('[data-quietfeed-story],[data-quietfeed-story-positioned]').length, 0);
+});

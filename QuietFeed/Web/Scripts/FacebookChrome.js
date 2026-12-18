@@ -40,8 +40,8 @@
   // Match Facebook's own controls so recycled posts retain their handlers and state.
   // Home and Groups share the reference design's post cards.
   const feed = ':is([data-quietfeed-social-surface="feed"],[data-quietfeed-social-surface="groups"])';
-  // Set only while Facebook's own Dark mode is on (read from its text colour, which QuietFeed never changes),
-  // so dark surfaces never sit behind Facebook's dark light-mode text.
+  // Set only while Facebook's own Dark mode is on (see pageTone), so dark surfaces never sit behind
+  // Facebook's dark light-mode text.
   const toneMarker = 'data-quietfeed-facebook-tone';
   const dark = `[${toneMarker}="dark"]`;
   const outsideSheets = ':not(dialog *,[role="dialog"] *,[aria-modal="true"] *)';
@@ -52,6 +52,15 @@
   const action = `${card} :is(button,[role="button"])` +
     `:is([aria-label="Like"],[aria-label="Unlike"],[aria-label="Comment"],[aria-label="Share"])${outsideSheets}` +
     ':not(article article *,article [role="article"] *,[role="article"] article *,[role="article"] [role="article"] *,[role="menu"] *,[role="listitem"] *)';
+  // Facebook's live mobile feed has no article, feed or main roles (iPhone 17 simulator, 2026-12-18). Each
+  // post is a [data-tracking-duration-id] unit directly inside its vertical list (data-type="vscroller"),
+  // laid out as relatively positioned flex items with inline widths. Cards therefore keep their full width
+  // (side margins would overflow) and only gain vertical spacing, corners and a dark surface.
+  const liveCard = `${feed} [data-type="vscroller"] > [data-tracking-duration-id]${outsideSheets}`;
+  const liveAction = `${liveCard} :is(button,[role="button"])` +
+    `:is([aria-label="Like"],[aria-label="Unlike"],[aria-label="Comment"],[aria-label="Share"]):not([role="menu"] *)`;
+  const storyMarker = 'data-quietfeed-story';
+  const composerPill = `${feed} [role="button"]:is([aria-label^="What's on your mind"],[aria-label^="What’s on your mind"])${outsideSheets}`;
   const market = '[data-quietfeed-social-surface="marketplace"] :is(main,[role="main"])';
   const listing = `${market} :is(a[href^="/marketplace/item/"],a[href^="https://www.facebook.com/marketplace/item/"],a[href^="https://m.facebook.com/marketplace/item/"])${outsideSheets}`;
   const filter = `${market} :is([aria-label="Filters"],[aria-label="Marketplace filters"]) :is(button,[role="button"])[aria-pressed]${outsideSheets}`;
@@ -66,6 +75,54 @@
       `a[href^="${origin}/events/${digit}"]:not([role="menu"] *)${outsideSheets}`));
   const eventCard = (suffix = '') => eventLinks.map(link => link + suffix).join(',\n    ');
   style.textContent += `
+    ${liveCard} {
+      margin-block: 6px !important;
+      border-radius: 18px !important;
+      outline: 1px solid var(--qf-border,rgba(85,157,180,.24));
+      outline-offset: -1px;
+    }
+    ${liveCard.replace(feed, feed + dark)} {
+      background-color: #171E27 !important;
+      outline-color: rgba(255,255,255,.1);
+    }
+    ${liveAction} {
+      min-height: 44px;
+      border-radius: 12px !important;
+    }
+    ${liveAction}[aria-pressed="true"], ${liveAction}[aria-label="Unlike"] {
+      box-shadow: inset 0 0 0 1px rgba(10,186,204,.45);
+    }
+    /* Outlines paint above the tile's own image, where an inset shadow would be covered. */
+    ${feed} [${storyMarker}] {
+      border-radius: 16px !important;
+      overflow: hidden !important;
+      outline: 1px solid rgba(255,255,255,.1);
+      outline-offset: -1px;
+    }
+    ${feed} [${storyMarker}="unseen"] {
+      outline: 2px solid var(--qf-cyan,#20E6F2) !important;
+      outline-offset: -2px;
+    }
+    /* Facebook positions the tile's picture above its own box; a ring layer sits above that picture.
+       Only tiles that are already positioned get it, so no tile's layout changes. */
+    ${feed} [${storyMarker}="unseen"][${storyMarker}-positioned]::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 2px solid var(--qf-cyan,#20E6F2);
+      border-radius: 16px;
+      pointer-events: none;
+      z-index: 2147483647;
+    }
+    ${feed} [${storyMarker}]:active {
+      outline: 2px solid var(--qf-cyan,#0abacc);
+      outline-offset: -2px;
+    }
+    ${composerPill.replace(feed, feed + dark)} {
+      border-radius: 999px !important;
+      background-color: rgba(255,255,255,.06) !important;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
+    }
     ${pageItem} {
       margin-block: 8px !important;
       border-radius: 16px !important;
@@ -158,11 +215,49 @@
       !new URLSearchParams(location.search).has('event_id');
   }
 
+  // Facebook's mobile site declares its theme on its screen container (data-theme-color="#242526" in Dark
+  // mode, iPhone 17 simulator 2026-12-18); its body keeps black text either way. Other layouts fall back to
+  // the body's text colour. QuietFeed never changes either value, so the reading cannot feed back.
   function pageTone() {
+    const theme = document.querySelector('[data-theme-color]')?.getAttribute('data-theme-color')?.trim() || '';
+    const hex = theme.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i);
+    if (hex) {
+      const [r, g, b] = hex.slice(1).map(part => parseInt(part, 16));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b < 96 ? 'dark' : 'light';
+    }
     const match = getComputedStyle(document.body || document.documentElement).color.match(/(\d+(?:\.\d+)?)/g);
     if (!match || match.length < 3) return '';
     const [r, g, b] = match.map(Number);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 160 ? 'dark' : 'light';
+  }
+
+  // Story tiles are role="button" tiles labelled "View <name>'s story. 1 unseen story". Only the label's
+  // shape is checked; names are never read or reported. Sibling tiles in the same row (Create story) share
+  // the card shape. Unseen state comes from Facebook's own label.
+  const storyLabel = /^view .+['’]s stor(?:y|ies)\.?(?:\s+\d+\s+(unseen|new)\s+stor(?:y|ies))?\.?$/i;
+  let storyTiles = new Set();
+  function syncStories() {
+    const next = new Map();
+    if (document.documentElement.getAttribute(surface) === 'feed') {
+      for (const tile of document.querySelectorAll('[role="button"][aria-label]')) {
+        const match = tile.getAttribute('aria-label').replace(/\s+/g, ' ').trim().match(storyLabel);
+        if (!match || !tile.closest('[data-type="vscroller"]') ||
+            tile.closest('[role="dialog"],[aria-modal="true"],[data-tracking-duration-id]')) continue;
+        next.set(tile, match[1] ? 'unseen' : '');
+        const row = tile.parentElement?.parentElement;
+        for (const sibling of row ? row.querySelectorAll(':scope > * > [role="button"]') : []) {
+          if (!next.has(sibling)) next.set(sibling, '');
+        }
+      }
+    }
+    for (const tile of storyTiles) {
+      if (!next.has(tile)) { tile.removeAttribute(storyMarker); tile.removeAttribute(storyMarker + '-positioned'); }
+    }
+    for (const [tile, state] of next) {
+      if (tile.getAttribute(storyMarker) !== state) tile.setAttribute(storyMarker, state);
+      tile.toggleAttribute(storyMarker + '-positioned', ['relative', 'absolute', 'fixed', 'sticky'].includes(getComputedStyle(tile).position));
+    }
+    storyTiles = new Set(next.keys());
   }
 
   function syncSurface() {
@@ -512,6 +607,13 @@
     'pages', 'events']);
   const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
 
+  // Facebook's live tab strip (role="tab" in a tablist) appends its position: "Friends, 2 of 6",
+  // "Notifications, 1 new, 5 of 6" (iPhone 17 simulator, 2026-12-18). Only a trailing position on a tab
+  // is removed, so "Groups you may like" and similar controls stay unrecognized.
+  function tabLabel(text) {
+    return text.replace(/\s+/g, ' ').trim().replace(/[,،]\s*(?:tab\s+)?\d+\s+of\s+\d+$/i, '').trim();
+  }
+
   function destinationID(control) {
     if (!eligible(control)) return;
     if (control instanceof HTMLAnchorElement) {
@@ -525,8 +627,7 @@
       return id;
     }
     if (!control.matches('button,[role="button"],[role="tab"]')) return;
-    const label = (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
-      .replace(/\s+/g, ' ').trim();
+    const label = tabLabel(control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '');
     if (/^home\b/i.test(label)) return 'home';
     if (/^(?:reels?|रील्स|రీల్స్|ريلز)(?=$|[\s,،])/iu.test(label)) return 'reels';
     if (/^(?:watch|v[ií]d[eé]os?|वीडियो|వీడియోలు|فيديو)(?:[ ,،]+\p{Nd}[\p{Nd},.]*\+?(?:\s+[^,،]+)?)?$/iu.test(label)) return 'watch';
@@ -544,7 +645,7 @@
   // The unread count Facebook itself announces in a tab's label ("Notifications, 5 new", "Friends, 2 unread").
   // Only the number is read; a label without one reports nothing.
   function unreadCount(control, id) {
-    const label = (control.getAttribute('aria-label') || control.getAttribute('title') || '').replace(/\s+/g, ' ');
+    const label = tabLabel(control.getAttribute('aria-label') || control.getAttribute('title') || '');
     // A Friends tab may also advertise suggestions. Count only explicit requests
     // or the tab's own new/unread total, preserving localized labels below.
     const match = id === 'friends' && /^friends\b/i.test(label.trim())
@@ -625,6 +726,7 @@
   function sync() {
     pending = false;
     syncSurface();
+    syncStories();
     syncPromotion();
     syncHeader();
     syncTabs();
@@ -833,7 +935,7 @@
   });
   new MutationObserver(schedule).observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ['href', 'role', 'title', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'form', 'for', 'id', 'accept', 'webkitdirectory', 'contenteditable', 'tabindex', 'readonly', 'placeholder', 'aria-readonly']
+    attributeFilter: ['href', 'role', 'title', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'form', 'for', 'id', 'accept', 'webkitdirectory', 'contenteditable', 'tabindex', 'readonly', 'placeholder', 'aria-readonly', 'data-theme-color']
   });
   for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
     document.addEventListener(event, schedule);

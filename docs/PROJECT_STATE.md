@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-018b — Facebook live markup (2026-12-18)
+
+A temporary probe on the signed-in iPhone 17 simulator showed that the live site has no article, feed or main roles. Its tabs append ", N of 6" to their labels, and its theme is declared by `data-theme-color`. After the fix, simulator screenshots show the duplicate strip gone, the bell badge, rounded stories with cyan unseen rings, the composer pill and dark post surfaces. Posts stay full width because Facebook sets widths inline. Not yet checked: Reels, Groups, Dynamic Type and landscape.
+
 ## QF-FB-APP-018 — Facebook reference design (2026-12-18)
 
 The Xcode build passed and PlatformTabsTests passed 22/22. The JS suite passed 899/899. No simulator or device run. Verify the header, chips, bar height, dark cards and the Reels fade on a signed-in iPhone, and check the Your groups and Discover fallback paths against the live site.
