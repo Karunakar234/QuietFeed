@@ -2397,3 +2397,47 @@ for (const {id,base_url} of socialSites) {
     assert.equal(clicks,0);
   });
 }
+
+for (const host of ['m.youtube.com','music.youtube.com']) {
+  for (const event of ['popstate','pagehide']) {
+    test(host+' respects cancellation during search input on '+event,async t=>{
+      const w=page('<input type="search">','https://'+host+'/');
+      t.after(()=>w.close());
+      const input=w.document.querySelector('input');
+      input.addEventListener('input',()=>w.dispatchEvent(new w.Event(event)),{once:true});
+      assert.equal(await siteSearch(w,'first'),false);
+      assert.equal(w.document.querySelector('style'),null);
+      assert.equal(await siteSearch(w,'second'),true);
+      assert.equal(input.value,'second');
+    });
+  }
+}
+
+for (const change of ['source','popstate']) {
+  for (const action of ['seek','toggle']) {
+    test('YouTube Music rejects stale '+action+' after '+change+' with the same player',async t=>{
+      const [service,host,html]=dockFixtures.find(([id])=>id==='youtube_music');
+      const w=page(html+'<ytmusic-player><video></video></ytmusic-player>','https://'+host+'/');
+      t.after(()=>w.close());
+      const video=media(w.document.querySelector('video'));
+      Object.defineProperties(video,{
+        duration:{value:180},seekable:{value:{length:1,start:()=>0,end:()=>180}}
+      });
+      let clicks=0;
+      w.document.querySelector('button').onclick=()=>clicks++;
+      const inspect=async()=>JSON.parse(await command(w,service,'inspect'));
+      const old=await inspect();
+      if (change==='source') video.currentSrc='blob:replacement-track';
+      else w.dispatchEvent(new w.Event('popstate'));
+      assert.equal(await command(w,service,action,90,old.token),null);
+      assert.equal(video.currentTime,0);
+      assert.equal(clicks,0);
+      const current=await inspect();
+      assert.notEqual(current.token,old.token);
+      assert.equal(JSON.stringify(current).includes('replacement-track'),false);
+      assert.equal(await command(w,service,action,90,current.token),'ok');
+      assert.equal(video.currentTime,action==='seek'?90:0);
+      assert.equal(clicks,action==='toggle'?1:0);
+    });
+  }
+}

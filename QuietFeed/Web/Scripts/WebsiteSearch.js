@@ -141,6 +141,8 @@ try {
   if (query) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,query);
     field.dispatchEvent(new Event('input',{bubbles:true}));
+    // Provider input handlers can synchronously dismiss the search or start another one.
+    if (cancelled || window.__quietFeedSearchRequest !== requestID) return false;
   }
   opened=true;
 } finally { if (!opened || !(music || youtube)) cleanup(); }
