@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Facebook feed styling (2026-12-18)
+
+Facebook Home gives top-level posts more space, adds rounded Story tiles and highlights selected reactions. Facebook retains control of media and taps.
+
 ## Facebook screenshot review (2026-12-18)
 
 Facebook now has darker floating bars and separate Create and Alerts controls. Reel controls appear for five seconds on entry. Eligible portrait videos use a centered crop to reduce letterboxing.

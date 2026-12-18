@@ -987,3 +987,71 @@ for (const path of ['/groups/', '/groups/feed/?ref=bookmarks']) {
     assert.equal(bridge.press('groups', true), 'scroll');
   });
 }
+
+function feedFixture(t) {
+  const ctx = page();
+  const { w } = ctx;
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = `
+    <section aria-label="Stories">
+      <a id="story" href="/stories/12/"><img id="storyPhoto" alt="Story"></a>
+      <div id="createStory" role="button" aria-label="Create story"></div>
+    </section>
+    <div role="feed"><div role="article" id="post">
+      <video id="media"></video>
+      <button id="like" aria-label="Like" aria-pressed="false"></button>
+      <div id="comment" role="button" aria-label="Comment"></div>
+      <button id="share" aria-label="Share"></button>
+      <button id="other" aria-label="Like this Page"></button>
+      <div role="menu"><button id="menuShare" aria-label="Share"></button></div>
+      <div role="listitem"><button id="commentLike" aria-label="Like"></button></div>
+      <a href="/stories/34/" id="sharedStory">Shared link</a>
+      <article id="nested"><button id="replyLike" aria-label="Like"></button></article>
+    </div></div>
+    <div role="dialog"><article id="modal"><button id="modalLike" aria-label="Like"></button></article></div>`;
+  return { ...ctx, css: id => w.getComputedStyle(ctx.$(id)) };
+}
+
+test('feed cards separate top-level posts without clipping video or styling dialogs', async t => {
+  const { w, css } = feedFixture(t);
+  await wait(80);
+  assert.equal(css('post').marginBlock, '12px');
+  assert.equal(css('post').borderRadius, '20px');
+  assert.notEqual(css('post').overflow, 'hidden');
+  assert.notEqual(css('media').objectFit, 'cover');
+  for (const id of ['nested', 'modal']) assert.notEqual(css(id).marginBlock, '12px');
+  w.document.querySelector('[role="feed"]').insertAdjacentHTML('beforeend', '<article id="later"></article>');
+  assert.equal(css('later').marginBlock, '12px');
+});
+
+test('Stories styling follows the feed and preserves original story taps', async t => {
+  const { w, $, css } = feedFixture(t);
+  await wait(80);
+  for (const id of ['story', 'createStory']) assert.equal(css(id).borderRadius, '18px');
+  assert.equal(css('storyPhoto').borderRadius, 'inherit');
+  assert.notEqual(css('sharedStory').borderRadius, '18px');
+  let taps = 0;
+  $('story').onclick = event => { event.preventDefault(); taps++; };
+  $('storyPhoto').click();
+  assert.equal(taps, 1);
+  w.history.replaceState({}, '', '/reel/7/');
+  w.__quietfeedFacebook.refresh();
+  await wait(80);
+  assert.notEqual(css('story').borderRadius, '18px');
+  assert.notEqual(css('post').marginBlock, '12px');
+});
+
+test('reaction pills keep provider handlers, selected state and unrelated controls intact', async t => {
+  const { w, $, css } = feedFixture(t);
+  await wait(80);
+  for (const id of ['like', 'comment', 'share']) assert.equal(css(id).minHeight, '44px');
+  for (const id of ['other', 'replyLike', 'modalLike', 'menuShare', 'commentLike']) assert.notEqual(css(id).minHeight, '44px');
+  const before = css('like').boxShadow;
+  $('like').onclick = () => $('like').setAttribute('aria-pressed', 'true');
+  $('like').click();
+  assert.notEqual(css('like').boxShadow, before);
+  w.__quietfeedFacebook.setHeaderReplaced(false);
+  await wait(80);
+  assert.notEqual(css('like').minHeight, '44px');
+  assert.equal($('like').getAttribute('aria-pressed'), 'true');
+});

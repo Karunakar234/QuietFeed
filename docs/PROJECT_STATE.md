@@ -1,5 +1,9 @@
 # Project State
 
+## Facebook feed styling (2026-12-18)
+
+Facebook feed styling targets semantic articles, Story links and labeled post controls. Verify the selectors against the signed-in mobile feed on iPhone, including Story images, comment actions, dark mode and narrow screens.
+
 ## Facebook screenshot review (2026-12-18)
 
 The iPhone screenshots showed background content behind the Facebook bars and a short Reel. Changes address bar contrast and portrait video sizing. Verify actual WKWebView layout and caption legibility when native builds resume.

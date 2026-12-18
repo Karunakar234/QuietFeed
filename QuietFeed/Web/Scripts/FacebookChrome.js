@@ -37,12 +37,42 @@
   style.textContent = `[${navMarker}], [${promoMarker}], [${headerMarker}], [${tabsMarker}], [${composerMarker}] { display: none !important; }`;
   // Style semantic content only. Never clip media, hide controls or override the site's text colours.
   const surface = 'data-quietfeed-social-surface';
+  // Match Facebook's own controls so recycled posts retain their handlers and state.
+  const feed = '[data-quietfeed-social-surface="feed"]';
+  const outsideSheets = ':not(dialog *,[role="dialog"] *,[aria-modal="true"] *)';
+  const topLevel = ':not(article *,[role="article"] *)' + outsideSheets;
+  const card = `${feed} :is(main,[role="main"],[role="feed"]) :is(article,[role="article"])${topLevel}`;
+  const story = `${feed} :is(main,[role="main"],[role="feed"],[aria-label="Stories"]) ` +
+    `:is(a[href^="/stories/"],[aria-label="Stories"] a[href],[aria-label="Stories"] [role="button"],[aria-label="Stories"] button)${topLevel}:not([role="menu"] *,nav *)`;
+  const action = `${card} :is(button,[role="button"])` +
+    `:is([aria-label="Like"],[aria-label="Unlike"],[aria-label="Comment"],[aria-label="Share"])${outsideSheets}` +
+    ':not(article article *,article [role="article"] *,[role="article"] article *,[role="article"] [role="article"] *,[role="menu"] *,[role="listitem"] *)';
   style.textContent += `
-    [data-quietfeed-social-surface="feed"] :is(main,[role="main"],[role="feed"]) :is(article,[role="article"]):not(article *,[role="article"] *,[role="dialog"] *,[aria-modal="true"] *) {
+    ${card} {
+      margin-block: 12px !important;
       border-radius: 20px !important;
-      outline: 1px solid var(--qf-border,rgba(28,178,213,.24));
+      outline: 1px solid var(--qf-border,rgba(85,157,180,.24));
       outline-offset: -1px;
-      box-shadow: 0 4px 14px rgba(5,22,36,.08);
+      box-shadow: 0 5px 16px rgba(5,16,30,.14);
+    }
+    ${story} {
+      border-radius: 18px !important;
+      box-shadow: 0 3px 10px rgba(5,16,30,.18), inset 0 0 0 1px rgba(120,208,226,.22);
+      scroll-margin-inline: 12px;
+    }
+    ${story} > img:only-child { border-radius: inherit; }
+    ${action} {
+      min-height: 44px;
+      border-radius: 999px !important;
+      background-color: rgba(117,151,172,.13);
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.19);
+    }
+    ${action}[aria-pressed="true"], ${action}[aria-label="Unlike"] {
+      background-color: rgba(10,186,204,.15);
+      box-shadow: inset 0 0 0 1px rgba(10,186,204,.62);
+    }
+    ${action}:active, ${story}:active {
+      box-shadow: inset 0 0 0 2px var(--qf-cyan,#0abacc);
     }
     [data-quietfeed-social-surface] [role="tablist"]:not([role="dialog"] *,[aria-modal="true"] *) [role="tab"][aria-selected="true"] {
       border-radius: 16px;
