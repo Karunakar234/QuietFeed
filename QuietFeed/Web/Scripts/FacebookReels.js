@@ -128,6 +128,7 @@
     }
 
     function play(video) {
+      if (inFullscreen()) return;
       if (!video || !video.paused || s.userPaused.has(video) || s.dialogOpen || document.hidden) return;
       let result;
       try { result = video.play(); } catch (_) { return; }
@@ -292,9 +293,14 @@
       if (next.getAttribute(COVER) !== mode) next.setAttribute(COVER, mode);
     }
 
+    let nativePlayer;
+    function inFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement || nativePlayer?.isConnected);
+    }
+
     function choose() {
       s.frame = 0;
-      if (!onReelPage()) return;
+      if (!onReelPage() || inFullscreen()) return;
       let best = null;
       let bestRatio = 0.5;
       for (const video of videos()) {
@@ -358,7 +364,7 @@
 
     listen(document, 'play', event => {
       const video = event.target;
-      if (!isVideo(video)) return;
+      if (!isVideo(video) || inFullscreen()) return;
       s.userPaused.delete(video);
       // One reel at a time: a video that starts while another reel fills the screen is the stray one.
       if (s.active && video !== s.active && visibleRatio(video) < 0.5) { pauseOurs(video); return; }
@@ -390,11 +396,11 @@
 
     listen(document, 'ended', event => {
       const video = event.target;
-      if (video !== s.active) return;
+      if (inFullscreen() || video !== s.active) return;
       clearTimeout(s.loopTimer);
       // Facebook usually loops or moves on itself; replay only a reel that is still on screen and still ended.
       s.loopTimer = setTimeout(() => {
-        if (session !== s || video !== s.active || !video.ended || visibleRatio(video) < 0.5) return;
+        if (inFullscreen() || session !== s || video !== s.active || !video.ended || visibleRatio(video) < 0.5) return;
         try { video.currentTime = 0; } catch (_) { /* ignore */ }
         play(video);
       }, LOOP_GRACE_MS);
@@ -422,6 +428,25 @@
     }
     listen(document, 'error', event => { if (event.target === s.active) report(); }, true);
 
+    function fullscreenChanged() {
+      resetTaps();
+      if (inFullscreen()) {
+        clearTimeout(s.loopTimer);
+        coverPortrait(null);
+      } else schedule();
+    }
+    listen(document, 'webkitbeginfullscreen', event => {
+      if (!isVideo(event.target)) return;
+      nativePlayer = event.target;
+      fullscreenChanged();
+    }, true);
+    listen(document, 'webkitendfullscreen', event => {
+      if (event.target !== nativePlayer) return;
+      nativePlayer = undefined;
+      fullscreenChanged();
+    }, true);
+    listen(document, 'fullscreenchange', fullscreenChanged);
+    listen(document, 'webkitfullscreenchange', fullscreenChanged);
     listen(document, 'scroll', schedule, { capture: true, passive: true });
     listen(document, 'loadedmetadata', schedule, true);
     listen(document, 'emptied', schedule, true);
@@ -451,7 +476,7 @@
     const passiveCapture = { capture: true, passive: true };
     listen(document, 'touchcancel', resetTaps, passiveCapture);
     listen(document, 'touchstart', event => {
-      if (!s.active || event.touches.length !== 1 || s.dialogOpen || dialogVisible()) return resetTaps();
+      if (inFullscreen() || !s.active || event.touches.length !== 1 || s.dialogOpen || dialogVisible()) return resetTaps();
       const touch = event.touches[0];
       s.touch = { ...reelSnapshot(s.active), id: touch.identifier, x: touch.clientX, y: touch.clientY, at: Date.now() };
     }, passiveCapture);
@@ -563,7 +588,7 @@
 
     // QuietFeed's glass playback controls act on the visible reel only, through the standard media element.
     // The next animation frame may not yet have selected the new reel or seen a comments sheet.
-    s.controlsAvailable = () => onReelPage() && !document.hidden && !!s.active?.isConnected &&
+    s.controlsAvailable = () => onReelPage() && !inFullscreen() && !document.hidden && !!s.active?.isConnected &&
       visibleRatio(s.active) > 0.5 && !s.dialogOpen && !dialogVisible();
     s.toggle = () => {
       const v = s.active;

@@ -542,3 +542,45 @@ test('cover keeps in-flow video sizing and ignores thumbnails and square clips',
   await wait(70);
   assert.equal(v.hasAttribute(marker), false);
 });
+
+for (const mode of ['native', 'standard']) {
+  test('Reel controls yield to ' + mode + ' fullscreen and recover without seeking', async t => {
+    const ctx = open();
+    t.after(() => close(ctx));
+    await wait(80);
+    const { w, $ } = ctx;
+    const api = w.__quietfeedFacebookReels;
+    const video = $('v0');
+    video.currentTime = 14;
+    function fullscreen(active) {
+      if (mode === 'native') video.dispatchEvent(new w.Event(active ? 'webkitbeginfullscreen' : 'webkitendfullscreen'));
+      else {
+        Object.defineProperty(w.document, 'fullscreenElement', { configurable: true, value: active ? video : null });
+        w.document.dispatchEvent(new w.Event('fullscreenchange'));
+      }
+    }
+    fullscreen(true);
+    assert.equal(api.snapshot(), null);
+    assert.equal(api.command('toggle'), false);
+    assert.equal(api.command('mute'), false);
+    assert.equal(video.paused, false);
+    fullscreen(false);
+    await wait(70);
+    assert.equal(api.snapshot().time, 14);
+    assert.equal(api.command('toggle'), true);
+    assert.equal(video.paused, true);
+  });
+}
+
+test('an ended Reel cannot rewind the native fullscreen player', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(80);
+  const video = ctx.$('v0');
+  video.currentTime = 32;
+  video._ended = true;
+  video.dispatchEvent(new ctx.w.Event('ended'));
+  video.dispatchEvent(new ctx.w.Event('webkitbeginfullscreen'));
+  await wait(800);
+  assert.equal(video.currentTime, 32);
+});

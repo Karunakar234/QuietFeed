@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-015 — Facebook Video and fullscreen (2026-12-18)
+
+Facebook Watch and Reel controls handle both document fullscreen and native WebKit video events. The Swift changes to safe area spacing and returning controls need iPhone verification when builds resume.
+
 ## QF-FB-APP-014 — Facebook Marketplace (2026-12-18)
 
 Marketplace search preserves the provider query and avoids sending users to a blank global search from filtered results. Check the signed-in layout, seller drafts and Back on iPhone when native builds resume.

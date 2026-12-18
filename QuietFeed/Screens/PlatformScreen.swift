@@ -219,7 +219,10 @@ struct PlatformScreen: View {
     /// Where a video page starts. A Facebook watch page puts its player at the very top, so it stays below the
     /// clock and Dynamic Island. Reels and TikTok use the full screen, under the status bar.
     private func videoPageTopInset(for model: WebModel) -> CGFloat {
-        model.currentURL?.path == "/watch" ? max(0, floatingHeaderTopInset - webFrame.minY) : 0
+        let path = model.currentURL?.path
+        if isFacebookAppStyle && model.isVideoFullscreen { return 0 }
+        guard path == "/watch" || (isFacebookAppStyle && path == "/watch/") else { return 0 }
+        return max(0, floatingHeaderTopInset - webFrame.minY)
     }
     /// On Reels the header stays out of the picture until the person taps the reel, then hides again after a few
     /// seconds or on the next tap. With VoiceOver it always stays, so Back and Search remain reachable.
@@ -942,6 +945,16 @@ struct PlatformScreen: View {
         }
         .onChange(of: model?.isVideoFullscreen ?? false) { _, active in
             session.setVideoFullscreen(active)
+            if isFacebookAppStyle {
+                if active {
+                    reelHeaderHide?.cancel()
+                    reelHeaderShown = false
+                } else if !session.isMinimized {
+                    model?.revealBrowserControls()
+                    if isFacebookReels { showReelHeader() }
+                    applyOverlayInsets()
+                }
+            }
             if platform.id == "youtube" {
                 showSearch = false
                 if active && session.isMinimized { expand() }

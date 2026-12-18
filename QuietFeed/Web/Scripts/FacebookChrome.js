@@ -199,8 +199,14 @@
       (/^\/messages\/?$/.test(location.pathname) && !!new URLSearchParams(location.search).get('tid'));
   }
 
+  // iPhone's native video player can open without setting document.fullscreenElement.
+  let nativePlayer;
+  function inFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || nativePlayer?.isConnected);
+  }
+
   function navigationBlock() {
-    if (document.fullscreenElement || document.webkitFullscreenElement || openSheet()) return 'sheet';
+    if (inFullscreen() || openSheet()) return 'sheet';
     // The feed launcher can announce itself as a textbox while still showing only its static prompt.
     const emptyPrompt = validComposer() && composerControl.matches('[role="textbox"]:not(input,textarea)') &&
       !composerControl.isContentEditable && !composerControl.closest('[contenteditable]:not([contenteditable="false"])') &&
@@ -213,7 +219,7 @@
 
   function canCreate() {
     const focus = document.activeElement;
-    return !focus?.isContentEditable && !focus?.matches('input,textarea,select,[role="textbox"]') && !openSheet();
+    return !inFullscreen() && !focus?.isContentEditable && !focus?.matches('input,textarea,select,[role="textbox"]') && !openSheet();
   }
 
   const launchers = 'a[href], button, [role="button"], [role="textbox"], [tabindex]';
@@ -420,7 +426,7 @@
     return destinations.some(item => item.id === id && item.paths.includes(path));
   }
 
-  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace']);
+  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace', 'watch']);
   const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
 
   function destinationID(control) {
@@ -429,7 +435,6 @@
       const url = localURL(control);
       if (!url) return;
       const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
-      if (path === '/watch' && url.searchParams.has('v')) return;
       // Nested post, listing and individual Reel URLs are never top-level shortcuts.
       const id = destinations.find(destination => destination.paths.includes(path))?.id;
       // Skip secondary destinations before choosing a tab or reading its badge.
@@ -441,7 +446,7 @@
       .replace(/\s+/g, ' ').trim();
     if (/^home\b/i.test(label)) return 'home';
     if (/^(?:reels?|रील्स|రీల్స్|ريلز)(?=$|[\s,،])/iu.test(label)) return 'reels';
-    if (/^(?:watch|v[ií]d[eé]os?|वीडियो|వీడియోలు|فيديو)(?=$|[\s,،])/iu.test(label)) return 'watch';
+    if (/^(?:watch|v[ií]d[eé]os?|वीडियो|వీడియోలు|فيديو)(?:[ ,،]+\p{Nd}[\p{Nd},.]*\+?(?:\s+[^,،]+)?)?$/iu.test(label)) return 'watch';
     if (friendsTab.test(label)) return 'friends';
     if (/^groups(?: feed)?(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:posts?|updates?|notifications?))?)?[.!]?$/i.test(label)) return 'groups';
     if (/^(?:messenger|messages?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: messages?)?)?)?[.!]?$/i.test(label)) return 'messages';
@@ -543,7 +548,7 @@
     const focus = document.activeElement;
     const editing = focus?.isContentEditable || focus?.matches('input, textarea, select');
     const blocked = openSheet();
-    const fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    const fullscreen = inFullscreen();
     // A temporary overlay does not mean "zero unread". Keep the last report for the
     // same mounted row only. press() independently guards dialogs and focused fields.
     if (footerEnabled && !fullscreen && (editing || blocked) && row?.isConnected &&
@@ -634,6 +639,7 @@
     },
     // QuietFeed's Search: Facebook's own search page or control, never a constructed query.
     search() {
+      if (inFullscreen()) return 'sheet';
       const active = document.activeElement;
       const results = /^\/search(?:\/|$)/.test(location.pathname);
       if (searchField(active) && (header?.contains(active) || searchSession?.field === active ||
@@ -704,7 +710,18 @@
     else if (searchSession?.scope && event.target !== searchControl &&
              !(searchSession.scope.contains(event.target) && searchField(event.target))) endSearch();
   });
-  window.addEventListener('pagehide', endSearch);
+  document.addEventListener('webkitbeginfullscreen', event => {
+    if (!(event.target instanceof HTMLVideoElement)) return;
+    nativePlayer = event.target;
+    endSearch();
+    schedule();
+  }, true);
+  document.addEventListener('webkitendfullscreen', event => {
+    if (event.target !== nativePlayer) return;
+    nativePlayer = undefined;
+    schedule();
+  }, true);
+  window.addEventListener('pagehide', () => { nativePlayer = undefined; endSearch(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) endSearch();
     else schedule();

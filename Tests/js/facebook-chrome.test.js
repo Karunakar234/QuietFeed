@@ -1163,3 +1163,60 @@ test('Marketplace Search uses a local launcher and never submits a filter form',
   assert.equal(w.__quietfeedFacebook.search(), 'unavailable');
   assert.equal(w.location.href, marketResults);
 });
+
+const WATCH_TAB = '<a href="/watch/?ref=bookmarks" aria-label="Video, 3 new">Watch feed</a>';
+for (const secondary of [
+  '<a href="/watch/?video_id=22" aria-label="Video, 8 new">Clip</a>',
+  '<button aria-label="Video settings">Settings</button>',
+  '<button aria-label="Watch later">Save</button>',
+  '<button aria-label="Video quality">HD</button>'
+]) {
+  test('Watch feed skips player actions and individual videos before ' + secondary, async t => {
+    const { w, $, last } = page({ url: 'https://m.facebook.com/watch/?v=42', tabs: secondary + TABS + WATCH_TAB });
+    t.after(() => w.close());
+    await wait(80);
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+    assert.equal(last('facebookNavigation').badges.watch, 3);
+    assert.equal(w.__quietfeedFacebook.press('watch', true), 'pressed');
+    assert.deepEqual(clicks, ['Watch feed']);
+    $('tabs').lastElementChild.remove();
+    assert.equal(w.__quietfeedFacebook.press('watch'), 'missing');
+    assert.deepEqual(clicks, ['Watch feed']);
+  });
+}
+
+test('native iPhone video fullscreen blocks navigation and restores the live Watch tab on exit', async t => {
+  const { w, $, last } = page({ url: 'https://m.facebook.com/watch/', tabs: TABS + WATCH_TAB });
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = '<video id="player"></video>';
+  await wait(80);
+  const bridge = w.__quietfeedFacebook;
+  $('player').dispatchEvent(new w.Event('webkitbeginfullscreen'));
+  assert.equal(bridge.press('watch', true), 'sheet');
+  assert.equal(bridge.search(), 'sheet');
+  assert.equal(bridge.compose(false), 'sheet');
+  $('tabs').innerHTML = TABS + WATCH_TAB.replace('3 new', '4 new');
+  await wait(80);
+  assert.deepEqual(last('facebookNavigation').ids, []);
+  $('player').dispatchEvent(new w.Event('webkitendfullscreen'));
+  await wait(80);
+  assert.equal(last('facebookNavigation').badges.watch, 4);
+  assert.equal(bridge.press('watch', true), 'scroll');
+});
+
+test('Back from an individual Watch video restores feed reselect without opening Reels', async t => {
+  const { w, $ } = page({ url: 'https://m.facebook.com/watch/?ref=bookmarks', tabs: TABS + WATCH_TAB });
+  t.after(() => w.close());
+  await wait(80);
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  w.history.pushState({}, '', '/watch/?v=49');
+  assert.equal(w.__quietfeedFacebook.press('watch', true), 'pressed');
+  const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+  w.history.back();
+  await back;
+  await wait(80);
+  assert.equal(w.__quietfeedFacebook.press('watch', true), 'scroll');
+  assert.deepEqual(clicks, ['Watch feed']);
+});

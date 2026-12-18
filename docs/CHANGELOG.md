@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-015 — Facebook Video and fullscreen (2026-12-18)
+
+Video opens the Watch feed and skips player settings, Watch Later and clip links. QuietFeed yields playback controls to fullscreen video and restores navigation on exit.
+
 ## QF-FB-APP-014 — Facebook Marketplace (2026-12-18)
 
 Facebook Marketplace has rounded listing cards and highlighted active filters. The Marketplace tab skips secondary controls. Search reuses the local field or launcher when available.

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-015 — Facebook Video and fullscreen (2026-12-18)
+
+Watch shortcuts require a section root or recognized Video label. The Facebook scripts listen for native WebKit fullscreen events in capture phase. Navigation and Reel commands pause during fullscreen. Entry cancels pending replay and drops the portrait crop. Exit schedules a fresh scan. PlatformScreen restores the header and insets on fullscreen exit.
+
 ## QF-FB-APP-014 — Facebook Marketplace (2026-12-18)
 
 Marketplace browse, search and category pages use scoped styles for recognized listing links and labeled filter controls. Item pages and dialogs keep provider styling. The tab requires the Marketplace root. Search focuses a qualifying provider input or activates a labeled non-submit button. Without a local control, filtered pages return unavailable. Provider history and filter state remain with Facebook.
