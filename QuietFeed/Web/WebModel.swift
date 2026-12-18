@@ -173,7 +173,8 @@ final class WebModel: NSObject {
         return opened
     }
 
-    static let websiteSearchScript = closedDialogSource + "\n" + BundledScript.source("WebsiteSearch")
+    private static let pageNavigationSource = closedDialogSource + "\n" + BundledScript.source("PageDraft")
+    static let websiteSearchScript = pageNavigationSource + "\n" + BundledScript.source("WebsiteSearch")
 
     enum SiteShortcut: String, CaseIterable {
         case continueWatching = "Continue Watching"
@@ -205,7 +206,7 @@ final class WebModel: NSObject {
 
     /// Shared by every script that must not act through an open dialog (see Scripts/ClosedDialog.js).
     static let closedDialogSource = BundledScript.source("ClosedDialog")
-    static let siteShortcutScript = closedDialogSource + "\n" + BundledScript.source("SiteShortcut")
+    static let siteShortcutScript = pageNavigationSource + "\n" + BundledScript.source("SiteShortcut")
 
     /// Opens Facebook's own search (its control or search page) from QuietFeed's Facebook header.
     func openFacebookSearch() {

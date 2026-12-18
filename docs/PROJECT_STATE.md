@@ -1,5 +1,9 @@
 # Project State
 
+## QF-124 — Single-line message drafts (2026-12-17)
+
+X, Threads and LinkedIn simulations reproduced navigation away from single-line drafts and search overwriting a reused reply field. Live signed-in pages, localized labels and native resource loading remain unverified.
+
 ## QF-123 — Reddit and Threads dialog transitions (2026-12-17)
 
 Seven Reddit and Threads simulations reproduced background navigation or search during dialog transitions. Shared dialog checks now block these actions and allow recovery after dismissal. Live sign-in, keyboard focus and VoiceOver remain unverified.

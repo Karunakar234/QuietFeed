@@ -10,7 +10,8 @@ function extract(anchor) {
   // The app interpolates the shared closed-dialog rule into these Swift-embedded scripts.
   return source.slice(start).split('"""')[1].replaceAll('\\(Self.closedDialogSource)',bundledScript('ClosedDialog'));
 }
-const search = bundledScript('ClosedDialog')+'\n'+bundledScript('WebsiteSearch');
+const pageNavigation = bundledScript('ClosedDialog')+'\n'+bundledScript('PageDraft');
+const search = pageNavigation+'\n'+bundledScript('WebsiteSearch');
 function miniScript(enabled,streaming) {
   return extract('func setMiniPlayerMode')
     .replaceAll('\\(enabled ? "true" : "false")',String(enabled))
@@ -346,7 +347,7 @@ test('leaving YouTube native fullscreen resumes only the pause the exit caused',
   assert.equal(plays,2);
 });
 
-const shortcuts = bundledScript('ClosedDialog')+'\n'+bundledScript('SiteShortcut');
+const shortcuts = pageNavigation+'\n'+bundledScript('SiteShortcut');
 function siteItems(w,social=false,selection='',id='scan',host=w.location.hostname) {
   return Array.from(w.eval('(function(expectedHost,social,selection,requestID){'+shortcuts+'})')(host,social,selection,id));
 }
@@ -680,7 +681,10 @@ test('the closed-dialog rule has one source and every caller loads it',()=>{
   const defining=files.filter(f=>fs.readFileSync(f,'utf8').includes('function shownModal('));
   assert.deepEqual(defining.map(f=>path.basename(f)),['ClosedDialog.js']);
   const swift=fs.readFileSync(path.join(root,'Web/WebModel.swift'),'utf8');
-  for (const name of ['SiteShortcut','PlayerAction','MiniVideoStatus','WebsiteSearch'])
+  assert.ok(swift.includes('pageNavigationSource = closedDialogSource + "\\n" + BundledScript.source("PageDraft")'));
+  for (const name of ['SiteShortcut','WebsiteSearch'])
+    assert.ok(swift.includes('pageNavigationSource + "\\n" + BundledScript.source("'+name+'")'));
+  for (const name of ['PlayerAction','MiniVideoStatus'])
     assert.ok(swift.includes('closedDialogSource + "\\n" + BundledScript.source("'+name+'")'),name+' must load ClosedDialog first');
   const quotes='"'.repeat(3);
   for (const fn of ['func setMiniPlayerMode','func startPictureInPicture']) {
@@ -1964,4 +1968,40 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
       assert.deepEqual(siteItems(w,true),['Notifications']);
     });
   }
+}
+
+for (const {id,base_url} of socialSites) {
+  for (const editor of ['<input aria-label="Message">','<input name="reply" role="textbox">','<span id="label">Add a comment</span><input aria-labelledby="label">']) {
+    test(id+' protects a single-line draft from shortcuts and search links '+editor, async t=>{
+      const w=page('<nav><a href="/alerts">Notifications</a><a href="/search">Search</a></nav>'+editor,base_url);
+      t.after(()=>w.close());
+      let clicks=0;
+      w.document.onclick=e=>{e.preventDefault();clicks++;};
+      const input=w.document.querySelector('input');
+      assert.deepEqual(siteItems(w,true),['Notifications']);
+      input.value='unsent';
+      assert.deepEqual(siteItems(w,true,'Notifications'),[]);
+      assert.equal(await siteSearch(w,'topic'),false);
+      assert.equal(clicks,0);
+      assert.equal(input.value,'unsent');
+      input.value='';
+      assert.deepEqual(siteItems(w,true),['Notifications']);
+    });
+  }
+  test(id+' skips an inline message field with a stale search placeholder',async t=>{
+    const w=page('<input aria-label="Write a message" placeholder="Search people" value="unsent">'+
+      '<header><input type="search" aria-label="Search messages"></header>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(w.document.querySelector('input').value,'unsent');
+    assert.equal(w.document.querySelector('header input').value,'topic');
+  });
+  test(id+' rechecks an input repurposed for a reply during focus',async t=>{
+    const w=page('<input name="search" aria-label="Search">',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>{input.setAttribute('aria-label','Reply'); input.value='draft';};
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.equal(input.value,'draft');
+  });
 }

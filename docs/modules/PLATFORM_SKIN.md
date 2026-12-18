@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-124 — Single-line message drafts (2026-12-17)
+
+WebModel prefixes website search and page shortcuts with ClosedDialog.js and PageDraft.js. The shared draft check recognizes text inputs with English message, reply or comment labels, referenced labels, placeholders or matching names. Search rechecks the field after focus. Existing in-page search remains available without following a link. Other languages and unlabelled fields require further evidence.
+
 ## QF-123 — Reddit and Threads dialog transitions (2026-12-17)
 
 Website search and page shortcuts use shownDialog from ClosedDialog.js for individual dialogs, as does the Reddit header inside a private script scope. A zero-height wrapper can contain fixed controls. Opacity zero alone does not close a sheet while it accepts taps. Search can still target an eligible field inside a provider search dialog. Media callers retain the existing shownModal selector.

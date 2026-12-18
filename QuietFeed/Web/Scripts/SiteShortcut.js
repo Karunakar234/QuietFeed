@@ -22,17 +22,6 @@ const displayed = el => {
 };
 const blockingDialog = () =>
   Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog);
-// Leaving the page discards a half-written post, reply or message on these sites.
-const unsentDraft = () => Array.from(document.querySelectorAll(
-  'textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)'
-)).some(el => {
-  if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-readonly="true"]') ||
-      el.disabled || el.readOnly) return false;
-  const text=(el.matches('textarea') ? el.value : el.textContent) || '';
-  if (!text.replace(/[\s\u200b-\u200d\ufeff]/g,'')) return false;
-  const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
-  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none';
-});
 if (location.origin !== 'https://' + expectedHost || restrictedPage() || blockingDialog() ||
     (social && unsentDraft()) ||
     shownModal()) {

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-124 — Single-line message drafts (2026-12-17)
+
+Review Spotify and Amazon Music search and queue controls around account dialogs and playlist editors. On device verify PageDraft.js packaging, X, Threads and LinkedIn inline drafts, keyboard focus and VoiceOver. Retain earlier checks below.
+
 ## QF-123 — Reddit and Threads dialog transitions (2026-12-17)
 
 Review LinkedIn and X search and shortcuts around message drafts, account sheets and search suggestions. On iPhone check Reddit and Threads with sign-in and comment sheets, then dismiss and retry the menu and search. Keep the device checklist below.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-124 — Single-line message drafts (2026-12-17)
+
+Website search skips recognized single-line message fields. Social shortcuts and search links wait while those fields contain an unsent draft.
+
 ## YouTube full screen exits cleanly and keeps playing (2026-12-17)
 
 The page-behind freeze added on Dec 16 (`freezesPage`: scrolling off and a zoom reset during full screen) stopped WebKit's native full screen from closing cleanly and restarted the video, so `PlatformScreen` no longer passes it. iOS also pauses the video as its full-screen player closes. `YoutubePresentation.js` now resumes a video that was playing at exit, once, when that pause comes within about a second before or after the exit event. A pause chosen in full screen is kept. On the iPhone 17 simulator, swiping down to exit keeps a playing video playing (paused without the fix) and a paused one paused; the header and navigation return. The player's Close (X) button never responded to simulated taps, with or without the fix.

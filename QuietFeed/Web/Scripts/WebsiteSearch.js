@@ -34,17 +34,6 @@ const visible = el => {
   }
   return true;
 };
-// Leaving the page discards a half-written post, reply or message on these sites.
-const unsentDraft = () => Array.from(document.querySelectorAll(
-  'textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)'
-)).some(el => {
-  if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-readonly="true"]') ||
-      el.disabled || el.readOnly) return false;
-  const text=(el.matches('textarea') ? el.value : el.textContent) || '';
-  if (!text.replace(/[\s\u200b-\u200d\ufeff]/g,'')) return false;
-  const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
-  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none';
-});
 window.__quietFeedEndSearch?.();
 const style=document.createElement('style');
 const music=expectedHost==='music.youtube.com', youtube=expectedHost==='m.youtube.com';
@@ -105,7 +94,7 @@ try {
     return Array.from(scope.querySelectorAll(
       spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
       'input[aria-labelledby],input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
-    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && searchLabel(el) &&
+    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && !messageInput(el) && searchLabel(el) &&
       ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
       !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
   };
