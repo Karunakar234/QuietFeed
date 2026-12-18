@@ -10,7 +10,7 @@ function extract(anchor) {
   // The app interpolates the shared closed-dialog rule into these Swift-embedded scripts.
   return source.slice(start).split('"""')[1].replaceAll('\\(Self.closedDialogSource)',bundledScript('ClosedDialog'));
 }
-const search = bundledScript('WebsiteSearch');
+const search = bundledScript('ClosedDialog')+'\n'+bundledScript('WebsiteSearch');
 function miniScript(enabled,streaming) {
   return extract('func setMiniPlayerMode')
     .replaceAll('\\(enabled ? "true" : "false")',String(enabled))
@@ -680,7 +680,7 @@ test('the closed-dialog rule has one source and every caller loads it',()=>{
   const defining=files.filter(f=>fs.readFileSync(f,'utf8').includes('function shownModal('));
   assert.deepEqual(defining.map(f=>path.basename(f)),['ClosedDialog.js']);
   const swift=fs.readFileSync(path.join(root,'Web/WebModel.swift'),'utf8');
-  for (const name of ['SiteShortcut','PlayerAction','MiniVideoStatus'])
+  for (const name of ['SiteShortcut','PlayerAction','MiniVideoStatus','WebsiteSearch'])
     assert.ok(swift.includes('closedDialogSource + "\\n" + BundledScript.source("'+name+'")'),name+' must load ClosedDialog first');
   const quotes='"'.repeat(3);
   for (const fn of ['func setMiniPlayerMode','func startPictureInPicture']) {
@@ -1940,3 +1940,28 @@ test('YouTube hands off fullscreen to PiP without ending a replacement player',a
   other.dispatchEvent(new w.Event('webkitpresentationmodechanged'));
   assert.deepEqual(changes,[true,false]);
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['reddit','threads'].includes(id)) continue;
+  for (const state of ['zero-height','fading in','visible']) {
+    test(id+' blocks search and pending shortcuts behind a '+state+' sign-in sheet',async t=>{
+      const w=page('<header><input type="search"><a href="/alerts">Notifications</a></header>',base_url);
+      t.after(()=>w.close());
+      let clicks=0;
+      w.document.onclick=e=>{e.preventDefault(); clicks++;};
+      assert.deepEqual(siteItems(w,true),['Notifications']);
+      w.document.body.insertAdjacentHTML('beforeend',
+        '<div role="dialog" aria-label="Sign in"><button style="position:fixed">Continue</button></div>');
+      const sheet=w.document.querySelector('[role="dialog"]');
+      if (state==='zero-height') sheet.getBoundingClientRect=()=>({left:0,right:390,width:390,top:0,bottom:0,height:0});
+      if (state==='fading in') sheet.style.opacity='0';
+      assert.equal(await siteSearch(w,'topic'),false);
+      assert.equal(w.document.querySelector('input').value,'');
+      assert.deepEqual(siteItems(w,true,'Notifications'),[]);
+      assert.equal(clicks,0);
+      sheet.style.cssText='opacity:0;pointer-events:none';
+      assert.equal(await siteSearch(w,'topic'),true);
+      assert.deepEqual(siteItems(w,true),['Notifications']);
+    });
+  }
+}

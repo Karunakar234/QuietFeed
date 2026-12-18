@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-123 — Reddit and Threads dialog transitions (2026-12-17)
+
+Website search and page shortcuts use shownDialog from ClosedDialog.js for individual dialogs, as does the Reddit header inside a private script scope. A zero-height wrapper can contain fixed controls. Opacity zero alone does not close a sheet while it accepts taps. Search can still target an eligible field inside a provider search dialog. Media callers retain the existing shownModal selector.
+
 ## QF-122 — App prompt dismissal (2026-12-17)
 
 For Instagram, Facebook and TikTok, recheck the promotion, its layer and the dismissal control after each synthetic pointer or mouse event. If interrupted, leave that dialog node alone for the rest of its lifetime, including fallback hiding. Skip dialogs inside editors and release hidden prompts when their aria-label changes to Comments or Sign in. Tests use simulated pages with English labels.

@@ -173,7 +173,7 @@ final class WebModel: NSObject {
         return opened
     }
 
-    static let websiteSearchScript = BundledScript.source("WebsiteSearch")
+    static let websiteSearchScript = closedDialogSource + "\n" + BundledScript.source("WebsiteSearch")
 
     enum SiteShortcut: String, CaseIterable {
         case continueWatching = "Continue Watching"
@@ -2213,7 +2213,9 @@ final class WebModel: NSObject {
 
     /// Replaces Reddit's duplicate website top bar only after its hamburger and Search are both found.
     /// The controls stay in the document and the hamburger is pressed in place, preserving Reddit's drawer.
-    private static let redditUnifiedHeaderSource = BundledScript.source("RedditUnifiedHeader")
+    // Keep the shared helpers local to the injected script.
+    private static let redditUnifiedHeaderSource = "(() => {\n" + closedDialogSource + "\n"
+        + BundledScript.source("RedditUnifiedHeader") + "\n})();"
 
     /// Moves Instagram's account chevron, Create and Activity controls into QuietFeed's capsule.
     /// The website bar is hidden only after every replacement control is found in one compact top row.

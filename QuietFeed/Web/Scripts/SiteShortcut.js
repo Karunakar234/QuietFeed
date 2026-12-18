@@ -20,13 +20,8 @@ const displayed = el => {
   }
   return true;
 };
-const blockingDialog = () => Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(dialog => {
-  if (dialog.closest('[hidden],[inert],[aria-hidden="true"]') || !displayed(dialog) ||
-      (social && !dialog.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'))) return false;
-  const rect=dialog.getBoundingClientRect(), style=getComputedStyle(dialog);
-  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0' &&
-    rect.right>0 && rect.left<innerWidth && rect.bottom>0 && rect.top<innerHeight;
-});
+const blockingDialog = () =>
+  Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog);
 // Leaving the page discards a half-written post, reply or message on these sites.
 const unsentDraft = () => Array.from(document.querySelectorAll(
   'textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)'

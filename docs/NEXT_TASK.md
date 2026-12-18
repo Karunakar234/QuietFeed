@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-123 — Reddit and Threads dialog transitions (2026-12-17)
+
+Review LinkedIn and X search and shortcuts around message drafts, account sheets and search suggestions. On iPhone check Reddit and Threads with sign-in and comment sheets, then dismiss and retry the menu and search. Keep the device checklist below.
+
 ## QF-122 — App prompt dismissal (2026-12-17)
 
 Review Reddit and Threads website navigation and search when sign-in or comment sheets are open. On iPhone check Instagram, TikTok and Facebook app prompts, sign-in transitions and comment drafts with Stay in QuietFeed enabled. Retain the device checks below.
