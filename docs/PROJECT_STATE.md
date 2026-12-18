@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-009 — Facebook unread badges (2026-12-18)
+
+Facebook now retains the last confirmed unread counts during temporary overlays on the same page. Verify counts and tab taps on a signed-in iPhone when builds resume.
+
 ## QF-FB-APP-008 — Facebook Create and Photo (2026-12-18)
 
 Facebook Create and Photo checks pass in simulated pages. Native builds remain paused. Actual iPhone picker presentation, cancellation and return to the composer still need validation.

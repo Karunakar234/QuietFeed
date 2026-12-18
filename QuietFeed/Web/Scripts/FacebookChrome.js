@@ -32,6 +32,7 @@
   let links = new Map();
   let pending = false;
   let lastReport;
+  let reportedRoute;
   const style = document.createElement('style');
   style.textContent = `[${navMarker}], [${promoMarker}], [${headerMarker}], [${tabsMarker}], [${composerMarker}] { display: none !important; }`;
   // Style semantic content only. Never clip media, hide controls or override the site's text colours.
@@ -69,14 +70,25 @@
 
   // Controls inside a row QuietFeed hid itself still count, so the row is not lost and re-shown.
   function isShown(node) {
-    return !!node.closest(`[${navMarker}], [${tabsMarker}]`) || isVisible(node);
+    if (!node?.isConnected) return false;
+    const replaced = node.closest(`[${navMarker}], [${tabsMarker}]`);
+    if (!replaced && !isVisible(node)) return false;
+    // Facebook can leave an old row mounted underneath its replacement. Ignore only our
+    // own display:none rule, never a provider-hidden ancestor or a disabled transition.
+    for (let parent = node; parent; parent = parent.parentElement) {
+      const style = getComputedStyle(parent);
+      if (style.visibility === 'hidden' || (style.opacity === '0' && style.pointerEvents === 'none')) return false;
+      if (style.display === 'none' && (parent.style.display === 'none' ||
+          !(parent.hasAttribute(navMarker) || parent.hasAttribute(tabsMarker)))) return false;
+    }
+    return true;
   }
 
   function destinationCount(node) {
     const ids = new Set();
     for (const control of node.querySelectorAll(destinationControls)) {
-      const id = isShown(control) && destinationID(control);
-      if (id) ids.add(id);
+      const id = destinationID(control);
+      if (id && isShown(control)) ids.add(id);
     }
     return ids.size;
   }
@@ -386,9 +398,8 @@
     // Notification badges and menu buttons can sit inside the same navigation row. They
     // are not destinations themselves, so inspect only recognized provider anchors.
     for (const control of candidate.querySelectorAll(destinationControls)) {
-      if (!isShown(control)) continue;
       const id = destinationID(control);
-      if (!id || found.has(id)) continue;
+      if (!id || found.has(id) || !isShown(control)) continue;
       found.set(id, control);
     }
     if (found.has('home') && found.size >= 4 && found.size <= 8) return found;
@@ -461,7 +472,13 @@
     const focus = document.activeElement;
     const editing = focus?.isContentEditable || focus?.matches('input, textarea, select');
     const blocked = openSheet();
-    if (footerEnabled && !editing && !blocked && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    const fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    // A temporary overlay does not mean "zero unread". Keep the last report for the
+    // same mounted row only. press() independently guards dialogs and focused fields.
+    if (footerEnabled && !fullscreen && (editing || blocked) && row?.isConnected &&
+        lastReport && reportedRoute === location.href &&
+        [...links.values()].every(link => row.contains(link))) return;
+    if (footerEnabled && !editing && !blocked && !fullscreen) {
       for (const candidate of navigationCandidates()) {
         // The positional tab strip may sit inside Facebook's main region; it is still navigation.
         if (candidate !== tabs && candidate.closest('article, [role="article"], [role="dialog"], main, [role="main"]')) continue;
@@ -483,6 +500,7 @@
       const count = unreadCount(links.get(id));
       if (count) badges[id] = count;
     }
+    reportedRoute = row ? location.href : undefined;
     const report = JSON.stringify([ids, badges]);
     if (report !== lastReport) {
       lastReport = report;
@@ -518,12 +536,12 @@
       if (blocked) return blocked;
       if (allowReselect && sectionRoot(location, id)) return 'scroll';
       let link = links.get(id);
-      if (!row?.contains(link) || destinationID(link) !== id) {
+      if (!link || !row?.contains(link) || !isShown(link) || destinationID(link) !== id) {
         // Refresh once synchronously if Facebook replaced the row since our last animation frame.
         sync();
         link = links.get(id);
       }
-      if (!link || !row?.contains(link) || destinationID(link) !== id) return 'missing';
+      if (!link || !row?.contains(link) || !isShown(link) || destinationID(link) !== id) return 'missing';
       if (link instanceof HTMLAnchorElement && !sectionRoot(localURL(link), id)) return 'missing';
       link.click();
       return 'pressed';
@@ -602,7 +620,7 @@
   });
   new MutationObserver(schedule).observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'form', 'for', 'id', 'accept', 'webkitdirectory', 'contenteditable', 'tabindex', 'readonly', 'placeholder', 'aria-readonly']
+    attributeFilter: ['href', 'role', 'title', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'form', 'for', 'id', 'accept', 'webkitdirectory', 'contenteditable', 'tabindex', 'readonly', 'placeholder', 'aria-readonly']
   });
   for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
     document.addEventListener(event, schedule);

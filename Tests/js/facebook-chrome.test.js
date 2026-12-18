@@ -633,3 +633,110 @@ test('a shared post query cannot reuse a cached feed composer', async t => {
   w.history.replaceState({}, '', '/?story_fbid=42&id=10');
   assert.equal(w.__quietfeedFacebook.compose(false), 'missing');
 });
+
+for (const overlay of ['dialog', 'editor']) {
+  test('unread counts survive a temporary ' + overlay + ' and refresh on dismissal', async t => {
+    const { w, $, last, messages } = page();
+    t.after(() => w.close());
+    await wait(80);
+    const initial = last('facebookNavigation');
+    const count = () => messages.filter(m => m.type === 'facebookNavigation').length;
+    const before = count();
+    const panel = w.document.createElement(overlay === 'dialog' ? 'div' : 'textarea');
+    if (overlay === 'dialog') panel.setAttribute('role', 'dialog');
+    w.document.body.append(panel);
+    if (overlay === 'editor') panel.focus();
+    await wait(80);
+    assert.equal(count(), before);
+    assert.equal(last('facebookNavigation'), initial);
+    assert.equal(w.__quietfeedFacebook.press('notifications'), overlay === 'dialog' ? 'sheet' : 'editing');
+    $('tabs').querySelector('[href="/notifications/"]').setAttribute('aria-label', 'Notifications, 8 unread');
+    panel.remove();
+    await wait(80);
+    assert.equal(last('facebookNavigation').badges.notifications, 8);
+    assert.equal(count(), before + 1);
+  });
+}
+
+test('a replacement row behind a dialog cannot inherit the old unread counts', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  await wait(80);
+  w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="sheet"></div>');
+  await wait(70);
+  assert.equal(last('facebookNavigation').badges.notifications, 5);
+  $('tabs').outerHTML = '<nav id="fresh">' + TABS.replace('5 new', '12 new') + '</nav>';
+  await wait(70);
+  assert.deepEqual(last('facebookNavigation').badges, {});
+  $('sheet').remove();
+  await wait(70);
+  assert.equal(last('facebookNavigation').badges.notifications, 12);
+});
+
+test('title-only badge updates and removal reach the native bar', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  const tab = $('tabs').querySelector('[href="/notifications/"]');
+  tab.removeAttribute('aria-label');
+  tab.title = 'Notifications, 6 new';
+  await wait(80);
+  assert.equal(last('facebookNavigation').badges.notifications, 6);
+  tab.title = 'Notifications, 11 unread';
+  await wait(80);
+  assert.equal(last('facebookNavigation').badges.notifications, 11);
+  tab.removeAttribute('title');
+  await wait(80);
+  assert.equal(last('facebookNavigation').badges.notifications, undefined);
+});
+
+test('a faded navigation row yields its badge and tap to the live row immediately', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  await wait(80);
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push('old'); };
+  $('tabs').style.cssText = 'opacity: 0; pointer-events: none';
+  $('tabs').insertAdjacentHTML('afterend', '<nav id="fresh">' + TABS.replace('5 new', '18 new') + '</nav>');
+  $('fresh').onclick = e => { e.preventDefault(); clicks.push('new'); };
+  assert.equal(w.__quietfeedFacebook.press('notifications'), 'pressed');
+  assert.deepEqual(clicks, ['new']);
+  await wait(80);
+  assert.equal(last('facebookNavigation').badges.notifications, 18);
+});
+
+test('an explicit refresh or disabled footer clears suspended badges', async t => {
+  const { w, last } = page();
+  t.after(() => w.close());
+  await wait(80);
+  const panel = w.document.createElement('dialog');
+  panel.setAttribute('open', '');
+  w.document.body.append(panel);
+  await wait(70);
+  assert.equal(last('facebookNavigation').badges.friends, 2);
+  w.__quietfeedFacebook.refresh();
+  await wait(70);
+  assert.deepEqual(last('facebookNavigation').badges, {});
+  panel.remove();
+  await wait(70);
+  assert.equal(last('facebookNavigation').badges.friends, 2);
+  w.document.body.append(panel);
+  await wait(70);
+  w.__quietfeedFacebook.configure(false, false);
+  await wait(70);
+  assert.deepEqual(last('facebookNavigation').badges, {});
+});
+
+test('changing pages during editing invalidates the previous route badges', async t => {
+  const { w, last } = page();
+  t.after(() => w.close());
+  await wait(80);
+  const field = w.document.createElement('textarea');
+  w.document.body.append(field);
+  field.focus();
+  await wait(80);
+  assert.equal(last('facebookNavigation').badges.notifications, 5);
+  w.history.pushState({}, '', '/friends/');
+  field.className = 'new-page';
+  await wait(80);
+  assert.deepEqual(last('facebookNavigation').badges, {});
+});

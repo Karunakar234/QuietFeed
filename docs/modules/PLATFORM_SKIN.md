@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-009 — Facebook unread badges (2026-12-18)
+
+The Facebook bridge suspends badge reports while editing or viewing a sheet if the URL, row and linked controls are still present. Explicit refresh invalidates the report. Title changes trigger discovery. The bridge rejects faded, noninteractive rows and rechecks destinations before clicking.
+
 ## QF-FB-APP-008 — Facebook Create and Photo (2026-12-18)
 
 Create and Photo are scoped to recognized feed roots. A Photo label must still own an enabled media-compatible file input. Hidden file inputs are supported. The bridge reads no files. Duplicate launches on the same control are suppressed for 450 ms. Attribute changes trigger another discovery pass.

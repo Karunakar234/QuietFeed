@@ -126,6 +126,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only. Instagram has no verified query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
 
 ### facebook
+- **QF-FB-APP-009** Simulated dialogs, editing, title changes and navigation replacement covered. Signed-in badge updates pending.
 - **QF-FB-APP-008:** Feed composer and Photo handoff tested with simulated replacement, disabled and retargeted controls. Real picker presentation and cancellation pending.
 - **QF-FB-APP-005:** Pin and replace from More and Customize Tabs. Accessibility actions and pinned search indicators implemented. Swift tests and live layout pending.
 - **QF-FB-APP-004:** tabs, Create and Search check for active editors, visible drafts and open sheets. Only missing destinations permit URL fallback. JS fixtures passed. Signed-in testing pending.

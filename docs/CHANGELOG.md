@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-009 — Facebook unread badges (2026-12-18)
+
+Facebook unread badges stay visible while typing or viewing a dialog. Tabs recheck the live navigation row before opening a destination.
+
 ## QF-FB-APP-008 — Facebook Create and Photo (2026-12-18)
 
 Create and Photo ignore stale feed controls, unrelated upload labels and rapid repeat taps. Photo detects reconnected media inputs.
