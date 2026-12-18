@@ -268,6 +268,149 @@ struct PlatformScreen: View {
         }
     }
     private var headerHidden: Bool { chromeHidden }
+    /// Facebook's floating header and the Groups filter chips (kept out of `body` so it type-checks quickly).
+    @ViewBuilder private var facebookHeaderStack: some View {
+        let facebookActive = model?.facebookActiveDestinationID
+        VStack(spacing: Space.s8) {
+            FacebookHeader(
+                title: model?.facebookHeaderTitle,
+                showsWordmark: facebookActive == "home",
+                avatar: model?.facebookAvatarURL,
+                alertsBadge: model?.facebookBadges["notifications"] ?? 0,
+                alertsActive: facebookActive == "notifications",
+                composer: facebookActive == "home" ? model?.facebookComposer : nil,
+                onCompose: { openFacebookDestination($0 ? "photo" : "compose") },
+                onSearch: { openFacebookDestination("search") },
+                onAlerts: { openFacebookDestination("notifications") },
+                onProfile: { openFacebookDestination("profile") },
+                onClose: { close() },
+                pageActions: AnyView(edgePageActions),
+                // Home is the root, as in Facebook's app: no Back there unless it is a shared item.
+                showsBack: (model?.isSingleItem ?? false)
+                    || ((model?.canGoBack ?? false) && facebookActive != "home"),
+                backReturnsToChat: model?.isSingleItem ?? false,
+                onBack: {
+                    if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
+                }
+            )
+            // Groups: the reference design's Feed, Your groups and Discover chips, each a real
+            // Facebook view pressed through Facebook's own control when the page shows one.
+            if let filters = PlatformTabs.facebookGroupsFilters(for: facebookActive) {
+                GlassSegmentedControl(
+                    segments: filters.map { GlassSegmentedControl.Segment(id: $0.id, title: $0.title) },
+                    selection: PlatformTabs.facebookGroupsFilterID(for: model?.currentURL),
+                    onSelect: { openFacebookGroupsFilter($0) }
+                )
+                .frame(maxWidth: 520)
+                .padding(.horizontal, Space.s12)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+    }
+    /// The draggable floating Back and Close pair for edge-to-edge sites (kept out of `body` so it type-checks quickly).
+    private var edgeControls: some View {
+        GeometryReader { area in
+            let scrolledAway = model?.isImmersive == true
+            let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
+            FloatingControls(
+                platformName: platform.name,
+                accent: PlatformAccentProvider.color(for: platform.id),
+                showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
+                backReturnsToChat: model?.isSingleItem ?? false,
+                keepsBackSlot: true,
+                onBack: { model?.goBack() },
+                onClose: { close() },
+                closeMenu: AnyView(edgePageActions)
+            )
+            .position(x: rest.x + edgeDrag.width, y: rest.y + edgeDrag.height)
+            .opacity(scrolledAway ? 0 : 1)
+            .allowsHitTesting(!scrolledAway)
+            .accessibilityHidden(scrolledAway)
+            .animation(reduceMotion ? nil : Motion.gentle, value: scrolledAway)
+            // Drag to any corner; a tap still reaches Back and Close.
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 10)
+                    .onChanged { edgeDrag = $0.translation }
+                    .onEnded { value in
+                        let landing = CGPoint(x: rest.x + value.predictedEndTranslation.width,
+                                              y: rest.y + value.predictedEndTranslation.height)
+                        moveEdgeControls(to: EdgeControlsPlacement.nearest(to: landing, in: area.size))
+                    }
+            )
+        }
+    }
+    /// Mini Player, Picture in Picture and Page Shortcuts over a streaming video page (kept out of `body`).
+    private var streamingShortcuts: some View {
+        HStack(spacing: Space.s4) {
+            Button(action: minimize) {
+                Image(systemName: "arrow.down.right.and.arrow.up.left")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+            }
+            .accessibilityLabel("Shrink to Mini Player")
+            if let pictureInPictureAction {
+                Button(action: pictureInPictureAction) {
+                    Image(systemName: "pip")
+                        .frame(width: Layout.minTap, height: Layout.minTap)
+                }
+                .accessibilityLabel("Picture in Picture")
+            }
+            Button { siteAction() } label: {
+                Image(systemName: "list.bullet.rectangle")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+            }
+            .accessibilityLabel("Page Shortcuts")
+            .contextMenu {
+                Button("Platform Health", systemImage: "waveform.path.ecg") { showDiagnostics = true }
+            }
+            .accessibilityAction(named: "Platform Health") { showDiagnostics = true }
+        }
+        .font(.title3)
+        .foregroundStyle(.white)
+        .background(.black.opacity(0.55), in: Capsule())
+        .buttonStyle(.plain)
+        .padding(.top, floatingHeaderTopInset + Space.s4)
+        .padding(.trailing, Space.s8)
+    }
+    /// The floating Back button over a full-screen video page (kept out of `body` so it type-checks quickly).
+    @ViewBuilder private var videoBackButton: some View {
+        let canGoBack = (model?.isSingleItem ?? false) || (model?.canGoBack ?? false)
+        Button {
+            if isFacebookReels && !(model?.isSingleItem ?? false) {
+                model?.leaveFacebookReels()
+            } else if canGoBack {
+                model?.goBack()
+            } else {
+                model?.loadHome()
+            }
+        } label: {
+            if isFacebookReels {
+                // Reels' only control: a white chevron on a small dark glass disc. No blur over
+                // the moving video beyond this 40 pt disc.
+                Image(systemName: "chevron.backward")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 40, height: 40)
+                    .glassEffect(.clear.tint(.black.opacity(0.45)), in: .circle)
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Circle())
+            } else {
+                // A plain white chevron, as in the apps' own video viewers; the shadow keeps it
+                // readable over bright frames.
+                Image(systemName: "chevron.backward")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isFacebookReels ? "Back" : (canGoBack ? "Back" : "Back to \(platform.name) Home"))
+        .accessibilityHint(isFacebookReels ? "Leaves Reels" : "")
+        // Below the Dynamic Island; 16 pt from the edge on Reels (the 44 pt target starts 14 pt in).
+        .padding(.top, floatingHeaderTopInset + Space.s4)
+        .padding(.leading, isFacebookReels ? 14 : Space.s8)
+    }
     private var chromeHidden: Bool {
         usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
@@ -445,7 +588,7 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
-            let showReelControls = isFacebookReels && (reelControlsShown || voiceOverEnabled)
+            let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
             let window = MiniPlayerLayout.Window(bounds: geo.size, keyboard: isKeyboardVisible,
@@ -545,42 +688,7 @@ struct PlatformScreen: View {
                     if usesFloatingChrome && !minimized && !videoFullscreen && (!isVideoPage || keepsHeaderOnVideoPage) {
                         Group {
                             if isFacebookAppStyle {
-                                let facebookActive = model?.facebookActiveDestinationID
-                                VStack(spacing: Space.s8) {
-                                    FacebookHeader(
-                                        title: model?.facebookHeaderTitle,
-                                        showsWordmark: facebookActive == "home",
-                                        avatar: model?.facebookAvatarURL,
-                                        alertsBadge: model?.facebookBadges["notifications"] ?? 0,
-                                        alertsActive: facebookActive == "notifications",
-                                        composer: facebookActive == "home" ? model?.facebookComposer : nil,
-                                        onCompose: { openFacebookDestination($0 ? "photo" : "compose") },
-                                        onSearch: { openFacebookDestination("search") },
-                                        onAlerts: { openFacebookDestination("notifications") },
-                                        onProfile: { openFacebookDestination("profile") },
-                                        onClose: { close() },
-                                        pageActions: AnyView(edgePageActions),
-                                        // Home is the root, as in Facebook's app: no Back there unless it is a shared item.
-                                        showsBack: (model?.isSingleItem ?? false)
-                                            || ((model?.canGoBack ?? false) && facebookActive != "home"),
-                                        backReturnsToChat: model?.isSingleItem ?? false,
-                                        onBack: {
-                                            if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
-                                        }
-                                    )
-                                    // Groups: the reference design's Feed, Your groups and Discover chips, each a real
-                                    // Facebook view pressed through Facebook's own control when the page shows one.
-                                    if let filters = PlatformTabs.facebookGroupsFilters(for: facebookActive) {
-                                        GlassSegmentedControl(
-                                            segments: filters.map { GlassSegmentedControl.Segment(id: $0.id, title: $0.title) },
-                                            selection: PlatformTabs.facebookGroupsFilterID(for: model?.currentURL),
-                                            onSelect: { openFacebookGroupsFilter($0) }
-                                        )
-                                        .frame(maxWidth: 520)
-                                        .padding(.horizontal, Space.s12)
-                                        .transition(.move(edge: .top).combined(with: .opacity))
-                                    }
-                                }
+                                facebookHeaderStack
                             } else {
                                 browserTopBar(availableHeight: geo.size.height)
                                     .accessibilityFocused($accessibilityFocus, equals: .browserControls)
@@ -644,35 +752,7 @@ struct PlatformScreen: View {
                 // Keep page shortcuts reachable when playback hides the main toolbar.
                 .overlay(alignment: .topTrailing) {
                     if streamingProvider && isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
-                        HStack(spacing: Space.s4) {
-                            Button(action: minimize) {
-                                Image(systemName: "arrow.down.right.and.arrow.up.left")
-                                    .frame(width: Layout.minTap, height: Layout.minTap)
-                            }
-                            .accessibilityLabel("Shrink to Mini Player")
-                            if let pictureInPictureAction {
-                                Button(action: pictureInPictureAction) {
-                                    Image(systemName: "pip")
-                                        .frame(width: Layout.minTap, height: Layout.minTap)
-                                }
-                                .accessibilityLabel("Picture in Picture")
-                            }
-                            Button { siteAction() } label: {
-                                Image(systemName: "list.bullet.rectangle")
-                                    .frame(width: Layout.minTap, height: Layout.minTap)
-                            }
-                            .accessibilityLabel("Page Shortcuts")
-                            .contextMenu {
-                                Button("Platform Health", systemImage: "waveform.path.ecg") { showDiagnostics = true }
-                            }
-                            .accessibilityAction(named: "Platform Health") { showDiagnostics = true }
-                        }
-                        .font(.title3)
-                        .foregroundStyle(.white)
-                        .background(.black.opacity(0.55), in: Capsule())
-                        .buttonStyle(.plain)
-                        .padding(.top, floatingHeaderTopInset + Space.s4)
-                        .padding(.trailing, Space.s8)
+                        streamingShortcuts
                     }
                 }
                 // Facebook Reels: a reel that stalls, fails or loses the network says so, with Retry where it helps.
@@ -686,7 +766,7 @@ struct PlatformScreen: View {
                 }
                 // Reels: temporary glass controls (−10 s, play/pause, +10 s, position, mute) after a tap; no bars.
                 .overlay {
-                    if showReelControls {
+                    if reelControlsVisible {
                         FacebookReelControls(
                             snapshot: reelSnapshot,
                             onToggle: { model?.facebookReelCommand("toggle"); showReelControls() },
@@ -700,8 +780,8 @@ struct PlatformScreen: View {
                         .transition(.opacity)
                     }
                 }
-                .task(id: showReelControls) {
-                    guard showReelControls else { reelSnapshot = nil; return }
+                .task(id: reelControlsVisible) {
+                    guard reelControlsVisible else { reelSnapshot = nil; return }
                     while !Task.isCancelled {
                         let snapshot = await model?.facebookReelSnapshot()
                         guard !Task.isCancelled else { return }
@@ -747,44 +827,8 @@ struct PlatformScreen: View {
                 // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
                 .overlay(alignment: .topLeading) {
                     if isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
-                        let canGoBack = (model?.isSingleItem ?? false) || (model?.canGoBack ?? false)
-                        Button {
-                            if isFacebookReels && !(model?.isSingleItem ?? false) {
-                                model?.leaveFacebookReels()
-                            } else if canGoBack {
-                                model?.goBack()
-                            } else {
-                                model?.loadHome()
-                            }
-                        } label: {
-                            if isFacebookReels {
-                                // Reels' only control: a white chevron on a small dark glass disc. No blur over
-                                // the moving video beyond this 40 pt disc.
-                                Image(systemName: "chevron.backward")
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(Color.white)
-                                    .frame(width: 40, height: 40)
-                                    .glassEffect(.clear.tint(.black.opacity(0.45)), in: .circle)
-                                    .frame(width: Layout.minTap, height: Layout.minTap)
-                                    .contentShape(Circle())
-                            } else {
-                                // A plain white chevron, as in the apps' own video viewers; the shadow keeps it
-                                // readable over bright frames.
-                                Image(systemName: "chevron.backward")
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundStyle(Color.white)
-                                    .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
-                                    .frame(width: Layout.minTap, height: Layout.minTap)
-                                    .contentShape(Rectangle())
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(isFacebookReels ? "Back" : (canGoBack ? "Back" : "Back to \(platform.name) Home"))
-                        .accessibilityHint(isFacebookReels ? "Leaves Reels" : "")
-                        // Below the Dynamic Island; 16 pt from the edge on Reels (the 44 pt target starts 14 pt in).
-                        .padding(.top, floatingHeaderTopInset + Space.s4)
-                        .padding(.leading, isFacebookReels ? 14 : Space.s8)
-                        .transition(.opacity)
+                        videoBackButton
+                            .transition(.opacity)
                     }
                 }
                 // Back and Close take the slot of the site's logo, which the page keeps free and
@@ -826,35 +870,7 @@ struct PlatformScreen: View {
                 .overlay {
                     // Facebook's and Instagram's header capsules carry Back and Close, so they get no floating pair.
                     if isEdgeToEdge && !minimized && !videoFullscreen && !usesProviderAppStyle {
-                        GeometryReader { area in
-                            let scrolledAway = model?.isImmersive == true
-                            let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
-                            FloatingControls(
-                                platformName: platform.name,
-                                accent: PlatformAccentProvider.color(for: platform.id),
-                                showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
-                                backReturnsToChat: model?.isSingleItem ?? false,
-                                keepsBackSlot: true,
-                                onBack: { model?.goBack() },
-                                onClose: { close() },
-                                closeMenu: AnyView(edgePageActions)
-                            )
-                            .position(x: rest.x + edgeDrag.width, y: rest.y + edgeDrag.height)
-                            .opacity(scrolledAway ? 0 : 1)
-                            .allowsHitTesting(!scrolledAway)
-                            .accessibilityHidden(scrolledAway)
-                            .animation(reduceMotion ? nil : Motion.gentle, value: scrolledAway)
-                            // Drag to any corner; a tap still reaches Back and Close.
-                            .highPriorityGesture(
-                                DragGesture(minimumDistance: 10)
-                                    .onChanged { edgeDrag = $0.translation }
-                                    .onEnded { value in
-                                        let landing = CGPoint(x: rest.x + value.predictedEndTranslation.width,
-                                                              y: rest.y + value.predictedEndTranslation.height)
-                                        moveEdgeControls(to: EdgeControlsPlacement.nearest(to: landing, in: area.size))
-                                    }
-                            )
-                        }
+                        edgeControls
                     }
                 }
                 .background(isEdgeToEdge && !minimized ? Color.black : Theme.color.bg)
