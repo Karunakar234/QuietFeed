@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-017 — Facebook Pages and Events (2026-12-18)
+
+The Pages and Events shortcuts ignore individual pages, individual events, filtered lists and similar buttons such as "Create event" or "Going". Pages and Events lists use Obsidian Glass cards. Follow, RSVP and calendar controls keep Facebook's styling and behavior.
+
 ## QF-FB-APP-016 — Facebook Menu and Saved (2026-12-18)
 
 More places Facebook Menu and Customize Tabs above the grid and includes both in search. Search for collections to find Saved. Menu and Saved shortcuts skip settings, filters and individual collections.

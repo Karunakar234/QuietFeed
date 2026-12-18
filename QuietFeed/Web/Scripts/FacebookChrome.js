@@ -52,6 +52,30 @@
   const filter = `${market} :is([aria-label="Filters"],[aria-label="Marketplace filters"]) :is(button,[role="button"])[aria-pressed]${outsideSheets}`;
   const savedCard = `:is([data-quietfeed-social-surface="menu"],[data-quietfeed-social-surface="saved"]) ` +
     `:is(main,[role="main"]) :is(a[href="/saved"],a[href^="/saved/"],a[href^="/saved?"])${topLevel}`;
+  // Pages and Events lists: the outer card only. Follow, Like, Going, Interested and calendar
+  // controls inside keep Facebook's own styling and handlers. Event IDs are numeric.
+  const pageItem = '[data-quietfeed-social-surface="pages"] :is(main,[role="main"]) :is([role="listitem"],article,[role="article"])' +
+    ':not([role="listitem"] *,article *,[role="article"] *,[role="menu"] *)' + outsideSheets;
+  const eventLinks = ['', 'https://www.facebook.com', 'https://m.facebook.com'].flatMap(origin =>
+    [...'123456789'].map(digit => `[data-quietfeed-social-surface="events"] :is(main,[role="main"]) ` +
+      `a[href^="${origin}/events/${digit}"]:not([role="menu"] *)${outsideSheets}`));
+  const eventCard = (suffix = '') => eventLinks.map(link => link + suffix).join(',\n    ');
+  style.textContent += `
+    ${pageItem} {
+      margin-block: 8px !important;
+      border-radius: 16px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24), 0 3px 10px rgba(5,16,30,.10);
+      scroll-margin-block: 12px;
+    }
+    ${eventCard()} {
+      border-radius: 16px !important;
+      box-shadow: 0 4px 12px rgba(5,16,30,.14), inset 0 0 0 1px rgba(128,165,185,.22);
+      scroll-margin-block: 12px;
+    }
+    ${eventCard(' > img')} { border-radius: 14px; }
+    ${eventCard(':active')} {
+      box-shadow: inset 0 0 0 2px var(--qf-cyan,#0abacc);
+    }`;
   style.textContent += `
     ${savedCard} {
       border-radius: 16px !important;
@@ -116,13 +140,21 @@
       !new URLSearchParams(location.search).has('item_id');
   }
 
+  // Event lists (/events, /events/calendar, ...) but not an individual event (/events/123 or ?event_id=).
+  function eventsList() {
+    return /^\/events(?:\/(?!\d+\/?$)[^/]+)?\/?$/.test(location.pathname) &&
+      !new URLSearchParams(location.search).has('event_id');
+  }
+
   function syncSurface() {
     const path = location.pathname.replace(/\/+$/, '');
     const mode = !replaceHeader ? '' : /^(?:|\/home\.php)$/.test(path) ? 'feed'
       : /^\/(?:bookmarks|menu)$/.test(path) ? 'menu'
       : /^\/saved(?:\/|$)/.test(path) ? 'saved'
       : marketplaceBrowse() ? 'marketplace'
-      : /^\/(friends|groups|profile\.php|me|marketplace|notifications(?:\.php)?)(?:\/|$)/.test(path) ? 'section' : '';
+      : path === '/pages' ? 'pages'
+      : eventsList() ? 'events'
+      : /^\/(friends|groups|profile\.php|me|marketplace|notifications(?:\.php)?|pages|events)(?:\/|$)/.test(path) ? 'section' : '';
     const root = document.documentElement;
     if (!mode) root.removeAttribute(surface);
     else if (root.getAttribute(surface) !== mode) root.setAttribute(surface, mode);
@@ -438,7 +470,8 @@
     return destinations.some(item => item.id === id && item.paths.includes(path));
   }
 
-  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace', 'watch', 'saved', 'menu']);
+  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace', 'watch', 'saved', 'menu',
+    'pages', 'events']);
   const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
 
   function destinationID(control) {
@@ -464,6 +497,9 @@
     if (/^(?:messenger|messages?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: messages?)?)?)?[.!]?$/i.test(label)) return 'messages';
     if (/^(?:notifications?|alerts?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: notifications?| alerts?)?)?)?[.!]?$/i.test(label)) return 'notifications';
     if (/^marketplace(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:listings?|updates?|notifications?))?)?[.!]?$/i.test(label)) return 'marketplace';
+    // Only the shortcut itself: never "Pages you may like", "Create event", "Events near you" or RSVP buttons.
+    if (/^pages(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:notifications?|messages?|updates?))?)?[.!]?$/i.test(label)) return 'pages';
+    if (/^events(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:invit(?:ations?|es?)|notifications?|updates?))?)?[.!]?$/i.test(label)) return 'events';
     if (/^(?:facebook )?menu(?:[, ]+\d+\+? (?:new|unread)(?: notifications?)?)?$/i.test(label)) return 'menu';
   }
 

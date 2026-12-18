@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-017 — Facebook Pages and Events (2026-12-18)
+
+Pages and Events routing, card styling, drafts and Back pass in simulated pages. Script-only change; native builds skipped by request. Live markup, RSVP and calendar export and the native header title on individual pages need verification on a signed-in iPhone.
+
 ## QF-FB-APP-016 — Facebook Menu and Saved (2026-12-18)
 
 The More sheet searches navigation actions and Saved descriptions. Verify the Swift layout, VoiceOver, pinned Saved search results and collection navigation on iPhone when builds resume.

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-017 — Facebook Pages and Events (2026-12-18)
+
+`FacebookChrome.js` treats `pages` and `events` as root-only destinations. Links with item or category queries, individual pages, individual events (`/events/<id>`, `?event_id=`) and list sub-paths like `/events/calendar` never become the shortcut or contribute its badge. Button labels must be exactly "Pages" or "Events" plus an optional unread count. `/pages` sets the `pages` surface, which styles top-level list items and articles in main as spaced glass cards. Event lists set the `events` surface, which styles numeric event links as cards. Individual pages and events use the generic `section` surface. Nested controls, dialogs and menus stay unstyled. Reselect on an individual page or event opens the list, and Back restores list styling and scroll reselect.
+
 ## QF-FB-APP-016 — Facebook Menu and Saved (2026-12-18)
 
 The More sheet filters Menu and Customize Tabs alongside destination matches. Pinned destinations remain searchable. The Facebook bridge validates Menu and Saved roots before selection. Recognized Saved links inside main content use rounded cards, excluding dialogs and article content. Collection names remain on the provider page.

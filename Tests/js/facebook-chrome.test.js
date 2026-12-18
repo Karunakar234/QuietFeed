@@ -19,6 +19,8 @@ const DESTINATIONS = [
   { id: 'messages', title: 'Messages', symbol: 'x', paths: ['/messages', '/messages/t'] },
   { id: 'profile', title: 'Profile', symbol: 'x', paths: ['/me', '/profile.php'] },
   { id: 'saved', title: 'Saved', symbol: 'bookmark', paths: ['/saved'] },
+  { id: 'pages', title: 'Pages', symbol: 'flag', paths: ['/pages'] },
+  { id: 'events', title: 'Events', symbol: 'calendar', paths: ['/events'] },
   { id: 'menu', title: 'Menu', symbol: 'x', paths: ['/bookmarks', '/menu'] }
 ];
 
@@ -1279,4 +1281,166 @@ test('Menu highlights Saved shortcuts without styling account actions or leaving
   w.__quietfeedFacebook.refresh();
   await wait(80);
   assert.notEqual(w.getComputedStyle($('saved')).borderRadius, '16px');
+});
+
+// Phase 17: Pages and Events. Individual pages, events and filtered lists never stand in for the shortcut.
+const PAGES_ROOT = '<a href="/pages/?ref=bookmarks" aria-label="Pages">P</a>';
+const EVENTS_ROOT = '<a href="/events/" aria-label="Events, 2 new invitations">E</a>';
+for (const [id, root, secondary] of [
+  ['pages', PAGES_ROOT, '<a href="/pages/?category=invites" aria-label="Pages, 4 new">Invites</a>'],
+  ['pages', PAGES_ROOT, '<a href="/pages/Shop/123/" aria-label="Pages">Shop</a>'],
+  ['pages', PAGES_ROOT, '<button aria-label="Pages you may like">Suggested</button>'],
+  ['pages', PAGES_ROOT, '<button aria-label="Create Page">New</button>'],
+  ['events', EVENTS_ROOT, '<a href="/events/123456/" aria-label="Events, 3 new">Event</a>'],
+  ['events', EVENTS_ROOT, '<a href="/events/?event_id=5" aria-label="Events">Detail</a>'],
+  ['events', EVENTS_ROOT, '<a href="/events/calendar/" aria-label="Events">Calendar</a>'],
+  ['events', EVENTS_ROOT, '<button aria-label="Create event">New</button>'],
+  ['events', EVENTS_ROOT, '<button aria-label="Events near you">Nearby</button>'],
+  ['events', EVENTS_ROOT, '<div role="button" aria-label="Going">Going</div>']
+]) {
+  test(`${id} shortcut skips ${secondary}`, async t => {
+    const { w, $, last } = page({ tabs: secondary + TABS + root, url: 'https://m.facebook.com/events/123456/' });
+    t.after(() => w.close());
+    await wait(80);
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+    const report = last('facebookNavigation');
+    assert.equal(report.ids.includes(id), true);
+    assert.equal(report.badges.pages, undefined);
+    assert.equal(report.badges.events, id === 'events' ? 2 : undefined);
+    assert.equal(w.__quietfeedFacebook.press(id, true), 'pressed');
+    assert.deepEqual(clicks, [id === 'pages' ? 'P' : 'E']);
+    $('tabs').lastElementChild.remove();
+    assert.equal(w.__quietfeedFacebook.press(id), 'missing');
+    assert.equal(last('facebookNavigation').ids.includes(id), false);
+    assert.deepEqual(clicks, [id === 'pages' ? 'P' : 'E']);
+  });
+}
+
+test('labelled Pages and Events buttons report their own counts only', async t => {
+  const { w, $, last } = page({ tabs: TABS +
+    '<button role="tab" aria-label="Pages, 3 new notifications">P</button><button role="tab" aria-label="Events, 1 new invite">E</button>' });
+  t.after(() => w.close());
+  await wait(80);
+  const report = last('facebookNavigation');
+  assert.equal(report.badges.pages, 3);
+  assert.equal(report.badges.events, 1);
+  const clicks = [];
+  $('tabs').onclick = e => clicks.push(e.target.textContent);
+  assert.equal(w.__quietfeedFacebook.press('events'), 'pressed');
+  assert.equal(w.__quietfeedFacebook.press('pages'), 'pressed');
+  assert.deepEqual(clicks, ['E', 'P']);
+});
+
+test('Events yields immediately when its cached link becomes an individual event or is replaced', async t => {
+  const { w, $ } = page({ tabs: TABS + EVENTS_ROOT });
+  t.after(() => w.close());
+  await wait(80);
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  const cached = $('tabs').lastElementChild;
+  cached.href = '/events/987/';
+  assert.equal(w.__quietfeedFacebook.press('events'), 'missing');
+  $('tabs').insertAdjacentHTML('beforeend', '<button role="tab" aria-label="Events">Fresh</button>');
+  assert.equal(w.__quietfeedFacebook.press('events'), 'pressed');
+  cached.remove();
+  $('tabs').lastElementChild.replaceWith(Object.assign(w.document.createElement('a'),
+    { href: '/events/?ref=bookmarks', textContent: 'Replaced' }));
+  assert.equal(w.__quietfeedFacebook.press('events'), 'pressed');
+  assert.deepEqual(clicks, ['Fresh', 'Replaced']);
+});
+
+test('event cards keep RSVP and calendar controls, protect discussion drafts and restore on Back', async t => {
+  const list = 'https://m.facebook.com/events/?ref=bookmarks';
+  const { w, $ } = page({ tabs: TABS + EVENTS_ROOT, url: list });
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = `
+    <a id="card" href="/events/123456/"><img alt="">Concert</a>
+    <a id="abs" href="https://m.facebook.com/events/42/">Meetup</a>
+    <a id="calendar" href="/events/calendar/">Calendar</a>
+    <div role="button" id="going" aria-label="Going" aria-pressed="false">Going</div>
+    <div role="dialog"><a id="modalEvent" href="/events/7/">Other</a></div>`;
+  const css = id => w.getComputedStyle($(id));
+  await wait(80);
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(w.document.documentElement.getAttribute('data-quietfeed-social-surface'), 'events');
+  assert.equal(css('card').borderRadius, '16px');
+  assert.equal(css('abs').borderRadius, '16px');
+  assert.notEqual(css('calendar').borderRadius, '16px');
+  assert.notEqual(css('going').borderRadius, '16px');
+  assert.notEqual(css('modalEvent').borderRadius, '16px');
+  assert.equal(bridge.press('events', true), 'sheet');
+  $('modalEvent').parentElement.remove();
+  assert.equal(bridge.press('events', true), 'scroll');
+  let rsvp = 0;
+  $('going').onclick = () => { rsvp++; $('going').setAttribute('aria-pressed', 'true'); };
+  $('card').onclick = e => { e.preventDefault(); w.history.pushState({}, '', e.currentTarget.href); };
+  $('card').click();
+  bridge.refresh();
+  await wait(80);
+  assert.equal(w.location.pathname, '/events/123456/');
+  assert.equal(w.document.documentElement.getAttribute('data-quietfeed-social-surface'), 'section');
+  assert.notEqual(css('card').borderRadius, '16px');
+  $('going').click();
+  assert.equal(rsvp, 1);
+  w.document.querySelector('main').insertAdjacentHTML('beforeend', '<textarea id="post"></textarea>');
+  $('post').value = 'see you there';
+  assert.equal(bridge.press('events', true), 'draft');
+  $('post').remove();
+  // An individual event never counts as the Events root: the shortcut opens the list instead of scrolling.
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  assert.equal(bridge.press('events', true), 'pressed');
+  assert.deepEqual(clicks, ['E']);
+  const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+  w.history.back();
+  await back;
+  await wait(80);
+  assert.equal(w.location.href, list);
+  assert.equal(css('card').borderRadius, '16px');
+  assert.equal($('going').getAttribute('aria-pressed'), 'true');
+  assert.equal(bridge.press('events', true), 'scroll');
+});
+
+test('Pages cards space top-level items, keep Follow controls and ignore individual pages', async t => {
+  const { w, $ } = page({ tabs: TABS + PAGES_ROOT, url: 'https://m.facebook.com/pages/' });
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = `
+    <div role="list"><div role="listitem" id="item"><a id="open" href="/Shop/">Shop</a>
+      <div role="listitem" id="nested">Inner</div>
+      <button id="follow" aria-pressed="false">Follow</button></div></div>
+    <div role="dialog"><div role="listitem" id="modalItem">Invite</div></div>`;
+  const css = id => w.getComputedStyle($(id));
+  await wait(80);
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(w.document.documentElement.getAttribute('data-quietfeed-social-surface'), 'pages');
+  assert.equal(css('item').borderRadius, '16px');
+  assert.match(css('item').getPropertyValue('margin-block'), /^8px/);
+  assert.notEqual(css('nested').borderRadius, '16px');
+  assert.notEqual(css('follow').borderRadius, '16px');
+  assert.notEqual(css('modalItem').borderRadius, '16px');
+  $('modalItem').parentElement.remove();
+  assert.equal(bridge.press('pages', true), 'scroll');
+  let follows = 0;
+  $('follow').onclick = () => { follows++; $('follow').setAttribute('aria-pressed', 'true'); };
+  $('follow').click();
+  assert.equal(follows, 1);
+  // A filtered management view or an individual page is styled as a section and never scrolls as the root.
+  for (const path of ['/pages/?category=your_pages', '/pages/Shop/123/']) {
+    w.history.pushState({}, '', path);
+    bridge.refresh();
+    await wait(80);
+    assert.equal(w.document.documentElement.getAttribute('data-quietfeed-social-surface'), path.includes('?') ? 'pages' : 'section');
+    $('tabs').onclick = e => e.preventDefault();
+    assert.equal(bridge.press('pages', true), 'pressed');
+  }
+  assert.notEqual(css('item').borderRadius, '16px');
+  const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+  w.history.go(-2);
+  await back;
+  await wait(80);
+  assert.equal(w.location.pathname + w.location.search, '/pages/');
+  assert.equal(css('item').borderRadius, '16px');
+  assert.equal($('follow').getAttribute('aria-pressed'), 'true');
+  assert.equal(bridge.press('pages', true), 'scroll');
 });
