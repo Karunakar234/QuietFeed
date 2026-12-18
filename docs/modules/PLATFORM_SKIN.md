@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-132 — Post and comment search (2026-12-18)
+
+WebsiteSearch checks English labels, referenced labels, placeholders and titles on search fields, launchers, dialogs and their search regions. It checks fields again after focus. A post search dialog blocks handoff to the header behind it. Providers retain control of their own local searches.
+
 ## Facebook feed styling (2026-12-18)
 
 The Facebook Home stylesheet adds 12px vertical margins to semantic post cards, 18px Story corners and 44px minimum heights to recognized Like, Unlike, Comment and Share buttons. Styling follows the existing surface attribute and does not copy content or intercept taps. English labels are used for actions. Unrecognized markup retains provider styles.

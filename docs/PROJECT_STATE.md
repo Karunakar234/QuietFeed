@@ -1,5 +1,9 @@
 # Project State
 
+## QF-132 — Post and comment search (2026-12-18)
+
+Simulated Instagram, TikTok and Reddit pages accepted site-wide queries in post and comment search controls. The website search bridge now skips recognized local controls. Live markup, localization and playback continuity still need device checks.
+
 ## Facebook feed styling (2026-12-18)
 
 Facebook feed styling targets semantic articles, Story links and labeled post controls. Verify the selectors against the signed-in mobile feed on iPhone, including Story images, comment actions, dark mode and narrow screens.

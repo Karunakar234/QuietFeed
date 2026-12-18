@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-132 — Post and comment search (2026-12-18)
+
+QuietFeed now keeps site-wide search queries out of recognized comment, reply, post and thread search controls, including fields that change scope on focus.
+
 ## Facebook feed styling (2026-12-18)
 
 Facebook Home gives top-level posts more space, adds rounded Story tiles and highlights selected reactions. Facebook retains control of media and taps.

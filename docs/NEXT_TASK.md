@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-132 — Post and comment search (2026-12-18)
+
+Review X, Threads and LinkedIn search and navigation during post and message transitions. On iPhone check Instagram, TikTok and Reddit with comments open, localized labels, VoiceOver and video playback across posts. Retain earlier device checks.
+
 ## QF-131 — Music dock track changes (2026-12-18)
 
 Review Instagram, TikTok and Reddit search and playback when switching posts. On iPhone verify Spotify, Pandora, Amazon Music and YouTube Music during track changes with search open, compact layouts, VoiceOver and signed-in queues. Retain earlier device checks.

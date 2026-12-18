@@ -2301,3 +2301,50 @@ test('Amazon Music prefers the current shadow title over a hidden compact title'
   assert.equal(current.title,'Current track');
   assert.notEqual(current.token,compact.token);
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['instagram','tiktok','reddit'].includes(id)) continue;
+
+  test(id+' keeps global queries out of inline comment search',async t=>{
+    const w=page('<input type="search" placeholder="Search comments" value="local">'+
+      '<header><input type="search" aria-label="Buscar"></header>',base_url);
+    t.after(()=>w.close());
+    const events=[];
+    w.document.oninput=e=>events.push(e.target);
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.deepEqual(events,[w.document.querySelector('header input')]);
+    assert.equal(w.document.querySelector('input').value,'local');
+  });
+
+  test(id+' leaves a post search dialog and the header behind it untouched',async t=>{
+    const w=page('<header><input type="search"></header><span id="scope">Search in this post</span>'+
+      '<div role="dialog" aria-labelledby="scope"><input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.ok(Array.from(w.document.querySelectorAll('input')).every(el=>!el.value));
+  });
+
+  test(id+' cancels a query if focus switches search to replies',async t=>{
+    const w=page('<div role="search" aria-label="Search"><input role="searchbox"></div>',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>input.parentElement.setAttribute('aria-label','Search replies');
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.equal(input.value,'');
+  });
+
+  test(id+' skips a comment search launcher while a post plays',async t=>{
+    const w=page('<video></video><button data-testid="search-button" aria-label="Search in comments"></button>'+
+      '<header><button aria-label="Search"></button></header>',base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    const hits=[];
+    w.document.onclick=e=>{
+      hits.push(e.target.parentElement.tagName);
+      e.target.insertAdjacentHTML('afterend','<input type="search">');
+    };
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.deepEqual(hits,['HEADER']);
+    assert.equal(video.paused,false);
+  });
+}

@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-132 Post search | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-132 | 370 | 370 | 0 | 0 | Node 24, jsdom, focused checkout. All 12 new cases failed before the fix. No native or live provider tests. |
 | Facebook Home styling | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 124 | 124 | 0 | Native build skipped by request | Node 24, jsdom. Three new cases. Signed-in markup and rendering pending. |
 | Facebook screenshot review | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 121 | 121 | 0 | Native build skipped by request | Node 24, jsdom. Two new cases. Swift and actual video rendering unverified. |
 | QF-FB-APP-013 Facebook Groups | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 119 | 119 | 0 | Native build skipped by request | Node 24, jsdom. Seven new cases, five reproduced failures. Device checks pending. |

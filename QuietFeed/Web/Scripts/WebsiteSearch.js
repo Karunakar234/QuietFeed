@@ -74,7 +74,16 @@ try {
     const nodes=ids.split(/\s+/).map(id=>document.getElementById(id));
     return nodes.every(Boolean) ? nodes.map(node=>node.textContent).join(' ').trim().replace(/\s+/g,' ') : '';
   };
+  // Comment search can sit beside the post or reuse the header after focus.
+  const postSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the\s+)?(?:comments|replies)|this\s+(?:post|thread))\b/i;
+  const localSearch = el => {
+    const scoped = node => [referencedLabel(node),node.getAttribute('aria-label'),node.placeholder,node.title]
+      .some(label=>label && postSearch.test(label.trim()));
+    const region=el.closest('[role="search"],search');
+    return scoped(el) || (region && scoped(region));
+  };
   const searchLabel = el => {
+    if (localSearch(el)) return false;
     // Explicit search semantics work independently of the site's language.
     if (el.type==='search' || el.getAttribute('role')==='searchbox') return true;
     const label=referencedLabel(el);
@@ -87,7 +96,7 @@ try {
     if (open.length) {
       if (scope.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)')) return null;
       const referenced=referencedLabel(scope);
-      if (referenced==='') return null;
+      if (referenced==='' || localSearch(scope)) return null;
       const label=referenced ?? scope.getAttribute('aria-label')?.trim();
       if (label ? !/^search(?:\s|$)/i.test(label) : !scope.querySelector('[role="search"]')) return null;
     }
@@ -105,7 +114,7 @@ try {
       ',button[data-uia="search-box-launcher"],button[data-testid="search-button"],a[href="/search"],a[href="/search/"],a[href="/explore/search/"]' + (music ? ',ytmusic-search-box #search-icon' : '');
     const trigger=Array.from(document.querySelectorAll(selector))
       .find(el=>{
-        if (el.closest(postContext) || !visible(el) || el.disabled || el.closest('form,dialog,[role="dialog"]') || el.form) return false;
+        if (el.closest(postContext) || localSearch(el) || !visible(el) || el.disabled || el.closest('form,dialog,[role="dialog"]') || el.form) return false;
         const label=referencedLabel(el);
         return label===null || /^(?:open )?search$/i.test(label);
       });
