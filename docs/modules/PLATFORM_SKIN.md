@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-005 — Facebook tab customization (2026-12-17)
+
+FacebookMoreSheet and FacebookTabEditor share the stored tab binding and FacebookPinChoices. At capacity select a specific tab to replace. An outdated replacement ID leaves the saved order intact. More offers card context actions and accessibility actions, single-column cards at accessibility sizes, and a pinned indicator in search.
+
 ## QF-FB-APP-004 — Facebook draft protection (2026-12-17)
 
 FacebookChrome runs inside a private scope with ClosedDialog and PageDraft. The page returns an action status only. WebModel allows a known Facebook URL fallback only for an explicit missing destination in the same navigation generation. The static English composer prompt is exempt from draft detection only on a noneditable launcher. Draft content never enters the native result.

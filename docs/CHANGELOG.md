@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-005 — Facebook tab customization (2026-12-17)
+
+Long-press a Facebook More card to add it or replace a chosen tab. Customize Tabs supports the same replacement flow. Pinned search results show their status.
+
 ## QF-125 — Music navigation during edits (2026-12-17)
 
 Spotify, Amazon Music and Pandora navigation shortcuts now wait while a playlist editor or account dialog is open.

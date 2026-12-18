@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-005 — Facebook tab customization (2026-12-17)
+
+More reads the current pinned order directly, scales the grid and exposes pin actions to accessibility tools. Swift tests added for replacement, ordering and last-tab protection. Native checks deferred by request.
+
 ## QF-125 — Music navigation during edits (2026-12-17)
 
 Spotify, Amazon Music and Pandora simulations reproduced 16 cases of navigation behind playlist or account dialogs. Navigation now waits for dismissal. Signed-in controls and draft retention still need an iPhone.

@@ -361,7 +361,6 @@ struct PlatformScreen: View {
             .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
             .sheet(isPresented: $showFacebookMore) {
                 FacebookMoreSheet(
-                    pinnedIDs: PlatformTabs.facebookFooterIDs(stored: facebookFooterStored),
                     activeID: model?.facebookActiveDestinationID,
                     badges: model?.facebookBadges ?? [:],
                     storedTabs: $facebookFooterStored,

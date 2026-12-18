@@ -577,7 +577,7 @@ import UIKit
         #expect(active("http://m.facebook.com/") == nil)
     }
 
-    /// Facebook's footer: the person's pinned tabs (Facebook's app order by default), at most five, then Menu.
+    /// Facebook's footer: up to four pinned tabs, followed by More.
     @Test func facebookFooterTabsAreConfigurableAndValidated() {
         #expect(PlatformTabs.facebookFooterIDs(stored: nil) == ["home", "reels", "friends", "notifications"])
         #expect(PlatformTabs.facebookFooterIDs(stored: "") == PlatformTabs.facebookDefaultFooterIDs)
@@ -598,6 +598,34 @@ import UIKit
         for id in PlatformTabs.facebookPinnableIDs {
             let destination = PlatformTabs.facebookDestinations.first { $0.id == id }
             #expect(destination.flatMap { PlatformTabs.facebookURL(for: $0, currentURL: nil) }?.host == "m.facebook.com", "\(id)")
+        }
+    }
+
+    @Test func facebookPinningPreservesOrderAndRefusesInvalidEdits() {
+        let full = "home,reels,friends,notifications"
+        #expect(PlatformTabs.facebookPin("saved", replacing: "friends", stored: "") == "home,reels,saved,notifications")
+        #expect(PlatformTabs.facebookPin("saved", stored: full) == full)
+        #expect(PlatformTabs.facebookPin("saved", replacing: "groups", stored: full) == full)
+        #expect(PlatformTabs.facebookPin("home", replacing: "friends", stored: full) == full)
+        for id in ["messages", "menu", "settings", "watch", "unknown"] {
+            #expect(PlatformTabs.facebookPin(id, replacing: "friends", stored: full) == full)
+        }
+        #expect(PlatformTabs.facebookUnpin("friends", stored: full) == "home,reels,notifications")
+        #expect(PlatformTabs.facebookUnpin("home", stored: "home") == "home")
+        #expect(PlatformTabs.facebookPin("profile", stored: "groups,home") == "groups,home,profile")
+        #expect(PlatformTabs.facebookPin("saved", stored: "home,home,unknown") == "home,saved")
+    }
+
+    @Test func facebookEachAvailableTabCanReplaceAnyDefaultSlot() {
+        let initial = PlatformTabs.facebookDefaultFooterIDs
+        for candidate in PlatformTabs.facebookPinnableIDs where !initial.contains(candidate) {
+            for (index, original) in initial.enumerated() {
+                let result = PlatformTabs.facebookPin(candidate, replacing: original, stored: "")
+                var expected = initial
+                expected[index] = candidate
+                #expect(PlatformTabs.facebookFooterIDs(stored: result) == expected)
+                #expect(PlatformTabs.facebookPin(original, replacing: candidate, stored: result) == initial.joined(separator: ","))
+            }
         }
     }
 

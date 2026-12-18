@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-FB-APP-005 Facebook regression | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-17 | this commit | 57 | 57 | 0 | Swift tests and build deferred | JS regressions only. Separate source inspection confirmed 10 pinnable and 12 More destinations. |
 | QF-125 Music navigation | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-17 | QF-125 | 270 | 270 | 0 | 0 | Node 24, jsdom, focused checkout. 16 failures reproduced before fixing, 19 new tests. No native or account tests. |
 | QF-FB-APP-004 Facebook draft protection | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-17 | this commit | 57 | 57 | 0 | Native build skipped by request | Node 24, jsdom. Drafts, sheets, stale links, search, static composer prompt and Reels. |
 | QF-FB-APP-003 Facebook navigation and Reel controls | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-17 | this commit | 52 | 52 | 0 | Swift and device pending | Node 24, jsdom. Composer, dialog recovery, styling scope, translated labels and playback guards. |

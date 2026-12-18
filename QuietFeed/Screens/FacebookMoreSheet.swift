@@ -4,7 +4,7 @@ import SwiftUI
 /// (Saved, Memories, Pages, Events, Settings & privacy, Log out stay Facebook's), and Customize Tabs.
 /// Destinations open in the same signed-in page; nothing here is simulated.
 struct FacebookMoreSheet: View {
-    let pinnedIDs: [String]
+    private var pinnedIDs: [String] { PlatformTabs.facebookFooterIDs(stored: storedTabs) }
     let activeID: String?
     let badges: [String: Int]
     @Binding var storedTabs: String
@@ -13,6 +13,12 @@ struct FacebookMoreSheet: View {
 
     @State private var query = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    @ScaledMetric(relativeTo: .subheadline) private var cardWidth: CGFloat = 150
+    private var columns: [GridItem] {
+        if dynamicTypeSize.isAccessibilitySize { return [GridItem(.flexible(minimum: 0))] }
+        return [GridItem(.adaptive(minimum: max(150, min(cardWidth, 212))), spacing: 10)]
+    }
 
     private var destinations: [PlatformTabs.FacebookDestination] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -50,8 +56,7 @@ struct FacebookMoreSheet: View {
                     if destinations.isEmpty {
                         ContentUnavailableView.search(text: query)
                     } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 300 : 142),
-                                                      spacing: 10)], spacing: 10) {
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                             ForEach(destinations, id: \.id) { destination in
                                 tile(destination)
                             }
@@ -85,13 +90,15 @@ struct FacebookMoreSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.visible)
         .presentationBackground(ObsidianGlass.panel)
     }
 
     private func tile(_ destination: PlatformTabs.FacebookDestination) -> some View {
         let id = destination.id
         let selected = id == activeID
+        let pinned = pinnedIDs.contains(id)
         let badge = PlatformTabs.facebookBadgeText(badges[id] ?? 0)
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return Button {
@@ -99,19 +106,25 @@ struct FacebookMoreSheet: View {
             onOpen(id)
         } label: {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
+                HStack(spacing: 5) {
                     Image(systemName: destination.symbol)
-                        .font(.title3.weight(.medium))
+                        .font(.system(size: 20, weight: .medium))
                         .foregroundStyle(ObsidianGlass.cyan)
                         .frame(width: 36, height: 36)
                         .background(ObsidianGlass.cyan.opacity(0.12), in: Circle())
-                    Spacer()
+                    Spacer(minLength: 2)
                     if let badge { FacebookBadge(text: badge) }
-                    if selected { Image(systemName: "checkmark").foregroundStyle(ObsidianGlass.cyan) }
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 18)).foregroundStyle(ObsidianGlass.cyan)
+                    }
                 }
                 Text(destination.title).font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
-                if id == "messages" {
+                if pinned {
+                    Label("On tab bar", systemImage: "pin.fill")
+                        .font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                } else if id == "messages" {
                     Label("Opens Messenger", systemImage: "arrow.up.right")
                         .font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
                 }
@@ -126,8 +139,26 @@ struct FacebookMoreSheet: View {
         .buttonStyle(.plain)
         .foregroundStyle(ObsidianGlass.primaryText)
         .accessibilityLabel(badge.map { "\(destination.title), \($0) new" } ?? destination.title)
+        .accessibilityValue(pinned ? "On tab bar as \(destination.footerTitle)" : "")
         .accessibilityHint(Self.detail(for: id) ?? "")
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .contextMenu { pinActions(for: destination) }
+        .accessibilityActions { pinActions(for: destination) }
+    }
+
+    @ViewBuilder private func pinActions(for destination: PlatformTabs.FacebookDestination) -> some View {
+        let id = destination.id
+        if PlatformTabs.facebookPinnableIDs.contains(id) {
+            if pinnedIDs.contains(id) {
+                if pinnedIDs.count > 1 {
+                    Button("Remove from tab bar", systemImage: "pin.slash") {
+                        storedTabs = PlatformTabs.facebookUnpin(id, stored: storedTabs)
+                    }
+                }
+            } else {
+                FacebookPinChoices(destination: destination, storedTabs: $storedTabs)
+            }
+        }
     }
 
     private func row(_ id: String, title: String, symbol: String) -> some View {
@@ -167,6 +198,29 @@ struct FacebookMoreSheet: View {
     }
 }
 
+/// The same pin and replacement actions are available in More and Customize Tabs.
+private struct FacebookPinChoices: View {
+    let destination: PlatformTabs.FacebookDestination
+    @Binding var storedTabs: String
+    private var pinned: [String] { PlatformTabs.facebookFooterIDs(stored: storedTabs) }
+
+    var body: some View {
+        if pinned.count < PlatformTabs.facebookMaxPinnedTabs {
+            Button("Add to tab bar", systemImage: "pin") {
+                storedTabs = PlatformTabs.facebookPin(destination.id, stored: storedTabs)
+            }
+        } else {
+            ForEach(pinned, id: \.self) { id in
+                if let tab = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) {
+                    Button("Replace \(tab.footerTitle)", systemImage: tab.symbol) {
+                        storedTabs = PlatformTabs.facebookPin(destination.id, replacing: id, stored: storedTabs)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Chooses and orders the Facebook tabs (up to four; More always closes the bar).
 struct FacebookTabEditor: View {
     @Binding var storedTabs: String
@@ -180,6 +234,18 @@ struct FacebookTabEditor: View {
         PlatformTabs.facebookDestinations.first { $0.id == id }
     }
 
+    private func option(_ item: PlatformTabs.FacebookDestination, symbol: String) -> some View {
+        HStack {
+            Label(item.footerTitle, systemImage: item.symbol)
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .multilineTextAlignment(.leading)
+            Spacer()
+            Image(systemName: symbol).foregroundStyle(ObsidianGlass.cyan).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+
     private func save(_ ids: [String]) { storedTabs = ids.joined(separator: ",") }
 
     var body: some View {
@@ -187,7 +253,9 @@ struct FacebookTabEditor: View {
             Section {
                 ForEach(pinned, id: \.self) { id in
                     if let destination = Self.destination(id) {
-                        Label(destination.title, systemImage: destination.symbol)
+                        Label(destination.footerTitle, systemImage: destination.symbol)
+                            .frame(minHeight: 44)
+                            .accessibilityValue("Position \((pinned.firstIndex(of: id) ?? 0) + 1) of \(pinned.count)")
                             .foregroundStyle(ObsidianGlass.primaryText)
                             .listRowBackground(ObsidianGlass.glassSurface)
                             .deleteDisabled(pinned.count == 1)
@@ -204,28 +272,38 @@ struct FacebookTabEditor: View {
                     if !ids.isEmpty { save(ids) }
                 }
             } header: {
-                Text("Tab Bar")
+                Text("Tab Bar · \(pinned.count) of \(PlatformTabs.facebookMaxPinnedTabs)")
             } footer: {
-                Text("Up to \(PlatformTabs.facebookMaxPinnedTabs) tabs. More is always last and holds everything else.")
+                Text("Drag to reorder. More stays at the end.")
             }
             if !available.isEmpty {
-                Section("More Destinations") {
+                Section {
                     ForEach(available, id: \.id) { destination in
-                        Button {
-                            save(pinned + [destination.id])
-                        } label: {
-                            Label(destination.title, systemImage: destination.symbol)
+                        if pinned.count < PlatformTabs.facebookMaxPinnedTabs {
+                            Button {
+                                storedTabs = PlatformTabs.facebookPin(destination.id, stored: storedTabs)
+                            } label: {
+                                option(destination, symbol: "plus.circle")
+                            }
+                            .accessibilityLabel("Add \(destination.footerTitle) to tab bar")
+                            .listRowBackground(ObsidianGlass.glassSurface)
+                        } else {
+                            Menu {
+                                FacebookPinChoices(destination: destination, storedTabs: $storedTabs)
+                            } label: {
+                                option(destination, symbol: "arrow.left.arrow.right.circle")
+                            }
+                            .accessibilityLabel("Pin \(destination.footerTitle)")
+                            .accessibilityHint("Choose the tab to replace.")
+                            .listRowBackground(ObsidianGlass.glassSurface)
                         }
-                        .disabled(pinned.count >= PlatformTabs.facebookMaxPinnedTabs)
-                        .foregroundStyle(ObsidianGlass.primaryText)
-                        .listRowBackground(ObsidianGlass.glassSurface)
-                        .accessibilityHint(pinned.count >= PlatformTabs.facebookMaxPinnedTabs
-                                           ? "Remove a tab first." : "Adds this tab to the tab bar.")
                     }
+                } header: {
+                    Text(pinned.count < PlatformTabs.facebookMaxPinnedTabs ? "Add a tab" : "Choose a replacement")
                 }
             }
             Section {
-                Button("Restore Facebook's Tabs") { storedTabs = "" }
+                Button("Restore Default Tabs") { storedTabs = "" }
                     .disabled(pinned == PlatformTabs.facebookDefaultFooterIDs)
                     .listRowBackground(ObsidianGlass.glassSurface)
             }

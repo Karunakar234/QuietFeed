@@ -648,7 +648,7 @@ enum PlatformTabs {
     static let facebookMoreOrder = ["groups", "marketplace", "messages", "saved", "pages", "events",
                                     "profile", "home", "reels", "friends", "notifications", "settings"]
 
-    /// The pinned tabs from the stored comma-separated choice: known, unique, at most five, Home first when present.
+    /// The pinned tabs from the stored comma-separated choice: known, unique, at most four, in the chosen order.
     /// An empty or unreadable choice falls back to the default.
     static func facebookFooterIDs(stored: String?) -> [String] {
         var seen = Set<String>()
@@ -656,6 +656,27 @@ enum PlatformTabs {
             .filter { facebookPinnableIDs.contains($0) && seen.insert($0).inserted }
         let chosen = Array(ids.prefix(facebookMaxPinnedTabs))
         return chosen.isEmpty ? facebookDefaultFooterIDs : chosen
+    }
+
+    /// Apply one edit to the latest preference. A stale replacement never evicts a different tab.
+    static func facebookPin(_ id: String, replacing oldID: String? = nil, stored: String) -> String {
+        var ids = facebookFooterIDs(stored: stored)
+        guard facebookPinnableIDs.contains(id), !ids.contains(id) else { return stored }
+        if let oldID {
+            guard let index = ids.firstIndex(of: oldID) else { return stored }
+            ids[index] = id
+        } else {
+            guard ids.count < facebookMaxPinnedTabs else { return stored }
+            ids.append(id)
+        }
+        return ids.joined(separator: ",")
+    }
+
+    static func facebookUnpin(_ id: String, stored: String) -> String {
+        var ids = facebookFooterIDs(stored: stored)
+        guard ids.count > 1, let index = ids.firstIndex(of: id) else { return stored }
+        ids.remove(at: index)
+        return ids.joined(separator: ",")
     }
 
     /// Unread counts are shown only where Facebook's own tab reports them; Home's "new posts" count is not
