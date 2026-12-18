@@ -376,8 +376,8 @@ import UIKit
     @Test func tokensUseThePaletteValues() {
         let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false)
         #expect(css.hasPrefix(":root{"))
-        #expect(css.contains("--qf-bg: rgb(5, 8, 15);"))
-        #expect(css.contains("--qf-cyan: rgb(104, 234, 245);"))
+        #expect(css.contains("--qf-bg: rgb(3, 8, 15);"))
+        #expect(css.contains("--qf-cyan: rgb(0, 223, 255);"))
         #expect(css.contains("--qf-text: rgb(245, 247, 250);"))
         #expect(css.contains("--qf-hairline: rgba(255, 255, 255, 0.16);"))
         #expect(css.contains("--qf-radius: 16px;"))
@@ -386,8 +386,8 @@ import UIKit
 
     @Test func reduceTransparencyMakesSurfacesOpaque() {
         let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: true, increaseContrast: false)
-        #expect(css.contains("--qf-bar: linear-gradient(180deg, rgba(20, 35, 51, 1.0), rgba(8, 18, 30, 1.0));"))
-        #expect(css.contains("--qf-surface: rgb(16, 28, 43);"))
+        #expect(css.contains("--qf-bar: linear-gradient(180deg, rgba(20, 35, 51, 1.0), rgba(7, 18, 31, 1.0));"))
+        #expect(css.contains("--qf-surface: rgb(16, 29, 44);"))
     }
 
     @Test func increaseContrastStrengthensTheHairline() {
@@ -396,12 +396,12 @@ import UIKit
     }
 
     @Test func swiftUIColoursMatchThePalette() {
-        #expect(ObsidianGlassPalette.background == .init(red: 5, green: 8, blue: 15))
-        #expect(ObsidianGlassPalette.cyan == .init(red: 104, green: 234, blue: 245))
+        #expect(ObsidianGlassPalette.background == .init(red: 3, green: 8, blue: 15))
+        #expect(ObsidianGlassPalette.cyan == .init(red: 0, green: 223, blue: 255))
         #if canImport(UIKit)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(ObsidianGlass.cyan).getRed(&r, green: &g, blue: &b, alpha: &a)
-        #expect(abs(r * 255 - 104) < 0.5 && abs(g * 255 - 234) < 0.5 && abs(b * 255 - 245) < 0.5)
+        #expect(abs(r * 255 - 0) < 0.5 && abs(g * 255 - 223) < 0.5 && abs(b * 255 - 255) < 0.5)
         #endif
     }
 }
@@ -756,8 +756,8 @@ import UIKit
     }
 
     @Test func borderTokenIsTheGlassSurfaceEdge() {
-        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false).contains("--qf-border: rgba(104, 234, 245, 0.22);"))
-        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(104, 234, 245, 0.45);"))
+        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false).contains("--qf-border: rgba(0, 223, 255, 0.22);"))
+        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(0, 223, 255, 0.45);"))
     }
 }
 

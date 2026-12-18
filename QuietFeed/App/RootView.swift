@@ -506,12 +506,12 @@ struct MainTabs: View {
                     .toolbar(.hidden, for: .tabBar)
                     .accessibilityHidden(isCovered)
             }
-            Tab("Filters", systemImage: "line.3.horizontal.decrease.circle.fill", value: .filters) {
+            Tab("Filters", systemImage: "slider.horizontal.3", value: .filters) {
                 FiltersScreen()
                     .toolbar(.hidden, for: .tabBar)
                     .accessibilityHidden(isCovered)
             }
-            Tab("Blocking", systemImage: "hand.raised.fill", value: .blocking) {
+            Tab("Blocking", systemImage: "shield.lefthalf.filled", value: .blocking) {
                 BlockingScreen()
                     .toolbar(.hidden, for: .tabBar)
                     .accessibilityHidden(isCovered)
@@ -556,6 +556,7 @@ struct MainTabs: View {
         }
         #endif
         .sensoryFeedback(.selection, trigger: selection)
+        .environment(\.selectAppTab) { selection = $0 }
         .onChange(of: intentRouter.pendingLauncherDestination) { _, destination in
             if destination != nil { selection = .home }
         }
@@ -575,17 +576,23 @@ struct MainTabs: View {
 #if os(iOS)
 private struct ObsidianFloatingTabBar: View {
     @Binding var selection: AppTab
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var selectedPill
 
     private let items: [(AppTab, String, String)] = [
         (.home, "Home", "house.fill"),
-        (.filters, "Filters", "line.3.horizontal.decrease.circle.fill"),
-        (.blocking, "Blocking", "hand.raised.fill"),
+        (.filters, "Filters", "slider.horizontal.3"),
+        (.blocking, "Blocking", "shield.lefthalf.filled"),
         (.stats, "Stats", "chart.bar.fill"),
         (.settings, "Settings", "gearshape.fill")
     ]
 
-    /// The same capsule as the platform footer (`PlatformNavigationBar`, capsule style): icon-only tabs with a
-    /// bright pill behind the selected one. Titles stay as the VoiceOver labels.
+    /// The Obsidian Liquid Glass dock: icon over a short label, cyan when selected over a soft glass pill.
+    /// Labels drop at accessibility sizes and in short landscape rows; they stay as VoiceOver labels.
+    private var showsLabels: Bool { !dynamicTypeSize.isAccessibilitySize && verticalSizeClass != .compact }
+
     var body: some View {
         HStack(spacing: 2) {
             ForEach(items, id: \.0) { tab, title, symbol in
@@ -593,26 +600,36 @@ private struct ObsidianFloatingTabBar: View {
                 Button {
                     selection = tab
                 } label: {
-                    Image(systemName: symbol)
-                        .font(.system(size: 19, weight: isActive ? .semibold : .regular))
-                        .foregroundStyle(isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78))
-                        .frame(maxWidth: .infinity, minHeight: Layout.minTap)
-                        .background {
-                            if isActive {
-                                Capsule(style: .continuous)
-                                    .fill(.white.opacity(0.24))
-                                    .overlay { Capsule(style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1) }
-                            }
+                    VStack(spacing: 2) {
+                        Image(systemName: symbol)
+                            .font(.system(size: 18, weight: isActive ? .semibold : .regular))
+                        if showsLabels {
+                            Text(title)
+                                .font(.caption2.weight(isActive ? .semibold : .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
-                        .contentShape(Capsule(style: .continuous))
+                    }
+                    .foregroundStyle(isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.78))
+                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 52 : Layout.minTap)
+                    .background {
+                        if isActive {
+                            Capsule(style: .continuous)
+                                .fill(ObsidianGlass.cyan.opacity(0.14))
+                                .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.35), lineWidth: 1) }
+                                .matchedGeometryEffect(id: "selected", in: selectedPill)
+                        }
+                    }
+                    .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title)
                 .accessibilityAddTraits(isActive ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(5)
         .platformTintedGlass(Capsule(style: .continuous), accent: ObsidianGlass.cyan)
+        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: selection)
     }
 }
 #endif

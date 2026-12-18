@@ -1,5 +1,10 @@
 # Project State
 
+
+## QF-HOME-200 — Obsidian Liquid Glass Home (2026-12-18)
+
+Phases 2–4 of the Home redesign are implemented: palette, header, Highlights carousel, status dashboard, category capsules and the tab bar. The build passed and the targeted Swift tests passed 35/35. The Home preview was checked in the Xcode canvas, but not in a simulator or on a device. The reference image named in the brief was not attached, so the layout follows the written specification. Deferred: notifications centre (no notification source yet), Explore tab (still five tabs), Continue Watching and Favorites card redesign with reordering, platform directory, mini-player restyle, secondary screen restyle and appearance controls. Downloads is replaced by Watchlist because provider downloads are not supported.
+
 ## QF-FB-APP-018b — Facebook live markup (2026-12-18)
 
 A temporary probe on the signed-in iPhone 17 simulator showed that the live site has no article, feed or main roles. Its tabs append ", N of 6" to their labels, and its theme is declared by `data-theme-color`. After the fix, simulator screenshots show the duplicate strip gone, the bell badge, rounded stories with cyan unseen rings, the composer pill and dark post surfaces. Posts stay full width because Facebook sets widths inline. Not yet checked: Reels, Groups, Dynamic Type and landscape.

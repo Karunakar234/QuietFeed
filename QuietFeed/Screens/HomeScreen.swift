@@ -41,6 +41,13 @@ struct HomeScreen: View {
     @AppStorage("showHomeInsights") private var showHomeInsights = true
     @AppStorage("showHomeResumeCard") private var showHomeResumeCard = true
     @AppStorage("showHomeRecommendations") private var showHomeRecommendations = true
+    @AppStorage("showHomeHero") private var showHomeHero = true
+    @AppStorage("showHomeDashboard") private var showHomeDashboard = true
+    /// The All Platforms category capsule ("all" or a `PlatformCategory` raw value).
+    @AppStorage("homePlatformCategory") private var platformCategory = "all"
+    @State private var showProfile = false
+    @State private var profileChoice: HomeProfileSheet.Destination?
+    @Environment(\.selectAppTab) private var selectAppTab
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var accessibilityFocusedPlatformID: String?
 
@@ -102,6 +109,37 @@ struct HomeScreen: View {
         return routed.filter { $0.name.localizedStandardContains(search) }
     }
 
+    /// Categories holding at least one switched-on platform, in `PlatformCategory` order.
+    private var availableCategories: [PlatformCategory] {
+        let present = Set(enabled.map { PlatformCategory.of($0.id) })
+        return PlatformCategory.allCases.filter(present.contains)
+    }
+
+    /// The grid's platforms under the selected capsule. A stale selection (its last platform switched off)
+    /// shows everything rather than an empty grid.
+    private var gridPlatforms: [Platform] {
+        guard search.isEmpty, let category = PlatformCategory(rawValue: platformCategory),
+              availableCategories.contains(category) else { return shownPlatforms }
+        return shownPlatforms.filter { PlatformCategory.of($0.id) == category }
+    }
+
+    /// Real filter protection for the dashboard: each switched-on platform's filter switches.
+    private var protectionSummary: HomeProtectionSummary {
+        HomeProtectionSummary(settings.filter(\.isEnabled).map { setting in
+            let toggles = ruleStore.toggles(for: setting.platformID)
+            return .init(on: toggles.count { setting.ruleToggles[$0.key] ?? $0.defaultOn }, total: toggles.count)
+        })
+    }
+
+    private func openHero(_ page: HomeHeroPage) {
+        switch page {
+        case .explore: showPlatforms = true
+        case .focus: showFocusControls = true
+        case .protection: selectAppTab(.filters)
+        case .history: shelf = .smart(.recentlyPlayed)
+        }
+    }
+
     /// Picks for platforms that are switched on, narrowed by the search text.
     private var shownPicks: [Recommendation] {
         let enabledIDs = Set(enabled.map(\.id))
@@ -133,12 +171,22 @@ struct HomeScreen: View {
                                 if !isSearchPresented { search = "" }
                             }
                         },
-                        editHome: { showEditHome = true },
-                        openLibrary: {
-                            searchCollection = nil
-                            showSavedLibrary = true
-                        }
+                        openProfile: { showProfile = true }
                     )
+                    if search.isEmpty && !enabled.isEmpty {
+                        if showHomeHero { HomeHeroCarousel(action: openHero) }
+                        if showHomeDashboard {
+                            QuickStatusDashboard(
+                                protection: protectionSummary,
+                                savedCount: watchLaterItems.count,
+                                filteredThisWeek: insights.totalHidden,
+                                openProtection: { selectAppTab(.filters) },
+                                openFocus: { showFocusControls = true },
+                                openSaved: { shelf = .saved },
+                                openStats: { selectAppTab(.stats) }
+                            )
+                        }
+                    }
                     if showFocusModeCard && focus.isEnabled {
                         FocusModeHero { showFocusControls = true }
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -176,8 +224,8 @@ struct HomeScreen: View {
                             Button("Manage favorites") { launcherDestination = .all }
                                 .buttonStyle(.app(.secondary, .md))
                         }
-                        if showHomeFavorites { favoritesRow }
                         if showHomeContinueWatching { continueWatchingSection }
+                        if showHomeFavorites { favoritesRow }
                         if showHomeSavedLibrary && !watchLaterItems.isEmpty { watchLaterSection }
                         if showHomeSavedLibrary { savedLibraryLink }
                         if showHomeSavedLibrary && !savedCollections.isEmpty {
@@ -243,6 +291,19 @@ struct HomeScreen: View {
         }
         .sheet(isPresented: $showPlatforms) {
             PlatformsSettingsSheet(settings: settings)
+        }
+        .sheet(isPresented: $showProfile, onDismiss: {
+            guard let choice = profileChoice else { return }
+            profileChoice = nil
+            switch choice {
+            case .editHome: showEditHome = true
+            case .library:
+                searchCollection = nil
+                showSavedLibrary = true
+            case .tab(let tab): selectAppTab(tab)
+            }
+        }) {
+            HomeProfileSheet(choice: $profileChoice)
         }
         .sheet(isPresented: $showFavoritePicker) {
             FavoritePickerSheet(settings: settings)
@@ -320,6 +381,9 @@ struct HomeScreen: View {
             ObsidianSectionHeader(title: "All Platforms", symbol: "square.3.layers.3d", actionTitle: "See All") {
                 showPlatforms = true
             }
+            if search.isEmpty && availableCategories.count > 1 {
+                PlatformCategorySelector(categories: availableCategories, selection: $platformCategory)
+            }
             platformGrid
         }
     }
@@ -343,7 +407,7 @@ struct HomeScreen: View {
         } else {
             // Grouped by category; within each group the person's own order still applies.
             VStack(alignment: .leading, spacing: Space.s16) {
-                ForEach(PlatformCategory.grouped(shownPlatforms, platformID: \.id), id: \.category) { group in
+                ForEach(PlatformCategory.grouped(gridPlatforms, platformID: \.id), id: \.category) { group in
                     VStack(alignment: .leading, spacing: Space.s8) {
                         Label(group.category.title, systemImage: group.category.symbol)
                             .font(TypeRole.footnote.weight(.semibold))

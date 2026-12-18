@@ -666,3 +666,459 @@ struct InsightsCard: View {
     .padding(Layout.screenPadding)
     .background { ObsidianGlassBackground() }
 }
+
+// MARK: - Obsidian Liquid Glass Home (2026-12-18 redesign)
+
+/// Lets a Home control switch the main tab (the hero's protection page, dashboard cards). Set by `MainTabs`.
+extension EnvironmentValues {
+    @Entry var selectAppTab: (AppTab) -> Void = { _ in }
+}
+
+/// Filter protection across switched-on platforms, from the person's own filter switches. Text carries the
+/// state, so it never depends on colour alone.
+struct HomeProtectionSummary: Equatable {
+    enum State: Equatable { case active, limited, off, noPlatforms }
+
+    /// One entry per switched-on platform: how many of its filter switches are on, out of how many it offers.
+    struct PlatformFilters: Equatable {
+        let on: Int
+        let total: Int
+    }
+
+    let state: State
+    let protectedCount: Int
+    let filterableCount: Int
+
+    init(_ platforms: [PlatformFilters]) {
+        let filterable = platforms.filter { $0.total > 0 }
+        filterableCount = filterable.count
+        protectedCount = filterable.count { $0.on > 0 }
+        if filterable.isEmpty {
+            state = .noPlatforms
+        } else if protectedCount == 0 {
+            state = .off
+        } else {
+            state = protectedCount == filterable.count ? .active : .limited
+        }
+    }
+
+    var title: String {
+        switch state {
+        case .active: String(localized: "Active", comment: "Home protection status")
+        case .limited: String(localized: "Limited", comment: "Home protection status")
+        case .off: String(localized: "Off", comment: "Home protection status")
+        case .noPlatforms: String(localized: "No platforms", comment: "Home protection status")
+        }
+    }
+
+    var detail: String {
+        switch state {
+        case .noPlatforms: String(localized: "Turn on a platform", comment: "Home protection detail")
+        default: String(localized: "\(protectedCount) of \(filterableCount) filtered", comment: "Home protection detail")
+        }
+    }
+
+    var symbol: String {
+        switch state {
+        case .active: "checkmark.shield.fill"
+        case .limited: "shield.lefthalf.filled"
+        case .off, .noPlatforms: "shield.slash"
+        }
+    }
+}
+
+/// The hero carousel's pages. Each opens a real destination; nothing here is an advertisement.
+enum HomeHeroPage: String, CaseIterable, Identifiable {
+    case explore, focus, protection, history
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .explore: "Your Media, Your Way"
+        case .focus: "Stay Focused"
+        case .protection: "Browse with Confidence"
+        case .history: "Pick Up Where You Left Off"
+        }
+    }
+
+    var subtitle: LocalizedStringKey {
+        switch self {
+        case .explore: "Watch • Listen • Browse • All in One"
+        case .focus: "Reduce distractions and take control"
+        case .protection: "Manage your privacy and protection"
+        case .history: "Continue your favorite content"
+        }
+    }
+
+    var actionLabel: String {
+        switch self {
+        case .explore: String(localized: "Explore platforms")
+        case .focus: String(localized: "Open Focus Mode")
+        case .protection: String(localized: "Open protection settings")
+        case .history: String(localized: "Open playback history")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .explore: "play.rectangle.on.rectangle.fill"
+        case .focus: "moon.stars.fill"
+        case .protection: "checkmark.shield.fill"
+        case .history: "clock.arrow.circlepath"
+        }
+    }
+
+    var colors: [Color] {
+        switch self {
+        case .explore: [ObsidianGlass.electricBlue, ObsidianGlass.purple]
+        case .focus: [ObsidianGlass.purple, Color(red: 0.16, green: 0.1, blue: 0.4)]
+        case .protection: [Color(red: 0.05, green: 0.45, blue: 0.4), ObsidianGlass.electricBlue]
+        case .history: [ObsidianGlass.cyan.opacity(0.85), ObsidianGlass.purple]
+        }
+    }
+}
+
+/// The featured hero: four swipeable pages over locally drawn artwork (gradients and SF Symbols, no
+/// downloaded images). Optional rotation pauses while touched, in the background and under Reduce Motion.
+struct HomeHeroCarousel: View {
+    let action: (HomeHeroPage) -> Void
+    @AppStorage("homeHeroAutoRotate") private var autoRotate = true
+    @AppStorage("homeHeroCollapsed") private var collapsed = false
+    @State private var page: HomeHeroPage = .explore
+    @State private var interactedAt: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var rotates: Bool { autoRotate && !reduceMotion && scenePhase == .active && !collapsed }
+
+    var body: some View {
+        Group {
+            if collapsed {
+                collapsedRow
+            } else {
+                VStack(spacing: Space.s8) {
+                    TabView(selection: $page) {
+                        ForEach(HomeHeroPage.allCases) { item in
+                            HomeHeroCard(page: item, action: { action(item) }, collapse: collapse)
+                                .tag(item)
+                                .padding(.horizontal, 1)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    // About 2.6:1 on iPhone; taller rows at accessibility sizes keep two lines readable.
+                    .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1.4 : 2.6, contentMode: .fit)
+                    .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in interactedAt = .now })
+                    pageDots
+                }
+            }
+        }
+        .task(id: rotates) {
+            guard rotates else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(7))
+                guard !Task.isCancelled else { return }
+                // Wait a full interval after the last touch before moving on.
+                if let interactedAt, Date.now.timeIntervalSince(interactedAt) < 7 { continue }
+                let all = HomeHeroPage.allCases
+                let next = all[((all.firstIndex(of: page) ?? 0) + 1) % all.count]
+                withAnimation(.easeInOut(duration: 0.3)) { page = next }
+            }
+        }
+    }
+
+    private func collapse() {
+        withAnimation(reduceMotion ? nil : Motion.gentle) { collapsed = true }
+    }
+
+    private var pageDots: some View {
+        HStack(spacing: 6) {
+            ForEach(HomeHeroPage.allCases) { item in
+                Capsule(style: .continuous)
+                    .fill(item == page ? ObsidianGlass.cyan : ObsidianGlass.mutedText.opacity(0.6))
+                    .frame(width: item == page ? 18 : 6, height: 6)
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85), value: page)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Page \((HomeHeroPage.allCases.firstIndex(of: page) ?? 0) + 1) of \(HomeHeroPage.allCases.count)")
+    }
+
+    private var collapsedRow: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : Motion.gentle) { collapsed = false }
+        } label: {
+            HStack(spacing: Space.s8) {
+                Image(systemName: "sparkles").foregroundStyle(ObsidianGlass.cyan)
+                Text("Highlights").font(TypeRole.footnote.weight(.semibold))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.caption.weight(.bold))
+            }
+            .foregroundStyle(ObsidianGlass.secondaryText)
+            .padding(.horizontal, Space.s16)
+            .frame(minHeight: Layout.minTap)
+            .obsidianGlassSurface(cornerRadius: 16, ambientColor: ObsidianGlass.cyan)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show highlights")
+    }
+}
+
+private struct HomeHeroCard: View {
+    let page: HomeHeroPage
+    let action: () -> Void
+    let collapse: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            // Local artwork: a two-colour field and a large symbol; a dark wash behind the text.
+            LinearGradient(colors: page.colors, startPoint: .topTrailing, endPoint: .bottomLeading)
+            Image(systemName: page.symbol)
+                .font(.system(size: 120, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.16))
+                .rotationEffect(.degrees(-8))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .offset(x: 24, y: 8)
+                .accessibilityHidden(true)
+            LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.15)], startPoint: .leading, endPoint: .trailing)
+            HStack(alignment: .bottom, spacing: Space.s12) {
+                VStack(alignment: .leading, spacing: Space.s4) {
+                    Text(page.title)
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                    Text(page.subtitle)
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(ObsidianGlass.primaryText.opacity(0.82))
+                }
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                Button(action: action) {
+                    Image(systemName: "arrow.right")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(ObsidianGlass.background)
+                        .frame(width: Layout.minTap, height: Layout.minTap)
+                        .background(ObsidianGlass.cyan, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(page.actionLabel)
+            }
+            .padding(Space.s16)
+        }
+        .overlay(alignment: .topTrailing) {
+            Button(action: collapse) {
+                Image(systemName: "chevron.up")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(ObsidianGlass.primaryText.opacity(0.8))
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Hide highlights")
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.06)],
+                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture(perform: action)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Four compact status cards under the hero. Every value is read from QuietFeed's own stores.
+struct QuickStatusDashboard: View {
+    let protection: HomeProtectionSummary
+    let savedCount: Int
+    let filteredThisWeek: Int
+    let openProtection: () -> Void
+    let openFocus: () -> Void
+    let openSaved: () -> Void
+    let openStats: () -> Void
+    @Environment(FocusSessionStore.self) private var focus
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let columns = dynamicTypeSize >= .xxLarge ? 2 : 4
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s8), count: columns), spacing: Space.s8) {
+            StatusCard(title: "Protection", symbol: protection.symbol, accent: ObsidianGlass.success,
+                       value: Text(protection.title), detail: Text(protection.detail), action: openProtection)
+            focusCard
+            StatusCard(title: "Watchlist", symbol: "bookmark.fill", accent: ObsidianGlass.cyan,
+                       value: Text(savedCount, format: .number),
+                       detail: Text(savedCount == 1 ? "saved item" : "saved items"), action: openSaved)
+            StatusCard(title: "Stats", symbol: "chart.bar.fill", accent: ObsidianGlass.electricBlue,
+                       value: Text(filteredThisWeek, format: .number),
+                       detail: Text("hidden this week"), action: openStats)
+        }
+    }
+
+    private var focusCard: some View {
+        let value: Text = if focus.isActive, let end = focus.endDate {
+            Text(end, style: .timer)
+        } else if focus.isPaused {
+            Text("Paused")
+        } else {
+            Text(focus.isEnabled ? "Ready" : "Off")
+        }
+        return StatusCard(title: "Focus", symbol: "moon.fill", accent: ObsidianGlass.purple, value: value,
+                          detail: Text(focus.isActive ? "remaining" : (focus.isEnabled ? "tap to start" : "tap to set up")),
+                          action: openFocus)
+            .contextMenu {
+                if focus.isEnabled && !focus.isActive {
+                    Button("Work · 50 min", systemImage: "briefcase") { Task { await focus.start(minutes: 50) } }
+                    Button("Study · 25 min", systemImage: "book") { Task { await focus.start(minutes: 25) } }
+                    Button("Relax · 15 min", systemImage: "leaf") { Task { await focus.start(minutes: 15) } }
+                }
+                if focus.isActive {
+                    Button("Pause", systemImage: "pause") { focus.pause() }
+                    Button("End session", systemImage: "stop", role: .destructive) { focus.stop() }
+                }
+                Button("Focus settings", systemImage: "slider.horizontal.3", action: openFocus)
+            }
+    }
+}
+
+private struct StatusCard: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let accent: Color
+    let value: Text
+    let detail: Text
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(accent)
+                    .frame(width: 30, height: 30)
+                    .background(accent.opacity(0.16), in: Circle())
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+                value
+                    .font(.subheadline.weight(.bold).monospacedDigit())
+                    .foregroundStyle(ObsidianGlass.primaryText)
+                detail
+                    .font(.caption2)
+                    .foregroundStyle(ObsidianGlass.mutedText)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            .padding(Space.s8)
+            .obsidianGlassSurface(cornerRadius: 18, ambientColor: accent)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens \(Text(title))")
+    }
+}
+
+/// Category capsules for All Platforms. Only categories that hold a switched-on platform are offered.
+struct PlatformCategorySelector: View {
+    let categories: [PlatformCategory]
+    @Binding var selection: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Space.s8) {
+                capsule(id: "all", title: String(localized: "All", comment: "Platform category filter"))
+                ForEach(categories) { category in
+                    capsule(id: category.rawValue, title: category.title)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.hidden)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func capsule(id: String, title: String) -> some View {
+        let selected = selection == id
+        return Button {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) { selection = id }
+        } label: {
+            Text(title)
+                .font(TypeRole.footnote.weight(.semibold))
+                .foregroundStyle(selected ? ObsidianGlass.background : ObsidianGlass.primaryText.opacity(0.88))
+                .padding(.horizontal, Space.s16)
+                .frame(minHeight: Layout.minTap)
+                .background(Capsule(style: .continuous).fill(selected ? ObsidianGlass.cyan : ObsidianGlass.panel.opacity(0.7)))
+                .overlay { Capsule(style: .continuous).strokeBorder(selected ? .clear : ObsidianGlass.hairline) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The header's profile sheet: QuietFeed's own account and app areas. Provider sign-ins stay in their
+/// sites' sessions; nothing here reads or changes them.
+struct HomeProfileSheet: View {
+    /// Where the person chose to go. Home acts on it after the sheet has dismissed, so a second sheet or a
+    /// tab change never races this one's dismissal.
+    enum Destination: Equatable { case editHome, library, tab(AppTab) }
+
+    @Binding var choice: Destination?
+    @Environment(\.dismiss) private var dismiss
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = info?["CFBundleVersion"] as? String ?? "—"
+        return "\(short) (\(build))"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: Space.s12) {
+                        Image("BrandMark").resizable().scaledToFit().frame(width: 44, height: 44)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading) {
+                            Text("QuietFeed").font(.headline)
+                            Text("On this device").font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                        }
+                    }
+                }
+                Section("Home") {
+                    row("Edit Home", "rectangle.3.group", .editHome)
+                    row("Saved Library", "books.vertical", .library)
+                }
+                Section("Manage") {
+                    row("Accounts & Appearance", "person.crop.circle", .tab(.settings))
+                    row("Filters", "slider.horizontal.3", .tab(.filters))
+                    row("Blocking & Focus", "shield.lefthalf.filled", .tab(.blocking))
+                    row("Statistics", "chart.bar.fill", .tab(.stats))
+                }
+                Section {
+                    LabeledContent("Version", value: version)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(ObsidianGlassBackground())
+            .navigationTitle("Profile")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ destination: Destination) -> some View {
+        Button {
+            choice = destination
+            dismiss()
+        } label: {
+            Label(title, systemImage: symbol).foregroundStyle(ObsidianGlass.primaryText)
+        }
+    }
+}

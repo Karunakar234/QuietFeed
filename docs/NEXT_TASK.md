@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-HOME-201 — Home redesign, next slice (2026-12-18)
+
+Add the Explore tab and screen, a six-tab bar that fits compact widths and accessibility sizes. Redesign Continue Watching cards with progress and Resume, Remove and Open Platform menu actions, and Favorites cards with drag reordering through the existing layout store. Check Home in the iPhone simulator, both in the default text size and at AX sizes, and with Reduce Motion. Use the reference image once it is attached.
+
 ## QF-132 — Post and comment search (2026-12-18)
 
 Review X, Threads and LinkedIn search and navigation during post and message transitions. On iPhone check Instagram, TikTok and Reddit with comments open, localized labels, VoiceOver and video playback across posts. Retain earlier device checks.

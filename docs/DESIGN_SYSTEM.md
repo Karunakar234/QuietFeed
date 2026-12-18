@@ -8,18 +8,24 @@ Source: `QuietFeed/Theme/ObsidianGlass.swift` and `Theme.swift`.
 
 | Role | Value |
 |---|---|
-| Background | `#05080F` |
-| Raised background | `#08121E` |
-| Panel | `#101C2B` |
+| Background | `#03080F` |
+| Raised background | `#07121F` |
+| Panel | `#101D2C` |
 | Highlight | `#263B50` |
-| Cyan | `#68EAF5` |
-| Electric blue | `#168BB8` |
+| Cyan | `#00DFFF` |
+| Electric blue | `#168BFF` |
+| Purple | `#8B5CF6` |
+| Success | `#34D399` |
+| Warning | `#FBBF24` |
 | Primary text | `#F5F7FA` |
-| Secondary text | `#A7B2C0` |
+| Secondary text | `#A7B3C5` |
+| Muted text | `#718096` |
 
 Spacing is `0, 4, 8, 12, 16, 20, 24, 32, 48`; radii are `8, 12, 20`, plus pill. Minimum tap target is 44 pt. Typography uses Dynamic Type system roles in `TypeRole`.
 
 `ObsidianGlassSurface` uses a gradient panel, top reflection, restrained bottom provider reflection, 0.8 pt reflective border, and limited shadow. Avoid per-row material blur; reserve `glassEffect` for floating interactive controls.
+
+Home components (QF-HOME-200): `HomeHeroCard` uses 24 pt corners and a gradient border; `StatusCard` is a 104 pt glass tile with its accent as the ambient reflection; category capsules are 44 pt, cyan with dark text when selected; the floating tab bar shows icon and caption with a cyan 14% pill and drops labels at accessibility sizes.
 
 Provider accents are restrained: YouTube red, YouTube Music red-pink, Spotify green, Instagram magenta, Facebook blue, Reddit orange, Pandora blue, and service-specific streaming accents. They never replace the obsidian background.
 

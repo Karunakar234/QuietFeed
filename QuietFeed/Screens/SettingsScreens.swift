@@ -567,6 +567,9 @@ struct SettingsScreen: View {
     @AppStorage("showFocusModeCard") private var showsFocusModeCard = true
     @AppStorage("showHomeResumeCard") private var showsResumeCard = true
     @AppStorage("showHomeRecommendations") private var showsRecommendations = true
+    @AppStorage("showHomeHero") private var showsHero = true
+    @AppStorage("homeHeroAutoRotate") private var heroAutoRotates = true
+    @AppStorage("showHomeDashboard") private var showsDashboard = true
 
     var body: some View {
         NavigationStack {
@@ -599,6 +602,17 @@ struct SettingsScreen: View {
                 }
 
                 ThemedSection("Home Screen") {
+                    Toggle(
+                        "Hide Highlights",
+                        isOn: Binding(get: { !showsHero }, set: { showsHero = !$0 })
+                    )
+                    if showsHero {
+                        Toggle("Rotate Highlights Automatically", isOn: $heroAutoRotates)
+                    }
+                    Toggle(
+                        "Hide Status Cards",
+                        isOn: Binding(get: { !showsDashboard }, set: { showsDashboard = !$0 })
+                    )
                     Toggle(
                         "Hide Continue Watching",
                         isOn: Binding(

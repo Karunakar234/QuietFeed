@@ -475,3 +475,44 @@ import UIKit
         #expect(entries.map(\.id) == ["spotify", "youtube"])
     }
 }
+
+/// Home redesign (2026-12-18): the dashboard's protection status comes only from real filter switches.
+@Suite struct HomeDashboardTests {
+    typealias Filters = HomeProtectionSummary.PlatformFilters
+
+    @Test func protectionReflectsTheSwitchedOnPlatformsFilters() {
+        let active = HomeProtectionSummary([Filters(on: 3, total: 4), Filters(on: 1, total: 2)])
+        #expect(active.state == .active)
+        #expect(active.protectedCount == 2 && active.filterableCount == 2)
+
+        let limited = HomeProtectionSummary([Filters(on: 2, total: 4), Filters(on: 0, total: 3)])
+        #expect(limited.state == .limited)
+        #expect(limited.protectedCount == 1 && limited.filterableCount == 2)
+
+        #expect(HomeProtectionSummary([Filters(on: 0, total: 4)]).state == .off)
+        // Platforms with no filters neither count as protected nor make protection look limited.
+        let withUnfilterable = HomeProtectionSummary([Filters(on: 1, total: 1), Filters(on: 0, total: 0)])
+        #expect(withUnfilterable.state == .active)
+        #expect(withUnfilterable.filterableCount == 1)
+        #expect(HomeProtectionSummary([]).state == .noPlatforms)
+        #expect(HomeProtectionSummary([Filters(on: 0, total: 0)]).state == .noPlatforms)
+    }
+
+    @Test func protectionStatusIsReadableWithoutColour() {
+        let cases: [[Filters]] = [[Filters(on: 1, total: 1)], [Filters(on: 1, total: 2), Filters(on: 0, total: 1)],
+                                  [Filters(on: 0, total: 1)], []]
+        for state in cases {
+            let summary = HomeProtectionSummary(state)
+            #expect(!summary.title.isEmpty)
+            #expect(!summary.detail.isEmpty)
+        }
+        #expect(Set([HomeProtectionSummary([Filters(on: 1, total: 1)]).symbol,
+                     HomeProtectionSummary([Filters(on: 0, total: 1)]).symbol]).count == 2)
+    }
+
+    @Test func heroHasFourPagesEachWithADistinctAction() {
+        #expect(HomeHeroPage.allCases == [.explore, .focus, .protection, .history])
+        #expect(Set(HomeHeroPage.allCases.map(\.actionLabel)).count == 4)
+        #expect(HomeHeroPage.allCases.allSatisfy { $0.colors.count == 2 })
+    }
+}

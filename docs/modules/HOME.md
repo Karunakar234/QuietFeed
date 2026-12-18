@@ -1,5 +1,10 @@
 # Home
 
+
+## QF-HOME-200 — Obsidian Liquid Glass Home (2026-12-18)
+
+`ObsidianHomeHeader` takes `toggleSearch` and `openProfile`; Edit Home and Library moved to `HomeProfileSheet`. `HomeHeroCarousel` (`homeHeroAutoRotate`, `homeHeroCollapsed`, `showHomeHero`) routes pages through `HomeScreen.openHero`. `QuickStatusDashboard` (`showHomeDashboard`) uses `HomeProtectionSummary`, which counts enabled platforms whose rule toggles are on. `PlatformCategorySelector` stores `homePlatformCategory` and ignores stale selections. Tabs are switched with the `selectAppTab` environment value set in `MainTabs`.
+
 ## QF-100 — Social search and draft protection (2026-12-14)
 
 Website search checks viewport intersection and skips post and editor controls. When a visible dialog is open, handoff requires one search dialog without an editor. It must have an English Search label or an unnamed dialog with a search landmark. Other or localized dialogs may need manual input. Field eligibility is checked again after focus. Direct search URLs and local search are unchanged.

@@ -16,18 +16,22 @@ enum ObsidianGlassPalette {
         func css(alpha: Double) -> String { "rgba(\(red), \(green), \(blue), \(alpha))" }
     }
 
-    static let background = RGB(red: 5, green: 8, blue: 15)
-    static let raisedBackground = RGB(red: 8, green: 18, blue: 30)
-    static let panel = RGB(red: 16, green: 28, blue: 43)
+    // Obsidian Liquid Glass palette (2026-12-18 Home redesign brief).
+    static let background = RGB(red: 3, green: 8, blue: 15)            // #03080F
+    static let raisedBackground = RGB(red: 7, green: 18, blue: 31)     // #07121F
+    static let panel = RGB(red: 16, green: 29, blue: 44)               // #101D2C
     static let highlight = RGB(red: 38, green: 59, blue: 80)
-    static let cyan = RGB(red: 104, green: 234, blue: 245)
-    static let electricBlue = RGB(red: 22, green: 139, blue: 184)
-    static let primaryText = RGB(red: 245, green: 247, blue: 250)
-    static let secondaryText = RGB(red: 167, green: 178, blue: 192)
+    static let cyan = RGB(red: 0, green: 223, blue: 255)               // #00DFFF
+    static let electricBlue = RGB(red: 22, green: 139, blue: 255)      // #168BFF
+    static let purple = RGB(red: 139, green: 92, blue: 246)            // #8B5CF6
+    static let primaryText = RGB(red: 245, green: 247, blue: 250)      // #F5F7FA
+    static let secondaryText = RGB(red: 167, green: 179, blue: 197)    // #A7B3C5
+    static let mutedText = RGB(red: 113, green: 128, blue: 150)        // #718096
     static let glassSurface = RGB(red: 20, green: 35, blue: 51)
     static let elevatedSurface = RGB(red: 28, green: 45, blue: 61)
-    static let destructive = RGB(red: 255, green: 69, blue: 58)
-    static let success = RGB(red: 48, green: 209, blue: 88)
+    static let destructive = RGB(red: 255, green: 69, blue: 58)        // #FF453A
+    static let success = RGB(red: 52, green: 211, blue: 153)           // #34D399
+    static let warning = RGB(red: 251, green: 191, blue: 36)           // #FBBF24
 }
 
 enum ObsidianGlass {
@@ -46,6 +50,9 @@ enum ObsidianGlass {
     static let elevatedSurface = ObsidianGlassPalette.elevatedSurface.color
     static let destructive = ObsidianGlassPalette.destructive.color
     static let success = ObsidianGlassPalette.success.color
+    static let warning = ObsidianGlassPalette.warning.color
+    static let purple = ObsidianGlassPalette.purple.color
+    static let mutedText = ObsidianGlassPalette.mutedText.color
     static let selectedHairline = cyan.opacity(0.72)
     static let restrainedShadow = Color.black.opacity(0.28)
 }
@@ -487,69 +494,62 @@ struct ObsidianHomeHeader: View {
     @Binding var search: String
     let searchFocused: FocusState<Bool>.Binding
     let toggleSearch: () -> Void
-    let editHome: () -> Void
-    let openLibrary: () -> Void
+    let openProfile: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// Width of the two trailing 44 pt buttons and their spacing; the avatar side matches it when balanced.
-    private static let trailingControlsWidth: CGFloat = 44 + Space.s12 + 44
-
-    private func topRow(balanced: Bool) -> some View {
+    /// The reference header: the play-mark logo in a cyan glass ring, the wordmark and its subtitle, then
+    /// circular glass Search and Profile buttons. At accessibility sizes the wordmark gets its own row.
+    private var topRow: some View {
         HStack(spacing: Space.s12) {
-            Image(systemName: "person.crop.circle.fill")
+            Image("BrandMark")
                 .resizable()
                 .scaledToFit()
-                .foregroundStyle(ObsidianGlass.secondaryText, ObsidianGlass.panel)
-                .frame(width: 42, height: 42)
-                .accessibilityLabel("Profile")
-                .frame(width: balanced ? Self.trailingControlsWidth : nil, alignment: .leading)
-
+                .frame(width: 34, height: 34)
+                .frame(width: 46, height: 46)
+                .background(ObsidianGlass.panel.opacity(0.7), in: Circle())
+                .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.7), lineWidth: 1.5) }
+                .shadow(color: ObsidianGlass.cyan.opacity(0.25), radius: 8)
+                .accessibilityHidden(true)
+            if !dynamicTypeSize.isAccessibilitySize { title }
             Spacer(minLength: 0)
-            if !dynamicTypeSize.isAccessibilitySize {
-                title.fixedSize(horizontal: balanced, vertical: false)
-                Spacer(minLength: 0)
-            }
-
-            Button(action: toggleSearch) {
-                Image(systemName: isSearching ? "xmark" : "magnifyingglass")
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
-            .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
-            .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
-            .accessibilityLabel(isSearching ? "Close search" : "Search QuietFeed")
-
-            Menu {
-                Button("Edit Home", systemImage: "slider.horizontal.3", action: editHome)
-                Button("Saved Library", systemImage: "books.vertical", action: openLibrary)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .frame(width: 44, height: 44)
-                    .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
-                    .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
-            }
-            .accessibilityLabel("Home actions")
+            circleButton(isSearching ? "xmark" : "magnifyingglass",
+                         label: isSearching ? "Close search" : "Search QuietFeed", action: toggleSearch)
+            circleButton("person.crop.circle", label: "Profile", action: openProfile)
         }
     }
 
-    /// The brand name. At accessibility sizes it gets its own line, because it can't share a row
-    /// with the profile and three 44 pt buttons without truncating.
+    private func circleButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .frame(width: 44, height: 44)
+                .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
+                .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
     private var title: some View {
-        Text("QuietFeed")
-            .font(.system(.title, design: .rounded, weight: .bold))
-            .foregroundStyle(ObsidianGlass.primaryText)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+        VStack(alignment: .leading, spacing: 1) {
+            Text("QuietFeed")
+                .font(.system(.title, design: .default, weight: .bold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+            Text("Private • Focused • Connected")
+                .font(TypeRole.footnote)
+                .foregroundStyle(ObsidianGlass.secondaryText)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     var body: some View {
         VStack(spacing: Space.s12) {
-            // Centred over the screen when there's room: the avatar side is widened to match the two
-            // trailing buttons. Narrow widths fall back to the compact row so the title doesn't truncate.
-            ViewThatFits(in: .horizontal) {
-                topRow(balanced: true)
-                topRow(balanced: false)
-            }
+            topRow
             if dynamicTypeSize.isAccessibilitySize {
                 title.frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -813,10 +813,8 @@ struct ObsidianWatchLaterCard: View {
     VStack(spacing: Space.s32) {
         ForEach([320.0, 680.0], id: \.self) { width in
             ObsidianHomeHeader(isSearching: false, search: $search, searchFocused: $focused,
-                               toggleSearch: {}, editHome: {}, openLibrary: {})
+                               toggleSearch: {}, openProfile: {})
                 .frame(width: width)
-                // Centre guide: the title should sit on it when there's room.
-                .overlay { Rectangle().fill(.red).frame(width: 1) }
         }
     }
     .padding()
