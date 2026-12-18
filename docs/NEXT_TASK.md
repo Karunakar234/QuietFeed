@@ -1,11 +1,13 @@
 # Next Task
 
-## QF-FB-APP-003 — validate Facebook glass navigation and Reels controls (2026-12-17)
+## QF-FB-APP-004 — verify Facebook on iOS
+
+Build and test on a simulator. Check compact header sizing, Create and Photo without submitting, Discover, More search including pinned tabs, VoiceOver, feed contrast in both site themes and returning from Reel comments. Retain these outstanding device checks.
 
 1. **Device and layout checks:** on a signed-in iPhone, check the Facebook header, labelled Feed/Video/Friends/Alerts/More bar, Friends/Groups segment, More sheet, Dark mode note and Reels controls. Confirm seek/skip/mute act on only the visible Reel. Also check landscape, an iPad, and Dynamic Type at accessibility sizes.
 2. **Refresh band:** find the DOM node behind Facebook's stuck refresh band on Groups and Profile. Hide it only if it can be identified without guessing at Facebook's class names.
 3. **Gap above Menu:** close the empty gap above Facebook's Menu page.
-4. **Translated labels:** make badge counts and the Reels and Video labels work with non-English Facebook text.
+4. **Translated labels:** verify the new translated badge and video patterns on real pages and collect remaining label variants.
 
 Record results in TEST_STATUS and PROVIDER_FEATURE_PARITY.
 

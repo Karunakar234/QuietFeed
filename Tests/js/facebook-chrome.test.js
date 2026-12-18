@@ -141,3 +141,69 @@ test('installs once per document and not on other hosts', () => {
   w.eval(SOURCE);
   assert.equal(w.__quietfeedFacebook, first);
 });
+
+test('Create rechecks the live photo action and rejects a repurposed row', async () => {
+  const { w, $, last } = page();
+  await wait(70);
+  let clicks = 0;
+  $('photo').onclick = () => { clicks++; };
+  w.__quietfeedFacebook.compose(true);
+  assert.equal(clicks, 1);
+  $('photo').textContent = 'Delete photo';
+  w.__quietfeedFacebook.compose(true);
+  assert.equal(clicks, 1);
+  await wait(60);
+  assert.equal(last('facebookComposer').photos, false);
+  $('mind').textContent = 'Share now';
+  $('mind').onclick = () => { clicks++; };
+  w.__quietfeedFacebook.compose(false);
+  assert.equal(clicks, 1);
+  await wait(60);
+  assert.equal(last('facebookComposer').available, false);
+});
+
+test('Create protects active drafts and dialogs, then recovers', async () => {
+  const { w, $, last } = page();
+  await wait(70);
+  let clicks = 0;
+  $('mind').onclick = () => { clicks++; };
+  const draft = w.document.createElement('textarea');
+  w.document.body.append(draft);
+  draft.focus();
+  w.__quietfeedFacebook.compose(false);
+  draft.blur();
+  draft.setAttribute('role', 'dialog');
+  w.__quietfeedFacebook.compose(false);
+  await wait(60);
+  assert.equal(last('facebookComposer').available, false);
+  assert.equal(clicks, 0);
+  draft.remove();
+  await wait(60);
+  w.__quietfeedFacebook.compose(false);
+  assert.equal(clicks, 1);
+});
+
+test('feed treatment follows in-page navigation and layout changes', async () => {
+  const { w } = page();
+  const mode = () => w.document.documentElement.getAttribute('data-quietfeed-social-surface');
+  await wait(70);
+  assert.equal(mode(), 'feed');
+  for (const [path, expected] of [['/reel/41', null], ['/groups/', 'section'], ['/login/', null], ['/', 'feed']]) {
+    w.history.replaceState({}, '', path);
+    w.__quietfeedFacebook.refresh();
+    await wait(60);
+    assert.equal(mode(), expected);
+  }
+  w.__quietfeedFacebook.setHeaderReplaced(false);
+  await wait(60);
+  assert.equal(mode(), null);
+});
+
+test('translated video labels and unread counts keep their distinct destinations', async () => {
+  const tabs = '<a href="/">Home</a><button aria-label="Vídeos">V</button><button aria-label="రీల్స్">R</button>' +
+    '<a href="/friends/" aria-label="Amigos, 2 nuevos">F</a><a href="/notifications/" aria-label="Notifications, 7 non lues">N</a>';
+  const { last } = page({ tabs });
+  await wait(70);
+  assert.deepEqual(last('facebookNavigation').ids, ['friends', 'home', 'notifications', 'reels', 'watch']);
+  assert.deepEqual(last('facebookNavigation').badges, { friends: 2, notifications: 7 });
+});

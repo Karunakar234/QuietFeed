@@ -534,6 +534,9 @@
     };
 
     // QuietFeed's glass playback controls act on the visible reel only, through the standard media element.
+    // The next animation frame may not yet have selected the new reel or seen a comments sheet.
+    s.controlsAvailable = () => onReelPage() && !document.hidden && !!s.active?.isConnected &&
+      visibleRatio(s.active) > 0.5 && !s.dialogOpen && !dialogVisible();
     s.toggle = () => {
       const v = s.active;
       if (!v || !v.isConnected) return;
@@ -604,7 +607,7 @@
   window.__quietfeedFacebookReels = {
     sync,
     command(name, value) {
-      if (!session) return false;
+      if (!session?.controlsAvailable()) return false;
       if (name === 'retry') { session.retry(); return true; }
       if (name === 'toggle') { session.toggle(); return true; }
       if (name === 'mute') { session.toggleMute(); return true; }
@@ -612,7 +615,7 @@
       if (name === 'seekTo' && Number.isFinite(value) && value >= 0) { session.seek(value, true); return true; }
       return false;
     },
-    snapshot() { return session ? session.snapshot() : null; }
+    snapshot() { return session?.controlsAvailable() ? session.snapshot() : null; }
   };
   sync();
 })();

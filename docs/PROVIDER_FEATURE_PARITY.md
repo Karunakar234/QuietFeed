@@ -126,6 +126,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only. Instagram has no verified query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
 
 ### facebook
+- **QF-FB-APP-003:** searchable More cards, Create menu, Discover title, semantic feed outlines and Reel control guards. JS fixtures passed. Swift and device checks pending.
 - **App-style chrome (QF-FB-APP-001, 2026-12-17):** `Scripts/FacebookChrome.js`, `FacebookHeader`, `FacebookMoreSheet`. Simulator-verified while signed in (iPhone 17); jsdom and Swift tests cover the logic.
 - **Glass navigation and Reels controls (QF-FB-APP-002, 2026-12-17):** labelled Feed/Video/Friends/Alerts/More navigation, Friends/Groups segmentation, ordered More destinations and bounded controls for the visible Reel. Build and focused Swift/JS tests pass; device verification pending.
   - **Header:**
@@ -133,12 +134,12 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
     - Back except on Home.
     - Create appears only while Facebook offers its composer, and presses it. Facebook's "What's on your mind?" row stays in the feed.
     - Search opens Facebook's own search.
-    - Messages, your profile picture (Facebook's CDN only, kept in memory) and Close.
+    - Notifications (in Create when present), your profile picture (Facebook's CDN only, kept in memory) and Close.
   - **Tab bar:**
-    - Up to five tabs you choose from Home, Reels, Friends, Groups, Marketplace, Notifications and Profile. The default is Facebook's app order. Stored locally as `facebookFooterTabs`.
-    - Then Menu, which opens a native sheet with the other destinations, Facebook's own Menu and Customize Tabs. Menu is highlighted on pages without their own tab.
+    - Up to four pinned tabs. Defaults are Feed, Video, Friends and Alerts. Stored locally as `facebookFooterTabs`.
+    - Then More, which opens a native sheet with the other destinations, Facebook's own Menu and Customize Tabs. More is highlighted on pages without their own tab.
     - Tapping the current tab scrolls to the top.
-    - Badges show only unread counts that Facebook announces in its own tab labels (English "N new" or "N unread"). Home's new-post count is never shown as a badge.
+    - Badges show only unread counts that Facebook announces in its own tab labels (English and selected Spanish, French and Portuguese patterns). Home's new-post count is never shown as a badge.
   - **Routing:** a tab presses Facebook's own link when the page has one, otherwise opens the route in place. Profile opens at `/profile.php`, because `/me/` gives Facebook's broken-link page. The address Facebook redirects to is recognized for the rest of the session, in memory only.
   - **Reels:** the header and tab bar show for 3 s on arrival and on each tap, then leave the reel edge to edge.
 - **Restricted by Facebook's mobile website:**
@@ -149,7 +150,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
   - Facebook's refresh band stays visible at the top of Groups and Profile.
   - There is an empty gap above Facebook's Menu page.
   - On Create post, Facebook's own bar sits under QuietFeed's header; it is kept because it holds the Post button.
-  - Labels are matched in English only.
+  - Composer detection requires English. Video and unread labels have partial translation coverage.
 - **Device pending:** a physical iPhone, iPad, landscape, Dynamic Type at accessibility sizes, VoiceOver and slow networks.
 - Open-app promotion hiding, as before.
 - Search: candidate `m.facebook.com/search/top/?q=`.

@@ -11,9 +11,16 @@ struct FacebookMoreSheet: View {
     let onOpen: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
+    @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var destinations: [PlatformTabs.FacebookDestination] {
-        PlatformTabs.facebookMoreOrder.filter { !pinnedIDs.contains($0) }.compactMap { id in
-            PlatformTabs.facebookDestinations.first { $0.id == id }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return PlatformTabs.facebookMoreOrder.compactMap { id -> PlatformTabs.FacebookDestination? in
+            guard let item = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return nil }
+            if term.isEmpty { return pinnedIDs.contains(id) ? nil : item }
+            let keywords = [item.title, item.footerTitle, Self.detail(for: id) ?? ""].joined(separator: " ")
+            return keywords.localizedCaseInsensitiveContains(term) ? item : nil
         }
     }
 
@@ -38,28 +45,41 @@ struct FacebookMoreSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    ForEach(destinations, id: \.id) { destination in
-                        row(destination.id, title: destination.title, symbol: destination.symbol)
+            ScrollView {
+                VStack(spacing: 16) {
+                    if destinations.isEmpty {
+                        ContentUnavailableView.search(text: query)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 300 : 142),
+                                                      spacing: 10)], spacing: 10) {
+                            ForEach(destinations, id: \.id) { destination in
+                                tile(destination)
+                            }
+                        }
                     }
-                }
-                Section {
-                    row("menu", title: "Facebook Menu", symbol: "square.grid.2x2")
-                } footer: {
-                    Text("Facebook's own menu, with its settings and account controls.")
-                }
-                Section {
-                    NavigationLink {
-                        FacebookTabEditor(storedTabs: $storedTabs)
-                    } label: {
-                        Label("Customize Tabs", systemImage: "slider.horizontal.3")
+                    VStack(spacing: 0) {
+                        row("menu", title: "Facebook Menu", symbol: "square.grid.2x2")
+                            .padding(14)
+                        Divider()
+                        NavigationLink {
+                            FacebookTabEditor(storedTabs: $storedTabs)
+                        } label: {
+                            HStack {
+                                Label("Customize Tabs", systemImage: "slider.horizontal.3")
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption)
+                            }
+                            .padding(16)
+                            .contentShape(Rectangle())
+                        }
                     }
                     .foregroundStyle(ObsidianGlass.primaryText)
-                    .listRowBackground(ObsidianGlass.glassSurface)
+                    .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 20))
                 }
+                .padding(16)
             }
-            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+            .searchable(text: $query, prompt: "Find a Facebook destination")
             .background(ObsidianGlassBackground())
             .navigationTitle("More")
             .navigationBarTitleDisplayMode(.inline)
@@ -67,6 +87,47 @@ struct FacebookMoreSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationBackground(ObsidianGlass.panel)
+    }
+
+    private func tile(_ destination: PlatformTabs.FacebookDestination) -> some View {
+        let id = destination.id
+        let selected = id == activeID
+        let badge = PlatformTabs.facebookBadgeText(badges[id] ?? 0)
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return Button {
+            dismiss()
+            onOpen(id)
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Image(systemName: destination.symbol)
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(ObsidianGlass.cyan)
+                        .frame(width: 36, height: 36)
+                        .background(ObsidianGlass.cyan.opacity(0.12), in: Circle())
+                    Spacer()
+                    if let badge { FacebookBadge(text: badge) }
+                    if selected { Image(systemName: "checkmark").foregroundStyle(ObsidianGlass.cyan) }
+                }
+                Text(destination.title).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if id == "messages" {
+                    Label("Opens Messenger", systemImage: "arrow.up.right")
+                        .font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
+            .padding(14)
+            .background(ObsidianGlass.glassSurface, in: shape)
+            .overlay { shape.strokeBorder(ObsidianGlass.cyan.opacity(selected ? 0.65 : 0.12), lineWidth: 1) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .accessibilityLabel(badge.map { "\(destination.title), \($0) new" } ?? destination.title)
+        .accessibilityHint(Self.detail(for: id) ?? "")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func row(_ id: String, title: String, symbol: String) -> some View {
@@ -106,7 +167,7 @@ struct FacebookMoreSheet: View {
     }
 }
 
-/// Chooses and orders the Facebook tabs (up to five; Menu always closes the bar).
+/// Chooses and orders the Facebook tabs (up to four; More always closes the bar).
 struct FacebookTabEditor: View {
     @Binding var storedTabs: String
 

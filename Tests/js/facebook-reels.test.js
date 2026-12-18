@@ -441,3 +441,29 @@ for (const scenario of ['pending press', 'hidden control', 'untappable control',
     assert.equal(ctx.messages.filter(m => m.event === 'liked').length, scenario === 'replacement button' ? 1 : 0);
   });
 }
+
+test('glass controls yield immediately to comments, a half swipe and a route change', async () => {
+  const ctx = open();
+  await wait(60);
+  const reel = ctx.w.__quietfeedFacebookReels;
+  const video = ctx.$('v0');
+  Object.defineProperty(video, 'duration', { configurable: true, value: 100 });
+  const blocked = () => {
+    assert.equal(reel.snapshot(), null);
+    for (const name of ['toggle', 'mute', 'skip', 'seekTo', 'retry']) assert.equal(reel.command(name, 10), false);
+    assert.equal(video.currentTime, 0);
+    assert.equal(video.muted, true);
+    assert.equal(video.paused, false);
+  };
+  ctx.w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="comments"></div>');
+  blocked();
+  ctx.$('comments').remove();
+  assert.ok(reel.snapshot());
+  video.setAttribute('data-top', '-384');
+  blocked();
+  video.setAttribute('data-top', '0');
+  assert.ok(reel.snapshot());
+  ctx.w.history.replaceState({}, '', '/friends/');
+  blocked();
+  close(ctx);
+});

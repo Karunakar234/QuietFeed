@@ -31,7 +31,34 @@
   let lastReport;
   const style = document.createElement('style');
   style.textContent = `[${navMarker}], [${promoMarker}], [${headerMarker}], [${tabsMarker}], [${composerMarker}] { display: none !important; }`;
+  // Style semantic content only. Never clip media, hide controls or override the site's text colours.
+  const surface = 'data-quietfeed-social-surface';
+  style.textContent += `
+    [data-quietfeed-social-surface="feed"] :is(main,[role="main"],[role="feed"]) :is(article,[role="article"]):not(article *,[role="article"] *,[role="dialog"] *,[aria-modal="true"] *) {
+      border-radius: 20px !important;
+      outline: 1px solid var(--qf-border,rgba(28,178,213,.24));
+      outline-offset: -1px;
+      box-shadow: 0 4px 14px rgba(5,22,36,.08);
+    }
+    [data-quietfeed-social-surface] [role="tablist"]:not([role="dialog"] *,[aria-modal="true"] *) [role="tab"][aria-selected="true"] {
+      border-radius: 16px;
+      box-shadow: inset 0 -3px var(--qf-cyan,#0abacc);
+    }
+    [data-quietfeed-social-surface] :is(main,[role="main"]) :is(a,button,[role="button"]):focus-visible {
+      outline: 3px solid var(--qf-cyan,#0abacc) !important;
+      outline-offset: 2px;
+    }`;
   document.head.appendChild(style);
+
+  function syncSurface() {
+    const path = location.pathname.replace(/\/+$/, '');
+    const mode = !replaceHeader ? '' : /^(?:|\/home\.php)$/.test(path) ? 'feed'
+      : /^\/(friends|groups|profile\.php|me|marketplace|notifications|saved)(?:\/|$)/.test(path) ? 'section' : '';
+    const root = document.documentElement;
+    if (!mode) root.removeAttribute(surface);
+    else if (root.getAttribute(surface) !== mode) root.setAttribute(surface, mode);
+  }
+
 
   function isVisible(node) {
     return node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
@@ -87,13 +114,34 @@
   // Facebook's "What's on your mind?" row stays in the feed, separate from the header; QuietFeed's Create
   // button presses its composer. Found by its composer label near the top of the page; only the avatar's CDN
   // address (the header's profile picture) and whether a Photo control exists are reported.
+  function usable(control) {
+    return control?.isConnected && isVisible(control) &&
+      !control.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],:disabled,article,[role="article"],[role="dialog"],[aria-modal="true"]');
+  }
+
+  function canCreate() {
+    const focus = document.activeElement;
+    return !focus?.isContentEditable && !focus?.matches('input,textarea,select,[role="textbox"]') &&
+      ![...document.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog[open]')].some(isVisible);
+  }
+
+  function validComposer() {
+    return composer?.contains(composerControl) && usable(composerControl) &&
+      /^what['’]?s on your mind/i.test(controlLabel(composerControl));
+  }
+
+  function validPhoto(node) {
+    return node !== composerControl && composer?.contains(node) && usable(node) &&
+      /^(?:add )?photos?(?:\s*\/\s*videos?)?$/i.test(controlLabel(node));
+  }
+
   function syncComposer() {
-    if (!composer?.isConnected || !composerControl?.isConnected) {
+    if (!validComposer()) {
       composer?.removeAttribute(composerMarker);
       composer = composerControl = photoControl = undefined;
       for (const control of document.querySelectorAll('a[href], button, [role="button"], [role="textbox"], [tabindex]')) {
         if (control.closest('article, [role="article"], [role="dialog"]')) continue;
-        if (!isVisible(control) || !/^what['’]?s on your mind/i.test(controlLabel(control))) continue;
+        if (!usable(control) || !/^what['’]?s on your mind/i.test(controlLabel(control))) continue;
         if (control.getBoundingClientRect().top + scrollY > 400) continue;
         let row;
         for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
@@ -105,11 +153,10 @@
         if (!row) continue;
         composer = row;
         composerControl = control;
-        photoControl = [...row.querySelectorAll('a[href], button, [role="button"], label')]
-          .find(node => node !== control && /photo/i.test(controlLabel(node)));
         break;
       }
     }
+    photoControl = composer ? [...composer.querySelectorAll('a[href], button, [role="button"], label')].find(validPhoto) : undefined;
     // Earlier versions hid the row; never leave it hidden.
     composer?.removeAttribute(composerMarker);
 
@@ -118,7 +165,7 @@
     const source = image?.currentSrc || image?.src || image?.getAttribute('href') || image?.getAttribute('xlink:href') || '';
     const parsed = URL.parse(source);
     if (parsed?.protocol === 'https:' && /(^|\.)fbcdn\.net$/i.test(parsed.hostname)) avatar = parsed.href;
-    const report = composer ? { available: true, avatar, photos: !!photoControl } : { available: false };
+    const report = composer && canCreate() ? { available: true, avatar, photos: !!photoControl } : { available: false };
     const key = JSON.stringify(report);
     if (key !== lastComposerReport) {
       lastComposerReport = key;
@@ -183,8 +230,8 @@
     const label = (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
       .replace(/\s+/g, ' ').trim();
     if (/^home\b/i.test(label)) return 'home';
-    if (/^reels?\b/i.test(label)) return 'reels';
-    if (/^(watch|videos?)\b/i.test(label)) return 'watch';
+    if (/^(?:reels?|रील्स|రీల్స్|ريلز)(?=$|[\s,،])/iu.test(label)) return 'reels';
+    if (/^(?:watch|v[ií]d[eé]os?|वीडियो|వీడియోలు|فيديو)(?=$|[\s,،])/iu.test(label)) return 'watch';
     if (/^friends?\b/i.test(label)) return 'friends';
     if (/^groups?\b/i.test(label)) return 'groups';
     if (/^(messenger|messages?)\b/i.test(label)) return 'messages';
@@ -197,7 +244,7 @@
   // Only the number is read; a label without one reports nothing.
   function unreadCount(control) {
     const label = (control.getAttribute('aria-label') || control.getAttribute('title') || '').replace(/\s+/g, ' ');
-    const match = label.match(/(\d[\d,.]*)\s*\+?\s+(?:new|unread)\b/i);
+    const match = label.match(/(\d[\d,.]*)\s*\+?\s+(?:new|unread|nuev[oa]s?|sin leer|nouvelles?|non lu(?:e)?s?|nov[oa]s?|n[ãa]o lid[oa]s?)(?=$|[\s,.!])/iu);
     if (!match) return 0;
     const count = Number.parseInt(match[1].replace(/[,.]/g, ''), 10);
     return Number.isFinite(count) && count > 0 ? Math.min(count, 999) : 0;
@@ -273,6 +320,7 @@
 
   function sync() {
     pending = false;
+    syncSurface();
     syncPromotion();
     syncHeader();
     syncTabs();
@@ -341,7 +389,7 @@
     // QuietFeed's composer row presses Facebook's own composer or Photo control.
     compose(photos) {
       const control = photos ? photoControl : composerControl;
-      if (control?.isConnected) control.click();
+      if (validComposer() && canCreate() && (!photos || validPhoto(control))) control.click();
       else schedule();
     },
     // QuietFeed's Search: Facebook's own search page or control, never a constructed query.
@@ -367,12 +415,13 @@
   });
   new MutationObserver(schedule).observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style']
+    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open']
   });
   for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
     document.addEventListener(event, schedule);
   }
   window.addEventListener('pageshow', window.__quietfeedFacebook.refresh);
   window.addEventListener('resize', schedule);
+  window.addEventListener('popstate', schedule);
   window.__quietfeedFacebook.configure(options.footer !== false, !!options.promotion);
 })();

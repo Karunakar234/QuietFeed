@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-003 — Facebook shortcuts and Reel controls (2026-12-17)
+
+Facebook shortcuts and playback guards have focused JS coverage. Swift compilation, signed-in layout and live actions are pending. The Groups/Profile refresh band and Menu spacing need live inspection.
+
 ## QF-FB-APP-002 — Facebook glass navigation and Reels controls (2026-12-17)
 
 Facebook's app-style surface now uses short labelled glass tabs (Feed, Video, Friends, Alerts, More), a Discover segment for Friends/Groups, an expanded ordered More sheet, and a one-time route to Facebook's own Dark mode. Reels expose bounded glass play/pause, ±10-second, seek and mute controls that act only on the visible provider video. Build for testing passed; focused Swift tests pass 3/3 and Facebook Reels JS tests pass 38/38. Device validation remains pending.

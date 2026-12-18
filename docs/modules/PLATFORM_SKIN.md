@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-003 — Facebook shortcuts and Reel controls (2026-12-17)
+
+Home offers Create while Facebook exposes its composer. Revalidate the control and dialog state at tap time. Keep the original composer available. More searches all destinations including pinned ones, while the default grid omits pins. Feed outlines apply to semantic articles only in app-style mode. Hidden and background Reel controls stop fetching snapshots. The page rejects playback actions at half visibility or less and while dialogs are open.
+
 ## QF-FB-APP-002 — Facebook glass navigation and Reels controls
 
 Facebook's default bar uses four labelled destinations—Feed, Video, Friends and Alerts—plus More, keeping labels readable on narrow iPhones. Friends and Groups share a Discover segmented control. More presents unpinned destinations in a stable order and keeps Messenger and Settings outside the pinnable set. Reels read only position, duration, paused and muted state from the visible provider video; QuietFeed's glass controls invoke bounded play/pause, seek, skip and mute commands on that video. A one-time note links to Facebook's own Dark mode rather than recolouring provider content.

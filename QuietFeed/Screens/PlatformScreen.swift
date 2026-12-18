@@ -432,6 +432,8 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
+            let showReelControls = isFacebookReels && (reelHeaderShown || voiceOverEnabled)
+                && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
             let window = MiniPlayerLayout.Window(bounds: geo.size, keyboard: isKeyboardVisible,
                                                  largeText: dynamicTypeSize.isAccessibilitySize)
@@ -533,12 +535,15 @@ struct PlatformScreen: View {
                                 let facebookActive = model?.facebookActiveDestinationID
                                 VStack(spacing: Space.s8) {
                                     FacebookHeader(
-                                        title: isFacebookReels ? "Reels" : model?.facebookHeaderTitle,
+                                        title: isFacebookReels ? "Reels" : (PlatformTabs.facebookSections(for: facebookActive) == nil
+                                            ? model?.facebookHeaderTitle : "Discover"),
                                         showsWordmark: !isFacebookReels && facebookActive == "home",
                                         avatar: isFacebookReels ? nil : model?.facebookAvatarURL,
                                         isReels: isFacebookReels,
                                         alertsBadge: model?.facebookBadges["notifications"] ?? 0,
                                         alertsActive: facebookActive == "notifications",
+                                        composer: facebookActive == "home" ? model?.facebookComposer : nil,
+                                        onCompose: { model?.pressFacebookComposer(photos: $0) },
                                         onSearch: { model?.openFacebookSearch() },
                                         onAlerts: { openFacebookDestination("notifications") },
                                         onProfile: { openFacebookDestination("profile") },
@@ -662,7 +667,7 @@ struct PlatformScreen: View {
                 }
                 // Reels: cinematic glass controls (−10 s, play/pause, +10 s, position, mute) with the header and tabs.
                 .overlay {
-                    if isFacebookReels && (reelHeaderShown || voiceOverEnabled) && !minimized && !videoFullscreen {
+                    if showReelControls {
                         FacebookReelControls(
                             snapshot: reelSnapshot,
                             onToggle: { model?.facebookReelCommand("toggle"); showReelHeader() },
@@ -676,10 +681,11 @@ struct PlatformScreen: View {
                         .transition(.opacity)
                     }
                 }
-                .task(id: isFacebookReels && (reelHeaderShown || voiceOverEnabled)) {
-                    guard isFacebookReels && (reelHeaderShown || voiceOverEnabled) else { return }
+                .task(id: showReelControls) {
+                    guard showReelControls else { reelSnapshot = nil; return }
                     while !Task.isCancelled {
                         let snapshot = await model?.facebookReelSnapshot()
+                        guard !Task.isCancelled else { return }
                         if snapshot != reelSnapshot { reelSnapshot = snapshot }
                         try? await Task.sleep(for: .milliseconds(500))
                     }
@@ -997,8 +1003,7 @@ struct PlatformScreen: View {
             }
         }
         if platform.id == "facebook" {
-            // Facebook's app tab bar: the person's pinned tabs (Home, Reels, Friends, Marketplace, Notifications by
-            // default), then Menu, which opens every other destination. Tabs press Facebook's own link when the
+            // The person's pinned tabs, then More. Tabs press Facebook's own link when the
             // page has one, otherwise open their route in place. Badges are Facebook's own unread counts.
             let active = model?.facebookActiveDestinationID
             let pinned = PlatformTabs.facebookFooterIDs(stored: facebookFooterStored)
@@ -2020,7 +2025,7 @@ private struct FacebookReelControls: View {
                             .shadow(color: .black.opacity(0.6), radius: 2)
                         Spacer()
                         GlassCircleButton(symbol: snapshot.muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
-                                          label: snapshot.muted ? "Unmute" : "Mute", size: 36, action: onMute)
+                                          label: snapshot.muted ? "Unmute" : "Mute", size: 44, action: onMute)
                     }
                     Slider(value: Binding(get: { scrub ?? snapshot.progress }, set: { scrub = $0; onScrubbing() }),
                            in: 0...1) { editing in
@@ -2031,7 +2036,7 @@ private struct FacebookReelControls: View {
                     }
                     .tint(ObsidianGlass.cyan)
                     .accessibilityLabel("Playback position")
-                    .accessibilityValue(FacebookReels.Snapshot.clock(snapshot.time))
+                    .accessibilityValue(FacebookReels.Snapshot.clock(scrub.map { $0 * snapshot.duration } ?? snapshot.time))
                 }
                 .padding(.horizontal, Space.s16)
                 .padding(.vertical, Space.s8)
@@ -2096,6 +2101,8 @@ private struct FacebookHeader: View {
     /// Facebook's own unread notification count; a cyan dot marks the bell while there are any.
     var alertsBadge = 0
     var alertsActive = false
+    let composer: WebModel.FacebookComposer?
+    let onCompose: (Bool) -> Void
     let onSearch: () -> Void
     let onAlerts: () -> Void
     let onProfile: () -> Void
@@ -2113,12 +2120,11 @@ private struct FacebookHeader: View {
             }
             Group {
                 if showsWordmark {
-                    HStack(spacing: 6) {
+                    ViewThatFits(in: .horizontal) {
+                        Text("Facebook").font(.title3.weight(.bold)).fixedSize()
                         Image(systemName: "f.circle.fill")
                             .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(ObsidianGlass.cyan)
-                        Text("Facebook")
-                            .font(.title3.weight(.bold))
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Facebook")
@@ -2136,7 +2142,31 @@ private struct FacebookHeader: View {
             .accessibilityAddTraits(.isHeader)
             headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
             if !isReels {
-                alertsButton
+                if let composer {
+                    Menu {
+                        Button("Create post", systemImage: "square.and.pencil") { onCompose(false) }
+                        if composer.hasPhotos {
+                            Button("Add photos", systemImage: "photo.on.rectangle") { onCompose(true) }
+                        }
+                        Divider()
+                        Button("Notifications", systemImage: "bell", action: onAlerts)
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 23, weight: .medium))
+                            .foregroundStyle(ObsidianGlass.cyan)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .topTrailing) {
+                                if alertsBadge > 0 {
+                                    Circle().fill(ObsidianGlass.cyan).frame(width: 7, height: 7).padding(5)
+                                }
+                            }
+                    }
+                    .accessibilityLabel("Create or view notifications")
+                    .accessibilityValue(PlatformTabs.facebookBadgeText(alertsBadge).map { "\($0) new notifications" } ?? "")
+                } else {
+                    alertsButton
+                }
                 profileButton
             }
             headerButton("xmark", label: "Close Facebook", action: onClose)
@@ -2166,7 +2196,7 @@ private struct FacebookHeader: View {
                             .offset(x: 3, y: -2)
                     }
                 }
-                .frame(minWidth: 40, minHeight: 40)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(alertsBadge > 0 ? "Notifications, \(PlatformTabs.facebookBadgeText(alertsBadge) ?? "") new" : "Notifications")
@@ -2192,7 +2222,7 @@ private struct FacebookHeader: View {
                         .foregroundStyle(ObsidianGlass.primaryText)
                 }
             }
-            .frame(minWidth: 40, minHeight: 40)
+            .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Your Facebook profile")
@@ -2203,7 +2233,7 @@ private struct FacebookHeader: View {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(ObsidianGlass.primaryText)
-                .frame(minWidth: 40, minHeight: 40)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
