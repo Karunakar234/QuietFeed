@@ -75,9 +75,12 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   const playback=['Skip Intro','Skip Recap','Next Episode','Audio & Subtitles'].includes(item[0]);
   if (streamingDraft && !heading && (!playback || item[0]==='Next Episode' || el.matches('a,[role="link"]'))) continue;
   if (!displayed(el)) continue;
-  let player=null, video=null;
-  if (playback) {
-    player=el.closest(playerSelector) || el.closest('[role="toolbar"]');
+  // A guide in the player follows the channel. Site-wide navigation does not.
+  const guide=item[0]==='Live TV' && !heading;
+  const player=(playback || guide) ? el.closest(playerSelector) ||
+    (playback ? el.closest('[role="toolbar"]') : null) : null;
+  let video=null;
+  if (playback || player) {
     if (heading || !player || el.closest(preview) || el.closest(interruption)) continue;
     const videos=Array.from(player.querySelectorAll('video')).filter(v=>
       !v.closest(preview+', [hidden],[inert],[aria-hidden="true"]') && displayed(v));
@@ -97,13 +100,14 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   }
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
   if (!rect.width || !rect.height || style.visibility!=='visible' || style.display==='none' || style.opacity==='0') continue;
-  if (playback && (rect.bottom<=0 || rect.right<=0 || rect.top>=innerHeight || rect.left>=innerWidth)) continue;
+  if (player && (rect.bottom<=0 || rect.right<=0 || rect.top>=innerHeight || rect.left>=innerWidth)) continue;
   targets.set(item[0],{el,heading,player,video});
 }
 if (!selection) {
   window.__quietFeedShortcuts={id:requestID,url:location.href,items:new Map(
     Array.from(targets, ([key,{el,player,video}])=>[key,{
       ref:new WeakRef(el),href:el.href,
+      panel:key==='Live TV' ? el.getAttribute('aria-controls') : null,
       matchesPlayer:player ? rememberPlayer(player,video) : null
     }]))};
   return Array.from(targets.keys());
@@ -112,7 +116,12 @@ delete window.__quietFeedShortcuts;
 const original=previous.items.get(selection);
 const target=targets.get(selection);
 if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];
+if (!!original.matchesPlayer!==!!target.player) return [];
 if (original.matchesPlayer && !original.matchesPlayer(target.player,target.video)) return [];
+if (selection==='Live TV') {
+  if (original.panel!==target.el.getAttribute('aria-controls')) return [];
+  if (target.el.getAttribute('aria-expanded')==='true') return [selection];
+}
 if (target.heading) target.el.scrollIntoView({block:'center',behavior:'instant'});
 else target.el.click();
 return [selection];

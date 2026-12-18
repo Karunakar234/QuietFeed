@@ -2092,3 +2092,60 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     });
   }
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['tubi','pluto_tv'].includes(id)) continue;
+  for (const change of ['channel','video','player','preview','interruption','panel','expanded','unchanged']) {
+    test(id+' rechecks the player guide before pressing it: '+change,t=>{
+      const w=page('<div class="video-player"><video></video><div role="toolbar">'+
+        '<button aria-expanded="false" aria-controls="guide">Channel Guide</button></div></div>',base_url);
+      t.after(()=>w.close());
+      const video=media(w.document.querySelector('video'));
+      const button=w.document.querySelector('button');
+      let clicks=0;
+      button.onclick=()=>clicks++;
+      assert.deepEqual(siteItems(w),['Live TV']);
+      switch (change) {
+        case 'channel': video.currentSrc='another-channel'; break;
+        case 'video': video.replaceWith(w.document.createElement('video')); break;
+        case 'player': {
+          const player=video.parentElement;
+          const copy=player.cloneNode(false);
+          player.replaceWith(copy);
+          copy.append(...player.childNodes);
+          break;
+        }
+        case 'preview': video.dataset.preview='true'; break;
+        case 'interruption': video.classList.add('ad-interrupting'); break;
+        case 'panel': button.setAttribute('aria-controls','another-panel'); break;
+        case 'expanded': button.setAttribute('aria-expanded','true'); break;
+      }
+      const result=siteItems(w,false,'Live TV');
+      assert.equal(clicks,change==='unchanged'?1:0);
+      assert.deepEqual(result,['unchanged','expanded'].includes(change)?['Live TV']:[]);
+    });
+  }
+
+  test(id+' cancels a global guide shortcut moved into a player',t=>{
+    const w=page('<nav><button>Channel Guide</button></nav><div class="video-player"><video></video></div>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Live TV']);
+    w.document.querySelector('.video-player').append(w.document.querySelector('nav'));
+    assert.deepEqual(siteItems(w,false,'Live TV'),[]);
+    assert.equal(clicks,0);
+  });
+
+  test(id+' a global guide link still works after the channel changes',t=>{
+    const w=page('<nav><a href="/guide">TV Guide</a></nav><div class="video-player"><video></video></div>',base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    assert.deepEqual(siteItems(w),['Live TV']);
+    video.currentSrc='another-channel';
+    assert.deepEqual(siteItems(w,false,'Live TV'),['Live TV']);
+    assert.equal(clicks,1);
+  });
+}

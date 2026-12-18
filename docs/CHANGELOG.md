@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-127 — Live TV guide shortcuts (2026-12-18)
+
+Live TV shortcuts now leave expanded guides open and reject stale player controls after a channel or panel change. Site-wide guide links remain available.
+
 ## QF-126 — Streaming shortcuts and Facebook Create (2026-12-18)
 
 Facebook Create and Photo recheck controls before pressing them. Streaming shortcuts protect unsent drafts while keeping subtitle buttons available. Shortcuts reject faded, untappable containers and unresolved labels.

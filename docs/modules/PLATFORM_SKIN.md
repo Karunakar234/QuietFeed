@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-127 — Live TV guide shortcuts (2026-12-18)
+
+Live TV controls within recognized player containers reuse the playback shortcut checks for media identity, source, previews, interruptions and viewport position. Selection rechecks the player context and aria-controls value. A guide reporting aria-expanded=true already satisfies the request. Global links outside a player remain independent of the media.
+
 ## QF-126 — Streaming shortcuts and Facebook Create (2026-12-18)
 
 Facebook composer discovery and activation use the same control checks. A form submit or reset action cannot stand in for Create or Photo. A replacement photo label must be rediscovered before use. Streaming shortcuts recheck PageDraft on selection and suppress links and episode changes during edits. In-player subtitle and skip buttons remain eligible. All shortcut labels with aria-labelledby require complete references.

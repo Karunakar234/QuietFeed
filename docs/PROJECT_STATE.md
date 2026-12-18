@@ -1,5 +1,9 @@
 # Project State
 
+## QF-127 — Live TV guide shortcuts (2026-12-18)
+
+Simulated Tubi and Pluto TV guide buttons could activate after a channel change or close an expanded panel. The shortcut now checks the player and intended panel. Actual provider markup, channel switching and native playback remain unverified.
+
 ## QF-126 — Streaming shortcuts and Facebook Create (2026-12-18)
 
 Simulated Facebook Create and Photo controls could activate after becoming unavailable or taking on a submit action. Twitch and Crunchyroll fixtures also reproduced navigation with unsent text and stale labels. Live account behavior, the system picker and VoiceOver remain unverified.

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-127 — Live TV guide shortcuts (2026-12-18)
+
+Review Aha, ETV Win and Sun NXT search and player controls during episode transitions. On iPhone open a Tubi or Pluto TV guide, change channels, then retry the shortcut. Verify the guide stays open, playback continues and VoiceOver focus returns. Retain earlier device checks.
+
 ## QF-126 — Streaming shortcuts and Facebook Create (2026-12-18)
 
 Review Tubi and Pluto TV live guide and channel shortcuts during player changes. On iPhone verify Twitch draft retention and Crunchyroll episode navigation with subtitles. The Facebook composer checks below now have fixture coverage. Verify the real photo picker and dismissal without posting.
