@@ -1,5 +1,12 @@
 # Project State
 
+## QF-FB-APP-001 — Facebook app-style chrome (2026-12-17)
+
+The Facebook header, configurable tab bar, Menu sheet, unread badges, Messenger handoff and profile route work on the signed-in iPhone 17 simulator. Still unverified:
+- Physical device, iPad, landscape and Dynamic Type at accessibility sizes.
+- Non-English labels for badges, Reels and Video, which match English only.
+- Facebook's pull-to-refresh band stuck on Groups and Profile, and the empty gap above Menu, both seen before this change.
+
 ## QF-124 — Single-line message drafts (2026-12-17)
 
 X, Threads and LinkedIn simulations reproduced navigation away from single-line drafts and search overwriting a reused reply field. Live signed-in pages, localized labels and native resource loading remain unverified.

@@ -575,33 +575,81 @@ enum PlatformTabs {
         let paths: [String]
     }
 
+    /// Every Facebook destination QuietFeed can open. Each is pressed through Facebook's own link when the page
+    /// shows one (keeping its in-page routing and Back history), otherwise opened in place at its first path.
+    /// Reels and Video are separate, as in Facebook's iOS app; Profile is the signed-in person's own (`/me`).
     static let facebookDestinations = [
-        FacebookDestination(id: "home", title: "Home", symbol: "house.fill", paths: ["/", "/home.php"]),
-        FacebookDestination(id: "watch", title: "Video", symbol: "play.rectangle.on.rectangle", paths: ["/watch", "/reel", "/reels"]),
+        FacebookDestination(id: "home", title: "Home", symbol: "house", paths: ["/", "/home.php"]),
+        FacebookDestination(id: "reels", title: "Reels", symbol: "play.rectangle.on.rectangle", paths: ["/reel", "/reels"]),
+        FacebookDestination(id: "watch", title: "Video", symbol: "play.tv", paths: ["/watch"]),
         FacebookDestination(id: "friends", title: "Friends", symbol: "person.2", paths: ["/friends", "/friends/requests"]),
-        FacebookDestination(id: "groups", title: "Groups", symbol: "person.2.circle", paths: ["/groups", "/groups/feed"]),
+        FacebookDestination(id: "groups", title: "Groups", symbol: "person.3", paths: ["/groups", "/groups/feed"]),
+        FacebookDestination(id: "marketplace", title: "Marketplace", symbol: "storefront", paths: ["/marketplace"]),
+        FacebookDestination(id: "notifications", title: "Notifications", symbol: "bell", paths: ["/notifications", "/notifications.php"]),
         FacebookDestination(id: "messages", title: "Messages", symbol: "message", paths: ["/messages", "/messages/t"]),
-        FacebookDestination(id: "notifications", title: "Alerts", symbol: "bell", paths: ["/notifications", "/notifications.php"]),
-        FacebookDestination(id: "marketplace", title: "Market", symbol: "storefront", paths: ["/marketplace"]),
-        FacebookDestination(id: "menu", title: "Menu", symbol: "person.crop.circle", paths: ["/bookmarks", "/menu", "/me"])
+        FacebookDestination(id: "profile", title: "Profile", symbol: "person.crop.circle", paths: ["/profile.php", "/me"]),
+        FacebookDestination(id: "menu", title: "Menu", symbol: "line.3.horizontal", paths: ["/bookmarks", "/menu"])
     ]
 
-    /// The footer mirrors Facebook's iOS app tab bar. Messages and Marketplace stay reachable through
-    /// Facebook's own header, so they are recognized for routing but not repeated in the footer.
-    static let facebookFooterIDs = ["home", "watch", "friends", "groups", "notifications", "menu"]
+    /// Destinations the person can pin to the footer or open from the Menu sheet. Excluded:
+    /// - Messages: Facebook's mobile website shows only "Switch Over to Messenger" (simulator, 2026-12-17), so the
+    ///   header's Messages button explains that and offers the Messenger app instead.
+    /// - Video: Facebook's mobile website sends `/watch` to Reels, so a separate Video tab would duplicate Reels.
+    ///   It stays a recognized destination so `/watch` pages still highlight correctly.
+    /// - Menu: the footer always ends with QuietFeed's Menu (the More sheet).
+    static let facebookPinnableIDs = ["home", "reels", "friends", "groups", "marketplace", "notifications", "profile"]
+    /// Facebook's iOS app order: Home, Reels, Friends, Marketplace, Notifications, then Menu.
+    static let facebookDefaultFooterIDs = ["home", "reels", "friends", "marketplace", "notifications"]
+    static let facebookMaxPinnedTabs = 5
+    static let facebookFooterDefaultsKey = "facebookFooterTabs"
+
+    /// The pinned tabs from the stored comma-separated choice: known, unique, at most five, Home first when present.
+    /// An empty or unreadable choice falls back to the default.
+    static func facebookFooterIDs(stored: String?) -> [String] {
+        var seen = Set<String>()
+        let ids = (stored ?? "").split(separator: ",").map(String.init)
+            .filter { facebookPinnableIDs.contains($0) && seen.insert($0).inserted }
+        let chosen = Array(ids.prefix(facebookMaxPinnedTabs))
+        return chosen.isEmpty ? facebookDefaultFooterIDs : chosen
+    }
+
+    /// Unread counts are shown only where Facebook's own tab reports them; Home's "new posts" count is not
+    /// an unread state, so it is never badged.
+    static let facebookBadgeIDs: Set<String> = ["friends", "groups", "marketplace", "notifications", "messages", "menu"]
+
+    /// The short badge text: the count, or "99+".
+    static func facebookBadgeText(_ count: Int) -> String? {
+        guard count > 0 else { return nil }
+        return count > 99 ? "99+" : String(count)
+    }
+
+    /// The header title for the current page: the destination's name, "Search" on Facebook's search pages,
+    /// nothing on Home (the header shows Facebook's name there) or on pages QuietFeed doesn't recognize.
+    static func facebookHeaderTitle(for url: URL?, profilePath: String? = nil) -> String? {
+        guard url?.scheme == "https", let host = url?.host,
+              ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host) else { return nil }
+        if let path = url?.path, path == "/search" || path.hasPrefix("/search/") { return "Search" }
+        guard let id = activeFacebookDestinationID(for: url, profilePath: profilePath), id != "home" else { return nil }
+        return facebookDestinations.first { $0.id == id }?.title
+    }
 
     /// The destination's first path on the current Facebook host (m.facebook.com when unknown).
     static func facebookURL(for destination: FacebookDestination, currentURL: URL?) -> URL? {
         let hosts = ["facebook.com", "m.facebook.com", "www.facebook.com"]
         let host = currentURL?.host.flatMap { hosts.contains($0) ? $0 : nil } ?? "m.facebook.com"
         guard let path = destination.paths.first else { return nil }
-        return URL(string: "https://\(host)\(path == "/" ? "/" : path + "/")")
+        // A page file (`/profile.php`) takes no trailing slash; Facebook reports a broken link for one.
+        let suffix = path == "/" || path.hasSuffix(".php") ? "" : "/"
+        return URL(string: "https://\(host)\(path)\(suffix)")
     }
 
-    static func activeFacebookDestinationID(for url: URL?) -> String? {
+    /// `profilePath`: where the person's own profile landed after QuietFeed opened it (Facebook moves
+    /// `/profile.php` to the person's profile address). Held in memory only by `WebModel`.
+    static func activeFacebookDestinationID(for url: URL?, profilePath: String? = nil) -> String? {
         guard url?.scheme == "https", let host = url?.host,
               ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host) else { return nil }
         let path = "/" + (url?.path.split(separator: "/").joined(separator: "/") ?? "")
+        if let profilePath, path != "/", path == profilePath { return "profile" }
         return facebookDestinations.first { destination in
             destination.paths.contains { prefix in
                 prefix == path || (prefix != "/" && path.hasPrefix(prefix + "/"))

@@ -1,5 +1,19 @@
 # Development Changelog
 
+## QF-FB-APP-001 — Facebook app-style header, tabs and Menu (2026-12-17)
+
+Facebook in QuietFeed now has an app-style header and tab bar.
+- **Header:** "facebook" on Home, the page title elsewhere, Back except on Home, Create, Search, Messages, your profile picture and Close. Create presses Facebook's own composer, which is back in the feed.
+- **Tab bar:** five tabs you choose (Home, Reels, Friends, Marketplace and Notifications by default), then Menu. Tabs show Facebook's own unread counts, and tapping the current tab again scrolls to the top.
+- **Menu:** a native sheet with every other destination, Facebook's own Menu and Customize Tabs.
+- **Fixes from a simulator audit:**
+  - Profile used `/me/`, which Facebook rejects as a broken link.
+  - Messages did nothing; Facebook's website offers only "Switch Over to Messenger", so it is now an explained Messenger handoff.
+  - Video was really Reels, so it is no longer offered separately.
+  - Reels had no way back to the tabs; they now return with the header.
+
+Facebook's bar and tab-strip script moved to `Scripts/FacebookChrome.js`, with its first tests.
+
 ## QF-124 — Single-line message drafts (2026-12-17)
 
 Website search skips recognized single-line message fields. Social shortcuts and search links wait while those fields contain an unsent draft.

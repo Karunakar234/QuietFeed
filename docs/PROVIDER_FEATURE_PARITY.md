@@ -126,8 +126,32 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only. Instagram has no verified query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
 
 ### facebook
-- Live bottom destination bridge (Home, Watch, Friends, Groups, Messages, Alerts, Marketplace, Menu as present). Open-app promotion hiding.
-- Search: candidate `m.facebook.com/search/top/?q=`. Messenger hands off (provider restricted to the app).
+- **App-style chrome (QF-FB-APP-001, 2026-12-17):** `Scripts/FacebookChrome.js`, `FacebookHeader`, `FacebookMoreSheet`. Simulator-verified while signed in (iPhone 17); jsdom and Swift tests cover the logic.
+  - **Header:**
+    - "facebook" on Home; the page title elsewhere (Reels, Friends, Groups, Marketplace, Notifications, Profile, Menu, Search).
+    - Back except on Home.
+    - Create appears only while Facebook offers its composer, and presses it. Facebook's "What's on your mind?" row stays in the feed.
+    - Search opens Facebook's own search.
+    - Messages, your profile picture (Facebook's CDN only, kept in memory) and Close.
+  - **Tab bar:**
+    - Up to five tabs you choose from Home, Reels, Friends, Groups, Marketplace, Notifications and Profile. The default is Facebook's app order. Stored locally as `facebookFooterTabs`.
+    - Then Menu, which opens a native sheet with the other destinations, Facebook's own Menu and Customize Tabs. Menu is highlighted on pages without their own tab.
+    - Tapping the current tab scrolls to the top.
+    - Badges show only unread counts that Facebook announces in its own tab labels (English "N new" or "N unread"). Home's new-post count is never shown as a badge.
+  - **Routing:** a tab presses Facebook's own link when the page has one, otherwise opens the route in place. Profile opens at `/profile.php`, because `/me/` gives Facebook's broken-link page. The address Facebook redirects to is recognized for the rest of the session, in memory only.
+  - **Reels:** the header and tab bar show for 3 s on arrival and on each tap, then leave the reel edge to edge.
+- **Restricted by Facebook's mobile website:**
+  - **Messages:** only "Switch Over to Messenger" is offered (simulator, 2026-12-17). QuietFeed explains this and offers the Messenger app; it never reads or simulates conversations.
+  - **Video:** `/watch` opens Reels, so there is no separate Video tab.
+  - **Facebook's own content and actions:** posts, Stories, reactions, comments, sharing, saving, hide and report, friend requests, groups, Marketplace listings, notifications, search results, profile editing, settings and logout all stay on Facebook's pages and use its own controls. QuietFeed doesn't recreate them or act on your behalf.
+- **Known issues:**
+  - Facebook's refresh band stays visible at the top of Groups and Profile.
+  - There is an empty gap above Facebook's Menu page.
+  - On Create post, Facebook's own bar sits under QuietFeed's header; it is kept because it holds the Post button.
+  - Labels are matched in English only.
+- **Device pending:** a physical iPhone, iPad, landscape, Dynamic Type at accessibility sizes, VoiceOver and slow networks.
+- Open-app promotion hiding, as before.
+- Search: candidate `m.facebook.com/search/top/?q=`.
 - Blocker: simulator exit during Facebook load (QF-SOCIAL-017); needs signed-in device run.
 - Reels (QF-FB-REELS-001, 2026-12-14). Facebook's own web player and controls in the existing signed-in WKWebView; `Scripts/FacebookReels.js` coordinates playback, `FacebookReels` validates its reports. Status per item:
   - **Implemented, fixture-tested, device pending (IVP):**

@@ -402,3 +402,11 @@ In-page skins: only YouTube and YouTube Music have Obsidian Glass page skins. Th
 ## QF-SOCIAL-011 — Facebook capsule navigation
 
 Facebook defaults to a compact QuietFeed header with Back, page actions and Close. Keep the Hide header preference available for the edge-to-edge layout. The glass footer uses the live Facebook links found in a fully matched navigation row and replaces that row only when every control has a supported destination. It preserves the site's own navigation when the row cannot be matched or a composer, dialog or fullscreen presentation takes focus. Stay in QuietFeed can hide a fixed, standalone Open app promotion linked to Facebook's app. The Facebook feed keeps its own theme and Ads-only filtering. The signed-in layout, routes and promotion markup still need device verification.
+
+## QF-FB-APP-001 — Facebook app-style chrome
+
+- **Script:** `Scripts/FacebookChrome.js`, formerly a Swift literal. It receives `window.__quietfeedFacebookOptions` (destinations, replaceHeader, footer, promotion), which WebModel adds before it. It reports `facebookNavigation {ids, badges}` and `facebookComposer`.
+- **Routing:** `PlatformTabs` owns destinations, pinnable tabs, `facebookFooterIDs(stored:)`, badge text and header titles. `WebModel` keeps `facebookBadges`, `facebookAvatarURL` and `facebookProfilePath` in memory, and has `scrollFacebookToTop`.
+- **Screens:** `PlatformScreen` draws `FacebookHeader` and the tab bar (`PlatformNavigationBar.Item.badge`). `Screens/FacebookMoreSheet.swift` holds the Menu sheet and the tab editor.
+- **Composer:** the `data-quietfeed-facebook-composer` marker is no longer set; it is only removed, so Facebook's composer row stays in the feed.
+

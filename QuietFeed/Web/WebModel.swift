@@ -114,6 +114,32 @@ final class WebModel: NSObject {
         let hasPhotos: Bool
     }
     private(set) var facebookComposer: FacebookComposer?
+    /// The signed-in person's picture for the header's Profile button, kept in memory only (never stored or logged).
+    private(set) var facebookAvatarURL: URL?
+    /// Unread counts Facebook shows in its own tab labels, by destination ID (QuietFeed's footer badges).
+    private(set) var facebookBadges: [String: Int] = [:]
+
+    /// Only whole, positive counts for recognized badge destinations; anything else is dropped.
+    nonisolated static func facebookBadges(_ raw: Any?, recognized: Set<String>) -> [String: Int] {
+        guard let raw = raw as? [String: Any] else { return [:] }
+        var badges: [String: Int] = [:]
+        for (id, value) in raw.prefix(PlatformTabs.facebookDestinations.count)
+        where recognized.contains(id) && PlatformTabs.facebookBadgeIDs.contains(id) {
+            guard let number = value as? NSNumber, number.doubleValue == number.doubleValue.rounded() else { continue }
+            let count = number.intValue
+            if count > 0 { badges[id] = min(count, 999) }
+        }
+        return badges
+    }
+
+    /// Scrolls the page back to its top, as re-tapping the current tab does in Facebook's app.
+    func scrollFacebookToTop(animated: Bool) {
+        #if canImport(UIKit)
+        guard platform.id == "facebook", !hasShutdown else { return }
+        let scrollView = webView.scrollView
+        scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: animated)
+        #endif
+    }
     /// The visible reel's playback state while a Facebook Reels page is open; nil elsewhere.
     private(set) var facebookReels: FacebookReels.Status?
     /// Counts Likes Facebook confirmed after a double tap; the screen animates on each change.
@@ -215,9 +241,37 @@ final class WebModel: NSObject {
     }
     @ObservationIgnored private var tiktokPromotionConfiguration = "false"
 
+    /// The person's own profile address, learned when QuietFeed opens Profile and Facebook redirects it
+    /// (so the header keeps its "Profile" title). Memory only: never stored, logged or reported.
+    private(set) var facebookProfilePath: String?
+    @ObservationIgnored private var facebookProfileExpected: Date?
+
+    /// The current Facebook destination, including the person's own profile address once learned.
+    var facebookActiveDestinationID: String? {
+        PlatformTabs.activeFacebookDestinationID(for: currentURL, profilePath: facebookProfilePath)
+    }
+    var facebookHeaderTitle: String? {
+        PlatformTabs.facebookHeaderTitle(for: currentURL, profilePath: facebookProfilePath)
+    }
+
+    private func noteFacebookProfile(_ url: URL?) {
+        guard platform.id == "facebook", let expected = facebookProfileExpected else { return }
+        guard Date() < expected else { facebookProfileExpected = nil; return }
+        guard url?.scheme == "https", let host = url?.host,
+              ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host),
+              let path = url.map({ "/" + $0.path.split(separator: "/").joined(separator: "/") }), path != "/" else { return }
+        // Still on the request (`/profile.php` without an id) or a known section: keep waiting for the redirect.
+        if path == "/profile.php" && url?.query == nil { return }
+        if PlatformTabs.activeFacebookDestinationID(for: url) != nil && path != "/profile.php" { return }
+        facebookProfilePath = path == "/profile.php" ? nil : path
+        facebookProfileExpected = nil
+    }
+
     func pressFacebookDestination(_ id: String) {
         guard !hasShutdown,
               let destination = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return }
+        // Facebook redirects the profile request to the person's own address; recognize it for a few seconds.
+        facebookProfileExpected = id == "profile" ? Date().addingTimeInterval(15) : nil
         if facebookNavigationIDs.contains(id) {
             // Facebook's own link: keeps its in-page routing and Back history.
             webView.evaluateJavaScript("window.__quietfeedFacebook?.press('\(id)')")
@@ -734,6 +788,7 @@ final class WebModel: NSObject {
                 MainActor.assumeIsolated {
                     guard let self, !self.hasShutdown else { return }
                     self.currentURL = value
+                    self.noteFacebookProfile(value)
                     self.urlChanged(value)
                 }
             },
@@ -1707,369 +1762,23 @@ final class WebModel: NSObject {
         return "true, \(hidePromotion)"
     }
 
+    /// Facebook's app-style chrome script (`Scripts/FacebookChrome.js`), preceded by its options: the
+    /// destinations it may recognize, whether QuietFeed's header replaces Facebook's, and the footer and
+    /// Stay in QuietFeed settings.
     private static func facebookChromeSource(_ rules: [FilterRule], replacesHeader: Bool) -> String {
-        guard let data = try? JSONEncoder().encode(PlatformTabs.facebookDestinations),
-              let destinations = String(data: data, encoding: .utf8) else { return "" }
-        return #"""
-        (function () {
-          const hosts = ['facebook.com', 'm.facebook.com', 'www.facebook.com'];
-          if (location.protocol !== 'https:' || !hosts.includes(location.hostname)) return;
-          const destinations = \#(destinations);
-          const navMarker = 'data-quietfeed-facebook-navigation';
-          const promoMarker = 'data-quietfeed-facebook-promotion';
-          const headerMarker = 'data-quietfeed-facebook-header';
-          const tabsMarker = 'data-quietfeed-facebook-tabs';
-          const composerMarker = 'data-quietfeed-facebook-composer';
-          const destinationControls = 'a[href], button, [role="button"], [role="tab"]';
-          let footerEnabled = false;
-          let hidePromotion = false;
-          let replaceHeader = \#(replacesHeader);
-          let searching = false;
-          let header;
-          let searchControl;
-          let tabs;
-          let composer;
-          let composerControl;
-          let photoControl;
-          let lastComposerReport;
-          let row;
-          let links = new Map();
-          let pending = false;
-          let lastReport;
-          const style = document.createElement('style');
-          style.textContent = `[${navMarker}], [${promoMarker}], [${headerMarker}], [${tabsMarker}], [${composerMarker}] { display: none !important; }`;
-          document.head.appendChild(style);
-
-          function isVisible(node) {
-            return node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
-          }
-
-          // Controls inside a row QuietFeed hid itself still count, so the row is not lost and re-shown.
-          function isShown(node) {
-            return !!node.closest(`[${navMarker}], [${tabsMarker}]`) || isVisible(node);
-          }
-
-          function destinationCount(node) {
-            const ids = new Set();
-            for (const control of node.querySelectorAll(destinationControls)) {
-              const id = isShown(control) && destinationID(control);
-              if (id) ids.add(id);
-            }
-            return ids.size;
-          }
-
-          // Facebook's tab strip under its top bar (Home, Video, Friends, ...): QuietFeed's footer
-          // replaces it. Found by position: a compact full-width strip at the top of the page that
-          // holds at least three recognized destinations.
-          function syncTabs() {
-            if (!tabs?.isConnected || destinationCount(tabs) < 3) {
-              tabs?.removeAttribute(tabsMarker);
-              tabs = undefined;
-              for (const control of document.querySelectorAll(destinationControls)) {
-                if (control.closest('article, [role="article"], [role="dialog"]')) continue;
-                if (!isVisible(control) || !destinationID(control)) continue;
-                if (control.getBoundingClientRect().top + scrollY > 260) continue;
-                let strip;
-                for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
-                  if (candidate === document.body || candidate === document.documentElement) break;
-                  const rect = candidate.getBoundingClientRect();
-                  if (rect.height > 90) break;
-                  if (rect.width >= innerWidth * 0.9 && destinationCount(candidate) >= 3) strip = candidate;
-                }
-                if (!strip) continue;
-                tabs = strip;
-                break;
-              }
-            }
-            const hide = tabs && replaceHeader;
-            if (hide && !tabs.hasAttribute(tabsMarker)) tabs.setAttribute(tabsMarker, '');
-            if (!hide) tabs?.removeAttribute(tabsMarker);
-          }
-
-          function controlLabel(control) {
-            return (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
-              .replace(/\s+/g, ' ').trim();
-          }
-
-          // Facebook's "What's on your mind?" row (avatar, composer, Photo) moves into QuietFeed's header.
-          // Found by its composer label near the top of the page; only the avatar's CDN address and
-          // whether a Photo control exists are reported.
-          function syncComposer() {
-            if (!composer?.isConnected || !composerControl?.isConnected) {
-              composer?.removeAttribute(composerMarker);
-              composer = composerControl = photoControl = undefined;
-              for (const control of document.querySelectorAll('a[href], button, [role="button"], [role="textbox"], [tabindex]')) {
-                if (control.closest('article, [role="article"], [role="dialog"]')) continue;
-                if (!isVisible(control) || !/^what['’]?s on your mind/i.test(controlLabel(control))) continue;
-                if (control.getBoundingClientRect().top + scrollY > 400) continue;
-                let row;
-                for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
-                  if (candidate === document.body || candidate === document.documentElement) break;
-                  const rect = candidate.getBoundingClientRect();
-                  if (rect.height > 110) break;
-                  if (rect.width >= innerWidth * 0.9) row = candidate;
-                }
-                if (!row) continue;
-                composer = row;
-                composerControl = control;
-                photoControl = [...row.querySelectorAll('a[href], button, [role="button"], label')]
-                  .find(node => node !== control && /photo/i.test(controlLabel(node)));
-                break;
-              }
-            }
-            const hide = composer && replaceHeader;
-            if (hide && !composer.hasAttribute(composerMarker)) composer.setAttribute(composerMarker, '');
-            if (!hide) composer?.removeAttribute(composerMarker);
-
-            let avatar = '';
-            const image = composer?.querySelector('img, image');
-            const source = image?.currentSrc || image?.src || image?.getAttribute('href') || image?.getAttribute('xlink:href') || '';
-            const parsed = URL.parse(source);
-            if (parsed?.protocol === 'https:' && /(^|\.)fbcdn\.net$/i.test(parsed.hostname)) avatar = parsed.href;
-            const report = composer ? { available: true, avatar, photos: !!photoControl } : { available: false };
-            const key = JSON.stringify(report);
-            if (key !== lastComposerReport) {
-              lastComposerReport = key;
-              window.webkit.messageHandlers.stillfeed.postMessage({ type: 'facebookComposer', ...report });
-            }
-          }
-
-          function isSearchControl(control) {
-            const label = (control.getAttribute('aria-label') || control.getAttribute('title') || '').trim();
-            if (/^search\b/i.test(label)) return true;
-            if (!(control instanceof HTMLAnchorElement)) return false;
-            const path = URL.parse(control.href)?.pathname || '';
-            return /^\/search\/?$/.test(path);
-          }
-
-          // Facebook's own top bar (logo, create, search, Messenger) is replaced by QuietFeed's header.
-          // It is the outermost compact, full-width strip near the top that holds Facebook's Search.
-          function syncHeader() {
-            if (!header?.isConnected || !searchControl?.isConnected) {
-              header?.removeAttribute(headerMarker);
-              header = undefined;
-              searchControl = undefined;
-              for (const control of document.querySelectorAll('a[href], button, [role="button"]')) {
-                if (control.closest('article, [role="article"], [role="dialog"], main, [role="main"]')) continue;
-                if (!isVisible(control) || !isSearchControl(control)) continue;
-                if (control.getBoundingClientRect().top > 160) continue;
-                let strip;
-                for (let depth = 0, candidate = control.parentElement; depth < 10 && candidate; depth++, candidate = candidate.parentElement) {
-                  if (candidate === document.body || candidate === document.documentElement) break;
-                  if (candidate.matches('main, [role="main"], article, [role="article"]')) break;
-                  const rect = candidate.getBoundingClientRect();
-                  if (rect.height > 72) break;
-                  if (rect.width >= innerWidth * 0.9 && rect.top < 120) strip = candidate;
-                }
-                if (!strip) continue;
-                header = strip;
-                searchControl = control;
-                break;
-              }
-            }
-            // Keep Facebook's bar visible while a field inside it (its search box) is in use.
-            const focused = header?.contains(document.activeElement);
-            const hide = header && replaceHeader && !focused && !searching;
-            if (hide && !header.hasAttribute(headerMarker)) header.setAttribute(headerMarker, '');
-            if (!hide) header?.removeAttribute(headerMarker);
-          }
-
-          function destinationID(control) {
-            if (control instanceof HTMLAnchorElement) {
-              const url = URL.parse(control.href);
-              if (url && url.protocol === 'https:' && hosts.includes(url.hostname) &&
-                  (!control.target || control.target === '_self') && !control.hasAttribute('download')) {
-                const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
-                if (!(path === '/watch' && url.searchParams.has('v'))) {
-                  const route = destinations.find(destination => destination.paths.some(prefix =>
-                    path === prefix || (prefix !== '/' && path.startsWith(prefix + '/'))
-                  ))?.id;
-                  if (route) return route;
-                }
-              }
-            }
-            const label = (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
-              .replace(/\s+/g, ' ').trim();
-            if (/^home\b/i.test(label)) return 'home';
-            if (/^(watch|video|reels?)\b/i.test(label)) return 'watch';
-            if (/^friends?\b/i.test(label)) return 'friends';
-            if (/^groups?\b/i.test(label)) return 'groups';
-            if (/^(messenger|messages?)\b/i.test(label)) return 'messages';
-            if (/^(notifications?|alerts?)\b/i.test(label)) return 'notifications';
-            if (/^marketplace\b/i.test(label)) return 'marketplace';
-            if (/^menu\b/i.test(label)) return 'menu';
-          }
-
-          function findLinks(candidate) {
-            const found = new Map();
-            // Notification badges and menu buttons can sit inside the same navigation row. They
-            // are not destinations themselves, so inspect only recognized provider anchors.
-            for (const control of candidate.querySelectorAll(destinationControls)) {
-              if (!isShown(control)) continue;
-              const id = destinationID(control);
-              if (!id || found.has(id)) continue;
-              found.set(id, control);
-            }
-            if (found.has('home') && found.size >= 4 && found.size <= 8) return found;
-          }
-
-          function navigationCandidates() {
-            const candidates = new Set(document.querySelectorAll('nav, [role="navigation"], [role="tablist"]'));
-            if (row?.isConnected) candidates.add(row);
-            if (tabs?.isConnected) candidates.add(tabs);
-            // Facebook sometimes renders its primary strip as plain divs. Walk up from recognized
-            // visible links and consider only compact ancestors outside feed content and dialogs.
-            for (const control of document.querySelectorAll(destinationControls)) {
-              if (!isVisible(control) || !destinationID(control)) continue;
-              for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
-                if (candidate === document.body || candidate === document.documentElement) break;
-                if (candidate.matches('article, [role="article"], [role="dialog"], main, [role="main"]')) break;
-                const rect = candidate.getBoundingClientRect();
-                if (rect.width > 0 && rect.height >= 40 && rect.height <= 160) candidates.add(candidate);
-              }
-            }
-            return candidates;
-          }
-
-          function syncPromotion() {
-            const promotions = new Set();
-            if (hidePromotion) {
-              for (const control of document.querySelectorAll('a[href], button, [role="button"]')) {
-                if (control.closest('article, [role="article"], [role="dialog"], form')) continue;
-                const label = (control.getAttribute('aria-label') || control.textContent).trim();
-                if (!/^open app$/i.test(label)) continue;
-
-                let banner;
-                for (let depth = 0, candidate = control; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
-                  const position = getComputedStyle(candidate).position;
-                  if (!['fixed', 'sticky'].includes(position)) continue;
-                  const actions = [...candidate.querySelectorAll('a[href], button, [role="button"]')];
-                  if (actions.every(action => action === control || action.contains(control) || control.contains(action))) {
-                    banner = candidate;
-                  }
-                  break;
-                }
-                if (banner) {
-                  promotions.add(banner);
-                  continue;
-                }
-
-                // Facebook can render the promotion as a plain button or wrap it with extra actions.
-                // Hiding the exact-label control is the safe fallback when the whole banner is ambiguous.
-                promotions.add(control);
-              }
-            }
-            // Facebook may reuse these elements as its routes and prompts change.
-            for (const node of document.querySelectorAll(`[${promoMarker}]`)) {
-              if (!promotions.has(node)) node.removeAttribute(promoMarker);
-            }
-            for (const node of promotions) {
-              if (!node.hasAttribute(promoMarker)) node.setAttribute(promoMarker, '');
-            }
-          }
-
-          function sync() {
-            pending = false;
-            syncPromotion();
-            syncHeader();
-            syncTabs();
-            syncComposer();
-            let nextRow;
-            let nextLinks;
-            const focus = document.activeElement;
-            const editing = focus?.isContentEditable || focus?.matches('input, textarea, select');
-            const blocked = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].some(isVisible);
-            if (footerEnabled && !editing && !blocked && !document.fullscreenElement && !document.webkitFullscreenElement) {
-              for (const candidate of navigationCandidates()) {
-                // The positional tab strip may sit inside Facebook's main region; it is still navigation.
-                if (candidate !== tabs && candidate.closest('article, [role="article"], [role="dialog"], main, [role="main"]')) continue;
-                if (candidate !== row && candidate !== tabs && !isVisible(candidate)) continue;
-                const found = findLinks(candidate);
-                if (!found) continue;
-                nextRow = candidate;
-                nextLinks = found;
-                break;
-              }
-            }
-            if (row !== nextRow) row?.removeAttribute(navMarker);
-            row = nextRow;
-            links = nextLinks || new Map();
-            if (row && !row.hasAttribute(navMarker)) row.setAttribute(navMarker, '');
-            const ids = [...links.keys()].sort();
-            const report = ids.join(',');
-            if (report !== lastReport) {
-              lastReport = report;
-              window.webkit.messageHandlers.stillfeed.postMessage({type: 'facebookNavigation', ids});
-            }
-          }
-
-          function schedule() {
-            if (pending) return;
-            pending = true;
-            requestAnimationFrame(sync);
-          }
-
-          window.__quietfeedFacebook = {
-            configure(footer, promotion) {
-              footerEnabled = footer;
-              hidePromotion = promotion;
-              schedule();
-            },
-            refresh() {
-              lastReport = undefined;
-              lastComposerReport = undefined;
-              searching = false;
-              schedule();
-            },
-            setHeaderReplaced(value) {
-              replaceHeader = value;
-              schedule();
-            },
-            press(id) {
-              const link = links.get(id);
-              if (link?.isConnected && destinationID(link) === id) link.click();
-              else schedule();
-            },
-            // QuietFeed's composer row presses Facebook's own composer or Photo control.
-            compose(photos) {
-              const control = photos ? photoControl : composerControl;
-              if (control?.isConnected) control.click();
-              else schedule();
-            },
-            // QuietFeed's Search: Facebook's own search page or control, never a constructed query.
-            search() {
-              if (searchControl?.isConnected && searchControl instanceof HTMLAnchorElement) {
-                location.assign(searchControl.href);
-              } else if (searchControl?.isConnected) {
-                // A button opens Facebook's in-bar search field, so show the bar while it is in use.
-                searching = true;
-                header?.removeAttribute(headerMarker);
-                searchControl.click();
-              } else {
-                location.assign('/search/');
-              }
-            }
-          };
-          document.addEventListener('focusout', event => {
-            if (searching && !(header && header.contains(event.relatedTarget))) {
-              setTimeout(() => {
-                if (!header?.contains(document.activeElement)) { searching = false; schedule(); }
-              }, 300);
-            }
-          });
-          new MutationObserver(schedule).observe(document.documentElement, {
-            childList: true, subtree: true, characterData: true, attributes: true,
-            attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style']
-          });
-          for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
-            document.addEventListener(event, schedule);
-          }
-          window.addEventListener('pageshow', window.__quietfeedFacebook.refresh);
-          window.addEventListener('resize', schedule);
-          window.__quietfeedFacebook.configure(\#(facebookChromeOptions(rules)));
-        })();
-        """#
+        struct Options: Encodable {
+            let destinations: [PlatformTabs.FacebookDestination]
+            let replaceHeader: Bool
+            let footer: Bool
+            let promotion: Bool
+        }
+        let options = Options(destinations: PlatformTabs.facebookDestinations, replaceHeader: replacesHeader,
+                              footer: true, promotion: rules.contains { $0.key == "stay_in_quietfeed" })
+        guard let data = try? JSONEncoder().encode(options),
+              let json = String(data: data, encoding: .utf8) else { return "" }
+        return "window.__quietfeedFacebookOptions = \(json);\n" + facebookChromeScript
     }
+    static let facebookChromeScript = BundledScript.source("FacebookChrome")
 
     /// Facebook's and Instagram's "Get the full experience" / "Open the app" pop-ups (they also appear over Reels).
     /// Only a dialog that is about the app is touched. Its own Close / Not now control is pressed first so the site
@@ -2784,6 +2493,8 @@ final class WebModel: NSObject {
             let available = Set(PlatformTabs.facebookDestinations.map(\.id))
             let recognized = Set(ids).intersection(available)
             if facebookNavigationIDs != recognized { facebookNavigationIDs = recognized }
+            let badges = Self.facebookBadges(body["badges"], recognized: recognized)
+            if facebookBadges != badges { facebookBadges = badges }
         case "facebookReels":
             guard platform.id == "facebook", message.webView === webView, message.frameInfo.isMainFrame,
                   ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host),
@@ -2822,6 +2533,8 @@ final class WebModel: NSObject {
                                    hasPhotos: body["photos"] as? Bool ?? false)
                 : nil
             if facebookComposer != composer { facebookComposer = composer }
+            // Kept across pages without the composer; replaced only by a new valid picture.
+            if let avatar = composer?.avatar, avatar != facebookAvatarURL { facebookAvatarURL = avatar }
         case "hidden":
             guard let count = body["count"] as? NSNumber else { return }
             let bounded = min(max(count.intValue, 0), Self.maxHiddenPerMessage)

@@ -546,21 +546,68 @@ import UIKit
 
     @Test func facebookLiveNavigationMatchesTheAppStyleDestinations() {
         #expect(PlatformTabs.facebookDestinations.map(\.id) == [
-            "home", "watch", "friends", "groups", "messages", "notifications", "marketplace", "menu"
+            "home", "reels", "watch", "friends", "groups", "marketplace", "notifications", "messages", "profile", "menu"
         ])
-        // The footer follows Facebook's iOS tab bar; Messages and Marketplace stay in Facebook's header.
-        #expect(PlatformTabs.facebookFooterIDs == ["home", "watch", "friends", "groups", "notifications", "menu"])
         // The header's profile photo is accepted only from Facebook's HTTPS image CDN.
         #expect(WebModel.facebookAvatarURL("https://scontent.xx.fbcdn.net/v/p.jpg") != nil)
         #expect(WebModel.facebookAvatarURL("http://scontent.xx.fbcdn.net/v/p.jpg") == nil)
         #expect(WebModel.facebookAvatarURL("https://fbcdn.net.example.com/p.jpg") == nil)
         #expect(WebModel.facebookAvatarURL("https://example.com/p.jpg") == nil)
         #expect(WebModel.facebookAvatarURL(nil) == nil)
-        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/")) == "home")
-        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/friends/requests/")) == "friends")
-        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/groups/feed/")) == "groups")
-        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://m.facebook.com/messages/t/123")) == "messages")
-        #expect(PlatformTabs.activeFacebookDestinationID(for: URL(string: "https://example.com/")) == nil)
+        let active = { PlatformTabs.activeFacebookDestinationID(for: URL(string: $0)) }
+        #expect(active("https://m.facebook.com/") == "home")
+        #expect(active("https://m.facebook.com/friends/requests/") == "friends")
+        #expect(active("https://m.facebook.com/groups/feed/") == "groups")
+        #expect(active("https://m.facebook.com/messages/t/123") == "messages")
+        #expect(active("https://m.facebook.com/reel/123/") == "reels")
+        #expect(active("https://m.facebook.com/watch/") == "watch")
+        #expect(active("https://m.facebook.com/marketplace/item/1/") == "marketplace")
+        #expect(active("https://m.facebook.com/me/") == "profile")
+        #expect(active("https://m.facebook.com/profile.php?id=1") == "profile")
+        // Facebook reports a broken link for "/me/"; the profile opens at its page file, without a slash.
+        let profile = PlatformTabs.facebookDestinations.first { $0.id == "profile" }
+        #expect(profile.flatMap { PlatformTabs.facebookURL(for: $0, currentURL: nil) }?.absoluteString
+                == "https://m.facebook.com/profile.php")
+        #expect(active("https://m.facebook.com/menu/") == "menu", "/menu is Menu, not the /me profile prefix")
+        #expect(active("https://example.com/") == nil)
+        #expect(active("http://m.facebook.com/") == nil)
+    }
+
+    /// Facebook's footer: the person's pinned tabs (Facebook's app order by default), at most five, then Menu.
+    @Test func facebookFooterTabsAreConfigurableAndValidated() {
+        #expect(PlatformTabs.facebookFooterIDs(stored: nil) == ["home", "reels", "friends", "marketplace", "notifications"])
+        #expect(PlatformTabs.facebookFooterIDs(stored: "") == PlatformTabs.facebookDefaultFooterIDs)
+        #expect(PlatformTabs.facebookFooterIDs(stored: "groups,home") == ["groups", "home"])
+        // Unknown, duplicate, Messages (Messenger app handoff), Video (Facebook's website sends it to Reels) and
+        // Menu (always last) are dropped.
+        #expect(PlatformTabs.facebookFooterIDs(stored: "home,bogus,home,messages,menu,watch,groups") == ["home", "groups"])
+        #expect(PlatformTabs.facebookFooterIDs(stored: "home,reels,friends,groups,marketplace,notifications").count == 5)
+        #expect(PlatformTabs.facebookFooterIDs(stored: "bogus") == PlatformTabs.facebookDefaultFooterIDs)
+        // Every pinnable tab and the default open a real destination route.
+        for id in PlatformTabs.facebookPinnableIDs {
+            let destination = PlatformTabs.facebookDestinations.first { $0.id == id }
+            #expect(destination.flatMap { PlatformTabs.facebookURL(for: $0, currentURL: nil) }?.host == "m.facebook.com", "\(id)")
+        }
+    }
+
+    @Test func facebookHeaderTitlesAndBadgesFollowThePage() {
+        let title = { PlatformTabs.facebookHeaderTitle(for: URL(string: $0)) }
+        #expect(title("https://m.facebook.com/") == nil, "Home shows Facebook's name instead")
+        #expect(title("https://m.facebook.com/friends/") == "Friends")
+        #expect(title("https://m.facebook.com/marketplace/") == "Marketplace")
+        #expect(title("https://m.facebook.com/search/top/?q=x") == "Search")
+        #expect(title("https://m.facebook.com/some.page/") == nil)
+        #expect(title("https://example.com/friends/") == nil)
+        #expect(PlatformTabs.facebookBadgeText(0) == nil)
+        #expect(PlatformTabs.facebookBadgeText(7) == "7")
+        #expect(PlatformTabs.facebookBadgeText(250) == "99+")
+        // Only whole positive counts for recognized, badge-capable tabs; Home's "new posts" is never a badge.
+        let badges = WebModel.facebookBadges(
+            ["notifications": 5, "home": 1800, "friends": 2.5, "groups": -1, "marketplace": "3", "messages": 4000],
+            recognized: ["notifications", "home", "friends", "groups", "marketplace"]
+        )
+        #expect(badges == ["notifications": 5])
+        #expect(WebModel.facebookBadges(nil, recognized: ["notifications"]).isEmpty)
     }
 
     /// QF-SOCIAL-010: the shared capsule is the default; immersive is an opt-in on social providers only.

@@ -1,0 +1,143 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { JSDOM } = require('jsdom');
+const { bundledScript } = require('./bundled-script');
+
+// FacebookChrome.js: QuietFeed's Facebook header and footer replace Facebook's own top bar and tab strip.
+// The page reports only destination IDs, Facebook's own unread counts and whether its composer exists.
+const SOURCE = bundledScript('FacebookChrome');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const DESTINATIONS = [
+  { id: 'home', title: 'Home', symbol: 'house', paths: ['/', '/home.php'] },
+  { id: 'reels', title: 'Reels', symbol: 'x', paths: ['/reel', '/reels'] },
+  { id: 'watch', title: 'Video', symbol: 'x', paths: ['/watch'] },
+  { id: 'friends', title: 'Friends', symbol: 'x', paths: ['/friends', '/friends/requests'] },
+  { id: 'groups', title: 'Groups', symbol: 'x', paths: ['/groups', '/groups/feed'] },
+  { id: 'marketplace', title: 'Marketplace', symbol: 'x', paths: ['/marketplace'] },
+  { id: 'notifications', title: 'Notifications', symbol: 'x', paths: ['/notifications', '/notifications.php'] },
+  { id: 'messages', title: 'Messages', symbol: 'x', paths: ['/messages', '/messages/t'] },
+  { id: 'profile', title: 'Profile', symbol: 'x', paths: ['/me', '/profile.php'] },
+  { id: 'menu', title: 'Menu', symbol: 'x', paths: ['/bookmarks', '/menu'] }
+];
+
+const TABS = `
+  <a href="/" aria-label="Home feed, 1,800 new">H</a>
+  <a href="/friends/" aria-label="Friends, 2 new">F</a>
+  <a href="/messages/" aria-label="Messages">M</a>
+  <a href="/reel/" aria-label="Reels">R</a>
+  <a href="/notifications/" aria-label="Notifications, 5 new">N</a>
+  <a href="/marketplace/" aria-label="Marketplace">K</a>`;
+
+function page({ tabs = TABS, url = 'https://m.facebook.com/', options = {} } = {}) {
+  const body = `<div id="bar"><a id="search" href="/search/" aria-label="Search">S</a></div>
+    <div id="tabs" role="navigation">${tabs}</div>
+    <div id="composer"><img src="https://scontent.xx.fbcdn.net/v/p.jpg">
+      <div role="button" id="mind">What's on your mind?</div><div role="button" id="photo">Photo</div></div>
+    <main><article><a href="/friends/" aria-label="Friends">in a post</a></article></main>`;
+  const dom = new JSDOM(`<!doctype html><html><head></head><body>${body}</body></html>`,
+    { url, runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  w.Element.prototype.getBoundingClientRect = function () {
+    return { top: 0, bottom: 40, height: 40, width: w.innerWidth, left: 0, right: w.innerWidth };
+  };
+  w.Element.prototype.getClientRects = function () { return this.hasAttribute('hidden') ? [] : [{}]; };
+  const messages = [];
+  w.webkit = { messageHandlers: { stillfeed: { postMessage: (m) => messages.push(JSON.parse(JSON.stringify(m))) } } };
+  w.__quietfeedFacebookOptions = { destinations: DESTINATIONS, replaceHeader: true, footer: true, promotion: true, ...options };
+  w.eval(SOURCE);
+  const $ = (id) => w.document.getElementById(id);
+  const last = (type) => messages.filter((m) => m.type === type).at(-1);
+  return { w, $, messages, last };
+}
+
+test('reports Facebook\'s tab destinations, Reels separate from Video, and hides its bars', async () => {
+  const { w, $, last } = page();
+  await wait(60);
+  assert.equal(w.__quietfeedFacebookOptions, undefined, 'options are consumed, not left on the page');
+  assert.deepEqual(last('facebookNavigation').ids, ['friends', 'home', 'marketplace', 'messages', 'notifications', 'reels']);
+  assert.ok($('tabs').hasAttribute('data-quietfeed-facebook-tabs') || $('tabs').hasAttribute('data-quietfeed-facebook-navigation'));
+  assert.ok($('bar').hasAttribute('data-quietfeed-facebook-header'), 'Facebook\'s top bar is replaced');
+});
+
+test('reads unread counts only from Facebook\'s own tab labels', async () => {
+  const { last } = page();
+  await wait(60);
+  assert.deepEqual(last('facebookNavigation').badges, { home: 999, friends: 2, notifications: 5 });
+});
+
+test('a count change is reported again; an unchanged page is not', async () => {
+  const { $, messages, last } = page();
+  await wait(60);
+  const before = messages.filter((m) => m.type === 'facebookNavigation').length;
+  $('tabs').querySelector('[href="/notifications/"]').setAttribute('aria-label', 'Notifications');
+  await wait(60);
+  assert.deepEqual(last('facebookNavigation').badges, { home: 999, friends: 2 });
+  const after = messages.filter((m) => m.type === 'facebookNavigation').length;
+  $('tabs').setAttribute('class', 'x');
+  await wait(60);
+  assert.equal(messages.filter((m) => m.type === 'facebookNavigation').length, after);
+  assert.equal(after, before + 1);
+});
+
+test('label-only tabs: "Video" is Video and "Reels" is Reels', async () => {
+  const tabs = `<a href="/" aria-label="Home">H</a><button aria-label="Video">V</button><button aria-label="Reels">R</button>
+    <a href="/friends/" aria-label="Friends">F</a><a href="/groups/" aria-label="Groups">G</a>`;
+  const { last } = page({ tabs });
+  await wait(60);
+  assert.deepEqual(last('facebookNavigation').ids, ['friends', 'groups', 'home', 'reels', 'watch']);
+});
+
+test('the composer stays in the feed; Create presses it and the avatar comes only from Facebook\'s CDN', async () => {
+  const { w, $, last } = page();
+  await wait(60);
+  assert.equal($('composer').hasAttribute('data-quietfeed-facebook-composer'), false);
+  assert.deepEqual(last('facebookComposer'),
+    { type: 'facebookComposer', available: true, avatar: 'https://scontent.xx.fbcdn.net/v/p.jpg', photos: true });
+  let pressed = 0;
+  $('mind').addEventListener('click', () => { pressed += 1; });
+  w.__quietfeedFacebook.compose(false);
+  assert.equal(pressed, 1);
+});
+
+test('a non-CDN avatar is never reported', async () => {
+  const { $, last, w } = page();
+  await wait(60);
+  $('composer').querySelector('img').src = 'https://tracker.example.com/p.jpg';
+  w.__quietfeedFacebook.refresh();
+  await wait(60);
+  assert.equal(last('facebookComposer').avatar, '');
+});
+
+test('press() follows Facebook\'s own link for that destination only', async () => {
+  const { w, $ } = page();
+  await wait(60);
+  const clicks = [];
+  for (const a of $('tabs').querySelectorAll('a')) a.addEventListener('click', (e) => { e.preventDefault(); clicks.push(a.getAttribute('href')); });
+  w.__quietfeedFacebook.press('reels');
+  w.__quietfeedFacebook.press('groups');
+  assert.deepEqual(clicks, ['/reel/']);
+});
+
+test('the footer can be turned off, restoring Facebook\'s row', async () => {
+  const { w, $, last } = page();
+  await wait(60);
+  w.__quietfeedFacebook.configure(false, true);
+  await wait(60);
+  assert.deepEqual(last('facebookNavigation').ids, []);
+  assert.equal($('tabs').hasAttribute('data-quietfeed-facebook-navigation'), false);
+});
+
+test('installs once per document and not on other hosts', () => {
+  const other = new JSDOM('<!doctype html><html><head></head><body></body></html>',
+    { url: 'https://example.com/', runScripts: 'outside-only', pretendToBeVisual: true });
+  other.window.webkit = { messageHandlers: { stillfeed: { postMessage() {} } } };
+  other.window.__quietfeedFacebookOptions = { destinations: DESTINATIONS };
+  other.window.eval(SOURCE);
+  assert.equal(other.window.__quietfeedFacebook, undefined);
+  const { w } = page();
+  const first = w.__quietfeedFacebook;
+  w.__quietfeedFacebookOptions = { destinations: DESTINATIONS };
+  w.eval(SOURCE);
+  assert.equal(w.__quietfeedFacebook, first);
+});
