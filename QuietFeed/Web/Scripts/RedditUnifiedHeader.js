@@ -60,9 +60,7 @@
     press(kind) {
       if (kind !== 'menu' && kind !== 'search') return false;
       const dialogs='dialog[open],[aria-modal="true"],[role="dialog"],[role="alertdialog"]';
-      if (Array.from(document.querySelectorAll(dialogs)).some(dialog =>
-        !dialog.closest('[hidden],[inert],[aria-hidden="true"]') && visible(dialog) &&
-        getComputedStyle(dialog).opacity!=='0')) return false;
+      if (Array.from(document.querySelectorAll(dialogs)).some(shownDialog)) return false;
       sync();
       const control = kind === 'menu' ? menu : search;
       if (!control) return false;

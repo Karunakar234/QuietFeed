@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-123 Dialog transitions | cd Tests/js && node --test search-media-bridge.test.js reel-app-prompts.test.js bundled-scripts.test.js | 2026-12-17 | QF-123 | 277 | 277 | 0 | 0 | Node 24, jsdom, focused checkout with all Web/Scripts and WebModel.swift. Seven failures reproduced before fixing. No native or account tests. |
 | QF-122 Prompt dismissal | node --test Tests/js/reel-app-prompts.test.js | 2026-12-17 | QF-122 | 41 | 41 | 0 | 0 | Node 24, jsdom. 15 failures reproduced before fixing, 21 new cases total. No native or account tests. |
 | QF-121 Facebook Reels | cd Tests/js && node --test facebook-reels.test.js reel-app-prompts.test.js | 2026-12-17 | QF-121 | 56 | 56 | 0 | 0 | Node 24, jsdom. Six failures reproduced before the fix. No native or account tests. |
 | QF-120 YouTube fullscreen | cd Tests/js && node --test playback-metadata.test.js search-media-bridge.test.js | 2026-12-17 | QF-120 | 235 | 235 | 0 | 0 | Node 24, jsdom. Three of four new cases failed before the fix. No native run. |

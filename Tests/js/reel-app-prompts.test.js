@@ -209,7 +209,8 @@ test('TikTok skips a small unnamed button before the real dismissal control',asy
   assert.ok(!events.some(e=>e.startsWith('unknown:')));
 });
 
-const REDDIT=require('./bundled-script').bundledScript('RedditUnifiedHeader');
+const {bundledScript}=require('./bundled-script');
+const REDDIT='(() => {\n'+bundledScript('ClosedDialog')+'\n'+bundledScript('RedditUnifiedHeader')+'\n})();';
 test('Reddit revalidates a recycled menu and restores the header when controls disappear',t=>{
   const {w,events}=load('https://www.reddit.com/',
     '<header><button id="menu" aria-label="Menu"></button><input type="search"></header>',REDDIT);
@@ -259,6 +260,18 @@ test('Reddit menu respects visible comment dialogs and recovers on dismissal',t=
   const dialog=w.document.querySelector('[role="dialog"]');
   dialog.setAttribute('aria-modal','true');
   dialog.hidden=true;
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),true);
+  assert.deepEqual(events,['menu:click']);
+});
+
+test('Reddit header waits for a fading comments sheet to stop accepting taps',t=>{
+  const {w,events}=load('https://www.reddit.com/',
+    '<header><button id="menu" aria-label="Menu"></button><input type="search"></header>'+
+    '<div role="dialog" aria-label="Comments" style="opacity:0"></div>',REDDIT);
+  t.after(()=>shut(w));
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  assert.deepEqual(events,[]);
+  w.document.querySelector('[role="dialog"]').style.pointerEvents='none';
   assert.equal(w.__quietfeedRedditHeader.press('menu'),true);
   assert.deepEqual(events,['menu:click']);
 });

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-123 — Reddit and Threads dialog transitions (2026-12-17)
+
+Website search, page shortcuts and the Reddit header now respect sign-in and comment sheets even while fading in or using a zero-height wrapper.
+
 ## QF-122 — App prompt dismissal (2026-12-17)
 
 QuietFeed stops dismissing app prompts when the site changes the button or turns the dialog into a comment editor or labelled sign-in screen.

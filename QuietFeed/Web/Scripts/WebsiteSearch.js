@@ -77,7 +77,7 @@ try {
   // dialog into the header or treat a composer's people picker as global search.
   const dialogs = () => Array.from(document.querySelectorAll(
     'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
-  )).filter(visible);
+  )).filter(shownDialog);
   // Distinguish absent references from unresolved ones during page updates.
   const referencedLabel = el => {
     const ids=el.getAttribute('aria-labelledby')?.trim();

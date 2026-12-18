@@ -1,5 +1,9 @@
 # Project State
 
+## QF-123 — Reddit and Threads dialog transitions (2026-12-17)
+
+Seven Reddit and Threads simulations reproduced background navigation or search during dialog transitions. Shared dialog checks now block these actions and allow recovery after dismissal. Live sign-in, keyboard focus and VoiceOver remain unverified.
+
 ## QF-122 — App prompt dismissal (2026-12-17)
 
 Instagram, TikTok and Facebook simulations reproduced presses on repurposed controls and dismissal inside editors. Prompt tests cover these transitions and restoring reused dialogs. Live sign-in, comment drafts and VoiceOver remain unverified.
