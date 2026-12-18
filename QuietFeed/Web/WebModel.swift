@@ -494,12 +494,13 @@ final class WebModel: NSObject {
     /// checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider's top and bottom bars,
     /// which QuietFeed's capsule and navigation replace (QF-UNIFIED-HEADER-010). Sign-in, account, and
     /// consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 9
+    static let youTubeStyleVersion = 10
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
         var STYLE_ID = 'qf-youtube-style';
         var CSS = [
+            'html:root { --qf-bg: var(--qf-feed-bg); --qf-border: var(--qf-feed-edge); --qf-surface: var(--qf-feed-card); --qf-chip: var(--qf-feed-card); --qf-cyan: var(--qf-text); }',
             ':root, html, [dark], ytm-app { --yt-spec-base-background: var(--qf-bg) !important; --yt-spec-raised-background: var(--qf-raised) !important; --yt-spec-menu-background: var(--qf-elevated) !important; --yt-spec-general-background-a: var(--qf-bg) !important; --yt-spec-general-background-b: var(--qf-raised) !important; --yt-spec-general-background-c: var(--qf-panel) !important; --yt-spec-brand-background-solid: var(--qf-raised) !important; --yt-spec-brand-background-primary: var(--qf-raised) !important; --yt-spec-brand-background-secondary: var(--qf-panel) !important; --yt-spec-snackbar-background: var(--qf-elevated) !important; --yt-spec-text-primary: var(--qf-text) !important; --yt-spec-text-secondary: var(--qf-text2) !important; --yt-spec-call-to-action: var(--qf-cyan) !important; --yt-spec-themed-blue: var(--qf-cyan) !important; --yt-spec-outline: var(--qf-hairline) !important; --yt-spec-10-percent-layer: var(--qf-hairline) !important; --yt-spec-badge-chip-background: var(--qf-chip) !important; --yt-spec-touch-response: var(--qf-pressed) !important; --yt-spec-icon-inactive: var(--qf-text2) !important; --yt-spec-icon-active-other: var(--qf-text) !important; --paper-toggle-button-checked-bar-color: var(--qf-cyan); --paper-toggle-button-checked-button-color: var(--qf-cyan); --paper-checkbox-checked-color: var(--qf-cyan); --paper-radio-button-checked-color: var(--qf-cyan); --paper-slider-active-color: var(--qf-cyan); --paper-slider-knob-color: var(--qf-cyan); --paper-slider-secondary-color: rgba(167, 178, 192, 0.45); --paper-progress-active-color: var(--qf-cyan); --paper-spinner-color: var(--qf-cyan); --paper-tabs-selection-bar-color: var(--qf-cyan); }',
             'html, body, ytm-app { background-color: var(--qf-bg) !important; color: var(--qf-text); font-family: var(--qf-font); }',
             'input, textarea, button { font-family: var(--qf-font); }',
@@ -528,16 +529,25 @@ final class WebModel: NSObject {
             'ytm-feed-filter-chip-bar-renderer, ytm-chip-cloud-renderer, .chip-bar-contents { background: var(--qf-bg) !important; }',
             'ytm-pivot-bar-renderer { display: none !important; }',
             '.ytChipShapeChip { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
-            '.ytChipShapeChip.ytChipShapeActive { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; border-color: var(--qf-cyan) !important; box-shadow: 0 0 12px var(--qf-glow); }',
+            '.ytChipShapeChip.ytChipShapeActive { background: var(--qf-text) !important; color: var(--qf-bg) !important; border-color: var(--qf-text) !important; box-shadow: none; }',
             'ytm-chip-cloud-chip-renderer .chip-container { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
-            'ytm-chip-cloud-chip-renderer .chip-container[aria-selected="true"], ytm-chip-cloud-chip-renderer[aria-selected="true"] .chip-container { background: var(--qf-cyan) !important; color: var(--qf-bg) !important; border-color: var(--qf-cyan) !important; }',
+            'ytm-chip-cloud-chip-renderer .chip-container[aria-selected="true"], ytm-chip-cloud-chip-renderer[aria-selected="true"] .chip-container { background: var(--qf-text) !important; color: var(--qf-bg) !important; border-color: var(--qf-text) !important; }',
             'ytm-rich-item-renderer { margin: 0 12px 18px !important; max-width: calc(100% - 24px) !important; }',
             'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model { max-width: 100% !important; }',
-            'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage { border-radius: var(--qf-radius) !important; overflow: hidden; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
-            'ytm-rich-item-renderer img, ytm-thumbnail-cover img { border-radius: 14px; }',
+            'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage { border-radius: var(--qf-radius) !important; overflow: hidden; border: 0 !important; box-shadow: none !important; }',
+            'ytm-rich-item-renderer, ytm-media-item:not(ytm-rich-item-renderer *), ytd-rich-grid-media { box-sizing: border-box; background: var(--qf-surface) !important; border-radius: 22px !important; box-shadow: inset 0 0 0 1px var(--qf-border) !important; }',
+            'ytm-rich-item-renderer ytm-media-item { margin: 0 !important; max-width: 100% !important; }',
+            'ytm-rich-item-renderer .ytLockupViewModelMetadata, ytm-media-item .media-item-info { box-sizing: border-box; padding: 10px 12px 12px !important; background: transparent !important; }',
+            'ytm-rich-item-renderer .ytLockupViewModelContentImage, ytm-media-item .media-item-thumbnail-container, ytd-rich-grid-media ytd-thumbnail { border-radius: 22px 22px 0 0 !important; background-color: var(--qf-panel); }',
+            'ytm-rich-item-renderer yt-thumbnail-view-model img, ytm-media-item .media-item-thumbnail-container img, ytd-rich-grid-media ytd-thumbnail img { border-radius: 0 !important; }',
+            'ytm-reel-shelf-renderer .reel-shelf-items:has(> :is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2)) { display: flex; flex-wrap: nowrap; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; }',
+            'ytm-reel-shelf-renderer .reel-shelf-items > :is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2) { flex: 0 0 clamp(128px,36vw,208px); scroll-snap-align: start; }',
+            'ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytd-reel-item-renderer { border-radius: 18px !important; background: var(--qf-surface); box-shadow: inset 0 0 0 1px var(--qf-border) !important; }',
+            ':is(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytd-reel-item-renderer) img { border-radius: 18px !important; }',
+            'ytm-reel-shelf-renderer:has(.reel-shelf-items:empty):not(:has([aria-busy="true"],ytm-continuation-item-renderer)) { display: none !important; }',
             // Search results and related videos use the older media-item card (captured on the simulator).
             'ytm-media-item { margin: 0 12px 18px !important; max-width: calc(100% - 24px) !important; }',
-            'ytm-media-item .media-item-thumbnail-container { border-radius: var(--qf-radius) !important; overflow: hidden; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
+            'ytm-media-item .media-item-thumbnail-container { border-radius: var(--qf-radius) !important; overflow: hidden; border: 0 !important; box-shadow: none !important; }',
             'yt-thumbnail-badge-view-model [class*="BadgeShape"] { background: rgba(5, 8, 15, 0.78) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: 8px !important; }',
             '.ytLockupMetadataViewModelTitle { color: var(--qf-text) !important; }',
             'ytm-searchbox input, input.searchbox-input { background: var(--qf-panel) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; caret-color: var(--qf-cyan); }',
@@ -548,8 +558,8 @@ final class WebModel: NSObject {
             '.ytSpecBottomSheetLayoutContainer { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-large) !important; }',
             'ytm-menu-popup-renderer { border-radius: var(--qf-radius) !important; }',
             'ytm-notification-action-renderer { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
-            '.ytp-play-progress, .ytp-swatch-background-color, .ytProgressBarLineProgressBarPlayed { background: var(--qf-cyan) !important; }',
-            '.ytp-scrubber-button, .ytProgressBarPlayheadProgressBarPlayheadDot { background: var(--qf-cyan) !important; }',
+            '.ytp-play-progress, .ytp-swatch-background-color, .ytProgressBarLineProgressBarPlayed { background: var(--qf-feed-accent) !important; }',
+            '.ytp-scrubber-button, .ytProgressBarPlayheadProgressBarPlayheadDot { background: var(--qf-feed-accent) !important; }',
             '.ytp-load-progress, .ytProgressBarLineProgressBarLoaded { background: rgba(167, 178, 192, 0.45) !important; }',
             '.ytp-popup { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }'
         ].join('\\n');
@@ -645,12 +655,13 @@ final class WebModel: NSObject {
     /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
     /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
     /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
-    static let youTubeMusicStyleVersion = 9
+    static let youTubeMusicStyleVersion = 10
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
         var STYLE_ID = 'qf-youtube-music-style';
         var CSS = [
+            'html:root { --qf-bg: var(--qf-feed-bg); --qf-border: var(--qf-feed-edge); --qf-surface: var(--qf-feed-card); --qf-chip: var(--qf-feed-card); --qf-cyan: var(--qf-text); }',
             ':root, html, [dark], ytmusic-app { --yt-spec-base-background: var(--qf-bg) !important; --yt-spec-raised-background: var(--qf-raised) !important; --yt-spec-menu-background: var(--qf-elevated) !important; --yt-spec-general-background-a: var(--qf-bg) !important; --yt-spec-general-background-b: var(--qf-raised) !important; --yt-spec-general-background-c: var(--qf-panel) !important; --yt-spec-brand-background-solid: var(--qf-raised) !important; --yt-spec-brand-background-primary: var(--qf-raised) !important; --yt-spec-brand-background-secondary: var(--qf-panel) !important; --yt-spec-snackbar-background: var(--qf-elevated) !important; --yt-spec-text-primary: var(--qf-text) !important; --yt-spec-text-secondary: var(--qf-text2) !important; --yt-spec-call-to-action: var(--qf-cyan) !important; --yt-spec-themed-blue: var(--qf-cyan) !important; --yt-spec-outline: var(--qf-hairline) !important; --yt-spec-10-percent-layer: var(--qf-hairline) !important; --yt-spec-badge-chip-background: var(--qf-chip) !important; --yt-spec-touch-response: var(--qf-pressed) !important; --yt-spec-icon-inactive: var(--qf-text2) !important; --yt-spec-icon-active-other: var(--qf-text) !important; --paper-toggle-button-checked-bar-color: var(--qf-cyan); --paper-toggle-button-checked-button-color: var(--qf-cyan); --paper-checkbox-checked-color: var(--qf-cyan); --paper-radio-button-checked-color: var(--qf-cyan); --paper-slider-active-color: var(--qf-cyan); --paper-slider-knob-color: var(--qf-cyan); --paper-slider-secondary-color: rgba(167, 178, 192, 0.45); --paper-progress-active-color: var(--qf-cyan); --paper-spinner-color: var(--qf-cyan); --paper-tabs-selection-bar-color: var(--qf-cyan); --ytmusic-general-background-a: var(--qf-bg) !important; --ytmusic-general-background-b: var(--qf-raised) !important; --ytmusic-general-background-c: var(--qf-panel) !important; --ytmusic-brand-background-solid: var(--qf-raised) !important; --ytmusic-text-primary: var(--qf-text) !important; --ytmusic-text-secondary: var(--qf-text2) !important; --ytmusic-player-bar-background: var(--qf-raised) !important; }',
             'html, body, ytmusic-app, ytmusic-app-layout { background-color: var(--qf-bg) !important; color: var(--qf-text); font-family: var(--qf-font); }',
             'input, textarea, button { font-family: var(--qf-font); }',
@@ -679,10 +690,12 @@ final class WebModel: NSObject {
             'ytmusic-pivot-bar-item-renderer.iron-selected, ytmusic-pivot-bar-item-renderer[aria-selected="true"] { color: var(--qf-cyan) !important; }',
             'ytmusic-chip-cloud-chip-renderer .gradient-box { background: var(--qf-chip) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
             'ytmusic-chip-cloud-chip-renderer a { background: transparent !important; color: var(--qf-text) !important; }',
-            'ytmusic-chip-cloud-chip-renderer[is-selected] .gradient-box, ytmusic-chip-cloud-chip-renderer.iron-selected .gradient-box { background: var(--qf-cyan) !important; border-color: var(--qf-cyan) !important; box-shadow: 0 0 12px var(--qf-glow); }',
+            'ytmusic-chip-cloud-chip-renderer[is-selected] .gradient-box, ytmusic-chip-cloud-chip-renderer.iron-selected .gradient-box { background: var(--qf-text) !important; border-color: var(--qf-text) !important; box-shadow: none; }',
             'ytmusic-chip-cloud-chip-renderer[is-selected] a, ytmusic-chip-cloud-chip-renderer.iron-selected a, ytmusic-chip-cloud-chip-renderer[is-selected] yt-formatted-string, ytmusic-chip-cloud-chip-renderer.iron-selected yt-formatted-string { color: var(--qf-bg) !important; }',
-            'ytmusic-two-row-item-renderer img { border-radius: 14px; }',
-            'ytmusic-two-row-item-renderer ytmusic-thumbnail-renderer { border-radius: 14px; border: 1px solid var(--qf-border); box-shadow: 0 6px 16px var(--qf-shadow); }',
+            'ytmusic-two-row-item-renderer, ytmusic-player-queue-item { box-sizing: border-box; background: var(--qf-surface) !important; border-radius: 18px !important; box-shadow: inset 0 0 0 1px var(--qf-border) !important; }',
+            'ytmusic-two-row-item-renderer #details { padding: 8px 10px 10px; box-sizing: border-box; }',
+            'ytmusic-two-row-item-renderer img, ytmusic-player-queue-item img { border-radius: 14px !important; }',
+            'ytmusic-two-row-item-renderer ytmusic-thumbnail-renderer { border-radius: 14px; border: 0 !important; box-shadow: none !important; }',
             'ytmusic-carousel ytmusic-responsive-list-item-renderer, ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer, ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-border); border-radius: var(--qf-radius) !important; }',
             // Search result rows sit in a vertical list with its own 16pt leading padding (captured); a matching
             // trailing margin and a gap make them even cards.
@@ -698,8 +711,8 @@ final class WebModel: NSObject {
             'ytmusic-menu-popup-renderer, ytmusic-multi-page-menu-renderer, tp-yt-paper-listbox { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             'ytmusic-player-bar { background: var(--qf-bar) !important; border-top: 1px solid var(--qf-border); box-shadow: 0 -6px 18px var(--qf-shadow); color: var(--qf-text); }',
             'ytmusic-player-bar:not([player-page-open]) { left: 12px !important; right: 12px !important; width: auto !important; bottom: 8px !important; border: 1px solid var(--qf-border) !important; border-radius: 20px !important; overflow: hidden; }',
-            'ytmusic-player-bar #progress-bar, ytmusic-player-page #progress-bar { --paper-slider-active-color: var(--qf-cyan) !important; --paper-slider-knob-color: var(--qf-cyan) !important; --paper-progress-active-color: var(--qf-cyan) !important; --paper-slider-container-color: rgba(167, 178, 192, 0.25) !important; }',
-            '#progress-bar #primaryProgress, #progress-bar .slider-knob-inner { background-color: var(--qf-cyan) !important; border-color: var(--qf-cyan) !important; }',
+            'ytmusic-player-bar #progress-bar, ytmusic-player-page #progress-bar { --paper-slider-active-color: var(--qf-feed-accent) !important; --paper-slider-knob-color: var(--qf-feed-accent) !important; --paper-progress-active-color: var(--qf-feed-accent) !important; --paper-slider-container-color: rgba(167, 178, 192, 0.25) !important; }',
+            '#progress-bar #primaryProgress, #progress-bar .slider-knob-inner { background-color: var(--qf-feed-accent) !important; border-color: var(--qf-feed-accent) !important; }',
             'ytmusic-player-bar img { border-radius: 8px; }',
             'ytmusic-player-bar .title { color: var(--qf-text) !important; }',
             'ytmusic-player-bar .byline { color: var(--qf-text2) !important; }',

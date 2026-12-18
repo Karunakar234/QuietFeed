@@ -1,5 +1,13 @@
 # Next Task
 
+## YouTube and Music graphite surfaces (2026-12-18)
+
+Check YouTube and Music on iPhone in both orientations. Inspect currentSrc, naturalWidth and computed visibility for the blank thumbnail if reproducible. Check loaded and empty Shorts, search, playlist menus, queue, progress, rotation and fullscreen exit.
+
+## QF-134 — Search cancellation and music controls (2026-12-18)
+
+Review Netflix, Prime Video and Disney+ after Back navigation and episode changes. On iPhone verify YouTube search dismissal, YouTube Music rapid track changes, seeking and VoiceOver. Keep the Reels and Home checks below open.
+
 ## QF-FB-REELS-003 — Verify full-screen Reels on a signed-in iPhone (2026-12-18)
 
 Build and run the new Swift test `backFromReelsSkipsPerReelHistoryToTheScreenBeforeReels`. Then, on a signed-in iPhone or simulator, check:

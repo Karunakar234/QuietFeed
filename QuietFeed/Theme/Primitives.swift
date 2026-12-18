@@ -575,10 +575,10 @@ struct WebTopBar: View {
         // inside the capsule. Larger text still reaches the page and the native sheets.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         // Keep the taller YouTube capsule when vertical space permits.
-        .frame(height: PlatformTabs.usesClassicYouTubeChrome(platformID) && !isShort ? 48 : Layout.minTap)
+        .frame(height: PlatformTabs.usesClassicYouTubeChrome(platformID) && !isShort ? 52 : Layout.minTap)
         .foregroundStyle(ObsidianGlass.primaryText)
         .buttonStyle(.plain)
-        .platformCapsuleGlass(accent: accent, underlineWidth: isCompact ? 54 : 118)
+        .providerBarSurface(graphite: PlatformTabs.usesClassicYouTubeChrome(platformID), accent: accent, header: true)
         .frame(maxWidth: isShort ? 560 : 720)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, isCompact ? 72 : 12)
@@ -882,6 +882,40 @@ private struct ProviderHeaderButtons: View {
                 .labelStyle(.iconOnly)
                 .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                 .contentShape(Rectangle())
+        }
+    }
+}
+
+private struct GraphiteCapsule: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if opaque {
+                    Capsule().fill(Color(red: 0.11, green: 0.12, blue: 0.15))
+                } else {
+                    Capsule().fill(.regularMaterial).environment(\.colorScheme, .dark)
+                        .overlay { Capsule().fill(Color.black.opacity(0.22)) }
+                }
+            }
+            .overlay {
+                Capsule().strokeBorder(Color.white.opacity(contrast == .increased ? 0.40 : 0.10), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func providerBarSurface(graphite: Bool, accent: Color, header: Bool = false) -> some View {
+        if graphite {
+            modifier(GraphiteCapsule())
+        } else if header {
+            platformCapsuleGlass(accent: accent)
+        } else {
+            platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
         }
     }
 }

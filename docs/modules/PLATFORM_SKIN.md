@@ -1,5 +1,13 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## YouTube and Music graphite surfaces (2026-12-18)
+
+The v10 YouTube and Music adapters own their card corners while installed. RoundedContent falls back on unskinned pages. Native bars use GraphiteCapsule with accessibility variants. Only recognized Shorts shelf children receive horizontal snapping. Provider playback and media sources stay untouched.
+
+## QF-134 — Search cancellation and music controls (2026-12-18)
+
+WebsiteSearch rechecks cancellation and request identity after dispatching input. PlayerAction invalidates the dock snapshot on popstate and compares the YouTube Music source locally. Swift receives no media source URL from this check. Ordinary playback progress keeps the same token.
+
 ## Facebook mobile card sizing (2026-12-18)
 
 RoundedContent excludes marked Facebook mobile posts from shared margins. For near-viewport inline pixel widths it applies CSS zoom to the whole post with automatic side margins and 24px total clearance. Recalculate when list width or inline dimensions change. Open menus, dialogs and editors release clipping. Short video routes skip these rules.

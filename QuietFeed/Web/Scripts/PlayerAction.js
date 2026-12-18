@@ -170,7 +170,8 @@ const playing=media ? !media.paused : /pause/i.test(transportLabel) ? true :
 // locally, including query and hash routes, without returning it to Swift.
 const trackLink=titleNode?.closest('a[href]') || titleNode?.querySelector('a[href]');
 const identity=JSON.stringify([service,title,artist,detail('a[href]')?.pathname || '',
-  trackLink?.getAttribute('href') || '',duration || 0,playing]);
+  // YouTube Music can reuse the video before its displayed metadata changes.
+  trackLink?.getAttribute('href') || '',media?.currentSrc || '',duration || 0,playing]);
 const snapshot=document[dockKey]?.snapshot;
 const current=snapshot && snapshot.identity===identity && snapshot.bar.deref()===bar &&
   snapshot.previous?.deref()===(previous || undefined) && snapshot.next?.deref()===(next || undefined) &&
@@ -180,6 +181,7 @@ if (action==='inspect') {
     if (!document[dockKey]) {
       document[dockKey]={snapshot:null};
       window.addEventListener('pagehide',invalidate);
+      window.addEventListener('popstate',invalidate);
     }
     document[dockKey].snapshot={identity,token:crypto.randomUUID(),bar:new WeakRef(bar),
       previous:previous ? new WeakRef(previous) : null, next:next ? new WeakRef(next) : null,

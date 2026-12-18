@@ -27,7 +27,10 @@
     'a[href*="/show/"]', 'a[href*="/series/"]', 'a[href*="/album/"]', 'a[href*="/playlist/"]',
     'a[href*="/reel/"]', 'a[href*="/shorts/"]', 'a[href*="/video/"]'
   ];
-  const root = 'html[data-qf-rounded-page]:not(:has(input[type="password"],input[autocomplete="one-time-code"]))';
+  // The versioned skins own their card corners. Keep the generic fallback for unskinned pages.
+  const fallback = id === 'youtube' || id === 'youtube_music'
+    ? ':not(:has(style#qf-youtube-style,style#qf-youtube-music-style))' : '';
+  const root = 'html[data-qf-rounded-page]:not(:has(input[type="password"],input[autocomplete="one-time-code"]))' + fallback;
   const scope = root + ' :is(main,[role="main"],[role="feed"],[role="grid"],[data-testid="shelf"],#contents,ytm-app,ytmusic-app)';
   const safe = ':not(dialog *,[role="dialog"] *,[aria-modal="true"] *,[role="menu"] *,[role="navigation"] *,nav *,form *,[contenteditable="true"] *,[data-quietfeed-reel-pager] *)';
   const tile = scope + ' :is(' + tiles.join(',') + ')' + safe;

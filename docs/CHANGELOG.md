@@ -1,5 +1,13 @@
 # Development Changelog
 
+## YouTube and Music graphite surfaces (2026-12-18)
+
+Unified YouTube cards and Music artwork, queue and track surfaces. Replaced bright capsule borders with graphite and reserved red for selection and progress.
+
+## QF-134 — Search cancellation and music controls (2026-12-18)
+
+Website search now reports cancellation when the page closes search during input. Music dock commands expire on history traversal and when YouTube Music changes the source of an existing video.
+
 ## Facebook mobile card sizing (2026-12-18)
 
 Fixed-width Facebook posts now scale as a unit to keep photo grids, text and the overflow menu inside centered rounded cards.

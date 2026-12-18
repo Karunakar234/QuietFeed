@@ -1,5 +1,13 @@
 # Project State
 
+## YouTube and Music graphite surfaces (2026-12-18)
+
+YouTube and Music use v10 graphite cards and neutral capsules. Verify thumbnails, Shorts and dock placement in WKWebView.
+
+## QF-134 — Search cancellation and music controls (2026-12-18)
+
+Simulations reproduced false search success after cancellation and stale YouTube Music controls. Signed-in playback and keyboard behavior need device checks. QF-FB-REELS-003 and QF-HOME-202 remain pending because their Swift, simulator and device checks were outside this no-build pass.
+
 ## Facebook mobile card sizing (2026-12-18)
 
 The iPhone screenshot showed a left inset and a clipped right edge. The mobile feed now sizes inline pixel-width cards using the list width. Verify right-side controls, long-press reactions, text size and photo grids on a signed-in iPhone.
