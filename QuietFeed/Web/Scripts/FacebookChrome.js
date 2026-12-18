@@ -17,7 +17,8 @@
   let footerEnabled = false;
   let hidePromotion = false;
   let replaceHeader = options.replaceHeader !== false;
-  let searching = false;
+  let searchSession = null;
+  let searchTimer;
   let header;
   let searchControl;
   let tabs;
@@ -211,9 +212,70 @@
     return control.matches('button,[role="button"]') && /^search(?: facebook)?$/i.test(label);
   }
 
+  // Only the provider's header and explicit search forms on results pages qualify.
+  // Never copy a query, modify a selection or submit a form.
+  function searchField(node) {
+    if (!(node instanceof HTMLInputElement) || !['text', 'search'].includes(node.type) ||
+        !eligible(node) || node.readOnly || node.autocomplete === 'one-time-code' ||
+        node.closest('[aria-readonly="true"],[role="listbox"],[role="option"]') ||
+        messageInput(node) || !isVisible(node)) return false;
+    const label = (node.getAttribute('aria-label') || node.placeholder || '').trim();
+    const references = (node.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean)
+      .map(id => document.getElementById(id)?.textContent || '');
+    if ([label, node.placeholder, node.name, ...references].some(text =>
+      /\b(comment|reply|message|password|email)\b/i.test(text))) return false;
+    return node.type === 'search' || node.getAttribute('role') === 'searchbox' ||
+      /^search(?: facebook)?$/i.test(label);
+  }
+
+  function findSearchField(scope) {
+    if (!scope?.isConnected) return;
+    return [...scope.querySelectorAll('input')].find(searchField);
+  }
+
+  function endSearch() {
+    clearTimeout(searchTimer);
+    searchSession = null;
+  }
+
+  function expireSearch(ms) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { endSearch(); schedule(); }, ms);
+  }
+
+  function focusSearch(field) {
+    clearTimeout(searchTimer);
+    searchSession = { field };
+    if (document.activeElement !== field) field.focus({ preventScroll: true });
+    if (!searchField(field) || document.activeElement !== field) {
+      endSearch();
+      schedule();
+      return false;
+    }
+    return true;
+  }
+
+  function syncSearch() {
+    if (!searchSession) return;
+    const { field, scope, path } = searchSession;
+    if (field) {
+      if (!searchField(field)) endSearch();
+      return;
+    }
+    if (!scope.isConnected || location.pathname !== path || document.hidden || openSheet()) {
+      endSearch();
+      return;
+    }
+    const candidate = findSearchField(scope);
+    if (candidate && candidate === document.activeElement) { focusSearch(candidate); return; }
+    if (navigationBlock()) { endSearch(); return; }
+    if (candidate) focusSearch(candidate);
+  }
+
   // Facebook's own top bar (logo, create, search, Messenger) is replaced by QuietFeed's header.
   // It is the outermost compact, full-width strip near the top that holds Facebook's Search.
   function syncHeader() {
+    syncSearch();
     if (!header?.contains(searchControl) || !isSearchControl(searchControl)) {
       header?.removeAttribute(headerMarker);
       header = undefined;
@@ -238,7 +300,8 @@
     }
     // Keep Facebook's bar visible while a field inside it (its search box) is in use.
     const focused = header?.contains(document.activeElement);
-    const hide = header && replaceHeader && !focused && !searching;
+    const revealing = searchSession && (searchSession.scope === header || header?.contains(searchSession.field));
+    const hide = header && replaceHeader && !focused && !revealing;
     if (hide && !header.hasAttribute(headerMarker)) header.setAttribute(headerMarker, '');
     if (!hide) header?.removeAttribute(headerMarker);
   }
@@ -413,7 +476,7 @@
     refresh() {
       lastReport = undefined;
       lastComposerReport = undefined;
-      searching = false;
+      endSearch();
       schedule();
     },
     setHeaderReplaced(value) {
@@ -449,37 +512,70 @@
     },
     // QuietFeed's Search: Facebook's own search page or control, never a constructed query.
     search() {
+      const active = document.activeElement;
+      const results = /^\/search(?:\/|$)/.test(location.pathname);
+      if (searchField(active) && (header?.contains(active) || searchSession?.field === active ||
+          (results && active.closest('[role="search"],form')))) return 'pressed';
       const blocked = navigationBlock();
       if (blocked) return blocked;
-      if (!header?.contains(searchControl) || !isSearchControl(searchControl)) syncHeader();
+      if (searchSession?.scope && isSearchControl(searchControl) && searchSession.scope.contains(searchControl)) {
+        return 'pressed';
+      }
+      endSearch();
+      syncHeader();
+      if (results) {
+        header?.removeAttribute(headerMarker);
+        const field = [...document.querySelectorAll('[role="search"],form[action*="/search"]')]
+          .map(findSearchField).find(Boolean);
+        const existing = field || findSearchField(header);
+        if (existing) return focusSearch(existing) ? 'pressed' : 'unavailable';
+        // Never discard the current results by falling back to an empty search page.
+        if (!isSearchControl(searchControl) || searchControl instanceof HTMLAnchorElement) {
+          schedule();
+          return 'unavailable';
+        }
+      }
       if (!isSearchControl(searchControl)) return 'missing';
       if (searchControl instanceof HTMLAnchorElement) {
         location.assign(searchControl.href);
       } else {
-        // A button opens Facebook's in-bar search field, so show the bar while it is in use.
-        searching = true;
-        header?.removeAttribute(headerMarker);
-        searchControl.click();
+        header.removeAttribute(headerMarker);
+        const field = findSearchField(header);
+        if (field) {
+          return focusSearch(field) ? 'pressed' : 'unavailable';
+        } else {
+          // A bounded handoff allows a delayed insertion without polling or a second press.
+          searchSession = { scope: header, path: location.pathname };
+          expireSearch(1200);
+          searchControl.click();
+          syncSearch();
+        }
       }
       return 'pressed';
     }
   };
   document.addEventListener('focusout', event => {
-    if (searching && !(header && header.contains(event.relatedTarget))) {
-      setTimeout(() => {
-        if (!header?.contains(document.activeElement)) { searching = false; schedule(); }
-      }, 300);
-    }
+    if (event.target === searchSession?.field) expireSearch(300);
+  });
+  document.addEventListener('focusin', event => {
+    if (event.target === searchSession?.field) clearTimeout(searchTimer);
+    else if (searchSession?.scope && event.target !== searchControl &&
+             !(searchSession.scope.contains(event.target) && searchField(event.target))) endSearch();
+  });
+  window.addEventListener('pagehide', endSearch);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) endSearch();
+    else schedule();
   });
   new MutationObserver(schedule).observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open']
+    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'readonly', 'placeholder', 'aria-readonly']
   });
   for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
     document.addEventListener(event, schedule);
   }
   window.addEventListener('pageshow', window.__quietfeedFacebook.refresh);
   window.addEventListener('resize', schedule);
-  window.addEventListener('popstate', schedule);
+  window.addEventListener('popstate', window.__quietfeedFacebook.refresh);
   window.__quietfeedFacebook.configure(options.footer !== false, !!options.promotion);
 })();

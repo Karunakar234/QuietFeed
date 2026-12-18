@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-007 — Facebook Search focus and return (2026-12-17)
+
+FacebookChrome tracks the active search field or a pending header for up to 1.2 seconds after a launcher press. It uses DOM events and the existing observer. Back, page hiding, modal and editor checks prevent late focus. Blur allows 300 ms for refocus. Existing results fields retain their values and selections. No query is sent to the native bridge.
+
 ## QF-FB-APP-006 — Facebook section navigation (2026-12-17)
 
 PlatformTabs maps Watch to Video for selection only. WebModel allows scrolling only on a matching destination outside locked items and Reels. FacebookChrome checks draft and dialog guards first, then checks the live path and query. Nested routes and unknown query keys use normal navigation. A provider link pointing at an item cannot stand in for a section root. The native scroll response is discarded if navigation changed.

@@ -357,3 +357,126 @@ test('a tab reused for an item must not be pressed as a section shortcut', async
   assert.equal(w.__quietfeedFacebook.press('marketplace', true), 'missing');
   assert.equal(clicks, 0);
 });
+
+function inlineSearch() {
+  const ctx = page();
+  const bar = ctx.$('bar');
+  bar.innerHTML = '<button id="launch" aria-label="Search Facebook"></button>';
+  let taps = 0;
+  ctx.$('launch').onclick = () => { taps++; };
+  const add = () => {
+    bar.insertAdjacentHTML('beforeend', '<input type="search" aria-label="Search Facebook" id="query">');
+    return ctx.$('query');
+  };
+  return { ...ctx, bar, add, taps: () => taps, search: () => ctx.w.__quietfeedFacebook.search() };
+}
+
+test('Facebook Search focuses a delayed field once, preserves its query and releases a removed field', async () => {
+  const { w, bar, add, search, taps, messages } = inlineSearch();
+  await wait(60);
+  assert.equal(search(), 'pressed');
+  assert.equal(search(), 'pressed');
+  assert.equal(taps(), 1);
+  const field = add();
+  await wait(70);
+  assert.equal(w.document.activeElement, field);
+  field.value = 'private search fixture';
+  field.setSelectionRange(2, 6);
+  assert.equal(search(), 'pressed');
+  assert.equal(field.value, 'private search fixture');
+  assert.equal(field.selectionStart, 2);
+  assert.equal(taps(), 1);
+  assert.equal(JSON.stringify(messages).includes(field.value), false);
+  field.remove();
+  await wait(70);
+  assert.ok(bar.hasAttribute('data-quietfeed-facebook-header'));
+});
+
+test('Facebook Search restores the header on blur and can reopen without an old timer hiding it', async () => {
+  const { w, bar, add, search } = inlineSearch();
+  await wait(60);
+  search();
+  const field = add();
+  await wait(60);
+  field.blur();
+  await wait(60);
+  assert.equal(search(), 'pressed');
+  await wait(330);
+  assert.equal(w.document.activeElement, field);
+  assert.equal(bar.hasAttribute('data-quietfeed-facebook-header'), false);
+  field.blur();
+  await wait(370);
+  assert.ok(bar.hasAttribute('data-quietfeed-facebook-header'));
+});
+
+test('Facebook Back cancels pending search focus even if the old field arrives later', async () => {
+  const { w, bar, add, search } = inlineSearch();
+  await wait(60);
+  search();
+  w.dispatchEvent(new w.PopStateEvent('popstate'));
+  const field = add();
+  await wait(70);
+  assert.notEqual(w.document.activeElement, field);
+  assert.ok(bar.hasAttribute('data-quietfeed-facebook-header'));
+});
+
+test('Facebook search results reuse their own query field and leave an unrelated reply alone', async () => {
+  const { w, $ } = page({ url: 'https://m.facebook.com/search/top/?q=old' });
+  $('bar').innerHTML = '<input role="searchbox" aria-label="Write a reply"><form role="search"><input type="search" id="results" value="old"></form>';
+  await wait(60);
+  assert.equal(w.__quietfeedFacebook.search(), 'pressed');
+  assert.equal(w.document.activeElement, $('results'));
+  assert.equal($('results').value, 'old');
+  $('results').blur();
+  $('results').disabled = true;
+  assert.equal(w.__quietfeedFacebook.search(), 'unavailable');
+  assert.equal(w.location.search, '?q=old');
+});
+
+test('Facebook pending Search yields to a new editor and does not recapture focus', async () => {
+  const { w, search, add } = inlineSearch();
+  await wait(60);
+  search();
+  const draft = w.document.createElement('textarea');
+  w.document.body.append(draft);
+  draft.focus();
+  add();
+  await wait(60);
+  assert.equal(w.document.activeElement, draft);
+  draft.blur();
+  await wait(60);
+  assert.equal(w.document.activeElement, w.document.body);
+});
+
+test('Facebook search results ignore stale search semantics and keep the original URL', async () => {
+  const { w, $ } = page({ url: 'https://m.facebook.com/search/top/?q=old' });
+  $('bar').insertAdjacentHTML('beforeend', '<span id="label">Write a comment</span><input type="search" aria-labelledby="label" id="reply">');
+  await wait(60);
+  assert.equal(w.__quietfeedFacebook.search(), 'unavailable');
+  assert.notEqual(w.document.activeElement, $('reply'));
+  assert.equal(w.location.search, '?q=old');
+});
+
+test('Facebook Search expires a launcher without a field and ignores late insertions', async () => {
+  const { w, bar, add, search } = inlineSearch();
+  await wait(60);
+  search();
+  await wait(1300);
+  assert.ok(bar.hasAttribute('data-quietfeed-facebook-header'));
+  const field = add();
+  await wait(60);
+  assert.notEqual(w.document.activeElement, field);
+});
+
+test('Facebook Search does not focus a delayed field behind a dialog or after pagehide', async () => {
+  for (const event of ['dialog', 'pagehide']) {
+    const { w, add, search } = inlineSearch();
+    await wait(60);
+    search();
+    if (event === 'dialog') w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog"></div>');
+    else w.dispatchEvent(new w.Event('pagehide'));
+    const field = add();
+    await wait(60);
+    assert.notEqual(w.document.activeElement, field);
+  }
+});

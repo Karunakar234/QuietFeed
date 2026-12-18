@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-007 — Facebook Search focus and return (2026-12-17)
+
+Facebook Search reuses an existing field, ignores repeated taps during launch and cancels delayed focus after Back or dismissal. An unavailable results field no longer triggers an empty search fallback.
+
 ## QF-FB-APP-006 — Facebook section navigation (2026-12-17)
 
 Tapping the selected Facebook tab returns from a nested item to its section and scrolls at the section root. Watch and Reels share the Video highlight.

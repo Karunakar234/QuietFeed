@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-007 — Facebook Search focus and return (2026-12-17)
+
+Four Facebook Search failures reproduced in jsdom before the fix. Eight new tests cover focus, dismissal, stale labels and navigation. Physical keyboard presentation, suggestions and live site markup remain unverified.
+
 ## QF-FB-APP-006 — Facebook section navigation (2026-12-17)
 
 Facebook section reselect now checks drafts, dialogs and the live URL before requesting native scrolling. The JS fixtures passed. Native scroll behavior, shared links and Video highlighting still need iOS validation.

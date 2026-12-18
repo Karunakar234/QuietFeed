@@ -135,7 +135,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
     - "facebook" on Home; the page title elsewhere (Reels, Friends, Groups, Marketplace, Notifications, Profile, Menu, Search).
     - Back except on Home.
     - Create appears only while Facebook offers its composer, and presses it. Facebook's "What's on your mind?" row stays in the feed.
-    - Search opens Facebook's own search.
+    - QF-FB-APP-007: Search reuses Facebook’s own field, protects result queries and cancels delayed focus on Back. JS fixtures passed. Signed-in keyboard and suggestions pending.
     - Notifications (in Create when present), your profile picture (Facebook's CDN only, kept in memory) and Close.
   - **Tab bar:**
     - Up to four pinned tabs. Defaults are Feed, Video, Friends and Alerts. Stored locally as `facebookFooterTabs`.
