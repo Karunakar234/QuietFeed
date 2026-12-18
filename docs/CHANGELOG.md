@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Facebook mobile card sizing (2026-12-18)
+
+Fixed-width Facebook posts now scale as a unit to keep photo grids, text and the overflow menu inside centered rounded cards.
+
 ## Rounded provider content (2026-12-18)
 
 Added subtle glass edges to supported posts, thumbnails, music and streaming cards across provider pages. Rounded short videos keep their existing paging dimensions.

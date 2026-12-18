@@ -35,7 +35,9 @@
   const outer = ':not(article *,[role="article"] *,[data-tracking-duration-id] *,shreddit-post *,[data-pagelet^="FeedUnit_"] *,[role="comment"] *)';
   const card = (post ? ':is(' + article + ',' + root + ' :is(' + post + '))' : article) + outer + safe;
   const artwork = ':not([role="button"] *,button *,[class*="avatar" i],[class*="avatar" i] *,[data-testid*="avatar" i] *,[alt*="profile picture" i],[style*="50%"])';
-  const flowCard = card + ':not([style*="position: absolute"],[style*="position:absolute"],[style*="transform:"],[data-e2e="recommend-list-item-container"])';
+  const flowCard = card + ':not([data-qf-fixed-post],[style*="position: absolute"],[style*="position:absolute"],[style*="transform:"],[data-e2e="recommend-list-item-container"])';
+  const livePost = '[data-type="vscroller"] > [data-tracking-duration-id]';
+  const fixedPost = root + ':not([data-qf-short-video]) ' + livePost + '[data-qf-fixed-post]' + safe;
   const glass = 'inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 0 1px rgba(126,165,185,.21), 0 3px 10px rgba(5,16,30,.12)';
   // Never change media aspect ratios, crop an infographic, clip a menu or resize a pager.
   style.textContent = `
@@ -56,6 +58,19 @@
     ${card} :is(img[sizes],img[width="100%"],[data-type="image"] img, [data-visualcompletion="media-vc-image"])${artwork}${safe} {
       border-radius: 14px !important;
       max-width: 100%;
+    }
+    ` : ''}
+    ${id === 'facebook' ? `
+    ${fixedPost} {
+      margin-inline: auto !important;
+      max-width: none !important;
+      box-sizing: border-box !important;
+      zoom: var(--qf-post-scale) !important;
+      border-radius: 22px !important;
+      overflow: clip !important;
+    }
+    ${fixedPost}:has([role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"]) {
+      overflow: visible !important;
     }
     ` : ''}
     ${tile} {
@@ -79,6 +94,74 @@
       ${card} { outline-color: currentColor; }
     }`;
   (document.head || document.documentElement).appendChild(style);
+
+  // Mobile Facebook gives the post and its descendants the same fixed pixel width.
+  // Shrinking only the parent leaves the menu and collage outside its right edge.
+  if (id === 'facebook') {
+    const pending = new Set();
+    let queued = false;
+    function flush() {
+      queued = false;
+      if (!window.document) return;
+      const updates = [];
+      for (const post of pending) {
+        const width = post.style.width;
+        const natural = width.endsWith('px') ? parseFloat(width) : 0;
+        const live = post.isConnected && post.matches(livePost);
+        const available = live ? Math.min(innerWidth, post.parentElement.clientWidth || innerWidth) : 0;
+        // Ignore tiny tiles, offscreen placeholders and stale pre-rotation widths.
+        const fit = available >= 240 && natural > 0 && natural >= available - 24 && natural <= available * 1.15 &&
+          !['absolute', 'fixed'].includes(post.style.position) && !post.style.transform;
+        updates.push([post, fit ? String((available - 24) / natural) : '']);
+      }
+      pending.clear();
+      for (const [post, scale] of updates) {
+        if (post.style.getPropertyValue('--qf-post-scale') !== scale) {
+          post.style.setProperty('--qf-post-scale', scale);
+        }
+        post.toggleAttribute('data-qf-fixed-post', !!scale);
+      }
+    }
+    function enqueue(post) {
+      pending.add(post);
+      if (!queued) {
+        queued = true;
+        if (window.requestAnimationFrame) window.requestAnimationFrame(flush);
+        else setTimeout(flush, 0);
+      }
+    }
+    const candidates = livePost + ',[data-qf-fixed-post]';
+    const refresh = () => document.querySelectorAll(candidates).forEach(enqueue);
+    const widths = new WeakMap();
+    const resize = window.ResizeObserver && new ResizeObserver(entries => {
+      for (const {target, contentRect} of entries) {
+        if (widths.get(target) === contentRect.width) continue;
+        widths.set(target, contentRect.width);
+        for (const post of target.children) if (post.matches(candidates)) enqueue(post);
+      }
+    });
+    function discover(node) {
+      if (node.nodeType !== 1) return;
+      if (node.matches(candidates)) enqueue(node);
+      node.querySelectorAll(candidates).forEach(enqueue);
+      if (resize) {
+        if (node.matches('[data-type="vscroller"]')) resize.observe(node);
+        node.querySelectorAll('[data-type="vscroller"]').forEach(list => resize.observe(list));
+      }
+    }
+    discover(document.documentElement);
+    window.addEventListener('resize', refresh);
+    window.addEventListener('pageshow', refresh);
+    new MutationObserver(records => {
+      if (!window.document) return;
+      for (const record of records) {
+        if (record.type === 'childList') record.addedNodes.forEach(discover);
+        else if (record.attributeName === 'data-type') discover(record.target);
+        else if (record.target.matches(candidates)) enqueue(record.target);
+      }
+    }).observe(document.documentElement, {childList: true, subtree: true, attributes: true,
+      attributeFilter: ['style', 'data-tracking-duration-id', 'data-type']});
+  }
 
   function sync() {
     lastPath = location.pathname;

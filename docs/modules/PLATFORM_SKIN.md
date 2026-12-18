@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Facebook mobile card sizing (2026-12-18)
+
+RoundedContent excludes marked Facebook mobile posts from shared margins. For near-viewport inline pixel widths it applies CSS zoom to the whole post with automatic side margins and 24px total clearance. Recalculate when list width or inline dimensions change. Open menus, dialogs and editors release clipping. Short video routes skip these rules.
+
 ## Rounded provider content (2026-12-18)
 
 WebModel loads RoundedContent.js at document end for configured provider hosts and their mobile or www variants. CSS applies 22px post corners, 16px tiles and 14px media edges with highlights and shadows. Social feed cards receive 12px gutters outside short video routes. No media cropping, DOM wrapping or playback actions. Native and document fullscreen suspend the treatment. Sensitive routes are excluded. Existing provider-specific skins remain in place.
