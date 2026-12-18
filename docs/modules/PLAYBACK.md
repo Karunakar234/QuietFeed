@@ -1,5 +1,22 @@
 # Playback
 
+## QF-FB-REELS-002 — Full-screen Reels pager (2026-12-18)
+
+`FacebookReels.js` marks Facebook's nearest y-snapping ancestor of the active video with `data-quietfeed-reel-pager`. It uses `scroll-snap-type: y mandatory`, children `start`/`always` with border-box sizing, `overscroll-behavior-y: contain`, `scroll-behavior: auto`, no horizontal overflow and `touch-action: pan-y`. `data-quietfeed-reel-sheet-open` stops the list scrolling while a provider dialog is visible.
+
+Height comes from `visualViewport.height`, falling back to `innerHeight`, and is recomputed on window and visual-viewport resize.
+
+Choosing the active reel:
+- During a swipe (140 ms after the last scroll event, or until `scrollend`), the current reel holds while at least 20% visible.
+- A new reel takes over at 60% visible while a swipe is still settling, and at more than 50% once it has settled.
+- An open sheet always holds the current reel.
+
+IntersectionObserver (thresholds 0, 0.2, 0.5, 0.6, 1) observes each video once and only schedules the same rAF-batched choice. Facebook's Reels title bar is hidden whether or not the height fit applies, measured once per frame shape. Stopping pauses the active reel, disconnects observers, clears timers and removes every mark and style.
+
+Swift side:
+- On Reels, `PlatformScreen` never shows the header or tab bar. A tap toggles `FacebookReelControls` for 3 s.
+- Back calls `WebModel.leaveFacebookReels()`, which goes to `FacebookReels.exitIndex(in:)`, the latest non-reel Facebook entry, or loads Home. A shared single item still uses `goBack()`.
+
 ## QF-125 — Music navigation during edits (2026-12-17)
 
 PlayerAction uses shownDialog for queue, library, playlists and stations where supported by Spotify, Amazon Music and Pandora. This covers dialog and alertdialog roles without aria-modal. A sheet fading in still blocks navigation. A fully faded, untappable sheet releases it. The additional check does not run during track inspection or transport commands.

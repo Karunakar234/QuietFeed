@@ -1,5 +1,18 @@
 # Next Task
 
+## QF-FB-REELS-003 — Verify full-screen Reels on a signed-in iPhone (2026-12-18)
+
+Build and run the new Swift test `backFromReelsSkipsPerReelHistoryToTheScreenBeforeReels`. Then, on a signed-in iPhone or simulator, check:
+- one reel per screen after slow, fast and repeated swipes, with no visible neighbour
+- Facebook's title bar is gone and only the Back button shows
+- whether a single tap pauses Facebook's own player
+- caption spacing above the home indicator
+- comments and share keep the reel and its position
+- Back from the Reels tab, Home, Groups, Search, a profile and a shared link
+- system fullscreen, PiP, rotation and background return
+
+If Facebook's markup differs from the fixtures, adjust the pager or title-bar detection with a probe.
+
 ## QF-HOME-202 — Home verification and remaining customization (2026-12-18)
 
 Check Home on the iPhone 17e simulator and in landscape. With a video and then music minimized, confirm the last row clears the mini-player. Test drag reordering of Favorites by touch and Reduce Transparency. If licensed provider logos are supplied, add them as `ProviderLogo-<id>` image sets. Then decide on Home section reordering and an Explore tab, and add each only with real functionality.

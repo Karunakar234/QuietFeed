@@ -555,8 +555,19 @@ enum FacebookReels {
         case left
         /// Facebook marked its own Like button after a double tap.
         case liked
-        /// A single tap on the reel (not on Facebook's controls): QuietFeed shows its Reels header briefly.
+        /// A single tap on the reel (not on Facebook's controls): QuietFeed shows its playback controls briefly.
         case tapped
+    }
+
+    /// Where Back goes from Reels: the most recent history entry that is not a reel, so the per-reel entries
+    /// Facebook may add while swiping are skipped. Nil means no earlier Facebook screen (open Facebook Home).
+    /// `backList` is oldest first, as `WKBackForwardList.backList` is.
+    static func exitIndex(in backList: [URL]) -> Int? {
+        backList.lastIndex { url in
+            guard url.scheme == "https", let host = url.host?.lowercased(),
+                  host == "facebook.com" || host.hasSuffix(".facebook.com") else { return false }
+            return !isReelPage(url)
+        }
     }
 
     /// Keys a report may carry. Anything else (content, links, account data) means the message is rejected.

@@ -25,7 +25,7 @@ function shortSnapBody() {
   </div></div>`;
 }
 
-function open(url = 'https://m.facebook.com/reel/123/', body = reelBody()) {
+function open(url = 'https://m.facebook.com/reel/123/', body = reelBody(), setup = () => {}) {
   const dom = new JSDOM(`<!doctype html><html><head></head><body>${body}</body></html>`,
     { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
@@ -56,6 +56,7 @@ function open(url = 'https://m.facebook.com/reel/123/', body = reelBody()) {
   w.Element.prototype.getClientRects = function () { return this.hasAttribute('hidden') ? [] : [{}]; };
   const messages = [];
   w.webkit = { messageHandlers: { stillfeed: { postMessage: (m) => messages.push(m) } } };
+  setup(w);
   w.eval(SOURCE);
   const $ = (id) => w.document.getElementById(id);
   const playing = () => [...w.document.querySelectorAll('video')].filter((v) => !v.paused).map((v) => v.id);
@@ -583,4 +584,251 @@ test('an ended Reel cannot rewind the native fullscreen player', async t => {
   video.dispatchEvent(new ctx.w.Event('webkitbeginfullscreen'));
   await wait(800);
   assert.equal(video.currentTime, 32);
+});
+
+
+// QF-FB-REELS-002: full-screen pager, settle-only switching, sheets, Back and cleanup.
+const PAGER = 'data-quietfeed-reel-pager';
+const LOCK = 'data-quietfeed-reel-sheet-open';
+const pagerCss = (ctx) => ctx.w.document.querySelector('[data-quietfeed-reel-pager-style]').textContent;
+function moveTo(ctx, offsets) {
+  for (const [id, top] of Object.entries(offsets)) ctx.$(id).setAttribute('data-top', String(top));
+  ctx.$('list').dispatchEvent(new ctx.w.Event('scroll'));
+}
+
+test('Facebook\'s own snap list becomes a one-reel pager with scoped snapping', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  assert.equal(ctx.$('list').hasAttribute(PAGER), true);
+  const css = pagerCss(ctx);
+  assert.match(css, /scroll-snap-type: y mandatory !important/);
+  assert.match(css, /overscroll-behavior-y: contain !important/);
+  assert.match(css, /scroll-behavior: auto !important/);
+  assert.match(css, /overflow-x: hidden !important/);
+  assert.match(css, /> \* \{ scroll-snap-align: start !important; scroll-snap-stop: always !important; box-sizing: border-box !important; \}/);
+  assert.equal(ctx.w.document.querySelectorAll(`[${PAGER}]`).length, 1, 'only the list Facebook scrolls');
+});
+
+test('rapid consecutive swipes settle on exactly one playing reel', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  swipeTo(ctx, 1);
+  swipeTo(ctx, 2);
+  await wait(250);
+  assert.deepEqual(ctx.playing(), ['v2']);
+  swipeTo(ctx, 1);
+  swipeTo(ctx, 0);
+  await wait(250);
+  assert.deepEqual(ctx.playing(), ['v0']);
+});
+
+test('a slow partial swipe keeps the current reel until it settles on the next', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  moveTo(ctx, { v0: -300, v1: 468, v2: 1236 });
+  await wait(40);
+  assert.deepEqual(ctx.playing(), ['v0'], 'no switch while the old reel still fills most of the screen');
+  moveTo(ctx, { v0: -500, v1: 268, v2: 1036 });
+  await wait(40);
+  assert.deepEqual(ctx.playing(), ['v0'], 'hysteresis: still held mid-swipe');
+  // The snap completes and the scroll stops.
+  moveTo(ctx, { v0: -768, v1: 0, v2: 768 });
+  await wait(250);
+  assert.deepEqual(ctx.playing(), ['v1']);
+  assert.equal(ctx.$('v0').paused, true, 'the previous reel is paused');
+});
+
+test('a swipe that snaps back keeps the same reel playing without restarting it', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  const v0 = ctx.$('v0');
+  v0.currentTime = 9;
+  moveTo(ctx, { v0: -250, v1: 518, v2: 1286 });
+  await wait(30);
+  moveTo(ctx, { v0: 0, v1: 768, v2: 1536 });
+  await wait(250);
+  assert.deepEqual(ctx.playing(), ['v0']);
+  assert.equal(v0.currentTime, 9, 'no unexpected position reset');
+});
+
+test('the full-screen height follows the measured visual viewport, including resizes', async t => {
+  const ctx = open('https://m.facebook.com/reel/123/', shortSnapBody());
+  t.after(() => close(ctx));
+  await wait(60);
+  const fit = () => ctx.w.document.querySelector('[data-quietfeed-reel-fit-style]').textContent;
+  assert.match(fit(), /height: 768px !important/, 'layout viewport without visualViewport');
+  ctx.w.visualViewport = { height: 720, width: 400 };
+  ctx.w.dispatchEvent(new ctx.w.Event('resize'));
+  await wait(60);
+  assert.match(fit(), /\[data-quietfeed-reel-fit-reel\] \{ height: 720px !important/);
+  ctx.w.visualViewport = { height: 820, width: 400 };
+  ctx.w.dispatchEvent(new ctx.w.Event('resize'));
+  await wait(60);
+  assert.match(fit(), /height: 820px !important/);
+  assert.doesNotMatch(fit(), /720px/);
+});
+
+test('Facebook\'s own Reels title bar is hidden even when its viewer already fills the screen', async t => {
+  const body = `<div id="frame"><div id="bar">Reels</div><div id="list" style="height: 768px; scroll-snap-type: y mandatory">
+    <div id="item0" style="height: 768px"><video id="v0" data-top="0"></video></div>
+    <div id="item1" style="height: 768px"><video id="v1" data-top="768"></video></div></div></div>`;
+  const ctx = open('https://m.facebook.com/reels/', body);
+  t.after(() => close(ctx));
+  await wait(60);
+  assert.equal(ctx.$('bar').hasAttribute('data-quietfeed-reel-fit-top'), true);
+  assert.equal(ctx.$('list').hasAttribute('data-quietfeed-reel-fit-top'), false);
+  assert.equal(ctx.$('frame').hasAttribute('data-quietfeed-reel-fit'), false, 'no resizing needed');
+  assert.match(ctx.w.document.querySelector('[data-quietfeed-reel-fit-style]').textContent, /visibility: hidden/);
+  ctx.w.history.pushState({}, '', '/');
+  await wait(30);
+  assert.equal(ctx.$('bar').hasAttribute('data-quietfeed-reel-fit-top'), false, 'restored on leaving Reels');
+});
+
+for (const sheet of ['comments', 'share']) {
+  test(sheet + ' sheet holds the reel: no background paging, no switch, same position after closing', async t => {
+    const ctx = open();
+    t.after(() => close(ctx));
+    await wait(60);
+    const v0 = ctx.$('v0');
+    v0.currentTime = 12;
+    ctx.w.document.body.insertAdjacentHTML('beforeend', `<div role="dialog" aria-label="${sheet}" id="sheet"></div>`);
+    await wait(60);
+    assert.equal(ctx.$('list').hasAttribute(LOCK), true, 'the list stops scrolling under the sheet');
+    // Facebook loads the next reel underneath; it must not take over.
+    moveTo(ctx, { v0: -768, v1: 0, v2: 768 });
+    await wait(250);
+    assert.deepEqual(ctx.playing(), ['v0']);
+    moveTo(ctx, { v0: 0, v1: 768, v2: 1536 });
+    v0.currentTime = 0;
+    ctx.$('sheet').remove();
+    await wait(60);
+    assert.equal(ctx.$('list').hasAttribute(LOCK), false);
+    assert.equal(v0.currentTime, 12, 'position restored');
+    assert.deepEqual(ctx.playing(), ['v0']);
+  });
+}
+
+test('a reel paused by the person stays paused after a sheet closes', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  ctx.$('v0').pause();
+  await wait(40);
+  ctx.w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="sheet"></div>');
+  await wait(60);
+  ctx.$('sheet').remove();
+  await wait(60);
+  assert.deepEqual(ctx.playing(), []);
+});
+
+test('Facebook replacing video elements still leaves exactly one playing reel', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  ctx.$('item1').querySelector('video').outerHTML = '<video id="v1" data-top="768"></video>';
+  await wait(60);
+  swipeTo(ctx, 1);
+  await wait(250);
+  assert.deepEqual(ctx.playing(), ['v1']);
+  assert.equal(ctx.$('v1').isConnected, true);
+});
+
+test('engagement controls stay attached to their own reel and get readable 44 pt targets', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  const css = pagerCss(ctx);
+  assert.match(css, /\[aria-label\^="like" i\]/);
+  assert.match(css, /\[aria-label\^="comment" i\]/);
+  assert.match(css, /\[aria-label\^="share" i\]/);
+  assert.match(css, /drop-shadow/);
+  assert.match(css, /min-width: 44px; min-height: 44px/);
+  // Styling only: nothing is moved out of the reel item.
+  assert.equal(ctx.$('like1').parentElement, ctx.$('item1'));
+  assert.equal(ctx.$('comment0').parentElement, ctx.$('item0'));
+});
+
+test('double tap likes the reel on screen, never the previous one', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  swipeTo(ctx, 1);
+  await wait(250);
+  let first = 0, second = 0;
+  ctx.$('like0').onclick = () => first++;
+  ctx.$('like1').onclick = () => second++;
+  tap(ctx, ctx.$('v1'));
+  tap(ctx, ctx.$('v1'));
+  assert.equal(first, 0);
+  assert.equal(second, 1);
+});
+
+test('background and foreground: resumes only a reel that was playing', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  const hidden = (value) => {
+    Object.defineProperty(ctx.w.document, 'hidden', { configurable: true, value });
+    ctx.w.document.dispatchEvent(new ctx.w.Event('visibilitychange'));
+  };
+  hidden(true);
+  ctx.$('v0').pause();
+  hidden(false);
+  await wait(60);
+  assert.deepEqual(ctx.playing(), ['v0']);
+  ctx.$('v0').pause();
+  await wait(40);
+  hidden(true);
+  hidden(false);
+  await wait(60);
+  assert.deepEqual(ctx.playing(), [], 'a manual pause survives the round trip');
+});
+
+test('leaving Reels pauses the reel, removes the pager and disconnects observers', async t => {
+  const observers = [];
+  const ctx = open(undefined, reelBody(), (w) => {
+    w.IntersectionObserver = class {
+      constructor(callback, options) { this.callback = callback; this.options = options; this.targets = new Set(); this.connected = true; observers.push(this); }
+      observe(target) { this.targets.add(target); }
+      disconnect() { this.connected = false; this.targets.clear(); }
+    };
+  });
+  t.after(() => close(ctx));
+  await wait(60);
+  assert.equal(observers.length, 1);
+  assert.equal(observers[0].targets.size, 3, 'each reel video is observed once');
+  assert.deepEqual([...observers[0].options.threshold], [0, 0.2, 0.5, 0.6, 1]);
+  // Visibility changes reported by the observer drive the same settled choice.
+  ctx.$('v0').setAttribute('data-top', '-768');
+  ctx.$('v1').setAttribute('data-top', '0');
+  observers[0].callback([]);
+  await wait(60);
+  assert.deepEqual(ctx.playing(), ['v1']);
+  ctx.w.history.pushState({}, '', '/');
+  await wait(30);
+  assert.deepEqual(ctx.playing(), [], 'no audio follows the person off Reels');
+  assert.equal(observers[0].connected, false);
+  assert.equal(ctx.w.document.querySelectorAll(`[${PAGER}],[${LOCK}]`).length, 0);
+  assert.equal(ctx.w.document.querySelector('[data-quietfeed-reel-pager-style]'), null);
+});
+
+test('system fullscreen freezes paging decisions and returns to the same reel', async t => {
+  const ctx = open();
+  t.after(() => close(ctx));
+  await wait(60);
+  const v0 = ctx.$('v0');
+  v0.currentTime = 20;
+  v0.dispatchEvent(new ctx.w.Event('webkitbeginfullscreen'));
+  swipeTo(ctx, 1);
+  await wait(250);
+  assert.deepEqual(ctx.playing(), ['v0'], 'nothing switches under the native player');
+  swipeTo(ctx, 0);
+  v0.dispatchEvent(new ctx.w.Event('webkitendfullscreen'));
+  await wait(250);
+  assert.deepEqual(ctx.playing(), ['v0']);
+  assert.equal(v0.currentTime, 20);
 });

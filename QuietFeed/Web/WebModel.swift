@@ -1164,6 +1164,18 @@ final class WebModel: NSObject {
         if webView.canGoBack { webView.goBack() } else { loadHome() }
     }
 
+    /// Leaves Facebook Reels for the screen the person came from (Facebook restores its scroll position there),
+    /// skipping any per-reel history entries; with no earlier Facebook screen, opens Facebook Home. The Reels
+    /// coordinator pauses the reel as the route changes, so no audio carries over.
+    func leaveFacebookReels() {
+        let back = webView.backForwardList.backList
+        if let index = FacebookReels.exitIndex(in: back.map(\.url)) {
+            webView.go(to: back[index])
+        } else {
+            loadHome()
+        }
+    }
+
     func goForward() {
         guard webView.canGoForward else { return }
         webView.goForward()

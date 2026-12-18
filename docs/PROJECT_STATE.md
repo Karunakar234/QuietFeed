@@ -1,5 +1,22 @@
 # Project State
 
+## QF-FB-REELS-002 — Full-screen Facebook Reels (2026-12-18)
+
+Root causes:
+- Reels used to show QuietFeed's header and tab bar on every tap. Each time they appeared, the page's viewport changed size, so the reels re-snapped partway between items.
+- Playback switched on every scroll frame at a 50% visible threshold.
+- Snap rules existed only when Facebook's viewer was shorter than the screen.
+
+All three are fixed in `FacebookReels.js` and `PlatformScreen.swift`. The JS suite passes 929/929, and 8 of the 15 new Reels cases fail against the previous script. Native builds were skipped by request: the Swift files pass a syntax-only parse, Xcode's live diagnostics timed out, and the new Swift test has not run.
+
+Needs a signed-in device or simulator check:
+- live markup for the snap list and title bar
+- snapping feel at 120 Hz
+- whether a single tap pauses Facebook's own player
+- Back from Groups, Search, a profile and a shared link
+- the home-indicator margin under captions
+- Picture in Picture
+
 ## QF-HOME-201 — Home visual refinement (2026-12-18)
 
 Implemented and checked on the iPhone 17 simulator at the default, XXL and AX Large text sizes. The bottom content clears the dock by 39 pt, the status bar stays clean, and no dashboard text is truncated. Screenshots are in `docs/artifacts/screenshots/home-refinement-2026-12-18/`. Provider marks are drawn by QuietFeed, because no licensed logo files are in the repository. Adding `ProviderLogo-<id>` image sets to the asset catalog replaces them. Not verified: a smaller iPhone width (17e or SE), landscape, the mini-player clearance during real playback, drag reordering by touch, Reduce Transparency and a physical device. Deferred: accent colour choice, section reordering, an Explore tab and an unread notification badge (QuietFeed stores no provider counts).

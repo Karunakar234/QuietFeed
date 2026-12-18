@@ -1,4 +1,4 @@
-// Facebook Reels playback coordinator (QF-FB-REELS-001). Runs only on facebook.com /reel and /reels pages and
+// Facebook Reels playback coordinator (QF-FB-REELS-001, full-screen pager QF-FB-REELS-002). Runs only on facebook.com /reel and /reels pages and
 // leaves Facebook's own player, controls, recommendations and account settings in charge. It only:
 //   - keeps one reel playing: the one that fills the screen; off-screen and stray videos are paused;
 //   - resumes the visible reel after a swipe, a comment sheet or a return from the background, unless the person
@@ -6,7 +6,10 @@
 //   - carries the person's sound choice to the next reel, and replays a reel that ended without advancing;
 //   - restores the playback position if a comment sheet resets it;
 //   - turns a double tap into a press of Facebook's own Like button, reported only once Facebook shows it liked;
-//   - reports playback state to QuietFeed (state words and booleans only, never content, links or account data).
+//   - reports playback state to QuietFeed (state words and booleans only, never content, links or account data);
+//   - makes Facebook's own snap list a one-reel-per-screen pager at the measured viewport height (scoped CSS on
+//     the list Facebook already scrolls; no rebuilt feed, no forced scroll positions while the person swipes);
+//   - switches playback only once a swipe settles (with hysteresis), and holds the reel behind an open sheet.
 // Event driven (no polling); idempotent per document; every listener, observer and timer is removed on leaving Reels.
 (function () {
   if (location.protocol !== 'https:' || !/(^|\.)facebook\.com$/i.test(location.hostname)) return;
@@ -23,6 +26,14 @@
   const FIT_ITEM = 'data-quietfeed-reel-fit-item';
   const FIT_REEL = 'data-quietfeed-reel-fit-reel';
   const FIT_TOP = 'data-quietfeed-reel-fit-top';
+  const PAGER = 'data-quietfeed-reel-pager';
+  const SHEET_LOCK = 'data-quietfeed-reel-sheet-open';
+  // A swipe has settled this long after its last scroll event (or at once on scrollend).
+  const SETTLE_MS = 140;
+  // Hysteresis: while scrolling, the playing reel keeps playing until it is mostly gone; a new reel takes over only
+  // when it clearly fills the screen.
+  const KEEP_RATIO = 0.2;
+  const SWITCH_RATIO = 0.6;
   const controls = 'button,[role="button"],a[href],input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="slider"]';
 
   function post(message) {
@@ -33,6 +44,18 @@
 
   function onReelPage() { return REEL_PATH.test(location.pathname); }
 
+  // The visible page height: the visual viewport where WebKit offers it (it follows rotation and window
+  // resizing), else the layout viewport. Never a fixed device height.
+  function viewportHeight() {
+    const vv = window.visualViewport;
+    const height = vv && vv.height > 0 ? vv.height : window.innerHeight;
+    return Math.round(height);
+  }
+  function viewportWidth() {
+    const vv = window.visualViewport;
+    return vv && vv.width > 0 ? vv.width : window.innerWidth;
+  }
+
   function videos() {
     return [...document.querySelectorAll('video')];
   }
@@ -42,10 +65,10 @@
     if (video.closest('[hidden],[inert],[aria-hidden="true"]')) return 0;
     const rect = video.getBoundingClientRect();
     if (!rect || rect.height <= 0 || rect.width <= 0) return 0;
-    const width = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0);
+    const width = Math.min(rect.right, viewportWidth()) - Math.max(rect.left, 0);
     if (width <= 0) return 0;
     const top = Math.max(rect.top, 0);
-    const bottom = Math.min(rect.bottom, window.innerHeight);
+    const bottom = Math.min(rect.bottom, viewportHeight());
     return (width / rect.width) * (Math.max(0, bottom - top) / rect.height);
   }
 
@@ -96,7 +119,12 @@
       lastTap: null,
       touch: null,
       listeners: [],
-      observer: null
+      observer: null,
+      lastScroll: 0,
+      settleTimer: 0,
+      pager: null,
+      io: null,
+      observed: new WeakSet()
     };
     session = s;
 
@@ -200,8 +228,14 @@
         .filter(item => item && item.parentElement === parts.list);
       // Facebook's own sizes, from its inline styles (the computed ones may already be ours).
       const itemHeight = parseFloat(parts.list.style.height);
-      const screenHeight = Math.round(window.innerHeight);
-      if (!(itemHeight > 0) || !(screenHeight > 0) || itemHeight >= screenHeight - 1) { clearFit(); return; }
+      const screenHeight = viewportHeight();
+      if (!(itemHeight > 0) || !(screenHeight > 0) || itemHeight >= screenHeight - 1) {
+        // Facebook's viewer already fills the screen: no resizing, but its title bar still goes.
+        if (s.fit) clearFit();
+        hideTitleBar(parts, screenHeight);
+        ensureFitStyle();
+        return;
+      }
       if (s.fit && s.fit.frame !== parts.frame) clearFit();
       // Facebook re-renders these nodes, dropping marks, and adds reels as the list grows: re-mark when needed.
       const count = parts.list.getElementsByTagName('div').length;
@@ -226,18 +260,8 @@
           node.setAttribute(FIT_TOP, '');
         }
       }
-      // Facebook's Reels title bar and its shade are overlays pinned to the top of the viewer. At full height they
-      // sit behind QuietFeed's own Reels capsule, which replaces them, so they are hidden while the fit is on.
-      for (const child of parts.frame.children) {
-        if (child === parts.list || child.contains(parts.list) || child.hasAttribute(FIT_TOP)) continue;
-        const rect = child.getBoundingClientRect();
-        if (rect.height > 0 && rect.top < 120 && rect.bottom < screenHeight * 0.4) child.setAttribute(FIT_TOP, '');
-      }
-      if (!s.fitStyle) {
-        s.fitStyle = document.createElement('style');
-        s.fitStyle.setAttribute('data-quietfeed-reel-fit-style', '');
-        (document.head || document.documentElement).appendChild(s.fitStyle);
-      }
+      hideTitleBar(parts, screenHeight);
+      ensureFitStyle();
       const css = `[${FIT_FRAME}] { height: ${screenHeight}px !important; top: 0 !important; overflow: hidden !important; }\n` +
         `[${FIT_ITEM}] { height: ${screenHeight}px !important; }\n` +
         `[${FIT_REEL}] { height: ${screenHeight}px !important; min-height: ${screenHeight}px !important; ` +
@@ -249,6 +273,33 @@
       // return above ensures ordinary scroll events never fight the person's swipe.
       const top = activeItem.offsetTop;
       if (Number.isFinite(top) && Math.abs(parts.list.scrollTop - top) > 1) parts.list.scrollTop = top;
+    }
+
+    // Facebook's Reels title bar (title, search, create, close) and its shade are overlays pinned to the top of the
+    // viewer. QuietFeed's floating Back replaces them, so they are hidden whether or not the viewer was resized.
+    function hideTitleBar(parts, screenHeight) {
+      // Measured once per viewer shape, not on every scroll frame.
+      const key = parts.frame.childElementCount + ':' + screenHeight;
+      if (s.titleFrame === parts.frame && s.titleKey === key) return;
+      s.titleFrame = parts.frame;
+      s.titleKey = key;
+      for (const child of parts.frame.children) {
+        if (child === parts.list || child.contains(parts.list) || child.hasAttribute(FIT_TOP)) continue;
+        const rect = child.getBoundingClientRect();
+        if (rect.height > 0 && rect.top < 120 && rect.bottom < screenHeight * 0.4) child.setAttribute(FIT_TOP, '');
+      }
+    }
+
+    function ensureFitStyle() {
+      if (!s.fitStyle) {
+        s.fitStyle = document.createElement('style');
+        s.fitStyle.setAttribute('data-quietfeed-reel-fit-style', '');
+        (document.head || document.documentElement).appendChild(s.fitStyle);
+      }
+      // Only the title-bar rule until a height fit adds its own rules.
+      if (!s.fit && s.fitStyle.textContent !== `[${FIT_TOP}] { visibility: hidden !important; }`) {
+        s.fitStyle.textContent = `[${FIT_TOP}] { visibility: hidden !important; }`;
+      }
     }
 
     function topShade(image) {
@@ -266,6 +317,7 @@
         node.removeAttribute(FIT_TOP);
       }
       s.fit = null;
+      s.titleFrame = null;
       if (s.fitStyle) s.fitStyle.textContent = '';
     }
 
@@ -273,9 +325,17 @@
     // Only expand an out-of-flow player so captions and actions keep their positions.
     let covered = null;
     const coverStyle = document.createElement('style');
+    coverStyle.setAttribute('data-quietfeed-reel-pager-style', '');
     coverStyle.textContent = `
       video[${COVER}] { object-fit: cover !important; object-position: center !important; }
       video[${COVER}="expand"] { height: 100dvh !important; max-height: 100dvh !important; top: 0 !important; }
+      [${PAGER}] { scroll-snap-type: y mandatory !important; overscroll-behavior-y: contain !important;
+        scroll-behavior: auto !important; overflow-x: hidden !important; touch-action: pan-y !important; }
+      [${PAGER}] > * { scroll-snap-align: start !important; scroll-snap-stop: always !important; box-sizing: border-box !important; }
+      [${PAGER}][${SHEET_LOCK}] { overflow-y: hidden !important; }
+      [${PAGER}] :is(button, [role="button"]):is([aria-label^="like" i], [aria-label^="unlike" i], [aria-label^="remove like" i],
+        [aria-label^="comment" i], [aria-label^="share" i], [aria-label^="send" i], [aria-label^="save" i],
+        [aria-label^="more" i]) { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55)); min-width: 44px; min-height: 44px; }
     `;
     (document.head || document.documentElement).appendChild(coverStyle);
 
@@ -298,24 +358,68 @@
       return !!(document.fullscreenElement || document.webkitFullscreenElement || nativePlayer?.isConnected);
     }
 
+    // Facebook's own vertical snap list, the nearest ancestor that snaps on y.
+    function snapList(video) {
+      for (let node = video && video.parentElement; node && node !== document.body; node = node.parentElement) {
+        if (node.hasAttribute(PAGER) || /y/.test(getComputedStyle(node).scrollSnapType || '')) return node;
+      }
+      return null;
+    }
+
+    // Marks the list as a pager: mandatory, always-stopping snaps, no overscroll chaining or horizontal drift.
+    // While a provider sheet is open the list stops scrolling, so the reel behind it can't change.
+    function markPager(video) {
+      const list = snapList(video);
+      if (s.pager && s.pager !== list) { s.pager.removeAttribute(PAGER); s.pager.removeAttribute(SHEET_LOCK); }
+      s.pager = list;
+      if (!list) return;
+      if (!list.hasAttribute(PAGER)) list.setAttribute(PAGER, '');
+      if (s.dialogOpen !== list.hasAttribute(SHEET_LOCK)) {
+        if (s.dialogOpen) list.setAttribute(SHEET_LOCK, ''); else list.removeAttribute(SHEET_LOCK);
+      }
+    }
+
+    // Visibility changes arrive from IntersectionObserver where WebKit has it; scroll events remain the fallback.
+    function observeVideos(list) {
+      if (!s.io) return;
+      for (const video of list) if (!s.observed.has(video)) { s.observed.add(video); s.io.observe(video); }
+    }
+
     function choose() {
       s.frame = 0;
       if (!onReelPage() || inFullscreen()) return;
-      let best = null;
-      let bestRatio = 0.5;
-      for (const video of videos()) {
-        const ratio = visibleRatio(video);
-        if (ratio > bestRatio) { best = video; bestRatio = ratio; }
-      }
-      if (best) setActive(best);
       syncDialog();
+      const list = videos();
+      observeVideos(list);
+      const active = s.active && s.active.isConnected ? s.active : null;
+      const settling = Date.now() - s.lastScroll < SETTLE_MS;
+      // Hold the current reel behind an open sheet, and during a swipe until it has mostly left the screen.
+      const holding = active && (s.dialogOpen || (settling && visibleRatio(active) >= KEEP_RATIO));
+      let best = null;
+      if (!holding) {
+        let bestRatio = settling ? SWITCH_RATIO : 0.5;
+        for (const video of list) {
+          const ratio = visibleRatio(video);
+          if (ratio > bestRatio) { best = video; bestRatio = ratio; }
+        }
+        if (best) setActive(best);
+      }
+      markPager(s.active);
       fitViewer();
-      coverPortrait(best);
+      coverPortrait(holding ? active : best);
     }
 
     function schedule() {
       if (s.frame) return;
       s.frame = requestAnimationFrame(choose);
+    }
+
+    function scrolled() {
+      s.lastScroll = Date.now();
+      schedule();
+      // Decide once more after the swipe settles, for engines without scrollend.
+      clearTimeout(s.settleTimer);
+      s.settleTimer = setTimeout(schedule, SETTLE_MS + 20);
     }
 
     const SHEETS = '[role="dialog"],[aria-modal="true"]';
@@ -447,7 +551,12 @@
     }, true);
     listen(document, 'fullscreenchange', fullscreenChanged);
     listen(document, 'webkitfullscreenchange', fullscreenChanged);
-    listen(document, 'scroll', schedule, { capture: true, passive: true });
+    listen(document, 'scroll', scrolled, { capture: true, passive: true });
+    listen(document, 'scrollend', () => { s.lastScroll = 0; schedule(); }, { capture: true, passive: true });
+    if (window.visualViewport) listen(window.visualViewport, 'resize', schedule, { passive: true });
+    if (typeof IntersectionObserver === 'function') {
+      s.io = new IntersectionObserver(schedule, { threshold: [0, KEEP_RATIO, 0.5, SWITCH_RATIO, 1] });
+    }
     listen(document, 'loadedmetadata', schedule, true);
     listen(document, 'emptied', schedule, true);
     listen(window, 'resize', schedule, { passive: true });
@@ -619,9 +728,16 @@
       for (const remove of s.listeners) remove();
       s.listeners = [];
       if (s.observer) s.observer.disconnect();
+      if (s.io) s.io.disconnect();
+      s.io = null;
       clearTimeout(s.stallTimer);
       clearTimeout(s.loopTimer);
       clearTimeout(s.likeTimer);
+      clearTimeout(s.settleTimer);
+      // Leaving Reels: the reel's audio must not follow the person to the next screen.
+      if (s.active && s.active.isConnected && !s.active.paused) pauseOurs(s.active);
+      if (s.pager) { s.pager.removeAttribute(PAGER); s.pager.removeAttribute(SHEET_LOCK); }
+      s.pager = null;
       coverPortrait(null);
       coverStyle.remove();
       clearFit();

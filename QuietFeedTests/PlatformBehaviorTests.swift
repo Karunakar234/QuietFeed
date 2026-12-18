@@ -819,6 +819,18 @@ import UIKit
 
 /// Facebook Reels bridge (QF-FB-REELS-001): only state words are accepted from the page coordinator.
 @Suite struct FacebookReelsTests {
+    @Test func backFromReelsSkipsPerReelHistoryToTheScreenBeforeReels() {
+        let urls = ["https://m.facebook.com/", "https://m.facebook.com/groups/1/", "https://m.facebook.com/reel/1/",
+                    "https://m.facebook.com/reel/2/", "https://m.facebook.com/reels/"].compactMap(URL.init(string:))
+        #expect(FacebookReels.exitIndex(in: urls) == 1, "the Groups page the reel was opened from")
+        let onlyReels = ["https://m.facebook.com/reel/1/", "https://m.facebook.com/reel/2/"].compactMap(URL.init(string:))
+        #expect(FacebookReels.exitIndex(in: onlyReels) == nil, "a reel opened directly falls back to Facebook Home")
+        let foreign = ["https://example.com/", "http://m.facebook.com/", "https://m.facebook.com/reel/3/"]
+            .compactMap(URL.init(string:))
+        #expect(FacebookReels.exitIndex(in: foreign) == nil, "never leaves Facebook or its secure pages")
+        #expect(FacebookReels.exitIndex(in: []) == nil)
+    }
+
     @Test func reelAddressesAreRecognisedOnFacebookOnly() {
         let reel = { FacebookReels.isReelPage(URL(string: $0)) }
         #expect(reel("https://m.facebook.com/reel/123/"))

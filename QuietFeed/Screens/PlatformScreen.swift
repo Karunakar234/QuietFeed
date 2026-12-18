@@ -194,9 +194,10 @@ struct PlatformScreen: View {
     }
     /// TikTok's feed is itself a video surface, so removing all top chrome made the app look broken.
     /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
-    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || showSearch || isFacebookReels }
-    /// Facebook Reels (QF-FB-REELS-001): the reel runs edge to edge under a compact glass header (Back, Reels,
-    /// Search, Menu, Close) like Facebook's app; the bottom navigation stays hidden until the person leaves Reels.
+    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || (showSearch && !isFacebookReels) }
+    /// Facebook Reels (QF-FB-REELS-002): a dedicated full-screen player. No QuietFeed header, no Facebook title
+    /// and no bottom navigation, even after a tap; only the floating Back button. The bars return when the
+    /// person leaves Reels. (Showing and hiding bars on tap resized the page, which re-snapped reels mid-item.)
     private var isFacebookReels: Bool {
         isFacebookAppStyle && isVideoPage && FacebookReels.isReelPage(model?.currentURL)
     }
@@ -224,10 +225,10 @@ struct PlatformScreen: View {
         guard path == "/watch" || (isFacebookAppStyle && path == "/watch/") else { return 0 }
         return max(0, floatingHeaderTopInset - webFrame.minY)
     }
-    /// On Reels the header stays out of the picture until the person taps the reel, then hides again after a few
-    /// seconds or on the next tap. With VoiceOver it always stays, so Back and Search remain reachable.
-    @State private var reelHeaderShown = false
-    @State private var reelHeaderHide: Task<Void, Never>?
+    /// On Reels a tap shows QuietFeed's playback controls (play/pause indicator, ±10 s, position, mute) for a
+    /// few seconds; never the header or tabs. With VoiceOver they stay, so they remain reachable.
+    @State private var reelControlsShown = false
+    @State private var reelControlsHide: Task<Void, Never>?
     /// The live page decides whether a tab tap returns to a section or scrolls its root.
     /// Messages first explains the Messenger app handoff.
     private func openFacebookDestination(_ id: String) {
@@ -252,22 +253,21 @@ struct PlatformScreen: View {
             playerNotice = notice
         }
     }
-    private func toggleReelHeader() {
-        reelHeaderHide?.cancel()
-        if reelHeaderShown { reelHeaderShown = false } else { showReelHeader() }
+    private func toggleReelControls() {
+        reelControlsHide?.cancel()
+        if reelControlsShown { reelControlsShown = false } else { showReelControls() }
     }
-    private func showReelHeader() {
-        reelHeaderHide?.cancel()
-        reelHeaderShown = true
-        reelHeaderHide = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(5))
+    /// Shows the temporary controls and hides them again after a short pause in use.
+    private func showReelControls() {
+        reelControlsHide?.cancel()
+        reelControlsShown = true
+        reelControlsHide = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }
-            reelHeaderShown = false
+            reelControlsShown = false
         }
     }
-    private var headerHidden: Bool {
-        chromeHidden || (isFacebookReels && !reelHeaderShown && !voiceOverEnabled)
-    }
+    private var headerHidden: Bool { chromeHidden }
     private var chromeHidden: Bool {
         usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
@@ -445,7 +445,7 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
-            let showReelControls = isFacebookReels && (reelHeaderShown || voiceOverEnabled)
+            let showReelControls = isFacebookReels && (reelControlsShown || voiceOverEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
             let window = MiniPlayerLayout.Window(bounds: geo.size, keyboard: isKeyboardVisible,
@@ -548,10 +548,9 @@ struct PlatformScreen: View {
                                 let facebookActive = model?.facebookActiveDestinationID
                                 VStack(spacing: Space.s8) {
                                     FacebookHeader(
-                                        title: isFacebookReels ? "Reels" : model?.facebookHeaderTitle,
-                                        showsWordmark: !isFacebookReels && facebookActive == "home",
-                                        avatar: isFacebookReels ? nil : model?.facebookAvatarURL,
-                                        isReels: isFacebookReels,
+                                        title: model?.facebookHeaderTitle,
+                                        showsWordmark: facebookActive == "home",
+                                        avatar: model?.facebookAvatarURL,
                                         alertsBadge: model?.facebookBadges["notifications"] ?? 0,
                                         alertsActive: facebookActive == "notifications",
                                         composer: facebookActive == "home" ? model?.facebookComposer : nil,
@@ -562,17 +561,16 @@ struct PlatformScreen: View {
                                         onClose: { close() },
                                         pageActions: AnyView(edgePageActions),
                                         // Home is the root, as in Facebook's app: no Back there unless it is a shared item.
-                                        showsBack: isFacebookReels || (model?.isSingleItem ?? false)
+                                        showsBack: (model?.isSingleItem ?? false)
                                             || ((model?.canGoBack ?? false) && facebookActive != "home"),
                                         backReturnsToChat: model?.isSingleItem ?? false,
                                         onBack: {
-                                            // A reel opened directly has no history: Back goes to Facebook's feed.
                                             if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
                                         }
                                     )
                                     // Groups: the reference design's Feed, Your groups and Discover chips, each a real
                                     // Facebook view pressed through Facebook's own control when the page shows one.
-                                    if !isFacebookReels, let filters = PlatformTabs.facebookGroupsFilters(for: facebookActive) {
+                                    if let filters = PlatformTabs.facebookGroupsFilters(for: facebookActive) {
                                         GlassSegmentedControl(
                                             segments: filters.map { GlassSegmentedControl.Segment(id: $0.id, title: $0.title) },
                                             selection: PlatformTabs.facebookGroupsFilterID(for: model?.currentURL),
@@ -590,17 +588,10 @@ struct PlatformScreen: View {
                         }
                         .padding(.top, floatingHeaderTopInset)
                         .background {
-                            if isFacebookAppStyle && !isFacebookReels {
+                            if isFacebookAppStyle {
                                 LinearGradient(colors: [Color.black.opacity(0.94), .black.opacity(0.78), .black.opacity(0.58)],
                                                startPoint: .top, endPoint: .bottom)
                                     .allowsHitTesting(false)
-                            } else if isFacebookReels {
-                                // Reels: a cinematic fade behind Back, Reels and Close, clear over the video below.
-                                LinearGradient(colors: [Color.black.opacity(0.6), .black.opacity(0)],
-                                               startPoint: .top, endPoint: .bottom)
-                                    .padding(.bottom, -Space.s24)
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
                             }
                         }
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -621,10 +612,8 @@ struct PlatformScreen: View {
                     if usesFloatingChrome && !minimized && !videoFullscreen {
                         VStack(alignment: .leading, spacing: Space.s8) {
                             // Hidden while typing so it does not cover a comment composer.
-                            // On Facebook Reels the tab bar comes back with the header (a tap on the reel), so the
-                            // reel stays edge to edge but the person is never left without navigation.
-                            if !platformTabs.isEmpty && !isKeyboardVisible
-                                && (!isVideoPage || (isFacebookReels && (reelHeaderShown || voiceOverEnabled))) {
+                            // No tab bar over any video page, Facebook Reels included; Back is the way out.
+                            if !platformTabs.isEmpty && !isKeyboardVisible && !isVideoPage {
                                 PlatformNavigationBar(items: platformTabs,
                                                       style: isFacebookAppStyle ? .glassLabeled : (usesProviderAppStyle ? .capsule : .labeled),
                                                       accent: PlatformAccentProvider.color(for: platform.id),
@@ -650,7 +639,6 @@ struct PlatformScreen: View {
                         .allowsHitTesting(!chromeHidden)
                         .accessibilityHidden(chromeHidden)
                         .animation(reduceMotion ? nil : Motion.gentle, value: chromeHidden)
-                        .animation(reduceMotion ? nil : Motion.gentle, value: reelHeaderShown)
                     }
                 }
                 // Keep page shortcuts reachable when playback hides the main toolbar.
@@ -696,19 +684,19 @@ struct PlatformScreen: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                // Reels: cinematic glass controls (−10 s, play/pause, +10 s, position, mute) with the header and tabs.
+                // Reels: temporary glass controls (−10 s, play/pause, +10 s, position, mute) after a tap; no bars.
                 .overlay {
                     if showReelControls {
                         FacebookReelControls(
                             snapshot: reelSnapshot,
-                            onToggle: { model?.facebookReelCommand("toggle"); showReelHeader() },
-                            onSkip: { model?.facebookReelCommand("skip", value: $0); showReelHeader() },
-                            onSeek: { model?.facebookReelCommand("seekTo", value: $0); showReelHeader() },
-                            onMute: { model?.facebookReelCommand("mute"); showReelHeader() },
-                            onScrubbing: { showReelHeader() }
+                            onToggle: { model?.facebookReelCommand("toggle"); showReelControls() },
+                            onSkip: { model?.facebookReelCommand("skip", value: $0); showReelControls() },
+                            onSeek: { model?.facebookReelCommand("seekTo", value: $0); showReelControls() },
+                            onMute: { model?.facebookReelCommand("mute"); showReelControls() },
+                            onScrubbing: { showReelControls() }
                         )
                         .padding(.top, floatingHeaderTopInset + 64)
-                        .padding(.bottom, floatingFooterBottomInset + 84)
+                        .padding(.bottom, floatingFooterBottomInset + 40)
                         .transition(.opacity)
                     }
                 }
@@ -749,12 +737,11 @@ struct PlatformScreen: View {
                     }
                 }
                 .onChange(of: model?.facebookReelsLikes ?? 0) { _, _ in if isFacebookReels { showReelLikeBurst() } }
-                .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { toggleReelHeader() } }
-                .onChange(of: isFacebookReels, initial: true) { _, entered in
-                    reelHeaderHide?.cancel()
-                    reelHeaderShown = false
-                    // Arriving in Reels shows Back, the title and the tabs briefly, so the way out is visible.
-                    if entered { showReelHeader() }
+                .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { toggleReelControls() } }
+                .onChange(of: isFacebookReels, initial: true) { _, _ in
+                    // Entering or leaving Reels starts clean: only the video and Back; the bars return on leaving.
+                    reelControlsHide?.cancel()
+                    reelControlsShown = false
                 }
                 // Back floats over the video's top-left corner. With no
                 // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
@@ -762,21 +749,41 @@ struct PlatformScreen: View {
                     if isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
                         let canGoBack = (model?.isSingleItem ?? false) || (model?.canGoBack ?? false)
                         Button {
-                            if canGoBack { model?.goBack() } else { model?.loadHome() }
+                            if isFacebookReels && !(model?.isSingleItem ?? false) {
+                                model?.leaveFacebookReels()
+                            } else if canGoBack {
+                                model?.goBack()
+                            } else {
+                                model?.loadHome()
+                            }
                         } label: {
-                            // A plain white chevron, as in the apps' own video viewers; the shadow keeps it
-                            // readable over bright frames.
-                            Image(systemName: "chevron.backward")
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(Color.white)
-                                .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
-                                .frame(width: Layout.minTap, height: Layout.minTap)
-                                .contentShape(Rectangle())
+                            if isFacebookReels {
+                                // Reels' only control: a white chevron on a small dark glass disc. No blur over
+                                // the moving video beyond this 40 pt disc.
+                                Image(systemName: "chevron.backward")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(width: 40, height: 40)
+                                    .glassEffect(.clear.tint(.black.opacity(0.45)), in: .circle)
+                                    .frame(width: Layout.minTap, height: Layout.minTap)
+                                    .contentShape(Circle())
+                            } else {
+                                // A plain white chevron, as in the apps' own video viewers; the shadow keeps it
+                                // readable over bright frames.
+                                Image(systemName: "chevron.backward")
+                                    .font(.system(size: 22, weight: .semibold))
+                                    .foregroundStyle(Color.white)
+                                    .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                                    .frame(width: Layout.minTap, height: Layout.minTap)
+                                    .contentShape(Rectangle())
+                            }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(canGoBack ? "Back" : "Back to \(platform.name) Home")
+                        .accessibilityLabel(isFacebookReels ? "Back" : (canGoBack ? "Back" : "Back to \(platform.name) Home"))
+                        .accessibilityHint(isFacebookReels ? "Leaves Reels" : "")
+                        // Below the Dynamic Island; 16 pt from the edge on Reels (the 44 pt target starts 14 pt in).
                         .padding(.top, floatingHeaderTopInset + Space.s4)
-                        .padding(.leading, Space.s8)
+                        .padding(.leading, isFacebookReels ? 14 : Space.s8)
                         .transition(.opacity)
                     }
                 }
@@ -960,11 +967,11 @@ struct PlatformScreen: View {
             session.setVideoFullscreen(active)
             if isFacebookAppStyle {
                 if active {
-                    reelHeaderHide?.cancel()
-                    reelHeaderShown = false
+                    reelControlsHide?.cancel()
+                    reelControlsShown = false
                 } else if !session.isMinimized {
+                    // Back from system fullscreen: Reels returns to the clean player (Back only), never the bars.
                     model?.revealBrowserControls()
-                    if isFacebookReels { showReelHeader() }
                     applyOverlayInsets()
                 }
             }
@@ -2138,8 +2145,6 @@ private struct FacebookHeader: View {
     /// Home shows Facebook's name, so the platform is always identified.
     var showsWordmark = false
     var avatar: URL? = nil
-    /// Reels: a compact header (Back, Reels, Search, Close) over the video.
-    var isReels = false
     /// Facebook's own unread notification count; a cyan dot marks the bell while there are any.
     var alertsBadge = 0
     var alertsActive = false
@@ -2182,26 +2187,24 @@ private struct FacebookHeader: View {
             .padding(.leading, showsBack ? 0 : Space.s8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
-            if !isReels {
-                headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
-                if let composer {
-                    Menu {
-                        Button("Create post", systemImage: "square.and.pencil") { onCompose(false) }
-                        if composer.hasPhotos {
-                            Button("Add photos", systemImage: "photo.on.rectangle") { onCompose(true) }
-                        }
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 23, weight: .medium))
-                            .foregroundStyle(ObsidianGlass.cyan)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+            headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
+            if let composer {
+                Menu {
+                    Button("Create post", systemImage: "square.and.pencil") { onCompose(false) }
+                    if composer.hasPhotos {
+                        Button("Add photos", systemImage: "photo.on.rectangle") { onCompose(true) }
                     }
-                    .accessibilityLabel("Create post")
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 23, weight: .medium))
+                        .foregroundStyle(ObsidianGlass.cyan)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                alertsButton
-                profileButton
+                .accessibilityLabel("Create post")
             }
+            alertsButton
+            profileButton
             headerButton("xmark", label: "Close Facebook", action: onClose)
                 .contextMenu { pageActions }
                 .accessibilityHint("Touch and hold for page actions.")
@@ -2211,11 +2214,10 @@ private struct FacebookHeader: View {
         .padding(.trailing, 2)
         // About 54 pt: 44 pt controls plus 5 pt above and below.
         .padding(.vertical, 5)
-        // Reels floats over video, so it keeps a clear cinematic look; elsewhere the capsule is nearly opaque so
-        // the page never shows through (reference: #18232F at 90%).
-        .background(isReels ? Color.black.opacity(0.28) : FacebookGlass.surface, in: Capsule(style: .continuous))
+        // Nearly opaque so the page never shows through (reference: #18232F at 90%). Reels has no header.
+        .background(FacebookGlass.surface, in: Capsule(style: .continuous))
         .glassEffect(.clear.tint(.black.opacity(0.24)), in: Capsule(style: .continuous))
-        .overlay { Capsule(style: .continuous).strokeBorder(isReels ? .white.opacity(0.14) : FacebookGlass.border, lineWidth: 1) }
+        .overlay { Capsule(style: .continuous).strokeBorder(FacebookGlass.border, lineWidth: 1) }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .padding(.horizontal, Space.s12)
         .padding(.vertical, Space.s4)
