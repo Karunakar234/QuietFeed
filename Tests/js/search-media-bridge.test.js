@@ -2040,3 +2040,55 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     }
   }
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['twitch','crunchyroll'].includes(id)) continue;
+  const label=id==='twitch' ? 'Live TV' : 'Episodes';
+  for (const editor of ['<textarea></textarea>','<div contenteditable="true"></div>','<input placeholder="Send a message">']) {
+    test(id+' rechecks a draft before navigation from '+editor,t=>{
+      const w=page('<nav><a href="/catalog">'+label+'</a></nav>'+editor,base_url);
+      t.after(()=>w.close());
+      const field=w.document.querySelector('textarea,input,[contenteditable]');
+      const key=field.matches('input,textarea')?'value':'textContent';
+      const hits=[];
+      w.document.onclick=e=>{e.preventDefault();hits.push(e.target.textContent);};
+      assert.ok(siteItems(w).includes(label));
+      field[key]='unsent';
+      assert.deepEqual(siteItems(w,false,label),[]);
+      assert.deepEqual(hits,[]);
+      assert.deepEqual(siteItems(w),[]);
+      assert.equal(field[key],'unsent');
+      field[key]='';
+      assert.ok(siteItems(w).includes(label));
+      assert.deepEqual(siteItems(w,false,label),[label]);
+      assert.deepEqual(hits,[label]);
+    });
+  }
+  test(id+' keeps subtitles available during a draft but cancels Next Episode',t=>{
+    const w=page('<textarea></textarea><div role="toolbar"><button>Next Episode</button>'+
+      '<button>Audio &amp; Subtitles</button></div>',base_url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.onclick=e=>hits.push(e.target.textContent);
+    assert.ok(siteItems(w).includes('Next Episode'));
+    w.document.querySelector('textarea').value='reply';
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.deepEqual(siteItems(w),['Audio & Subtitles']);
+    assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+    assert.deepEqual(hits,['Audio & Subtitles']);
+  });
+  for (const change of ['faded ancestor','incomplete label','empty label']) {
+    test(id+' rejects a pending shortcut with '+change,t=>{
+      const w=page('<span id="title">'+label+'</span><nav><a aria-labelledby="title" href="/catalog">'+label+'</a></nav>',base_url);
+      t.after(()=>w.close());
+      let hits=0;
+      w.document.onclick=e=>{e.preventDefault();hits++;};
+      const link=w.document.querySelector('a');
+      assert.deepEqual(siteItems(w),[label]);
+      if (change==='faded ancestor') link.parentElement.style.cssText='opacity:0;pointer-events:none';
+      else link.setAttribute('aria-labelledby',change==='empty label'?' ':'missing title');
+      assert.deepEqual(siteItems(w,false,label),[]);
+      assert.equal(hits,0);
+    });
+  }
+}

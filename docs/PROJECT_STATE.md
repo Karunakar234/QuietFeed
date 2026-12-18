@@ -1,5 +1,9 @@
 # Project State
 
+## QF-126 — Streaming shortcuts and Facebook Create (2026-12-18)
+
+Simulated Facebook Create and Photo controls could activate after becoming unavailable or taking on a submit action. Twitch and Crunchyroll fixtures also reproduced navigation with unsent text and stale labels. Live account behavior, the system picker and VoiceOver remain unverified.
+
 ## QF-FB-APP-007 — Facebook Search focus and return (2026-12-17)
 
 Four Facebook Search failures reproduced in jsdom before the fix. Eight new tests cover focus, dismissal, stale labels and navigation. Physical keyboard presentation, suggestions and live site markup remain unverified.

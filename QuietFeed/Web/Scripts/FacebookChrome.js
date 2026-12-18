@@ -141,13 +141,24 @@
     return !focus?.isContentEditable && !focus?.matches('input,textarea,select,[role="textbox"]') && !openSheet();
   }
 
+  const launchers = 'a[href], button, [role="button"], [role="textbox"], [tabindex]';
+  const photoLaunchers = 'a[href], button, [role="button"], label';
+
+  function usableLauncher(node, selector) {
+    if (!usable(node) || !node.matches(selector) || getComputedStyle(node).pointerEvents === 'none') return false;
+    // A retained button can acquire a form owner even outside the form.
+    const target = node.matches('label') ? node.control : node;
+    return !target || (!target.matches(':disabled') &&
+      !(target.form && ['submit','reset','image'].includes(target.type)));
+  }
+
   function validComposer() {
-    return composer?.contains(composerControl) && usable(composerControl) &&
+    return composer?.contains(composerControl) && usableLauncher(composerControl, launchers) &&
       /^what['’]?s on your mind/i.test(controlLabel(composerControl));
   }
 
   function validPhoto(node) {
-    return node !== composerControl && composer?.contains(node) && usable(node) &&
+    return node !== composerControl && composer?.contains(node) && usableLauncher(node, photoLaunchers) &&
       /^(?:add )?photos?(?:\s*\/\s*videos?)?$/i.test(controlLabel(node));
   }
 
@@ -155,9 +166,9 @@
     if (!validComposer()) {
       composer?.removeAttribute(composerMarker);
       composer = composerControl = photoControl = undefined;
-      for (const control of document.querySelectorAll('a[href], button, [role="button"], [role="textbox"], [tabindex]')) {
+      for (const control of document.querySelectorAll(launchers)) {
         if (control.closest('article, [role="article"], [role="dialog"]')) continue;
-        if (!usable(control) || !/^what['’]?s on your mind/i.test(controlLabel(control))) continue;
+        if (!usableLauncher(control, launchers) || !/^what['’]?s on your mind/i.test(controlLabel(control))) continue;
         if (control.getBoundingClientRect().top + scrollY > 400) continue;
         let row;
         for (let depth = 0, candidate = control.parentElement; depth < 8 && candidate; depth++, candidate = candidate.parentElement) {
@@ -172,7 +183,7 @@
         break;
       }
     }
-    photoControl = composer ? [...composer.querySelectorAll('a[href], button, [role="button"], label')].find(validPhoto) : undefined;
+    photoControl = composer ? [...composer.querySelectorAll(photoLaunchers)].find(validPhoto) : undefined;
     // Earlier versions hid the row; never leave it hidden.
     composer?.removeAttribute(composerMarker);
 
@@ -569,7 +580,7 @@
   });
   new MutationObserver(schedule).observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'readonly', 'placeholder', 'aria-readonly']
+    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'form', 'for', 'tabindex', 'readonly', 'placeholder', 'aria-readonly']
   });
   for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
     document.addEventListener(event, schedule);

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-126 — Streaming shortcuts and Facebook Create (2026-12-18)
+
+Facebook composer discovery and activation use the same control checks. A form submit or reset action cannot stand in for Create or Photo. A replacement photo label must be rediscovered before use. Streaming shortcuts recheck PageDraft on selection and suppress links and episode changes during edits. In-player subtitle and skip buttons remain eligible. All shortcut labels with aria-labelledby require complete references.
+
 ## QF-FB-APP-007 — Facebook Search focus and return (2026-12-17)
 
 FacebookChrome tracks the active search field or a pending header for up to 1.2 seconds after a launcher press. It uses DOM events and the existing observer. Back, page hiding, modal and editor checks prevent late focus. Blur allows 300 ms for refocus. Existing results fields retain their values and selections. No query is sent to the native bridge.

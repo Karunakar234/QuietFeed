@@ -57,6 +57,8 @@ function rememberPlayer(root,video) {
   return (current,media)=>owner.deref()===current &&
     (element ? element.deref()===media && source===media?.currentSrc : !media);
 }
+// A chat draft can appear after the shortcut menu opens.
+const streamingDraft = !social && unsentDraft();
 const targets = new Map();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
   if (el.closest('[role="log"],form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
@@ -64,13 +66,15 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   const heading=el.matches('h1,h2,h3,[role="heading"]');
   // A referenced name takes precedence over stale inline labels.
   const ids=el.getAttribute('aria-labelledby')?.trim();
-  const referenced=ids?.split(/\s+/)
-    .map(id=>document.getElementById(id)?.textContent).join(' ').trim();
-  if (ids && !referenced) continue;
+  const labels=ids?.split(/\s+/).map(id=>document.getElementById(id)?.textContent.trim());
+  if (labels?.some(label=>!label)) continue;
+  const referenced=labels?.join(' ');
   const label=(referenced || el.getAttribute('aria-label') || el.title || el.textContent || '').trim().replace(/\s+/g,' ').toLowerCase();
   const item=definitions.find(([,aliases])=>aliases.includes(label));
   if (!item || targets.has(item[0])) continue;
   const playback=['Skip Intro','Skip Recap','Next Episode','Audio & Subtitles'].includes(item[0]);
+  if (streamingDraft && !heading && (!playback || item[0]==='Next Episode' || el.matches('a,[role="link"]'))) continue;
+  if (!displayed(el)) continue;
   let player=null, video=null;
   if (playback) {
     player=el.closest(playerSelector) || el.closest('[role="toolbar"]');

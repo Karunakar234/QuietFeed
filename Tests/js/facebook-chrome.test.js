@@ -480,3 +480,50 @@ test('Facebook Search does not focus a delayed field behind a dialog or after pa
     assert.notEqual(w.document.activeElement, field);
   }
 });
+
+for (const photos of [false,true]) {
+  for (const change of ['lost role','disabled by style','submit button']) {
+    test((photos?'Photo':'Create')+' rechecks its control after discovery: '+change,async t=>{
+      const {w,$}=page();
+      t.after(()=>w.close());
+      const id=photos?'photo':'mind';
+      if (change==='submit button') {
+        const button=w.document.createElement('button');
+        button.id=id;
+        button.textContent=$(id).textContent;
+        $(id).replaceWith(button);
+      }
+      await wait(80);
+      const control=$(id);
+      let clicks=0;
+      control.onclick=e=>{e.preventDefault();clicks++;};
+      if (change==='lost role') control.removeAttribute('role');
+      if (change==='disabled by style') control.style.pointerEvents='none';
+      if (change==='submit button') {
+        const form=w.document.createElement('form');
+        form.id='post';
+        w.document.body.append(form);
+        control.setAttribute('form','post');
+      }
+      assert.equal(w.__quietfeedFacebook.compose(photos),'missing');
+      assert.equal(clicks,0);
+    });
+  }
+}
+
+test('Photo waits for a replacement label and checks its current file input',async t=>{
+  const {w,$}=page();
+  t.after(()=>w.close());
+  await wait(80);
+  const bridge=w.__quietfeedFacebook;
+  $('photo').outerHTML='<label id="photo" for="upload">Photo</label><input id="upload" type="file">';
+  let hits=0;
+  $('upload').onclick=e=>{e.preventDefault();hits++;};
+  assert.equal(bridge.compose(true),'missing');
+  await wait(100);
+  assert.equal(bridge.compose(true),'pressed');
+  assert.equal(hits,1);
+  $('upload').disabled=true;
+  assert.equal(bridge.compose(true),'missing');
+  assert.equal(hits,1);
+});

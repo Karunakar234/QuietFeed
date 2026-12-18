@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-126 — Streaming shortcuts and Facebook Create (2026-12-18)
+
+Review Tubi and Pluto TV live guide and channel shortcuts during player changes. On iPhone verify Twitch draft retention and Crunchyroll episode navigation with subtitles. The Facebook composer checks below now have fixture coverage. Verify the real photo picker and dismissal without posting.
+
 ## QF-FB-APP-008 — Facebook composer and photo handoff
 
 While builds are paused, test Facebook composer and photo actions when controls move, are replaced or become unavailable. On iOS verify search keyboard presentation, suggestions, Back, dismissal and query retention. On iOS verify tab reselect from Marketplace listings, group posts, shared links and the feed root. Check Watch and Reels selection. When builds resume, run the Facebook pinning tests and check More search, long press, VoiceOver actions, replacement, reordering and persistence at narrow widths. When native testing resumes, verify a blurred comment survives tapping Friends, Search, Create and an unpinned destination. Close the draft and retry. Check the real photo picker without submitting. Check compact header sizing, Create and Photo without submitting, Discover, More search including pinned tabs, VoiceOver, feed contrast in both site themes and returning from Reel comments. Retain these outstanding device checks.
