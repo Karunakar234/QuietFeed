@@ -605,7 +605,7 @@ enum PlatformTabs {
         let title: String
         let symbol: String
         let paths: [String]
-        /// The short label under the tab icon (the reference design's "Feed", "Video", "Alerts").
+        /// The short label under the tab icon when it differs from the title (Notifications shows "Alerts").
         var tabTitle: String? = nil
 
         var footerTitle: String { tabTitle ?? title }
@@ -616,8 +616,8 @@ enum PlatformTabs {
     /// Reels is the "Video" tab: Facebook's mobile website sends `/watch` to Reels. Profile is the signed-in
     /// person's own (`/profile.php`; Facebook rejects `/me/`).
     static let facebookDestinations = [
-        FacebookDestination(id: "home", title: "Home", symbol: "house", paths: ["/", "/home.php"], tabTitle: "Feed"),
-        FacebookDestination(id: "reels", title: "Reels", symbol: "play.rectangle", paths: ["/reel", "/reels"], tabTitle: "Video"),
+        FacebookDestination(id: "home", title: "Home", symbol: "house", paths: ["/", "/home.php"]),
+        FacebookDestination(id: "reels", title: "Reels", symbol: "play.rectangle", paths: ["/reel", "/reels"]),
         FacebookDestination(id: "watch", title: "Video", symbol: "play.tv", paths: ["/watch"]),
         FacebookDestination(id: "friends", title: "Friends", symbol: "person.2", paths: ["/friends", "/friends/requests"]),
         FacebookDestination(id: "groups", title: "Groups", symbol: "person.3", paths: ["/groups", "/groups/feed"]),
@@ -639,8 +639,9 @@ enum PlatformTabs {
     /// - Settings & Privacy and Facebook's Menu: account areas, always in More.
     static let facebookPinnableIDs = ["home", "reels", "friends", "groups", "marketplace", "notifications",
                                       "profile", "saved", "pages", "events"]
-    /// The reference design's bar: Feed, Video, Friends, Alerts, then More.
-    static let facebookDefaultFooterIDs = ["home", "reels", "friends", "notifications"]
+    /// The reference design's bar: Home, Reels, Friends, Groups, then More. Notifications live in the header's
+    /// bell. Applies only while the person has no saved choice; a stored order is never rewritten.
+    static let facebookDefaultFooterIDs = ["home", "reels", "friends", "groups"]
     /// Four pinned tabs plus More keeps labelled tabs readable on the narrowest iPhone.
     static let facebookMaxPinnedTabs = 4
     static let facebookFooterDefaultsKey = "facebookFooterTabs"
@@ -688,9 +689,43 @@ enum PlatformTabs {
         destination == "watch" ? "reels" : destination
     }
 
-    /// The segmented control under the header: Friends and Groups form one Discover area. Nil elsewhere.
-    static func facebookSections(for activeID: String?) -> [String]? {
-        ["friends", "groups"].contains(activeID ?? "") ? ["friends", "groups"] : nil
+    /// The glass filter chips under the Groups header (the reference design's Feed, Your groups, Discover).
+    /// Each presses Facebook's own control for that view when the page shows one (`FacebookChrome.js`
+    /// `groupsFilter`), otherwise opens its path in place.
+    struct FacebookGroupsFilter: Equatable {
+        let id: String
+        let title: String
+        let path: String
+    }
+
+    static let facebookGroupsFilters = [
+        FacebookGroupsFilter(id: "feed", title: "Feed", path: "/groups/feed"),
+        FacebookGroupsFilter(id: "joins", title: "Your groups", path: "/groups/joins"),
+        FacebookGroupsFilter(id: "discover", title: "Discover", path: "/groups/discover")
+    ]
+
+    /// The chips shown on a Groups page; nil elsewhere (Friends now has its own tab and no segment).
+    static func facebookGroupsFilters(for activeID: String?) -> [FacebookGroupsFilter]? {
+        activeID == "groups" ? facebookGroupsFilters : nil
+    }
+
+    /// The selected chip for a Groups address: Your groups and Discover by their paths, otherwise Feed on the
+    /// Groups root and feed, and nothing inside an individual group or post.
+    static func facebookGroupsFilterID(for url: URL?) -> String? {
+        guard let url, url.scheme == "https", let host = url.host,
+              ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host) else { return nil }
+        let path = "/" + url.path.split(separator: "/").joined(separator: "/")
+        if let match = facebookGroupsFilters.first(where: { path == $0.path || path.hasPrefix($0.path + "/") }) {
+            return match.id
+        }
+        return path == "/groups" ? "feed" : nil
+    }
+
+    static func facebookGroupsFilterURL(_ id: String, currentURL: URL?) -> URL? {
+        guard let filter = facebookGroupsFilters.first(where: { $0.id == id }) else { return nil }
+        let hosts = ["facebook.com", "m.facebook.com", "www.facebook.com"]
+        let host = currentURL?.host.flatMap { hosts.contains($0) ? $0 : nil } ?? "m.facebook.com"
+        return URL(string: "https://\(host)\(filter.path)/")
     }
 
     /// The short badge text: the count, or "99+".

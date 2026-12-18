@@ -126,6 +126,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only. Instagram has no verified query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
 
 ### facebook
+- **QF-FB-APP-018** Reference-design chrome (default tabs, Groups chips, dark cards, compact actions) is covered by simulated pages and unit tests. The /groups/joins and /groups/discover fallbacks are unverified on the live site.
 - **QF-FB-APP-017** Simulated Pages and Events routing, control replacement, RSVP and Follow preservation, drafts and Back are covered. Live markup and calendar export need checks on a signed-in iPhone.
 - **QF-FB-APP-016** Simulated Menu and Saved routing, collection links and Back covered. More search and layout pending native checks.
 - **QF-FB-APP-015** Watch routing, Back, fullscreen events and Reel command guards covered by simulated pages. Native layout and playback pending device verification.

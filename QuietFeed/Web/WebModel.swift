@@ -326,6 +326,34 @@ final class WebModel: NSObject {
         return "This control is unavailable on the current Facebook page. Try again when the page is ready."
     }
 
+    /// A Groups filter chip (Feed, Your groups, Discover). Presses Facebook's own control for that view; only
+    /// the bridge's explicit "missing" result opens the view's path in place. Drafts and panels block it.
+    func facebookGroupsFilter(_ id: String, animated: Bool) async -> String? {
+        guard platform.id == "facebook", !hasShutdown,
+              let fallback = PlatformTabs.facebookGroupsFilterURL(id, currentURL: currentURL) else { return nil }
+        let generation = authCheckGeneration
+        let source = currentURL
+        let result = try? await webView.callAsyncJavaScript(
+            "return window.__quietfeedFacebook?.groupsFilter?.(filter) ?? 'unavailable';",
+            arguments: ["filter": id], in: nil, contentWorld: .page)
+        guard !hasShutdown, generation == authCheckGeneration, source == currentURL else { return nil }
+        switch (result as? String) ?? "" {
+        case "pressed": return nil
+        case "scroll":
+            scrollFacebookToTop(animated: animated)
+            return nil
+        case "missing":
+            open(fallback)
+            return nil
+        case "draft", "editing":
+            return "Finish your draft or close the keyboard before using this shortcut."
+        case "sheet":
+            return "Close the open panel or leave fullscreen before using this shortcut."
+        default:
+            return "This control is unavailable on the current Facebook page. Try again when the page is ready."
+        }
+    }
+
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false

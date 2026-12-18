@@ -549,9 +549,10 @@ import UIKit
             "home", "reels", "watch", "friends", "groups", "marketplace", "notifications", "messages", "profile",
             "saved", "pages", "events", "settings", "menu"
         ])
-        // The reference design's short tab labels.
+        // The reference design's tab labels (Notifications keeps its short label when pinned).
         let label = { id in PlatformTabs.facebookDestinations.first { $0.id == id }?.footerTitle }
-        #expect([label("home"), label("reels"), label("friends"), label("notifications")] == ["Feed", "Video", "Friends", "Alerts"])
+        #expect([label("home"), label("reels"), label("friends"), label("groups"), label("notifications")]
+                == ["Home", "Reels", "Friends", "Groups", "Alerts"])
         // The header's profile photo is accepted only from Facebook's HTTPS image CDN.
         #expect(WebModel.facebookAvatarURL("https://scontent.xx.fbcdn.net/v/p.jpg") != nil)
         #expect(WebModel.facebookAvatarURL("http://scontent.xx.fbcdn.net/v/p.jpg") == nil)
@@ -579,7 +580,9 @@ import UIKit
 
     /// Facebook's footer: up to four pinned tabs, followed by More.
     @Test func facebookFooterTabsAreConfigurableAndValidated() {
-        #expect(PlatformTabs.facebookFooterIDs(stored: nil) == ["home", "reels", "friends", "notifications"])
+        #expect(PlatformTabs.facebookFooterIDs(stored: nil) == ["home", "reels", "friends", "groups"])
+        // A saved choice, including the previous default, is kept as it is.
+        #expect(PlatformTabs.facebookFooterIDs(stored: "home,reels,friends,notifications") == ["home", "reels", "friends", "notifications"])
         #expect(PlatformTabs.facebookFooterIDs(stored: "") == PlatformTabs.facebookDefaultFooterIDs)
         #expect(PlatformTabs.facebookFooterIDs(stored: "groups,home") == ["groups", "home"])
         // Unknown, duplicate, Messages (Messenger app handoff), Video (Facebook's website sends it to Reels) and
@@ -589,10 +592,22 @@ import UIKit
         #expect(PlatformTabs.facebookFooterIDs(stored: "settings,saved") == ["saved"], "Settings stays in More")
         // More lists every destination exactly once, Messenger and Settings included.
         #expect(Set(PlatformTabs.facebookMoreOrder) == Set(PlatformTabs.facebookPinnableIDs + ["messages", "settings"]))
-        #expect(PlatformTabs.facebookSections(for: "friends") == ["friends", "groups"])
-        #expect(PlatformTabs.facebookSections(for: "groups") == ["friends", "groups"])
-        #expect(PlatformTabs.facebookSections(for: "home") == nil)
-        #expect(PlatformTabs.facebookSections(for: nil) == nil)
+        // Groups shows Feed, Your groups and Discover chips; other pages have none.
+        #expect(PlatformTabs.facebookGroupsFilters(for: "groups")?.map(\.title) == ["Feed", "Your groups", "Discover"])
+        #expect(PlatformTabs.facebookGroupsFilters(for: "friends") == nil)
+        #expect(PlatformTabs.facebookGroupsFilters(for: "home") == nil)
+        #expect(PlatformTabs.facebookGroupsFilters(for: nil) == nil)
+        let chip = { PlatformTabs.facebookGroupsFilterID(for: URL(string: $0)) }
+        #expect(chip("https://m.facebook.com/groups/") == "feed")
+        #expect(chip("https://m.facebook.com/groups/feed/?ref=bookmarks") == "feed")
+        #expect(chip("https://www.facebook.com/groups/joins/") == "joins")
+        #expect(chip("https://m.facebook.com/groups/discover/") == "discover")
+        #expect(chip("https://m.facebook.com/groups/9/posts/12/") == nil, "An individual group selects no chip")
+        #expect(chip("https://example.com/groups/feed/") == nil)
+        #expect(PlatformTabs.facebookGroupsFilterURL("joins", currentURL: URL(string: "https://www.facebook.com/groups/"))?.absoluteString
+                == "https://www.facebook.com/groups/joins/")
+        #expect(PlatformTabs.facebookGroupsFilterURL("discover", currentURL: URL(string: "https://example.com/"))?.host == "m.facebook.com")
+        #expect(PlatformTabs.facebookGroupsFilterURL("bogus", currentURL: nil) == nil)
         #expect(PlatformTabs.facebookFooterIDs(stored: "bogus") == PlatformTabs.facebookDefaultFooterIDs)
         // Every pinnable tab and the default open a real destination route.
         for id in PlatformTabs.facebookPinnableIDs {
@@ -613,7 +628,7 @@ import UIKit
 
     @Test func facebookPinningPreservesOrderAndRefusesInvalidEdits() {
         let full = "home,reels,friends,notifications"
-        #expect(PlatformTabs.facebookPin("saved", replacing: "friends", stored: "") == "home,reels,saved,notifications")
+        #expect(PlatformTabs.facebookPin("saved", replacing: "friends", stored: "") == "home,reels,saved,groups")
         #expect(PlatformTabs.facebookPin("saved", stored: full) == full)
         #expect(PlatformTabs.facebookPin("saved", replacing: "groups", stored: full) == full)
         #expect(PlatformTabs.facebookPin("home", replacing: "friends", stored: full) == full)

@@ -191,7 +191,7 @@ test('feed treatment follows in-page navigation and layout changes', async () =>
   const mode = () => w.document.documentElement.getAttribute('data-quietfeed-social-surface');
   await wait(70);
   assert.equal(mode(), 'feed');
-  for (const [path, expected] of [['/reel/41', null], ['/groups/', 'section'], ['/login/', null], ['/', 'feed']]) {
+  for (const [path, expected] of [['/reel/41', null], ['/groups/', 'groups'], ['/friends/', 'section'], ['/login/', null], ['/', 'feed']]) {
     w.history.replaceState({}, '', path);
     w.__quietfeedFacebook.refresh();
     await wait(60);
@@ -1019,7 +1019,7 @@ test('feed cards separate top-level posts without clipping video or styling dial
   const { w, css } = feedFixture(t);
   await wait(80);
   assert.equal(css('post').marginBlock, '12px');
-  assert.equal(css('post').borderRadius, '20px');
+  assert.equal(css('post').borderRadius, '18px');
   assert.notEqual(css('post').overflow, 'hidden');
   assert.notEqual(css('media').objectFit, 'cover');
   for (const id of ['nested', 'modal']) assert.notEqual(css(id).marginBlock, '12px');
@@ -1030,9 +1030,9 @@ test('feed cards separate top-level posts without clipping video or styling dial
 test('Stories styling follows the feed and preserves original story taps', async t => {
   const { w, $, css } = feedFixture(t);
   await wait(80);
-  for (const id of ['story', 'createStory']) assert.equal(css(id).borderRadius, '18px');
+  for (const id of ['story', 'createStory']) assert.equal(css(id).borderRadius, '16px');
   assert.equal(css('storyPhoto').borderRadius, 'inherit');
-  assert.notEqual(css('sharedStory').borderRadius, '18px');
+  assert.notEqual(css('sharedStory').borderRadius, '16px');
   let taps = 0;
   $('story').onclick = event => { event.preventDefault(); taps++; };
   $('storyPhoto').click();
@@ -1040,7 +1040,7 @@ test('Stories styling follows the feed and preserves original story taps', async
   w.history.replaceState({}, '', '/reel/7/');
   w.__quietfeedFacebook.refresh();
   await wait(80);
-  assert.notEqual(css('story').borderRadius, '18px');
+  assert.notEqual(css('story').borderRadius, '16px');
   assert.notEqual(css('post').marginBlock, '12px');
 });
 
@@ -1443,4 +1443,120 @@ test('Pages cards space top-level items, keep Follow controls and ignore individ
   assert.equal(css('item').borderRadius, '16px');
   assert.equal($('follow').getAttribute('aria-pressed'), 'true');
   assert.equal(bridge.press('pages', true), 'scroll');
+});
+
+// Reference design: dark tokens only under Facebook's own Dark mode, compact actions, Groups cards and chips.
+test('dark card tokens follow Facebook\'s own Dark mode and never apply to its light theme', async t => {
+  const { w, css } = feedFixture(t);
+  const html = w.document.documentElement;
+  w.document.body.style.color = 'rgb(228, 230, 235)';
+  w.__quietfeedFacebook.refresh();
+  await wait(80);
+  assert.equal(html.getAttribute('data-quietfeed-facebook-tone'), 'dark');
+  assert.equal(css('post').backgroundColor, 'rgb(23, 30, 39)');
+  assert.equal(w.getComputedStyle(html).backgroundColor, 'rgb(9, 15, 22)');
+  assert.notEqual(css('modal').backgroundColor, 'rgb(23, 30, 39)');
+  assert.notEqual(css('nested').backgroundColor, 'rgb(23, 30, 39)');
+  // Facebook switched back to its light theme: its dark text must never sit on a dark card.
+  w.document.body.style.color = 'rgb(5, 5, 5)';
+  w.__quietfeedFacebook.refresh();
+  await wait(80);
+  assert.equal(html.getAttribute('data-quietfeed-facebook-tone'), 'light');
+  assert.notEqual(css('post').backgroundColor, 'rgb(23, 30, 39)');
+  assert.equal(css('post').borderRadius, '18px');
+  w.document.body.style.color = 'rgb(228, 230, 235)';
+  w.__quietfeedFacebook.setHeaderReplaced(false);
+  await wait(80);
+  assert.equal(html.hasAttribute('data-quietfeed-facebook-tone'), false);
+  assert.notEqual(css('post').backgroundColor, 'rgb(23, 30, 39)');
+});
+
+test('post actions are compact text buttons with 44 pt targets and a cyan selected state', async t => {
+  const { $, css } = feedFixture(t);
+  await wait(80);
+  for (const id of ['like', 'comment', 'share']) {
+    assert.equal(css(id).minHeight, '44px');
+    assert.match(css(id).backgroundColor, /^(?:transparent|rgba\(0, 0, 0, 0\))$/);
+    assert.equal(css(id).borderRadius, '12px');
+  }
+  $('like').setAttribute('aria-pressed', 'true');
+  assert.match(css('like').boxShadow, /rgba\(10, ?186, ?204/);
+  assert.notEqual(css('replyLike').borderRadius, '12px');
+});
+
+function groupsPage(t, url = 'https://m.facebook.com/groups/feed/') {
+  const ctx = page({ url });
+  t.after(() => ctx.w.close());
+  ctx.w.document.querySelector('main').innerHTML = `
+    <div role="tablist" id="filters">
+      <a id="feedLink" href="/groups/feed/?ref=bookmarks">Feed</a>
+      <a id="joinsLink" href="/groups/joins/?ref=bookmarks">Your groups</a>
+      <a id="filtered" href="/groups/discover/?category=sports">Sports</a>
+      <div role="button" id="discoverPeople">Discover people</div>
+      <div role="button" id="discover">Discover</div>
+    </div>
+    <article id="groupPost"><a href="/groups/joins/">In a post</a><div role="button">Discover</div>
+      <button id="groupLike" aria-label="Like"></button></article>`;
+  const clicks = [];
+  ctx.w.document.addEventListener('click', e => {
+    if (e.target.closest('a')) e.preventDefault();
+    clicks.push(e.target.id);
+  });
+  return { ...ctx, clicks, css: id => ctx.w.getComputedStyle(ctx.$(id)) };
+}
+
+test('Groups pages use the feed card design without touching group controls', async t => {
+  const { w, css } = groupsPage(t);
+  await wait(80);
+  assert.equal(w.document.documentElement.getAttribute('data-quietfeed-social-surface'), 'groups');
+  assert.equal(css('groupPost').borderRadius, '18px');
+  assert.equal(css('groupLike').minHeight, '44px');
+  assert.notEqual(css('discover').borderRadius, '18px');
+});
+
+test('Groups chips press Facebook\'s own exact controls and scroll on the current view', async t => {
+  const { w, $, clicks } = groupsPage(t);
+  await wait(80);
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(bridge.groupsFilter('feed'), 'scroll');
+  assert.equal(bridge.groupsFilter('joins'), 'pressed');
+  assert.equal(bridge.groupsFilter('discover'), 'pressed');
+  assert.deepEqual(clicks, ['joinsLink', 'discover']);
+  assert.equal(bridge.groupsFilter('bogus'), 'unavailable');
+  // A replaced control is found again; a filtered or post link never stands in for the chip.
+  $('discover').replaceWith(Object.assign(w.document.createElement('button'), { id: 'fresh', textContent: 'Discover groups' }));
+  assert.equal(bridge.groupsFilter('discover'), 'pressed');
+  $('fresh').remove();
+  $('joinsLink').remove();
+  assert.equal(bridge.groupsFilter('discover'), 'missing');
+  assert.equal(bridge.groupsFilter('joins'), 'missing');
+  assert.deepEqual(clicks, ['joinsLink', 'discover', 'fresh']);
+});
+
+test('Groups chips protect drafts and panels, and Back restores the Feed chip', async t => {
+  const { w, $, clicks } = groupsPage(t, 'https://m.facebook.com/groups/');
+  await wait(80);
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(bridge.groupsFilter('feed'), 'scroll');
+  w.document.querySelector('main').insertAdjacentHTML('beforeend', '<textarea id="draft"></textarea>');
+  $('draft').value = 'unsent group post';
+  assert.equal(bridge.groupsFilter('joins'), 'draft');
+  $('draft').remove();
+  w.document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="sheet">Members</div>');
+  assert.equal(bridge.groupsFilter('joins'), 'sheet');
+  $('sheet').remove();
+  assert.deepEqual(clicks, []);
+  $('joinsLink').addEventListener('click', e => w.history.pushState({}, '', e.currentTarget.href));
+  assert.equal(bridge.groupsFilter('joins'), 'pressed');
+  assert.equal(w.location.pathname, '/groups/joins/');
+  assert.equal(bridge.groupsFilter('joins'), 'scroll');
+  const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+  w.history.back();
+  await back;
+  await wait(80);
+  assert.equal(w.location.pathname, '/groups/');
+  assert.equal(bridge.groupsFilter('feed'), 'scroll');
+  // Outside Groups the bridge never presses a look-alike "Feed" control.
+  w.history.pushState({}, '', '/friends/');
+  assert.equal(bridge.groupsFilter('feed'), 'missing');
 });

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-018 — Facebook reference design (2026-12-18)
+
+The default Facebook bar is now Home, Reels, Friends, Groups and More, and Notifications moved to the header bell. Saved tab choices are kept. Groups gains Feed, Your groups and Discover chips that press Facebook's own controls. The header and bar use near-opaque #18232F glass. Reels shows Back, Reels and Close over a fade. Feed and group posts share 18 pt cards, with dark #171E27 cards only under Facebook's own Dark mode. Like, Comment and Share are compact text buttons with 44 pt targets.
+
 ## QF-FB-APP-017 — Facebook Pages and Events (2026-12-18)
 
 The Pages and Events shortcuts ignore individual pages, individual events, filtered lists and similar buttons such as "Create event" or "Going". Pages and Events lists use Obsidian Glass cards. Follow, RSVP and calendar controls keep Facebook's styling and behavior.

@@ -1,5 +1,12 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-018 — Facebook reference design (2026-12-18)
+
+- **Footer:** `facebookDefaultFooterIDs` is home, reels, friends, groups, plus More (`line.3.horizontal`). It is used only while nothing is stored, so saved orders are kept. More no longer counts Notifications, which the header bell shows. Home and Reels use their own titles; Notifications keeps "Alerts" when pinned.
+- **Groups chips:** the Friends/Groups segment is gone. `facebookGroupsFilters` (Feed, Your groups, Discover) renders as chips in `GlassSegmentedControl`. `facebookGroupsFilterID` picks the selected chip from the path. `WebModel.facebookGroupsFilter` calls `FacebookChrome.js` `groupsFilter`. That function presses only exact-label controls or root links outside posts, dialogs, menus and forms, returns `scroll` on the current view and honours draft and sheet blocks. `missing` opens the view's path in place.
+- **Header and bar:** `FacebookGlass` is #18232F at 92% with a white hairline. The header is about 54 pt tall with a title3 semibold title. The Reels header has no Search and sits over a top fade. The bar rows are 58 pt.
+- **Page styling:** `data-quietfeed-facebook-tone` is read from Facebook's text colour, which QuietFeed never changes. Under dark tone the page background is #090F16 and cards are #171E27. The `groups` surface shares feed cards at 18 pt. Stories use 16 pt. Post actions are transparent with 12 pt corners and 44 pt height.
+
 ## QF-FB-APP-017 — Facebook Pages and Events (2026-12-18)
 
 `FacebookChrome.js` treats `pages` and `events` as root-only destinations. Links with item or category queries, individual pages, individual events (`/events/<id>`, `?event_id=`) and list sub-paths like `/events/calendar` never become the shortcut or contribute its badge. Button labels must be exactly "Pages" or "Events" plus an optional unread count. `/pages` sets the `pages` surface, which styles top-level list items and articles in main as spaced glass cards. Event lists set the `events` surface, which styles numeric event links as cards. Individual pages and events use the generic `section` surface. Nested controls, dialogs and menus stay unstyled. Reselect on an individual page or event opens the list, and Back restores list styling and scroll reselect.

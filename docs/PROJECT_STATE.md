@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-018 — Facebook reference design (2026-12-18)
+
+The Xcode build passed and PlatformTabsTests passed 22/22. The JS suite passed 899/899. No simulator or device run. Verify the header, chips, bar height, dark cards and the Reels fade on a signed-in iPhone, and check the Your groups and Discover fallback paths against the live site.
+
 ## QF-FB-APP-017 — Facebook Pages and Events (2026-12-18)
 
 Pages and Events routing, card styling, drafts and Back pass in simulated pages. Script-only change; native builds skipped by request. Live markup, RSVP and calendar export and the native header title on individual pages need verification on a signed-in iPhone.

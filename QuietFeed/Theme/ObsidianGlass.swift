@@ -861,8 +861,9 @@ struct PlaybackSleepTimerSection: View {
     }
 }
 
-/// A floating Obsidian Glass segmented control: a clear glass capsule with the selected segment filled in a soft
-/// cyan, sliding between segments. Used for provider sections that map to real pages (Facebook Friends / Groups).
+/// Obsidian Glass filter chips: separate glass capsules in one row. The selected chip has a cyan border, a
+/// subtle cyan fill and white text. Used for provider views that map to real pages (Facebook Groups' Feed,
+/// Your groups, Discover). Every chip keeps a 44 pt touch target and scales with Dynamic Type.
 struct GlassSegmentedControl: View {
     struct Segment: Identifiable, Equatable {
         let id: String
@@ -873,11 +874,14 @@ struct GlassSegmentedControl: View {
     let segments: [Segment]
     let selection: String?
     let onSelect: (String) -> Void
-    @Namespace private var pill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 4) {
+        // Accessibility sizes stack the chips so long titles are never truncated.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Space.s8)) : AnyLayout(HStackLayout(spacing: Space.s8))
+        layout {
             ForEach(segments) { segment in
                 let selected = segment.id == selection
                 Button {
@@ -889,16 +893,15 @@ struct GlassSegmentedControl: View {
                         }
                         Text(segment.title).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(selected ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.85))
-                    .frame(maxWidth: .infinity, minHeight: 36)
-                    .background {
-                        if selected {
-                            Capsule(style: .continuous)
-                                .fill(ObsidianGlass.cyan.opacity(0.18))
-                                .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.75), lineWidth: 1) }
-                                .matchedGeometryEffect(id: "pill", in: pill)
-                        }
+                    .font(.subheadline.weight(selected ? .semibold : .medium))
+                    .foregroundStyle(selected ? Color.white : ObsidianGlass.primaryText.opacity(0.85))
+                    .padding(.horizontal, Space.s12)
+                    .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                    .background(Capsule(style: .continuous)
+                        .fill(selected ? ObsidianGlass.cyan.opacity(0.2) : Color(red: 0.094, green: 0.137, blue: 0.184).opacity(0.92)))
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .strokeBorder(selected ? ObsidianGlass.cyan.opacity(0.85) : .white.opacity(0.1), lineWidth: selected ? 1.5 : 1)
                     }
                     .contentShape(Capsule(style: .continuous))
                 }
@@ -907,9 +910,6 @@ struct GlassSegmentedControl: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4)
-        .glassEffect(.clear.tint(.black.opacity(0.34)), in: Capsule(style: .continuous))
-        .overlay { Capsule(style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1) }
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }

@@ -243,6 +243,15 @@ struct PlatformScreen: View {
             playerNotice = notice
         }
     }
+    private func openFacebookGroupsFilter(_ id: String) {
+        guard let model else { return }
+        Task { @MainActor in
+            guard self.model === model, !session.isMinimized else { return }
+            let notice = await model.facebookGroupsFilter(id, animated: !reduceMotion)
+            guard self.model === model, !session.isMinimized, let notice else { return }
+            playerNotice = notice
+        }
+    }
     private func toggleReelHeader() {
         reelHeaderHide?.cancel()
         if reelHeaderShown { reelHeaderShown = false } else { showReelHeader() }
@@ -539,8 +548,7 @@ struct PlatformScreen: View {
                                 let facebookActive = model?.facebookActiveDestinationID
                                 VStack(spacing: Space.s8) {
                                     FacebookHeader(
-                                        title: isFacebookReels ? "Reels" : (PlatformTabs.facebookSections(for: facebookActive) == nil
-                                            ? model?.facebookHeaderTitle : "Discover"),
+                                        title: isFacebookReels ? "Reels" : model?.facebookHeaderTitle,
                                         showsWordmark: !isFacebookReels && facebookActive == "home",
                                         avatar: isFacebookReels ? nil : model?.facebookAvatarURL,
                                         isReels: isFacebookReels,
@@ -562,18 +570,16 @@ struct PlatformScreen: View {
                                             if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
                                         }
                                     )
-                                    // Discover: Friends and Groups are one area with two real pages, as in the reference design.
-                                    if !isFacebookReels, let sections = PlatformTabs.facebookSections(for: facebookActive) {
+                                    // Groups: the reference design's Feed, Your groups and Discover chips, each a real
+                                    // Facebook view pressed through Facebook's own control when the page shows one.
+                                    if !isFacebookReels, let filters = PlatformTabs.facebookGroupsFilters(for: facebookActive) {
                                         GlassSegmentedControl(
-                                            segments: sections.compactMap { id in
-                                                PlatformTabs.facebookDestinations.first { $0.id == id }
-                                                    .map { GlassSegmentedControl.Segment(id: id, title: $0.title, symbol: $0.symbol) }
-                                            },
-                                            selection: facebookActive,
-                                            onSelect: { openFacebookDestination($0) }
+                                            segments: filters.map { GlassSegmentedControl.Segment(id: $0.id, title: $0.title) },
+                                            selection: PlatformTabs.facebookGroupsFilterID(for: model?.currentURL),
+                                            onSelect: { openFacebookGroupsFilter($0) }
                                         )
-                                        .frame(maxWidth: 420)
-                                        .padding(.horizontal, Space.s24)
+                                        .frame(maxWidth: 520)
+                                        .padding(.horizontal, Space.s12)
                                         .transition(.move(edge: .top).combined(with: .opacity))
                                     }
                                 }
@@ -588,6 +594,13 @@ struct PlatformScreen: View {
                                 LinearGradient(colors: [Color.black.opacity(0.94), .black.opacity(0.78), .black.opacity(0.58)],
                                                startPoint: .top, endPoint: .bottom)
                                     .allowsHitTesting(false)
+                            } else if isFacebookReels {
+                                // Reels: a cinematic fade behind Back, Reels and Close, clear over the video below.
+                                LinearGradient(colors: [Color.black.opacity(0.6), .black.opacity(0)],
+                                               startPoint: .top, endPoint: .bottom)
+                                    .padding(.bottom, -Space.s24)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
                             }
                         }
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -1049,9 +1062,10 @@ struct PlatformScreen: View {
                     openFacebookDestination(destination.id)
                 }
             }
-            let menuBadge = badges.filter { !pinned.contains($0.key) }.values.reduce(0, +)
+            // The header's bell always shows Notifications, so More never counts it a second time.
+            let menuBadge = badges.filter { !pinned.contains($0.key) && $0.key != "notifications" }.values.reduce(0, +)
             items.append(PlatformNavigationBar.Item(
-                id: "menu", title: "More", symbol: "ellipsis",
+                id: "menu", title: "More", symbol: "line.3.horizontal",
                 // Like iOS's More tab: selected on any recognized page that has no tab of its own.
                 isActive: active.map { !pinned.contains($0) } ?? false,
                 badge: menuBadge > 0 ? menuBadge : nil
@@ -2149,7 +2163,7 @@ private struct FacebookHeader: View {
             Group {
                 if showsWordmark {
                     ViewThatFits(in: .horizontal) {
-                        Text("Facebook").font(.title3.weight(.bold)).fixedSize()
+                        Text("Facebook").font(.title3.weight(.semibold)).fixedSize()
                         Image(systemName: "f.circle.fill")
                             .font(.system(size: 22, weight: .semibold))
                             .foregroundStyle(ObsidianGlass.cyan)
@@ -2157,7 +2171,7 @@ private struct FacebookHeader: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Facebook")
                 } else if let title {
-                    Text(title).font(.headline)
+                    Text(title).font(.title3.weight(.semibold))
                 } else {
                     Color.clear.frame(height: 1)
                 }
@@ -2168,8 +2182,8 @@ private struct FacebookHeader: View {
             .padding(.leading, showsBack ? 0 : Space.s8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
-            headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
             if !isReels {
+                headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
                 if let composer {
                     Menu {
                         Button("Create post", systemImage: "square.and.pencil") { onCompose(false) }
@@ -2195,9 +2209,13 @@ private struct FacebookHeader: View {
         .buttonStyle(.plain)
         .padding(.leading, 6)
         .padding(.trailing, 2)
-        .background(Color(red: 0.055, green: 0.079, blue: 0.11).opacity(0.88), in: Capsule(style: .continuous))
+        // About 54 pt: 44 pt controls plus 5 pt above and below.
+        .padding(.vertical, 5)
+        // Reels floats over video, so it keeps a clear cinematic look; elsewhere the capsule is nearly opaque so
+        // the page never shows through (reference: #18232F at 90%).
+        .background(isReels ? Color.black.opacity(0.28) : FacebookGlass.surface, in: Capsule(style: .continuous))
         .glassEffect(.clear.tint(.black.opacity(0.24)), in: Capsule(style: .continuous))
-        .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 1) }
+        .overlay { Capsule(style: .continuous).strokeBorder(isReels ? .white.opacity(0.14) : FacebookGlass.border, lineWidth: 1) }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .padding(.horizontal, Space.s12)
         .padding(.vertical, Space.s4)
@@ -2255,6 +2273,13 @@ private struct FacebookHeader: View {
         }
         .accessibilityLabel(label)
     }
+}
+
+/// The Facebook reference design's glass surface for the header and tab bar: #18232F at 92% with a white
+/// hairline, so feed content never shows through.
+private enum FacebookGlass {
+    static let surface = Color(red: 0.094, green: 0.137, blue: 0.184).opacity(0.92)
+    static let border = Color.white.opacity(0.1)
 }
 
 /// The floating platform navigation: Obsidian Glass tinted with the platform's own colour, with a bright
@@ -2358,7 +2383,7 @@ private struct PlatformNavigationBar: View {
                         }
                     }
                     .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.8))
-                    .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 52)
+                    .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 58)
                     .background {
                         if item.isActive {
                             Capsule(style: .continuous)
@@ -2374,9 +2399,9 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(5)
-        .background(Color(red: 0.055, green: 0.079, blue: 0.11).opacity(0.88), in: Capsule(style: .continuous))
+        .background(FacebookGlass.surface, in: Capsule(style: .continuous))
         .glassEffect(.clear.tint(.black.opacity(0.24)), in: Capsule(style: .continuous))
-        .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.28), lineWidth: 1) }
+        .overlay { Capsule(style: .continuous).strokeBorder(FacebookGlass.border, lineWidth: 1) }
         .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.85), value: items.map(\.isActive))
         .sensoryFeedback(.selection, trigger: items.firstIndex { $0.isActive })

@@ -38,7 +38,12 @@
   // Style semantic content only. Never clip media, hide controls or override the site's text colours.
   const surface = 'data-quietfeed-social-surface';
   // Match Facebook's own controls so recycled posts retain their handlers and state.
-  const feed = '[data-quietfeed-social-surface="feed"]';
+  // Home and Groups share the reference design's post cards.
+  const feed = ':is([data-quietfeed-social-surface="feed"],[data-quietfeed-social-surface="groups"])';
+  // Set only while Facebook's own Dark mode is on (read from its text colour, which QuietFeed never changes),
+  // so dark surfaces never sit behind Facebook's dark light-mode text.
+  const toneMarker = 'data-quietfeed-facebook-tone';
+  const dark = `[${toneMarker}="dark"]`;
   const outsideSheets = ':not(dialog *,[role="dialog"] *,[aria-modal="true"] *)';
   const topLevel = ':not(article *,[role="article"] *)' + outsideSheets;
   const card = `${feed} :is(main,[role="main"],[role="feed"]) :is(article,[role="article"])${topLevel}`;
@@ -101,26 +106,33 @@
     }
     ${card} {
       margin-block: 12px !important;
-      border-radius: 20px !important;
+      border-radius: 18px !important;
       outline: 1px solid var(--qf-border,rgba(85,157,180,.24));
       outline-offset: -1px;
       box-shadow: 0 5px 16px rgba(5,16,30,.14);
     }
+    html${dark}[${surface}], html${dark}[${surface}] body {
+      background-color: #090F16 !important;
+    }
+    ${card.replace(feed, feed + dark)} {
+      background-color: #171E27 !important;
+      outline-color: rgba(255,255,255,.1);
+    }
     ${story} {
-      border-radius: 18px !important;
+      border-radius: 16px !important;
       box-shadow: 0 3px 10px rgba(5,16,30,.18), inset 0 0 0 1px rgba(120,208,226,.22);
       scroll-margin-inline: 12px;
     }
     ${story} > img:only-child { border-radius: inherit; }
     ${action} {
       min-height: 44px;
-      border-radius: 999px !important;
-      background-color: rgba(117,151,172,.13);
-      box-shadow: inset 0 0 0 1px rgba(128,165,185,.19);
+      border-radius: 12px !important;
+      background-color: transparent;
+      box-shadow: none;
     }
     ${action}[aria-pressed="true"], ${action}[aria-label="Unlike"] {
-      background-color: rgba(10,186,204,.15);
-      box-shadow: inset 0 0 0 1px rgba(10,186,204,.62);
+      background-color: rgba(10,186,204,.12);
+      box-shadow: inset 0 0 0 1px rgba(10,186,204,.45);
     }
     ${action}:active, ${story}:active {
       box-shadow: inset 0 0 0 2px var(--qf-cyan,#0abacc);
@@ -146,7 +158,18 @@
       !new URLSearchParams(location.search).has('event_id');
   }
 
+  function pageTone() {
+    const match = getComputedStyle(document.body || document.documentElement).color.match(/(\d+(?:\.\d+)?)/g);
+    if (!match || match.length < 3) return '';
+    const [r, g, b] = match.map(Number);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 160 ? 'dark' : 'light';
+  }
+
   function syncSurface() {
+    const tone = replaceHeader ? pageTone() : '';
+    const html = document.documentElement;
+    if (!tone) html.removeAttribute(toneMarker);
+    else if (html.getAttribute(toneMarker) !== tone) html.setAttribute(toneMarker, tone);
     const path = location.pathname.replace(/\/+$/, '');
     const mode = !replaceHeader ? '' : /^(?:|\/home\.php)$/.test(path) ? 'feed'
       : /^\/(?:bookmarks|menu)$/.test(path) ? 'menu'
@@ -154,7 +177,8 @@
       : marketplaceBrowse() ? 'marketplace'
       : path === '/pages' ? 'pages'
       : eventsList() ? 'events'
-      : /^\/(friends|groups|profile\.php|me|marketplace|notifications(?:\.php)?|pages|events)(?:\/|$)/.test(path) ? 'section' : '';
+      : /^\/groups(?:\/|$)/.test(path) ? 'groups'
+      : /^\/(friends|profile\.php|me|marketplace|notifications(?:\.php)?|pages|events)(?:\/|$)/.test(path) ? 'section' : '';
     const root = document.documentElement;
     if (!mode) root.removeAttribute(surface);
     else if (root.getAttribute(surface) !== mode) root.setAttribute(surface, mode);
@@ -470,6 +494,20 @@
     return destinations.some(item => item.id === id && item.paths.includes(path));
   }
 
+  // Exact labels only: "Discover" never matches "Discover people" or a group's own "Feed settings".
+  const groupsFilters = {
+    feed: { path: '/groups/feed', label: /^(?:groups )?feed$/i },
+    joins: { path: '/groups/joins', label: /^your groups$/i },
+    discover: { path: '/groups/discover', label: /^discover(?: groups)?$/i }
+  };
+
+  function groupsFilterRoot(url, filter) {
+    if (!url || (url.hash && url.hash !== '#_=_')) return false;
+    if (url.search && !url.search.slice(1).split('&').every(pair =>
+      trackingKeys.has(pair.split('=', 1)[0].toLowerCase()))) return false;
+    return '/' + url.pathname.split('/').filter(Boolean).join('/') === filter.path;
+  }
+
   const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace', 'watch', 'saved', 'menu',
     'pages', 'events']);
   const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
@@ -668,6 +706,25 @@
       if (!link || !row?.contains(link) || !isShown(link) || destinationID(link) !== id) return 'missing';
       if (link instanceof HTMLAnchorElement && !sectionRoot(localURL(link), id)) return 'missing';
       link.click();
+      return 'pressed';
+    },
+    // The Groups chips (Feed, Your groups, Discover): Facebook's own control for that view, never a
+    // constructed query. 'missing' lets QuietFeed open the view's path in place.
+    groupsFilter(id) {
+      const filter = groupsFilters[id];
+      if (!filter) return 'unavailable';
+      const blocked = navigationBlock();
+      if (blocked) return blocked;
+      if (groupsFilterRoot(location, filter) || (id === 'feed' && groupsFilterRoot(location, { path: '/groups' }))) return 'scroll';
+      if (!/^\/groups(?:\/|$)/.test(location.pathname)) return 'missing';
+      const control = [...document.querySelectorAll('a[href], button, [role="button"], [role="tab"]')].find(node => {
+        if (!eligible(node) || !isVisible(node) || node.closest('[role="menu"],[role="listbox"],form')) return false;
+        if (node instanceof HTMLAnchorElement) return groupsFilterRoot(localURL(node), filter);
+        if (node.matches('a *') || (node instanceof HTMLButtonElement && ['submit', 'reset'].includes(node.type) && node.form)) return false;
+        return filter.label.test(controlLabel(node));
+      });
+      if (!control) return 'missing';
+      control.click();
       return 'pressed';
     },
     // QuietFeed's composer row presses Facebook's own composer or Photo control.
