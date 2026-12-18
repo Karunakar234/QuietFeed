@@ -1,5 +1,9 @@
 # Project State
 
+## QF-129 — Mini-player handoff (2026-12-18)
+
+Apple TV and ZEE5 simulations reproduced stale mini-player controls when another video took over presentation. WebKit event timing and signed-in playback still need device checks.
+
 ## QF-128 — Episode and subtitle panels (2026-12-18)
 
 Aha, ETV Win and Sun NXT simulations reproduced stale episode actions and panel toggles. Actual provider markup, signed-in playback and native focus remain unverified.

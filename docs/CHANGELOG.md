@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-129 — Mini-player handoff (2026-12-18)
+
+Mini-player controls now defer to another video in fullscreen or Picture in Picture even before the page reports the change.
+
 ## QF-128 — Episode and subtitle panels (2026-12-18)
 
 Episodes and Audio & Subtitles shortcuts leave expanded panels open and reject controls that now point to another panel. Player episode shortcuts also check for a changed video.

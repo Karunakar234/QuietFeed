@@ -2184,3 +2184,41 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(clicks,1);
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['zee5','apple_tv'].includes(id)) continue;
+
+  for (const mode of ['fullscreen','picture-in-picture','webkitDisplayingFullscreen']) {
+    test(id+' suspends mini controls while another video reports '+mode,async t=>{
+      const w=page('<video></video>',base_url);
+      t.after(()=>w.close());
+      const pinned=media(w.document.querySelector('video'));
+      let taps=0;
+      pinned.pause=()=>taps++;
+      assert.equal(w.eval(miniScript(true,true)),true);
+      const other=w.document.body.appendChild(w.document.createElement('video'));
+      if (mode==='webkitDisplayingFullscreen') other.webkitDisplayingFullscreen=true;
+      else other.webkitPresentationMode=mode;
+      assert.equal(await miniStatus(w,true),false);
+      assert.equal(taps,0);
+      other.webkitPresentationMode='inline';
+      other.webkitDisplayingFullscreen=false;
+      assert.equal(await miniStatus(w,true),true);
+      assert.equal(taps,1);
+    });
+  }
+
+  test(id+' rechecks other videos when mini play resolves',async t=>{
+    const w=page('<video></video>',base_url);
+    t.after(()=>w.close());
+    const pinned=media(w.document.querySelector('video'));
+    assert.equal(w.eval(miniScript(true,true)),true);
+    pinned.paused=true;
+    pinned.play=async()=>{
+      pinned.paused=false;
+      const other=w.document.body.appendChild(w.document.createElement('video'));
+      other.webkitPresentationMode='picture-in-picture';
+    };
+    assert.equal(await miniStatus(w,true),false);
+  });
+}

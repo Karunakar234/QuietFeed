@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-129 Mini-player handoff | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-129 | 339 | 339 | 0 | 0 | Node 24, jsdom, focused checkout. All eight new cases failed before the fix. No native or live provider tests. |
 | QF-128 Episode panels | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-128 | 331 | 331 | 0 | 0 | Node 24, jsdom, focused checkout. Reproduced 15 failures before fixing. 27 new tests. No native or live playback tests. |
 | QF-127 Live TV guides | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-127 | 304 | 304 | 0 | 0 | Node 24, jsdom, focused checkout. Reproduced 14 failures before fixing. 20 new tests total. No native or live playback tests. |
 | QF-126 and QF-FB-APP-008 | cd Tests/js && node --test --test-concurrency=1 facebook-chrome.test.js search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-126 | 320 | 320 | 0 | 0 | Node 24, jsdom, focused checkout. 20 failures reproduced before fixing, 21 new tests. No native or account tests. |

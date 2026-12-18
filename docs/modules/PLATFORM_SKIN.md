@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-129 — Mini-player handoff (2026-12-18)
+
+MiniVideoStatus checks other videos in the same document for WebKit fullscreen and Picture in Picture before toggling playback and after play resolves. It leaves both videos untouched when a competing presentation is already active. The original pinned video remains the only eligible target.
+
 ## QF-128 — Episode and subtitle panels (2026-12-18)
 
 Episodes in a recognized player reuse the media identity checks. Episodes and Audio & Subtitles now check aria-controls and aria-expanded like Live TV. Global episode links remain independent of the current stream.

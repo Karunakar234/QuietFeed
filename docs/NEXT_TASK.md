@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-129 — Mini-player handoff (2026-12-18)
+
+Review Twitch and Crunchyroll search and player controls when switching streams or episodes. On iPhone check ZEE5 and Apple TV search, subtitle selection, VoiceOver and mini-player recovery after fullscreen or Picture in Picture on another video. Retain earlier device checks.
+
 ## QF-128 — Episode and subtitle panels (2026-12-18)
 
 Review ZEE5 and Apple TV search, subtitles and mini-player transitions. On iPhone check Aha, ETV Win and Sun NXT during episode changes, including website search, language selection and VoiceOver. Retain earlier device checks.
