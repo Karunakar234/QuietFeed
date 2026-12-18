@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## YouTube and Music graphite surfaces (2026-12-18)
+
+The v10 YouTube and Music adapters own their card corners while installed. RoundedContent falls back on unskinned pages. Native bars use GraphiteCapsule with accessibility variants. Only recognized Shorts shelf children receive horizontal snapping. Provider playback and media sources stay untouched.
+
 ## QF-134 — Search cancellation and music controls (2026-12-18)
 
 WebsiteSearch rechecks cancellation and request identity after dispatching input. PlayerAction invalidates the dock snapshot on popstate and compares the YouTube Music source locally. Swift receives no media source URL from this check. Ordinary playback progress keeps the same token.

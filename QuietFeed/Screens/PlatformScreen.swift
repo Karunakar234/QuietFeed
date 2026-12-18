@@ -879,14 +879,17 @@ struct PlatformScreen: View {
                    height: docked ? window.dock.height : (minimized ? miniSize.height : geo.size.height))
             .overlay {
                 if docked, let dockState {
-                    MusicDock(state: dockState, window: window, expand: expand, close: close, command: playerCommand)
+                    MusicDock(state: dockState, graphite: usesClassicYouTubeChrome, window: window, expand: expand, close: close, command: playerCommand)
                         .task(id: scenePhase) { await refreshDock() }
                 }
             }
             .background(minimized ? Theme.color.bg : .clear)
             .clipShape(RoundedRectangle(cornerRadius: minimized ? Radius.md : 0, style: .continuous))
             .overlay {
-                if minimized { glassEdge(cornerRadius: Radius.md) }
+                if minimized && usesClassicYouTubeChrome {
+                    RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.12), lineWidth: 1).allowsHitTesting(false)
+                } else if minimized { glassEdge(cornerRadius: Radius.md) }
             }
             .shadow(color: minimized ? Shadow.pop.color : .clear, radius: Shadow.pop.radius, y: Shadow.pop.y)
             .position(docked
@@ -2463,7 +2466,8 @@ private struct PlatformNavigationBar: View {
                     layout {
                         Image(systemName: item.symbol)
                             .font(.system(size: isClassicSize ? 20 : 17, weight: .semibold))
-                            .shadow(color: item.isActive ? .white.opacity(0.45) : .clear, radius: 6)
+                            .foregroundStyle(isClassicSize && item.isActive ? accent : (item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.72)))
+                            .shadow(color: item.isActive && !isClassicSize ? .white.opacity(0.45) : .clear, radius: 6)
                         // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
                         if !dynamicTypeSize.isAccessibilitySize {
                             Text(item.title)
@@ -2481,7 +2485,7 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(isClassicSize ? 6 : 4)
-        .platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
+        .providerBarSurface(graphite: isClassicSize, accent: accent)
         .frame(maxWidth: isShort ? 520 : 640)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.s12)
@@ -2968,6 +2972,7 @@ enum EdgeControlsPlacement {
 /// A compact remote for the existing provider page. No alternate audio source.
 private struct MusicDock: View {
     let state: WebModel.MusicState
+    let graphite: Bool
     let window: MiniPlayerLayout.Window
     let expand: () -> Void
     let close: () -> Void
@@ -3026,7 +3031,7 @@ private struct MusicDock: View {
                         ProgressView(value: min(state.position / state.duration, 1))
                     }
                     if window.showsTimes { Text(NowPlayingFormat.time(state.duration)) }
-                }.font(.caption2.monospacedDigit()).tint(ObsidianGlass.cyan)
+                }.font(.caption2.monospacedDigit()).tint(graphite ? PlatformAccentProvider.color(for: "youtube_music") : ObsidianGlass.cyan)
             }
         }
         .buttonStyle(.plain)
@@ -3034,7 +3039,7 @@ private struct MusicDock: View {
         .foregroundStyle(ObsidianGlass.primaryText)
         .padding(.horizontal, window.compact ? 0 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(ObsidianGlass.background)
+        .background(graphite ? Color(red: 0.11, green: 0.12, blue: 0.15) : ObsidianGlass.background)
         .background(.ultraThinMaterial)
         .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
         .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }

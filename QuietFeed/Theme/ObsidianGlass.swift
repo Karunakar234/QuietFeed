@@ -68,6 +68,10 @@ enum ObsidianGlassWeb {
             ? p.panel.css
             : "linear-gradient(135deg, \(p.highlight.css(alpha: 0.52)), \(p.panel.css(alpha: 0.82)) 50%, \(p.raisedBackground.css(alpha: 0.94)))"
         let tokens: [(String, String)] = [
+            ("feed-bg", "rgb(8,10,14)"),
+            ("feed-edge", increaseContrast ? "rgba(255,255,255,0.36)" : "rgba(255,255,255,0.09)"),
+            ("feed-card", reduceTransparency ? "rgb(28,32,39)" : "linear-gradient(145deg, rgba(40,44,51,0.93), rgba(25,28,34,0.96))"),
+            ("feed-accent", "rgb(255,0,51)"),
             ("bg", p.background.css),
             ("raised", p.raisedBackground.css),
             ("panel", p.panel.css),

@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube and Music graphite surfaces (2026-12-18)
+
+52/52 passed locally with Node 24 and jsdom 24.1.3 across youtube-style-adapter, youtube-music-style-adapter and rounded-content. Swift build and device checks pending.
+
 Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |

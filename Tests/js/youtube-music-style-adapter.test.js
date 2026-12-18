@@ -33,16 +33,17 @@ test('sign-in and other hosts are left untouched', () => {
   }
 });
 
-// The only layout change: the mini player's inset, and only while collapsed. The same bar hosts the
+// Keep the mini player's inset, and only while collapsed. The same bar hosts the
 // expanded Now Playing controls (marked player-page-open); insetting it there blanked that page.
 const ALLOWED_LAYOUT = {
+  'ytmusic-two-row-item-renderer #details': ['padding'],
   'ytmusic-player-bar:not([player-page-open])': ['left', 'right', 'width', 'bottom', 'overflow'],
   // QF-UNIFIED-HEADER-010: QuietFeed's capsule is the only header row; the bar and its background layer go.
   'ytmusic-nav-bar, ytmusic-app-layout > #nav-bar-background': ['display'],
   'ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer': ['margin', 'max-width']
 };
 
-test('layout changes are limited to the collapsed mini player inset', () => {
+test('only reviewed layout rules affect Music', () => {
   const dom = open('https://music.youtube.com/');
   assert.deepEqual(layoutViolations(css(dom), ALLOWED_LAYOUT), []);
   dom.window.close();
@@ -65,7 +66,7 @@ test('the collapsed mini player is an inset rounded card; the expanded player ke
   const dom = open('https://music.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /ytmusic-player-bar:not\(\[player-page-open\]\) \{ left: 12px !important; right: 12px !important; width: auto !important; bottom: 8px !important;[^}]*border-radius: 20px/);
-  assert.match(sheet, /#progress-bar[^{]*\{ --paper-slider-active-color: var\(--qf-cyan\) !important/);
+  assert.match(sheet, /#progress-bar[^{]*\{ --paper-slider-active-color: var\(--qf-feed-accent\) !important/);
   // Every other player bar rule applies in both states, so it may not move or clip the bar.
   const always = sheet.split('\n').filter(line => line.startsWith('ytmusic-player-bar') && !line.startsWith('ytmusic-player-bar:not([player-page-open])'));
   const properties = new Set(always.flatMap(rule => declaredProperties(rule)));
@@ -87,11 +88,11 @@ test('the inset never applies to the expanded player', () => {
   dom.window.close();
 });
 
-test('chips are glass pills with a cyan selected state; rows are glass cards', () => {
+test('chips are glass pills with a white selected state; rows are glass cards', () => {
   const dom = open('https://music.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /ytmusic-chip-cloud-chip-renderer \.gradient-box \{ background: var\(--qf-chip\)/);
-  assert.match(sheet, /ytmusic-chip-cloud-chip-renderer\[is-selected\] \.gradient-box[^{]*\{ background: var\(--qf-cyan\)/);
+  assert.match(sheet, /ytmusic-chip-cloud-chip-renderer\[is-selected\] \.gradient-box[^{]*\{ background: var\(--qf-text\)/);
   assert.match(sheet, /ytmusic-responsive-list-item-renderer[^{]*\{ background: var\(--qf-surface\)/);
   dom.window.close();
 });
@@ -137,4 +138,17 @@ test('Explore tiles are glass without overriding a genre tile\'s coloured border
   assert.match(rule, /background: var\(--qf-surface\)/);
   assert.doesNotMatch(rule, /(^|[^-])border(-left)?(-color)?:/, 'no border declaration, so the genre colour stays');
   dom.window.close();
+});
+
+test('new album and queue rows use a single graphite surface without changing playback', t => {
+  const dom = open('https://music.youtube.com/');
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  w.document.querySelector('main').innerHTML =
+    '<ytmusic-two-row-item-renderer><ytmusic-thumbnail-renderer></ytmusic-thumbnail-renderer></ytmusic-two-row-item-renderer><ytmusic-player-queue-item></ytmusic-player-queue-item><audio></audio>';
+  for (const tag of ['ytmusic-two-row-item-renderer','ytmusic-player-queue-item']) {
+    assert.equal(w.getComputedStyle(w.document.querySelector(tag)).borderRadius, '18px');
+  }
+  assert.equal(w.getComputedStyle(w.document.querySelector('ytmusic-thumbnail-renderer')).boxShadow, 'none');
+  assert.equal(w.document.querySelector('audio').getAttribute('style'), null);
 });

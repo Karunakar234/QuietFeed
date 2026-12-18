@@ -46,6 +46,11 @@ test('other hosts never receive the YouTube skin', () => {
 
 // QF-OBSIDIAN-SKIN-003 allows exactly these layout changes; everything else stays YouTube's.
 const ALLOWED_LAYOUT = {
+  'ytm-reel-shelf-renderer .reel-shelf-items:has(> :is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2))': ['display','flex-wrap','overflow-x'],
+  'ytm-reel-shelf-renderer .reel-shelf-items > :is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2)': ['flex'],
+  'ytm-rich-item-renderer ytm-media-item': ['margin', 'max-width'],
+  'ytm-rich-item-renderer .ytLockupViewModelMetadata, ytm-media-item .media-item-info': ['padding'],
+  'ytm-reel-shelf-renderer:has(.reel-shelf-items:empty):not(:has([aria-busy="true"],ytm-continuation-item-renderer))': ['display'],
   'ytm-pivot-bar-renderer': ['display'],
   // QF-UNIFIED-HEADER-010: QuietFeed's capsule is the only header row. The bar is hidden, and the space
   // the page kept for it (ytm-app padding, the sticky chip bar and watch player offsets) is closed.
@@ -79,11 +84,11 @@ test('QuietFeed\'s capsule and bottom bar replace the provider\'s bars, with no 
   dom.window.close();
 });
 
-test('chips are glass pills and the selected chip uses the QuietFeed cyan', () => {
+test('chips are glass pills and the selected chip uses the foreground color', () => {
   const dom = open('https://m.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /\.ytChipShapeChip \{ background: var\(--qf-chip\)[^}]*border: 1px solid var\(--qf-border\)[^}]*border-radius: var\(--qf-radius-pill\)/);
-  assert.match(sheet, /\.ytChipShapeChip\.ytChipShapeActive \{ background: var\(--qf-cyan\) !important; color: var\(--qf-bg\)/);
+  assert.match(sheet, /\.ytChipShapeChip\.ytChipShapeActive \{ background: var\(--qf-text\) !important; color: var\(--qf-bg\)/);
   dom.window.close();
 });
 
@@ -109,7 +114,7 @@ test('YouTube\'s theme variables map to the shared Obsidian Glass tokens; no col
 test('the player keeps its video untouched; only progress, popovers, and its top offset change', () => {
   const dom = open('https://m.youtube.com/watch?v=abc');
   const sheet = css(dom);
-  assert.match(sheet, /\.ytp-play-progress[^{]*\{ background: var\(--qf-cyan\)/);
+  assert.match(sheet, /\.ytp-play-progress[^{]*\{ background: var\(--qf-feed-accent\)/);
   assert.doesNotMatch(sheet, /(^|[\s,])video[\s,{]/m, 'the video element is never styled');
   // The sticky player sat below the hidden bar; only its top moves, never its size or fit.
   const player = sheet.split('\n').filter(line => line.includes('#player-container'));
@@ -194,4 +199,20 @@ test('rows already at or above the player edge, and other pages, are left alone'
   dom = watch(295, 'https://m.youtube.com/');
   assert.equal(dom.window.document.getElementById('row').style.top, '295px');
   dom.window.close();
+});
+
+test('newly loaded cards keep their source, actions and a single outer surface', t => {
+  const dom = open('https://m.youtube.com/');
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  const generic = require('./bundled-script').bundledScript('RoundedContent');
+  w.eval('(function(options){' + generic + '})')({ id: 'youtube', host: 'youtube.com' });
+  w.document.querySelector('main').innerHTML =
+    '<ytm-rich-item-renderer><ytm-media-item><yt-thumbnail-view-model><img src="/original.jpg"></yt-thumbnail-view-model><button>Menu</button></ytm-media-item></ytm-rich-item-renderer>';
+  const card = w.document.querySelector('ytm-rich-item-renderer');
+  assert.equal(w.getComputedStyle(card).borderRadius, '22px');
+  assert.equal(w.getComputedStyle(card.querySelector('yt-thumbnail-view-model')).boxShadow, 'none');
+  assert.equal(card.querySelector('img').getAttribute('src'), '/original.jpg');
+  assert.equal(card.querySelector('button').textContent, 'Menu');
+  assert.match(css(dom), /scroll-snap-type: x proximity/);
 });
