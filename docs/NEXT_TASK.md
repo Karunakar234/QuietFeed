@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-130 — Drafts in reused search fields (2026-12-18)
+
+Review Spotify, Pandora and Amazon Music search and transport controls during track changes. On iPhone verify Twitch chat and Crunchyroll comments during search, stream or episode changes and VoiceOver focus. Retain earlier device checks.
+
 ## QF-129 — Mini-player handoff (2026-12-18)
 
 Review Twitch and Crunchyroll search and player controls when switching streams or episodes. On iPhone check ZEE5 and Apple TV search, subtitle selection, VoiceOver and mini-player recovery after fullscreen or Picture in Picture on another video. Retain earlier device checks.

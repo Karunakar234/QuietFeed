@@ -1,17 +1,23 @@
 // A single-line composer may retain search attributes after the provider reuses it.
 // Match explicit message semantics before reading any single-line field value.
 function messageInput(el) {
-  if (el.type !== 'text') return false;
-  const action = /^(?:(?:write|send|add|type|enter|compose|start)\s+(?:(?:a|an|your)\s+)?)?(?:message|reply|comment)\b/i;
+  if (el.type !== 'text' && el.type !== 'search') return false;
+  const action = /^(?:(write|send|add|type|enter|compose|start)\s+(?:(?:a|an|your)\s+)?)?(?:message|reply|comment)\b/i;
+  // A search field may be labeled "Message search". Require a composer
+  // prompt or an exact label before overriding explicit search semantics.
+  const composer = label => {
+    const match = action.exec(label);
+    return !!match && (el.type === 'text' || !!match[1] || match[0] === label);
+  };
   const ids = el.getAttribute('aria-labelledby')?.trim();
-  if (ids && action.test(ids.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ').trim())) return true;
-  return action.test((el.getAttribute('aria-label') || '').trim()) ||
-    action.test(el.placeholder.trim()) || /^(message|reply|comment)$/i.test(el.name);
+  if (ids && composer(ids.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ').trim())) return true;
+  return composer((el.getAttribute('aria-label') || '').trim()) ||
+    composer(el.placeholder.trim()) || (el.type === 'text' && /^(message|reply|comment)$/i.test(el.name));
 }
 
 // Leaving the page discards a half-written post, reply or message on these sites.
 const unsentDraft = (emptyPrompt = null) => Array.from(document.querySelectorAll(
-  'input:not([type]),input[type="text"],textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)'
+  'input:not([type]),input[type="text"],input[type="search"],textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)'
 )).some(el => {
   if (el === emptyPrompt) return false;
   if (el.matches('input') && !messageInput(el)) return false;

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-130 — Drafts in reused search fields (2026-12-18)
+
+Twitch and Crunchyroll simulations reproduced draft replacement and navigation away from a reused search input. Live markup, localized prompts and keyboard focus remain unverified.
+
 ## QF-129 — Mini-player handoff (2026-12-18)
 
 Apple TV and ZEE5 simulations reproduced stale mini-player controls when another video took over presentation. WebKit event timing and signed-in playback still need device checks.

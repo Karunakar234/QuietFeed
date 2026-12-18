@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-130 — Drafts in reused search fields (2026-12-18)
+
+Website search and player shortcuts now protect unsent messages in fields that retain their search type when repurposed for chat or comments.
+
 ## QF-129 — Mini-player handoff (2026-12-18)
 
 Mini-player controls now defer to another video in fullscreen or Picture in Picture even before the page reports the change.

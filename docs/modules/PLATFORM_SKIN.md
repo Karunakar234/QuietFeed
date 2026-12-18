@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-130 — Drafts in reused search fields (2026-12-18)
+
+PageDraft checks search inputs for an explicit English composer prompt or an exact Message, Reply or Comment label. A name alone is insufficient for these fields. Message search remains eligible. Website search repeats the check after focus, and navigation shortcuts recheck drafts before selection.
+
 ## QF-129 — Mini-player handoff (2026-12-18)
 
 MiniVideoStatus checks other videos in the same document for WebKit fullscreen and Picture in Picture before toggling playback and after play resolves. It leaves both videos untouched when a competing presentation is already active. The original pinned video remains the only eligible target.

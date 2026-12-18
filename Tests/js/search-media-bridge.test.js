@@ -2222,3 +2222,43 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(await miniStatus(w,true),false);
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['twitch','crunchyroll'].includes(id)) continue;
+  const prompt=id==='twitch' ? 'Send a message' : 'Add a comment';
+  const shortcut=id==='twitch' ? 'Live TV' : 'Episodes';
+
+  test(id+' preserves a draft when search becomes a composer on focus',async t=>{
+    const w=page('<input type="search" aria-label="Search">',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>{input.setAttribute('aria-label',id==='twitch'?'Message':'Reply'); input.value='draft';};
+    assert.equal(await siteSearch(w,'series'),false);
+    assert.equal(input.value,'draft');
+  });
+
+  test(id+' skips a reused search field and still fills Message search',async t=>{
+    const w=page('<span id="label">'+prompt+'</span><input type="search" aria-labelledby="label" value="draft">'+
+      '<header><input type="search" aria-label="Message search"></header>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'series'),true);
+    assert.equal(w.document.querySelector('input').value,'draft');
+    assert.equal(w.document.querySelector('header input').value,'series');
+  });
+
+  test(id+' rechecks a search-type draft before leaving the player',t=>{
+    const w=page('<nav><a href="/catalog">'+shortcut+'</a></nav><input type="search" placeholder="'+prompt+'">',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault(); clicks++;};
+    const input=w.document.querySelector('input');
+    assert.deepEqual(siteItems(w),[shortcut]);
+    input.value='draft';
+    assert.deepEqual(siteItems(w,false,shortcut),[]);
+    assert.equal(clicks,0);
+    input.value='';
+    assert.deepEqual(siteItems(w),[shortcut]);
+    assert.deepEqual(siteItems(w,false,shortcut),[shortcut]);
+    assert.equal(clicks,1);
+  });
+}
