@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-004 — Facebook draft protection (2026-12-17)
+
+Facebook checks live tabs, Search and Create before acting. A visible draft, editor or dialog prevents fallback navigation. Replaced tabs are resolved again.
+
 ## QF-FB-APP-003 — Facebook shortcuts and Reel controls (2026-12-17)
 
 Added a Create menu, searchable More cards, Discover header, semantic feed styling, translated tab labels and guards for Reels during swipes and dialogs.

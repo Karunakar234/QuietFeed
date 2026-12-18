@@ -119,10 +119,25 @@
       !control.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],:disabled,article,[role="article"],[role="dialog"],[aria-modal="true"]');
   }
 
+  function openSheet() {
+    return shownModal() || [...document.querySelectorAll('[role="dialog"]')].some(shownDialog);
+  }
+
+  function navigationBlock() {
+    if (document.fullscreenElement || document.webkitFullscreenElement || openSheet()) return 'sheet';
+    // The feed launcher can announce itself as a textbox while still showing only its static prompt.
+    const emptyPrompt = validComposer() && composerControl.matches('[role="textbox"]:not(input,textarea)') &&
+      !composerControl.isContentEditable && !composerControl.closest('[contenteditable]:not([contenteditable="false"])') &&
+      /^what['’]?s on your mind\?$/i.test(composerControl.textContent.trim()) ? composerControl : null;
+    if (unsentDraft(emptyPrompt)) return 'draft';
+    const focus = document.activeElement;
+    if (focus?.isContentEditable || focus?.matches('input,textarea,select,[role="textbox"]')) return 'editing';
+    return null;
+  }
+
   function canCreate() {
     const focus = document.activeElement;
-    return !focus?.isContentEditable && !focus?.matches('input,textarea,select,[role="textbox"]') &&
-      ![...document.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog[open]')].some(isVisible);
+    return !focus?.isContentEditable && !focus?.matches('input,textarea,select,[role="textbox"]') && !openSheet();
   }
 
   function validComposer() {
@@ -173,18 +188,33 @@
     }
   }
 
+  function localURL(control) {
+    const url = URL.parse(control.href);
+    if (url?.protocol === 'https:' && hosts.includes(url.hostname) && !url.port && !url.username && !url.password &&
+        (!control.target || control.target === '_self') && !control.hasAttribute('download')) return url;
+  }
+
+  // QuietFeed hides its own replacement rows, so geometry alone cannot validate a cached target.
+  function eligible(control) {
+    return control?.isConnected && !control.closest(
+      '[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],:disabled,article,[role="article"],[role="dialog"],[aria-modal="true"]'
+    );
+  }
+
   function isSearchControl(control) {
+    if (!eligible(control)) return false;
+    if (control instanceof HTMLAnchorElement) {
+      const url = localURL(control);
+      return !!url && /^\/search\/?$/.test(url.pathname);
+    }
     const label = (control.getAttribute('aria-label') || control.getAttribute('title') || '').trim();
-    if (/^search\b/i.test(label)) return true;
-    if (!(control instanceof HTMLAnchorElement)) return false;
-    const path = URL.parse(control.href)?.pathname || '';
-    return /^\/search\/?$/.test(path);
+    return control.matches('button,[role="button"]') && /^search(?: facebook)?$/i.test(label);
   }
 
   // Facebook's own top bar (logo, create, search, Messenger) is replaced by QuietFeed's header.
   // It is the outermost compact, full-width strip near the top that holds Facebook's Search.
   function syncHeader() {
-    if (!header?.isConnected || !searchControl?.isConnected) {
+    if (!header?.contains(searchControl) || !isSearchControl(searchControl)) {
       header?.removeAttribute(headerMarker);
       header = undefined;
       searchControl = undefined;
@@ -214,19 +244,16 @@
   }
 
   function destinationID(control) {
+    if (!eligible(control)) return;
     if (control instanceof HTMLAnchorElement) {
-      const url = URL.parse(control.href);
-      if (url && url.protocol === 'https:' && hosts.includes(url.hostname) &&
-          (!control.target || control.target === '_self') && !control.hasAttribute('download')) {
-        const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
-        if (!(path === '/watch' && url.searchParams.has('v'))) {
-          const route = destinations.find(destination => destination.paths.some(prefix =>
-            path === prefix || (prefix !== '/' && path.startsWith(prefix + '/'))
-          ))?.id;
-          if (route) return route;
-        }
-      }
+      const url = localURL(control);
+      if (!url) return;
+      const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
+      if ((path === '/watch' && url.searchParams.has('v')) || (path === '/profile.php' && url.searchParams.has('id'))) return;
+      // Nested post, listing and individual Reel URLs are never top-level shortcuts.
+      return destinations.find(destination => destination.paths.includes(path))?.id;
     }
+    if (!control.matches('button,[role="button"],[role="tab"]')) return;
     const label = (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
       .replace(/\s+/g, ' ').trim();
     if (/^home\b/i.test(label)) return 'home';
@@ -329,7 +356,7 @@
     let nextLinks;
     const focus = document.activeElement;
     const editing = focus?.isContentEditable || focus?.matches('input, textarea, select');
-    const blocked = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].some(isVisible);
+    const blocked = openSheet();
     if (footerEnabled && !editing && !blocked && !document.fullscreenElement && !document.webkitFullscreenElement) {
       for (const candidate of navigationCandidates()) {
         // The positional tab strip may sit inside Facebook's main region; it is still navigation.
@@ -382,28 +409,45 @@
       schedule();
     },
     press(id) {
-      const link = links.get(id);
-      if (link?.isConnected && destinationID(link) === id) link.click();
-      else schedule();
+      const blocked = navigationBlock();
+      if (blocked) return blocked;
+      let link = links.get(id);
+      if (!row?.contains(link) || destinationID(link) !== id) {
+        // Refresh once synchronously if Facebook replaced the row since our last animation frame.
+        sync();
+        link = links.get(id);
+      }
+      if (!link || !row?.contains(link) || destinationID(link) !== id) return 'missing';
+      link.click();
+      return 'pressed';
     },
     // QuietFeed's composer row presses Facebook's own composer or Photo control.
     compose(photos) {
       const control = photos ? photoControl : composerControl;
-      if (validComposer() && canCreate() && (!photos || validPhoto(control))) control.click();
-      else schedule();
+      const blocked = navigationBlock();
+      if (blocked) return blocked;
+      if (!validComposer() || (photos && !validPhoto(control))) {
+        schedule();
+        return 'missing';
+      }
+      control.click();
+      return 'pressed';
     },
     // QuietFeed's Search: Facebook's own search page or control, never a constructed query.
     search() {
-      if (searchControl?.isConnected && searchControl instanceof HTMLAnchorElement) {
+      const blocked = navigationBlock();
+      if (blocked) return blocked;
+      if (!header?.contains(searchControl) || !isSearchControl(searchControl)) syncHeader();
+      if (!isSearchControl(searchControl)) return 'missing';
+      if (searchControl instanceof HTMLAnchorElement) {
         location.assign(searchControl.href);
-      } else if (searchControl?.isConnected) {
+      } else {
         // A button opens Facebook's in-bar search field, so show the bar while it is in use.
         searching = true;
         header?.removeAttribute(headerMarker);
         searchControl.click();
-      } else {
-        location.assign('/search/');
       }
+      return 'pressed';
     }
   };
   document.addEventListener('focusout', event => {

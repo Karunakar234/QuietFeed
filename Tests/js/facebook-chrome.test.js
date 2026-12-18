@@ -5,7 +5,7 @@ const { bundledScript } = require('./bundled-script');
 
 // FacebookChrome.js: QuietFeed's Facebook header and footer replace Facebook's own top bar and tab strip.
 // The page reports only destination IDs, Facebook's own unread counts and whether its composer exists.
-const SOURCE = bundledScript('FacebookChrome');
+const SOURCE = '(function () {\n' + ['ClosedDialog', 'PageDraft', 'FacebookChrome'].map(bundledScript).join('\n') + '\n})();';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const DESTINATIONS = [
@@ -206,4 +206,98 @@ test('translated video labels and unread counts keep their distinct destinations
   await wait(70);
   assert.deepEqual(last('facebookNavigation').ids, ['friends', 'home', 'notifications', 'reels', 'watch']);
   assert.deepEqual(last('facebookNavigation').badges, { friends: 2, notifications: 7 });
+});
+
+test('an open sheet blocks live links, missing routes, Search and Create even before the next frame', async () => {
+  const { w, $ } = page();
+  await wait(60);
+  const bridge = w.__quietfeedFacebook;
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.href); };
+  $('mind').onclick = () => clicks.push('composer');
+  const panel = w.document.createElement('div');
+  panel.setAttribute('role', 'dialog');
+  w.document.body.append(panel);
+  assert.equal(bridge.press('friends'), 'sheet');
+  assert.equal(bridge.search(), 'sheet');
+  assert.equal(bridge.compose(false), 'sheet');
+  await wait(60);
+  assert.equal(bridge.press('groups'), 'sheet');
+  assert.deepEqual(clicks, []);
+  panel.style.cssText = 'opacity:0;pointer-events:none';
+  assert.equal(bridge.press('friends'), 'pressed');
+  assert.equal(bridge.press('groups'), 'missing');
+  assert.deepEqual(clicks, ['https://m.facebook.com/friends/']);
+});
+
+test('a blurred comment protects the page until cleared without leaking text to native reports', async () => {
+  const { w, messages } = page();
+  await wait(60);
+  const bridge = w.__quietfeedFacebook;
+  const field = w.document.createElement('input');
+  field.setAttribute('aria-label', 'Write a comment');
+  field.value = 'private draft fixture';
+  w.document.body.append(field);
+  field.focus();
+  field.blur();
+  assert.equal(bridge.press('saved'), 'draft');
+  assert.equal(bridge.compose(true), 'draft');
+  assert.equal(bridge.search(), 'draft');
+  assert.equal(JSON.stringify(messages).includes(field.value), false);
+  field.value = '';
+  field.focus();
+  assert.equal(bridge.press('groups'), 'editing');
+  field.blur();
+  assert.equal(bridge.press('groups'), 'missing');
+});
+
+test('a replacement tab is resolved once, and stale links cannot masquerade as Facebook routes', async () => {
+  const { w, $ } = page();
+  await wait(60);
+  const bridge = w.__quietfeedFacebook;
+  const original = $('tabs').querySelector('[href="/friends/"]');
+  const replacement = original.cloneNode(true);
+  const hits = [];
+  original.onclick = e => { e.preventDefault(); hits.push('old'); };
+  replacement.onclick = e => { e.preventDefault(); hits.push('new'); };
+  original.replaceWith(replacement);
+  assert.equal(bridge.press('friends'), 'pressed');
+  for (const href of ['https://example.org/friends/', '/friends/someone/', '/watch/?v=42', '/profile.php?id=4']) {
+    replacement.href = href;
+    assert.equal(bridge.press('friends'), 'missing');
+  }
+  replacement.href = '/friends/';
+  replacement.setAttribute('aria-disabled', 'true');
+  assert.equal(bridge.press('friends'), 'missing');
+  assert.deepEqual(hits, ['new']);
+});
+
+test('Search releases a repurposed header and ignores unrelated links', async () => {
+  const { w, $ } = page();
+  await wait(60);
+  const bridge = w.__quietfeedFacebook;
+  $('search').href = 'https://example.org/search/';
+  assert.equal(bridge.search(), 'missing');
+  assert.equal($('bar').hasAttribute('data-quietfeed-facebook-header'), false);
+  $('bar').innerHTML = '<button aria-label="Search Facebook" id="find"></button>';
+  let hits = 0;
+  $('find').onclick = () => { hits++; };
+  assert.equal(bridge.search(), 'pressed');
+  $('find').setAttribute('aria-label', 'Search settings');
+  assert.equal(bridge.search(), 'missing');
+  assert.equal(hits, 1);
+});
+
+test('a non-editable composer prompt is not a draft, but typed text in the same control is protected', async () => {
+  const { w, $ } = page();
+  $('mind').setAttribute('role', 'textbox');
+  $('mind').setAttribute('aria-label', "What's on your mind?");
+  await wait(60);
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(bridge.press('groups'), 'missing');
+  $('mind').textContent = 'An unfinished post';
+  assert.equal(bridge.press('groups'), 'draft');
+  $('mind').setAttribute('contenteditable', 'true');
+  $('mind').textContent = "What's on your mind?";
+  assert.equal(bridge.press('groups'), 'draft');
 });

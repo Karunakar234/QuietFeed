@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-004 — Facebook draft protection (2026-12-17)
+
+Focused Facebook fixtures pass for drafts, modal transitions, replacement navigation and search controls. Native build deferred by request. Signed-in iOS validation and the refresh band and Menu spacing checks remain open.
+
 ## QF-FB-APP-003 — Facebook shortcuts and Reel controls (2026-12-17)
 
 Facebook shortcuts and playback guards have focused JS coverage. Swift compilation, signed-in layout and live actions are pending. The Groups/Profile refresh band and Menu spacing need live inspection.

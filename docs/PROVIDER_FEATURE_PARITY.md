@@ -126,6 +126,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: website field only. Instagram has no verified query URL; the site's Explore search works after sign-in. DMs, Stories, comments: the site's own (signed-in check pending).
 
 ### facebook
+- **QF-FB-APP-004:** tabs, Create and Search check for active editors, visible drafts and open sheets. Only missing destinations permit URL fallback. JS fixtures passed. Signed-in testing pending.
 - **QF-FB-APP-003:** searchable More cards, Create menu, Discover title, semantic feed outlines and Reel control guards. JS fixtures passed. Swift and device checks pending.
 - **App-style chrome (QF-FB-APP-001, 2026-12-17):** `Scripts/FacebookChrome.js`, `FacebookHeader`, `FacebookMoreSheet`. Simulator-verified while signed in (iPhone 17); jsdom and Swift tests cover the logic.
 - **Glass navigation and Reels controls (QF-FB-APP-002, 2026-12-17):** labelled Feed/Video/Friends/Alerts/More navigation, Friends/Groups segmentation, ordered More destinations and bounded controls for the visible Reel. Build and focused Swift/JS tests pass; device verification pending.

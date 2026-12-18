@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-FB-APP-004 Facebook draft protection | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-17 | this commit | 57 | 57 | 0 | Native build skipped by request | Node 24, jsdom. Drafts, sheets, stale links, search, static composer prompt and Reels. |
 | QF-FB-APP-003 Facebook navigation and Reel controls | node --test --test-concurrency=1 Tests/js/facebook-{chrome,reels}.test.js | 2026-12-17 | this commit | 52 | 52 | 0 | Swift and device pending | Node 24, jsdom. Composer, dialog recovery, styling scope, translated labels and playback guards. |
 | QF-FB-APP-002 Facebook glass navigation and Reels controls | Xcode build-for-testing; RunSomeTests 3 PlatformTabsTests; node --test Tests/js/facebook-reels.test.js | 2026-12-17 | this commit | 3 Swift + 38 JS | 3 + 38 | 0 | Device validation pending | Active iOS simulator build destination; Node/jsdom. Covers destination labels/order, configurable footer, Friends/Groups segments, snapshot validation, and visible-Reel playback commands. |
 | QF-124 Single-line drafts | cd Tests/js && node --test search-media-bridge.test.js reel-app-prompts.test.js bundled-scripts.test.js | 2026-12-17 | QF-124 | 293 | 293 | 0 | 0 | Node 24, jsdom, focused checkout. 12 failures reproduced before fixing, 15 new tests. No native or account tests. |

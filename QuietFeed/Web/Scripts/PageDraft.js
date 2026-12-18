@@ -10,9 +10,10 @@ function messageInput(el) {
 }
 
 // Leaving the page discards a half-written post, reply or message on these sites.
-const unsentDraft = () => Array.from(document.querySelectorAll(
+const unsentDraft = (emptyPrompt = null) => Array.from(document.querySelectorAll(
   'input:not([type]),input[type="text"],textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)'
 )).some(el => {
+  if (el === emptyPrompt) return false;
   if (el.matches('input') && !messageInput(el)) return false;
   if (el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[aria-readonly="true"]') ||
       el.disabled || el.readOnly) return false;

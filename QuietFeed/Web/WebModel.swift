@@ -181,12 +181,6 @@ final class WebModel: NSObject {
         return url
     }
 
-    /// Presses Facebook's own composer ("What's on your mind?") or its Photo control.
-    func pressFacebookComposer(photos: Bool) {
-        guard platform.id == "facebook", !hasShutdown else { return }
-        webView.evaluateJavaScript("window.__quietfeedFacebook?.compose(\(photos))")
-    }
-
     // A parked search must not put a query back into persistent session summaries.
     private(set) var containsSearch = false
     private(set) var searchOutcome = "Not requested"
@@ -254,11 +248,6 @@ final class WebModel: NSObject {
     static let closedDialogSource = BundledScript.source("ClosedDialog")
     static let siteShortcutScript = pageNavigationSource + "\n" + BundledScript.source("SiteShortcut")
 
-    /// Opens Facebook's own search (its control or search page) from QuietFeed's Facebook header.
-    func openFacebookSearch() {
-        guard platform.id == "facebook", !hasShutdown else { return }
-        webView.evaluateJavaScript("window.__quietfeedFacebook?.search()")
-    }
     @ObservationIgnored private var tiktokPromotionConfiguration = "false"
 
     /// The person's own profile address, learned when QuietFeed opens Profile and Facebook redirects it
@@ -287,19 +276,51 @@ final class WebModel: NSObject {
         facebookProfileExpected = nil
     }
 
-    func pressFacebookDestination(_ id: String) {
-        guard !hasShutdown,
-              let destination = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return }
-        // Facebook redirects the profile request to the person's own address; recognize it for a few seconds.
-        facebookProfileExpected = id == "profile" ? Date().addingTimeInterval(15) : nil
-        if facebookNavigationIDs.contains(id) {
-            // Facebook's own link: keeps its in-page routing and Back history.
-            webView.evaluateJavaScript("window.__quietfeedFacebook?.press('\(id)')")
-        } else if let url = PlatformTabs.facebookURL(for: destination, currentURL: currentURL) {
-            // No matching link on this page: open the destination in place, same session and history.
-            open(url)
+    /// Check the current document before following a shortcut. A missing tab can also mean an editor
+    /// is open. Only the bridge's explicit "missing" result permits a same-session fallback.
+    func facebookAction(_ id: String) async -> String? {
+        guard platform.id == "facebook", !hasShutdown else { return nil }
+        let generation = authCheckGeneration
+        let source = currentURL
+        let fallback: URL?
+        switch id {
+        case "search":
+            fallback = URL(string: "/search/", relativeTo: source)?.absoluteURL
+        case "compose", "photo":
+            fallback = nil
+        default:
+            guard let destination = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return nil }
+            fallback = PlatformTabs.facebookURL(for: destination, currentURL: source)
         }
+        facebookProfileExpected = id == "profile" ? Date().addingTimeInterval(15) : nil
+        let result = try? await webView.callAsyncJavaScript("""
+            const bridge = window.__quietfeedFacebook;
+            if (!bridge) return 'unavailable';
+            if (action === 'search') return bridge.search();
+            if (action === 'compose' || action === 'photo') return bridge.compose(action === 'photo');
+            return bridge.press(action);
+            """, arguments: ["action": id], in: nil, contentWorld: .page)
+        guard !hasShutdown, generation == authCheckGeneration, source == currentURL else { return nil }
+        switch (result as? String) ?? "" {
+        case "pressed": return nil
+        case "missing":
+            if let fallback, fallback.scheme == "https", let host = fallback.host,
+               ["facebook.com", "m.facebook.com", "www.facebook.com"].contains(host) {
+                open(fallback)
+                return nil
+            }
+        case "draft", "editing":
+            facebookProfileExpected = nil
+            return "Finish your draft or close the keyboard before using this shortcut."
+        case "sheet":
+            facebookProfileExpected = nil
+            return "Close the open panel or leave fullscreen before using this shortcut."
+        default: break
+        }
+        facebookProfileExpected = nil
+        return "This control is unavailable on the current Facebook page. Try again when the page is ready."
     }
+
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false
@@ -1798,7 +1819,8 @@ final class WebModel: NSObject {
               let json = String(data: data, encoding: .utf8) else { return "" }
         return "window.__quietfeedFacebookOptions = \(json);\n" + facebookChromeScript
     }
-    static let facebookChromeScript = BundledScript.source("FacebookChrome")
+    static let facebookChromeScript = "(function () {\n" + pageNavigationSource + "\n"
+        + BundledScript.source("FacebookChrome") + "\n})();"
 
     /// Facebook's and Instagram's "Get the full experience" / "Open the app" pop-ups (they also appear over Reels).
     /// Only a dialog that is about the app is touched. Its own Close / Not now control is pressed first so the site

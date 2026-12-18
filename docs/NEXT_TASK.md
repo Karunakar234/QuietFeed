@@ -1,8 +1,8 @@
 # Next Task
 
-## QF-FB-APP-004 — verify Facebook on iOS
+## QF-FB-APP-005 — Facebook navigation and accessibility
 
-Build and test on a simulator. Check compact header sizing, Create and Photo without submitting, Discover, More search including pinned tabs, VoiceOver, feed contrast in both site themes and returning from Reel comments. Retain these outstanding device checks.
+While builds are paused, review the More grid and tab editor for narrow screens, accessible labels and consistent selections. When native testing resumes, verify a blurred comment survives tapping Friends, Search, Create and an unpinned destination. Close the draft and retry. Check the real photo picker without submitting. Check compact header sizing, Create and Photo without submitting, Discover, More search including pinned tabs, VoiceOver, feed contrast in both site themes and returning from Reel comments. Retain these outstanding device checks.
 
 1. **Device and layout checks:** on a signed-in iPhone, check the Facebook header, labelled Feed/Video/Friends/Alerts/More bar, Friends/Groups segment, More sheet, Dark mode note and Reels controls. Confirm seek/skip/mute act on only the visible Reel. Also check landscape, an iPad, and Dynamic Type at accessibility sizes.
 2. **Refresh band:** find the DOM node behind Facebook's stuck refresh band on Groups and Profile. Hide it only if it can be identified without guessing at Facebook's class names.

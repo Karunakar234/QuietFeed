@@ -236,7 +236,13 @@ struct PlatformScreen: View {
             model?.scrollFacebookToTop(animated: !reduceMotion)
             return
         }
-        model?.pressFacebookDestination(id)
+        guard let model else { return }
+        Task { @MainActor in
+            guard self.model === model, !session.isMinimized else { return }
+            let notice = await model.facebookAction(id)
+            guard self.model === model, !session.isMinimized, let notice else { return }
+            playerNotice = notice
+        }
     }
     private func toggleReelHeader() {
         reelHeaderHide?.cancel()
@@ -543,8 +549,8 @@ struct PlatformScreen: View {
                                         alertsBadge: model?.facebookBadges["notifications"] ?? 0,
                                         alertsActive: facebookActive == "notifications",
                                         composer: facebookActive == "home" ? model?.facebookComposer : nil,
-                                        onCompose: { model?.pressFacebookComposer(photos: $0) },
-                                        onSearch: { model?.openFacebookSearch() },
+                                        onCompose: { openFacebookDestination($0 ? "photo" : "compose") },
+                                        onSearch: { openFacebookDestination("search") },
                                         onAlerts: { openFacebookDestination("notifications") },
                                         onProfile: { openFacebookDestination("profile") },
                                         onClose: { close() },
@@ -697,7 +703,7 @@ struct PlatformScreen: View {
                         FacebookDarkModeTip(
                             onShow: {
                                 facebookDarkTipDismissed = true
-                                model?.pressFacebookDestination("menu")
+                                openFacebookDestination("menu")
                             },
                             onDismiss: { withAnimation(Motion.gentle) { facebookDarkTipDismissed = true } }
                         )

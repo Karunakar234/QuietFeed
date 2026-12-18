@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-004 — Facebook draft protection (2026-12-17)
+
+FacebookChrome runs inside a private scope with ClosedDialog and PageDraft. The page returns an action status only. WebModel allows a known Facebook URL fallback only for an explicit missing destination in the same navigation generation. The static English composer prompt is exempt from draft detection only on a noneditable launcher. Draft content never enters the native result.
+
 ## QF-FB-APP-003 — Facebook shortcuts and Reel controls (2026-12-17)
 
 Home offers Create while Facebook exposes its composer. Revalidate the control and dialog state at tap time. Keep the original composer available. More searches all destinations including pinned ones, while the default grid omits pins. Feed outlines apply to semantic articles only in app-style mode. Hidden and background Reel controls stop fetching snapshots. The page rejects playback actions at half visibility or less and while dialogs are open.
