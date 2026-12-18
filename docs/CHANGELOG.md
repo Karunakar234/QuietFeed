@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-011 — Facebook Messages and unsent replies (2026-12-18)
+
+The Facebook Messages tab ignores thread links, requests and settings. QuietFeed protects unsent replies in additional Messenger fields after focus leaves the editor.
+
 ## QF-FB-APP-010 — Facebook notifications and Back (2026-12-18)
 
 Facebook now ignores individual alerts and notification settings when choosing the Notifications tab and reading its badge. Returning to notifications.php uses the same styling as the standard list.

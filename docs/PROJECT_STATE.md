@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-011 — Facebook Messages and unsent replies (2026-12-18)
+
+Facebook uses inbox links for Messages and checks visible conversation drafts before tab, Search and Create actions. Verify signed-in inbox routing and draft retention on iPhone when builds resume.
+
 ## QF-FB-APP-010 — Facebook notifications and Back (2026-12-18)
 
 Facebook notification routing uses the existing history and tab handlers. Simulated Back covers both list URLs. Signed-in iPhone navigation and scroll restoration still need verification.

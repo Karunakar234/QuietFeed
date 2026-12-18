@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-011 — Facebook Messages and unsent replies (2026-12-18)
+
+Messages uses the section root check before extracting badges or caching controls. Facebook passes an optional input matcher to the shared draft guard for text inputs named body or showing Aa on conversation routes. The matcher excludes search regions. Draft values stay on the page.
+
 ## QF-FB-APP-010 — Facebook notifications and Back (2026-12-18)
 
 Only notification list anchors passing the section root check can supply tab actions and unread counts. Notification buttons must have a tab label with an optional count. The existing popstate handler refreshes the toolbar after Back. Facebook retains control of individual alert links and browser history.

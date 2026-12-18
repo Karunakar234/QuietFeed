@@ -798,3 +798,61 @@ for (const path of ['/notifications.php?ref=bookmarks', '/notifications/']) {
     assert.deepEqual(clicks, ['/notifications/']);
   });
 }
+
+for (const extra of [
+  '<a href="/messages/t/" aria-label="Messages, 8 new">Thread</a>',
+  '<a href="/messages/?tid=42" aria-label="Messages, 8 new">Thread</a>',
+  '<button aria-label="Message requests, 8 new">Requests</button>',
+  '<button aria-label="Messenger settings">Settings</button>'
+]) {
+  test('only the inbox supplies Messages navigation and badges before ' + extra, async t => {
+    const { w, $, last } = page({ url: 'https://m.facebook.com/messages/t/42/',
+      tabs: extra + TABS.replace('aria-label="Messages"', 'aria-label="Messages, 2 unread"') });
+    t.after(() => w.close());
+    await wait(80);
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+    assert.equal(last('facebookNavigation').badges.messages, 2);
+    assert.equal(w.__quietfeedFacebook.press('messages', true), 'pressed');
+    assert.deepEqual(clicks, ['M']);
+    w.history.replaceState({}, '', '/messages/?ref=bookmarks');
+    assert.equal(w.__quietfeedFacebook.press('messages', true), 'scroll');
+  });
+}
+
+for (const attrs of ['placeholder="Aa"', 'name="body"', 'aria-label="Type a message"']) {
+  test('a blurred conversation reply blocks navigation until cleared for ' + attrs, async t => {
+    const { w, $, messages } = page({ url: 'https://m.facebook.com/messages/t/42/' });
+    t.after(() => w.close());
+    await wait(80);
+    const bridge = w.__quietfeedFacebook;
+    $('tabs').onclick = e => e.preventDefault();
+    w.document.body.insertAdjacentHTML('beforeend', '<input id="reply" ' + attrs + '>');
+    const field = $('reply');
+    field.focus();
+    field.value = 'private unsent reply';
+    field.blur();
+    assert.equal(bridge.press('messages', true), 'draft');
+    assert.equal(bridge.press('friends'), 'draft');
+    assert.equal(bridge.search(), 'draft');
+    assert.equal(bridge.compose(false), 'draft');
+    assert.equal(JSON.stringify(messages).includes(field.value), false);
+    field.value = '';
+    assert.equal(bridge.press('messages', true), 'pressed');
+  });
+}
+
+test('Messenger tab works alongside conversation search and outside a thread', async t => {
+  const { w, $ } = page({ url: 'https://m.facebook.com/messages/t/42/',
+    tabs: TABS.replace('<a href="/messages/" aria-label="Messages">M</a>', '<button aria-label="Messenger, 4 new messages">Inbox</button>') });
+  t.after(() => w.close());
+  await wait(80);
+  let clicks = 0;
+  $('tabs').onclick = e => { e.preventDefault(); clicks++; };
+  w.document.body.insertAdjacentHTML('beforeend', '<form role="search"><input placeholder="Aa" value="search"></form>');
+  assert.equal(w.__quietfeedFacebook.press('messages'), 'pressed');
+  w.history.replaceState({}, '', '/');
+  w.document.body.insertAdjacentHTML('beforeend', '<input name="body" value="unrelated">');
+  assert.equal(w.__quietfeedFacebook.press('messages'), 'pressed');
+  assert.equal(clicks, 2);
+});

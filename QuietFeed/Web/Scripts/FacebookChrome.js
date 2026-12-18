@@ -138,13 +138,21 @@
     return shownModal() || [...document.querySelectorAll('[role="dialog"]')].some(shownDialog);
   }
 
+  // Some Messenger reply fields have only the short "Aa" prompt or a body name.
+  function conversationInput(el) {
+    if (el.type !== 'text' || el.closest('[role="search"],[role="searchbox"],form[action*="/search"]')) return false;
+    if (el.name !== 'body' && el.placeholder.trim() !== 'Aa') return false;
+    return /^\/messages\/(?:e2ee\/)?t\/[^/]+/.test(location.pathname) ||
+      (/^\/messages\/?$/.test(location.pathname) && !!new URLSearchParams(location.search).get('tid'));
+  }
+
   function navigationBlock() {
     if (document.fullscreenElement || document.webkitFullscreenElement || openSheet()) return 'sheet';
     // The feed launcher can announce itself as a textbox while still showing only its static prompt.
     const emptyPrompt = validComposer() && composerControl.matches('[role="textbox"]:not(input,textarea)') &&
       !composerControl.isContentEditable && !composerControl.closest('[contenteditable]:not([contenteditable="false"])') &&
       /^what['’]?s on your mind\?$/i.test(composerControl.textContent.trim()) ? composerControl : null;
-    if (unsentDraft(emptyPrompt)) return 'draft';
+    if (unsentDraft(emptyPrompt, conversationInput)) return 'draft';
     const focus = document.activeElement;
     if (focus?.isContentEditable || focus?.matches('input,textarea,select,[role="textbox"]')) return 'editing';
     return null;
@@ -368,9 +376,9 @@
       if ((path === '/watch' && url.searchParams.has('v')) || (path === '/profile.php' && url.searchParams.has('id'))) return;
       // Nested post, listing and individual Reel URLs are never top-level shortcuts.
       const id = destinations.find(destination => destination.paths.includes(path))?.id;
-      // An individual alert can reuse the list path with a query or fragment.
+      // An alert or conversation can reuse the list path with a query or fragment.
       // Exclude it before selecting the first link or extracting unread counts.
-      if (id === 'notifications' && !sectionRoot(url, id)) return;
+      if ((id === 'notifications' || id === 'messages') && !sectionRoot(url, id)) return;
       return id;
     }
     if (!control.matches('button,[role="button"],[role="tab"]')) return;
@@ -381,7 +389,7 @@
     if (/^(?:watch|v[ií]d[eé]os?|वीडियो|వీడియోలు|فيديو)(?=$|[\s,،])/iu.test(label)) return 'watch';
     if (/^friends?\b/i.test(label)) return 'friends';
     if (/^groups?\b/i.test(label)) return 'groups';
-    if (/^(messenger|messages?)\b/i.test(label)) return 'messages';
+    if (/^(?:messenger|messages?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: messages?)?)?)?[.!]?$/i.test(label)) return 'messages';
     if (/^(?:notifications?|alerts?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: notifications?| alerts?)?)?)?[.!]?$/i.test(label)) return 'notifications';
     if (/^marketplace\b/i.test(label)) return 'marketplace';
     if (/^menu\b/i.test(label)) return 'menu';
