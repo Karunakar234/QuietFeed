@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-012 — Facebook Friends and requests (2026-12-18)
+
+Friends and Profile use section links when a secondary control appears first. Signed-in iPhone checks remain for the request count, opening a profile and returning to the request list.
+
 ## QF-FB-APP-011 — Facebook Messages and unsent replies (2026-12-18)
 
 Facebook uses inbox links for Messages and checks visible conversation drafts before tab, Search and Create actions. Verify signed-in inbox routing and draft retention on iPhone when builds resume.

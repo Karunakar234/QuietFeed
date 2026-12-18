@@ -856,3 +856,72 @@ test('Messenger tab works alongside conversation search and outside a thread', a
   assert.equal(w.__quietfeedFacebook.press('messages'), 'pressed');
   assert.equal(clicks, 2);
 });
+
+for (const extra of [
+  '<a href="/friends/requests/" aria-label="Friend requests, 8 new">Requests</a>',
+  '<a href="/friends/?filter=suggestions" aria-label="Friends, 9 new">Suggestions</a>',
+  '<button aria-label="Friend requests, 8 new">Requests</button>',
+  '<button aria-label="Friends except acquaintances">Audience</button>'
+]) {
+  test('Friends tab ignores secondary controls including ' + extra, async t => {
+    const { w, $, last } = page({ tabs: extra + TABS, url: 'https://m.facebook.com/friends/requests/' });
+    t.after(() => w.close());
+    await wait(80);
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+    assert.equal(last('facebookNavigation').badges.friends, 2);
+    assert.equal(w.__quietfeedFacebook.press('friends', true), 'pressed');
+    assert.deepEqual(clicks, ['F']);
+    $('tabs').querySelector('[href="/friends/"]').remove();
+    assert.equal(w.__quietfeedFacebook.press('friends'), 'missing');
+    assert.equal(last('facebookNavigation').ids.includes('friends'), false);
+    assert.deepEqual(clicks, ['F']);
+  });
+}
+
+test('Friends reports explicit pending counts and clears them without counting suggestions', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  const tab = $('tabs').querySelector('[href="/friends/"]');
+  for (const [label, count] of [['Friends, 3 friend requests', 3], ['Friends, 1 pending request', 1],
+    ['Friends, 0 friend requests', undefined], ['Friends, 12 new suggestions', undefined],
+    ['Friends, 4 new friend requests', 4], ['Friends', undefined]]) {
+    tab.setAttribute('aria-label', label);
+    await wait(80);
+    assert.equal(last('facebookNavigation').badges.friends, count, label);
+  }
+});
+
+test('a reused Friends link yields to the new tab before the next frame', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  await wait(80);
+  $('tabs').querySelector('[href="/friends/"]').href = '/friends/requests/';
+  $('tabs').insertAdjacentHTML('beforeend', '<button role="tab" aria-label="Friends, 6 friend requests">Friends</button>');
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  assert.equal(w.__quietfeedFacebook.press('friends'), 'pressed');
+  assert.deepEqual(clicks, ['Friends']);
+  assert.equal(last('facebookNavigation').badges.friends, 6);
+});
+
+test('Back from a friend profile restores the requests page and rechecks the profile shortcut', async t => {
+  const { w, $, last } = page({ url: 'https://m.facebook.com/friends/requests/',
+    tabs: TABS + '<a href="/profile.php?sk=photos">Photos</a><a href="/me/">Me</a>' });
+  t.after(() => w.close());
+  await wait(80);
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  w.history.pushState({}, '', '/profile.php?id=77');
+  assert.equal(w.__quietfeedFacebook.press('profile', true), 'pressed');
+  assert.deepEqual(clicks, ['Me']);
+  const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+  w.history.back();
+  await back;
+  $('tabs').innerHTML = TABS.replace('2 new', '1 new');
+  await wait(80);
+  assert.equal(w.location.pathname, '/friends/requests/');
+  assert.equal(last('facebookNavigation').badges.friends, 1);
+  assert.equal(w.__quietfeedFacebook.press('friends', true), 'pressed');
+  assert.deepEqual(clicks, ['Me', 'F']);
+});

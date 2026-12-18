@@ -367,18 +367,20 @@
     return destinations.some(item => item.id === id && item.paths.includes(path));
   }
 
+  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile']);
+  const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
+
   function destinationID(control) {
     if (!eligible(control)) return;
     if (control instanceof HTMLAnchorElement) {
       const url = localURL(control);
       if (!url) return;
       const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
-      if ((path === '/watch' && url.searchParams.has('v')) || (path === '/profile.php' && url.searchParams.has('id'))) return;
+      if (path === '/watch' && url.searchParams.has('v')) return;
       // Nested post, listing and individual Reel URLs are never top-level shortcuts.
       const id = destinations.find(destination => destination.paths.includes(path))?.id;
-      // An alert or conversation can reuse the list path with a query or fragment.
-      // Exclude it before selecting the first link or extracting unread counts.
-      if ((id === 'notifications' || id === 'messages') && !sectionRoot(url, id)) return;
+      // Skip secondary destinations before choosing a tab or reading its badge.
+      if (rootOnly.has(id) && !sectionRoot(url, id)) return;
       return id;
     }
     if (!control.matches('button,[role="button"],[role="tab"]')) return;
@@ -387,7 +389,7 @@
     if (/^home\b/i.test(label)) return 'home';
     if (/^(?:reels?|रील्स|రీల్స్|ريلز)(?=$|[\s,،])/iu.test(label)) return 'reels';
     if (/^(?:watch|v[ií]d[eé]os?|वीडियो|వీడియోలు|فيديو)(?=$|[\s,،])/iu.test(label)) return 'watch';
-    if (/^friends?\b/i.test(label)) return 'friends';
+    if (friendsTab.test(label)) return 'friends';
     if (/^groups?\b/i.test(label)) return 'groups';
     if (/^(?:messenger|messages?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: messages?)?)?)?[.!]?$/i.test(label)) return 'messages';
     if (/^(?:notifications?|alerts?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: notifications?| alerts?)?)?)?[.!]?$/i.test(label)) return 'notifications';
@@ -397,10 +399,14 @@
 
   // The unread count Facebook itself announces in a tab's label ("Notifications, 5 new", "Friends, 2 unread").
   // Only the number is read; a label without one reports nothing.
-  function unreadCount(control) {
+  function unreadCount(control, id) {
     const label = (control.getAttribute('aria-label') || control.getAttribute('title') || '').replace(/\s+/g, ' ');
-    const match = label.match(/(\d[\d,.]*)\s*\+?\s+(?:new|unread|nuev[oa]s?|sin leer|nouvelles?|non lu(?:e)?s?|nov[oa]s?|n[ãa]o lid[oa]s?)(?=$|[\s,.!])/iu);
-    if (!match) return 0;
+    // A Friends tab may also advertise suggestions. Count only explicit requests
+    // or the tab's own new/unread total, preserving localized labels below.
+    const match = id === 'friends' && /^friends\b/i.test(label.trim())
+      ? label.trim().match(friendsTab)
+      : label.match(/(\d[\d,.]*)\s*\+?\s+(?:new|unread|nuev[oa]s?|sin leer|nouvelles?|non lu(?:e)?s?|nov[oa]s?|n[ãa]o lid[oa]s?)(?=$|[\s,.!])/iu);
+    if (!match?.[1]) return 0;
     const count = Number.parseInt(match[1].replace(/[,.]/g, ''), 10);
     return Number.isFinite(count) && count > 0 ? Math.min(count, 999) : 0;
   }
@@ -509,7 +515,7 @@
     const ids = [...links.keys()].sort();
     const badges = {};
     for (const id of ids) {
-      const count = unreadCount(links.get(id));
+      const count = unreadCount(links.get(id), id);
       if (count) badges[id] = count;
     }
     reportedRoute = row ? location.href : undefined;

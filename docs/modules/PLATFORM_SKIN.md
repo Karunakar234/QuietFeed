@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-012 — Facebook Friends and requests (2026-12-18)
+
+Friends and Profile links must pass the section root check before tab selection. The Friends button matcher excludes audience controls and request actions. English Friends labels can announce a request count without the word new. Existing localized unread labels still use the shared parser.
+
 ## QF-FB-APP-011 — Facebook Messages and unsent replies (2026-12-18)
 
 Messages uses the section root check before extracting badges or caching controls. Facebook passes an optional input matcher to the shared draft guard for text inputs named body or showing Aa on conversation routes. The matcher excludes search regions. Draft values stay on the page.

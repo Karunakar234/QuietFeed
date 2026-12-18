@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-012 — Facebook Friends and requests (2026-12-18)
+
+Friends and Profile shortcuts now skip request lists, filtered links and profile subsections. The Friends badge recognizes pending requests and ignores English suggestion counts.
+
 ## QF-FB-APP-011 — Facebook Messages and unsent replies (2026-12-18)
 
 The Facebook Messages tab ignores thread links, requests and settings. QuietFeed protects unsent replies in additional Messenger fields after focus leaves the editor.
