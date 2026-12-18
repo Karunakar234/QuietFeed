@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-010 — Facebook notifications and Back (2026-12-18)
+
+Facebook now ignores individual alerts and notification settings when choosing the Notifications tab and reading its badge. Returning to notifications.php uses the same styling as the standard list.
+
 ## QF-FB-APP-009 — Facebook unread badges (2026-12-18)
 
 Facebook unread badges stay visible while typing or viewing a dialog. Tabs recheck the live navigation row before opening a destination.

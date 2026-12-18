@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-010 — Facebook notifications and Back (2026-12-18)
+
+Facebook notification routing uses the existing history and tab handlers. Simulated Back covers both list URLs. Signed-in iPhone navigation and scroll restoration still need verification.
+
 ## QF-FB-APP-009 — Facebook unread badges (2026-12-18)
 
 Facebook now retains the last confirmed unread counts during temporary overlays on the same page. Verify counts and tab taps on a signed-in iPhone when builds resume.

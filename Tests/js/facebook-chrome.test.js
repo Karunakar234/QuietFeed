@@ -740,3 +740,61 @@ test('changing pages during editing invalidates the previous route badges', asyn
   await wait(80);
   assert.deepEqual(last('facebookNavigation').badges, {});
 });
+
+test('notification details and settings cannot shadow the list or contribute badges', async t => {
+  const extras = '<a href="/notifications.php?notif_id=71" aria-label="Notifications, 91 new">Item</a>' +
+    '<button aria-label="Notification settings, 8 new">Settings</button>';
+  const { w, $, last } = page({ tabs: extras + TABS });
+  t.after(() => w.close());
+  await wait(80);
+  assert.equal(last('facebookNavigation').badges.notifications, 5);
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  assert.equal(w.__quietfeedFacebook.press('notifications'), 'pressed');
+  assert.deepEqual(clicks, ['N']);
+  $('tabs').querySelector('[href="/notifications/"]').remove();
+  await wait(80);
+  assert.equal(last('facebookNavigation').ids.includes('notifications'), false);
+  assert.equal(w.__quietfeedFacebook.press('notifications'), 'missing');
+  assert.deepEqual(clicks, ['N']);
+});
+
+test('an item replacing the cached Notifications link yields immediately to the live tab', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  await wait(80);
+  const clicks = [];
+  $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+  $('tabs').querySelector('[href="/notifications/"]').href = '/notifications/#item-77';
+  $('tabs').insertAdjacentHTML('beforeend', '<button role="tab" aria-label="Notifications, 3 unread">List</button>');
+  assert.equal(w.__quietfeedFacebook.press('notifications'), 'pressed');
+  assert.deepEqual(clicks, ['List']);
+  assert.equal(last('facebookNavigation').badges.notifications, 3);
+});
+
+for (const path of ['/notifications.php?ref=bookmarks', '/notifications/']) {
+  test('Back restores the Notifications list and fresh badge for ' + path, async t => {
+    const { w, $, last } = page({ url: 'https://m.facebook.com' + path });
+    t.after(() => w.close());
+    await wait(80);
+    const main = w.document.querySelector('main');
+    main.innerHTML = '<a href="/notifications.php?notif_id=42" id="item">View update</a>';
+    $('item').onclick = e => { e.preventDefault(); w.history.pushState({}, '', e.currentTarget.href); };
+    $('item').click();
+    assert.equal(w.location.search, '?notif_id=42');
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.pathname); };
+    assert.equal(w.__quietfeedFacebook.press('notifications', true), 'pressed');
+    assert.deepEqual(clicks, ['/notifications/']);
+    const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+    w.history.back();
+    await back;
+    $('tabs').innerHTML = TABS.replace('5 new', '4 new');
+    await wait(80);
+    assert.equal(w.location.pathname + w.location.search, path);
+    assert.equal(w.document.documentElement.getAttribute('data-quietfeed-social-surface'), 'section');
+    assert.equal(last('facebookNavigation').badges.notifications, 4);
+    assert.equal(w.__quietfeedFacebook.press('notifications', true), 'scroll');
+    assert.deepEqual(clicks, ['/notifications/']);
+  });
+}

@@ -57,7 +57,7 @@
   function syncSurface() {
     const path = location.pathname.replace(/\/+$/, '');
     const mode = !replaceHeader ? '' : /^(?:|\/home\.php)$/.test(path) ? 'feed'
-      : /^\/(friends|groups|profile\.php|me|marketplace|notifications|saved)(?:\/|$)/.test(path) ? 'section' : '';
+      : /^\/(friends|groups|profile\.php|me|marketplace|notifications(?:\.php)?|saved)(?:\/|$)/.test(path) ? 'section' : '';
     const root = document.documentElement;
     if (!mode) root.removeAttribute(surface);
     else if (root.getAttribute(surface) !== mode) root.setAttribute(surface, mode);
@@ -367,7 +367,11 @@
       const path = '/' + url.pathname.split('/').filter(Boolean).join('/');
       if ((path === '/watch' && url.searchParams.has('v')) || (path === '/profile.php' && url.searchParams.has('id'))) return;
       // Nested post, listing and individual Reel URLs are never top-level shortcuts.
-      return destinations.find(destination => destination.paths.includes(path))?.id;
+      const id = destinations.find(destination => destination.paths.includes(path))?.id;
+      // An individual alert can reuse the list path with a query or fragment.
+      // Exclude it before selecting the first link or extracting unread counts.
+      if (id === 'notifications' && !sectionRoot(url, id)) return;
+      return id;
     }
     if (!control.matches('button,[role="button"],[role="tab"]')) return;
     const label = (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
@@ -378,7 +382,7 @@
     if (/^friends?\b/i.test(label)) return 'friends';
     if (/^groups?\b/i.test(label)) return 'groups';
     if (/^(messenger|messages?)\b/i.test(label)) return 'messages';
-    if (/^(notifications?|alerts?)\b/i.test(label)) return 'notifications';
+    if (/^(?:notifications?|alerts?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: notifications?| alerts?)?)?)?[.!]?$/i.test(label)) return 'notifications';
     if (/^marketplace\b/i.test(label)) return 'marketplace';
     if (/^menu\b/i.test(label)) return 'menu';
   }

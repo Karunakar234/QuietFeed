@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-010 — Facebook notifications and Back (2026-12-18)
+
+Only notification list anchors passing the section root check can supply tab actions and unread counts. Notification buttons must have a tab label with an optional count. The existing popstate handler refreshes the toolbar after Back. Facebook retains control of individual alert links and browser history.
+
 ## QF-FB-APP-009 — Facebook unread badges (2026-12-18)
 
 The Facebook bridge suspends badge reports while editing or viewing a sheet if the URL, row and linked controls are still present. Explicit refresh invalidates the report. Title changes trigger discovery. The bridge rejects faded, noninteractive rows and rechecks destinations before clicking.
