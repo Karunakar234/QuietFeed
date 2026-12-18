@@ -2042,6 +2042,16 @@ final class WebModel: NSObject {
             injectionTime: .atDocumentEnd,
             forMainFrameOnly: true
         ))
+        // Visual only. Limit the stylesheet to the provider's main document.
+        if let host = platform.baseUrl.host {
+            let options = Self.jsonLiteral(["host": host.lowercased(), "id": platform.id])
+            let roundedContent = BundledScript.source("RoundedContent")
+            controller.addUserScript(WKUserScript(
+                source: "(function(options) {\n" + roundedContent + "\n})(\(options));",
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true
+            ))
+        }
         // Unified-header bridges (QF-SOCIAL-045/049/055). Installed with every page, not only after a filter change.
         if platform.id == "reddit" {
             controller.addUserScript(WKUserScript(

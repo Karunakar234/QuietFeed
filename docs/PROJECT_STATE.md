@@ -1,5 +1,9 @@
 # Project State
 
+## Rounded provider content (2026-12-18)
+
+RoundedContent runs in provider main frames. Sample markup passed DOM checks. Verify signed-in layouts, especially virtualized Facebook cards, embedded media, and streaming artwork on iPhone. Provider markup varies and unmatched elements retain their original styling.
+
 ## QF-FB-REELS-002 — Full-screen Facebook Reels (2026-12-18)
 
 Root causes:

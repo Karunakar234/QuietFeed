@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Rounded provider content (2026-12-18)
+
+WebModel loads RoundedContent.js at document end for configured provider hosts and their mobile or www variants. CSS applies 22px post corners, 16px tiles and 14px media edges with highlights and shadows. Social feed cards receive 12px gutters outside short video routes. No media cropping, DOM wrapping or playback actions. Native and document fullscreen suspend the treatment. Sensitive routes are excluded. Existing provider-specific skins remain in place.
+
 ## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
 
 WebsiteSearch checks explicit English conversation, chat and recipient search labels before and after focus. Ordinary people search stays available. Messages uses the shared aria-controls and aria-expanded checks without binding the shortcut to a video.

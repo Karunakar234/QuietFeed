@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Rounded provider content (2026-12-18)
+
+Added subtle glass edges to supported posts, thumbnails, music and streaming cards across provider pages. Rounded short videos keep their existing paging dimensions.
+
 ## QF-FB-REELS-002 — Full-screen Facebook Reels (2026-12-18)
 
 Facebook Reels is a dedicated full-screen player. QuietFeed's header and the bottom navigation no longer appear on Reels, even after a tap, and Facebook's own Reels title bar is hidden even when its viewer already fills the screen. The only control is a 44 pt Back button on a dark glass disc at the top left. Back returns to the Facebook screen the reel was opened from, skipping per-reel history, or to Facebook Home, and the reel is paused on leaving. A tap shows the play/pause, ±10 s, position and mute controls for 3 seconds. Facebook's snap list becomes a one-reel pager sized to the visual viewport, with mandatory always-stopping snaps, no overscroll chaining and no sideways drift. Playback switches only once a swipe settles, with hysteresis, and an open comment, share or other sheet holds the reel and stops background paging. Engagement icons get a light shadow and 44 pt targets. IntersectionObserver drives visibility where available, and every observer, timer and mark is removed on leaving.
