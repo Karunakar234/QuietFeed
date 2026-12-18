@@ -1,6 +1,10 @@
 # Home
 
 
+## QF-HOME-201 — Home visual refinement (2026-12-18)
+
+`ObsidianGlassSurface` is a single clipped fill with a radial accent, and it reads `HomeAppearance` (`glassIntensity`, `reducedVisualEffects`). The All Platforms layout is `homePlatformLayout` (`grid` by default, or `detailed`). `PlatformAppTile` renders the grid and `ServiceCard` the detailed view. `FavoriteBrandCard` and `HomeFavoriteOrder` handle favorites reordering: only favourites' existing `sortOrder` slots are reshuffled. `HomeNotificationsSheet.entries` lists providers with a known notifications or activity tab in `PlatformTabs`. Home reserves `Layout.floatingTabBarClearance` plus `HomeScreen.miniPlayerClearance` while the mini-player shows, through `contentMargins`. `ProviderLogoRegistry` is the single source for provider marks.
+
 ## QF-HOME-200 — Obsidian Liquid Glass Home (2026-12-18)
 
 `ObsidianHomeHeader` takes `toggleSearch` and `openProfile`; Edit Home and Library moved to `HomeProfileSheet`. `HomeHeroCarousel` (`homeHeroAutoRotate`, `homeHeroCollapsed`, `showHomeHero`) routes pages through `HomeScreen.openHero`. `QuickStatusDashboard` (`showHomeDashboard`) uses `HomeProtectionSummary`, which counts enabled platforms whose rule toggles are on. `PlatformCategorySelector` stores `homePlatformCategory` and ignores stale selections. Tabs are switched with the `selectAppTab` environment value set in `MainTabs`.

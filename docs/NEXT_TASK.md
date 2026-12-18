@@ -1,9 +1,8 @@
 # Next Task
 
-## QF-HOME-201 — Home redesign, next slice (2026-12-18)
+## QF-HOME-202 — Home verification and remaining customization (2026-12-18)
 
-Add the Explore tab and screen, a six-tab bar that fits compact widths and accessibility sizes. Redesign Continue Watching cards with progress and Resume, Remove and Open Platform menu actions, and Favorites cards with drag reordering through the existing layout store. Check Home in the iPhone simulator, both in the default text size and at AX sizes, and with Reduce Motion. Use the reference image once it is attached.
-
+Check Home on the iPhone 17e simulator and in landscape. With a video and then music minimized, confirm the last row clears the mini-player. Test drag reordering of Favorites by touch and Reduce Transparency. If licensed provider logos are supplied, add them as `ProviderLogo-<id>` image sets. Then decide on Home section reordering and an Explore tab, and add each only with real functionality.
 ## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
 
 Review YouTube and YouTube Music search cancellation and player controls after Back and track changes. On iPhone check X, Threads and LinkedIn with localized conversation search, recipient selection, Messages panels, keyboard focus and VoiceOver. Retain earlier device checks.

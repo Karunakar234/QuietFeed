@@ -510,6 +510,59 @@ import UIKit
                      HomeProtectionSummary([Filters(on: 0, total: 1)]).symbol]).count == 2)
     }
 
+    @Test func protectionCountsAppsWithFiltersWithoutClaimingAdBlocking() {
+        let summary = HomeProtectionSummary([Filters(on: 2, total: 4), Filters(on: 0, total: 3)])
+        #expect(summary.detail == "1/2 apps")
+        #expect(summary.accessibilityDetail == "Filters on in 1 of 2 apps")
+        for text in [summary.title, summary.detail, summary.accessibilityDetail] {
+            #expect(!text.localizedCaseInsensitiveContains("ad"), "protection must not imply advertisements are blocked")
+        }
+        // Short enough for a quarter-width card on a 375 pt iPhone without truncating.
+        #expect(HomeProtectionSummary([Filters(on: 28, total: 28)]).detail.count <= 10)
+    }
+
+    @Test func favoriteDragPlacesTheItemAtTheTargetAndKeepsEachOnce() {
+        let ids = ["youtube", "spotify", "reddit", "x"]
+        #expect(HomeFavoriteOrder.reordered(ids, moving: "x", to: "spotify") == ["youtube", "x", "spotify", "reddit"])
+        #expect(HomeFavoriteOrder.reordered(ids, moving: "youtube", to: "reddit") == ["spotify", "reddit", "youtube", "x"])
+        #expect(HomeFavoriteOrder.reordered(ids, moving: "x", to: "x") == ids)
+        #expect(HomeFavoriteOrder.reordered(ids, moving: "netflix", to: "x") == ids, "unknown items are never inserted")
+        let moved = HomeFavoriteOrder.reordered(ids, moving: "reddit", to: "youtube")
+        #expect(Set(moved).count == moved.count && Set(moved) == Set(ids))
+    }
+
+    @Test func homeDefaultsToTheCompactGridAndModerateGlass() {
+        #expect(HomeAppearance.PlatformLayout(rawValue: "grid") == .grid)
+        #expect(HomeAppearance.PlatformLayout.allCases == [.grid, .detailed])
+        let levels = HomeAppearance.GlassIntensity.allCases
+        #expect(levels.map(\.fillOpacity) == levels.map(\.fillOpacity).sorted())
+        #expect(levels.allSatisfy { $0.glowOpacity <= 0.25 }, "neon glow stays low")
+    }
+
+    @Test func heroStaysCompact() {
+        #expect((110...130).contains(HomeHeroCarousel.height(for: .large)))
+        #expect(HomeHeroCarousel.height(for: .accessibility3) > HomeHeroCarousel.height(for: .large))
+    }
+
+    @Test func everyBundledProviderHasARecognisableMarkAndLiveChannelsHaveTheirOwnCategory() {
+        for platform in BundledRuleProvider.loadNow().platforms {
+            #expect(ProviderLogoRegistry.drawnMarks.contains(platform.id) || ProviderLogoRegistry.hasBundledAsset(platform.id),
+                    "\(platform.id) would show the neutral fallback")
+        }
+        #expect(PlatformCategory.of("twitch") == .live && PlatformCategory.of("pluto_tv") == .live)
+        #expect(PlatformCategory.of("aha") == .indian && PlatformCategory.of("zee5") == .indian)
+    }
+
+    @Test func notificationPagesComeFromKnownProviderRoutesOnly() {
+        let make = { (id: String) in
+            Platform(id: id, name: id, baseUrl: URL(string: "https://example.com")!, allowedHosts: [],
+                     symbol: "globe", tagline: nil, isPro: false)
+        }
+        let entries = HomeNotificationsSheet.entries(for: ["facebook", "youtube", "x", "netflix"].map(make))
+        #expect(entries.map(\.platform.id) == ["facebook", "x"])
+        #expect(entries.allSatisfy { $0.url.scheme == "https" })
+    }
+
     @Test func heroHasFourPagesEachWithADistinctAction() {
         #expect(HomeHeroPage.allCases == [.explore, .focus, .protection, .history])
         #expect(Set(HomeHeroPage.allCases.map(\.actionLabel)).count == 4)

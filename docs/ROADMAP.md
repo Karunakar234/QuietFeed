@@ -4,7 +4,7 @@ Statuses reflect code plus recorded verification, not desired scope.
 
 | Phase | Objective | Status | Dependencies / acceptance / verification | Key files |
 |---|---|---|---|---|
-| 01 Obsidian Glass Home | Premium compact Home and floating navigation | IN_PROGRESS | QF-HOME-200 adds header, Highlights, status cards and category capsules; build and focused tests pass; Explore, notifications, card redesigns and simulator visual check pending | `HomeScreen.swift`, `HomeCards.swift`, `ObsidianGlass.swift`, `RootView.swift` |
+| 01 Obsidian Glass Home | Premium compact Home and floating navigation | IN_PROGRESS | QF-HOME-200/201: header, Highlights, status cards, compact grid, Favorites cards, notifications pages, glass refinement and appearance settings; iPhone 17 simulator checked; smaller width, landscape, mini-player and device checks pending | `HomeScreen.swift`, `HomeCards.swift`, `ObsidianGlass.swift`, `RootView.swift` |
 | 02 Embedded Platform Experience | Shared native browser shell and provider-safe navigation | DONE | Authentication/session preservation; live provider checks UNVERIFIED | `PlatformScreen.swift`, `WebModel.swift`, `NavigationGuard.swift` |
 | 03 Advanced Control Center | Filters, Blocking, Stats, Settings | DONE | Real local state only; build and focused tests recorded in history | `FiltersScreen.swift`, `ControlCenterScreens.swift`, `SettingsScreens.swift` |
 | 04 Universal Media Library | Saved media, history, collections, search/import/export | DONE | Migration-safe optional metadata and relationship membership; unit coverage exists | `SavedLibrary.swift`, `UniversalLibraryScreen.swift`, `LibraryArchive.swift` |

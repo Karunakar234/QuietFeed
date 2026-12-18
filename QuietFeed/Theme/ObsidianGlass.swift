@@ -154,57 +154,106 @@ enum PlatformAccentProvider {
     }
 }
 
+/// Person-chosen Home appearance (Settings ▸ Appearance). Stored in `UserDefaults` so every surface reads one value.
+enum HomeAppearance {
+    static let glassIntensityKey = "glassIntensity"
+    static let reducedEffectsKey = "reducedVisualEffects"
+    static let platformLayoutKey = "homePlatformLayout"
+
+    enum GlassIntensity: String, CaseIterable, Identifiable {
+        case subtle, moderate, strong
+        var id: Self { self }
+        var title: LocalizedStringKey {
+            switch self {
+            case .subtle: "Subtle"
+            case .moderate: "Moderate"
+            case .strong: "Strong"
+            }
+        }
+        /// How much of the panel colour the surface carries; the rest is the backdrop showing through.
+        var fillOpacity: Double {
+            switch self {
+            case .subtle: 0.46
+            case .moderate: 0.62
+            case .strong: 0.78
+            }
+        }
+        /// Strength of the brand-coloured radial light inside the surface.
+        var glowOpacity: Double {
+            switch self {
+            case .subtle: 0.10
+            case .moderate: 0.16
+            case .strong: 0.24
+            }
+        }
+    }
+
+    /// Home's All Platforms layout: a compact app-launcher grid (default) or the older two-column cards.
+    enum PlatformLayout: String, CaseIterable, Identifiable {
+        case grid, detailed
+        var id: Self { self }
+        var title: LocalizedStringKey {
+            switch self {
+            case .grid: "Compact Grid"
+            case .detailed: "Detailed Cards"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .grid: "square.grid.3x3.fill"
+            case .detailed: "rectangle.grid.2x2.fill"
+            }
+        }
+    }
+}
+
+/// One continuous glass surface: a single translucent fill with a soft brand-coloured radial light and a faint
+/// top sheen, all clipped to the same shape, plus a thin reflective edge. No stacked bands or coloured strips.
+/// Cards in scrolling lists use this drawn surface rather than live `glassEffect` blur, which is reserved for
+/// floating controls (header buttons, chips, the dock) to keep scrolling cheap.
 struct ObsidianGlassSurface: ViewModifier {
     let cornerRadius: CGFloat
     var ambientColor: Color = ObsidianGlass.cyan
     var isSelected = false
+    @AppStorage(HomeAppearance.glassIntensityKey) private var intensity = HomeAppearance.GlassIntensity.moderate.rawValue
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let level = HomeAppearance.GlassIntensity(rawValue: intensity) ?? .moderate
+        let plain = reducedEffects || reduceTransparency
         content
             .background {
-                shape.fill(
-                    LinearGradient(
-                        colors: [
-                            ObsidianGlass.highlight.opacity(0.52),
-                            ObsidianGlass.panel.opacity(0.82),
-                            ObsidianGlass.raisedBackground.opacity(0.94)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(alignment: .top) {
-                    LinearGradient(
-                        colors: [.white.opacity(0.20), .white.opacity(0.02), .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 18)
-                    .clipShape(shape)
+                ZStack {
+                    shape.fill(ObsidianGlass.panel.opacity(plain ? 1 : level.fillOpacity))
+                    if !plain {
+                        RadialGradient(
+                            colors: [ambientColor.opacity(level.glowOpacity * (isSelected ? 1.6 : 1)), .clear],
+                            center: .topLeading,
+                            startRadius: 0,
+                            endRadius: 160
+                        )
+                        LinearGradient(colors: [.white.opacity(0.07), .clear], startPoint: .top, endPoint: .center)
+                    }
                 }
-                .overlay(alignment: .bottomLeading) {
-                    LinearGradient(
-                        colors: [ambientColor.opacity(isSelected ? 0.34 : 0.24), .clear],
-                        startPoint: .bottomLeading,
-                        endPoint: .topTrailing
-                    )
-                    .frame(height: 20)
-                    .clipShape(shape)
-                }
+                .clipShape(shape)
             }
             .overlay {
                 shape.strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(0.20), ambientColor.opacity(isSelected ? 0.72 : 0.22), .white.opacity(0.08)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.8
+                    isSelected
+                        ? AnyShapeStyle(ambientColor.opacity(0.6))
+                        : AnyShapeStyle(LinearGradient(
+                            colors: [.white.opacity(contrast == .increased ? 0.4 : 0.18), .white.opacity(0.04)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )),
+                    lineWidth: isSelected ? 1 : 0.75
                 )
                 .allowsHitTesting(false)
             }
-            .shadow(color: ObsidianGlass.restrainedShadow, radius: 7, y: 4)
+            .shadow(color: plain ? .clear : ObsidianGlass.restrainedShadow, radius: 8, y: 4)
     }
 }
 
@@ -218,34 +267,82 @@ extension View {
     }
 }
 
+/// The one place provider logos come from. A licensed logo added to the asset catalog as
+/// `ProviderLogo-<platformID>` (for example `ProviderLogo-facebook`, with dark/light variants in the image set)
+/// is used as-is; otherwise QuietFeed draws its own brand-coloured mark, and unknown providers get a neutral tile.
+/// No provider artwork is downloaded at run time.
+enum ProviderLogoRegistry {
+    static func assetName(for platformID: String) -> String { "ProviderLogo-\(platformID)" }
+
+    /// Providers with a purpose-drawn mark below; everything else falls back to the neutral tile.
+    static let drawnMarks: Set<String> = [
+        "youtube", "youtube_music", "spotify", "instagram", "reddit", "facebook", "x", "threads", "tiktok",
+        "linkedin", "pandora", "netflix", "amazon_prime", "hbo_max", "disney_plus", "hulu", "paramount_plus",
+        "peacock", "aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5", "amazon_music",
+        "twitch", "crunchyroll"
+    ]
+
+    static func hasBundledAsset(_ platformID: String) -> Bool {
+        #if canImport(UIKit)
+        UIImage(named: assetName(for: platformID)) != nil
+        #else
+        false
+        #endif
+    }
+}
+
+/// A provider's app-icon-style mark: every mark is a rounded square of the same size so grids line up.
 struct PlatformBrandIcon: View {
     let platformID: String
     var size: CGFloat = 28
 
     var body: some View {
-        icon
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        Group {
+            if ProviderLogoRegistry.hasBundledAsset(platformID) {
+                Image(ProviderLogoRegistry.assetName(for: platformID))
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+            } else {
+                icon
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .accessibilityHidden(true)
     }
+
+    private var tile: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.24, style: .continuous) }
 
     @ViewBuilder
     private var icon: some View {
         switch platformID {
         case "youtube":
             ZStack {
-                RoundedRectangle(cornerRadius: size * 0.24).fill(Color(red: 1, green: 0.05, blue: 0.15))
-                Image(systemName: "play.fill").font(.system(size: size * 0.40)).foregroundStyle(.white)
+                tile.fill(Color(red: 1, green: 0, blue: 0))
+                RoundedRectangle(cornerRadius: size * 0.12, style: .continuous)
+                    .fill(.white)
+                    .frame(width: size * 0.62, height: size * 0.44)
+                Image(systemName: "play.fill").font(.system(size: size * 0.22)).foregroundStyle(Color(red: 1, green: 0, blue: 0))
+                    .offset(x: size * 0.015)
             }
         case "youtube_music":
             ZStack {
-                Circle().fill(Color(red: 1, green: 0.05, blue: 0.18))
-                Circle().stroke(.white.opacity(0.75), lineWidth: max(1, size * 0.06)).padding(size * 0.18)
-                Image(systemName: "play.fill").font(.system(size: size * 0.30)).foregroundStyle(.white)
+                tile.fill(Color(red: 0.06, green: 0.06, blue: 0.06))
+                Circle().fill(Color(red: 1, green: 0, blue: 0)).padding(size * 0.12)
+                Circle().stroke(.white, lineWidth: max(1, size * 0.045)).padding(size * 0.28)
+                Image(systemName: "play.fill").font(.system(size: size * 0.18)).foregroundStyle(.white).offset(x: size * 0.015)
             }
         case "spotify":
             ZStack {
-                Circle().fill(Color(red: 0.12, green: 0.84, blue: 0.36))
-                Image(systemName: "wave.3.right").font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(.black)
+                tile.fill(.black)
+                Circle().fill(Color(red: 0.12, green: 0.84, blue: 0.38)).padding(size * 0.14)
+                VStack(spacing: size * 0.06) {
+                    ForEach([0.42, 0.36, 0.28], id: \.self) { width in
+                        Capsule().fill(.black).frame(width: size * width, height: max(1, size * 0.055))
+                    }
+                }
+                .rotationEffect(.degrees(-6))
             }
         case "instagram":
             ZStack {
@@ -256,20 +353,61 @@ struct PlatformBrandIcon: View {
                 Circle().fill(.white).frame(width: size * 0.09, height: size * 0.09).offset(x: size * 0.20, y: -size * 0.20)
             }
         case "reddit":
-            ZStack {
-                Circle().fill(Color(red: 1, green: 0.27, blue: 0))
-                Image(systemName: "face.smiling.inverse").font(.system(size: size * 0.60)).foregroundStyle(.white)
-            }
+            redditMark
         case "facebook":
-            brandLetter("f", color: Color(red: 0.10, green: 0.43, blue: 0.90))
+            // White "f" set low in a blue tile, as on Facebook's own app icon.
+            ZStack(alignment: .bottom) {
+                tile.fill(Color(red: 0.03, green: 0.40, blue: 1))
+                Text(verbatim: "f")
+                    .font(.system(size: size * 0.86, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .offset(x: size * 0.08, y: size * 0.16)
+            }
         case "x":
-            brandLetter("X", color: .white, background: .black)
+            ZStack {
+                tile.fill(.black)
+                tile.strokeBorder(.white.opacity(0.18), lineWidth: max(0.5, size * 0.015))
+                // The X wordmark is a double-struck X; U+1D54F renders it from the system font.
+                Text(verbatim: "\u{1D54F}")
+                    .font(.system(size: size * 0.56, weight: .bold))
+                    .foregroundStyle(.white)
+            }
         case "threads":
-            brandLetter("@", color: .white, background: .black)
+            ZStack {
+                tile.fill(.black)
+                tile.strokeBorder(.white.opacity(0.18), lineWidth: max(0.5, size * 0.015))
+                // Threads' mark is a single-stroke at-sign; drawn heavier and taller than a typed "@".
+                Text(verbatim: "@")
+                    .font(.system(size: size * 0.66, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .scaleEffect(x: 0.92, y: 1.08)
+                    .offset(y: -size * 0.03)
+            }
         case "tiktok":
-            brandLetter("T", color: Color(red: 1, green: 0.17, blue: 0.40), background: .black)
+            // The note with TikTok's cyan and red offset echoes.
+            ZStack {
+                tile.fill(.black)
+                Image(systemName: "music.note")
+                    .font(.system(size: size * 0.52, weight: .black))
+                    .foregroundStyle(Color(red: 0.15, green: 0.96, blue: 0.94))
+                    .offset(x: -size * 0.025, y: -size * 0.025)
+                Image(systemName: "music.note")
+                    .font(.system(size: size * 0.52, weight: .black))
+                    .foregroundStyle(Color(red: 1, green: 0.17, blue: 0.33))
+                    .offset(x: size * 0.025, y: size * 0.025)
+                Image(systemName: "music.note")
+                    .font(.system(size: size * 0.52, weight: .black))
+                    .foregroundStyle(.white)
+            }
         case "linkedin":
-            brandLetter("in", color: .white, background: Color(red: 0.04, green: 0.40, blue: 0.76), fontScale: 0.50)
+            ZStack(alignment: .bottomTrailing) {
+                tile.fill(Color(red: 0.04, green: 0.40, blue: 0.76))
+                Text(verbatim: "in")
+                    .font(.system(size: size * 0.54, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.trailing, size * 0.14)
+                    .padding(.bottom, size * 0.06)
+            }
         case "pandora":
             brandLetter("P", color: Color(red: 0.05, green: 0.55, blue: 0.95))
         case "netflix":
@@ -327,11 +465,36 @@ struct PlatformBrandIcon: View {
         case "crunchyroll":
             brandLetter("CR", color: .white, background: Color(red: 0.96, green: 0.46, blue: 0.13), fontScale: 0.42)
         default:
+            // Neutral fallback for a provider without a mark or bundled logo.
             ZStack {
-                RoundedRectangle(cornerRadius: size * 0.24).fill(ObsidianGlass.highlight)
-                Image(systemName: "play.rectangle.fill")
-                    .font(.system(size: size * 0.55))
-                    .foregroundStyle(ObsidianGlass.cyan)
+                tile.fill(ObsidianGlass.highlight)
+                Image(systemName: "globe")
+                    .font(.system(size: size * 0.48, weight: .medium))
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+            }
+        }
+    }
+
+    /// Reddit's alien: white head with orange eyes, ears and antenna on an orange tile.
+    private var redditMark: some View {
+        ZStack {
+            tile.fill(Color(red: 1, green: 0.27, blue: 0))
+            Group {
+                // Antenna and its tip.
+                Capsule().fill(.white).frame(width: size * 0.045, height: size * 0.16)
+                    .rotationEffect(.degrees(18)).offset(x: size * 0.03, y: -size * 0.22)
+                Circle().fill(.white).frame(width: size * 0.12).offset(x: size * 0.10, y: -size * 0.30)
+                // Ears.
+                Circle().fill(.white).frame(width: size * 0.14).offset(x: -size * 0.24, y: -size * 0.02)
+                Circle().fill(.white).frame(width: size * 0.14).offset(x: size * 0.24, y: -size * 0.02)
+                // Head.
+                Ellipse().fill(.white).frame(width: size * 0.58, height: size * 0.40).offset(y: size * 0.08)
+                // Eyes.
+                Circle().fill(Color(red: 1, green: 0.27, blue: 0)).frame(width: size * 0.10).offset(x: -size * 0.11, y: size * 0.05)
+                Circle().fill(Color(red: 1, green: 0.27, blue: 0)).frame(width: size * 0.10).offset(x: size * 0.11, y: size * 0.05)
+                // Smile.
+                Capsule().fill(Color(red: 1, green: 0.27, blue: 0)).frame(width: size * 0.20, height: max(1, size * 0.035))
+                    .offset(y: size * 0.18)
             }
         }
     }
@@ -494,38 +657,59 @@ struct ObsidianHomeHeader: View {
     @Binding var search: String
     let searchFocused: FocusState<Bool>.Binding
     let toggleSearch: () -> Void
+    var openNotifications: (() -> Void)? = nil
+    /// Shows a dot on the bell. Only pass true when a real unread count exists.
+    var hasUnreadNotifications = false
     let openProfile: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// The reference header: the play-mark logo in a cyan glass ring, the wordmark and its subtitle, then
-    /// circular glass Search and Profile buttons. At accessibility sizes the wordmark gets its own row.
+    /// The reference header: the play-mark logo in a thin cyan ring, the wordmark and its subtitle, then
+    /// compact glass Search, Notifications and Profile buttons. At accessibility sizes the wordmark gets its own row.
     private var topRow: some View {
-        HStack(spacing: Space.s12) {
+        HStack(spacing: Space.s8) {
             Image("BrandMark")
                 .resizable()
                 .scaledToFit()
-                .frame(width: 34, height: 34)
-                .frame(width: 46, height: 46)
+                .frame(width: 30, height: 30)
+                .frame(width: 42, height: 42)
                 .background(ObsidianGlass.panel.opacity(0.7), in: Circle())
-                .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.7), lineWidth: 1.5) }
-                .shadow(color: ObsidianGlass.cyan.opacity(0.25), radius: 8)
+                .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.55), lineWidth: 1) }
                 .accessibilityHidden(true)
-            if !dynamicTypeSize.isAccessibilitySize { title }
+            if !titleOnOwnRow { title.padding(.leading, 2) }
             Spacer(minLength: 0)
-            circleButton(isSearching ? "xmark" : "magnifyingglass",
-                         label: isSearching ? "Close search" : "Search QuietFeed", action: toggleSearch)
-            circleButton("person.crop.circle", label: "Profile", action: openProfile)
+            GlassEffectContainer(spacing: Space.s4) {
+                HStack(spacing: Space.s4) {
+                    circleButton(isSearching ? "xmark" : "magnifyingglass",
+                                 label: isSearching ? "Close search" : "Search QuietFeed", action: toggleSearch)
+                    if let openNotifications {
+                        circleButton("bell", label: "Notifications", action: openNotifications)
+                            .overlay(alignment: .topTrailing) {
+                                if hasUnreadNotifications {
+                                    Circle().fill(ObsidianGlass.destructive).frame(width: 9, height: 9)
+                                        .offset(x: -9, y: 9)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .accessibilityValue(hasUnreadNotifications ? Text("Unread") : Text(""))
+                    }
+                    circleButton("person.crop.circle", label: "Profile", action: openProfile)
+                }
+            }
         }
     }
 
+    /// From XXL text the wordmark and subtitle no longer fit beside three buttons, so they get their own row.
+    private var titleOnOwnRow: Bool { dynamicTypeSize >= .xxLarge }
+
+    /// A 38 pt glass disc inside a 44 pt touch target.
     private func circleButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(ObsidianGlass.primaryText)
-                .frame(width: 44, height: 44)
-                .background(ObsidianGlass.panel.opacity(0.66), in: Circle())
-                .overlay { Circle().strokeBorder(ObsidianGlass.hairline) }
+                .frame(width: 38, height: 38)
+                .glassEffect(.regular.tint(ObsidianGlass.panel.opacity(0.5)).interactive(), in: .circle)
+                .frame(width: Layout.minTap, height: Layout.minTap)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -533,12 +717,12 @@ struct ObsidianHomeHeader: View {
     }
 
     private var title: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 0) {
             Text("QuietFeed")
                 .font(.system(.title, design: .default, weight: .bold))
                 .foregroundStyle(ObsidianGlass.primaryText)
             Text("Private • Focused • Connected")
-                .font(TypeRole.footnote)
+                .font(.caption)
                 .foregroundStyle(ObsidianGlass.secondaryText)
         }
         .lineLimit(1)
@@ -550,7 +734,7 @@ struct ObsidianHomeHeader: View {
     var body: some View {
         VStack(spacing: Space.s12) {
             topRow
-            if dynamicTypeSize.isAccessibilitySize {
+            if titleOnOwnRow {
                 title.frame(maxWidth: .infinity, alignment: .leading)
             }
             if isSearching {
@@ -589,13 +773,13 @@ struct ObsidianSectionHeader: View {
     var action: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: Space.s8) {
+        HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.title3.weight(.medium))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(ObsidianGlass.cyan)
                 .accessibilityHidden(true)
             Text(title)
-                .font(.title3.weight(.semibold))
+                .font(.title2.weight(.bold))
                 .foregroundStyle(ObsidianGlass.primaryText)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Space.s8)
@@ -620,6 +804,8 @@ struct ObsidianContinueWatchingCard: View {
     let resume: () -> Void
     let restart: () -> Void
     let remove: () -> Void
+    /// Adds the video to Watch Later; nil when it is already saved or can't be saved.
+    var addToWatchlist: (() -> Void)? = nil
 
     var body: some View {
         Button(action: resume) {
@@ -644,7 +830,7 @@ struct ObsidianContinueWatchingCard: View {
                 }
                 .padding(Space.s8)
             }
-            .frame(width: 232, alignment: .leading)
+            .frame(width: 212, alignment: .leading)
             .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformArt.forPlatform(platformID).iconColor)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
@@ -652,6 +838,9 @@ struct ObsidianContinueWatchingCard: View {
         .contextMenu {
             Button("Resume playback", systemImage: "play.fill", action: resume)
             Button("Watch from beginning", systemImage: "backward.end.fill", action: restart)
+            if let addToWatchlist {
+                Button("Add to Watchlist", systemImage: "bookmark", action: addToWatchlist)
+            }
             Button("Remove from history", systemImage: "trash", role: .destructive, action: remove)
         }
         .accessibilityLabel("\(title), \(platformName)")

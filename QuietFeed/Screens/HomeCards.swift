@@ -303,8 +303,8 @@ struct PlatformArt {
             return PlatformArt(highlights: "Videos & channels", iconColor: Neon.red,
                                artColors: [Neon.red, Neon.violet])
         case "youtube_music":
-            return PlatformArt(highlights: "Music, mixes & radio", iconColor: Neon.glow,
-                               artColors: [Neon.violet, Neon.blue])
+            return PlatformArt(highlights: "Music, mixes & radio", iconColor: Neon.red,
+                               artColors: [Neon.red, Color(red: 0.42, green: 0.05, blue: 0.14)])
         case "netflix":
             return PlatformArt(highlights: "Movies\u{00A0}• Series", iconColor: Neon.red,
                                artColors: [Neon.red, Neon.navy])
@@ -711,10 +711,20 @@ struct HomeProtectionSummary: Equatable {
         }
     }
 
+    /// Short card line. It counts apps with at least one QuietFeed filter switched on: configured filtering,
+    /// not a claim that every advertisement is blocked.
     var detail: String {
         switch state {
-        case .noPlatforms: String(localized: "Turn on a platform", comment: "Home protection detail")
-        default: String(localized: "\(protectedCount) of \(filterableCount) filtered", comment: "Home protection detail")
+        case .noPlatforms: String(localized: "No apps on", comment: "Home protection detail")
+        default: String(localized: "\(protectedCount)/\(filterableCount) apps", comment: "Home protection detail: apps with filters on")
+        }
+    }
+
+    /// The full sentence for VoiceOver.
+    var accessibilityDetail: String {
+        switch state {
+        case .noPlatforms: String(localized: "Turn on a platform to use filters", comment: "Home protection VoiceOver")
+        default: String(localized: "Filters on in \(protectedCount) of \(filterableCount) apps", comment: "Home protection VoiceOver")
         }
     }
 
@@ -779,9 +789,11 @@ enum HomeHeroPage: String, CaseIterable, Identifiable {
     }
 }
 
-/// The featured hero: four swipeable pages over locally drawn artwork (gradients and SF Symbols, no
-/// downloaded images). Optional rotation pauses while touched, in the background and under Reduce Motion.
+/// The featured hero: swipeable pages over locally drawn atmospheric artwork (no downloaded images).
+/// Optional rotation pauses while touched, in the background and under Reduce Motion.
 struct HomeHeroCarousel: View {
+    /// Pages to offer; Home drops History when nothing has been watched yet.
+    var pages: [HomeHeroPage] = HomeHeroPage.allCases
     let action: (HomeHeroPage) -> Void
     @AppStorage("homeHeroAutoRotate") private var autoRotate = true
     @AppStorage("homeHeroCollapsed") private var collapsed = false
@@ -791,7 +803,13 @@ struct HomeHeroCarousel: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var rotates: Bool { autoRotate && !reduceMotion && scenePhase == .active && !collapsed }
+    private var rotates: Bool { autoRotate && !reduceMotion && scenePhase == .active && !collapsed && pages.count > 1 }
+
+    /// About 120 pt on iPhone; taller at large text so two title lines and the subtitle still fit.
+    static func height(for size: DynamicTypeSize) -> CGFloat {
+        if size.isAccessibilitySize { return 200 }
+        return size >= .xxLarge ? 144 : 120
+    }
 
     var body: some View {
         Group {
@@ -800,20 +818,21 @@ struct HomeHeroCarousel: View {
             } else {
                 VStack(spacing: Space.s8) {
                     TabView(selection: $page) {
-                        ForEach(HomeHeroPage.allCases) { item in
+                        ForEach(pages) { item in
                             HomeHeroCard(page: item, action: { action(item) }, collapse: collapse)
                                 .tag(item)
                                 .padding(.horizontal, 1)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
-                    // About 2.6:1 on iPhone; taller rows at accessibility sizes keep two lines readable.
-                    .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1.4 : 2.6, contentMode: .fit)
+                    .frame(height: Self.height(for: dynamicTypeSize))
                     .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in interactedAt = .now })
-                    pageDots
+                    if pages.count > 1 { pageDots }
                 }
             }
         }
+        .onAppear { if !pages.contains(page), let first = pages.first { page = first } }
+        .onChange(of: pages) { _, now in if !now.contains(page), let first = now.first { page = first } }
         .task(id: rotates) {
             guard rotates else { return }
             while !Task.isCancelled {
@@ -821,8 +840,7 @@ struct HomeHeroCarousel: View {
                 guard !Task.isCancelled else { return }
                 // Wait a full interval after the last touch before moving on.
                 if let interactedAt, Date.now.timeIntervalSince(interactedAt) < 7 { continue }
-                let all = HomeHeroPage.allCases
-                let next = all[((all.firstIndex(of: page) ?? 0) + 1) % all.count]
+                let next = pages[((pages.firstIndex(of: page) ?? 0) + 1) % pages.count]
                 withAnimation(.easeInOut(duration: 0.3)) { page = next }
             }
         }
@@ -834,15 +852,15 @@ struct HomeHeroCarousel: View {
 
     private var pageDots: some View {
         HStack(spacing: 6) {
-            ForEach(HomeHeroPage.allCases) { item in
+            ForEach(pages) { item in
                 Capsule(style: .continuous)
-                    .fill(item == page ? ObsidianGlass.cyan : ObsidianGlass.mutedText.opacity(0.6))
-                    .frame(width: item == page ? 18 : 6, height: 6)
+                    .fill(item == page ? ObsidianGlass.cyan : ObsidianGlass.mutedText.opacity(0.5))
+                    .frame(width: item == page ? 16 : 6, height: 6)
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85), value: page)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Page \((HomeHeroPage.allCases.firstIndex(of: page) ?? 0) + 1) of \(HomeHeroPage.allCases.count)")
+        .accessibilityLabel("Page \((pages.firstIndex(of: page) ?? 0) + 1) of \(pages.count)")
     }
 
     private var collapsedRow: some View {
@@ -865,75 +883,156 @@ struct HomeHeroCarousel: View {
     }
 }
 
+/// Purpose-drawn atmospheric artwork for a hero page: a deep blue-to-purple sky, soft light, a horizon of
+/// layered ridges and a glowing light source. Static shapes only, so it costs nothing while scrolling.
+private struct HomeHeroArtwork: View {
+    let page: HomeHeroPage
+
+    private var lights: (Color, Color) {
+        switch page {
+        case .explore: (ObsidianGlass.electricBlue, ObsidianGlass.purple)
+        case .focus: (ObsidianGlass.purple, Color(red: 0.95, green: 0.55, blue: 0.75))
+        case .protection: (ObsidianGlass.success, ObsidianGlass.electricBlue)
+        case .history: (ObsidianGlass.cyan, ObsidianGlass.purple)
+        }
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.04, green: 0.07, blue: 0.18), Color(red: 0.09, green: 0.06, blue: 0.24)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                Ellipse()
+                    .fill(lights.0.opacity(0.55))
+                    .frame(width: size.width * 0.75, height: size.height * 0.9)
+                    .blur(radius: 36)
+                    .offset(x: size.width * 0.28, y: -size.height * 0.35)
+                Ellipse()
+                    .fill(lights.1.opacity(0.45))
+                    .frame(width: size.width * 0.55, height: size.height * 0.8)
+                    .blur(radius: 32)
+                    .offset(x: size.width * 0.05, y: -size.height * 0.1)
+                // A moon-like light source behind the ridges.
+                Circle()
+                    .fill(.white.opacity(0.85))
+                    .frame(width: size.height * 0.18)
+                    .blur(radius: 1.5)
+                    .shadow(color: lights.0.opacity(0.9), radius: 14)
+                    .offset(x: size.width * 0.22, y: -size.height * 0.20)
+                HeroRidge(peaks: [0.55, 0.30, 0.48, 0.22, 0.40, 0.18, 0.36])
+                    .fill(Color(red: 0.12, green: 0.10, blue: 0.30).opacity(0.85))
+                    .frame(height: size.height * 0.62)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                HeroRidge(peaks: [0.40, 0.62, 0.38, 0.58, 0.30, 0.55, 0.42])
+                    .fill(Color(red: 0.03, green: 0.04, blue: 0.11))
+                    .frame(height: size.height * 0.42)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
+            .frame(width: size.width, height: size.height)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A smooth ridge line through evenly spaced peaks (each a fraction of the height from the top).
+private struct HeroRidge: Shape {
+    let peaks: [CGFloat]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard peaks.count > 1 else { return path }
+        let step = rect.width / CGFloat(peaks.count - 1)
+        let points = peaks.enumerated().map { CGPoint(x: CGFloat($0.offset) * step, y: rect.height * $0.element) }
+        path.move(to: CGPoint(x: 0, y: rect.maxY))
+        path.addLine(to: points[0])
+        // Curve through each peak toward the midpoint of the next segment, so the line stays smooth.
+        for index in 1..<points.count {
+            let previous = points[index - 1], point = points[index]
+            let mid = CGPoint(x: (previous.x + point.x) / 2, y: (previous.y + point.y) / 2)
+            if index == 1 { path.addLine(to: mid) } else { path.addQuadCurve(to: mid, control: previous) }
+        }
+        path.addLine(to: points[points.count - 1])
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
 private struct HomeHeroCard: View {
     let page: HomeHeroPage
     let action: () -> Void
     let collapse: () -> Void
 
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            // Local artwork: a two-colour field and a large symbol; a dark wash behind the text.
-            LinearGradient(colors: page.colors, startPoint: .topTrailing, endPoint: .bottomLeading)
-            Image(systemName: page.symbol)
-                .font(.system(size: 120, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.16))
-                .rotationEffect(.degrees(-8))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .offset(x: 24, y: 8)
-                .accessibilityHidden(true)
-            LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.15)], startPoint: .leading, endPoint: .trailing)
+            HomeHeroArtwork(page: page)
+            // Readability: dark on the text side only, so the artwork stays visible on the right.
+            LinearGradient(colors: [.black.opacity(0.72), .black.opacity(0.35), .clear],
+                           startPoint: .leading, endPoint: .trailing)
             HStack(alignment: .bottom, spacing: Space.s12) {
-                VStack(alignment: .leading, spacing: Space.s4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(page.title)
-                        .font(.title3.weight(.bold))
+                        .font(.headline.weight(.bold))
                         .foregroundStyle(ObsidianGlass.primaryText)
+                        .lineLimit(2)
                     Text(page.subtitle)
-                        .font(TypeRole.footnote)
-                        .foregroundStyle(ObsidianGlass.primaryText.opacity(0.82))
+                        .font(.footnote)
+                        .foregroundStyle(ObsidianGlass.primaryText.opacity(0.8))
+                        .lineLimit(2)
                 }
-                .lineLimit(2)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(0.9)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 Button(action: action) {
                     Image(systemName: "arrow.right")
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(ObsidianGlass.background)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(ObsidianGlass.primaryText)
+                        .frame(width: 36, height: 36)
+                        .glassEffect(.regular.tint(ObsidianGlass.cyan.opacity(0.25)).interactive(), in: .circle)
                         .frame(width: Layout.minTap, height: Layout.minTap)
-                        .background(ObsidianGlass.cyan, in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(page.actionLabel)
             }
-            .padding(Space.s16)
+            .padding(.leading, Space.s16)
+            .padding(.trailing, Space.s8)
+            .padding(.bottom, Space.s8)
         }
         .overlay(alignment: .topTrailing) {
             Button(action: collapse) {
                 Image(systemName: "chevron.up")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(ObsidianGlass.primaryText.opacity(0.8))
+                    .foregroundStyle(ObsidianGlass.primaryText.opacity(0.75))
                     .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Hide highlights")
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(shape)
         .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(LinearGradient(colors: [.white.opacity(0.32), .white.opacity(0.06)],
-                                             startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0.04)],
+                                              startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
         }
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(shape)
         .onTapGesture(perform: action)
         .accessibilityElement(children: .contain)
     }
 }
 
 /// Four compact status cards under the hero. Every value is read from QuietFeed's own stores.
+/// One row of four where it fits; two by two on narrow windows and at large text sizes.
 struct QuickStatusDashboard: View {
     let protection: HomeProtectionSummary
     let savedCount: Int
-    let filteredThisWeek: Int
+    let hiddenThisWeek: Int
     let openProtection: () -> Void
     let openFocus: () -> Void
     let openSaved: () -> Void
@@ -942,17 +1041,31 @@ struct QuickStatusDashboard: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let columns = dynamicTypeSize >= .xxLarge ? 2 : 4
+        if dynamicTypeSize >= .xxLarge {
+            grid(columns: 2)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                grid(columns: 4).frame(minWidth: 4 * StatusCard.minWidth + 3 * Space.s8)
+                grid(columns: 2)
+            }
+        }
+    }
+
+    private func grid(columns: Int) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s8), count: columns), spacing: Space.s8) {
             StatusCard(title: "Protection", symbol: protection.symbol, accent: ObsidianGlass.success,
-                       value: Text(protection.title), detail: Text(protection.detail), action: openProtection)
+                       value: Text(protection.title), detail: Text(protection.detail),
+                       accessibilityDetail: Text(protection.accessibilityDetail), action: openProtection)
             focusCard
             StatusCard(title: "Watchlist", symbol: "bookmark.fill", accent: ObsidianGlass.cyan,
-                       value: Text(savedCount, format: .number),
-                       detail: Text(savedCount == 1 ? "saved item" : "saved items"), action: openSaved)
+                       value: Text(savedCount, format: .number), detail: Text("saved"),
+                       accessibilityDetail: Text(savedCount == 1 ? "1 saved item" : "\(savedCount) saved items"),
+                       action: openSaved)
+            // Elements QuietFeed's filters hid, not verified blocked advertisements.
             StatusCard(title: "Stats", symbol: "chart.bar.fill", accent: ObsidianGlass.electricBlue,
-                       value: Text(filteredThisWeek, format: .number),
-                       detail: Text("hidden this week"), action: openStats)
+                       value: Text(hiddenThisWeek, format: .number), detail: Text("hidden · 7d"),
+                       accessibilityDetail: Text("\(hiddenThisWeek) feed items hidden by filters in the last 7 days"),
+                       action: openStats)
         }
     }
 
@@ -962,11 +1075,11 @@ struct QuickStatusDashboard: View {
         } else if focus.isPaused {
             Text("Paused")
         } else {
-            Text(focus.isEnabled ? "Ready" : "Off")
+            Text("Off")
         }
+        let detail: Text = focus.isActive ? Text("left") : (focus.isEnabled ? Text("Tap to start") : Text("Set up"))
         return StatusCard(title: "Focus", symbol: "moon.fill", accent: ObsidianGlass.purple, value: value,
-                          detail: Text(focus.isActive ? "remaining" : (focus.isEnabled ? "tap to start" : "tap to set up")),
-                          action: openFocus)
+                          detail: detail, accessibilityDetail: detail, action: openFocus)
             .contextMenu {
                 if focus.isEnabled && !focus.isActive {
                     Button("Work · 50 min", systemImage: "briefcase") { Task { await focus.start(minutes: 50) } }
@@ -982,63 +1095,85 @@ struct QuickStatusDashboard: View {
     }
 }
 
+/// A compact status tile: small icon and title on one line, the value large below, a short detail under it.
 private struct StatusCard: View {
+    static let minWidth: CGFloat = 76
+
     let title: LocalizedStringKey
     let symbol: String
     let accent: Color
     let value: Text
     let detail: Text
+    let accessibilityDetail: Text
     let action: () -> Void
+    /// The icon disc grows with the text so the symbol never spills over the title.
+    @ScaledMetric(relativeTo: .caption2) private var iconSize: CGFloat = 18
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(accent)
-                    .frame(width: 30, height: 30)
-                    .background(accent.opacity(0.16), in: Circle())
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(ObsidianGlass.secondaryText)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 4) {
+                    Image(systemName: symbol)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(accent)
+                        .frame(width: iconSize, height: iconSize)
+                        .background(accent.opacity(0.16), in: Circle())
+                        .accessibilityHidden(true)
+                    Text(title)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                }
                 value
-                    .font(.subheadline.weight(.bold).monospacedDigit())
+                    .font(.headline.weight(.bold).monospacedDigit())
                     .foregroundStyle(ObsidianGlass.primaryText)
                 detail
                     .font(.caption2)
                     .foregroundStyle(ObsidianGlass.mutedText)
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-            .padding(Space.s8)
-            .obsidianGlassSurface(cornerRadius: 18, ambientColor: accent)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: 68, alignment: .topLeading)
+            .padding(.horizontal, Space.s8)
+            .padding(.vertical, 7)
+            .obsidianGlassSurface(cornerRadius: 16, ambientColor: accent)
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text("\(value), \(accessibilityDetail)"))
         .accessibilityHint("Opens \(Text(title))")
     }
 }
 
 /// Category capsules for All Platforms. Only categories that hold a switched-on platform are offered.
+/// Translucent glass chips; the selected one takes a cyan tint rather than a solid fill.
 struct PlatformCategorySelector: View {
     let categories: [PlatformCategory]
     @Binding var selection: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Space.s8) {
-                capsule(id: "all", title: String(localized: "All", comment: "Platform category filter"))
-                ForEach(categories) { category in
-                    capsule(id: category.rawValue, title: category.title)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                GlassEffectContainer(spacing: 6) {
+                    HStack(spacing: 6) {
+                        capsule(id: "all", title: String(localized: "All", comment: "Platform category filter"))
+                        ForEach(categories) { category in
+                            capsule(id: category.rawValue, title: category.title)
+                        }
+                    }
+                    .padding(.vertical, 4)
                 }
             }
-            .padding(.vertical, 2)
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            // Brings a partly hidden capsule fully into view once chosen, and the saved choice on appear.
+            .onAppear { proxy.scrollTo(selection, anchor: .center) }
+            .onChange(of: selection) { _, id in
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
+            }
         }
-        .scrollIndicators(.hidden)
         .sensoryFeedback(.selection, trigger: selection)
     }
 
@@ -1048,15 +1183,181 @@ struct PlatformCategorySelector: View {
             withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) { selection = id }
         } label: {
             Text(title)
-                .font(TypeRole.footnote.weight(.semibold))
-                .foregroundStyle(selected ? ObsidianGlass.background : ObsidianGlass.primaryText.opacity(0.88))
-                .padding(.horizontal, Space.s16)
-                .frame(minHeight: Layout.minTap)
-                .background(Capsule(style: .continuous).fill(selected ? ObsidianGlass.cyan : ObsidianGlass.panel.opacity(0.7)))
-                .overlay { Capsule(style: .continuous).strokeBorder(selected ? .clear : ObsidianGlass.hairline) }
+                .font(.subheadline.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.85))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .glassEffect(
+                    selected ? .regular.tint(ObsidianGlass.cyan.opacity(0.22)).interactive()
+                             : .regular.tint(ObsidianGlass.panel.opacity(0.35)).interactive(),
+                    in: .capsule
+                )
+                .overlay {
+                    if selected { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.45), lineWidth: 0.75) }
+                }
+                // 36 pt chip inside a 44 pt touch target.
+                .padding(.vertical, 4)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .id(id)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A compact app-launcher tile for the All Platforms grid: the provider's icon with its name underneath.
+struct PlatformAppTile: View {
+    let platform: Platform
+    var isFavorite = false
+    let action: () -> Void
+    var toggleFavorite: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                PlatformBrandIcon(platformID: platform.id, size: 58)
+                    .overlay {
+                        // Icon-level reflection only: a hairline highlight on the icon's own edge.
+                        RoundedRectangle(cornerRadius: 58 * 0.24, style: .continuous)
+                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.02)],
+                                                         startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if isFavorite {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(ObsidianGlass.warning)
+                                .padding(3)
+                                .background(ObsidianGlass.background.opacity(0.85), in: Circle())
+                                .offset(x: 5, y: -5)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                Text(platform.name)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(ObsidianGlass.primaryText.opacity(0.92))
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                    .minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(action: toggleFavorite) {
+                Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                      systemImage: isFavorite ? "star.slash" : "star")
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(platform.name)
+        .accessibilityValue(isFavorite ? "Favorite" : "")
+        .accessibilityHint("Opens \(platform.name)")
+        .accessibilityAction(named: isFavorite ? "Remove from Favorites" : "Add to Favorites", toggleFavorite)
+    }
+}
+
+/// A wide brand-coloured glass card for the Favorites row.
+struct FavoriteBrandCard: View {
+    let platform: Platform
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var accent: Color { PlatformAccentProvider.color(for: platform.id) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PlatformBrandIcon(platformID: platform.id, size: 34)
+            Spacer(minLength: 0)
+            Text(platform.name)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .lineLimit(dynamicTypeSize >= .xxLarge ? 2 : 1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(10)
+        .frame(width: dynamicTypeSize.isAccessibilitySize ? 150 : (dynamicTypeSize >= .xxLarge ? 124 : 110),
+               height: dynamicTypeSize.isAccessibilitySize ? 120 : (dynamicTypeSize >= .xxLarge ? 100 : 85),
+               alignment: .leading)
+        .background {
+            // The provider's colour as a soft diagonal wash, inside the one glass surface.
+            LinearGradient(colors: [accent.opacity(0.32), accent.opacity(0.06)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .obsidianGlassSurface(cornerRadius: 18, ambientColor: accent)
+    }
+}
+
+/// Header bell: the signed-in providers' own notification pages. QuietFeed has no notification feed of its own
+/// and does not read provider counts, so no unread badge is shown.
+struct HomeNotificationsSheet: View {
+    struct Entry: Identifiable, Equatable {
+        let platform: Platform
+        let title: String
+        let url: URL
+        var id: String { platform.id }
+    }
+
+    /// Each switched-on platform that has a notifications or activity page QuietFeed already knows.
+    static func entries(for platforms: [Platform]) -> [Entry] {
+        platforms.compactMap { platform in
+            let tabs = PlatformTabs.tabs(for: platform.id, includeCandidates: true)
+            guard let tab = tabs.first(where: { $0.id == "notifications" || $0.id == "activity" }) else { return nil }
+            return Entry(platform: platform, title: tab.title, url: tab.url)
+        }
+    }
+
+    let entries: [Entry]
+    let open: (Entry) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if entries.isEmpty {
+                    ContentUnavailableView(
+                        "No Notification Pages",
+                        systemImage: "bell.slash",
+                        description: Text("Turn on Facebook, X, Reddit, Threads or LinkedIn to check their notifications here.")
+                    )
+                } else {
+                    Section {
+                        ForEach(entries) { entry in
+                            Button {
+                                open(entry)
+                                dismiss()
+                            } label: {
+                                HStack(spacing: Space.s12) {
+                                    PlatformBrandIcon(platformID: entry.platform.id, size: 32)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(entry.platform.name).font(.body.weight(.semibold))
+                                        Text(entry.title).font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
+                                    }
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                                        .foregroundStyle(ObsidianGlass.mutedText)
+                                        .accessibilityHidden(true)
+                                }
+                                .foregroundStyle(ObsidianGlass.primaryText)
+                            }
+                            .accessibilityLabel("\(entry.platform.name) \(entry.title)")
+                        }
+                    } footer: {
+                        Text("Opens each app's own notifications in its signed-in session.")
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(ObsidianGlassBackground())
+            .navigationTitle("Notifications")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -1120,5 +1421,17 @@ struct HomeProfileSheet: View {
         } label: {
             Label(title, systemImage: symbol).foregroundStyle(ObsidianGlass.primaryText)
         }
+    }
+}
+
+/// Favourite reordering for drag and drop, kept pure so it can be tested.
+enum HomeFavoriteOrder {
+    /// `ids` with `moving` placed where `target` was. Unknown IDs leave the order unchanged; IDs stay unique.
+    static func reordered(_ ids: [String], moving: String, to target: String) -> [String] {
+        guard moving != target, let from = ids.firstIndex(of: moving), let to = ids.firstIndex(of: target) else { return ids }
+        var result = ids
+        result.remove(at: from)
+        result.insert(moving, at: to)
+        return result
     }
 }

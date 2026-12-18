@@ -570,6 +570,31 @@ struct SettingsScreen: View {
     @AppStorage("showHomeHero") private var showsHero = true
     @AppStorage("homeHeroAutoRotate") private var heroAutoRotates = true
     @AppStorage("showHomeDashboard") private var showsDashboard = true
+    @AppStorage(HomeAppearance.platformLayoutKey) private var platformLayout = HomeAppearance.PlatformLayout.grid.rawValue
+    @AppStorage(HomeAppearance.glassIntensityKey) private var glassIntensity = HomeAppearance.GlassIntensity.moderate.rawValue
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @State private var confirmHomeReset = false
+
+    /// Restores Home's section visibility, layout and appearance defaults. Leaves platforms, favourites,
+    /// history and saved items untouched.
+    private func resetHomeLayout() {
+        showsContinueWatching = true
+        showsFavorites = true
+        showsSavedLibrary = true
+        showsRecents = true
+        showsInsights = true
+        showsFocusModeCard = true
+        showsResumeCard = true
+        showsRecommendations = true
+        showsHero = true
+        heroAutoRotates = true
+        showsDashboard = true
+        platformLayout = HomeAppearance.PlatformLayout.grid.rawValue
+        glassIntensity = HomeAppearance.GlassIntensity.moderate.rawValue
+        reducedEffects = false
+        UserDefaults.standard.removeObject(forKey: "homeHeroCollapsed")
+        UserDefaults.standard.removeObject(forKey: "homePlatformCategory")
+    }
 
     var body: some View {
         NavigationStack {
@@ -583,6 +608,24 @@ struct SettingsScreen: View {
                             .foregroundStyle(ObsidianGlass.cyan)
                     }
                     Text("QuietFeed uses one focused, dark glass appearance designed for media browsing and reduced visual noise.")
+                        .font(TypeRole.footnote)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                }
+
+                ThemedSection("Appearance") {
+                    Picker("Platform Layout", selection: $platformLayout) {
+                        ForEach(HomeAppearance.PlatformLayout.allCases) { option in
+                            Text(option.title).tag(option.rawValue)
+                        }
+                    }
+                    Picker("Glass Intensity", selection: $glassIntensity) {
+                        ForEach(HomeAppearance.GlassIntensity.allCases) { option in
+                            Text(option.title).tag(option.rawValue)
+                        }
+                    }
+                    .disabled(reducedEffects)
+                    Toggle("Reduce Visual Effects", isOn: $reducedEffects)
+                    Text("Reduce Visual Effects uses solid surfaces without glows. Reduce Transparency in iOS Settings does the same.")
                         .font(TypeRole.footnote)
                         .foregroundStyle(ObsidianGlass.secondaryText)
                 }
@@ -621,7 +664,7 @@ struct SettingsScreen: View {
                         )
                     )
                     Toggle(
-                        "Hide Favorite Platforms",
+                        "Hide Favorites",
                         isOn: Binding(get: { !showsFavorites }, set: { showsFavorites = !$0 })
                     )
                     Toggle(
@@ -653,6 +696,12 @@ struct SettingsScreen: View {
                     } label: {
                         Label("Edit Home Layout", systemImage: "rectangle.3.group")
                     }
+                    Button("Reset Home Layout", role: .destructive) { confirmHomeReset = true }
+                        .confirmationDialog("Reset Home layout?", isPresented: $confirmHomeReset, titleVisibility: .visible) {
+                            Button("Reset", role: .destructive, action: resetHomeLayout)
+                        } message: {
+                            Text("Shows every Home section again and restores the default layout and appearance. Favorites, platforms and saved items are kept.")
+                        }
                     Text("Hide optional Home sections here, or open Edit Home to reorder favorites and platforms.")
                         .font(.footnote)
                         .foregroundStyle(ObsidianGlass.secondaryText)

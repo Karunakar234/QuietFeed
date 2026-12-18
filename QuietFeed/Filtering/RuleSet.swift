@@ -38,7 +38,7 @@ struct Platform: Codable, Identifiable, Hashable {
 
 /// How platform lists are grouped on Home and in the Platforms sheet. Order here is display order.
 enum PlatformCategory: String, CaseIterable, Identifiable {
-    case social, video, streaming, indian, music, more
+    case social, video, live, streaming, indian, music, more
 
     var id: Self { self }
 
@@ -46,6 +46,7 @@ enum PlatformCategory: String, CaseIterable, Identifiable {
         switch self {
         case .social: String(localized: "Social", comment: "Platform category heading")
         case .video: String(localized: "Video", comment: "Platform category heading")
+        case .live: String(localized: "Live", comment: "Platform category heading")
         case .streaming: String(localized: "Streaming", comment: "Platform category heading")
         case .indian: String(localized: "Indian", comment: "Platform category heading")
         case .music: String(localized: "Music", comment: "Platform category heading")
@@ -57,6 +58,7 @@ enum PlatformCategory: String, CaseIterable, Identifiable {
         switch self {
         case .social: "person.2.fill"
         case .video: "play.rectangle.fill"
+        case .live: "dot.radiowaves.left.and.right"
         case .streaming: "tv.fill"
         case .indian: "film.stack.fill"
         case .music: "music.note"
@@ -68,7 +70,9 @@ enum PlatformCategory: String, CaseIterable, Identifiable {
     static func of(_ platformID: String) -> PlatformCategory {
         switch platformID {
         case "instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin": .social
-        case "youtube", "twitch", "tubi", "pluto_tv": .video
+        case "youtube", "tubi": .video
+        // Live channels and streams.
+        case "twitch", "pluto_tv": .live
         case "netflix", "amazon_prime", "hbo_max", "disney_plus", "hulu", "paramount_plus", "peacock",
              "apple_tv", "crunchyroll": .streaming
         case "aha", "etv_win", "sun_nxt", "zee5": .indian

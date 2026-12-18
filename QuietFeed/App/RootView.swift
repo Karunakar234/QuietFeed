@@ -610,13 +610,13 @@ private struct ObsidianFloatingTabBar: View {
                                 .minimumScaleFactor(0.8)
                         }
                     }
-                    .foregroundStyle(isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.78))
-                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 52 : Layout.minTap)
+                    .foregroundStyle(isActive ? ObsidianGlass.cyan : ObsidianGlass.secondaryText)
+                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 54 : Layout.minTap)
                     .background {
                         if isActive {
+                            // Soft selected capsule: a faint cyan fill, no outline or glow.
                             Capsule(style: .continuous)
-                                .fill(ObsidianGlass.cyan.opacity(0.14))
-                                .overlay { Capsule(style: .continuous).strokeBorder(ObsidianGlass.cyan.opacity(0.35), lineWidth: 1) }
+                                .fill(ObsidianGlass.cyan.opacity(0.13))
                                 .matchedGeometryEffect(id: "selected", in: selectedPill)
                         }
                     }
@@ -628,7 +628,16 @@ private struct ObsidianFloatingTabBar: View {
             }
         }
         .padding(5)
-        .platformTintedGlass(Capsule(style: .continuous), accent: ObsidianGlass.cyan)
+        // Dark translucent glass, so scrolling content underneath stays muted, with a thin silver-blue edge.
+        .glassEffect(.regular.tint(ObsidianGlass.background.opacity(0.82)), in: Capsule(style: .continuous))
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(LinearGradient(colors: [Color(red: 0.75, green: 0.82, blue: 0.92).opacity(0.32),
+                                                      Color(red: 0.55, green: 0.65, blue: 0.80).opacity(0.10)],
+                                             startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: selection)
     }
 }

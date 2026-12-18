@@ -1,5 +1,9 @@
 # Project State
 
+## QF-HOME-201 — Home visual refinement (2026-12-18)
+
+Implemented and checked on the iPhone 17 simulator at the default, XXL and AX Large text sizes. The bottom content clears the dock by 39 pt, the status bar stays clean, and no dashboard text is truncated. Screenshots are in `docs/artifacts/screenshots/home-refinement-2026-12-18/`. Provider marks are drawn by QuietFeed, because no licensed logo files are in the repository. Adding `ProviderLogo-<id>` image sets to the asset catalog replaces them. Not verified: a smaller iPhone width (17e or SE), landscape, the mini-player clearance during real playback, drag reordering by touch, Reduce Transparency and a physical device. Deferred: accent colour choice, section reordering, an Explore tab and an unread notification badge (QuietFeed stores no provider counts).
+
 ## QF-HOME-200 — Obsidian Liquid Glass Home (2026-12-18)
 
 Phases 2–4 of the Home redesign are implemented: palette, header, Highlights carousel, status dashboard, category capsules and the tab bar. The build passed and the targeted Swift tests passed 35/35. The Home preview was checked in the Xcode canvas, but not in a simulator or on a device. The reference image named in the brief was not attached, so the layout follows the written specification. Deferred: notifications centre (no notification source yet), Explore tab (still five tabs), Continue Watching and Favorites card redesign with reordering, platform directory, mini-player restyle, secondary screen restyle and appearance controls. Downloads is replaced by Watchlist because provider downloads are not supported.

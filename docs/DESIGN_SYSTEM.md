@@ -23,7 +23,7 @@ Source: `QuietFeed/Theme/ObsidianGlass.swift` and `Theme.swift`.
 
 Spacing is `0, 4, 8, 12, 16, 20, 24, 32, 48`; radii are `8, 12, 20`, plus pill. Minimum tap target is 44 pt. Typography uses Dynamic Type system roles in `TypeRole`.
 
-`ObsidianGlassSurface` uses a gradient panel, top reflection, restrained bottom provider reflection, 0.8 pt reflective border, and limited shadow. Avoid per-row material blur; reserve `glassEffect` for floating interactive controls.
+`ObsidianGlassSurface` is one clipped panel fill (opacity set by Glass Intensity) with a soft radial accent light, a faint top sheen, a 0.75 pt reflective border and a restrained shadow. Reduce Visual Effects and Reduce Transparency make it opaque. The floating dock uses dark tinted `glassEffect` with a silver-blue edge and a cyan selection pill without an outline. Avoid per-row material blur; reserve `glassEffect` for floating interactive controls.
 
 Home components (QF-HOME-200): `HomeHeroCard` uses 24 pt corners and a gradient border; `StatusCard` is a 104 pt glass tile with its accent as the ambient reflection; category capsules are 44 pt, cyan with dark text when selected; the floating tab bar shows icon and caption with a cyan 14% pill and drops labels at accessibility sizes.
 

@@ -4,6 +4,9 @@ import SwiftUI
 /// S06: the launcher. A Liquid Glass card per platform that's switched on, calm picks that open
 /// a real search, and the weekly insights card.
 struct HomeScreen: View {
+    /// Room kept below Home's last row while the mini-player floats above the dock (video window or music dock).
+    static let miniPlayerClearance: CGFloat = 156
+
     @Environment(RuleStore.self) private var ruleStore
     @Environment(PlayerSession.self) private var session
     @Environment(WeeklyInsightsStore.self) private var insights
@@ -46,6 +49,8 @@ struct HomeScreen: View {
     /// The All Platforms category capsule ("all" or a `PlatformCategory` raw value).
     @AppStorage("homePlatformCategory") private var platformCategory = "all"
     @State private var showProfile = false
+    @State private var showNotifications = false
+    @AppStorage(HomeAppearance.platformLayoutKey) private var platformLayout = HomeAppearance.PlatformLayout.grid.rawValue
     @State private var profileChoice: HomeProfileSheet.Destination?
     @Environment(\.selectAppTab) private var selectAppTab
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -75,11 +80,28 @@ struct HomeScreen: View {
             .compactMap { ruleStore.platform(id: $0.platformID) }
     }
 
+    /// Switched-on favourites in the person's order, each platform once even if its setting was duplicated.
     private var favorites: [Platform] {
-        settings
+        var seen = Set<String>()
+        return settings
             .filter { $0.isEnabled && $0.isFavorite }
             .sorted { $0.sortOrder < $1.sortOrder }
+            .filter { seen.insert($0.platformID).inserted }
             .compactMap { ruleStore.platform(id: $0.platformID) }
+    }
+
+    /// History entries worth resuming: started and not nearly finished.
+    private var resumableHistory: [PlaybackHistoryItem] {
+        Array(playbackHistory.lazy.filter { $0.position > 0 && ($0.progress ?? 0) < 0.9 }.prefix(8))
+    }
+
+    /// The History hero page only appears once there is something to pick up.
+    private var heroPages: [HomeHeroPage] {
+        HomeHeroPage.allCases.filter { $0 != .history || !resumableHistory.isEmpty }
+    }
+
+    private var layout: HomeAppearance.PlatformLayout {
+        HomeAppearance.PlatformLayout(rawValue: platformLayout) ?? .grid
     }
 
     /// The platform that was still open when QuietFeed last quit or was stopped by the system.
@@ -151,15 +173,23 @@ struct HomeScreen: View {
         }
     }
 
-    /// Three compact cards to a row on iPhone; larger text sizes get fewer, wider cards.
+    /// Detailed View: two cards to a row on iPhone; larger text sizes get fewer, wider cards.
     private var gridColumns: [GridItem] {
         [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 180 : 150), spacing: Space.s8)]
     }
 
+    /// Compact grid: four app icons across a standard iPhone, more on wider windows, fewer at large text.
+    private var appColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 120 : 74), spacing: Space.s8, alignment: .top)]
+    }
+
+    /// Home's horizontal margin.
+    private let homePadding: CGFloat = 16
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.s20) {
+                VStack(alignment: .leading, spacing: 22) {
                     ObsidianHomeHeader(
                         isSearching: isSearchPresented,
                         search: $search,
@@ -171,15 +201,16 @@ struct HomeScreen: View {
                                 if !isSearchPresented { search = "" }
                             }
                         },
+                        openNotifications: { showNotifications = true },
                         openProfile: { showProfile = true }
                     )
                     if search.isEmpty && !enabled.isEmpty {
-                        if showHomeHero { HomeHeroCarousel(action: openHero) }
+                        if showHomeHero { HomeHeroCarousel(pages: heroPages, action: openHero) }
                         if showHomeDashboard {
                             QuickStatusDashboard(
                                 protection: protectionSummary,
                                 savedCount: watchLaterItems.count,
-                                filteredThisWeek: insights.totalHidden,
+                                hiddenThisWeek: insights.totalHidden,
                                 openProtection: { selectAppTab(.filters) },
                                 openFocus: { showFocusControls = true },
                                 openSaved: { shelf = .saved },
@@ -240,16 +271,36 @@ struct HomeScreen: View {
                         if showHomeInsights { InsightsCard() }
                     }
                 }
-                .padding(.horizontal, Layout.screenPadding)
-                .padding(.bottom, Layout.floatingTabBarClearance)
+                .padding(.horizontal, homePadding)
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
+            // The floating dock overlays the tab's page (UIKit hosts it outside this page's safe area), so the
+            // scroll content reserves its height, plus the mini-player's when one is showing, so the last row can
+            // scroll fully above both.
+            .contentMargins(.bottom, Layout.floatingTabBarClearance + (session.isMinimized ? HomeScreen.miniPlayerClearance : 0),
+                            for: .scrollContent)
+            .contentMargins(.top, Space.s4, for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .background {
                 ObsidianGlassBackground()
                     .opacity(0.42)
+                    .accessibilityHidden(true)
+            }
+            // A backdrop under the status bar so cards scroll beneath it instead of under the clock.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear
+                    .frame(height: 0)
+                    .background {
+                        ObsidianGlass.background.opacity(0.94).ignoresSafeArea(edges: .top)
+                    }
+                    .overlay(alignment: .top) {
+                        LinearGradient(colors: [ObsidianGlass.background.opacity(0.94), .clear],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: 14)
+                    }
+                    .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -292,6 +343,11 @@ struct HomeScreen: View {
         .sheet(isPresented: $showPlatforms) {
             PlatformsSettingsSheet(settings: settings)
         }
+        .sheet(isPresented: $showNotifications) {
+            HomeNotificationsSheet(entries: HomeNotificationsSheet.entries(for: enabled)) { entry in
+                open(entry.platform, at: entry.url)
+            }
+        }
         .sheet(isPresented: $showProfile, onDismiss: {
             guard let choice = profileChoice else { return }
             profileChoice = nil
@@ -330,7 +386,7 @@ struct HomeScreen: View {
 
     private var favoritesRow: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
-            ObsidianSectionHeader(title: "Favorite Platforms", symbol: "star", actionTitle: "Edit") {
+            ObsidianSectionHeader(title: "Favorites", symbol: "star.fill", actionTitle: "Edit") {
                 showFavoritePicker = true
             }
 
@@ -344,7 +400,7 @@ struct HomeScreen: View {
                 )
             } else {
                 ScrollView(.horizontal) {
-                    HStack(spacing: Space.s8) {
+                    HStack(spacing: 10) {
                         ForEach(favorites) { platform in
                             FavoritePlatformButton(
                                 platform: platform,
@@ -355,31 +411,88 @@ struct HomeScreen: View {
                                 canMoveEarlier: favorites.first?.id != platform.id,
                                 canMoveLater: favorites.last?.id != platform.id
                             )
-                        }
-                        Button { showPlatforms = true } label: {
-                            VStack(spacing: Space.s4) {
-                                Image(systemName: "circle.grid.2x2.fill")
-                                    .font(.title3.weight(.semibold))
-                                    .foregroundStyle(ObsidianGlass.secondaryText)
-                                Text("More")
-                                    .font(TypeRole.footnote.weight(.semibold))
+                            // Drag a favourite onto another to place it there.
+                            .draggable(platform.id)
+                            .dropDestination(for: String.self) { ids, _ in
+                                guard let moving = ids.first, moving != platform.id else { return false }
+                                withAnimation(Motion.gentle) { reorderFavorite(moving, before: platform.id) }
+                                return true
                             }
-                            .frame(width: 74, height: 74)
-                            .obsidianGlassSurface(cornerRadius: 16, ambientColor: ObsidianGlass.cyan)
+                        }
+                        Button { showFavoritePicker = true } label: {
+                            VStack(spacing: Space.s4) {
+                                Image(systemName: "plus")
+                                    .font(.title3.weight(.semibold))
+                                    .foregroundStyle(ObsidianGlass.cyan)
+                                Text("Add")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(ObsidianGlass.secondaryText)
+                            }
+                            .frame(width: 72, height: dynamicTypeSize.isAccessibilitySize ? 120 : (dynamicTypeSize >= .xxLarge ? 100 : 85))
+                            .obsidianGlassSurface(cornerRadius: 18, ambientColor: ObsidianGlass.cyan)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("All platforms")
+                        .accessibilityLabel("Add or manage favorites")
                     }
+                    .padding(.vertical, 2)
                 }
                 .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
     }
 
+    /// Moves a favourite to another's place. Only favourites' existing sort positions are reshuffled, so the
+    /// order of every other platform stays as it was.
+    private func reorderFavorite(_ movingID: String, before targetID: String) {
+        let ids = favorites.map(\.id)
+        let reordered = HomeFavoriteOrder.reordered(ids, moving: movingID, to: targetID)
+        guard reordered != ids else { return }
+        let slots = ids.compactMap { id in settings.first { $0.platformID == id }?.sortOrder }.sorted()
+        guard slots.count == reordered.count else { return }
+        for (id, slot) in zip(reordered, slots) {
+            settings.first { $0.platformID == id }?.sortOrder = slot
+        }
+        context.saveLoggingFailure()
+    }
+
+    private var platformLayoutMenu: some View {
+        Menu {
+            Picker("Layout", selection: $platformLayout) {
+                ForEach(HomeAppearance.PlatformLayout.allCases) { option in
+                    Label(option.title, systemImage: option.symbol).tag(option.rawValue)
+                }
+            }
+        } label: {
+            Image(systemName: layout.symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ObsidianGlass.secondaryText)
+                .frame(width: Layout.minTap, height: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Platform layout")
+        .accessibilityValue(Text(layout.title))
+    }
+
     private var allPlatformsSection: some View {
         VStack(alignment: .leading, spacing: Space.s12) {
-            ObsidianSectionHeader(title: "All Platforms", symbol: "square.3.layers.3d", actionTitle: "See All") {
-                showPlatforms = true
+            // At accessibility sizes the title keeps the full width and its actions move to a row below.
+            if dynamicTypeSize.isAccessibilitySize {
+                ObsidianSectionHeader(title: "All Platforms", symbol: "square.grid.2x2.fill")
+                HStack(spacing: Space.s4) {
+                    Button("Manage") { showPlatforms = true }
+                        .font(.subheadline)
+                        .foregroundStyle(ObsidianGlass.cyan)
+                    Spacer(minLength: 0)
+                    platformLayoutMenu
+                }
+            } else {
+                HStack(spacing: Space.s4) {
+                    ObsidianSectionHeader(title: "All Platforms", symbol: "square.grid.2x2.fill", actionTitle: "Manage") {
+                        showPlatforms = true
+                    }
+                    platformLayoutMenu
+                }
             }
             if search.isEmpty && availableCategories.count > 1 {
                 PlatformCategorySelector(categories: availableCategories, selection: $platformCategory)
@@ -413,7 +526,23 @@ struct HomeScreen: View {
                             .font(TypeRole.footnote.weight(.semibold))
                             .foregroundStyle(Theme.color.textMuted)
                             .accessibilityAddTraits(.isHeader)
-                        GlassEffectContainer(spacing: Space.s8) {
+                        switch layout {
+                        case .grid:
+                            LazyVGrid(columns: appColumns, spacing: Space.s16) {
+                                ForEach(group.items) { platform in
+                                    let setting = setting(for: platform)
+                                    PlatformAppTile(
+                                        platform: platform,
+                                        isFavorite: setting?.isFavorite ?? false,
+                                        action: { open(platform) },
+                                        toggleFavorite: {
+                                            withAnimation(Motion.gentle) { setting?.isFavorite.toggle() }
+                                        }
+                                    )
+                                    .accessibilityFocused($accessibilityFocusedPlatformID, equals: platform.id)
+                                }
+                            }
+                        case .detailed:
                             LazyVGrid(columns: gridColumns, spacing: Space.s12) {
                                 ForEach(group.items) { platform in
                                     let setting = setting(for: platform)
@@ -525,22 +654,19 @@ struct HomeScreen: View {
         }
     }
 
+    /// Real playback history only; the section is left out until something has been started.
+    @ViewBuilder
     private var continueWatchingSection: some View {
-        let resumable = playbackHistory.lazy.filter { $0.position > 0 && ($0.progress ?? 0) < 0.9 }.prefix(8)
-        return VStack(alignment: .leading, spacing: Space.s8) {
-            ObsidianSectionHeader(title: "Continue Watching", symbol: "play.circle", actionTitle: "See All") {
-                shelf = .resume
-            }
-            if resumable.isEmpty {
-                CompactEmptyState(
-                    symbol: "play.circle",
-                    title: "Nothing to resume",
-                    message: "Videos you start in QuietFeed will appear here."
-                )
-            } else {
+        let resumable = resumableHistory
+        if !resumable.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s8) {
+                ObsidianSectionHeader(title: "Continue Watching", symbol: "play.circle.fill", actionTitle: "See All") {
+                    shelf = .resume
+                }
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: Space.s8) {
-                        ForEach(Array(resumable)) { item in
+                    LazyHStack(spacing: 10) {
+                        ForEach(resumable) { item in
+                            let isSaved = watchLaterItems.contains { $0.canonicalKey == item.contentKey }
                             ObsidianContinueWatchingCard(
                                 title: item.title,
                                 creator: item.creatorName,
@@ -558,7 +684,8 @@ struct HomeScreen: View {
                                 remove: {
                                     context.delete(item)
                                     context.saveLoggingFailure()
-                                }
+                                },
+                                addToWatchlist: isSaved ? nil : { addToWatchlist(item) }
                             )
                         }
                     }
@@ -567,6 +694,19 @@ struct HomeScreen: View {
                 .scrollClipDisabled()
             }
         }
+    }
+
+    /// Saves a history entry to Watch Later through the same link validation the player uses.
+    private func addToWatchlist(_ item: PlaybackHistoryItem) {
+        guard let url = item.url,
+              let link = WatchLaterLinkValidator.validate(url, platforms: ruleStore.platforms),
+              !watchLaterItems.contains(where: { $0.canonicalKey == link.canonicalKey }) else { return }
+        let record = WatchLaterItem(canonicalKey: link.canonicalKey, platformID: link.platformID, url: link.url, title: item.title)
+        record.thumbnailURLString = item.thumbnailURL?.absoluteString
+        record.creatorName = item.creatorName
+        record.totalDuration = item.totalDuration
+        context.insert(record)
+        context.saveLoggingFailure()
     }
 
     private func openHistory(_ item: PlaybackHistoryItem) {
@@ -727,16 +867,8 @@ private struct FavoritePlatformButton: View {
 
     var body: some View {
         Button(action: open) {
-            VStack(spacing: Space.s4) {
-                PlatformBrandIcon(platformID: platform.id, size: 28)
-                Text(platform.name)
-                    .font(.caption.weight(.semibold))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(width: 74, height: 74)
-            .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformArt.forPlatform(platform.id).iconColor)
-            .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            FavoriteBrandCard(platform: platform)
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
         .contextMenu {
