@@ -313,6 +313,39 @@ test('YouTube bars return only when both native and HTML fullscreen end',()=>{
   assert.deepEqual(changes,[true,false]);
 });
 
+test('leaving YouTube native fullscreen resumes only the pause the exit caused',()=>{
+  const w=page('<video></video>','https://m.youtube.com/watch?v=one');
+  w.webkit={messageHandlers:{stillfeed:{postMessage(){}}}};
+  w.eval(bundledScript('YoutubePresentation'));
+  const video=w.document.querySelector('video');
+  let paused=false, plays=0;
+  Object.defineProperty(video,'paused',{configurable:true,get:()=>paused});
+  Object.defineProperty(video,'ended',{configurable:true,get:()=>false});
+  video.play=()=>{ plays++; paused=false; return Promise.resolve(); };
+  // Playing, then iOS pauses as its player closes: resumed once.
+  video.dispatchEvent(new w.Event('webkitbeginfullscreen',{bubbles:true}));
+  paused=true; video.dispatchEvent(new w.Event('pause',{bubbles:true}));
+  video.dispatchEvent(new w.Event('webkitendfullscreen',{bubbles:true}));
+  assert.equal(plays,1);
+  // Paused by the person well before leaving: stays paused.
+  video.dispatchEvent(new w.Event('webkitbeginfullscreen',{bubbles:true}));
+  paused=true; video.dispatchEvent(new w.Event('pause',{bubbles:true}));
+  const realNow=w.Date.now; w.Date.now=()=>realNow()+5000;
+  video.dispatchEvent(new w.Event('webkitendfullscreen',{bubbles:true}));
+  w.Date.now=realNow;
+  assert.equal(plays,1);
+  // Playing at exit, and the pause arrives just after the exit event: resumed once.
+  paused=false;
+  video.dispatchEvent(new w.Event('webkitbeginfullscreen',{bubbles:true}));
+  video.dispatchEvent(new w.Event('webkitendfullscreen',{bubbles:true}));
+  assert.equal(plays,1);
+  paused=true; video.dispatchEvent(new w.Event('pause',{bubbles:true}));
+  assert.equal(plays,2);
+  // A later pause by the person is left alone.
+  paused=true; video.dispatchEvent(new w.Event('pause',{bubbles:true}));
+  assert.equal(plays,2);
+});
+
 const shortcuts = bundledScript('ClosedDialog')+'\n'+bundledScript('SiteShortcut');
 function siteItems(w,social=false,selection='',id='scan',host=w.location.hostname) {
   return Array.from(w.eval('(function(expectedHost,social,selection,requestID){'+shortcuts+'})')(host,social,selection,id));

@@ -425,8 +425,7 @@ struct PlatformScreen: View {
                             model: model,
                             colorScheme: colorScheme,
                             holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL),
-                            locksSideways: PlatformTabs.locksSidewaysPanning(platformID: platform.id, url: model.currentURL),
-                            freezesPage: model.isVideoFullscreen
+                            locksSideways: PlatformTabs.locksSidewaysPanning(platformID: platform.id, url: model.currentURL)
                         )
                             .frame(width: docked ? geo.size.width : nil, height: docked ? geo.size.height : nil)
                             .allowsHitTesting(!docked)
