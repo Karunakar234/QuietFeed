@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-008 — Facebook Create and Photo (2026-12-18)
+
+Create and Photo ignore stale feed controls, unrelated upload labels and rapid repeat taps. Photo detects reconnected media inputs.
+
 ## QF-131 — Music dock track changes (2026-12-18)
 
 The music dock now uses visible track details when providers keep hidden copies of the previous song. A tap for the previous song is rejected when the current title changes.

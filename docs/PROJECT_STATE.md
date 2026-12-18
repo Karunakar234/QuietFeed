@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-008 — Facebook Create and Photo (2026-12-18)
+
+Facebook Create and Photo checks pass in simulated pages. Native builds remain paused. Actual iPhone picker presentation, cancellation and return to the composer still need validation.
+
 ## QF-131 — Music dock track changes (2026-12-18)
 
 Simulated Spotify, Pandora, Amazon Music and YouTube Music players accepted stale commands when a hidden old title preceded the current title. The shared dock now checks duplicate metadata for visibility. Live provider transitions and native controls remain unverified.

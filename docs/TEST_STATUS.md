@@ -4,6 +4,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-FB-APP-008 Create and Photo | node --test Tests/js/facebook-{chrome,reels}.test.js | 2026-12-18 | this commit | 86 | 86 | 0 | Native build skipped by request | Node 24, jsdom. 11 new cases. No account, upload or device tests. |
 | QF-131 Music dock | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-131 | 358 | 358 | 0 | 0 | Node 24, jsdom, focused checkout. All 13 new tests failed on the previous revision. No native or live provider tests. |
 | QF-130 Reused search fields | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-130 | 345 | 345 | 0 | 0 | Node 24, jsdom, focused checkout. Six failures before the fix. No native or live provider tests. |
 | QF-129 Mini-player handoff | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-129 | 339 | 339 | 0 | 0 | Node 24, jsdom, focused checkout. All eight new cases failed before the fix. No native or live provider tests. |

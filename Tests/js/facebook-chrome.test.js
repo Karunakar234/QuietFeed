@@ -527,3 +527,109 @@ test('Photo waits for a replacement label and checks its current file input',asy
   assert.equal(bridge.compose(true),'missing');
   assert.equal(hits,1);
 });
+
+for (const change of ['checkbox', 'detached input', 'different label target', 'non-media picker', 'disabled wrapper']) {
+  test('Photo declines a changed file picker: ' + change, async t => {
+    const { w, $, last } = page();
+    t.after(() => w.close());
+    $('photo').outerHTML = '<label id="photo" for="upload">Photo</label><div id="holder">' +
+      '<input hidden id="upload" type="file" accept="image/*,video/*"></div>';
+    await wait(80);
+    assert.equal(last('facebookComposer').photos, true);
+    let hits = 0;
+    $('photo').onclick = () => { hits++; };
+    if (change === 'checkbox') $('upload').type = 'checkbox';
+    if (change === 'detached input') $('upload').remove();
+    if (change === 'different label target') $('photo').htmlFor = 'other';
+    if (change === 'non-media picker') $('upload').accept = 'application/pdf';
+    if (change === 'disabled wrapper') $('holder').setAttribute('aria-disabled', 'true');
+    assert.equal(w.__quietfeedFacebook.compose(true), 'missing');
+    assert.equal(hits, 0);
+    await wait(70);
+    assert.equal(last('facebookComposer').photos, false);
+  });
+}
+
+test('Photo recovers when a hidden media input is reconnected and only opens once per rapid tap pair', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  $('photo').outerHTML = '<label id="photo" for="media">Photo/video</label><input hidden id="other" type="file" accept=".heic,.jpg">';
+  await wait(80);
+  assert.equal(last('facebookComposer').photos, false);
+  $('other').id = 'media';
+  await wait(80);
+  assert.equal(last('facebookComposer').photos, true);
+  let hits = 0;
+  $('media').onclick = e => { e.preventDefault(); hits++; };
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(bridge.compose(true), 'pressed');
+  bridge.compose(true);
+  assert.equal(hits, 1);
+});
+
+test('Create and Photo ignore a retained home row on a group page and recover on Back', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  await wait(80);
+  let hits = 0;
+  $('composer').onclick = () => { hits++; };
+  w.history.pushState({}, '', '/groups/42/');
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(bridge.compose(false), 'missing');
+  assert.equal(bridge.compose(true), 'missing');
+  await wait(70);
+  assert.equal(last('facebookComposer').available, false);
+  assert.equal(hits, 0);
+  w.history.replaceState({}, '', '/home.php?ref=bookmarks');
+  w.dispatchEvent(new w.PopStateEvent('popstate'));
+  await wait(80);
+  assert.equal(bridge.compose(false), 'pressed');
+  assert.equal(hits, 1);
+});
+
+test('Create rejects a row moved into a form editor and uses the new feed row after replacement', async t => {
+  const { w, $ } = page();
+  t.after(() => w.close());
+  await wait(80);
+  const old = $('composer');
+  const fresh = old.cloneNode(true);
+  const hits = [];
+  old.onclick = () => hits.push('old');
+  fresh.onclick = () => hits.push('new');
+  old.setAttribute('contenteditable', 'true');
+  assert.notEqual(w.__quietfeedFacebook.compose(false), 'pressed');
+  old.replaceWith(fresh);
+  await wait(80);
+  assert.equal(w.__quietfeedFacebook.compose(false), 'pressed');
+  assert.deepEqual(hits, ['new']);
+});
+
+test('Photo does not follow a replacement external link or click a nested composer child', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  $('photo').outerHTML = '<a id="photo" href="https://example.org/upload">Photo</a>';
+  await wait(80);
+  assert.equal(last('facebookComposer').photos, false);
+  $('mind').append($('photo'));
+  $('photo').href = '/photos/';
+  await wait(80);
+  assert.equal(last('facebookComposer').photos, false);
+});
+
+test('Photo ignores nested controls inside a label for a checkbox', async t => {
+  const { w, $, last } = page();
+  t.after(() => w.close());
+  $('photo').outerHTML = '<label for="toggle"><span role="button">Photo</span></label><input id="toggle" type="checkbox">';
+  await wait(80);
+  assert.equal(last('facebookComposer').photos, false);
+  assert.equal(w.__quietfeedFacebook.compose(true), 'missing');
+  assert.equal($('toggle').checked, false);
+});
+
+test('a shared post query cannot reuse a cached feed composer', async t => {
+  const { w } = page();
+  t.after(() => w.close());
+  await wait(80);
+  w.history.replaceState({}, '', '/?story_fbid=42&id=10');
+  assert.equal(w.__quietfeedFacebook.compose(false), 'missing');
+});

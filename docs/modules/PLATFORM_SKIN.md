@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-008 — Facebook Create and Photo (2026-12-18)
+
+Create and Photo are scoped to recognized feed roots. A Photo label must still own an enabled media-compatible file input. Hidden file inputs are supported. The bridge reads no files. Duplicate launches on the same control are suppressed for 450 ms. Attribute changes trigger another discovery pass.
+
 ## QF-131 — Music dock track changes (2026-12-18)
 
 PlayerAction checks duplicate metadata in the player bar and its open shadow root using the existing visibility test. A single match still works in compact layouts. The displayed title and the link used to validate the playback command come from the same title element.

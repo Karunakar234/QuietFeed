@@ -25,6 +25,8 @@
   let composer;
   let composerControl;
   let photoControl;
+  let launchTimes = new WeakMap();
+  const launchDebounceMS = 450;
   let lastComposerReport;
   let row;
   let links = new Map();
@@ -144,21 +146,37 @@
   const launchers = 'a[href], button, [role="button"], [role="textbox"], [tabindex]';
   const photoLaunchers = 'a[href], button, [role="button"], label';
 
+  function mediaPicker(input) {
+    // File inputs are often visually hidden behind a visible label. Check the association and
+    // accepted media without opening a picker, reading a selection or touching the files.
+    if (!(input instanceof HTMLInputElement) || !input.isConnected || input.type !== 'file' ||
+        input.closest(':disabled,[aria-disabled="true"],[inert],article,[role="article"],[role="dialog"],[aria-modal="true"]') ||
+        input.hasAttribute('webkitdirectory')) return false;
+    const accept = input.accept.trim();
+    return !accept || accept.split(',').some(part =>
+      /^(?:(?:image|video)\/[\w.+*-]+|\*\/\*|\.(?:jpe?g|png|gif|webp|avif|heic|heif|mov|mp4|m4v|webm))$/i.test(part.trim()));
+  }
+
   function usableLauncher(node, selector) {
-    if (!usable(node) || !node.matches(selector) || getComputedStyle(node).pointerEvents === 'none') return false;
+    if (!usable(node) || !node.matches(selector) || getComputedStyle(node).pointerEvents === 'none' ||
+        node.closest('[contenteditable]:not([contenteditable="false"])')) return false;
+    const anchor = node.closest('a[href]');
+    if (anchor && !localURL(anchor)) return false;
+    const label = node.closest('label');
+    if (label) return node === label && selector === photoLaunchers && mediaPicker(label.control);
     // A retained button can acquire a form owner even outside the form.
-    const target = node.matches('label') ? node.control : node;
-    return !target || (!target.matches(':disabled') &&
-      !(target.form && ['submit','reset','image'].includes(target.type)));
+    const target = node.closest('button,input') || node;
+    return !(target.form && ['submit','reset','image'].includes(target.type));
   }
 
   function validComposer() {
-    return composer?.contains(composerControl) && usableLauncher(composerControl, launchers) &&
+    return sectionRoot(location, 'home') && composer?.contains(composerControl) && usableLauncher(composerControl, launchers) &&
       /^what['’]?s on your mind/i.test(controlLabel(composerControl));
   }
 
   function validPhoto(node) {
-    return node !== composerControl && composer?.contains(node) && usableLauncher(node, photoLaunchers) &&
+    return composer?.contains(node) && !composerControl.contains(node) && !node.contains(composerControl) &&
+      usableLauncher(node, photoLaunchers) &&
       /^(?:add )?photos?(?:\s*\/\s*videos?)?$/i.test(controlLabel(node));
   }
 
@@ -166,7 +184,7 @@
     if (!validComposer()) {
       composer?.removeAttribute(composerMarker);
       composer = composerControl = photoControl = undefined;
-      for (const control of document.querySelectorAll(launchers)) {
+      for (const control of sectionRoot(location, 'home') ? document.querySelectorAll(launchers) : []) {
         if (control.closest('article, [role="article"], [role="dialog"]')) continue;
         if (!usableLauncher(control, launchers) || !/^what['’]?s on your mind/i.test(controlLabel(control))) continue;
         if (control.getBoundingClientRect().top + scrollY > 400) continue;
@@ -473,7 +491,7 @@
   }
 
   function schedule() {
-    if (pending) return;
+    if (pending || !window.document) return;
     pending = true;
     requestAnimationFrame(sync);
   }
@@ -487,6 +505,7 @@
     refresh() {
       lastReport = undefined;
       lastComposerReport = undefined;
+      launchTimes = new WeakMap();
       endSearch();
       schedule();
     },
@@ -518,6 +537,9 @@
         schedule();
         return 'missing';
       }
+      const now = performance.now();
+      if (now - (launchTimes.get(control) ?? -Infinity) < launchDebounceMS) return 'pressed';
+      launchTimes.set(control, now);
       control.click();
       return 'pressed';
     },
@@ -580,7 +602,7 @@
   });
   new MutationObserver(schedule).observe(document.documentElement, {
     childList: true, subtree: true, characterData: true, attributes: true,
-    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'form', 'for', 'tabindex', 'readonly', 'placeholder', 'aria-readonly']
+    attributeFilter: ['href', 'role', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style', 'aria-disabled', 'disabled', 'inert', 'aria-modal', 'open', 'type', 'form', 'for', 'id', 'accept', 'webkitdirectory', 'contenteditable', 'tabindex', 'readonly', 'placeholder', 'aria-readonly']
   });
   for (const event of ['focusin', 'focusout', 'fullscreenchange', 'webkitfullscreenchange']) {
     document.addEventListener(event, schedule);
