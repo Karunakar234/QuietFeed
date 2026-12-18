@@ -4,6 +4,10 @@
 
 Add the Explore tab and screen, a six-tab bar that fits compact widths and accessibility sizes. Redesign Continue Watching cards with progress and Resume, Remove and Open Platform menu actions, and Favorites cards with drag reordering through the existing layout store. Check Home in the iPhone simulator, both in the default text size and at AX sizes, and with Reduce Motion. Use the reference image once it is attached.
 
+## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
+
+Review YouTube and YouTube Music search cancellation and player controls after Back and track changes. On iPhone check X, Threads and LinkedIn with localized conversation search, recipient selection, Messages panels, keyboard focus and VoiceOver. Retain earlier device checks.
+
 ## QF-132 — Post and comment search (2026-12-18)
 
 Review X, Threads and LinkedIn search and navigation during post and message transitions. On iPhone check Instagram, TikTok and Reddit with comments open, localized labels, VoiceOver and video playback across posts. Retain earlier device checks.

@@ -76,9 +76,11 @@ try {
   };
   // Comment search can sit beside the post or reuse the header after focus.
   const postSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the\s+)?(?:comments|replies)|this\s+(?:post|thread))\b/i;
+  // Keep ordinary people search available outside a recipient picker.
+  const messageSearch = /^(?:open\s+)?search\s+(?:in\s+(?:(?:this|the)\s+)?(?:conversation|chat)|this\s+(?:conversation|chat)|(?:for\s+)?(?:recipients?|people\s+to\s+message))\b/i;
   const localSearch = el => {
     const scoped = node => [referencedLabel(node),node.getAttribute('aria-label'),node.placeholder,node.title]
-      .some(label=>label && postSearch.test(label.trim()));
+      .some(label=>label && (postSearch.test(label.trim()) || messageSearch.test(label.trim())));
     const region=el.closest('[role="search"],search');
     return scoped(el) || (region && scoped(region));
   };

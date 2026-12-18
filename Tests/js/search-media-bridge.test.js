@@ -2348,3 +2348,52 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(video.paused,false);
   });
 }
+
+for (const {id,base_url} of socialSites) {
+  test(id+' keeps site queries out of conversation search',async t=>{
+    const w=page('<input type="search" placeholder="Search in this conversation" value="local">'+
+      '<header><input type="search" aria-label="Search people"></header>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(w.document.querySelector('input').value,'local');
+    assert.equal(w.document.querySelector('header input').value,'topic');
+  });
+
+  test(id+' cancels search when focus opens a recipient picker',async t=>{
+    const w=page('<span id="scope">Search</span><div role="search" aria-labelledby="scope">'+
+      '<input role="searchbox"></div>',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>{w.document.getElementById('scope').textContent='Search for people to message';};
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.equal(input.value,'');
+  });
+
+  test(id+' leaves a Messages panel open if it expanded after inspection',t=>{
+    const w=page('<nav><button aria-controls="inbox" aria-expanded="false">Messages</button></nav>',base_url);
+    t.after(()=>w.close());
+    const button=w.document.querySelector('button');
+    let clicks=0;
+    button.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w,true),['Messages']);
+    button.setAttribute('aria-expanded','true');
+    assert.deepEqual(siteItems(w,true,'Messages'),['Messages']);
+    assert.equal(clicks,0);
+    button.setAttribute('aria-expanded','false');
+    assert.deepEqual(siteItems(w,true),['Messages']);
+    assert.deepEqual(siteItems(w,true,'Messages'),['Messages']);
+    assert.equal(clicks,1);
+  });
+
+  test(id+' rejects a Messages shortcut retargeted to a conversation',t=>{
+    const w=page('<nav><button aria-controls="inbox">Messages</button></nav>',base_url);
+    t.after(()=>w.close());
+    const button=w.document.querySelector('button');
+    let clicks=0;
+    button.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w,true),['Messages']);
+    button.setAttribute('aria-controls','conversation');
+    assert.deepEqual(siteItems(w,true,'Messages'),[]);
+    assert.equal(clicks,0);
+  });
+}

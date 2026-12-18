@@ -1,9 +1,12 @@
 # Development Changelog
 
-
 ## QF-HOME-200 — Obsidian Liquid Glass Home (2026-12-18)
 
 The palette moves to #03080F backgrounds with #00DFFF cyan, #168BFF blue and new purple, green and amber accents. The Home header shows the ringed logo, the "Private • Focused • Connected" subtitle, Search and a Profile sheet that holds Edit Home, Saved Library and shortcuts to the management tabs. A four-page Highlights carousel (Explore, Focus, Protection, History) opens real destinations. It can be collapsed or hidden, and its rotation can be turned off. Rotation pauses after a swipe, under Reduce Motion or when the app is inactive. Four status cards show real protection coverage, the Focus timer with presets, the Watch Later count and items hidden this week. Continue Watching now comes before Favorites, and category capsules filter the platform grid. The floating tab bar has labeled icons with a cyan selection pill.
+
+## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
+
+Website search skips recognized conversation and recipient fields. Messages shortcuts leave an open panel expanded and cancel if the button now controls another panel.
 
 ## QF-FB-APP-018b — Facebook live markup (2026-12-18)
 
