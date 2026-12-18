@@ -2005,3 +2005,38 @@ for (const {id,base_url} of socialSites) {
     assert.equal(input.value,'draft');
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['spotify','amazon_music','pandora'].includes(id)) continue;
+  const destinations = {
+    spotify: ['<button data-testid="control-button-queue"></button><button aria-label="Your Library"></button><button aria-label="Playlists"></button>', ['queue','library','playlists']],
+    amazon_music: ['<div id="transport"><button id="queueButton"></button></div><nav><button aria-label="Library"></button><button aria-label="Playlists"></button></nav>', ['queue','library','playlists']],
+    pandora: ['<nav><button aria-label="My Collection"></button><button aria-label="Stations"></button></nav>', ['library','stations']]
+  };
+  const [bar,actions]=destinations[id];
+  test(id+' playlist editor leaves the current track available for inspection',async t=>{
+    const w=page(musicBars[id][1]('Current')+'<div role="dialog" aria-label="Edit playlist"><input value="draft"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(JSON.parse(await command(w,id,'inspect')).title,'Current');
+  });
+  for (const sheet of ['<div role="dialog" aria-label="Edit playlist"><input value="draft"></div>',
+    '<div role="alertdialog" aria-label="Confirm account" style="opacity:0">Continue?</div>']) {
+    for (const action of actions) {
+      test(id+' waits to open '+action+' behind '+sheet,async t=>{
+        const w=page(bar+'<input type="search">'+sheet,base_url);
+        t.after(()=>w.close());
+        let clicks=0;
+        w.document.onclick=()=>clicks++;
+        assert.equal(await siteSearch(w,'topic'),false);
+        assert.equal(await command(w,id,action),null);
+        assert.equal(clicks,0);
+        const dialog=w.document.querySelector('[role]');
+        if (dialog.querySelector('input')) assert.equal(dialog.querySelector('input').value,'draft');
+        dialog.style.cssText='opacity:0;pointer-events:none';
+        assert.equal(await siteSearch(w,'topic'),true);
+        assert.equal(await command(w,id,action),'ok');
+        assert.equal(clicks,1);
+      });
+    }
+  }
+}

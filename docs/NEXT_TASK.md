@@ -11,6 +11,10 @@ While builds are paused, review the More grid and tab editor for narrow screens,
 
 Record results in TEST_STATUS and PROVIDER_FEATURE_PARITY.
 
+## QF-125 — Music navigation during edits (2026-12-17)
+
+Review Twitch and Crunchyroll player shortcuts during chat, profile and episode selection. On device check Spotify, Amazon Music and Pandora with an open playlist editor and account sheet, then dismiss and retry the available destinations. Keep the Facebook accessibility and device checks above open.
+
 ## QF-124 — Single-line message drafts (2026-12-17)
 
 Review Spotify and Amazon Music search and queue controls around account dialogs and playlist editors. On device verify PageDraft.js packaging, X, Threads and LinkedIn inline drafts, keyboard focus and VoiceOver. Retain earlier checks below.

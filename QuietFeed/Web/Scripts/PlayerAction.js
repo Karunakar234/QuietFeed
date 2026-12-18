@@ -48,6 +48,11 @@ const press = button => {
   if (button.getAttribute('aria-selected')!=='true' && button.getAttribute('aria-expanded')!=='true') button.click();
   return 'ok';
 };
+// Navigation can discard a playlist edit. Some providers expose only a dialog
+// role, without aria-modal. Keep ordinary transport and inspection independent.
+if (['spotify','amazon_music','pandora'].includes(service) &&
+    ['queue','library','playlists','stations'].includes(action) &&
+    Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog)) return null;
 const spotify = service==='spotify';
 if (service==='amazon_music' || service==='pandora') {
   const destinations=service==='pandora' ? {

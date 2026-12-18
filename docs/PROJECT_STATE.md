@@ -1,5 +1,9 @@
 # Project State
 
+## QF-125 — Music navigation during edits (2026-12-17)
+
+Spotify, Amazon Music and Pandora simulations reproduced 16 cases of navigation behind playlist or account dialogs. Navigation now waits for dismissal. Signed-in controls and draft retention still need an iPhone.
+
 ## QF-FB-APP-004 — Facebook draft protection (2026-12-17)
 
 Focused Facebook fixtures pass for drafts, modal transitions, replacement navigation and search controls. Native build deferred by request. Signed-in iOS validation and the refresh band and Menu spacing checks remain open.

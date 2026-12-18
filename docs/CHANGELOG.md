@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-125 — Music navigation during edits (2026-12-17)
+
+Spotify, Amazon Music and Pandora navigation shortcuts now wait while a playlist editor or account dialog is open.
+
 ## QF-FB-APP-004 — Facebook draft protection (2026-12-17)
 
 Facebook checks live tabs, Search and Create before acting. A visible draft, editor or dialog prevents fallback navigation. Replaced tabs are resolved again.

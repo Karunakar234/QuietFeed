@@ -1,5 +1,9 @@
 # Playback
 
+## QF-125 — Music navigation during edits (2026-12-17)
+
+PlayerAction uses shownDialog for queue, library, playlists and stations where supported by Spotify, Amazon Music and Pandora. This covers dialog and alertdialog roles without aria-modal. A sheet fading in still blocks navigation. A fully faded, untappable sheet releases it. The additional check does not run during track inspection or transport commands.
+
 ## QF-121 — Facebook Reels Like confirmation (2026-12-17)
 
 Before a double-tap Like, the Facebook bridge checks for one visible, enabled button. It rechecks after synthetic pointer and mouse events and stops if the control changes. During the 2.5-second confirmation window it suppresses duplicate presses on the pending Reel. A replacement button may confirm only within the same active item, video, source and path. A loose Unlike label cannot confirm.
