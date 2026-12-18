@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube card polish (2026-12-18)
+
+On iPhone, verify inline preview corners and the seam below playback on the current YouTube feed. Check captions, menu taps, scroll transitions, landscape, fullscreen exit and Music player clearance. Inspect the DOM if the live preview is outside the card.
+
 ## YouTube and Music graphite surfaces (2026-12-18)
 
 Check YouTube and Music on iPhone in both orientations. Inspect currentSrc, naturalWidth and computed visibility for the blank thumbnail if reproducible. Check loaded and empty Shorts, search, playlist menus, queue, progress, rotation and fullscreen exit.

@@ -46,10 +46,10 @@ test('other hosts never receive the YouTube skin', () => {
 
 // QF-OBSIDIAN-SKIN-003 allows exactly these layout changes; everything else stays YouTube's.
 const ALLOWED_LAYOUT = {
+  ':is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2,ytd-reel-item-renderer):active': ['scale'],
+  ':is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media):active:not(:has(ytm-media-item,button:active,:fullscreen))': ['scale'],
   'ytm-reel-shelf-renderer .reel-shelf-items:has(> :is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2))': ['display','flex-wrap','overflow-x'],
   'ytm-reel-shelf-renderer .reel-shelf-items > :is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2)': ['flex'],
-  'ytm-rich-item-renderer ytm-media-item': ['margin', 'max-width'],
-  'ytm-rich-item-renderer .ytLockupViewModelMetadata, ytm-media-item .media-item-info': ['padding'],
   'ytm-reel-shelf-renderer:has(.reel-shelf-items:empty):not(:has([aria-busy="true"],ytm-continuation-item-renderer))': ['display'],
   'ytm-pivot-bar-renderer': ['display'],
   // QF-UNIFIED-HEADER-010: QuietFeed's capsule is the only header row. The bar is hidden, and the space
@@ -58,12 +58,18 @@ const ALLOWED_LAYOUT = {
   'ytm-app': ['padding-top'],
   'ytm-feed-filter-chip-bar-renderer, .chip-bar': ['top'],
   '.sticky-player #player-container-id, .sticky-player .player-container': ['top'],
-  // Search results and related videos (media-item cards) get the same inset as the feed.
-  'ytm-media-item': ['margin', 'max-width'],
-  'ytm-media-item .media-item-thumbnail-container': ['overflow'],
-  'ytm-rich-item-renderer': ['margin', 'max-width'],
-  'ytm-rich-item-renderer yt-lockup-view-model, ytm-rich-item-renderer .ytLockupViewModelHost, ytm-rich-item-renderer yt-thumbnail-view-model': ['max-width'],
-  'ytm-rich-item-renderer yt-thumbnail-view-model, ytm-rich-item-renderer .ytLockupViewModelContentImage': ['overflow']
+  'ytm-rich-item-renderer, ytm-media-item': ['margin', 'max-width'],
+  'ytm-rich-item-renderer ytm-media-item': ['margin', 'max-width'],
+  'ytm-rich-item-renderer, ytm-media-item:not(ytm-rich-item-renderer *), ytd-rich-grid-media': ['padding-bottom'],
+  'ytm-rich-item-renderer :is(yt-lockup-view-model,.ytLockupViewModelHost,ytm-media-item)': ['max-width', 'padding-bottom', 'margin-bottom'],
+  ':is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media) :is(yt-thumbnail-view-model,.ytLockupViewModelContentImage,.media-item-thumbnail-container,ytm-thumbnail-cover,ytm-video-preview,ytm-video-preview-renderer,ytm-inline-playback-renderer,.video-preview,.inline-player-container,ytd-thumbnail)': ['overflow', 'max-width', 'margin-bottom'],
+  ':is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media) :is(.ytLockupViewModelMetadata,.media-item-info,.media-item-metadata,:where(#details))': ['padding', 'margin', 'min-height'],
+  ':is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media) :is(.ytLockupMetadataViewModelHost,.ytLockupMetadataViewModelTextContainer,.media-item-info .media-item-metadata,.ytLockupMetadataViewModelAvatar,.ytLockupMetadataViewModelMenuButton)': ['margin', 'padding', 'min-height'],
+  ':is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media) :is(.ytLockupMetadataViewModelMenuButton,.media-item-menu)': ['margin-inline-start'],
+  'yt-thumbnail-badge-view-model [class*="BadgeShape"], ytm-thumbnail-overlay-time-status-renderer': ['padding'],
+  ':is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media) :is(.ytProgressBarLineProgressBarPlayed,.ytp-play-progress,.thumbnail-overlay-resume-playback-progress)': ['max-height'],
+  'body[faux-fullscreen="true"] :is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media), :is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media):fullscreen, :is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media):has(:fullscreen)': ['margin', 'max-width'],
+  'body[faux-fullscreen="true"] :is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media) :is(yt-thumbnail-view-model,.ytLockupViewModelContentImage,.media-item-thumbnail-container,ytm-thumbnail-cover,ytm-video-preview,ytm-video-preview-renderer,ytm-inline-playback-renderer,.video-preview,.inline-player-container,ytd-thumbnail), :is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media) :is(yt-thumbnail-view-model,.ytLockupViewModelContentImage,.media-item-thumbnail-container,ytm-thumbnail-cover,ytm-video-preview,ytm-video-preview-renderer,ytm-inline-playback-renderer,.video-preview,.inline-player-container,ytd-thumbnail):is(:fullscreen,:has(:fullscreen))': ['overflow'],
 };
 
 test('layout changes are limited to the allowlist', () => {
@@ -92,11 +98,11 @@ test('chips are glass pills and the selected chip uses the foreground color', ()
   dom.window.close();
 });
 
-test('feed cards are inset 12pt with rounded, bordered thumbnails; video fit is untouched', () => {
+test('feed cards are inset 12pt with continuous top corners; video fit is untouched', () => {
   const dom = open('https://m.youtube.com/');
   const sheet = css(dom);
-  assert.match(sheet, /ytm-rich-item-renderer \{ margin: 0 12px 18px !important; max-width: calc\(100% - 24px\) !important; \}/);
-  assert.match(sheet, /yt-thumbnail-view-model[^{]*\{ border-radius: var\(--qf-radius\)/);
+  assert.match(sheet, /ytm-rich-item-renderer, ytm-media-item \{ margin: 0 12px 13px !important; max-width: calc\(100% - 24px\) !important; \}/);
+  assert.match(sheet, /yt-thumbnail-view-model[^{]*\{ border-radius: 22px 22px 0 0/);
   assert.doesNotMatch(sheet, /object-fit|aspect-ratio/);
   dom.window.close();
 });
@@ -215,4 +221,34 @@ test('newly loaded cards keep their source, actions and a single outer surface',
   assert.equal(card.querySelector('img').getAttribute('src'), '/original.jpg');
   assert.equal(card.querySelector('button').textContent, 'Menu');
   assert.match(css(dom), /scroll-snap-type: x proximity/);
+});
+
+test('thumbnail, inline preview and restored thumbnail share one top edge', t => {
+  const dom = open('https://m.youtube.com/');
+  const w = dom.window;
+  t.after(() => w.close());
+  const main = w.document.querySelector('main');
+  main.innerHTML = '<ytm-rich-item-renderer><div class="ytLockupViewModelContentImage"></div><div class="ytLockupViewModelMetadata"><div class="ytLockupMetadataViewModelHost"><button>Menu</button></div></div></ytm-rich-item-renderer>';
+  const style = selector => w.getComputedStyle(main.querySelector(selector));
+  const media = main.querySelector('.ytLockupViewModelContentImage');
+  for (const name of ['yt-thumbnail-view-model', 'ytm-video-preview', 'yt-thumbnail-view-model']) {
+    media.innerHTML = '<' + name + '><button>CC</button></' + name + '>';
+    assert.equal(style(name).borderRadius, '22px 22px 0 0');
+    assert.equal(style(name).overflow, 'hidden');
+    assert.equal(style('.ytLockupViewModelMetadata').padding, '10px 12px 12px');
+    assert.equal(style('.ytLockupMetadataViewModelHost').padding, '0px');
+  }
+  assert.match(css(dom), /body\[faux-fullscreen="true"\][^{}]*:fullscreen[^{}]*\{[^}]*overflow: visible/);
+  assert.match(css(dom), /prefers-reduced-motion: no-preference/);
+});
+
+test('related video thumbnails do not reintroduce lower rounded edges or a colored seam', t => {
+  const dom = open('https://m.youtube.com/watch?v=abc');
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  w.document.querySelector('main').innerHTML = '<ytm-media-item><div class="media-item-thumbnail-container"></div></ytm-media-item>';
+  const style = w.getComputedStyle(w.document.querySelector('.media-item-thumbnail-container'));
+  assert.equal(style.borderRadius, '22px 22px 0 0');
+  assert.equal(style.backgroundColor, 'rgba(0, 0, 0, 0)');
+  assert.equal(style.marginBottom, '0px');
 });

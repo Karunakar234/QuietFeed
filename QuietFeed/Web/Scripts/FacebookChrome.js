@@ -118,8 +118,11 @@
       outline: 2px solid var(--qf-cyan,#0abacc);
       outline-offset: -2px;
     }
-    ${composerPill.replace(feed, feed + dark)} {
+    ${composerPill},
+    :is(header,[role="banner"],[role="search"],form[action^="/search"]) input:is([type="search"],[role="searchbox"],[aria-label="Search Facebook" i]):not([role="dialog"] *,[type="password"]) {
       border-radius: 999px !important;
+    }
+    ${composerPill.replace(feed, feed + dark)} {
       background-color: rgba(255,255,255,.06) !important;
       box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
     }
@@ -420,6 +423,28 @@
     return composer?.contains(node) && !composerControl.contains(node) && !node.contains(composerControl) &&
       usableLauncher(node, photoLaunchers) &&
       /^(?:add )?photos?(?:\s*\/\s*videos?)?$/i.test(controlLabel(node));
+  }
+
+  // Mark only separate list rows. Leave the horizontal scroller and its handlers in place.
+  let feedRows = new Map();
+  function syncFeedRows() {
+    const next = new Map();
+    const unit = '[data-type="vscroller"] > *';
+    if (document.documentElement.getAttribute(surface) === 'feed') {
+      const prompt = composerControl?.closest(unit);
+      const rail = storyTiles.values().next().value?.closest(unit);
+      for (const [row, kind] of [[prompt, 'composer'], [rail, 'stories']]) {
+        if (!row || prompt === rail || row === composerControl || storyTiles.has(row) ||
+            row.matches('[role="button"],[role="dialog"],[role="tablist"],[data-tracking-duration-id]') ||
+            row.querySelector('[data-tracking-duration-id],[data-type="vscroller"],[role="tablist"]')) continue;
+        next.set(row, kind);
+      }
+    }
+    for (const row of feedRows.keys()) if (!next.has(row)) row.removeAttribute('data-qf-feed-row');
+    for (const [row, kind] of next) {
+      if (row.getAttribute('data-qf-feed-row') !== kind) row.setAttribute('data-qf-feed-row', kind);
+    }
+    feedRows = next;
   }
 
   function syncComposer() {
@@ -731,6 +756,7 @@
     syncHeader();
     syncTabs();
     syncComposer();
+    syncFeedRows();
     let nextRow;
     let nextLinks;
     const focus = document.activeElement;

@@ -36,6 +36,7 @@ test('sign-in and other hosts are left untouched', () => {
 // Keep the mini player's inset, and only while collapsed. The same bar hosts the
 // expanded Now Playing controls (marked player-page-open); insetting it there blanked that page.
 const ALLOWED_LAYOUT = {
+  'ytmusic-two-row-item-renderer:active': ['scale'],
   'ytmusic-two-row-item-renderer #details': ['padding'],
   'ytmusic-player-bar:not([player-page-open])': ['left', 'right', 'width', 'bottom', 'overflow'],
   // QF-UNIFIED-HEADER-010: QuietFeed's capsule is the only header row; the bar and its background layer go.
@@ -151,4 +152,15 @@ test('new album and queue rows use a single graphite surface without changing pl
   }
   assert.equal(w.getComputedStyle(w.document.querySelector('ytmusic-thumbnail-renderer')).boxShadow, 'none');
   assert.equal(w.document.querySelector('audio').getAttribute('style'), null);
+});
+
+test('album artwork joins its details while queue artwork remains rounded', t => {
+  const dom = open('https://music.youtube.com/library');
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  w.document.querySelector('main').innerHTML = '<ytmusic-two-row-item-renderer><img><div id="details"></div></ytmusic-two-row-item-renderer><ytmusic-player-queue-item><img></ytmusic-player-queue-item>';
+  const style = selector => w.getComputedStyle(w.document.querySelector(selector));
+  assert.equal(style('ytmusic-two-row-item-renderer img').borderRadius, '18px 18px 0 0');
+  assert.equal(style('#details').padding, '8px 12px 10px');
+  assert.equal(style('ytmusic-player-queue-item img').borderRadius, '12px');
 });

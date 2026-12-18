@@ -1,5 +1,13 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## YouTube card polish (2026-12-18)
+
+v11 keeps outer card menus unclipped, clips preview wrappers at the top and restores overflow in fullscreen. Thumbnail sources, captions and video fit remain provider controlled. PlatformScreen reserves measured tab height outside the WebView instead of adding another bottom scroll inset.
+
+## Facebook feed rows and search (2026-12-18)
+
+FacebookChrome marks separate vertical list rows for the composer and Stories. RoundedContent fits fixed widths to the post gutters and uses a 22px clipping radius without changing horizontal overflow. Search fields use pill corners.
+
 ## YouTube and Music graphite surfaces (2026-12-18)
 
 The v10 YouTube and Music adapters own their card corners while installed. RoundedContent falls back on unskinned pages. Native bars use GraphiteCapsule with accessibility variants. Only recognized Shorts shelf children receive horizontal snapping. Provider playback and media sources stay untouched.

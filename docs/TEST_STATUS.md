@@ -1,5 +1,13 @@
 # Test Status
 
+## YouTube card polish (2026-12-18)
+
+55/55 passed with Node and jsdom across both YouTube skin adapters and rounded-content. git diff --check passed. Chromium executable unavailable. Xcode and live iPhone checks pending.
+
+## Facebook feed rows and search (2026-12-18)
+
+152/152 passed in facebook-chrome, rounded-content and bundled-scripts with Node and jsdom. Coverage includes fixed and flexible rows, scroll styling, tap handlers and recycled Stories. Native build skipped and device checks pending.
+
 ## YouTube and Music graphite surfaces (2026-12-18)
 
 52/52 passed locally with Node 24 and jsdom 24.1.3 across youtube-style-adapter, youtube-music-style-adapter and rounded-content. Swift build and device checks pending.
