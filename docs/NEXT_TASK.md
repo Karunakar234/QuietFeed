@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-128 — Episode and subtitle panels (2026-12-18)
+
+Review ZEE5 and Apple TV search, subtitles and mini-player transitions. On iPhone check Aha, ETV Win and Sun NXT during episode changes, including website search, language selection and VoiceOver. Retain earlier device checks.
+
 ## QF-127 — Live TV guide shortcuts (2026-12-18)
 
 Review Aha, ETV Win and Sun NXT search and player controls during episode transitions. On iPhone open a Tubi or Pluto TV guide, change channels, then retry the shortcut. Verify the guide stays open, playback continues and VoiceOver focus returns. Retain earlier device checks.

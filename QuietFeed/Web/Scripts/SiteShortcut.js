@@ -59,6 +59,7 @@ function rememberPlayer(root,video) {
 }
 // A chat draft can appear after the shortcut menu opens.
 const streamingDraft = !social && unsentDraft();
+const opensPanel = key => ['Live TV','Episodes','Audio & Subtitles'].includes(key);
 const targets = new Map();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
   if (el.closest('[role="log"],form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
@@ -75,9 +76,9 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   const playback=['Skip Intro','Skip Recap','Next Episode','Audio & Subtitles'].includes(item[0]);
   if (streamingDraft && !heading && (!playback || item[0]==='Next Episode' || el.matches('a,[role="link"]'))) continue;
   if (!displayed(el)) continue;
-  // A guide in the player follows the channel. Site-wide navigation does not.
-  const guide=item[0]==='Live TV' && !heading;
-  const player=(playback || guide) ? el.closest(playerSelector) ||
+  // Bind player panels to the video while keeping site-wide navigation independent.
+  const playerPanel=!heading && opensPanel(item[0]);
+  const player=(playback || playerPanel) ? el.closest(playerSelector) ||
     (playback ? el.closest('[role="toolbar"]') : null) : null;
   let video=null;
   if (playback || player) {
@@ -107,7 +108,7 @@ if (!selection) {
   window.__quietFeedShortcuts={id:requestID,url:location.href,items:new Map(
     Array.from(targets, ([key,{el,player,video}])=>[key,{
       ref:new WeakRef(el),href:el.href,
-      panel:key==='Live TV' ? el.getAttribute('aria-controls') : null,
+      panel:opensPanel(key) ? el.getAttribute('aria-controls') : null,
       matchesPlayer:player ? rememberPlayer(player,video) : null
     }]))};
   return Array.from(targets.keys());
@@ -118,7 +119,7 @@ const target=targets.get(selection);
 if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];
 if (!!original.matchesPlayer!==!!target.player) return [];
 if (original.matchesPlayer && !original.matchesPlayer(target.player,target.video)) return [];
-if (selection==='Live TV') {
+if (opensPanel(selection) && !target.heading) {
   if (original.panel!==target.el.getAttribute('aria-controls')) return [];
   if (target.el.getAttribute('aria-expanded')==='true') return [selection];
 }

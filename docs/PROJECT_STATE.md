@@ -1,5 +1,9 @@
 # Project State
 
+## QF-128 — Episode and subtitle panels (2026-12-18)
+
+Aha, ETV Win and Sun NXT simulations reproduced stale episode actions and panel toggles. Actual provider markup, signed-in playback and native focus remain unverified.
+
 ## QF-127 — Live TV guide shortcuts (2026-12-18)
 
 Simulated Tubi and Pluto TV guide buttons could activate after a channel change or close an expanded panel. The shortcut now checks the player and intended panel. Actual provider markup, channel switching and native playback remain unverified.

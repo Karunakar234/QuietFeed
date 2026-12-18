@@ -2149,3 +2149,38 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(clicks,1);
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['aha','etv_win','sun_nxt'].includes(id)) continue;
+  for (const label of ['Episodes','Audio & Subtitles']) {
+    for (const change of ['episode','panel','expanded','unchanged']) {
+      test(id+' rechecks '+label+' after '+change,t=>{
+        const w=page('<div class="video-player"><video></video><div role="toolbar">'+
+          '<button aria-expanded="false" aria-controls="panel">'+label+'</button></div></div>',base_url);
+        t.after(()=>w.close());
+        const video=media(w.document.querySelector('video'));
+        const button=w.document.querySelector('button');
+        let clicks=0;
+        button.onclick=()=>clicks++;
+        assert.deepEqual(siteItems(w),[label]);
+        if(change==='episode') video.currentSrc='another-episode';
+        if(change==='panel') button.setAttribute('aria-controls','profile');
+        if(change==='expanded') button.setAttribute('aria-expanded','true');
+        const result=siteItems(w,false,label);
+        assert.equal(clicks,change==='unchanged'?1:0);
+        assert.deepEqual(result,['unchanged','expanded'].includes(change)?[label]:[]);
+      });
+    }
+  }
+  test(id+' keeps global Episodes navigation across a stream change',t=>{
+    const w=page('<nav><a href="/episodes">Episodes</a></nav><div class="video-player"><video></video></div>',base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    let clicks=0;
+    w.document.querySelector('a').onclick=e=>{e.preventDefault(); clicks++;};
+    assert.deepEqual(siteItems(w),['Episodes']);
+    video.currentSrc='another-episode';
+    assert.deepEqual(siteItems(w,false,'Episodes'),['Episodes']);
+    assert.equal(clicks,1);
+  });
+}

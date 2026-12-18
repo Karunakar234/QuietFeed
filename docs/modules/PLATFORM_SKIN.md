@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-128 — Episode and subtitle panels (2026-12-18)
+
+Episodes in a recognized player reuse the media identity checks. Episodes and Audio & Subtitles now check aria-controls and aria-expanded like Live TV. Global episode links remain independent of the current stream.
+
 ## QF-127 — Live TV guide shortcuts (2026-12-18)
 
 Live TV controls within recognized player containers reuse the playback shortcut checks for media identity, source, previews, interruptions and viewport position. Selection rechecks the player context and aria-controls value. A guide reporting aria-expanded=true already satisfies the request. Global links outside a player remain independent of the media.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-128 — Episode and subtitle panels (2026-12-18)
+
+Episodes and Audio & Subtitles shortcuts leave expanded panels open and reject controls that now point to another panel. Player episode shortcuts also check for a changed video.
+
 ## QF-127 — Live TV guide shortcuts (2026-12-18)
 
 Live TV shortcuts now leave expanded guides open and reject stale player controls after a channel or panel change. Site-wide guide links remain available.
