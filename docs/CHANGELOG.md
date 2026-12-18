@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube card polish (2026-12-18)
+
+Refined video preview clipping, badge and metadata spacing, Shorts and album touch feedback, and measured YouTube/Music footer clearance.
+
 ## Facebook feed rows and search (2026-12-18)
 
 Rounded the Facebook search field, composer row and Stories strip. The two rows now share the post gutters and a subtle glass edge.

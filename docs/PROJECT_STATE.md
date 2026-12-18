@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube card polish (2026-12-18)
+
+YouTube and Music v11 use continuous artwork edges, compact metadata and measured native footer clearance. Live WebKit checks pending.
+
 ## Facebook feed rows and search (2026-12-18)
 
 Facebook Home uses inset composer and Stories rows. Check swipes, Photo and the rounded search field on iPhone in both themes.

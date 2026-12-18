@@ -417,13 +417,14 @@ struct PlatformScreen: View {
     }
     @State private var overlayHeaderBottom: CGFloat?
     @State private var overlayFooterTop: CGFloat?
+    @State private var youtubeBarHeight: CGFloat = 0
     /// The page area covered by the floating header and footer, applied as scroll insets.
     private var overlayInsets: EdgeInsets {
         // Video pages sit below the header instead (see the web view's top padding), so no insets.
         guard usesFloatingChrome, !isVideoPage, webFrame.height > 0 else { return EdgeInsets() }
         let top = overlayHeaderBottom.map { $0 - webFrame.minY } ?? 0
         // A small gap so the last item clears the floating capsule.
-        let bottom = overlayFooterTop.map { webFrame.maxY - $0 + Space.s4 } ?? 0
+        let bottom: CGFloat = usesClassicYouTubeChrome ? 0 : (overlayFooterTop.map { webFrame.maxY - $0 + Space.s4 } ?? 0)
         return EdgeInsets(top: max(0, top), leading: 0, bottom: max(0, bottom), trailing: 0)
     }
     /// The insets handed to the page: the bars' space normally; while they're scrolled away, only the
@@ -588,6 +589,9 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
+            // Reserve the actual tab height outside WKWebView. Scroll insets alone only protect the last row.
+            let reserveTabs = usesClassicYouTubeChrome && usesFloatingChrome && !minimized && !videoFullscreen
+                && !isVideoPage && !isKeyboardVisible && !platformTabs.isEmpty && !chromeHidden
             let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
@@ -641,6 +645,8 @@ struct PlatformScreen: View {
                             .padding(.bottom, isVideoPage && !minimized && platform.id == "tiktok" ? homeIndicatorHeight : 0)
                             .ignoresSafeArea(.container, edges: usesFloatingChrome && !minimized ? .top : [])
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { webFrame = $0 }
+                            .padding(.bottom, reserveTabs ? youtubeBarHeight + Space.s4 : 0)
+                            .animation(reduceMotion ? nil : Motion.gentle, value: reserveTabs)
                         if !minimized { overlay(for: model) }
                     } else {
                         ProgressView().accessibilityLabel("Loading")
@@ -729,6 +735,9 @@ struct PlatformScreen: View {
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
                                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
                                         if !chromeHidden { overlayFooterTop = $0 }
+                                    }
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                        if usesClassicYouTubeChrome { youtubeBarHeight = height }
                                     }
                                     .onDisappear { overlayFooterTop = nil }
                             }
