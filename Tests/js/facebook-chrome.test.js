@@ -1055,3 +1055,111 @@ test('reaction pills keep provider handlers, selected state and unrelated contro
   assert.notEqual(css('like').minHeight, '44px');
   assert.equal($('like').getAttribute('aria-pressed'), 'true');
 });
+
+const marketResults = 'https://m.facebook.com/marketplace/search/?query=chair&maxPrice=80';
+for (const secondary of [
+  '<a href="/marketplace/?item_id=9" aria-label="Marketplace, 8 new">Item</a>',
+  '<a href="/marketplace/?category=home">Category</a>',
+  '<button aria-label="Marketplace filters">Filters</button>',
+  '<button aria-label="Marketplace settings">Settings</button>'
+]) {
+  test('Marketplace tab skips secondary controls before the root ' + secondary, async t => {
+    const { w, $, last } = page({ url: marketResults, tabs: secondary + TABS });
+    t.after(() => w.close());
+    await wait(80);
+    const clicks = [];
+    $('tabs').onclick = e => { e.preventDefault(); clicks.push(e.target.textContent); };
+    assert.equal(last('facebookNavigation').badges.marketplace, undefined);
+    assert.equal(w.__quietfeedFacebook.press('marketplace', true), 'pressed');
+    assert.deepEqual(clicks, ['K']);
+    $('tabs').lastElementChild.remove();
+    assert.equal(w.__quietfeedFacebook.press('marketplace'), 'missing');
+    assert.deepEqual(clicks, ['K']);
+  });
+}
+
+test('Marketplace search focuses the local field without submitting or losing filters', async t => {
+  const { w, $, messages } = page({ url: marketResults });
+  t.after(() => w.close());
+  $('search').remove();
+  w.document.querySelector('main').innerHTML = `
+    <input type="search" aria-label="Search Facebook">
+    <form action="/marketplace/search/"><input id="query" aria-label="Search Marketplace" value="chair">
+    <input name="maxPrice" value="80"></form>`;
+  await wait(80);
+  let submits = 0;
+  $('query').form.onsubmit = e => { e.preventDefault(); submits++; };
+  $('query').setSelectionRange(1, 3);
+  const bridge = w.__quietfeedFacebook;
+  assert.equal(bridge.search(), 'pressed');
+  assert.equal(w.document.activeElement, $('query'));
+  assert.equal(bridge.search(), 'pressed');
+  assert.equal($('query').selectionStart, 1);
+  assert.equal($('query').selectionEnd, 3);
+  assert.equal($('query').value, 'chair');
+  assert.equal(submits, 0);
+  assert.equal(w.location.href, marketResults);
+  assert.equal(JSON.stringify(messages).includes('chair'), false);
+});
+
+test('Marketplace results protect seller drafts and reject a field reused for replies', async t => {
+  const { w, $ } = page({ url: marketResults });
+  t.after(() => w.close());
+  $('search').remove();
+  w.document.querySelector('main').innerHTML =
+    '<form action="/marketplace/search/"><input id="reply" type="search" aria-label="Send a message" value="unsent"></form>';
+  await wait(80);
+  assert.equal(w.__quietfeedFacebook.search(), 'draft');
+  $('reply').value = '';
+  assert.equal(w.__quietfeedFacebook.search(), 'unavailable');
+  assert.notEqual(w.document.activeElement, $('reply'));
+});
+
+test('Marketplace cards and filter pills follow Back without touching seller controls', async t => {
+  const { w, $ } = page({ url: marketResults });
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = `
+    <div role="group" aria-label="Filters"><button id="price" aria-pressed="false">Under $80</button></div>
+    <a id="listing" href="/marketplace/item/9/"><img alt="Chair">$55</a>
+    <button id="seller" aria-pressed="false">Contact seller</button>
+    <div role="dialog"><a id="modalItem" href="/marketplace/item/7/">Other item</a></div>`;
+  const css = id => w.getComputedStyle($(id));
+  await wait(80);
+  assert.equal(css('listing').borderRadius, '16px');
+  assert.notEqual(css('modalItem').borderRadius, '16px');
+  assert.notEqual(css('seller').minHeight, '44px');
+  assert.equal(css('price').minHeight, '44px');
+  const before = css('price').boxShadow;
+  $('price').onclick = () => $('price').setAttribute('aria-pressed', 'true');
+  $('price').click();
+  assert.notEqual(css('price').boxShadow, before);
+  $('listing').onclick = e => { e.preventDefault(); w.history.pushState({}, '', e.currentTarget.href); };
+  $('listing').click();
+  w.__quietfeedFacebook.refresh();
+  await wait(80);
+  assert.equal(w.location.pathname, '/marketplace/item/9/');
+  assert.notEqual(css('listing').borderRadius, '16px');
+  const back = new Promise(resolve => w.addEventListener('popstate', resolve, { once: true }));
+  w.history.back();
+  await back;
+  await wait(80);
+  assert.equal(w.location.href, marketResults);
+  assert.equal(css('listing').borderRadius, '16px');
+  assert.equal($('price').getAttribute('aria-pressed'), 'true');
+});
+
+test('Marketplace Search uses a local launcher and never submits a filter form', async t => {
+  const { w, $ } = page({ url: marketResults });
+  t.after(() => w.close());
+  w.document.querySelector('main').innerHTML = `
+    <form><button aria-label="Search Marketplace">Apply</button></form>
+    <button id="launch" aria-label="Search Marketplace">Search</button>`;
+  let opens = 0;
+  $('launch').onclick = () => opens++;
+  await wait(80);
+  assert.equal(w.__quietfeedFacebook.search(), 'pressed');
+  assert.equal(opens, 1);
+  $('launch').disabled = true;
+  assert.equal(w.__quietfeedFacebook.search(), 'unavailable');
+  assert.equal(w.location.href, marketResults);
+});

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-FB-APP-014 — Facebook Marketplace (2026-12-18)
+
+Marketplace search preserves the provider query and avoids sending users to a blank global search from filtered results. Check the signed-in layout, seller drafts and Back on iPhone when native builds resume.
+
 ## QF-132 — Post and comment search (2026-12-18)
 
 Simulated Instagram, TikTok and Reddit pages accepted site-wide queries in post and comment search controls. The website search bridge now skips recognized local controls. Live markup, localization and playback continuity still need device checks.

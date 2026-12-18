@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-FB-APP-014 — Facebook Marketplace (2026-12-18)
+
+Marketplace browse, search and category pages use scoped styles for recognized listing links and labeled filter controls. Item pages and dialogs keep provider styling. The tab requires the Marketplace root. Search focuses a qualifying provider input or activates a labeled non-submit button. Without a local control, filtered pages return unavailable. Provider history and filter state remain with Facebook.
+
 ## QF-132 — Post and comment search (2026-12-18)
 
 WebsiteSearch checks English labels, referenced labels, placeholders and titles on search fields, launchers, dialogs and their search regions. It checks fields again after focus. A post search dialog blocks handoff to the header behind it. Providers retain control of their own local searches.

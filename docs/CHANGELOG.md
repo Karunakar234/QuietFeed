@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-FB-APP-014 — Facebook Marketplace (2026-12-18)
+
+Facebook Marketplace has rounded listing cards and highlighted active filters. The Marketplace tab skips secondary controls. Search reuses the local field or launcher when available.
+
 ## QF-132 — Post and comment search (2026-12-18)
 
 QuietFeed now keeps site-wide search queries out of recognized comment, reply, post and thread search controls, including fields that change scope on focus.

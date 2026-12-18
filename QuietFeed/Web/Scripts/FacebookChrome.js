@@ -47,7 +47,24 @@
   const action = `${card} :is(button,[role="button"])` +
     `:is([aria-label="Like"],[aria-label="Unlike"],[aria-label="Comment"],[aria-label="Share"])${outsideSheets}` +
     ':not(article article *,article [role="article"] *,[role="article"] article *,[role="article"] [role="article"] *,[role="menu"] *,[role="listitem"] *)';
+  const market = '[data-quietfeed-social-surface="marketplace"] :is(main,[role="main"])';
+  const listing = `${market} :is(a[href^="/marketplace/item/"],a[href^="https://www.facebook.com/marketplace/item/"],a[href^="https://m.facebook.com/marketplace/item/"])${outsideSheets}`;
+  const filter = `${market} :is([aria-label="Filters"],[aria-label="Marketplace filters"]) :is(button,[role="button"])[aria-pressed]${outsideSheets}`;
   style.textContent += `
+    ${listing} {
+      border-radius: 16px !important;
+      box-shadow: 0 4px 12px rgba(5,16,30,.14), inset 0 0 0 1px rgba(128,165,185,.22);
+      scroll-margin-block: 12px;
+    }
+    ${listing} > img { border-radius: 14px; }
+    ${filter} {
+      min-height: 44px;
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.3);
+    }
+    ${filter}[aria-pressed="true"], ${listing}:active {
+      box-shadow: inset 0 0 0 2px var(--qf-cyan,#0abacc);
+    }
     ${card} {
       margin-block: 12px !important;
       border-radius: 20px !important;
@@ -84,9 +101,15 @@
     }`;
   document.head.appendChild(style);
 
+  function marketplaceBrowse() {
+    return /^\/marketplace(?:\/(?:search|category)(?:\/.*)?|\/)?$/.test(location.pathname) &&
+      !new URLSearchParams(location.search).has('item_id');
+  }
+
   function syncSurface() {
     const path = location.pathname.replace(/\/+$/, '');
     const mode = !replaceHeader ? '' : /^(?:|\/home\.php)$/.test(path) ? 'feed'
+      : marketplaceBrowse() ? 'marketplace'
       : /^\/(friends|groups|profile\.php|me|marketplace|notifications(?:\.php)?|saved)(?:\/|$)/.test(path) ? 'section' : '';
     const root = document.documentElement;
     if (!mode) root.removeAttribute(surface);
@@ -304,7 +327,7 @@
     if ([label, node.placeholder, node.name, ...references].some(text =>
       /\b(comment|reply|message|password|email)\b/i.test(text))) return false;
     return node.type === 'search' || node.getAttribute('role') === 'searchbox' ||
-      /^search(?: facebook)?$/i.test(label);
+      /^search(?: facebook)?$/i.test(label) || (marketplaceBrowse() && /^search marketplace$/i.test(label));
   }
 
   function findSearchField(scope) {
@@ -397,7 +420,7 @@
     return destinations.some(item => item.id === id && item.paths.includes(path));
   }
 
-  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups']);
+  const rootOnly = new Set(['notifications', 'messages', 'friends', 'profile', 'groups', 'marketplace']);
   const friendsTab = /^friends(?:[, ]+(\d[\d,.]*)\+?\s+(?:(?:new|unread|pending)(?: (?:friend )?requests?)?|(?:friend )?requests?))?[.!]?$/i;
 
   function destinationID(control) {
@@ -423,7 +446,7 @@
     if (/^groups(?: feed)?(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:posts?|updates?|notifications?))?)?[.!]?$/i.test(label)) return 'groups';
     if (/^(?:messenger|messages?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: messages?)?)?)?[.!]?$/i.test(label)) return 'messages';
     if (/^(?:notifications?|alerts?)(?:[, ]+\d[\d,.]*\+?(?: (?:new|unread)(?: notifications?| alerts?)?)?)?[.!]?$/i.test(label)) return 'notifications';
-    if (/^marketplace\b/i.test(label)) return 'marketplace';
+    if (/^marketplace(?:[, ]+\d[\d,.]*\+?\s+(?:new|unread)(?: (?:listings?|updates?|notifications?))?)?[.!]?$/i.test(label)) return 'marketplace';
     if (/^menu\b/i.test(label)) return 'menu';
   }
 
@@ -617,6 +640,26 @@
           (results && active.closest('[role="search"],form')))) return 'pressed';
       const blocked = navigationBlock();
       if (blocked) return blocked;
+      // Keep the provider's selected filters and selection range. Never submit a search.
+      if (marketplaceBrowse()) {
+        const field = [...document.querySelectorAll('input')].find(node =>
+          (/^search marketplace$/i.test((node.getAttribute('aria-label') || node.placeholder || '').trim()) ||
+           node.closest('form[action^="/marketplace/search"]')) && searchField(node));
+        if (field) {
+          endSearch();
+          return focusSearch(field) ? 'pressed' : 'unavailable';
+        }
+        const launcher = [...document.querySelectorAll('button[aria-label="Search Marketplace"],[role="button"][aria-label="Search Marketplace"]')]
+          .find(node => !node.matches('a, input, button[type="submit"]') &&
+            !(node instanceof HTMLButtonElement && node.form && node.type === 'submit') &&
+            eligible(node) && isVisible(node));
+        if (launcher) {
+          endSearch();
+          launcher.click();
+          return 'pressed';
+        }
+        if (!sectionRoot(location, 'marketplace')) return 'unavailable';
+      }
       if (searchSession?.scope && isSearchControl(searchControl) && searchSession.scope.contains(searchControl)) {
         return 'pressed';
       }
