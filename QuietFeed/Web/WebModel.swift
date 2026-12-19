@@ -1492,8 +1492,19 @@ final class WebModel: NSObject {
           document.querySelectorAll('.quietfeed-mini-player-video').forEach(function (element) {
             element.classList.remove('quietfeed-mini-player-video');
           });
+          // A provider may reload an episode on the same element and source URL.
+          // Retire its pin until the user explicitly minimizes the current media again.
+          window.__quietFeedMiniVideo?.listeners?.abort();
           if (\(enabled ? "true" : "false")) {
-            window.__quietFeedMiniVideo = {element: new WeakRef(selectedVideo), streaming, url: location.href, source: selectedVideo.currentSrc};
+            var listeners = new AbortController();
+            var pin = {element: new WeakRef(selectedVideo), streaming, url: location.href,
+              source: selectedVideo.currentSrc, invalidated: false, listeners};
+            window.__quietFeedMiniVideo = pin;
+            ['loadstart', 'emptied'].forEach(function (name) {
+              selectedVideo.addEventListener(name, function () {
+                if (window.__quietFeedMiniVideo === pin) pin.invalidated = true;
+              }, {signal: listeners.signal});
+            });
             if (!document.documentElement.classList.contains('quietfeed-mini-player')) {
               // Remember dialogs the site had already hidden before mini mode hides everything.
               window.__quietFeedMiniClosedModals = new WeakMap();
@@ -1629,7 +1640,7 @@ final class WebModel: NSObject {
             // A pinned video owns the handoff. Never substitute a feed card on pause or navigation.
             const mini = window.__quietFeedMiniVideo;
             const pinned = mini?.element?.deref?.();
-            if (mini && (!pinned?.isConnected || pinned.ownerDocument !== document ||
+            if (mini && (mini.invalidated || !pinned?.isConnected || pinned.ownerDocument !== document ||
                 mini.url !== location.href || mini.source !== pinned.currentSrc ||
                 !pinned.matches('video.quietfeed-mini-player-video') || (mini.streaming && pinned.loop))) return false;
             let video = null, best = -1;
@@ -1797,7 +1808,7 @@ final class WebModel: NSObject {
         document.querySelectorAll('video, audio').forEach(function (media) {
           delete media.__quietfeedWasPlaying;
           var mini = window.__quietFeedMiniVideo;
-          if (mini && (mini.element?.deref?.() !== media || mini.source !== media.currentSrc ||
+          if (mini && (mini.invalidated || mini.element?.deref?.() !== media || mini.source !== media.currentSrc ||
               mini.url !== location.href)) return;
           var twitchStream = \(twitch ? "true" : "false");
           if (twitchStream) {
@@ -1832,7 +1843,7 @@ final class WebModel: NSObject {
             var previous = media.__quietfeedWasPlaying;
             if (!previous || previous.generation !== \(generation)) return;
             delete media.__quietfeedWasPlaying;
-            if (previous.mini !== window.__quietFeedMiniVideo) return;
+            if (previous.mini !== window.__quietFeedMiniVideo || previous.mini?.invalidated) return;
             if (previous.twitchStream && (media.loop ||
                 media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'))) return;
             if (previous.url !== location.href || previous.source !== media.currentSrc || media.ended || media.error ||

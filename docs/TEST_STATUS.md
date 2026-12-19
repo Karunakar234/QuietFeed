@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-139 — Mini-player ownership during media reloads (2026-12-18)
+
+435/435 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24, jsdom 24.1.3). Four new regressions failed before the fix and passed afterward: Apple TV and ZEE5 reloads, pending mini-player play, and background snapshot expiry. Native build and signed-in provider/vehicle checks not run.
+
 ## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
 
 7/7 passed: `python3 -B Tests/static/test_carplay_configuration.py -v` (six configuration checks and one new static intent/shortcut-capacity guard). Added two native policy tests for title matching, ambiguity, invalid input and command identifiers; not run. No iOS build, Siri, signed device or vehicle checks.
