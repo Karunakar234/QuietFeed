@@ -2576,3 +2576,59 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     }
   }
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['zee5','apple_tv'].includes(id)) continue;
+
+  test(id+' same-source reload invalidates pinned mini controls and PiP until explicitly reopened',async t=>{
+    const w=page('<main><video></video><video hidden></video></main>',base_url);
+    t.after(()=>w.close());
+    const [v,other]=Array.from(w.document.querySelectorAll('video'),el=>media(el));
+    let pauses=0, handoffs=0;
+    v.pause=()=>{v.paused=true;pauses++;};
+    v.requestPictureInPicture=async()=>{handoffs++; w.document.pictureInPictureElement=v;};
+    assert.equal(w.eval(miniScript(true,true)),true);
+    other.dispatchEvent(new w.Event('emptied'));
+    assert.equal(await miniStatus(w),true,'unrelated player reload must not invalidate the pin');
+    v.dispatchEvent(new w.Event('loadstart'));
+    v.dispatchEvent(new w.Event('playing'));
+    assert.equal(await miniStatus(w),false,'a reused player is a new playback session');
+    assert.equal(await miniStatus(w,true),false);
+    assert.equal(await startPiP(w),false);
+    assert.equal(pauses,0);
+    assert.equal(handoffs,0);
+    assert.equal(w.eval(miniScript(false,true)),true);
+    assert.equal(w.eval(miniScript(true,true)),true);
+    assert.equal(await miniStatus(w,true),true);
+    assert.equal(pauses,1);
+  });
+}
+
+test('same-source reload while a mini-player play promise is pending rejects its completion',async t=>{
+  const w=page('<video></video>');
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'));
+  assert.equal(w.eval(mini),true);
+  v.paused=true;
+  let finish;
+  v.play=()=>new Promise(resolve=>{finish=()=>{v.paused=false;resolve();};});
+  const pending=miniStatus(w,true);
+  v.dispatchEvent(new w.Event('emptied'));
+  finish();
+  assert.equal(await pending,false);
+});
+
+test('invalidated mini-session never resumes a reloaded source from a background snapshot',t=>{
+  const w=page('<video></video>');
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'));
+  v.play=()=>assert.fail('must not resume a reloaded source');
+  assert.equal(w.eval(mini),true);
+  w.eval(remember);
+  v.dispatchEvent(new w.Event('loadstart'));
+  v.paused=true;
+  assert.equal(enter(w,true),0);
+  v.paused=false;
+  w.eval(remember);
+  assert.equal(enter(w,true),0,'a new background snapshot cannot reclaim an invalidated pin');
+});

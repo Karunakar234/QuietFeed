@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-139 — Mini-player ownership during media reloads (2026-12-18)
+
+Expire a minimized video's ownership on its own loadstart or emptied events, even when the URL and element are unchanged. Refuse stale transport, PiP handoff and background resume; remove the old listeners when expanding or establishing a new pin.
+
 ## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
 
 Added background imported-audio search and transport actions for user-created Siri shortcuts. Existing connected CarPlay scene, local library and remote-command ownership are reused. Ambiguous matches do not start playback.

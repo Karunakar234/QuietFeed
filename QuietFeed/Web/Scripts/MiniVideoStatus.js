@@ -5,7 +5,7 @@ function ownsPresentation(v) {
     v.webkitPresentationMode === 'picture-in-picture';
 }
 function current() {
-  if (!video || window.__quietFeedMiniVideo !== state || !video.isConnected ||
+  if (!video || state.invalidated || window.__quietFeedMiniVideo !== state || !video.isConnected ||
       video.ownerDocument !== document || location.href !== state.url || video.currentSrc !== state.source ||
       document.fullscreenElement || document.pictureInPictureElement || ownsPresentation(video) ||
       !document.documentElement.classList.contains('quietfeed-mini-player') ||

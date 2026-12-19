@@ -1,5 +1,9 @@
 # Project State
 
+## QF-139 — Mini-player ownership during media reloads (2026-12-18)
+
+ZEE5 and Apple TV simulated same-element, same-source reloads allowed stale mini-player transport and PiP. A pinned video now expires on its own loadstart/emptied events; pending play and background snapshots reject the expired pin. Other media events do not expire it. Existing foreground recovery can return to the full page; signed-in playback, reload timing and VoiceOver remain unverified.
+
 ## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
 
 Two background AudioPlaybackIntent actions let user-created Siri shortcuts search imported audio by unique title and control the current CarPlay-owned imported track. No connected scene, multiple scenes, App Lock, Focus blocking, web-session ownership and video-only mode fail closed. No automatic shortcut slots, provider catalogs or signing changes. Source and seven static checks only; native and Siri execution pending.
