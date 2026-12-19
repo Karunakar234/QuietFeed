@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
+
+Skip unsafe search anchors while looking for existing safe provider launchers. Keep drafts when an overlay search is available. Exclude visibility-hidden media and trailers retained in closed/offscreen dialogs from playback shortcut ownership; retain ambiguity and modal safeguards.
+
 ## QF-154 — Music search scope and dock visibility (2026-12-19)
 
 Protect global music search from scoped collection and queue filters. Reject transparent retained transport/library controls and hidden open shadow hosts; ignore mismatched-provider invocations without invalidating the current dock.

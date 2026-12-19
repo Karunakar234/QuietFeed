@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
+
+Continue the search/navigation rotation with Hulu, HBO Max/Max, Paramount+ and Peacock, focusing on catalog handoff, player and episode panel shortcuts, authentication/modal boundaries, and retained controls. Reproduce defects before changing shared bridges and preserve site-owned media and restrictions. On a signed-in iPhone verify Netflix, Prime Video and Disney+ catalog search, draft/overlay behavior, episode controls, actual playback, filtering, account flows, mini-player and VoiceOver. Prior social/music/streaming device checks, WebKit invocation ordering and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-154 — Music search scope and dock visibility (2026-12-19)
 
 Continue cross-provider search/navigation with Netflix, Prime Video and Disney+. Review catalog search, delayed launchers, navigation recovery, restricted pages and playback-control ownership with focused fixtures; avoid guessing site routes or interfering with DRM. On a signed-in iPhone verify Spotify, Pandora and Amazon Music catalog versus local library search, native dock, original queue/collection controls, sign-in, filters, mini-player, background audio and VoiceOver. Earlier social and streaming checks, WebKit invocation ordering and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

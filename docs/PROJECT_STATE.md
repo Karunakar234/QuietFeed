@@ -1,5 +1,9 @@
 # Project State
 
+## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
+
+Netflix, Prime Video and Disney+ source/fixture review reproduced a safe search overlay being masked by an earlier link that opens a new window or would abandon a draft. A retained visibility-hidden video or trailer in an offscreen closed episode dialog also prevented a valid playback shortcut. WebsiteSearch now filters unsafe links during launcher selection rather than aborting after selection; SiteShortcut uses the existing rendered-media and closed-dialog rules when identifying the player owner. Multiple eligible videos, changed ownership, blank referenced names and reopened dialogs remain conservative obstructions. Existing provider restrictions, native presentation, session state and media are unchanged. Signed-in catalog and control behavior, account flows, filters, mini-player, native timing and VoiceOver still require device validation.
+
 ## QF-154 — Music search scope and dock visibility (2026-12-19)
 
 Spotify, Pandora and Amazon Music source/fixture review reproduced local playlist/queue filters receiving global search text, fully transparent retained players or library buttons winning over visible controls, and another provider’s delayed bridge invocation invalidating a valid dock token. An Amazon Music open shadow transport also won when its host was transparent. WebsiteSearch now excludes explicitly scoped playlist, queue, library or collection searches on these hosts, including after focus; PlayerAction checks visibility across open shadow hosts and rejects a mismatched provider before mutating the current dock. Existing global search, modal guards, track tokens and provider restrictions remain intact. No new site routes or playback entitlements; signed-in catalog, actual controls and queues, filtering, background audio, mini-player, accessibility and account flows require device checks.

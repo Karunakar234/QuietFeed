@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
+
+WebsiteSearch evaluates origin, draft, target and download constraints for each anchor during launcher discovery, allowing an existing safe button to be chosen when an earlier candidate is unsafe. SiteShortcut uses shared renderedMedia and shownDialog checks to exclude retained invisible videos and trailers inside closed/offscreen dialogs from player ownership. The selection still rechecks the current player and video, blocks multiple eligible videos and refuses visible dialogs. No new provider routes, media actions or restrictions are introduced.
+
 ## QF-154 — Music search scope and dock visibility (2026-12-19)
 
 WebsiteSearch rejects explicit playlist/queue/library/collection-scoped search labels at the input or enclosing landmarks on Spotify, Pandora and Amazon Music, preserving global catalog search. PlayerAction rejects a mismatched provider origin before invalidating the current token; restricted pages and modal checks still invalidate on the correct origin. Visibility follows open shadow hosts as well as parent elements, rejecting fully transparent controls even when pointer events remain enabled. No provider media, queue, account or navigation API changes.

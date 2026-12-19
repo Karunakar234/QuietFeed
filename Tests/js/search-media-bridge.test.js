@@ -3022,3 +3022,85 @@ test('QF-154 Amazon Music rejects shadow transport inside a transparent host',as
   shadow.innerHTML='<b slot="title">Old song</b><music-button icon-name="pause"></music-button>';
   assert.equal(JSON.parse(await command(w,'amazon_music','inspect')).title,'Current song');
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!Object.hasOwn(playerWrappers,id)) continue;
+  const player=body=>'<div '+playerWrappers[id]+'>'+body+'</div>';
+
+  test('QF-155 '+id+' skips an external-window search link in favor of a safe launcher',async t=>{
+    const w=page('<a href="/search" target="_blank">Search</a><button aria-label="Search"></button><input hidden type="search">',base_url);
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    let linkClicks=0;
+    w.document.querySelector('a').onclick=e=>{e.preventDefault();linkClicks++;};
+    w.document.querySelector('button').onclick=()=>field.hidden=false;
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(linkClicks,0);
+    assert.equal(field.value,'topic');
+  });
+
+  test('QF-155 '+id+' opens overlay search without leaving an inline draft',async t=>{
+    const w=page('<textarea>draft</textarea><a href="/search">Search</a>'+
+      '<button aria-label="Open search"></button><input hidden type="search">',base_url);
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    let linkClicks=0;
+    w.document.querySelector('a').onclick=e=>{e.preventDefault();linkClicks++;};
+    w.document.querySelector('button').onclick=()=>field.hidden=false;
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(w.document.querySelector('textarea').value,'draft');
+    assert.equal(linkClicks,0);
+    assert.equal(field.value,'topic');
+  });
+
+  test('QF-155 '+id+' cancels a shortcut whose referenced name becomes empty',t=>{
+    const w=page(player('<video></video><button aria-label="Next Episode">Next Episode</button>'),base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    const button=w.document.querySelector('button');
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    button.setAttribute('aria-labelledby',' ');
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.deepEqual(siteItems(w),[]);
+    assert.equal(clicks,0);
+  });
+
+  test('QF-155 '+id+' ignores a visibility-hidden retained video in player ownership',t=>{
+    const w=page(player('<video style="visibility:hidden"></video><video></video><button>Next Episode</button>'),base_url);
+    t.after(()=>w.close());
+    const [retained,current]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks,1);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    retained.style.visibility='visible';
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,1);
+    retained.style.visibility='hidden';
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    current.style.visibility='hidden';
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,1);
+  });
+
+  test('QF-155 '+id+' ignores trailer in offscreen episode dialog until reopened',t=>{
+    const w=page(player('<video></video><div role="dialog" aria-label="Episodes"><video></video></div><button>Next Episode</button>'),base_url);
+    t.after(()=>w.close());
+    const panel=w.document.querySelector('[role="dialog"]');
+    const [main,trailer]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+    panel.getBoundingClientRect=()=>({width:200,height:100,left:0,right:200,top:900,bottom:1000});
+    trailer.getBoundingClientRect=panel.getBoundingClientRect;
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks,1);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    panel.getBoundingClientRect=main.getBoundingClientRect;
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,1);
+  });
+}

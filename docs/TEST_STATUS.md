@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
+
+530/530 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twelve new fixture regressions failed on baseline and passed after the fix across Netflix, Prime Video and Disney+ hosts; three compatibility tests confirm that empty referenced control names remain rejected. Both changed bridge function bodies parse with shared dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-154 — Music search scope and dock visibility (2026-12-19)
 
 515/515 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Sixteen new fixture regressions failed on baseline and passed after the fixes, covering three music hosts and an open shadow transport. Both changed bridge function bodies parse with shared dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

@@ -92,8 +92,13 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   let video=null;
   if (playback || player) {
     if (heading || !player || el.closest(preview) || el.closest(interruption)) continue;
-    const videos=Array.from(player.querySelectorAll('video')).filter(v=>
-      !v.closest(preview+', [hidden],[inert],[aria-hidden="true"]') && displayed(v));
+    const videos=Array.from(player.querySelectorAll('video')).filter(v=>{
+      if (v.closest(preview+', [hidden],[inert],[aria-hidden="true"]') || !renderedMedia(v)) return false;
+      // A retained trailer in a closed episode/language panel is not an
+      // alternate owner of the visible transport (including offscreen drawers).
+      const panel=v.closest('dialog,[role="dialog"],[role="alertdialog"],[aria-modal="true"]');
+      return !panel || shownDialog(panel);
+    });
     // Preserve controls-only toolbars, but do not guess between multiple videos.
     if (videos.length>1 || (!videos.length && player.querySelector('video'))) continue;
     video=videos[0] || null;

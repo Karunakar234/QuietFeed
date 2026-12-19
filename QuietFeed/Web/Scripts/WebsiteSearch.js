@@ -143,15 +143,15 @@ try {
       .find(el=>{
         if (el.closest(postContext) || localSearch(el) || !visible(el) || el.disabled || el.closest('form,dialog,[role="dialog"]') || el.form) return false;
         const label=referencedLabel(el);
-        return label===null || /^(?:open )?search$/i.test(label);
+        if (label!==null && !/^(?:open )?search$/i.test(label)) return false;
+        // Skip links that cannot safely navigate instead of letting them mask
+        // a later provider search button. An overlay can leave a draft intact.
+        if (el.tagName==='A' && (unsentDraft() || el.origin!==location.origin ||
+            el.hasAttribute('download') || (el.target && el.target!=='_self'))) return false;
+        return true;
       });
     if (!trigger) return false;
-    if (trigger.tagName==='A') {
-      // A search link replaces the page; an overlay leaves drafts in place.
-      if (unsentDraft() || trigger.origin!==location.origin || trigger.hasAttribute('download') ||
-          (trigger.target && trigger.target!=='_self')) return false;
-      searchDestination=trigger.href;
-    }
+    if (trigger.tagName==='A') searchDestination=trigger.href;
     trigger.click();
     for (let i=0; i<12 && !field; i++) {
       await new Promise(resolve=>setTimeout(resolve,80));
