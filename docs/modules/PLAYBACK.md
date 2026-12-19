@@ -1,5 +1,9 @@
 # Playback
 
+## QF-141 — Music dock and background audio ownership (2026-12-19)
+
+Music dock transport remains provider-owned. When audio is exposed in the document, compare observed element references and source URLs locally, preferring active audio and falling back to a sole candidate. Explicit previews and ad containers are excluded from this ownership signal. Same-source loadstart/emptied on an observed element invalidates the token. Providers with detached or opaque media retain the existing DOM-control and metadata checks. One per-document background resource event guard deletes only the reloaded media's snapshot; fresh captures can observe current playback. No provider playback is forced, and source URLs are not returned to Swift. The nine regressions cover Spotify, Pandora and Amazon Music; live provider behavior remains unverified.
+
 ## QF-FB-REELS-002 — Full-screen Reels pager (2026-12-18)
 
 `FacebookReels.js` marks Facebook's nearest y-snapping ancestor of the active video with `data-quietfeed-reel-pager`. It uses `scroll-snap-type: y mandatory`, children `start`/`always` with border-box sizing, `overscroll-behavior-y: contain`, `scroll-behavior: auto`, no horizontal overflow and `touch-action: pan-y`. `data-quietfeed-reel-sheet-open` stops the list scrolling while a provider dialog is visible.

@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-141 — Music dock and background audio ownership (2026-12-19)
+
+450/450 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24, jsdom 24.1.3). All nine new provider fixtures failed against the latest baseline and passed after the fix. Native build, signed-in playback, background audio sessions and device checks not run.
+
 ## QF-140 — Retained players and PiP recovery (2026-12-18)
 
 441/441 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24, jsdom 24.1.3). Six new regression cases failed against the previous implementation and passed after the fix. Coverage includes Twitch and Crunchyroll transparent retained media, Twitch PiP activation, delayed close, selection and foreground cleanup. Native build, signed-in provider playback and device checks not run.

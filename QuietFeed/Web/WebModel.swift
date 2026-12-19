@@ -1821,24 +1821,35 @@ final class WebModel: NSObject {
                   link.hasStableContentID || Self.isLiveChannel(platformID: platform.id, url: url) else { return }
         }
         webView.evaluateJavaScript("""
-        document.querySelectorAll('video, audio').forEach(function (media) {
-          delete media.__quietfeedWasPlaying;
-          var mini = window.__quietFeedMiniVideo;
-          if (mini && (mini.invalidated || mini.element?.deref?.() !== media || mini.source !== media.currentSrc ||
-              mini.url !== location.href)) return;
-          var twitchStream = \(twitch ? "true" : "false");
-          if (twitchStream) {
-            if (media.tagName !== 'VIDEO' || media.loop || media.readyState < 2 || !media.videoWidth ||
-                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting')) return;
-            var rect = media.getBoundingClientRect(), style = getComputedStyle(media);
-            if (media.webkitPresentationMode !== 'picture-in-picture' && document.pictureInPictureElement !== media &&
-                (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= innerHeight ||
-                 rect.left >= innerWidth || rect.right <= 0 || style.visibility !== 'visible' || style.opacity === '0')) return;
+        (function () {
+          // One capture listener per document: a resource reload retires only
+          // its own background snapshot, even if the source URL is reused.
+          const key = Symbol.for('quietfeed.backgroundReloadGuard');
+          if (!document[key]) {
+            document[key] = true;
+            for (const name of ['loadstart','emptied']) document.addEventListener(name, event => {
+              if (event.target instanceof HTMLMediaElement) delete event.target.__quietfeedWasPlaying;
+            }, true);
           }
-          media.__quietfeedWasPlaying = !media.paused && !media.ended && !media.muted &&
-            media.volume > 0 && !media.error && media.currentSrc
-              ? {source: media.currentSrc, url: location.href, generation: \(backgroundGeneration), mini, twitchStream} : null;
-        });
+          document.querySelectorAll('video, audio').forEach(function (media) {
+            delete media.__quietfeedWasPlaying;
+            var mini = window.__quietFeedMiniVideo;
+            if (mini && (mini.invalidated || mini.element?.deref?.() !== media || mini.source !== media.currentSrc ||
+                mini.url !== location.href)) return;
+            var twitchStream = \(twitch ? "true" : "false");
+            if (twitchStream) {
+              if (media.tagName !== 'VIDEO' || media.loop || media.readyState < 2 || !media.videoWidth ||
+                  media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting')) return;
+              var rect = media.getBoundingClientRect(), style = getComputedStyle(media);
+              if (media.webkitPresentationMode !== 'picture-in-picture' && document.pictureInPictureElement !== media &&
+                  (rect.width <= 0 || rect.height <= 0 || rect.bottom <= 0 || rect.top >= innerHeight ||
+                   rect.left >= innerWidth || rect.right <= 0 || style.visibility !== 'visible' || style.opacity === '0')) return;
+            }
+            media.__quietfeedWasPlaying = !media.paused && !media.ended && !media.muted &&
+              media.volume > 0 && !media.error && media.currentSrc
+                ? {source: media.currentSrc, url: location.href, generation: \(backgroundGeneration), mini, twitchStream} : null;
+          });
+        })();
         """)
     }
 

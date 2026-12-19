@@ -154,6 +154,13 @@ const artist=(text(spec.artist) || metadata?.artist || '').slice(0,200);
 if (!title) return invalidate();
 const artwork=(detail('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
 const media=service==='youtube_music' ? document.querySelector('#movie_player video.html5-main-video,ytmusic-player video') : null;
+// Provider controls remain authoritative. Observe exposed audio only as an
+// additional local ownership signal; some sites use detached or opaque players.
+const audio=media ? [] : Array.from(document.querySelectorAll('audio'))
+  .filter(el=>!el.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'));
+const activeAudio=audio.filter(el=>!el.paused && !el.ended && !el.error);
+const observed=media ? [media] : activeAudio.length ? activeAudio : audio.length===1 ? audio : [];
+
 const clock=sel=>{
   const str=text(sel);
   return /^\d{1,3}(:[0-5]\d){1,2}$/.test(str) ? str.split(':').reduce((s,n)=>60*s+Number(n),0) : 0;
@@ -175,17 +182,26 @@ const identity=JSON.stringify([service,title,artist,detail('a[href]')?.pathname 
 const snapshot=document[dockKey]?.snapshot;
 const current=snapshot && snapshot.identity===identity && snapshot.bar.deref()===bar &&
   snapshot.previous?.deref()===(previous || undefined) && snapshot.next?.deref()===(next || undefined) &&
-  snapshot.toggle.deref()===toggle && (snapshot.media ? snapshot.media.deref() : null)===media;
+  snapshot.toggle.deref()===toggle && (snapshot.media ? snapshot.media.deref() : null)===media &&
+  snapshot.observed?.length===observed.length && observed.every((el,i)=>
+    snapshot.observed[i].element.deref()===el && snapshot.observed[i].source===el.currentSrc);
 if (action==='inspect') {
   if (!current) {
     if (!document[dockKey]) {
       document[dockKey]={snapshot:null};
       window.addEventListener('pagehide',invalidate);
       window.addEventListener('popstate',invalidate);
+      // loadstart/emptied can reuse both the element and its URL before the
+      // provider's track title catches up. Ignore unrelated/preload media.
+      for (const name of ['loadstart','emptied']) document.addEventListener(name,event=>{
+        const current=document[dockKey]?.snapshot;
+        if (current?.observed?.some(item=>item.element.deref()===event.target)) invalidate();
+      },true);
     }
     document[dockKey].snapshot={identity,token:crypto.randomUUID(),bar:new WeakRef(bar),
       previous:previous ? new WeakRef(previous) : null, next:next ? new WeakRef(next) : null,
-      toggle:new WeakRef(toggle),media:media ? new WeakRef(media) : null};
+      toggle:new WeakRef(toggle),media:media ? new WeakRef(media) : null,
+      observed:observed.map(el=>({element:new WeakRef(el),source:el.currentSrc}))};
   }
   return JSON.stringify({title,artist,artwork,token:document[dockKey].snapshot.token,
     playing,

@@ -2717,3 +2717,58 @@ test('Twitch foreground cleanup does not end a provider PiP reopened after the o
   assert.equal(w.__quietFeedPiP,undefined);
   assert.equal(v.webkitPresentationMode,'picture-in-picture');
 });
+
+for (const [service,host,html] of dockFixtures) {
+  if (!['spotify','pandora','amazon_music'].includes(service)) continue;
+
+  test(service+' dock expires old controls when its audio source changes or reloads before metadata updates',async t=>{
+    const w=page(html+'<audio></audio><audio data-preview="true"></audio>','https://'+host+'/');
+    t.after(()=>w.close());
+    const [song,preview]=Array.from(w.document.querySelectorAll('audio'),el=>media(el));
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    const inspect=async()=>JSON.parse(await command(w,service,'inspect'));
+    const first=await inspect();
+    preview.dispatchEvent(new w.Event('loadstart'));
+    assert.equal((await inspect()).token,first.token,'marked preview does not own the dock');
+    song.currentSrc='private-second-source';
+    assert.equal(await command(w,service,'toggle',0,first.token),null);
+    const second=await inspect();
+    assert.notEqual(second.token,first.token);
+    assert.equal(JSON.stringify(second).includes('private-second-source'),false);
+    song.dispatchEvent(new w.Event('emptied'));
+    assert.equal(await command(w,service,'toggle',0,second.token),null);
+    const third=await inspect();
+    assert.notEqual(third.token,second.token);
+    assert.equal(await command(w,service,'toggle',0,third.token),'ok');
+    assert.equal(clicks,1);
+  });
+
+  test(service+' dock rejects a stale command after audio is replaced with an identical source',async t=>{
+    const w=page(html+'<audio></audio>','https://'+host+'/');
+    t.after(()=>w.close());
+    const song=media(w.document.querySelector('audio'));
+    const first=JSON.parse(await command(w,service,'inspect'));
+    const replacement=media(w.document.createElement('audio'));
+    song.replaceWith(replacement);
+    assert.equal(await command(w,service,'toggle',0,first.token),null);
+    const second=JSON.parse(await command(w,service,'inspect'));
+    assert.notEqual(second.token,first.token);
+  });
+
+  test(service+' background ownership expires on its own same-source audio reload',t=>{
+    const w=page('<audio></audio><audio></audio>','https://'+host+'/');
+    t.after(()=>w.close());
+    const [song,unrelated]=Array.from(w.document.querySelectorAll('audio'),el=>media(el));
+    unrelated.paused=true;
+    song.play=()=>assert.fail('provider playback must not be forced');
+    w.eval(remember);
+    unrelated.dispatchEvent(new w.Event('loadstart'));
+    assert.equal(enter(w),1,'unrelated reload does not clear a live track snapshot');
+    w.eval(remember);
+    song.dispatchEvent(new w.Event('loadstart'));
+    assert.equal(enter(w),0,'same source does not identify a new playback session');
+    w.eval(remember);
+    assert.equal(enter(w),1,'a new background capture can observe current provider playback');
+  });
+}

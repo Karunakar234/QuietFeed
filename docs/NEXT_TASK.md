@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-141 — Music dock and background audio ownership (2026-12-19)
+
+Review Instagram, TikTok and Reddit playback status ownership when feed videos are retained, recycled or replaced during scrolling. On a signed-in iPhone verify Spotify, Pandora and Amazon Music track transitions, queue controls, background audio and VoiceOver. Keep earlier provider checks and CarPlay signing/Siri/vehicle validation pending.
+
 ## QF-140 — Retained players and PiP recovery (2026-12-18)
 
 Review Spotify, Pandora and Amazon Music background playback snapshots and music dock ownership when the provider reuses its audio element or switches tracks. On a signed-in iPhone, verify Twitch and Crunchyroll retained-player selection, Twitch PiP reopen/close and foreground recovery, and VoiceOver. Keep earlier provider and CarPlay signing/Siri/vehicle checks open.

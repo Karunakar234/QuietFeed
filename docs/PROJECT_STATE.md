@@ -1,5 +1,9 @@
 # Project State
 
+## QF-141 — Music dock and background audio ownership (2026-12-19)
+
+Spotify, Pandora and Amazon Music fixtures reproduced stale dock commands after exposed audio source changes, same-source reloads and identical-source element replacement, plus stale background playback snapshots. Dock ownership now includes observable media identity and reload events, without requiring an exposed element or replacing provider controls. Background capture expires only the reloaded media's snapshot. Signed-in playback, opaque players, queue transitions, background timing and VoiceOver remain unverified.
+
 ## QF-140 — Retained players and PiP recovery (2026-12-18)
 
 Twitch and Crunchyroll fixtures reproduced an invisible retained parent video winning mini-player selection. Twitch also reproduced premature PiP close reporting and destructive delayed/foreground cleanup after same-source reloads or a new presentation. The shared visibility and request-owner changes pass fixture tests. Native PiP remains provider-dependent (Crunchyroll remains provider restricted); actual iPhone playback, event timing, VoiceOver and background behavior are unverified.

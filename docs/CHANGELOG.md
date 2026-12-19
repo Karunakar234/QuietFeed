@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-141 — Music dock and background audio ownership (2026-12-19)
+
+Protect music dock tokens from exposed audio replacement, source changes and same-source reloads. Ignore unrelated marked previews; keep audio identity within the page. Expire a background snapshot on its own media reload without forcing Spotify, Pandora or Amazon Music playback.
+
 ## QF-140 — Retained players and PiP recovery (2026-12-18)
 
 Reject videos inside fully transparent or non-rendered wrappers during mini-player selection, status checks and PiP selection. PiP tracks confirmed activation and original request state through close; delayed pause and foreground cleanup do not target reloaded media or a new presentation.
