@@ -669,9 +669,14 @@ struct InsightsCard: View {
 
 // MARK: - Obsidian Liquid Glass Home (2026-12-18 redesign)
 
+struct SelectAppTabAction {
+    let select: @MainActor (AppTab) -> Void
+    @MainActor func callAsFunction(_ tab: AppTab) { select(tab) }
+}
+
 /// Lets a Home control switch the main tab (the hero's protection page, dashboard cards). Set by `MainTabs`.
 extension EnvironmentValues {
-    @Entry var selectAppTab: (AppTab) -> Void = { _ in }
+    @Entry var selectAppTab = SelectAppTabAction { _ in }
 }
 
 /// Filter protection across switched-on platforms, from the person's own filter switches. Text carries the

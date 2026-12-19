@@ -15,7 +15,7 @@ enum QuietFeedCarPlayVoiceMatch: Equatable {
     case match(UUID), invalid, noMatch, ambiguous
 }
 
-enum QuietFeedCarPlayVoiceCommand: String, CaseIterable, Sendable {
+nonisolated enum QuietFeedCarPlayVoiceCommand: String, CaseIterable, Sendable {
     case resume, pause, next, previous
 }
 
@@ -226,7 +226,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
     }
 
     func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
-                                  didDisconnect interfaceController: CPInterfaceController) {
+                                  didDisconnectInterfaceController interfaceController: CPInterfaceController) {
         guard controller === interfaceController else { return }
         disconnect()
     }
@@ -265,7 +265,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
             _ = services.audio?.playingTrackID
             _ = services.audio?.isPlaying
         } onChange: { [weak self] in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self, self.connection == id, self.controller != nil else { return }
                 self.refresh()
                 self.observe(connection: id)

@@ -245,7 +245,7 @@ struct FacebookTabEditor: View {
 
     private var pinned: [String] { PlatformTabs.facebookFooterIDs(stored: storedTabs) }
     private var available: [PlatformTabs.FacebookDestination] {
-        PlatformTabs.facebookPinnableIDs.filter { !pinned.contains($0) }.compactMap(Self.destination)
+        PlatformTabs.facebookPinnableIDs.filter { !pinned.contains($0) }.compactMap { Self.destination($0) }
     }
 
     private static func destination(_ id: String) -> PlatformTabs.FacebookDestination? {

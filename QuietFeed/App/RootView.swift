@@ -567,7 +567,7 @@ struct MainTabs: View {
         }
         #endif
         .sensoryFeedback(.selection, trigger: selection)
-        .environment(\.selectAppTab) { selection = $0 }
+        .environment(\.selectAppTab, SelectAppTabAction { selection = $0 })
         .onChange(of: intentRouter.pendingLauncherDestination) { _, destination in
             if destination != nil { selection = .home }
         }

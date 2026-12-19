@@ -611,7 +611,7 @@ enum PlatformTabs {
 
     /// Facebook destinations recognized in the provider's own navigation row.
     /// These stay separate from `Tab` because the document script needs only JSON-safe route metadata.
-    struct FacebookDestination: Encodable {
+    nonisolated struct FacebookDestination: Encodable, Sendable {
         let id: String
         let title: String
         let symbol: String
@@ -626,7 +626,7 @@ enum PlatformTabs {
     /// shows one (keeping its in-page routing and Back history), otherwise opened in place at its first path.
     /// Reels is the "Video" tab: Facebook's mobile website sends `/watch` to Reels. Profile is the signed-in
     /// person's own (`/profile.php`; Facebook rejects `/me/`).
-    static let facebookDestinations = [
+    nonisolated static let facebookDestinations = [
         FacebookDestination(id: "home", title: "Home", symbol: "house", paths: ["/", "/home.php"]),
         FacebookDestination(id: "reels", title: "Reels", symbol: "play.rectangle", paths: ["/reel", "/reels"]),
         FacebookDestination(id: "watch", title: "Video", symbol: "play.tv", paths: ["/watch"]),
@@ -693,7 +693,7 @@ enum PlatformTabs {
 
     /// Unread counts are shown only where Facebook's own tab reports them; Home's "new posts" count is not
     /// an unread state, so it is never badged.
-    static let facebookBadgeIDs: Set<String> = ["friends", "groups", "marketplace", "notifications", "messages", "events", "menu"]
+    nonisolated static let facebookBadgeIDs: Set<String> = ["friends", "groups", "marketplace", "notifications", "messages", "events", "menu"]
 
     /// Watch and Reels share the Video tab. Keep their actual route IDs for player and Back handling.
     static func facebookFooterSelection(for destination: String?) -> String? {
