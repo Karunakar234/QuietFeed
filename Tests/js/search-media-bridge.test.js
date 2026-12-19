@@ -3217,3 +3217,55 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(pageCheck(w).search,true);
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['tubi','pluto_tv','apple_tv'].includes(id)) continue;
+  const scope=id==='apple_tv'?'Audio & Subtitles':'Live TV Guide';
+  test('QF-158 '+id+' preserves local search in an implicitly named region',async t=>{
+    const w=page('<span id="scope">'+scope+'</span><section aria-labelledby="scope">'+
+      '<div role="search"><input type="search" value="existing"></div></section>'+
+      '<header><input type="search" placeholder="Search channels, movies and shows"></header>',base_url);
+    t.after(()=>w.close());
+    const [local,catalog]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(local.value,'existing');
+    assert.equal(catalog.value,'film');
+  });
+  test('QF-158 '+id+' cancels query when a named section changes scope on focus',async t=>{
+    const w=page('<section aria-label="Browse"><input type="search" value="existing"></section>',base_url);
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    field.onfocus=()=>field.parentElement.setAttribute('aria-label',scope);
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(field.value,'existing');
+  });
+  test('QF-158 '+id+' rejects an implicitly scoped search launcher',async t=>{
+    const w=page('<section aria-label="'+scope+'"><button aria-label="Search"></button></section>'+
+      '<header><button aria-label="Search"></button></header>',base_url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.onclick=e=>{
+      hits.push(e.target.parentElement.tagName);
+      e.target.insertAdjacentHTML('afterend','<input type="search">');
+    };
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.deepEqual(hits,['HEADER']);
+  });
+  test('QF-158 '+id+' page health excludes unsafe search launchers',t=>{
+    const w=page('<a href="/search" target="_blank">Search</a><a href="/search/" download>Search</a>'+
+      '<form id="form"></form><button form="form" aria-label="Search"></button>',base_url);
+    t.after(()=>w.close());
+    assert.equal(pageCheck(w).launcher,false);
+    w.document.querySelector('a').removeAttribute('target');
+    assert.equal(pageCheck(w).launcher,true);
+  });
+  if(id!=='apple_tv') test('QF-158 '+id+' preserves Search this guide filter',async t=>{
+    const w=page('<input type="search" aria-label="Search this guide" value="sports">'+
+      '<header><input type="search" placeholder="Search channels, movies and shows"></header>',base_url);
+    t.after(()=>w.close());
+    const [local,catalog]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(local.value,'sports');
+    assert.equal(catalog.value,'film');
+  });
+}

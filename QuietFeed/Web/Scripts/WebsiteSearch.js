@@ -89,7 +89,7 @@ try {
   const languagePanel = /^(?:audio (?:&|and) (?:subtitles|captions)|subtitles|closed captions|audio languages|subtitle languages)$/i;
   // Match channel-only filters, not catalog labels like "Search channels, movies and shows".
   const liveGuide = expectedHost==='tubitv.com' || expectedHost==='pluto.tv';
-  const guideSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:the\s+)?(?:(?:live\s+)?channels|(?:(?:live\s+)?tv|channel|program)\s+guide|guide)[.…]*$/i;
+  const guideSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the|this)\s+)?(?:(?:live\s+)?channels|(?:(?:live\s+)?tv|channel|program)\s+guide|guide)[.…]*$/i;
   const guidePanel = /^(?:(?:live\s+)?tv|channel|program)\s+guide$/i;
   const localSearch = el => {
     const scoped = node => [referencedLabel(node),node.getAttribute('aria-label'),node.placeholder,node.title]
@@ -100,11 +100,13 @@ try {
           (liveGuide && guideSearch.test(text)));
       });
     // A nested generic search landmark must not mask an outer local scope.
-    const containers='[role="region"],[role="tabpanel"],[role="search"],search';
+    // Named HTML sections are implicit regions even without a role attribute.
+    const panels='[role="region"],[role="tabpanel"],section[aria-label],section[aria-labelledby]';
+    const containers=panels+',[role="search"],search';
     for (let node=el.closest(containers); node; node=node.parentElement?.closest(containers)) {
       if (scoped(node)) return true;
       const label=referencedLabel(node) ?? node.getAttribute('aria-label')?.trim() ?? '';
-      if (node.matches('[role="tabpanel"]') && languagePanel.test(label)) return true;
+      if (node.matches(panels) && languagePanel.test(label)) return true;
       if (liveGuide && (guidePanel.test(label) || guideSearch.test(label))) return true;
     }
     return scoped(el);

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-158 — Named guide and language search scopes (2026-12-19)
+
+Tubi, Pluto TV and Apple TV primary-host source/fixture review reproduced catalog queries and launchers incorrectly targeting local guide or audio/subtitle filters inside implicitly named HTML sections, including a section retargeted during focus. The exact “Search this guide” label also received catalog text. WebsiteSearch now recognizes named sections alongside explicit regions and tabpanels, protects exact guide labels, and rechecks local scope after focus. PageCheck rejects unsafe search anchors and form-owned launchers without reading drafts. Existing shortcut panel ownership, sign-in guards, filters, original media controls and mini-player paths were reviewed and unchanged. No live-provider, native or device validation; actual guide/catalog behavior, Apple TV playback restrictions, sign-in, filters, mini-player, VoiceOver and WebKit timing remain device checks.
+
 ## QF-157 — Regional catalog search readiness (2026-12-19)
 
 aha, ETV Win, Sun NXT and ZEE5 source/fixture review reproduced expanded search toggles closing a still-mounting field, searchboxes with unresolved accessible names receiving queries instead of the valid catalog field, and ARIA read-only fields accepting writes or producing positive page health search flags. WebsiteSearch now waits for an already expanded launcher, requires an explicit referenced name to resolve, and rechecks ARIA read-only state before and after focus. Nonempty localized names on explicit searchboxes still work. PageCheck excludes ARIA read-only candidates without reading field values. Existing account/modal guards, episode shortcuts, filters and playback remain unchanged. Signed-in catalog search, regional playback, user interface accessibility, filtering, mini-player and device behavior remain pending.

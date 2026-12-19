@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-158 — Named guide and language search scopes (2026-12-19)
+
+WebsiteSearch now walks named HTML sections as well as explicit region, tabpanel and search landmarks. Exact language-panel labels apply to regions and tabpanels; exact guide-only labels on Tubi and Pluto TV include “Search this guide.” A nested generic search is still local if the outer scope is local, including after focus. PageCheck launcher observations reject form-owned buttons and links with unsafe origin, target or download attributes; diagnostics remain boolean-only and do not read drafts or execute actions.
+
 ## QF-157 — Regional catalog search readiness (2026-12-19)
 
 WebsiteSearch waits within the existing bounded polling loop if the discovered search launcher is already aria-expanded=true. Explicit searchbox semantics remain language-independent, but an unresolved or empty aria-labelledby reference is rejected rather than overwriting a recycled field. Both discovery and post-focus revalidation reject aria-readonly=true; PageCheck applies the same read-only check without reading values. No provider-specific routes or media controls are added.

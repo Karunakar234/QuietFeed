@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-158 — Named guide and language search scopes (2026-12-19)
+
+Continue the search/navigation rotation with Twitch and Crunchyroll. Review catalog versus chat/local search, launcher and shortcut ownership, route transitions and read-only page health; reproduce defects before changing shared bridges. On signed-in iPhone verify Tubi, Pluto TV and Apple TV guide versus catalog search, original player/episode/subtitle controls, account flows, filters, mini-player and VoiceOver. Earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-157 — Regional catalog search readiness (2026-12-19)
 
 Continue the search/navigation rotation with Tubi, Pluto TV and Apple TV. Inspect guide versus catalog handoff, shortcut and panel ownership, isolated page health, sensitive surfaces and retained controls; reproduce defects before changing bridges. On signed-in iPhone verify aha, ETV Win, Sun NXT and ZEE5 catalog search, localization, signed-in regional playback, original episode controls, filters, mini-player and VoiceOver. Earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

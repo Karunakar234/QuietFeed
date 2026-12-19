@@ -22,7 +22,6 @@ const visible = el => {
   // Match rendered control/media visibility, not the conservative modal rule.
   return renderedMedia(el);
 };
-const any = selector => Array.from(document.querySelectorAll(selector)).some(visible);
 // Entering, zero-size and role-only dialogs obstruct diagnostics just as they
 // obstruct navigation. A genuinely closed/offscreen dialog does not.
 if (shownModal() || Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog))
@@ -36,8 +35,13 @@ const playing=videos.filter(v=>!v.paused && !v.ended && !v.error && v.readyState
 const pip=playing.some(v=>!v.disablePictureInPicture && !v.hasAttribute('disablepictureinpicture') &&
   document.pictureInPictureEnabled!==false && (typeof v.requestPictureInPicture==='function' ||
     (typeof v.webkitSetPresentationMode==='function' && v.webkitSupportsPresentationMode?.('picture-in-picture'))));
+// Exclude rendered launchers with unsafe navigation or form ownership.
+// This observation deliberately avoids inspecting drafts or executing actions.
+const launcher=Array.from(document.querySelectorAll('button[aria-label="Search" i],button[aria-label="Open search" i],button[data-uia="search-box-launcher"],a[href="/search"],a[href="/search/"]'))
+  .some(el=>visible(el) && !el.closest('form,dialog,[role="dialog"]') && !el.form &&
+    (el.tagName!=='A' || (el.origin===location.origin && !el.hasAttribute('download') && (!el.target || el.target==='_self'))));
 return {
-  search, launcher:any('button[aria-label="Search" i],button[aria-label="Open search" i],button[data-uia="search-box-launcher"],a[href="/search"],a[href="/search/"]'),
+  search, launcher,
   video:videos.length>0, playing:playing.length>0, pip,
   audio:Array.from(document.querySelectorAll('audio,video')).some(m=>!m.paused && !m.ended && !m.error && !m.muted && m.volume>0 && m.readyState>=2),
   style:!!document.querySelector('style#stillfeed-style'),

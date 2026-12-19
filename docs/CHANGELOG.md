@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-158 — Named guide and language search scopes (2026-12-19)
+
+Keep global search out of named local guide and audio/subtitle sections, including during focus changes; recognize “Search this guide” without blocking combined catalog labels. Exclude external-window, download, cross-origin and form-owned search launchers from page-health observations.
+
 ## QF-157 — Regional catalog search readiness (2026-12-19)
 
 Wait for an already expanded search instead of toggling it closed, reject unresolved referenced searchbox labels, and respect explicit ARIA read-only fields throughout handoff and page health observations.
