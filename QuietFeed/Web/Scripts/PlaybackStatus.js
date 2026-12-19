@@ -29,6 +29,7 @@
   // may intentionally keep playing through URL changes.
   var socialPostHost = /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com|facebook\.com)$/.test(location.hostname);
   var activePostPath = null;
+  var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
   function postPath() {
     return location.pathname.replace(/\/+$/, '') || '/';
   }
@@ -63,9 +64,19 @@
   }
   function send(status, media, progress) {
     if (!(media instanceof HTMLMediaElement) || !media.isConnected) return;
-    var pinned = window.__quietFeedMiniVideo?.element?.deref?.();
-    if (pinned?.isConnected && pinned !== media) return;
+    var pin = window.__quietFeedMiniVideo;
+    var pinned = pin?.element?.deref?.();
+    // The mini-player bridge invalidates its pin on a reload. It may still be
+    // present while native recovery expands the page; do not let it block a
+    // new playback owner after its source or document route changes.
+    if (!pinned?.isConnected || pin.invalidated || pin.url !== location.href ||
+        pin.source !== pinned.currentSrc) pinned = null;
+    if (pinned && pinned !== media) return;
     var active = activeMedia?.deref();
+    // A feed preview can start while the main watch/music player is retained.
+    // Keep it from taking over status without altering provider playback.
+    if (youtubeHost && media !== active && media !== pinned &&
+        media.closest('[data-preview="true"],[data-testid="preview"]')) return;
     var pathChanged = socialPostHost && activePostPath !== null && activePostPath !== postPath();
     if (pathChanged && (status !== 'playing' || progress)) return;
     if (active !== media || pathChanged) {

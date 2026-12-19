@@ -2772,3 +2772,43 @@ for (const [service,host,html] of dockFixtures) {
     assert.equal(enter(w),1,'a new background capture can observe current provider playback');
   });
 }
+
+for (const mode of ['marked preview','hidden retained','paused retained','ambiguous','hidden running versus visible paused']) {
+  test('YouTube Music dock chooses a safe seek target: '+mode,async t=>{
+    const [service,host,html]=dockFixtures.find(([id])=>id==='youtube_music');
+    const w=page(html+'<ytmusic-player><div id="old"><video></video></div><video id="current"></video></ytmusic-player>','https://'+host+'/watch?v=track');
+    t.after(()=>w.close());
+    const [old,current]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+    for (const v of [old,current]) Object.defineProperties(v,{duration:{value:180},seekable:{value:{length:1,start:()=>0,end:()=>180}}});
+    if(mode==='marked preview') old.dataset.preview='true';
+    if(mode==='hidden retained') old.parentElement.hidden=true;
+    if(mode==='paused retained') old.paused=true;
+    if(mode==='hidden running versus visible paused') { old.parentElement.hidden=true; current.paused=true; }
+    const ambiguous=mode==='ambiguous' || mode==='hidden running versus visible paused';
+    const run=(...args)=>command(w,service,...args);
+    const snap=JSON.parse(await run('inspect'));
+    assert.equal(snap.seekable,!ambiguous);
+    assert.equal(await run('seek',90,snap.token),ambiguous?null:'ok');
+    assert.equal(old.currentTime,0);
+    assert.equal(current.currentTime,ambiguous?0:90);
+    if(ambiguous) {
+      let clicks=0;
+      w.document.querySelector('#play-pause-button').onclick=()=>clicks++;
+      assert.equal(await run('toggle',0,snap.token),'ok');
+      assert.equal(clicks,1);
+    }
+  });
+}
+
+test('YouTube Music retains controls and seeking for a sole hidden audio-mode video',async t=>{
+  const [service,host,html]=dockFixtures.find(([id])=>id==='youtube_music');
+  const w=page(html+'<ytmusic-player hidden><video></video></ytmusic-player>','https://'+host+'/');
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'));
+  Object.defineProperties(v,{duration:{value:180},seekable:{value:{length:1,start:()=>0,end:()=>180}}});
+  const run=(...args)=>command(w,service,...args);
+  const snap=JSON.parse(await run('inspect'));
+  assert.equal(snap.seekable,true);
+  assert.equal(await run('seek',90,snap.token),'ok');
+  assert.equal(v.currentTime,90);
+});

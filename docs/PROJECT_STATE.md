@@ -1,5 +1,9 @@
 # Project State
 
+## QF-145 — YouTube and Music retained-player ownership (2026-12-19)
+
+YouTube Music dock fixtures reproduced seeking the first retained video instead of the current track, including hidden and marked preview copies, and ambiguous concurrent candidates. The dock now resolves a single eligible candidate or leaves seek unavailable while keeping provider transport controls. YouTube and Music status fixtures reproduced marked previews taking playback ownership and expired mini-player pins suppressing a replacement owner. The shared bridge now validates the pin identity and ignores marked preview takeovers on YouTube hosts. Native queue transitions, audio mode, history metadata timing, background audio and VoiceOver remain unverified.
+
 ## QF-144 — Facebook Reels transition ownership (2026-12-19)
 
 Facebook Reels fixtures reproduced delayed autoplay rejection restarting or muting a retained player after Home navigation, source recycling or a comments sheet, stale Retry position restores after route/source/player replacement, and early Home video playback being paused before asynchronous Reels teardown. The coordinator now guards these callbacks and cancels pending retry restoration. The shared playback status route/visibility guard also covers Facebook feed-to-Reels and Reels-to-Home path changes. Signed-in Facebook playback, provider DOM behavior, history accuracy, metadata timing and VoiceOver remain unverified.

@@ -153,7 +153,23 @@ const title=(titleNode?.textContent?.trim() || metadata?.title || '').slice(0,20
 const artist=(text(spec.artist) || metadata?.artist || '').slice(0,200);
 if (!title) return invalidate();
 const artwork=(detail('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
-const media=service==='youtube_music' ? document.querySelector('#movie_player video.html5-main-video,ytmusic-player video') : null;
+// YouTube Music can retain the old video under the same player while a track
+// changes. Never seek the first DOM match when ownership is ambiguous. A sole
+// hidden video is valid for audio mode, so visibility only breaks a tie.
+function musicVideo() {
+  let candidates=Array.from(document.querySelectorAll('#movie_player video.html5-main-video,ytmusic-player video'))
+    .filter(v=>!v.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'));
+  if (candidates.length===1) return candidates[0];
+  const running=candidates.filter(v=>!v.paused && !v.ended && !v.error);
+  const rendered=candidates.filter(visible);
+  const runningRendered=running.filter(v=>rendered.includes(v));
+  // A hidden running video and a different visible paused video can both
+  // represent the current track in audio mode. Do not guess which to seek.
+  if (running.length && rendered.length && !runningRendered.length) return null;
+  const preferred=runningRendered.length ? runningRendered : running.length ? running : rendered;
+  return preferred.length===1 ? preferred[0] : null;
+}
+const media=service==='youtube_music' ? musicVideo() : null;
 // Provider controls remain authoritative. Observe exposed audio only as an
 // additional local ownership signal; some sites use detached or opaque players.
 const audio=media ? [] : Array.from(document.querySelectorAll('audio'))

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-145 — YouTube and Music retained-player ownership (2026-12-19)
+
+Revisit Netflix, Prime Video and Disney+ playback status across retained previews, episode changes and back navigation; prioritize confirmed history/ownership defects without changing DRM or ad handling. On a signed-in iPhone verify YouTube/Music rapid Back, track transitions, audio-only mode, native dock seek, pinned mini-player recovery, actual playback history and VoiceOver. Keep prior provider and CarPlay entitlement/Siri/vehicle checks pending.
+
 ## QF-144 — Facebook Reels transition ownership (2026-12-19)
 
 Review YouTube and YouTube Music watch/track metadata and playback ownership across same-document watch URLs, player recycling, queue transitions and rapid Back. Preserve uninterrupted audio and mini-player behavior. On a signed-in iPhone verify Facebook inline video, Reels swipes, Retry, comments, feed return, history accuracy and VoiceOver. Keep earlier provider and CarPlay entitlement/Siri/vehicle checks pending.

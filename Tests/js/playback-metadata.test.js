@@ -111,7 +111,7 @@ for (const url of ['https://www.instagram.com/reel/abc/','https://m.youtube.com/
 test('a pinned video keeps reporting while a second player starts, then releases ownership',t=>{
   const {w,first,second,messages,emit}=playbackPair(t,'https://www.twitch.tv/example');
   emit(first,'playing');
-  w.__quietFeedMiniVideo={element:new w.WeakRef(first)};
+  w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc,invalidated:false};
   emit(second,'playing');
   emit(second,'timeupdate');
   assert.equal(messages.length,1);
@@ -367,3 +367,34 @@ test('Facebook rejects inline playback status from Home after entering Reels',t=
   assert.equal(messages.at(-1).metadata.url,w.location.href);
   assert.equal(messages.at(-1).position,71);
 });
+
+for (const url of ['https://m.youtube.com/watch?v=abc','https://music.youtube.com/watch?v=abc']) {
+  test(new URL(url).hostname+' ignores a marked preview attempting to take playback ownership',t=>{
+    const {first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    second.dataset.preview='true';
+    emit(second,'playing');
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1);
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+  });
+
+  test(new URL(url).hostname+' releases an invalidated or recycled mini-player pin',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    Object.defineProperty(first,'currentSrc',{value:'original',writable:true});
+    emit(first,'playing');
+    w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc,invalidated:false};
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    w.__quietFeedMiniVideo.invalidated=true;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+    w.__quietFeedMiniVideo.invalidated=false;
+    first.currentSrc='replacement';
+    second.currentTime=72;
+    emit(second,'timeupdate');
+    assert.equal(messages.at(-1).position,72);
+  });
+}

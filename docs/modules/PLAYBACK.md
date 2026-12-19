@@ -1,5 +1,9 @@
 # Playback
 
+## QF-145 — YouTube and Music retained-player ownership (2026-12-19)
+
+YouTube Music PlayerAction enumerates the existing main-player selectors, excluding marked preview and ad candidates from native dock seeking. A sole candidate remains eligible in hidden audio mode; for multiple candidates use a unique running/rendered candidate where unambiguous, and refuse direct seeks when hidden running and visible paused players conflict or multiple candidates remain. Existing provider-button transport is still available. PlaybackStatus checks the pin against its invalidation flag, connected element, original page URL and exposed source before suppressing sibling events; a stale pin no longer blocks replacement status. YouTube hosts reject marked preview takeover without touching media playback. These guards do not prove identity of unmarked players or solve stale provider metadata timing on same-source/same-URL recycling; device checks remain necessary.
+
 ## QF-144 — Facebook Reels transition ownership (2026-12-19)
 
 Facebook Reels now binds autoplay-rejection fallback and deferred pause classification to the current session, video node, exposed source and pathname. Fallback additionally requires a visible active reel, no sheet/fullscreen and no user pause; late rejection cannot restart a retained Home or replacement reel. Retry installs one cancellable metadata listener before load, validates the same ownership/visibility before restoring, and removes it on replacement, another retry, load failure or teardown. The Reels play listener and status reporter reject events off the Reels path even before delayed history sync. PlaybackStatus also includes facebook.com in its post-path and takeover visibility guard. These are fixture-backed safeguards, not proof of per-item identity within a same-path/same-source recycled player or live WebKit behavior.

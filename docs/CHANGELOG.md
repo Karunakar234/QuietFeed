@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-145 — YouTube and Music retained-player ownership (2026-12-19)
+
+Resolve YouTube Music seek ownership instead of selecting the first video; disable seeking when candidates conflict while retaining provider transport and sole hidden audio-mode playback. Reject YouTube preview status takeover and let expired mini-player pins release playback reporting.
+
 ## QF-144 — Facebook Reels transition ownership (2026-12-19)
 
 Guard Facebook Reels autoplay fallback, pause classification and Retry position restoration against stale player/route ownership. Cancel pending restores on replacement and exit, leave early Home playback alone, and extend the social-path playback status guard to Facebook.
