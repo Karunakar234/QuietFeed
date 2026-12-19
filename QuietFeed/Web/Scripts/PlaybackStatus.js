@@ -40,7 +40,8 @@
   var regionalVodHost = /(^|\.)(aha\.video|etvwin\.com|sunnxt\.com|zee5\.com)$/.test(location.hostname);
   var appleTVHost = /(^|\.)tv\.apple\.com$/.test(location.hostname);
   var crunchyrollHost = /(^|\.)crunchyroll\.com$/.test(location.hostname);
-  var streamingHost = primeHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
+  var twitchHost = /(^|\.)twitch\.tv$/.test(location.hostname);
+  var streamingHost = primeHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || twitchHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
@@ -67,6 +68,11 @@
     // A watch/series slug change is not a new title; an unrecognized catalog
     // still changes the route and must not inherit stale episode events.
     if (crunchyrollHost) return contentAfter(path, ['watch', 'series']) || path;
+    // Twitch's recognized VOD and channel-clip IDs are independent of display
+    // slugs. Live channels, standalone clip URLs and browse pages use the path;
+    // same-page chat, tracking and fragment changes do not replace a stream.
+    if (twitchHost) return location.hostname === 'clips.twitch.tv' ? path :
+      contentAfter(path, ['videos', 'clip']) || path;
     if (!primeHost) return path;
     var query = new URLSearchParams(location.search);
     var episode = query.get('episodeId');

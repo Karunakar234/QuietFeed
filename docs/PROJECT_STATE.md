@@ -1,5 +1,9 @@
 # Project State
 
+## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
+
+Twitch fixtures reproduced stale status and AirPlay signals across live channel changes, VOD, channel and standalone clips, and catalog return; marked/hidden preview takeovers and recycled pin suppression were also reproduced. Its registered host now uses streaming status ownership. VOD/channel-clip routes compare the recognized videos/clip marker and ID; live channel, standalone clips and browsing use the pathname. Same-ID and query/fragment/trailing-slash changes preserve owner status, including chat overlay and hidden current owner. Provider media is unchanged; the existing provider-owned background audio policy remains intact. Actual background audio, chat route timing, history, PiP/mini-player, sign-in and VoiceOver still need device validation. This completes the QF-141–151 provider playback review rotation at source/fixture level, not live parity verification.
+
 ## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
 
 Fixtures for Apple TV, ZEE5 and Crunchyroll reproduced stale title/episode and AirPlay status on navigation, catalog return, preview/hidden takeover and replacement suppression by a recycled preview pin. Their registered primary hosts now use the streaming ownership guard. Apple TV is scoped to tv.apple.com, not unrelated Apple services; ZEE5 and Apple TV retain full pathname identity. Crunchyroll follows the shared WatchLaterHandoff watch/series ID markers, preserving same-ID display slug changes and distinguishing watch from series. Tubi and Pluto guide behavior is unchanged by extracting the shared parser. Actual provider route timing, same-path episode changes, sign-in, provider controls, native history, mini-player recovery and VoiceOver remain unverified.

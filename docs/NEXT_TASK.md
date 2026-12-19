@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
+
+Start the next cross-provider pass with native search handoff and navigation recovery: review shared WebsiteSearch, SiteShortcut and WebModel callback ownership for provider changes, Back/Close and cancellation, and add focused regressions only for reproduced defects. Prioritize YouTube/YouTube Music and Facebook/Instagram before rotating through the remaining registry. On a signed-in iPhone verify Twitch live channel/VOD/clip switching, continuous background audio and chat, browse return, history, PiP/mini-player and VoiceOver. Keep all prior provider checks and CarPlay entitlement approval, signing, installation and vehicle validation pending (modules/CARPLAY.md).
+
 ## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
 
 Review Twitch live channel, VOD and clips ownership (including return to browsing, retained previews and background audio). Preserve continuous playback when only guide/chat overlays or tracking change; use existing recognized route identities rather than guessing. Then revisit cross-provider navigation, search and recovery gaps against the provider matrix and previous reports. On a signed-in iPhone verify Apple TV, ZEE5 and Crunchyroll title/episode changes, catalog return, actual provider playback/controls, mini-player recovery, history and VoiceOver. Keep prior device checks and CarPlay approval/signing/installation/vehicle validation pending (modules/CARPLAY.md).

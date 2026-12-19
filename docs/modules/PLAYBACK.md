@@ -1,5 +1,9 @@
 # Playback
 
+## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
+
+Twitch now shares the streaming route/preview/visibility and recycled-pin status guards. On its registered domain compare recognized videos/clip marker plus ID (as in WatchLaterHandoff) or fall back to the pathname; clips.twitch.tv uses the standalone clip pathname. The guard ignores query, fragment and trailing slash changes, including same-page chat presentation, while requiring fresh playing after switching known content or browsing paths if the old player remains connected. A current hidden owner remains eligible to report progress. This does not pause, start or reroute media. Actual path-based chat navigation and continuous live changes without a new playing event may defer status; the provider-owned background audio policy is unchanged and live behavior remains unverified.
+
 ## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
 
 Extend streaming preview/visibility, route and recycled-pin guards to zee5.com, tv.apple.com and crunchyroll.com. Apple TV and ZEE5 compare full path; Crunchyroll compares the last recognized watch/series marker plus ID using the same ID parser as Tubi/Pluto and falls back to the full path on catalog or unrecognized routes. A display slug change for a matched ID does not require a new playing event; changing watch to series or changing ID does. Tubi/Pluto retain their unknown-guide exception. No new authentication, DRM, controls or routing capabilities are introduced. Actual provider navigation/event timing and same-path episode transitions still require device checks.

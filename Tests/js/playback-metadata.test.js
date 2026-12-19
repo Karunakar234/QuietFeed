@@ -829,3 +829,104 @@ test('Apple TV scope does not change continuous playback on other Apple hosts',t
   emit(first,'timeupdate');
   assert.equal(messages.at(-1).position,15);
 });
+
+for (const [label,url,next] of [
+  ['live channel','https://www.twitch.tv/channel_one','/channel_two'],
+  ['VOD','https://m.twitch.tv/videos/123','/videos/456'],
+  ['channel clip','https://www.twitch.tv/channel_one/clip/first','/channel_one/clip/second'],
+  ['standalone clip','https://clips.twitch.tv/first','/second'],
+  ['catalog return','https://www.twitch.tv/channel_one','/directory']
+]) {
+  test('Twitch '+label+' rejects status from the retained previous owner',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+    for(const event of ['timeupdate','pause','waiting','stalled','error']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1);
+    if(label!=='catalog return'){
+      emit(second,'playing');
+      assert.equal(messages.at(-1).metadata.url,w.location.href);
+      assert.equal(messages.at(-1).position,71);
+    }
+  });
+}
+
+test('Twitch ignores clearly marked previews and hidden contenders without pausing playback',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://www.twitch.tv/channel_one');
+  first.pause=second.pause=()=>assert.fail('must not pause provider media');
+  first.play=second.play=()=>assert.fail('must not start provider media');
+  emit(first,'playing');
+  second.dataset.preview='true';
+  emit(second,'playing');
+  delete second.dataset.preview;
+  second.hidden=true;
+  emit(second,'playing');
+  assert.equal(messages.length,1);
+  second.hidden=false;
+  emit(second,'playing');
+  assert.equal(messages.at(-1).position,71);
+});
+
+test('Twitch releases a recycled preview pin when a running replacement reports progress',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.twitch.tv/channel_one');
+  emit(first,'playing');
+  w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc,invalidated:false};
+  emit(second,'playing');
+  assert.equal(messages.length,1);
+  first.dataset.testid='preview';
+  emit(second,'timeupdate');
+  assert.equal(messages.at(-1).type,'playbackStatus');
+  assert.equal(messages.at(-1).position,71);
+  assert.equal(messages.filter(m=>m.type==='airPlayVideoStatus').length,1);
+});
+
+test('Twitch live owner reports through chat overlay, tracking and background presentation changes',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.twitch.tv/channel_one');
+  emit(first,'playing');
+  w.history.pushState({},'','/channel_one/?ref=example#chat');
+  first.hidden=true;
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+  emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus');
+  first.paused=true;
+  emit(first,'pause');
+  assert.equal(messages.at(-1).status,'paused');
+});
+
+test('Twitch same clip ID navigation preserves current playback',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.twitch.tv/channel_one/clip/first');
+  emit(first,'playing');
+  w.history.pushState({},'','/channel_two/clip/first?ref=example');
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+});
+
+test('Twitch permits fresh playback after a reused live element changes channel',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.twitch.tv/channel_one');
+  emit(first,'playing');
+  w.history.pushState({},'','/channel_two');
+  emit(first,'loadstart');
+  first.currentTime=0;
+  emit(first,'playing');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+  assert.equal(messages.at(-1).position,0);
+});
+
+test('Twitch reports startup diagnostics for a sole detached-owner replacement',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.twitch.tv/channel_one');
+  emit(first,'playing');
+  first.remove();
+  w.history.pushState({},'','/videos/123');
+  second.paused=true;
+  emit(second,'waiting');
+  emit(second,'error');
+  assert.deepEqual(messages.slice(-2).map(m=>m.status),['buffering','error']);
+  second.paused=false;
+  emit(second,'playing');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+});

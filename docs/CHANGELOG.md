@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
+
+Add Twitch to the streaming reporting guard. Recognize VOD and channel-clip IDs, retain same-page chat/tracking continuity, reject stale media status after channel/catalog navigation, and drop recycled preview pins without altering provider playback.
+
 ## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
 
 Apply streaming status ownership and recycled preview pin checks to Apple TV, ZEE5 and Crunchyroll. Scope Apple TV to its registered TV domain and preserve Crunchyroll watch/series ID across slug changes while guarding catalog returns. No provider media or controls changed.
