@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
+
+Continue the existing provider rotation (ZEE5 and Apple TV mini-player controls during media reloads). For CarPlay, when Apple approves the audio entitlement and builds are allowed, follow [CARPLAY](modules/CARPLAY.md) to verify signed launch, search, controls, scene lifetime and phone behavior. Defer parked video and provider catalog launch until capability and account constraints can be verified.
+
 ## QF-138 — Media reloads (2026-12-18)
 
 Review ZEE5 and Apple TV mini-player controls during media reloads. On iPhone check Aha, ETV Win and Sun NXT during language and episode changes, including website search and VoiceOver. Keep earlier device checks open.

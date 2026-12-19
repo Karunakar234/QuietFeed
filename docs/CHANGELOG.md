@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
+
+Added opt-in native CarPlay audio scene with offline library/search, system Now Playing, scoped remote commands and privacy/Focus gating. No video entitlement or provider playback claims.
+
 ## QF-138 — Media reloads (2026-12-18)
 
 Playback shortcuts expire when their video reloads even if the player and source URL stay the same. Reopen the menu to get fresh controls.

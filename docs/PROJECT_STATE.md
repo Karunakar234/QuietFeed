@@ -1,5 +1,9 @@
 # Project State
 
+## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
+
+QF-CARPLAY-001 implements an audio-only CarPlay foundation. Apple entitlement approval and signed iPhone/vehicle validation are pending. Default signing is unchanged. Offline audio uses the existing library; eligible website sessions use system Now Playing without creating WebViews.
+
 ## QF-138 — Media reloads (2026-12-18)
 
 Aha, ETV Win and Sun NXT simulations reproduced stale episode and subtitle shortcuts across media reloads. Live markup, signed-in playback and WebKit event timing remain unverified.

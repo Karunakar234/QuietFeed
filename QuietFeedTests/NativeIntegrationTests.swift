@@ -58,3 +58,58 @@ struct NativeIntegrationTests {
     #endif
 }
 
+
+@Suite("CarPlay audio policy")
+struct CarPlayPolicyTests {
+    @Test("Privacy, onboarding and Focus block CarPlay access")
+    func accessPolicy() {
+        #expect(QuietFeedCarPlayPolicy.canAccess(onboarded: true, appLockEnabled: false, focusBlocks: false))
+        #expect(!QuietFeedCarPlayPolicy.canAccess(onboarded: false, appLockEnabled: false, focusBlocks: false))
+        #expect(!QuietFeedCarPlayPolicy.canAccess(onboarded: true, appLockEnabled: true, focusBlocks: false))
+        #expect(!QuietFeedCarPlayPolicy.canAccess(onboarded: true, appLockEnabled: false, focusBlocks: true))
+    }
+
+    @Test("An existing web session excludes offline playback")
+    func offlinePolicy() {
+        #expect(QuietFeedCarPlayPolicy.canSelectOffline(canAccess: true, hasWebSession: false))
+        #expect(!QuietFeedCarPlayPolicy.canSelectOffline(canAccess: true, hasWebSession: true))
+        #expect(!QuietFeedCarPlayPolicy.canSelectOffline(canAccess: false, hasWebSession: false))
+    }
+
+    @Test("Website controls require eligible audio and a live playback state")
+    func websitePolicy() {
+        for id in ["youtube", "youtube_music", "spotify", "pandora", "amazon_music"] {
+            let capabilities = PlatformPlaybackCapabilities.forPlatform(id)
+            #expect(QuietFeedCarPlayPolicy.canShowWebsitePlayback(canAccess: true, capabilities: capabilities, phase: .playing))
+            #expect(!QuietFeedCarPlayPolicy.canShowWebsitePlayback(canAccess: true, capabilities: capabilities, phase: .completed))
+            #expect(!QuietFeedCarPlayPolicy.canShowWebsitePlayback(canAccess: false, capabilities: capabilities, phase: .playing))
+        }
+        for id in ["facebook", "instagram", "netflix", "amazon_prime", "twitch", "reddit"] {
+            #expect(!QuietFeedCarPlayPolicy.canShowWebsitePlayback(canAccess: true,
+                capabilities: PlatformPlaybackCapabilities.forPlatform(id), phase: .playing))
+        }
+        #expect(!QuietFeedCarPlayPolicy.canShowWebsitePlayback(canAccess: true, capabilities: nil, phase: .playing))
+    }
+
+    @Test("Offline next and previous never wrap or target removed tracks")
+    func adjacentTrack() {
+        let a = UUID(), b = UUID(), c = UUID()
+        #expect(QuietFeedCarPlayPolicy.adjacentTrack(in: [a, b], current: a, offset: 1) == b)
+        #expect(QuietFeedCarPlayPolicy.adjacentTrack(in: [a, b], current: b, offset: -1) == a)
+        #expect(QuietFeedCarPlayPolicy.adjacentTrack(in: [a, b], current: c, offset: 1) == nil)
+        #expect(QuietFeedCarPlayPolicy.adjacentTrack(in: [a, b], current: a, offset: -1) == nil)
+        #expect(QuietFeedCarPlayPolicy.adjacentTrack(in: [a, b], current: b, offset: 1) == nil)
+        #expect(QuietFeedCarPlayPolicy.adjacentTrack(in: [a, b], current: a, offset: 0) == nil)
+    }
+
+    @Test("Stale imported-audio selections cannot create a playback owner")
+    @MainActor
+    func missingTrack() {
+        let library = OfflineAudioLibrary(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        let id = UUID()
+        #expect(!library.playTrack(id: id))
+        #expect(!library.setPlayback(true, trackID: id))
+        #expect(library.playingTrackID == nil)
+        #expect(!library.isPlaying)
+    }
+}

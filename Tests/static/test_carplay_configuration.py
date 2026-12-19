@@ -1,0 +1,44 @@
+"""Non-build validation of CarPlay opt-in signing and scene configuration."""
+import plistlib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def plist(path):
+    with (ROOT / path).open("rb") as file:
+        return plistlib.load(file)
+
+
+class CarPlayConfigurationTests(unittest.TestCase):
+    def test_scene_manifest_declares_system_scene_and_delegate(self):
+        manifest = plist("QuietFeed/Info.plist")["UIApplicationSceneManifest"]
+        self.assertIs(manifest["UIApplicationSupportsMultipleScenes"], True)
+        scenes = manifest["UISceneConfigurations"]["CPTemplateApplicationSceneSessionRoleApplication"]
+        self.assertEqual(len(scenes), 1)
+        self.assertEqual(scenes[0]["UISceneClassName"], "CPTemplateApplicationScene")
+        self.assertEqual(scenes[0]["UISceneDelegateClassName"],
+                         "$(PRODUCT_MODULE_NAME).QuietFeedCarPlaySceneDelegate")
+
+    def test_default_signing_does_not_request_unapproved_carplay(self):
+        default = plist("QuietFeed/QuietFeed.entitlements")
+        self.assertFalse(any(k.startswith("com.apple.developer.carplay-") for k in default))
+        project = (ROOT / "QuietFeed.xcodeproj/project.xcproj").read_text()
+        self.assertIn('"CODE_SIGN_ENTITLEMENTS": "QuietFeed/QuietFeed.entitlements"', project)
+        self.assertNotIn("QuietFeedCarPlayAudio.entitlements", project)
+
+    def test_approved_audio_file_preserves_existing_entitlements(self):
+        default = plist("QuietFeed/QuietFeed.entitlements")
+        approved = plist("Configuration/QuietFeedCarPlayAudio.entitlements")
+        self.assertIs(approved.pop("com.apple.developer.carplay-audio"), True)
+        self.assertEqual(approved, default)
+
+    def test_background_audio_and_existing_url_scheme_remain_configured(self):
+        info = plist("QuietFeed/Info.plist")
+        self.assertIn("audio", info["UIBackgroundModes"])
+        self.assertTrue(any("quietfeed" in entry["CFBundleURLSchemes"] for entry in info["CFBundleURLTypes"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
