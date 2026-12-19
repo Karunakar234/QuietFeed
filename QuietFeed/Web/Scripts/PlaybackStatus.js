@@ -32,7 +32,7 @@
   // during same-document navigation. Prime's episode/ASIN query can identify
   // a different title even when its pathname does not change.
   var primeHost = /(^|\.)(primevideo\.com|amazon\.(com|co\.uk|de|fr|it|es|in|ca|com\.au|co\.jp|com\.br|com\.mx|nl))$/.test(location.hostname);
-  var streamingHost = primeHost || /(^|\.)(netflix\.com|disneyplus\.com)$/.test(location.hostname);
+  var streamingHost = primeHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
@@ -84,22 +84,22 @@
     // present while native recovery expands the page; do not let it block a
     // new playback owner after its source or document route changes.
     if (!pinned?.isConnected || pin.invalidated || pin.url !== location.href ||
-        pin.source !== pinned.currentSrc) pinned = null;
-    if (pinned && pinned !== media) return;
+        pin.source !== pinned.currentSrc || (streamingHost && markedPreview(pinned))) pinned = null;
     var active = activeMedia?.deref();
+    // The provider may recycle our old player into a marked preview without
+    // emitting any events on it. Check the owner before considering a
+    // replacement, even when its mini-player pin has not yet been cleared.
+    if (streamingHost && active && markedPreview(active)) {
+      reportRoute(active, true);
+      activeMedia = undefined;
+      active = undefined;
+      lastTime = 0;
+      lastMetadataSignature = '';
+    }
+    if (pinned && pinned !== media) return;
     // A feed preview can start while the main watch/music player is retained.
     // Keep it from taking over status without altering provider playback.
-    if (streamingHost && markedPreview(media)) {
-      // A recycled owner that is explicitly a preview no longer represents
-      // the episode. Clear its route once; do not touch the media itself.
-      if (active === media) {
-        reportRoute(media, true);
-        activeMedia = undefined;
-        lastTime = 0;
-        lastMetadataSignature = '';
-      }
-      return;
-    }
+    if (streamingHost && markedPreview(media)) return;
     if (youtubeHost && media !== active && media !== pinned && markedPreview(media)) return;
     var pathChanged = routeOwnedHost && activeRouteKey !== null && activeRouteKey !== routeKey();
     // Preserve the existing sole-replacement startup diagnostics when the

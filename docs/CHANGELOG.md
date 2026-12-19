@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-147 — Streaming preview and pin recovery (2026-12-19)
+
+Extend streaming episode/preview status ownership to Hulu, HBO Max/Max, Paramount+ and Peacock. Release an explicitly marked preview owner and disregard its now-stale reporting pin even when the replacement reports first; retain valid pin and provider-dialog behavior.
+
 ## QF-146 — Streaming episode playback ownership (2026-12-19)
 
 Guard Netflix, Prime Video and Disney+ status against stale episode routes, marked preview ownership and hidden competing players. Recognize Prime episodeId/asin query transitions without treating unrelated query parameters as episode identity. Keep provider playback, DRM, ad handling and controls untouched.

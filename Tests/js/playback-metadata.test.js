@@ -504,3 +504,92 @@ test('streaming startup can report a sole hidden video without a competing playe
   emit(first,'playing');
   assert.equal(messages.at(-1).status,'playing');
 });
+
+for (const [provider,url,next] of [
+  ['Hulu','https://www.hulu.com/watch/123','/watch/456'],
+  ['HBO Max','https://www.hbomax.com/video/123','/video/456'],
+  ['Max alias','https://play.max.com/video/123','/video/456'],
+  ['Paramount+','https://www.paramountplus.com/video/123','/video/456'],
+  ['Peacock','https://www.peacocktv.com/watch/playback/123','/watch/playback/456']
+]) {
+  test(provider+' retained episode events cannot report against a new route',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+    for (const event of ['pause','waiting','timeupdate','error']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' rejects marked preview and hidden competitor while preserving subtitle dialog owner',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    const dialog=w.document.createElement('div');
+    dialog.setAttribute('role','dialog');
+    dialog.setAttribute('aria-label','Audio and subtitles');
+    w.document.body.append(dialog);
+    second.dataset.preview='true';
+    emit(second,'playing');
+    delete second.dataset.preview;
+    second.hidden=true;
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    first.paused=true;
+    emit(first,'pause');
+    assert.equal(messages.at(-1).status,'paused');
+    assert.equal(messages.at(-1).position,14);
+    dialog.remove();
+    second.hidden=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' recovers status from a pinned video recycled into a preview',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc,invalidated:false};
+    emit(second,'playing');
+    assert.equal(messages.length,1,'a valid pin still owns playback');
+    first.dataset.testid='preview';
+    // The provider can recycle the media without emitting an event on it.
+    // The replacement reports progress before a new playing event arrives.
+    emit(second,'timeupdate');
+    assert.equal(messages.at(-1).type,'playbackStatus');
+    assert.equal(messages.at(-1).position,71);
+    assert.equal(messages.filter(m=>m.type==='airPlayVideoStatus').length,1);
+    emit(first,'pause');
+    assert.equal(messages.at(-1).position,71);
+    assert.equal(messages.filter(m=>m.type==='airPlayVideoStatus').length,1);
+  });
+
+  test(provider+' preserves same-route controls, fragment changes and replacement startup diagnostics',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.replaceState({},'',url+'?ref=example#audio');
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+    first.remove();
+    w.history.pushState({},'',next);
+    second.paused=true;
+    emit(second,'waiting');
+    emit(second,'error');
+    assert.deepEqual(messages.slice(-2).map(m=>m.status),['buffering','error']);
+    second.paused=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+}
+
+test('Netflix also releases a recycled preview pin on replacement progress',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  emit(first,'playing');
+  w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc,invalidated:false};
+  first.dataset.preview='true';
+  emit(second,'timeupdate');
+  assert.equal(messages.at(-1).position,71);
+});

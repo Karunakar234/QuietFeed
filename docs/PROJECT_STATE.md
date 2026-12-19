@@ -1,5 +1,9 @@
 # Project State
 
+## QF-147 — Streaming preview and pin recovery (2026-12-19)
+
+Hulu, HBO Max (including max.com), Paramount+ and Peacock fixtures reproduced late episode events being attributed to new paths, hidden or explicitly marked previews taking playback ownership, and a valid-looking mini-player pin blocking a replacement after the old player was recycled into a preview without emitting an event. The shared status bridge extends the streaming route guard to those primary provider domains and checks retained preview ownership before considering replacement progress. Netflix reproduces the pin defect too and is covered. Subtitle-dialog owner updates, legitimate pins, tracking/fragment changes and detached-player diagnostics remain covered. Native signed-in playback, actual subtitle controls, episode history metadata, mini-player recovery and VoiceOver remain unverified.
+
 ## QF-146 — Streaming episode playback ownership (2026-12-19)
 
 Netflix, Prime Video and Disney+ fixtures reproduced old episode playback status being attributed to a new route, explicit preview or hidden retained players taking over status, and a current player recycled into a preview still reporting episode progress. Prime query-based episode/ASIN changes are now recognized locally. The bridge rejects stale route events while the old player is retained and releases explicitly recycled preview ownership. Detached-player startup diagnostics, ongoing hidden owner status, tracking/fragment changes and sole-player startup remain covered. Native provider playback, episode metadata timing, history accuracy and VoiceOver remain unverified.

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-147 — Streaming preview and pin recovery (2026-12-19)
+
+Review Tubi and Pluto TV playback state and history across live-channel and on-demand transitions, retained previews and guide overlays; preserve legitimate continuous live playback and actual provider controls. On a signed-in iPhone verify Hulu, HBO Max, Paramount+ and Peacock episode transitions, subtitle panels, mini-player recovery, history accuracy and VoiceOver. Keep prior provider and CarPlay entitlement/Siri/vehicle checks pending.
+
 ## QF-146 — Streaming episode playback ownership (2026-12-19)
 
 Review Hulu, HBO Max, Paramount+ and Peacock playback ownership during episode changes, subtitle panels, retained previews and native mini-player recovery. On a signed-in iPhone verify Netflix, Prime Video and Disney+ rapid Back, episode changes, preview transitions, history metadata, DRM/provider restrictions and VoiceOver. Keep all prior provider and CarPlay entitlement/Siri/vehicle checks pending.

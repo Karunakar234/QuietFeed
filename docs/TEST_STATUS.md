@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-147 — Streaming preview and pin recovery (2026-12-19)
+
+78/78 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Sixteen new regressions failed against baseline and passed after the fixes; five compatibility fixtures preserve fragment/tracking changes and detached-player diagnostics. The regression fixtures also check valid pins and owner status behind a subtitle dialog. PlaybackStatus syntax and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay checks performed.
+
 ## QF-146 — Streaming episode playback ownership (2026-12-19)
 
 57/57 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Eleven new regressions failed against baseline and passed after the changes; five compatibility cases verify tracking/fragment changes, detached replacement errors, continued hidden owner and sole hidden startup. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, signed-in playback, device or CarPlay tests performed.
