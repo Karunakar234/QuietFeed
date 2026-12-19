@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-144 — Facebook Reels transition ownership (2026-12-19)
+
+Guard Facebook Reels autoplay fallback, pause classification and Retry position restoration against stale player/route ownership. Cancel pending restores on replacement and exit, leave early Home playback alone, and extend the social-path playback status guard to Facebook.
+
 ## QF-143 — Social post playback ownership (2026-12-19)
 
 Guard X, Threads and LinkedIn playback status against stale post-path events and hidden/inert retained-player takeover. Preserve visible dialog and reused-player playback, and leave continuous watch/music URL behavior unchanged.

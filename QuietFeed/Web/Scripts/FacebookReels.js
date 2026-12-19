@@ -113,6 +113,7 @@
       loopTimer: 0,
       likeTimer: 0,
       pendingLike: null,
+      cancelRetry: null,
       frame: 0,
       lastState: '',
       lastMuted: null,
@@ -134,6 +135,7 @@
     }
 
     function report(force) {
+      if (session !== s || !onReelPage()) return;
       const v = s.active;
       let state = 'idle';
       if (!navigator.onLine) state = 'offline';
@@ -156,14 +158,19 @@
     }
 
     function play(video) {
-      if (inFullscreen()) return;
+      if (session !== s || !onReelPage() || inFullscreen()) return;
       if (!video || !video.paused || s.userPaused.has(video) || s.dialogOpen || document.hidden) return;
+      const saved = reelSnapshot(video);
       let result;
       try { result = video.play(); } catch (_) { return; }
       // Playing with sound needs a gesture on some systems; fall back to muted rather than stopping.
       if (result && typeof result.catch === 'function') {
         result.catch(() => {
-          if (video === s.active && !video.muted) {
+          // A rejected play promise can settle after a route change, recycling,
+          // a swipe or a sheet opening. Never mute or restart that old reel.
+          if (session !== s || !sameReel(saved, s.active) || !s.controlsAvailable() ||
+              !video.paused || s.userPaused.has(video)) return;
+          if (!video.muted) {
             s.settingSound = true;
             video.muted = true;
             s.settingSound = false;
@@ -184,6 +191,7 @@
     function setActive(video) {
       if (video === s.active) return;
       const previous = s.active;
+      s.cancelRetry?.();
       resetTaps();
       s.active = video;
       s.stalled = false;
@@ -468,7 +476,7 @@
 
     listen(document, 'play', event => {
       const video = event.target;
-      if (!isVideo(video) || inFullscreen()) return;
+      if (!onReelPage() || !isVideo(video) || inFullscreen()) return;
       s.userPaused.delete(video);
       // One reel at a time: a video that starts while another reel fills the screen is the stray one.
       if (s.active && video !== s.active && visibleRatio(video) < 0.5) { pauseOurs(video); return; }
@@ -484,8 +492,9 @@
       if (video === s.active) s.pausedAt = Date.now();
       // Facebook pauses on its own tap-to-pause and when it opens a sheet; only the first is the person's. The
       // sheet can appear a frame after the pause, so decide on the next frame.
+      const saved = reelSnapshot(video);
       requestAnimationFrame(() => {
-        if (session === s && video === s.active && video.paused && !video.ended && !document.hidden &&
+        if (session === s && onReelPage() && sameReel(saved, s.active) && video.paused && !video.ended && !document.hidden &&
             !s.dialogOpen && !dialogVisible()) s.userPaused.add(video);
       });
       report();
@@ -685,12 +694,23 @@
       const v = s.active;
       if (!v || !v.isConnected) { schedule(); return; }
       const time = v.currentTime || 0;
+      const saved = reelSnapshot(v);
+      s.cancelRetry?.();
       s.userPaused.delete(v);
       s.stalled = false;
-      try {
-        v.load();
-        if (time > 0) v.addEventListener('loadedmetadata', () => { try { v.currentTime = time; } catch (_) { /* ignore */ } }, { once: true });
-      } catch (_) { /* ignore */ }
+      if (time > 0) {
+        const restore = () => {
+          s.cancelRetry?.();
+          if (session !== s || !sameReel(saved, s.active) || !s.controlsAvailable()) return;
+          try { v.currentTime = time; } catch (_) { /* not seekable */ }
+        };
+        s.cancelRetry = () => {
+          v.removeEventListener('loadedmetadata', restore);
+          s.cancelRetry = null;
+        };
+        v.addEventListener('loadedmetadata', restore, { once: true });
+      }
+      try { v.load(); } catch (_) { s.cancelRetry?.(); }
       play(v);
       report(true);
     };
@@ -725,6 +745,7 @@
     };
 
     s.stop = () => {
+      s.cancelRetry?.();
       for (const remove of s.listeners) remove();
       s.listeners = [];
       if (s.observer) s.observer.disconnect();

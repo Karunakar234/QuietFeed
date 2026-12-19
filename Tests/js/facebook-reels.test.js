@@ -832,3 +832,87 @@ test('system fullscreen freezes paging decisions and returns to the same reel', 
   assert.deepEqual(ctx.playing(), ['v0']);
   assert.equal(v0.currentTime, 20);
 });
+
+for (const transition of ['return Home', 'recycled source', 'comments open']) {
+  test('a delayed unmuted play rejection cannot restart a stale reel: '+transition, async t => {
+    let reject, attempts=0;
+    const ctx=open('https://m.facebook.com/reel/123/',reelBody(),w=>{
+      const v=w.document.getElementById('v0');
+      v._muted=false;
+      v.play=function () {
+        attempts++;
+        if (attempts===1) return new Promise((_,fail)=>{reject=fail;});
+        this._paused=false;
+        return Promise.resolve();
+      };
+    });
+    t.after(()=>close(ctx));
+    await wait(60);
+    assert.equal(attempts,1);
+    const video=ctx.$('v0');
+    if (transition==='return Home') {
+      ctx.w.history.pushState({},'','/');
+      await wait(40);
+    }
+    if (transition==='recycled source') Object.defineProperty(video,'currentSrc',{value:'replacement'});
+    if (transition==='comments open') ctx.w.document.body.insertAdjacentHTML('beforeend','<div role="dialog"></div>');
+    reject(new Error('Autoplay rejected'));
+    await wait(20);
+    assert.equal(attempts,1);
+    assert.equal(video.muted,false);
+    assert.equal(video.paused,true);
+    if (transition==='return Home') assert.equal(ctx.messages.at(-1).active,false);
+  });
+}
+
+test('a current, visible reel can still fall back to muted playback after rejection', async t=>{
+  let reject, attempts=0;
+  const ctx=open('https://m.facebook.com/reel/123/',reelBody(),w=>{
+    const v=w.document.getElementById('v0');
+    v._muted=false;
+    v.play=function () {
+      attempts++;
+      if (attempts===1) return new Promise((_,fail)=>{reject=fail;});
+      this._paused=false;
+      return Promise.resolve();
+    };
+  });
+  t.after(()=>close(ctx));
+  await wait(60);
+  reject(new Error('Autoplay rejected'));
+  await wait(30);
+  assert.equal(attempts,2);
+  assert.equal(ctx.$('v0').muted,true);
+  assert.equal(ctx.$('v0').paused,false);
+});
+
+for (const transition of ['return Home','new reel route','new source','swipe away']) {
+  test('Retry never restores a prior reel position after '+transition, async t=>{
+    const ctx=open();
+    t.after(()=>close(ctx));
+    await wait(60);
+    const video=ctx.$('v0');
+    video.currentTime=18;
+    assert.equal(ctx.w.__quietfeedFacebookReels.command('retry'),true);
+    if (transition==='return Home') ctx.w.history.pushState({},'','/');
+    if (transition==='new reel route') ctx.w.history.pushState({},'','/reel/456/');
+    if (transition==='new source') Object.defineProperty(video,'currentSrc',{value:'replacement'});
+    if (transition==='swipe away') swipeTo(ctx,1);
+    await wait(60);
+    video.currentTime=0;
+    video.dispatchEvent(new ctx.w.Event('loadedmetadata'));
+    assert.equal(video.currentTime,0);
+  });
+}
+
+test('a Home video starting before Reels teardown is not paused by the old coordinator', async t=>{
+  const ctx=open();
+  t.after(()=>close(ctx));
+  await wait(60);
+  ctx.w.history.pushState({},'','/');
+  ctx.$('v1').play();
+  assert.equal(ctx.$('v1').paused,false);
+  await wait(60);
+  assert.equal(ctx.$('v1').paused,false);
+  assert.equal(ctx.messages.at(-1).active,false);
+});

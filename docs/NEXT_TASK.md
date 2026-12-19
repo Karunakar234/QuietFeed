@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-144 — Facebook Reels transition ownership (2026-12-19)
+
+Review YouTube and YouTube Music watch/track metadata and playback ownership across same-document watch URLs, player recycling, queue transitions and rapid Back. Preserve uninterrupted audio and mini-player behavior. On a signed-in iPhone verify Facebook inline video, Reels swipes, Retry, comments, feed return, history accuracy and VoiceOver. Keep earlier provider and CarPlay entitlement/Siri/vehicle checks pending.
+
 ## QF-143 — Social post playback ownership (2026-12-19)
 
 Review Facebook Reels and inline video status during feed-to-Reels navigation, pager replacement and return to Home; then revisit YouTube/YouTube Music playback metadata and route changes. On a signed-in iPhone verify X, Threads and LinkedIn post navigation, visible dialogs, feed return, history accuracy, actual playback and VoiceOver. Keep earlier provider and CarPlay entitlement/Siri/vehicle checks pending.

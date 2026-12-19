@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-144 — Facebook Reels transition ownership (2026-12-19)
+
+68/68 passed: `node --test Tests/js/facebook-reels.test.js`; 37/37 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Ten new regressions failed against baseline and passed after the fixes; one compatibility test confirms the current visible reel can still fall back to muted playback. Both shipped scripts passed `node --check`. No iOS build, live sign-in, device, VoiceOver or CarPlay checks performed.
+
 ## QF-143 — Social post playback ownership (2026-12-19)
 
 35/35 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Six new provider regression fixtures failed before the fix and passed afterward; four compatibility fixtures cover reused players, fragment navigation and YouTube URL continuity. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` passed. No iOS build, live sign-in, device or accessibility checks performed.

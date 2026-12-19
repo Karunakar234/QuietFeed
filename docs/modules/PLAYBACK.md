@@ -1,5 +1,9 @@
 # Playback
 
+## QF-144 — Facebook Reels transition ownership (2026-12-19)
+
+Facebook Reels now binds autoplay-rejection fallback and deferred pause classification to the current session, video node, exposed source and pathname. Fallback additionally requires a visible active reel, no sheet/fullscreen and no user pause; late rejection cannot restart a retained Home or replacement reel. Retry installs one cancellable metadata listener before load, validates the same ownership/visibility before restoring, and removes it on replacement, another retry, load failure or teardown. The Reels play listener and status reporter reject events off the Reels path even before delayed history sync. PlaybackStatus also includes facebook.com in its post-path and takeover visibility guard. These are fixture-backed safeguards, not proof of per-item identity within a same-path/same-source recycled player or live WebKit behavior.
+
 ## QF-143 — Social post playback ownership (2026-12-19)
 
 For X/Twitter, Threads and LinkedIn hosts, PlaybackStatus remembers the post pathname locally (trailing slash normalized; query/fragment changes do not invalidate ownership). After a path change, only a fresh playing event can establish the new route; delayed progress, pause, buffering, error and non-reset wireless events from retained players cannot report against the new post. On takeover, reject explicitly hidden/inert, display-none, visibility-hidden/collapsed and fully transparent ancestors unless the media is the existing mini-player pin. The current owner can still report pause/error on its own path. This does not establish per-post identity within a single feed URL or prove live provider metadata timing. No content, playback commands, account sessions or source URLs are changed. Six regression and four compatibility fixtures pass.

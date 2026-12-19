@@ -339,3 +339,31 @@ test('YouTube retains same-element progress across watch URL changes',t=>{
   emit(first,'timeupdate');
   assert.equal(messages.at(-1).metadata.url,w.location.href);
 });
+
+test('Facebook rejects the retained reel pause and progress after returning Home', t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://m.facebook.com/reel/123/');
+  emit(first,'playing');
+  w.history.pushState({},'','/');
+  first.paused=true;
+  emit(first,'pause');
+  emit(first,'timeupdate');
+  assert.equal(messages.length,1);
+  emit(second,'playing');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+  assert.equal(messages.at(-1).position,71);
+});
+
+test('Facebook rejects inline playback status from Home after entering Reels',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.facebook.com/');
+  emit(first,'playing');
+  w.history.pushState({},'','/reel/456/');
+  emit(first,'timeupdate');
+  emit(first,'waiting');
+  second.hidden=true;
+  emit(second,'playing');
+  assert.equal(messages.length,1);
+  second.hidden=false;
+  emit(second,'playing');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+  assert.equal(messages.at(-1).position,71);
+});

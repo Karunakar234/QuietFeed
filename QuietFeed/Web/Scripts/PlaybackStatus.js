@@ -27,7 +27,7 @@
   // Social post routes can change while the old inline video remains connected.
   // Scope this guard to the reviewed providers; continuous music/watch sessions
   // may intentionally keep playing through URL changes.
-  var socialPostHost = /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com)$/.test(location.hostname);
+  var socialPostHost = /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com|facebook\.com)$/.test(location.hostname);
   var activePostPath = null;
   function postPath() {
     return location.pathname.replace(/\/+$/, '') || '/';
