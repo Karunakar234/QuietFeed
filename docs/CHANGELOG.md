@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
+
+Apply streaming status ownership and recycled preview pin checks to Apple TV, ZEE5 and Crunchyroll. Scope Apple TV to its registered TV domain and preserve Crunchyroll watch/series ID across slug changes while guarding catalog returns. No provider media or controls changed.
+
 ## QF-149 — Regional on-demand playback ownership (2026-12-19)
 
 Extend the streaming playback status guard to aha, ETV Win and Sun NXT primary domains. Reject stale episode/catalog transitions and marked/hidden competing takeover; release recycled preview pins while preserving provider control panels and valid pins. No provider playback or restrictions are modified.

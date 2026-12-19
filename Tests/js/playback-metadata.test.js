@@ -705,7 +705,10 @@ test('Pluto on-demand replacement still reports startup diagnostics after detach
 for (const [provider,url,next] of [
   ['aha','https://www.aha.video/episode/series-one/episode-1','/episode/series-two/episode-1'],
   ['ETV Win','https://www.etvwin.com/shows/series-one/episode-1','/shows/series-two/episode-1'],
-  ['Sun NXT','https://www.sunnxt.com/episode/series-one/episode-1','/episode/series-two/episode-1']
+  ['Sun NXT','https://www.sunnxt.com/episode/series-one/episode-1','/episode/series-two/episode-1'],
+  ['ZEE5','https://www.zee5.com/tv-shows/series-one/episode-1','/tv-shows/series-two/episode-1'],
+  ['Apple TV','https://tv.apple.com/us/episode/episode-1/umc.cmc.first','/us/episode/episode-1/umc.cmc.second'],
+  ['Crunchyroll','https://www.crunchyroll.com/watch/first/episode-1','/watch/second/episode-1']
 ]) {
   test(provider+' rejects late episode events even when the episode slug is reused by another series',t=>{
     const {w,first,second,messages,emit}=playbackPair(t,url);
@@ -798,3 +801,31 @@ for (const [provider,url,next] of [
     assert.equal(messages.at(-1).metadata.url,w.location.href);
   });
 }
+
+test('Crunchyroll preserves playback across a changed slug for the same watch ID',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.crunchyroll.com/watch/episode-one/old-title');
+  emit(first,'playing');
+  w.history.pushState({},'','/watch/episode-one/new-title?ref=example#captions');
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+  emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus');
+});
+
+test('Crunchyroll rejects retained playback when leaving a watch ID for a series ID',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.crunchyroll.com/watch/shared/episode');
+  emit(first,'playing');
+  w.history.pushState({},'','/series/shared/title');
+  emit(first,'timeupdate');
+  assert.equal(messages.length,1,'watch and series routes are distinct');
+});
+
+test('Apple TV scope does not change continuous playback on other Apple hosts',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://music.apple.com/us/album/first');
+  emit(first,'playing');
+  w.history.pushState({},'','/us/album/second');
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+});

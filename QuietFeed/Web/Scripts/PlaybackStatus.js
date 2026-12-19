@@ -37,28 +37,36 @@
   var liveGuideHost = tubiHost || plutoHost;
   // Regional VOD providers use full content paths (including series parents).
   // Keep the pathname guard when returning to their catalog as well.
-  var regionalVodHost = /(^|\.)(aha\.video|etvwin\.com|sunnxt\.com)$/.test(location.hostname);
-  var streamingHost = primeHost || liveGuideHost || regionalVodHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
+  var regionalVodHost = /(^|\.)(aha\.video|etvwin\.com|sunnxt\.com|zee5\.com)$/.test(location.hostname);
+  var appleTVHost = /(^|\.)tv\.apple\.com$/.test(location.hostname);
+  var crunchyrollHost = /(^|\.)crunchyroll\.com$/.test(location.hostname);
+  var streamingHost = primeHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
+  // Match the ID-after-marker form used by WatchLaterHandoff. The
+  // last marker and its kind are significant; the trailing display slug is not.
+  function contentAfter(path, markers) {
+    var parts;
+    try { parts = path.split('/').filter(Boolean).map(decodeURIComponent); }
+    catch (_) { return null; }
+    for (var i = parts.length - 1; i >= 0; i--) {
+      if (markers.indexOf(parts[i]) === -1) continue;
+      var id = parts[i + 1];
+      return id && id.length <= 256 && id !== '.' && id !== '..' &&
+        /^[\p{L}\p{N}_.-]+$/u.test(id) ? parts[i] + ':' + id : null;
+    }
+    return null;
+  }
   function routeKey() {
     var path = location.pathname.replace(/\/+$/, '') || '/';
     if (liveGuideHost) {
-      // Match the provider content markers used in WatchLaterHandoff. A guide
-      // or catalogue without a known media ID need not replace a live player.
-      var parts;
-      try { parts = path.split('/').filter(Boolean).map(decodeURIComponent); }
-      catch (_) { return null; }
-      var markers = tubiHost ? ['movies', 'tv-shows'] : ['live-tv', 'movies', 'episodes'];
-      for (var i = parts.length - 1; i >= 0; i--) {
-        if (markers.indexOf(parts[i]) === -1) continue;
-        var id = parts[i + 1];
-        return id && id.length <= 256 && id !== '.' && id !== '..' &&
-          /^[\p{L}\p{N}_.-]+$/u.test(id) ? parts[i] + ':' + id : null;
-      }
-      return null;
+      // A guide or catalogue without a known media ID need not replace a live player.
+      return contentAfter(path, tubiHost ? ['movies', 'tv-shows'] : ['live-tv', 'movies', 'episodes']);
     }
+    // A watch/series slug change is not a new title; an unrecognized catalog
+    // still changes the route and must not inherit stale episode events.
+    if (crunchyrollHost) return contentAfter(path, ['watch', 'series']) || path;
     if (!primeHost) return path;
     var query = new URLSearchParams(location.search);
     var episode = query.get('episodeId');

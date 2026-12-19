@@ -1,5 +1,9 @@
 # Project State
 
+## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
+
+Fixtures for Apple TV, ZEE5 and Crunchyroll reproduced stale title/episode and AirPlay status on navigation, catalog return, preview/hidden takeover and replacement suppression by a recycled preview pin. Their registered primary hosts now use the streaming ownership guard. Apple TV is scoped to tv.apple.com, not unrelated Apple services; ZEE5 and Apple TV retain full pathname identity. Crunchyroll follows the shared WatchLaterHandoff watch/series ID markers, preserving same-ID display slug changes and distinguishing watch from series. Tubi and Pluto guide behavior is unchanged by extracting the shared parser. Actual provider route timing, same-path episode changes, sign-in, provider controls, native history, mini-player recovery and VoiceOver remain unverified.
+
 ## QF-149 — Regional on-demand playback ownership (2026-12-19)
 
 aha, ETV Win and Sun NXT fixtures reproduced stale episode and AirPlay signals after path changes, stale status on catalog return, takeover by hidden/marked preview players and replacement progress suppressed by a recycled preview pin. Their registered primary domains now use the existing streaming ownership guard. Full pathname retains parent series identity even when episode slugs match. Tracking, fragment and trailing-slash changes, current-owner control panels, reused-player playback and detached-player startup diagnostics remain covered. Native route timing, same-path episode changes, region-dependent sign-in/search, actual history, provider controls, mini-player recovery and VoiceOver remain unverified. CarPlay appearance remains blocked on unverified approval/signing and device installation, not resolved by this playback update.

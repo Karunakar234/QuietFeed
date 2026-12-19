@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
+
+Review Twitch live channel, VOD and clips ownership (including return to browsing, retained previews and background audio). Preserve continuous playback when only guide/chat overlays or tracking change; use existing recognized route identities rather than guessing. Then revisit cross-provider navigation, search and recovery gaps against the provider matrix and previous reports. On a signed-in iPhone verify Apple TV, ZEE5 and Crunchyroll title/episode changes, catalog return, actual provider playback/controls, mini-player recovery, history and VoiceOver. Keep prior device checks and CarPlay approval/signing/installation/vehicle validation pending (modules/CARPLAY.md).
+
 ## QF-149 — Regional on-demand playback ownership (2026-12-19)
 
 Review ZEE5, Apple TV and Crunchyroll playback ownership during title/episode changes, catalog return, retained previews and mini-player recovery. On a signed-in iPhone verify aha, ETV Win and Sun NXT playback, provider controls, history, region-dependent sign-in/search and VoiceOver. CarPlay is reported not appearing on the vehicle: default signing still lacks a CarPlay entitlement; Apple approval for the app ID and matching provisioning profile, installed signed build and vehicle checks are pending. Do not enable an unapproved entitlement; see modules/CARPLAY.md. Keep earlier device gaps pending.

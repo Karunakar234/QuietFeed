@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
+
+129/129 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Thirteen new fixture regressions failed on baseline and passed after the fix; eight compatibility fixtures preserve reused players, tracking/fragment changes, detached startup diagnostics, Crunchyroll same-ID slug changes and other Apple host behavior. Existing Tubi/Pluto guide checks pass after parser extraction. PlaybackStatus syntax and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay testing performed.
+
 ## QF-149 — Regional on-demand playback ownership (2026-12-19)
 
 108/108 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Twelve regression fixtures failed on baseline and passed after the fix; six compatibility fixtures cover reused players, same-route tracking/fragment/trailing-slash changes and detached-player startup diagnostics. PlaybackStatus syntax and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

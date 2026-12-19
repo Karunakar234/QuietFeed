@@ -1,5 +1,9 @@
 # Playback
 
+## QF-150 — Apple TV, ZEE5 and Crunchyroll playback ownership (2026-12-19)
+
+Extend streaming preview/visibility, route and recycled-pin guards to zee5.com, tv.apple.com and crunchyroll.com. Apple TV and ZEE5 compare full path; Crunchyroll compares the last recognized watch/series marker plus ID using the same ID parser as Tubi/Pluto and falls back to the full path on catalog or unrecognized routes. A display slug change for a matched ID does not require a new playing event; changing watch to series or changing ID does. Tubi/Pluto retain their unknown-guide exception. No new authentication, DRM, controls or routing capabilities are introduced. Actual provider navigation/event timing and same-path episode transitions still require device checks.
+
 ## QF-149 — Regional on-demand playback ownership (2026-12-19)
 
 The registered aha.video, etvwin.com and sunnxt.com hosts now use the shared streaming route/preview/visibility and recycled-pin guards. Use the complete pathname rather than the final episode slug, since WatchLaterHandoff also retains parent identity for these providers. A catalog path change receives the same stale-status guard as an episode change; ordinary query, fragment and trailing-slash changes do not. Actual fresh playing can establish a reused or replacement owner. The bridge does not modify media, account state or provider controls. Same-path episode navigation and native route/metadata timing remain device-dependent.
