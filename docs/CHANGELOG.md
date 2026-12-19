@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-138 — Media reloads (2026-12-18)
+
+Playback shortcuts expire when their video reloads even if the player and source URL stay the same. Reopen the menu to get fresh controls.
+
 ## QF-137 — Live guide search (2026-12-18)
 
 Catalog search on Tubi and Pluto TV now skips recognized guide controls and preserves channel filters. Combined channel, movie and show searches remain available.

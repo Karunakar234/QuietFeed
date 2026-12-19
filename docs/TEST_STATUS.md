@@ -16,6 +16,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-138 Media reloads | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-138 | 435 | 435 | 0 | 0 | Node 24, jsdom, focused checkout. All 12 new cases failed before the fix. No native or live provider tests. |
 | QF-137 Guide search | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-137 | 423 | 423 | 0 | 0 | Node 24, jsdom, focused checkout. Eight new regression cases. No native or live provider tests. |
 | QF-136 Subtitle tabs | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-136 | 415 | 415 | 0 | 0 | Node 24, jsdom, focused checkout. All 16 new cases failed before the fix. No native or live provider tests. |
 | QF-135 Shortcut navigation | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-135 | 399 | 399 | 0 | 0 | Node 24, jsdom, focused checkout. All nine new cases failed before the fix. No native or live provider tests. |

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-138 — Media reloads (2026-12-18)
+
+Review ZEE5 and Apple TV mini-player controls during media reloads. On iPhone check Aha, ETV Win and Sun NXT during language and episode changes, including website search and VoiceOver. Keep earlier device checks open.
+
 ## QF-137 — Live guide search (2026-12-18)
 
 Review Aha, ETV Win and Sun NXT search and playback when switching languages or episodes. On iPhone verify Tubi and Pluto TV guide filters, keyboard and VoiceOver focus, and playback continuity during catalog search. Keep earlier device checks open.

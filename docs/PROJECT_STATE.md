@@ -1,5 +1,9 @@
 # Project State
 
+## QF-138 — Media reloads (2026-12-18)
+
+Aha, ETV Win and Sun NXT simulations reproduced stale episode and subtitle shortcuts across media reloads. Live markup, signed-in playback and WebKit event timing remain unverified.
+
 ## QF-137 — Live guide search (2026-12-18)
 
 Simulated Tubi and Pluto TV guides exposed channel filters to catalog queries. Live guide markup, localization and actual playback continuity remain unverified.

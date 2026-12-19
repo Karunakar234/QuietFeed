@@ -118,9 +118,13 @@ if (!selection) {
     const expire=()=>{ delete window.__quietFeedShortcuts; };
     window.addEventListener('popstate',expire);
     window.addEventListener('pagehide',expire);
+    // A reload can reuse both the video and currentSrc. Media events do not bubble.
+    const invalidate=event=>window.__quietFeedShortcuts?.invalidated?.add(event.target);
+    document.addEventListener('loadstart',invalidate,true);
+    document.addEventListener('emptied',invalidate,true);
     document[listenerKey]=true;
   }
-  window.__quietFeedShortcuts={id:requestID,url:location.href,items:new Map(
+  window.__quietFeedShortcuts={id:requestID,url:location.href,invalidated:new WeakSet(),items:new Map(
     Array.from(targets, ([key,{el,player,video}])=>[key,{
       ref:new WeakRef(el),href:el.href,
       panel:opensPanel(key) ? el.getAttribute('aria-controls') : null,
@@ -131,6 +135,7 @@ if (!selection) {
 const original=previous.items.get(selection);
 const target=targets.get(selection);
 if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];
+if (target.video && previous.invalidated.has(target.video)) return [];
 if (!!original.matchesPlayer!==!!target.player) return [];
 if (original.matchesPlayer && !original.matchesPlayer(target.player,target.video)) return [];
 if (opensPanel(selection) && !target.heading) {

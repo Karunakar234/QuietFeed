@@ -2552,3 +2552,27 @@ for (const change of ['source','popstate']) {
     });
   }
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['aha','etv_win','sun_nxt'].includes(id)) continue;
+  for (const event of ['loadstart','emptied']) {
+    for (const label of ['Next Episode','Audio & Subtitles']) {
+      test(id+' expires '+label+' on same-source '+event,t=>{
+        const w=page('<video id="preview"></video><div class="video-player"><video id="main"></video>'+
+          '<div role="toolbar"><button>'+label+'</button></div></div>',base_url);
+        t.after(()=>w.close());
+        const video=media(w.document.getElementById('main'));
+        let clicks=0;
+        w.document.querySelector('button').onclick=()=>clicks++;
+        assert.deepEqual(siteItems(w),[label]);
+        video.dispatchEvent(new w.Event(event));
+        assert.deepEqual(siteItems(w,false,label),[]);
+        assert.equal(clicks,0);
+        assert.deepEqual(siteItems(w),[label]);
+        w.document.getElementById('preview').dispatchEvent(new w.Event(event));
+        assert.deepEqual(siteItems(w,false,label),[label]);
+        assert.equal(clicks,1);
+      });
+    }
+  }
+}

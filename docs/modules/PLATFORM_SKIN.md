@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-138 — Media reloads (2026-12-18)
+
+SiteShortcut captures loadstart and emptied once per document. A weak set records changed media for the pending menu. A new menu starts fresh and unrelated previews do not invalidate the active player.
+
 ## QF-137 — Live guide search (2026-12-18)
 
 WebsiteSearch checks English guide and channel search labels on Tubi and Pluto TV. It walks enclosing search regions and tab panels so a nested search box does not mask the guide label. It checks the field again after focus.
