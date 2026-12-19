@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-142 — Feed playback status ownership (2026-12-19)
+
+Keep feed playback status owned by the current media element even after pause. Recover to a running replacement when the previous owner is no longer running; reset progress throttling and metadata on real media changes and active reloads. Preserve sole-player startup diagnostics and paused seeks.
+
 ## QF-141 — Music dock and background audio ownership (2026-12-19)
 
 Protect music dock tokens from exposed audio replacement, source changes and same-source reloads. Ignore unrelated marked previews; keep audio identity within the page. Expire a background snapshot on its own media reload without forcing Spotify, Pandora or Amazon Music playback.

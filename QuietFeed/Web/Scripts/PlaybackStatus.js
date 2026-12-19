@@ -44,16 +44,28 @@
     } catch (_) {}
   }
   function send(status, media, progress) {
-    if (!(media instanceof HTMLMediaElement)) return;
+    if (!(media instanceof HTMLMediaElement) || !media.isConnected) return;
     var pinned = window.__quietFeedMiniVideo?.element?.deref?.();
     if (pinned?.isConnected && pinned !== media) return;
     var active = activeMedia?.deref();
     if (active !== media) {
-      if (!pinned?.isConnected && active?.isConnected && !active.paused && !active.ended && !active.error &&
-          (progress || status !== 'playing')) return;
-      if (status === 'playing' || media === pinned) {
+      // An actual playing event can take over; progress can recover ownership
+      // only when the previous owner is no longer running. A sibling's pause,
+      // buffering or error must not overwrite even a paused owner's state.
+      var ownerRunning = active?.isConnected && !active.paused && !active.ended && !active.error;
+      var mayTakeOver = status === 'playing' &&
+        (!progress || (!ownerRunning && !media.paused && !media.ended && !media.error));
+      if (media === pinned || mayTakeOver) {
         activeMedia = new WeakRef(media);
         lastTime = 0;
+        lastMetadataSignature = '';
+      } else if (activeMedia) {
+        // Preserve startup diagnostics for a sole replacement after removal of
+        // the original. With multiple retained players, wait for real playback.
+        if (active?.isConnected || progress || status === 'paused' ||
+            document.querySelectorAll('video,audio').length !== 1) return;
+      } else if (progress && document.querySelectorAll('video,audio').length !== 1) {
+        return;
       }
     }
     // Rejected updates must not consume the current player's reporting interval.
@@ -81,7 +93,15 @@
     reportRoute(e.target, false);
   }, true);
   ['loadstart', 'emptied', 'ended'].forEach(function (name) {
-    document.addEventListener(name, function (e) { reportRoute(e.target, true); }, true);
+    document.addEventListener(name, function (e) {
+      if (activeMedia?.deref() === e.target && name !== 'ended') {
+        // Reused elements get a fresh reporting interval and metadata even if
+        // the provider keeps the same page URL and title.
+        lastTime = 0;
+        lastMetadataSignature = '';
+      }
+      reportRoute(e.target, true);
+    }, true);
   });
   window.addEventListener('pagehide', function () { reportRoute(activeMedia?.deref(), true); });
   document.addEventListener('waiting', function (e) { send('buffering', e.target); }, true);

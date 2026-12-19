@@ -186,3 +186,86 @@ test('pagehide expires the active video route without publishing a media URL',t=
   w.dispatchEvent(new w.Event('pagehide'));
   assert.equal(messages.at(-1).type,'airPlayVideoStatus'); assert.equal(messages.at(-1).routed,false);
 });
+
+for (const [provider,url] of [
+  ['Instagram','https://www.instagram.com/reel/example/'],
+  ['TikTok','https://www.tiktok.com/@example/video/123'],
+  ['Reddit','https://www.reddit.com/r/example/comments/abc/post/']
+]) {
+  test(provider+' ignores stale sibling events after the owning video pauses',t=>{
+    const {first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    emit(second,'playing');
+    second.paused=true;
+    emit(second,'pause');
+    first.paused=true;
+    for (const event of ['pause','waiting','stalled','error','timeupdate']) emit(first,event);
+    assert.deepEqual(messages.map(m=>[m.status,m.position]),[
+      ['playing',14],['playing',71],['paused',71]
+    ]);
+    first.paused=false;
+    emit(first,'playing');
+    assert.equal(messages.at(-1).position,14,'an actual playing event can take ownership');
+  });
+
+  test(provider+' adopts a running replacement on progress and rejects delayed previous-player events',t=>{
+    const {first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    first.paused=true;
+    emit(first,'pause');
+    emit(first,'timeupdate'); // consume the previous player's reporting interval
+    routeFlags(second);
+    emit(second,'timeupdate');
+    assert.equal(messages.at(-1).position,71,'replacement gets its own reporting interval');
+    assert.equal(messages.at(-1).airPlayVideoRouted,true,'replacement is the current owner in the bridge');
+    assert.ok(messages.at(-1).metadata,'ownership change refreshes metadata even on the same page');
+    const count=messages.length;
+    first.paused=false;
+    emit(first,'waiting');
+    emit(first,'timeupdate');
+    emit(first,'error');
+    assert.equal(messages.length,count);
+  });
+
+  test(provider+' refreshes progress and metadata after the active element reloads',t=>{
+    const {first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    emit(first,'timeupdate');
+    const count=messages.length;
+    emit(second,'emptied');
+    emit(first,'timeupdate');
+    assert.equal(messages.length,count,'unrelated reload must not reset throttling');
+    emit(first,'loadstart');
+    first.currentTime=0;
+    emit(first,'playing');
+    assert.ok(messages.at(-1).metadata,'same-element reload gets a fresh metadata snapshot');
+    const after=messages.length;
+    first.currentTime=1;
+    emit(first,'timeupdate');
+    assert.equal(messages.length,after+1);
+    assert.equal(messages.at(-1).position,1);
+  });
+}
+
+test('a sole replacement can still report startup buffering and errors after the old player is removed',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://m.youtube.com/watch?v=example');
+  emit(first,'playing');
+  first.remove();
+  second.paused=true;
+  emit(second,'waiting');
+  emit(second,'error');
+  assert.deepEqual(messages.slice(-2).map(m=>[m.status,m.position]),[['buffering',71],['error',71]]);
+  second.paused=false;
+  emit(second,'playing');
+  assert.equal(messages.at(-1).status,'playing');
+});
+
+test('initial paused seek on a sole player still reports its position',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://m.youtube.com/watch?v=example');
+  second.remove();
+  first.paused=true;
+  first.currentTime=30;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,30);
+  assert.equal(messages.at(-1).status,'paused');
+});

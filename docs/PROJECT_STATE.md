@@ -1,5 +1,9 @@
 # Project State
 
+## QF-142 — Feed playback status ownership (2026-12-19)
+
+Instagram, TikTok and Reddit fixtures reproduced stale sibling pause/buffering/error/progress events after the owning video paused, missed progress-only takeover by a running replacement, and stale metadata/throttling on same-element reloads. The shared bridge now keeps ownership until real playback or eligible recovery, refreshes the reporting interval and metadata, and preserves sole-player startup/seek diagnostics. Signed-in feed scrolling, WebKit event timing, history accuracy and VoiceOver remain unverified.
+
 ## QF-141 — Music dock and background audio ownership (2026-12-19)
 
 Spotify, Pandora and Amazon Music fixtures reproduced stale dock commands after exposed audio source changes, same-source reloads and identical-source element replacement, plus stale background playback snapshots. Dock ownership now includes observable media identity and reload events, without requiring an exposed element or replacing provider controls. Background capture expires only the reloaded media's snapshot. Signed-in playback, opaque players, queue transitions, background timing and VoiceOver remain unverified.

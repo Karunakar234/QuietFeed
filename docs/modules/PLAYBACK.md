@@ -1,5 +1,9 @@
 # Playback
 
+## QF-142 — Feed playback status ownership (2026-12-19)
+
+PlaybackStatus ignores nonowner pause, buffering, error and paused-progress events while an established player is connected, even when paused. A playing event can take over; an unpaused progress event can recover ownership only when the previous player is not running. Initial sole-player seeks and startup diagnostics for a sole replacement after removal are preserved. Ownership changes and loadstart/emptied on the current element refresh the five-second progress interval and page metadata signature. The bridge rejects disconnected targets, uses local weak references, and does not start or stop provider videos. Nine new Instagram/TikTok/Reddit fixtures and two compatibility cases pass; actual feed behavior and history accuracy require signed-in device checks.
+
 ## QF-141 — Music dock and background audio ownership (2026-12-19)
 
 Music dock transport remains provider-owned. When audio is exposed in the document, compare observed element references and source URLs locally, preferring active audio and falling back to a sole candidate. Explicit previews and ad containers are excluded from this ownership signal. Same-source loadstart/emptied on an observed element invalidates the token. Providers with detached or opaque media retain the existing DOM-control and metadata checks. One per-document background resource event guard deletes only the reloaded media's snapshot; fresh captures can observe current playback. No provider playback is forced, and source URLs are not returned to Swift. The nine regressions cover Spotify, Pandora and Amazon Music; live provider behavior remains unverified.

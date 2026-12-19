@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-142 — Feed playback status ownership (2026-12-19)
+
+25/25 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24, jsdom 24.1.3). Nine new regression fixtures failed before the fix and passed afterward for Instagram, TikTok and Reddit. Two compatibility cases check sole-player startup errors and initial paused seek. Existing metadata, pin and routed-video fixtures pass. Native build, live sign-in and device checks not run.
+
 ## QF-141 — Music dock and background audio ownership (2026-12-19)
 
 450/450 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24, jsdom 24.1.3). All nine new provider fixtures failed against the latest baseline and passed after the fix. Native build, signed-in playback, background audio sessions and device checks not run.

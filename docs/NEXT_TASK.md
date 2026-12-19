@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-142 — Feed playback status ownership (2026-12-19)
+
+Review X, Threads and LinkedIn inline video status across post navigation, dialogs and retained players, including stale page metadata after same-document routing. On a signed-in iPhone verify Instagram, TikTok and Reddit feed scrolling, rapid video replacement, playback history and VoiceOver. Keep earlier provider and CarPlay signing/Siri/vehicle checks pending.
+
 ## QF-141 — Music dock and background audio ownership (2026-12-19)
 
 Review Instagram, TikTok and Reddit playback status ownership when feed videos are retained, recycled or replaced during scrolling. On a signed-in iPhone verify Spotify, Pandora and Amazon Music track transitions, queue controls, background audio and VoiceOver. Keep earlier provider checks and CarPlay signing/Siri/vehicle validation pending.
