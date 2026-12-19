@@ -701,3 +701,100 @@ test('Pluto on-demand replacement still reports startup diagnostics after detach
   emit(second,'playing');
   assert.equal(messages.at(-1).metadata.url,w.location.href);
 });
+
+for (const [provider,url,next] of [
+  ['aha','https://www.aha.video/episode/series-one/episode-1','/episode/series-two/episode-1'],
+  ['ETV Win','https://www.etvwin.com/shows/series-one/episode-1','/shows/series-two/episode-1'],
+  ['Sun NXT','https://www.sunnxt.com/episode/series-one/episode-1','/episode/series-two/episode-1']
+]) {
+  test(provider+' rejects late episode events even when the episode slug is reused by another series',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+    for (const event of ['timeupdate','pause','waiting','stalled','error']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' rejects late episode events on return to the catalog',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'','/');
+    emit(first,'pause');
+    emit(first,'timeupdate');
+    emit(first,'error');
+    assert.equal(messages.length,1);
+  });
+
+  test(provider+' preserves the owner behind provider control panels and rejects preview/hidden contenders',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    const panel=w.document.createElement('div');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-label','Audio and subtitles');
+    w.document.body.append(panel);
+    second.setAttribute('data-preview','true');
+    emit(second,'playing');
+    second.removeAttribute('data-preview');
+    second.style.visibility='hidden';
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    first.paused=true;
+    emit(first,'pause');
+    assert.equal(messages.at(-1).status,'paused');
+    assert.equal(messages.at(-1).position,14);
+    panel.remove();
+    second.style.visibility='';
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' releases a retained pin when the owner becomes a preview',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc,invalidated:false};
+    emit(second,'playing');
+    assert.equal(messages.length,1,'the valid pin is still respected');
+    first.dataset.testid='preview';
+    emit(second,'timeupdate');
+    assert.equal(messages.at(-1).type,'playbackStatus');
+    assert.equal(messages.at(-1).position,71);
+    assert.equal(messages.filter(m=>m.type==='airPlayVideoStatus').length,1);
+    const count=messages.length;
+    emit(first,'playing');
+    assert.equal(messages.length,count);
+  });
+
+  test(provider+' permits real playback on a reused element and preserves tracking and fragment navigation',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(first,'loadstart');
+    first.currentTime=0;
+    emit(first,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    assert.equal(messages.at(-1).position,0);
+    w.history.replaceState({},'',next+'/?ref=example#captions');
+    first.currentTime=1;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,1);
+  });
+
+  test(provider+' preserves sole replacement startup diagnostics after navigation',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    first.remove();
+    w.history.pushState({},'',next);
+    second.paused=true;
+    emit(second,'waiting');
+    emit(second,'error');
+    assert.deepEqual(messages.slice(-2).map(m=>m.status),['buffering','error']);
+    second.paused=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+}

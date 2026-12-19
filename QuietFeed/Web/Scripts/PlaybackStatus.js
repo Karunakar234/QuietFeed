@@ -35,7 +35,10 @@
   var tubiHost = /(^|\.)tubitv\.com$/.test(location.hostname);
   var plutoHost = /(^|\.)pluto\.tv$/.test(location.hostname);
   var liveGuideHost = tubiHost || plutoHost;
-  var streamingHost = primeHost || liveGuideHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
+  // Regional VOD providers use full content paths (including series parents).
+  // Keep the pathname guard when returning to their catalog as well.
+  var regionalVodHost = /(^|\.)(aha\.video|etvwin\.com|sunnxt\.com)$/.test(location.hostname);
+  var streamingHost = primeHost || liveGuideHost || regionalVodHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);

@@ -1,5 +1,9 @@
 # Playback
 
+## QF-149 — Regional on-demand playback ownership (2026-12-19)
+
+The registered aha.video, etvwin.com and sunnxt.com hosts now use the shared streaming route/preview/visibility and recycled-pin guards. Use the complete pathname rather than the final episode slug, since WatchLaterHandoff also retains parent identity for these providers. A catalog path change receives the same stale-status guard as an episode change; ordinary query, fragment and trailing-slash changes do not. Actual fresh playing can establish a reused or replacement owner. The bridge does not modify media, account state or provider controls. Same-path episode navigation and native route/metadata timing remain device-dependent.
+
 ## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
 
 Tubi and Pluto TV use the streaming preview/visibility and recycled-pin guards. Their local route key follows the existing WatchLaterHandoff markers (Tubi movies/tv-shows; Pluto live-tv/movies/episodes) with a recognized ID, ignoring slug, query and fragment changes. A URL with no recognized ID permits a retained owner's status and does not clear its last known key; a different recognized ID requires fresh playing when the old owner remains connected. The bridge never changes the provider's media or controls. Unknown live paths and same-series episode IDs cannot establish distinct ownership; a continuous channel change without a fresh playing event may defer status until the provider emits one. Actual provider route/event timing and native history remain device checks.

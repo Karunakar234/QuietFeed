@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-149 — Regional on-demand playback ownership (2026-12-19)
+
+108/108 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Twelve regression fixtures failed on baseline and passed after the fix; six compatibility fixtures cover reused players, same-route tracking/fragment/trailing-slash changes and detached-player startup diagnostics. PlaybackStatus syntax and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
 
 90/90 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Nine new regressions failed on baseline and passed after the fix; three compatibility fixtures cover continuous Tubi guide playback, same-ID slug changes and Pluto detached-player startup diagnostics. The Pluto guide regression also verifies ongoing progress and AirPlay status while the guide is open. PlaybackStatus syntax and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-149 — Regional on-demand playback ownership (2026-12-19)
+
+Extend the streaming playback status guard to aha, ETV Win and Sun NXT primary domains. Reject stale episode/catalog transitions and marked/hidden competing takeover; release recycled preview pins while preserving provider control panels and valid pins. No provider playback or restrictions are modified.
+
 ## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
 
 Protect Tubi and Pluto TV playback reporting from stale recognized content identities, hidden competing players and marked previews, including recycled pins. Preserve continuous status through guide/catalog navigation without a recognized ID and same-ID slug changes. Leave provider playback, controls and restrictions unchanged.

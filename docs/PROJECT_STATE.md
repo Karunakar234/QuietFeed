@@ -1,5 +1,9 @@
 # Project State
 
+## QF-149 — Regional on-demand playback ownership (2026-12-19)
+
+aha, ETV Win and Sun NXT fixtures reproduced stale episode and AirPlay signals after path changes, stale status on catalog return, takeover by hidden/marked preview players and replacement progress suppressed by a recycled preview pin. Their registered primary domains now use the existing streaming ownership guard. Full pathname retains parent series identity even when episode slugs match. Tracking, fragment and trailing-slash changes, current-owner control panels, reused-player playback and detached-player startup diagnostics remain covered. Native route timing, same-path episode changes, region-dependent sign-in/search, actual history, provider controls, mini-player recovery and VoiceOver remain unverified. CarPlay appearance remains blocked on unverified approval/signing and device installation, not resolved by this playback update.
+
 ## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
 
 Tubi and Pluto TV fixtures reproduced stale playback and AirPlay status being sent against different recognized content IDs, marked preview/hidden competitors taking ownership, and recycled preview pins blocking replacement progress. Extend the streaming guard to their primary hosts, using the existing WatchLaterHandoff content markers rather than arbitrary pathname changes. A guide or catalog without a recognized ID does not invalidate an active player or erase its last known identity; same-ID slug, tracking and fragment changes remain eligible. Native live-channel timing, unrecognized routes, episode changes under the same series ID, history accuracy, mini-player recovery and VoiceOver remain unverified.

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-149 — Regional on-demand playback ownership (2026-12-19)
+
+Review ZEE5, Apple TV and Crunchyroll playback ownership during title/episode changes, catalog return, retained previews and mini-player recovery. On a signed-in iPhone verify aha, ETV Win and Sun NXT playback, provider controls, history, region-dependent sign-in/search and VoiceOver. CarPlay is reported not appearing on the vehicle: default signing still lacks a CarPlay entitlement; Apple approval for the app ID and matching provisioning profile, installed signed build and vehicle checks are pending. Do not enable an unapproved entitlement; see modules/CARPLAY.md. Keep earlier device gaps pending.
+
 ## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
 
 Review aha, ETV Win and Sun NXT playback ownership and history across recognized title and episode transitions, retained players, provider controls and mini-player recovery. On a signed-in iPhone verify Tubi and Pluto TV continuous live playback through guide navigation, channel/title switching (including reused media elements), history accuracy, actual provider controls, mini-player and VoiceOver. Keep all earlier provider and CarPlay entitlement/Siri/vehicle checks pending.
