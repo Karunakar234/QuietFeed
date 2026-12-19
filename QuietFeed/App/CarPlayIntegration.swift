@@ -11,6 +11,14 @@ enum QuietFeedCarPlaySigningMode: String {
     }
 }
 
+enum QuietFeedCarPlayVoiceMatch: Equatable {
+    case match(UUID), invalid, noMatch, ambiguous
+}
+
+enum QuietFeedCarPlayVoiceCommand: String, CaseIterable, Sendable {
+    case resume, pause, next, previous
+}
+
 /// CarPlay presents media only through Apple's system-controlled interface.
 /// Keep account pages, feeds, and provider web views on the phone.
 enum QuietFeedCarPlayPolicy {
@@ -41,6 +49,25 @@ enum QuietFeedCarPlayPolicy {
         return phase == .playing || phase == .paused || phase == .buffering
     }
 
+    /// Prefer a unique exact match; never guess between similarly named tracks.
+    static func voiceMatch(_ query: String, tracks: [(id: UUID, title: String)],
+                           locale: Locale = .current) -> QuietFeedCarPlayVoiceMatch {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 200 else { return .invalid }
+        func normalized(_ text: String) -> String {
+            text.trimmingCharacters(in: .whitespacesAndNewlines)
+                .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale)
+        }
+        let key = normalized(trimmed)
+        guard !key.isEmpty else { return .invalid }
+        let exact = tracks.filter { normalized($0.title) == key }
+        if exact.count == 1 { return .match(exact[0].id) }
+        if exact.count > 1 { return .ambiguous }
+        let partial = tracks.filter { normalized($0.title).contains(key) }
+        if partial.count == 1 { return .match(partial[0].id) }
+        return partial.isEmpty ? .noMatch : .ambiguous
+    }
+
     static func adjacentTrack(in ids: [UUID], current: UUID, offset: Int) -> UUID? {
         guard offset == -1 || offset == 1, let index = ids.firstIndex(of: current),
               ids.indices.contains(index + offset) else { return nil }
@@ -54,6 +81,20 @@ import CoreMedia
 import MediaPlayer
 import Observation
 
+enum QuietFeedCarPlayVoiceError: Error, LocalizedError {
+    case unavailable, invalidQuery, noMatch, ambiguous, playbackUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: "QuietFeed audio is not available in a connected CarPlay session."
+        case .invalidQuery: "Enter a track title between 1 and 200 characters."
+        case .noMatch: "No imported audio matches that title."
+        case .ambiguous: "More than one imported track matches. Try a more specific title."
+        case .playbackUnavailable: "That audio playback action is unavailable."
+        }
+    }
+}
+
 /// References to the objects already composed in StillfeedApp. No second
 /// WebView, media library, player or provider account store is created.
 @MainActor
@@ -66,6 +107,37 @@ final class QuietFeedCarPlayServices {
         init(_ value: PlayerSession) { self.value = value }
     }
     private var sessions: [SessionReference] = []
+    private final class SceneReference {
+        weak var value: QuietFeedCarPlaySceneDelegate?
+        init(_ value: QuietFeedCarPlaySceneDelegate) { self.value = value }
+    }
+    private var voiceScenes: [SceneReference] = []
+
+    func registerVoiceScene(_ scene: QuietFeedCarPlaySceneDelegate) {
+        voiceScenes.removeAll { $0.value == nil || $0.value === scene }
+        voiceScenes.append(SceneReference(scene))
+    }
+
+    func unregisterVoiceScene(_ scene: QuietFeedCarPlaySceneDelegate) {
+        voiceScenes.removeAll { $0.value == nil || $0.value === scene }
+    }
+
+    private func voiceScene() throws -> QuietFeedCarPlaySceneDelegate {
+        let connected = voiceScenes.compactMap(\.value).filter(\.isConnected)
+        guard connected.count == 1, let scene = connected.first, canSelectOffline else {
+            throw QuietFeedCarPlayVoiceError.unavailable
+        }
+        return scene
+    }
+
+    func playImportedAudio(named query: String) throws {
+        try voiceScene().playImportedAudio(named: query)
+    }
+
+    func controlImportedAudio(_ command: QuietFeedCarPlayVoiceCommand) throws {
+        try voiceScene().controlImportedAudio(command)
+    }
+
     private var activeSessions: [PlayerSession] {
         sessions.compactMap(\.value).filter { $0.platform != nil }
     }
@@ -149,6 +221,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
         let list = CPListTemplate(title: "QuietFeed", sections: sections())
         root = list
         interfaceController.setRootTemplate(list, animated: false, completion: nil)
+        services.registerVoiceScene(self)
         observe(connection: connection)
     }
 
@@ -171,6 +244,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
     }
 
     private func disconnect() {
+        services.unregisterVoiceScene(self)
         connection = UUID()
         relinquishAudio(stop: true)
         controller = nil
@@ -331,6 +405,36 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
               let token = selectedResult.userInfo as? String, let id = searchResults[token],
               select(id) else { return }
         showNowPlaying()
+    }
+
+    var isConnected: Bool { controller != nil }
+
+    func playImportedAudio(named query: String) throws {
+        guard isConnected, canSelectOffline, let audio = services.audio else {
+            throw QuietFeedCarPlayVoiceError.unavailable
+        }
+        switch QuietFeedCarPlayPolicy.voiceMatch(query, tracks: audio.tracks.map { ($0.id, $0.title) }) {
+        case .match(let id):
+            guard select(id) else { throw QuietFeedCarPlayVoiceError.playbackUnavailable }
+        case .invalid: throw QuietFeedCarPlayVoiceError.invalidQuery
+        case .noMatch: throw QuietFeedCarPlayVoiceError.noMatch
+        case .ambiguous: throw QuietFeedCarPlayVoiceError.ambiguous
+        }
+    }
+
+    func controlImportedAudio(_ command: QuietFeedCarPlayVoiceCommand) throws {
+        let action: Command
+        switch command {
+        case .resume: action = .play
+        case .pause: action = .pause
+        case .next: action = .next
+        case .previous: action = .previous
+        }
+        // Reuse the existing owner, privacy and revision checks. Never direct
+        // this command to a phone-owned track or a provider's WebView.
+        guard handle(action, revision: commandRevision) else {
+            throw QuietFeedCarPlayVoiceError.playbackUnavailable
+        }
     }
 
     @discardableResult

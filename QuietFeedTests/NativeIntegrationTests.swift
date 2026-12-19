@@ -152,3 +152,28 @@ struct CarPlayVideoPolicyTests {
         }
     }
 }
+
+@Suite("CarPlay voice audio policy")
+struct CarPlayVoicePolicyTests {
+    @Test("Title matching prefers an exact normalized match over a partial match")
+    func exactAndPartial() {
+        let a = UUID(), b = UUID()
+        let tracks = [(id: a, title: "Café"), (id: b, title: "Café Morning")]
+        let locale = Locale(identifier: "en_US")
+        #expect(QuietFeedCarPlayPolicy.voiceMatch("  CAFE ", tracks: tracks, locale: locale) == .match(a))
+        #expect(QuietFeedCarPlayPolicy.voiceMatch("morning", tracks: tracks, locale: locale) == .match(b))
+    }
+
+    @Test("Ambiguous titles and invalid commands do not choose a track")
+    func failClosed() {
+        let tracks = [(id: UUID(), title: "Evening One"), (id: UUID(), title: "Evening Two")]
+        #expect(QuietFeedCarPlayPolicy.voiceMatch("evening", tracks: tracks) == .ambiguous)
+        #expect(QuietFeedCarPlayPolicy.voiceMatch("missing", tracks: tracks) == .noMatch)
+        #expect(QuietFeedCarPlayPolicy.voiceMatch("  ", tracks: tracks) == .invalid)
+        #expect(QuietFeedCarPlayPolicy.voiceMatch(String(repeating: "a", count: 201), tracks: tracks) == .invalid)
+        #expect(QuietFeedCarPlayPolicy.voiceMatch("same", tracks: [
+            (UUID(), "Same"), (UUID(), "SAME")
+        ]) == .ambiguous)
+        #expect(QuietFeedCarPlayVoiceCommand.allCases.map(\.rawValue) == ["resume", "pause", "next", "previous"])
+    }
+}

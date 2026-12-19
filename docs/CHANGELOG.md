@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
+
+Added background imported-audio search and transport actions for user-created Siri shortcuts. Existing connected CarPlay scene, local library and remote-command ownership are reused. Ambiguous matches do not start playback.
+
 ## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
 
 Added provider AirPlay route chooser, routed-video lifecycle signals and iOS 27 system video presentation in a separately approved CarPlay signing mode. System restrictions remain authoritative.

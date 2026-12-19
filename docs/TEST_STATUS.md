@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
+
+7/7 passed: `python3 -B Tests/static/test_carplay_configuration.py -v` (six configuration checks and one new static intent/shortcut-capacity guard). Added two native policy tests for title matching, ambiguity, invalid input and command identifiers; not run. No iOS build, Siri, signed device or vehicle checks.
+
 ## YouTube card polish (2026-12-18)
 
 55/55 passed with Node and jsdom across both YouTube skin adapters and rounded-content. git diff --check passed. Chromium executable unavailable. Xcode and live iPhone checks pending.

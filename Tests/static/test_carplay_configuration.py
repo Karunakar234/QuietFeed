@@ -1,5 +1,6 @@
 """Non-build validation of CarPlay opt-in signing and scene configuration."""
 import plistlib
+import re
 import unittest
 from pathlib import Path
 
@@ -46,6 +47,23 @@ class CarPlayConfigurationTests(unittest.TestCase):
     def test_video_mode_requires_explicit_build_setting(self):
         info = plist("QuietFeed/Info.plist")
         self.assertEqual(info["QuietFeedCarPlayMode"], "$(QUIETFEED_CARPLAY_MODE)")
+
+    def test_voice_actions_are_background_audio_actions_not_foreground_routes(self):
+        source = (ROOT / "QuietFeed/App/AppIntents.swift").read_text()
+        for name, action in (
+            ("PlayImportedCarPlayAudioIntent", "playImportedAudio(named: query)"),
+            ("ControlImportedCarPlayAudioIntent", "controlImportedAudio(command)"),
+        ):
+            match = re.search(r"struct " + name + r": AudioPlaybackIntent \{(.*?)\n\}", source, re.S)
+            self.assertIsNotNone(match)
+            body = match.group(1)
+            self.assertIn("supportedModes: IntentModes { .background }", body)
+            self.assertIn("QuietFeedCarPlayServices.shared." + action, body)
+            self.assertNotIn("IntentRouter", body)
+        provider = source.split("struct QuietFeedShortcuts: AppShortcutsProvider", 1)[1]
+        self.assertLessEqual(provider.count("AppShortcut("), 10)
+        self.assertNotIn("PlayImportedCarPlayAudioIntent", provider)
+        self.assertNotIn("ControlImportedCarPlayAudioIntent", provider)
 
     def test_background_audio_and_existing_url_scheme_remain_configured(self):
         info = plist("QuietFeed/Info.plist")

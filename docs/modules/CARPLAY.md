@@ -14,6 +14,14 @@ An opt-in iOS 27 CarPlay video scene reads `CPSessionConfiguration.supportsVideo
 
 Video providers include YouTube, YouTube Music music videos and the existing streaming-video registry (Netflix, Prime Video, Disney+, Hulu, HBO Max, etc.). This is eligibility only. Provider restrictions, signed-in playback, geographic restrictions, DRM and AirPlay support still determine actual playback. Facebook/Instagram feeds stay on the phone. The existing media player and account sessions are reused.
 
+## Hands-free imported audio (QF-CARPLAY-003)
+
+Two background [AudioPlaybackIntent](https://developer.apple.com/documentation/appintents/audioplaybackintent) actions are defined for Shortcuts: **Play Imported CarPlay Audio** and **Control Imported CarPlay Audio**. They reuse the existing connected scene and audio library. A unique exact title match takes precedence; otherwise only a unique partial match is accepted. Empty, oversized, ambiguous or unmatched queries never start playback. Titles are not logged by these actions.
+
+After installing an approved audio build, open Shortcuts on the iPhone while parked, add the Play Imported CarPlay Audio action, set the title to Ask Each Time, and name the shortcut (for example, "Play QuietFeed audio"). For transport, add the Control Imported CarPlay Audio action and choose Resume, Pause, Next Track or Previous Track, then name each shortcut. Invoke by name with Siri where the system permits. QuietFeed retains its existing ten automatic App Shortcuts; these new actions are intended for user-created shortcuts. Native Siri media-domain discovery and invocation from CarPlay have not been verified.
+
+Both actions require exactly one connected CarPlay scene, the existing audio entitlement mode, completed onboarding, no App Lock or blocking Focus, and no active website session. Transport commands also require the CarPlay scene to own the current imported track. No provider website is opened, no remote catalog is queried, and no video route is started.
+
 ## Enable on an approved iPhone
 
 1. Request the audio category at [Apple's CarPlay entitlement form](https://developer.apple.com/contact/carplay) for the QuietFeed app ID.
@@ -28,11 +36,12 @@ Apple guides: [Preparing your iOS app](https://developer.apple.com/documentation
 
 - Native compile and signed iPhone launch, regular phone scene, iPad multi-window isolation, cold CarPlay launch without a phone scene, reconnect.
 - Imported audio list/search, repeated taps, missing tracks, steering-wheel commands, audio interruptions, switching to a phone website, external audio routing, Now Playing and stale commands.
+- User-created Siri shortcut discovery and title prompts, ambiguity, unavailable or multiple scenes, video-only signing, stale/unowned tracks and transport.
 - App Lock, onboarding, Focus and account isolation. Disconnect must only stop audio acquired by the CarPlay scene.
 - Validate websites individually. Capability matrix entries alone do not establish playable website audio.
 - Verify the route picker with an actual AirPlay video receiver and vehicle. Start a permitted provider video on the phone while parked and choose the car display. Check the Current video row on the approved video build. Test system-driven video-to-audio fallback in CarPlay Simulator, then with a stationary test setup or passenger/second tester following the vehicle manufacturer's safety procedures. Verify no video appears when the system disallows it.
-- Verify YouTube, YouTube Music, Netflix, Prime Video, Disney+, and each remaining streaming provider individually. Siri media intents, provider catalog browsing, saved website items and any separately supported passenger display remain pending. See [Apple's overview](https://developer.apple.com/carplay/), [WWDC26](https://developer.apple.com/videos/play/wwdc2026/212/) and [session capability documentation](https://developer.apple.com/documentation/carplay/cpsessionconfiguration/supportsvideoplayback).
+- Verify YouTube, YouTube Music, Netflix, Prime Video, Disney+, and each remaining streaming provider individually. Native Siri media-domain intents, provider catalog browsing, saved website items and any separately supported passenger display remain pending. See [Apple's overview](https://developer.apple.com/carplay/), [WWDC26](https://developer.apple.com/videos/play/wwdc2026/212/) and [session capability documentation](https://developer.apple.com/documentation/carplay/cpsessionconfiguration/supportsvideoplayback).
 
 ## Tests
 
-`python3 -B Tests/static/test_carplay_configuration.py -v` verifies scene and signing plist consistency and preservation of background audio and URL routing. `node --test Tests/js/playback-metadata.test.js` tests wireless video lifecycle and ignored stale media events. CarPlay policy cases in NativeIntegrationTests require Xcode and remain unexecuted until builds are permitted.
+`python3 -B Tests/static/test_carplay_configuration.py -v` verifies scene and signing plist consistency and preservation of background audio and URL routing, and the new background audio action wiring and shortcut count. `node --test Tests/js/playback-metadata.test.js` tests wireless video lifecycle and ignored stale media events. CarPlay policy cases in NativeIntegrationTests require Xcode and remain unexecuted until builds are permitted.

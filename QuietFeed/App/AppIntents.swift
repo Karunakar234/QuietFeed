@@ -465,6 +465,49 @@ struct OpenPlatformSessionsIntent: AppIntent {
     }
 }
 
+#if os(iOS) && canImport(CarPlay)
+extension QuietFeedCarPlayVoiceCommand: AppEnum {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "CarPlay Audio Action"
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
+        .resume: "Resume", .pause: "Pause", .next: "Next Track", .previous: "Previous Track"
+    ]
+}
+
+/// Available as actions in Shortcuts. Keep the existing ten automatic app
+/// shortcuts; the user can create and name their own Siri shortcut.
+struct PlayImportedCarPlayAudioIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play Imported CarPlay Audio"
+    static let description = IntentDescription("Finds a unique imported track by title in a connected QuietFeed CarPlay audio session.")
+    static var supportedModes: IntentModes { .background }
+    @Parameter(title: "Track Title") var query: String
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Play imported CarPlay audio named \(\.$query)")
+    }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        try QuietFeedCarPlayServices.shared.playImportedAudio(named: query)
+        return .result()
+    }
+}
+
+struct ControlImportedCarPlayAudioIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Control Imported CarPlay Audio"
+    static let description = IntentDescription("Resumes, pauses or changes the imported track owned by the current QuietFeed CarPlay session.")
+    static var supportedModes: IntentModes { .background }
+    @Parameter(title: "Action") var command: QuietFeedCarPlayVoiceCommand
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("\(\.$command) imported CarPlay audio")
+    }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        try QuietFeedCarPlayServices.shared.controlImportedAudio(command)
+        return .result()
+    }
+}
+#endif
+
 struct QuietFeedShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

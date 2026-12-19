@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
+
+Verify action discovery in Shortcuts and Siri on an approved signed CarPlay audio build: title prompt, unique/ambiguous/missing matches, pause/resume/next/previous, disconnected/reconnected scenes, App Lock, blocking Focus, video-only mode and phone-owned or website playback. Do not claim provider voice search. Until builds and vehicle access are permitted, continue ZEE5/Apple TV mini-player review (QF-138). Saved website items, provider catalog and native media-domain Siri intents remain pending.
+
 ## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
 
 Validate the video route picker, routed-video row, vehicle-controlled audio fallback and signing modes once an approved Apple profile and iPhone/head unit are available. Continue the independent provider rotation (ZEE5 and Apple TV) until then. Siri media intents and saved-media/catalog browsing remain pending.

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
+
+Two background AudioPlaybackIntent actions let user-created Siri shortcuts search imported audio by unique title and control the current CarPlay-owned imported track. No connected scene, multiple scenes, App Lock, Focus blocking, web-session ownership and video-only mode fail closed. No automatic shortcut slots, provider catalogs or signing changes. Source and seven static checks only; native and Siri execution pending.
+
 ## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
 
 QF-CARPLAY-002 adds an AirPlay picker for eligible active video pages and a system CarPlay video row for an already-routed video in compatible sessions. Video-only signing opt-in; combined mode requires matching Apple approval. No native builds, receiver, vehicle or live provider checks.
