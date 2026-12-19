@@ -2163,6 +2163,49 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
 
 for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
   if (!['tubi','pluto_tv'].includes(id)) continue;
+  test(id+' preserves the channel filter when searching the full catalog',async t=>{
+    const w=page('<video></video><input type="search" placeholder="Search channels" value="sports">'+
+      '<header><input type="search" placeholder="Search channels, movies and shows"></header>',base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    const events=[];
+    w.document.oninput=e=>events.push(e.target);
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.deepEqual(events,[w.document.querySelector('header input')]);
+    assert.equal(w.document.querySelector('input').value,'sports');
+    assert.equal(video.paused,false);
+  });
+
+  test(id+' ignores the guide search launcher and opens the catalog',async t=>{
+    const w=page('<span id="guide">Live TV Guide</span><section role="region" aria-labelledby="guide">'+
+      '<div role="search"><button aria-label="Search"></button></div></section><header><button aria-label="Search"></button></header>',base_url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.onclick=e=>{
+      hits.push(e.target.parentElement.tagName);
+      e.target.insertAdjacentHTML('afterend','<input type="search">');
+    };
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.deepEqual(hits,['HEADER']);
+  });
+
+  test(id+' cancels a catalog query when focus switches to the guide',async t=>{
+    const w=page('<div role="tabpanel" aria-label="Browse"><input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>input.parentElement.setAttribute('aria-label','Channel Guide');
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(input.value,'');
+  });
+
+  test(id+' leaves a guide search dialog and the header behind it untouched',async t=>{
+    const w=page('<header><input type="search"></header><div role="dialog" aria-label="Search the TV guide">'+
+      '<input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.ok(Array.from(w.document.querySelectorAll('input')).every(el=>!el.value));
+  });
+
   for (const change of ['channel','video','player','preview','interruption','panel','expanded','unchanged']) {
     test(id+' rechecks the player guide before pressing it: '+change,t=>{
       const w=page('<div class="video-player"><video></video><div role="toolbar">'+

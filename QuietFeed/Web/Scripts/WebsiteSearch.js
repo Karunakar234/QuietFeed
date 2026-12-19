@@ -81,9 +81,24 @@ try {
   // A player can keep its language filter mounted beside the catalog header.
   const languageSearch = /^(?:open\s+)?search\s+(?:for\s+|in\s+)?(?:subtitles|captions|audio tracks|(?:audio |subtitle )?languages)\b/i;
   const languagePanel = /^(?:audio (?:&|and) (?:subtitles|captions)|subtitles|closed captions|audio languages|subtitle languages)$/i;
+  // Match channel-only filters, not catalog labels like "Search channels, movies and shows".
+  const liveGuide = expectedHost==='tubitv.com' || expectedHost==='pluto.tv';
+  const guideSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:the\s+)?(?:(?:live\s+)?channels|(?:(?:live\s+)?tv|channel|program)\s+guide|guide)[.…]*$/i;
+  const guidePanel = /^(?:(?:live\s+)?tv|channel|program)\s+guide$/i;
   const localSearch = el => {
     const scoped = node => [referencedLabel(node),node.getAttribute('aria-label'),node.placeholder,node.title]
-      .some(label=>label && (postSearch.test(label.trim()) || messageSearch.test(label.trim()) || languageSearch.test(label.trim())));
+      .some(label=>{
+        const text=label?.trim();
+        return text && (postSearch.test(text) || messageSearch.test(text) ||
+          languageSearch.test(text) || (liveGuide && guideSearch.test(text)));
+      });
+    if (liveGuide) {
+      const containers='[role="region"],[role="tabpanel"],[role="search"],search';
+      for (let node=el.closest(containers); node; node=node.parentElement?.closest(containers)) {
+        const label=referencedLabel(node) ?? node.getAttribute('aria-label')?.trim() ?? '';
+        if (guidePanel.test(label) || guideSearch.test(label)) return true;
+      }
+    }
     const region=el.closest('[role="search"],search');
     const panel=el.closest('[role="tabpanel"]');
     return scoped(el) || (region && scoped(region)) ||

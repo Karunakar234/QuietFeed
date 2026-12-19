@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-137 — Live guide search (2026-12-18)
+
+WebsiteSearch checks English guide and channel search labels on Tubi and Pluto TV. It walks enclosing search regions and tab panels so a nested search box does not mask the guide label. It checks the field again after focus.
+
 ## QF-136 — Catalog search and subtitle tabs (2026-12-18)
 
 WebsiteSearch checks explicit English language search labels and enclosing audio or subtitle tab panels before and after focus. SiteShortcut rechecks the panel target before treating a tab with aria-selected=true as already open.

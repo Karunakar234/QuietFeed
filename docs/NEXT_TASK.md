@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-137 — Live guide search (2026-12-18)
+
+Review Aha, ETV Win and Sun NXT search and playback when switching languages or episodes. On iPhone verify Tubi and Pluto TV guide filters, keyboard and VoiceOver focus, and playback continuity during catalog search. Keep earlier device checks open.
+
 ## QF-136 — Catalog search and subtitle tabs (2026-12-18)
 
 Review Tubi and Pluto TV guide and channel search during live playback. On iPhone check Hulu, HBO Max, Paramount+ and Peacock catalog search with subtitle panels open, language switching, keyboard dismissal and VoiceOver. Retain earlier device checks.

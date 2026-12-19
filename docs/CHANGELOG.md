@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-137 — Live guide search (2026-12-18)
+
+Catalog search on Tubi and Pluto TV now skips recognized guide controls and preserves channel filters. Combined channel, movie and show searches remain available.
+
 ## QF-136 — Catalog search and subtitle tabs (2026-12-18)
 
 Website search skips recognized subtitle and audio language filters. Panel shortcuts avoid tapping tabs that are already selected.

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-137 — Live guide search (2026-12-18)
+
+Simulated Tubi and Pluto TV guides exposed channel filters to catalog queries. Live guide markup, localization and actual playback continuity remain unverified.
+
 ## QF-136 — Catalog search and subtitle tabs (2026-12-18)
 
 Hulu, HBO Max, Paramount+ and Peacock simulations reproduced catalog queries entering language filters and duplicate taps on selected subtitle tabs. Signed-in playback, localized panel labels and VoiceOver remain unverified.
