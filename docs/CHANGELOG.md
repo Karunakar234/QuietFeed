@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-136 — Catalog search and subtitle tabs (2026-12-18)
+
+Website search skips recognized subtitle and audio language filters. Panel shortcuts avoid tapping tabs that are already selected.
+
 ## QF-135 — Shortcut navigation (2026-12-18)
 
 Pending website shortcuts expire on history traversal or page exit. A shortcut rejected after a URL change cannot be retried when the previous URL returns.

@@ -16,6 +16,7 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-136 Subtitle tabs | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-136 | 415 | 415 | 0 | 0 | Node 24, jsdom, focused checkout. All 16 new cases failed before the fix. No native or live provider tests. |
 | QF-135 Shortcut navigation | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-135 | 399 | 399 | 0 | 0 | Node 24, jsdom, focused checkout. All nine new cases failed before the fix. No native or live provider tests. |
 | QF-134 Search and music controls | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js rounded-content.test.js | 2026-12-18 | QF-134 | 412 | 412 | 0 | 0 | Node 24, jsdom, focused checkout. All eight new tests failed before the fix. No native or live provider tests. |
 | Facebook fixed-width cards | node --test Tests/js/{rounded-content,bundled-scripts}.test.js | 2026-12-18 | this commit | 26 | 26 | 0 | Native build skipped | Simulated DOM and bundle checks. Real WebKit layout pending. |

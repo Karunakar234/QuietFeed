@@ -78,11 +78,16 @@ try {
   const postSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the\s+)?(?:comments|replies)|this\s+(?:post|thread))\b/i;
   // Keep ordinary people search available outside a recipient picker.
   const messageSearch = /^(?:open\s+)?search\s+(?:in\s+(?:(?:this|the)\s+)?(?:conversation|chat)|this\s+(?:conversation|chat)|(?:for\s+)?(?:recipients?|people\s+to\s+message))\b/i;
+  // A player can keep its language filter mounted beside the catalog header.
+  const languageSearch = /^(?:open\s+)?search\s+(?:for\s+|in\s+)?(?:subtitles|captions|audio tracks|(?:audio |subtitle )?languages)\b/i;
+  const languagePanel = /^(?:audio (?:&|and) (?:subtitles|captions)|subtitles|closed captions|audio languages|subtitle languages)$/i;
   const localSearch = el => {
     const scoped = node => [referencedLabel(node),node.getAttribute('aria-label'),node.placeholder,node.title]
-      .some(label=>label && (postSearch.test(label.trim()) || messageSearch.test(label.trim())));
+      .some(label=>label && (postSearch.test(label.trim()) || messageSearch.test(label.trim()) || languageSearch.test(label.trim())));
     const region=el.closest('[role="search"],search');
-    return scoped(el) || (region && scoped(region));
+    const panel=el.closest('[role="tabpanel"]');
+    return scoped(el) || (region && scoped(region)) ||
+      (panel && languagePanel.test(referencedLabel(panel) ?? panel.getAttribute('aria-label')?.trim() ?? ''));
   };
   const searchLabel = el => {
     if (localSearch(el)) return false;

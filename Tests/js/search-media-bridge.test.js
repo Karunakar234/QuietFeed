@@ -1322,6 +1322,49 @@ test('ambiguous video ownership suppresses transport without hiding library navi
 for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
   if (!['hulu','hbo_max','paramount_plus','peacock'].includes(id)) continue;
 
+  test(id+' preserves the subtitle filter during catalog search',async t=>{
+    const w=page('<div role="tabpanel" aria-label="Audio &amp; Subtitles"><input type="search" value="local"></div>'+
+      '<header><input type="search" aria-label="Search titles"></header>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(w.document.querySelector('input').value,'local');
+    assert.equal(w.document.querySelector('header input').value,'film');
+  });
+
+  test(id+' cancels a handoff when focus changes to audio language search',async t=>{
+    const w=page('<input type="search" placeholder="Search titles">',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>{input.placeholder='Search audio languages';};
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(input.value,'');
+  });
+
+  test(id+' keeps a subtitle search dialog separate from catalog search',async t=>{
+    const w=page('<header><input type="search"></header><div role="dialog" aria-labelledby="title">'+
+      '<h2 id="title">Search subtitles</h2><input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.ok(Array.from(w.document.querySelectorAll('input')).every(el=>!el.value));
+  });
+
+  test(id+' avoids reactivating a subtitle tab selected after inspection',t=>{
+    const w=page('<div class="video-player"><video></video><button role="tab" aria-selected="false">Subtitles</button></div>',base_url);
+    t.after(()=>w.close());
+    media(w.document.querySelector('video'));
+    const tab=w.document.querySelector('button');
+    let clicks=0;
+    tab.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Audio & Subtitles']);
+    tab.setAttribute('aria-selected','true');
+    assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+    assert.equal(clicks,0);
+    tab.setAttribute('aria-selected','false');
+    assert.deepEqual(siteItems(w),['Audio & Subtitles']);
+    assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+    assert.equal(clicks,1);
+  });
+
   test(id+' uses referenced labels for library and subtitle controls and rechecks them',t=>{
     const w=page('<span id="list">My List</span><nav><a href="/list" aria-labelledby="list"></a></nav>'+
       '<span id="audio">Audio and</span><span id="cc">Subtitles</span>'+

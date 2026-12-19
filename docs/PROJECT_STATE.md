@@ -1,5 +1,9 @@
 # Project State
 
+## QF-136 — Catalog search and subtitle tabs (2026-12-18)
+
+Hulu, HBO Max, Paramount+ and Peacock simulations reproduced catalog queries entering language filters and duplicate taps on selected subtitle tabs. Signed-in playback, localized panel labels and VoiceOver remain unverified.
+
 ## QF-135 — Shortcut navigation (2026-12-18)
 
 Netflix, Prime Video and Disney+ simulations reproduced stale Next Episode actions after history traversal or page suspension. Signed-in playback and actual WebKit restoration still need device verification. YouTube card and Music layout checks remain pending on iPhone.

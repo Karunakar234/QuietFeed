@@ -135,7 +135,8 @@ if (!!original.matchesPlayer!==!!target.player) return [];
 if (original.matchesPlayer && !original.matchesPlayer(target.player,target.video)) return [];
 if (opensPanel(selection) && !target.heading) {
   if (original.panel!==target.el.getAttribute('aria-controls')) return [];
-  if (target.el.getAttribute('aria-expanded')==='true') return [selection];
+  if (target.el.getAttribute('aria-expanded')==='true' ||
+      target.el.matches('[role="tab"][aria-selected="true"]')) return [selection];
 }
 if (target.heading) target.el.scrollIntoView({block:'center',behavior:'instant'});
 else target.el.click();

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-136 — Catalog search and subtitle tabs (2026-12-18)
+
+WebsiteSearch checks explicit English language search labels and enclosing audio or subtitle tab panels before and after focus. SiteShortcut rechecks the panel target before treating a tab with aria-selected=true as already open.
+
 ## QF-135 — Shortcut navigation (2026-12-18)
 
 SiteShortcut installs one pair of popstate and pagehide listeners per document. They clear the pending menu even if the provider reuses the player and URL. Selection consumes a matching request before URL validation. A mismatched request ID leaves a newer menu available.
