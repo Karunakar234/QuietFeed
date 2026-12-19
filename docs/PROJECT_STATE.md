@@ -1,5 +1,9 @@
 # Project State
 
+## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
+
+QF-CARPLAY-002 adds an AirPlay picker for eligible active video pages and a system CarPlay video row for an already-routed video in compatible sessions. Video-only signing opt-in; combined mode requires matching Apple approval. No native builds, receiver, vehicle or live provider checks.
+
 ## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
 
 QF-CARPLAY-001 implements an audio-only CarPlay foundation. Apple entitlement approval and signed iPhone/vehicle validation are pending. Default signing is unchanged. Offline audio uses the existing library; eligible website sessions use system Now Playing without creating WebViews.

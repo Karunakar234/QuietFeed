@@ -16,6 +16,8 @@ Only executed results are listed as passed.
 
 | Suite | Command/tool | Date | Commit | Total | Passed | Failed | Skipped/Pending | Environment |
 |---|---|---|---|---:|---:|---:|---:|---|
+| QF-CARPLAY-002 route status | node --test Tests/js/playback-metadata.test.js | 2026-12-18 | QF-CARPLAY-002 | 14 | 14 | 0 | 0 | Node 24/jsdom; four new regressions failed on the previous script. No live provider or native tests. |
+| QF-CARPLAY-002 configuration | python3 -B Tests/static/test_carplay_configuration.py -v | 2026-12-18 | QF-CARPLAY-002 | 6 | 6 | 0 | 0 | Python plist checks only; native policy/device tests deferred. |
 | QF-CARPLAY-001 configuration | python3 -B Tests/static/test_carplay_configuration.py -v | 2026-12-18 | QF-CARPLAY-001 | 4 | 4 | 0 | 0 | Python plist checks; native policy and device tests deferred. |
 | QF-138 Media reloads | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-138 | 435 | 435 | 0 | 0 | Node 24, jsdom, focused checkout. All 12 new cases failed before the fix. No native or live provider tests. |
 | QF-137 Guide search | cd Tests/js && node --test search-media-bridge.test.js bundled-scripts.test.js | 2026-12-18 | QF-137 | 423 | 423 | 0 | 0 | Node 24, jsdom, focused checkout. Eight new regression cases. No native or live provider tests. |

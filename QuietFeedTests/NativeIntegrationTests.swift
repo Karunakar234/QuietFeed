@@ -113,3 +113,42 @@ struct CarPlayPolicyTests {
         #expect(!library.isPlaying)
     }
 }
+
+@Suite("CarPlay video eligibility")
+struct CarPlayVideoPolicyTests {
+    @Test("Default and invalid signing modes preserve audio-only behavior")
+    func signingModes() {
+        #expect(QuietFeedCarPlaySigningMode(configuredValue: nil) == .audio)
+        #expect(QuietFeedCarPlaySigningMode(configuredValue: "unexpanded") == .audio)
+        #expect(!QuietFeedCarPlaySigningMode.video.allowsAudio)
+        #expect(QuietFeedCarPlaySigningMode.video.allowsVideo)
+        #expect(QuietFeedCarPlaySigningMode.audioAndVideo.allowsAudio)
+        #expect(QuietFeedCarPlaySigningMode.audioAndVideo.allowsVideo)
+    }
+
+    @Test("Video requires opt-in signing mode, compatible session, routed video and allowed access")
+    func eligibility() {
+        #expect(QuietFeedCarPlayPolicy.canShowVideo(canAccess: true, videoProfile: true,
+            vehicleSupportsVideo: true, routedVideo: true, phase: .playing))
+        #expect(!QuietFeedCarPlayPolicy.canShowVideo(canAccess: false, videoProfile: true,
+            vehicleSupportsVideo: true, routedVideo: true, phase: .playing))
+        #expect(!QuietFeedCarPlayPolicy.canShowVideo(canAccess: true, videoProfile: false,
+            vehicleSupportsVideo: true, routedVideo: true, phase: .playing))
+        #expect(!QuietFeedCarPlayPolicy.canShowVideo(canAccess: true, videoProfile: true,
+            vehicleSupportsVideo: false, routedVideo: true, phase: .playing))
+        #expect(!QuietFeedCarPlayPolicy.canShowVideo(canAccess: true, videoProfile: true,
+            vehicleSupportsVideo: true, routedVideo: false, phase: .playing))
+        #expect(!QuietFeedCarPlayPolicy.canShowVideo(canAccess: true, videoProfile: true,
+            vehicleSupportsVideo: true, routedVideo: true, phase: .completed))
+    }
+
+    @Test("Video providers include streaming services but exclude social and music-only surfaces")
+    func providers() {
+        for id in ["youtube", "youtube_music", "netflix", "amazon_prime", "disney_plus", "apple_tv"] {
+            #expect(QuietFeedCarPlayPolicy.supportsVideoProvider(id))
+        }
+        for id in ["facebook", "instagram", "reddit", "spotify", "pandora"] {
+            #expect(!QuietFeedCarPlayPolicy.supportsVideoProvider(id))
+        }
+    }
+}

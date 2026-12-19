@@ -34,6 +34,19 @@ class CarPlayConfigurationTests(unittest.TestCase):
         self.assertIs(approved.pop("com.apple.developer.carplay-audio"), True)
         self.assertEqual(approved, default)
 
+    def test_video_profile_is_separate_and_preserves_app_group(self):
+        default = plist("QuietFeed/QuietFeed.entitlements")
+        video = plist("Configuration/QuietFeedCarPlayVideo.entitlements")
+        self.assertIs(video.pop("com.apple.developer.carplay-video"), True)
+        self.assertEqual(video, default)
+        project = (ROOT / "QuietFeed.xcodeproj/project.xcproj").read_text()
+        self.assertNotIn("QuietFeedCarPlayVideo.entitlements", project)
+        self.assertNotIn("QUIETFEED_CARPLAY_MODE", project)
+
+    def test_video_mode_requires_explicit_build_setting(self):
+        info = plist("QuietFeed/Info.plist")
+        self.assertEqual(info["QuietFeedCarPlayMode"], "$(QUIETFEED_CARPLAY_MODE)")
+
     def test_background_audio_and_existing_url_scheme_remain_configured(self):
         info = plist("QuietFeed/Info.plist")
         self.assertIn("audio", info["UIBackgroundModes"])

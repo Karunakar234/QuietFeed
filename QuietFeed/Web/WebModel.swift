@@ -27,6 +27,22 @@ final class WebModel: NSObject {
     private(set) var canGoBack = false
     private(set) var canGoForward = false
     private(set) var currentURL: URL?
+    private(set) var airPlayVideoRouted = false
+    private var airPlayVideoAvailable = false
+
+    var canOfferAirPlayVideo: Bool { airPlayVideoAvailable && isAirPlayVideoPage }
+
+    private var isAirPlayVideoPage: Bool {
+        guard !hasShutdown, activeTab == nil, let url = currentURL,
+              let link = WatchLaterLinkValidator.validate(url, platforms: [platform]),
+              link.hasStableContentID else { return false }
+        return QuietFeedCarPlayPolicy.supportsVideoProvider(platform.id)
+    }
+
+    private func clearAirPlayVideoStatus() {
+        airPlayVideoAvailable = false
+        airPlayVideoRouted = false
+    }
     private(set) var facebookNavigationIDs: Set<String> = []
     /// Instagram bottom tabs found in the page (ids only, never routes or names).
     private(set) var instagramNavigationIDs: Set<String> = []
@@ -885,6 +901,7 @@ final class WebModel: NSObject {
                 let value = change.newValue ?? nil
                 MainActor.assumeIsolated {
                     guard let self, !self.hasShutdown else { return }
+                    if self.currentURL != value { self.clearAirPlayVideoStatus() }
                     self.currentURL = value
                     self.noteFacebookProfile(value)
                     self.urlChanged(value)
@@ -1080,6 +1097,7 @@ final class WebModel: NSObject {
         guard !hasShutdown else { return }
         exitPictureInPicture()
         hasShutdown = true
+        clearAirPlayVideoStatus()
         logPrimeLifecycle("shutdown")
         cancelAuthCheck()
         primePlaybackStalled = false
@@ -2688,8 +2706,17 @@ final class WebModel: NSObject {
             guard SiteBarSlot.forPlatform(platform.id) != nil else { return }
             let anchor = SiteNavAnchor(message: body)
             if anchor != siteNavAnchor { siteNavAnchor = anchor }
+        case "airPlayVideoStatus":
+            guard message.webView === webView, message.frameInfo.isMainFrame else { return }
+            airPlayVideoAvailable = isAirPlayVideoPage && (body["available"] as? Bool == true)
+            airPlayVideoRouted = airPlayVideoAvailable && (body["routed"] as? Bool == true)
         case "playbackStatus":
             guard message.frameInfo.isMainFrame, let status = body["status"] as? String else { return }
+            if message.webView === webView {
+                airPlayVideoAvailable = isAirPlayVideoPage && status != "error" &&
+                    (body["airPlayVideoAvailable"] as? Bool == true)
+                airPlayVideoRouted = airPlayVideoAvailable && (body["airPlayVideoRouted"] as? Bool == true)
+            }
             if let position = body["position"] as? NSNumber, position.doubleValue.isFinite {
                 playbackPosition = max(0, position.doubleValue)
             }
@@ -2876,6 +2903,7 @@ extension WebModel: WKNavigationDelegate {
     /// the app's bar and Close button must come back rather than stay hidden for good.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard !hasShutdown else { return }
+        clearAirPlayVideoStatus()
         isVideoFullscreen = false
         resetPictureInPicture()
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
@@ -2911,6 +2939,7 @@ extension WebModel: WKNavigationDelegate {
             searchNavigation = nil
         }
         guard !hasShutdown else { return }
+        clearAirPlayVideoStatus()
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
         cancelAuthCheck()
@@ -3021,6 +3050,7 @@ extension WebModel: WKNavigationDelegate {
         cancelAuthCheck()
         primePlaybackStalled = false
         cancelLoadWatchdog()
+        clearAirPlayVideoStatus()
         isVideoFullscreen = false
         resetPictureInPicture()
         diagnostics.record(.processTerminated)
@@ -3090,6 +3120,7 @@ extension WebModel: BrowserTabOwner {
 
     func selectTab(_ id: UUID?) {
         cancelWebsiteSearch()
+        clearAirPlayVideoStatus()
         activeTabID = id.flatMap { id in tabs.contains { $0.id == id } ? id : nil }
         AuthLog.tab(platform.id, event: id == nil ? "show-page" : "switch", kind: activeTab?.kind ?? .page, count: tabs.count)
     }

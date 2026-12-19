@@ -1,7 +1,18 @@
 import Foundation
 
-/// CarPlay is an audio surface. Keep account pages, feeds and video off this
-/// surface, and defer all website playback to the existing provider session.
+enum QuietFeedCarPlaySigningMode: String {
+    case audio, video, audioAndVideo
+
+    var allowsAudio: Bool { self != .video }
+    var allowsVideo: Bool { self != .audio }
+
+    init(configuredValue: String?) {
+        self = configuredValue.flatMap(Self.init(rawValue:)) ?? .audio
+    }
+}
+
+/// CarPlay presents media only through Apple's system-controlled interface.
+/// Keep account pages, feeds, and provider web views on the phone.
 enum QuietFeedCarPlayPolicy {
     static func canAccess(onboarded: Bool, appLockEnabled: Bool, focusBlocks: Bool) -> Bool {
         onboarded && !appLockEnabled && !focusBlocks
@@ -18,6 +29,18 @@ enum QuietFeedCarPlayPolicy {
         return phase == .playing || phase == .paused || phase == .buffering
     }
 
+    static func supportsVideoProvider(_ id: String) -> Bool {
+        id == "youtube" || id == "youtube_music" || PlatformPlaybackCapabilities.streamingVideoIDs.contains(id)
+    }
+
+    /// A vehicle's static support flag is not a parked-state signal. CarPlay
+    /// alone decides whether it may render video or continue as audio.
+    static func canShowVideo(canAccess: Bool, videoProfile: Bool, vehicleSupportsVideo: Bool,
+                             routedVideo: Bool, phase: PlaybackPhase) -> Bool {
+        guard canAccess, videoProfile, vehicleSupportsVideo, routedVideo else { return false }
+        return phase == .playing || phase == .paused || phase == .buffering
+    }
+
     static func adjacentTrack(in ids: [UUID], current: UUID, offset: Int) -> UUID? {
         guard offset == -1 || offset == 1, let index = ids.firstIndex(of: current),
               ids.indices.contains(index + offset) else { return nil }
@@ -27,6 +50,7 @@ enum QuietFeedCarPlayPolicy {
 
 #if os(iOS) && canImport(CarPlay)
 import CarPlay
+import CoreMedia
 import MediaPlayer
 import Observation
 
@@ -72,6 +96,13 @@ final class QuietFeedCarPlayServices {
         QuietFeedCarPlayPolicy.canSelectOffline(canAccess: canAccess, hasWebSession: !activeSessions.isEmpty)
     }
 
+    var routedVideoSnapshot: PlaybackSnapshot? {
+        let active = activeSessions
+        guard active.count == 1, let session = active.first,
+              session.hasRoutedVideo else { return nil }
+        return session.playbackSnapshot
+    }
+
     var canShowWebsitePlayback: Bool {
         let active = activeSessions
         guard active.count == 1, let session = active.first else { return false }
@@ -81,10 +112,26 @@ final class QuietFeedCarPlayServices {
 }
 
 @MainActor
-final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, CPSearchTemplateDelegate {
+final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate, CPSearchTemplateDelegate, CPSessionConfigurationDelegate {
     private let services = QuietFeedCarPlayServices.shared
     private weak var controller: CPInterfaceController?
     private var root: CPListTemplate?
+    private var vehicleConfiguration: CPSessionConfiguration?
+    // Video modes require a matching Apple-approved signed provisioning profile.
+    private let signingMode = QuietFeedCarPlaySigningMode(
+        configuredValue: Bundle.main.object(forInfoDictionaryKey: "QuietFeedCarPlayMode") as? String)
+
+    private var videoSnapshot: PlaybackSnapshot? {
+        guard #available(iOS 27.0, *), let snapshot = services.routedVideoSnapshot,
+              QuietFeedCarPlayPolicy.canShowVideo(canAccess: services.canAccess, videoProfile: signingMode.allowsVideo,
+                  vehicleSupportsVideo: vehicleConfiguration?.supportsVideoPlayback == true,
+                  routedVideo: true, phase: snapshot.phase) else { return nil }
+        return snapshot
+    }
+
+    private var canSelectOffline: Bool { signingMode.allowsAudio && services.canSelectOffline }
+    private var canShowWebsiteAudio: Bool { signingMode.allowsAudio && services.canShowWebsitePlayback }
+    private var canShowCurrentMedia: Bool { videoSnapshot != nil || canShowWebsiteAudio }
     private var connection = UUID()
     private var ownedTrack: UUID?
     private var commandRevision = UUID()
@@ -98,6 +145,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
         disconnect()
         connection = UUID()
         controller = interfaceController
+        vehicleConfiguration = CPSessionConfiguration(delegate: self)
         let list = CPListTemplate(title: "QuietFeed", sections: sections())
         root = list
         interfaceController.setRootTemplate(list, animated: false, completion: nil)
@@ -110,11 +158,24 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
         disconnect()
     }
 
+    func sessionConfiguration(_ sessionConfiguration: CPSessionConfiguration,
+                              limitedUserInterfacesChanged limitedUserInterfaces: CPLimitableUserInterface) {
+        guard vehicleConfiguration === sessionConfiguration else { return }
+        refresh()
+    }
+
+    func sessionConfiguration(_ sessionConfiguration: CPSessionConfiguration,
+                              contentStyleChanged contentStyle: CPContentStyle) {
+        guard vehicleConfiguration === sessionConfiguration else { return }
+        refresh()
+    }
+
     private func disconnect() {
         connection = UUID()
         relinquishAudio(stop: true)
         controller = nil
         root = nil
+        vehicleConfiguration = nil
         activeSearch = nil
         searchResults.removeAll()
     }
@@ -123,8 +184,9 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
         guard connection == id, controller != nil else { return }
         withObservationTracking {
             _ = services.canAccess
-            _ = services.canSelectOffline
-            _ = services.canShowWebsitePlayback
+            _ = canSelectOffline
+            _ = canShowWebsiteAudio
+            _ = videoSnapshot
             _ = services.audio?.tracks
             _ = services.audio?.playingTrackID
             _ = services.audio?.isPlaying
@@ -138,20 +200,20 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
     }
 
     private func refresh() {
-        if !services.canSelectOffline {
+        if !canSelectOffline {
             relinquishAudio(stop: true)
         } else if let ownedTrack, services.audio?.playingTrackID != ownedTrack {
             relinquishAudio(stop: false)
         }
-        if !services.canSelectOffline {
+        if !canSelectOffline {
             activeSearch = nil
             searchResults.removeAll()
         }
-        if !services.canAccess || (!services.canSelectOffline && !services.canShowWebsitePlayback) {
+        if !services.canAccess || (!canSelectOffline && !canShowCurrentMedia) {
             if controller?.topTemplate !== root {
                 controller?.popToRootTemplate(animated: false, completion: nil)
             }
-        } else if !services.canSelectOffline, controller?.topTemplate is CPSearchTemplate {
+        } else if !canSelectOffline, controller?.topTemplate is CPSearchTemplate {
             controller?.popToRootTemplate(animated: false, completion: nil)
         }
         publishMetadata()
@@ -160,22 +222,37 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
 
     private func sections() -> [CPListSection] {
         guard services.canAccess else {
-            return [CPListSection(items: [CPListItem(text: "Audio unavailable", detailText: "QuietFeed privacy or Focus settings")])]
+            return [CPListSection(items: [CPListItem(text: "Media unavailable", detailText: "QuietFeed privacy or Focus settings")])]
         }
         var result: [CPListSection] = []
-        if services.canShowWebsitePlayback {
+        if #available(iOS 27.0, *), let snapshot = videoSnapshot {
+            let item = CPListItem(text: "Current video", detailText: "Video when permitted by your vehicle")
+            item.playbackConfiguration = CPPlaybackConfiguration(preferredPresentation: .video,
+                playbackAction: .none,
+                elapsedTime: CMTime(seconds: snapshot.position.isFinite ? max(0, snapshot.position) : 0, preferredTimescale: 600),
+                duration: CMTime(seconds: snapshot.duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 0, preferredTimescale: 600))
+            let currentConnection = connection
+            item.handler = { [weak self] _, completion in
+                defer { completion() }
+                guard let self, self.connection == currentConnection else { return }
+                if self.videoSnapshot?.generation != snapshot.generation { self.refresh() }
+                // The configured system presentation owns route selection and
+                // rendering. Do not push a custom video view or issue a play command.
+            }
+            result.append(CPListSection(items: [item]))
+        } else if canShowWebsiteAudio {
             let item = CPListItem(text: "Now Playing", detailText: "Current website audio")
             let currentConnection = connection
             item.handler = { [weak self] _, completion in
                 defer { completion() }
-                guard let self, self.connection == currentConnection, self.services.canShowWebsitePlayback else { return }
+                guard let self, self.connection == currentConnection, self.canShowWebsiteAudio else { return }
                 self.showNowPlaying()
             }
             result.append(CPListSection(items: [item]))
         }
-        guard services.canSelectOffline, let audio = services.audio else {
+        guard canSelectOffline, let audio = services.audio else {
             if result.isEmpty {
-                result.append(CPListSection(items: [CPListItem(text: "No available audio", detailText: nil)]))
+                result.append(CPListSection(items: [CPListItem(text: signingMode.allowsVideo ? "No routed video" : "No available audio", detailText: signingMode.allowsVideo ? "Select a compatible AirPlay display on iPhone while parked" : nil)]))
             }
             return result
         }
@@ -187,7 +264,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
             search.handler = { [weak self] _, completion in
                 defer { completion() }
                 guard let self, self.connection == searchConnection,
-                      self.services.canSelectOffline else { return }
+                      self.canSelectOffline else { return }
                 self.showSearch()
             }
             var shortcuts = [search]
@@ -195,7 +272,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
                 let playing = CPListItem(text: "Now Playing", detailText: nil)
                 playing.handler = { [weak self] _, completion in
                     defer { completion() }
-                    guard let self, self.connection == searchConnection, self.services.canSelectOffline,
+                    guard let self, self.connection == searchConnection, self.canSelectOffline,
                           self.ownedTrack == id, self.services.audio?.playingTrackID == id else { return }
                     self.showNowPlaying()
                 }
@@ -230,7 +307,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
 
     func searchTemplate(_ searchTemplate: CPSearchTemplate, updatedSearchText: String,
                         completionHandler: @escaping ([CPListItem]) -> Void) {
-        guard activeSearch === searchTemplate, services.canSelectOffline, let audio = services.audio else {
+        guard activeSearch === searchTemplate, canSelectOffline, let audio = services.audio else {
             completionHandler([])
             return
         }
@@ -258,7 +335,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
 
     @discardableResult
     private func select(_ id: UUID) -> Bool {
-        guard controller != nil, services.canSelectOffline, let audio = services.audio,
+        guard controller != nil, canSelectOffline, let audio = services.audio,
               audio.tracks.contains(where: { $0.id == id }), audio.playTrack(id: id) else { return false }
         if ownedTrack != id {
             relinquishAudio(stop: false)
@@ -303,7 +380,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
     }
 
     private func handle(_ command: Command, revision: UUID) -> Bool {
-        guard revision == commandRevision, controller != nil, services.canSelectOffline,
+        guard revision == commandRevision, controller != nil, canSelectOffline,
               let audio = services.audio, let id = ownedTrack, audio.playingTrackID == id else { return false }
         let success: Bool
         switch command {
@@ -320,7 +397,7 @@ final class QuietFeedCarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneD
     }
 
     private func publishMetadata() {
-        guard let id = ownedTrack, let metadataID, services.canSelectOffline,
+        guard let id = ownedTrack, let metadataID, canSelectOffline,
               let audio = services.audio, audio.playingTrackID == id,
               let track = audio.tracks.first(where: { $0.id == id }) else { return }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [

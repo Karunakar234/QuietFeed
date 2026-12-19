@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
+
+Added provider AirPlay route chooser, routed-video lifecycle signals and iOS 27 system video presentation in a separately approved CarPlay signing mode. System restrictions remain authoritative.
+
 ## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
 
 Added opt-in native CarPlay audio scene with offline library/search, system Now Playing, scoped remote commands and privacy/Focus gating. No video entitlement or provider playback claims.

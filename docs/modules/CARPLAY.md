@@ -1,4 +1,4 @@
-# CarPlay audio (QF-CARPLAY-001)
+# CarPlay audio and eligible video
 
 ## Scope
 
@@ -6,10 +6,20 @@ The iOS app declares a system CarPlay scene with an offline audio list and local
 
 An eligible, already-open website audio session can offer system Now Playing through WebKit's existing media session. No website launch, feed or account browsing, media extraction or forced playback is introduced. Website audio and controls remain provider-dependent and unverified. Offline titles require completed onboarding, App Lock disabled and no blocking Focus session. The existing OS-level WebKit Now Playing behavior is unchanged.
 
+## Video presentation (QF-CARPLAY-002)
+
+The phone offers Apple's AirPlay route picker on a supported provider's active, recognized video page. The WebKit bridge observes whether the active video has video dimensions, allows wireless playback and has an actual wireless route. Source changes, route disconnects, page navigation and ended media expire the signal. Nothing extracts a media URL or changes a provider's restrictions.
+
+An opt-in iOS 27 CarPlay video scene reads `CPSessionConfiguration.supportsVideoPlayback` and offers the system's video presentation for an already-routed eligible video. The flag describes session capability, not the vehicle's motion or parking state. CarPlay independently decides whether to display the video or fall back to its audio track. QuietFeed does not determine gear, speed or playback permission, override the vehicle, mirror a web view or force video to render. If a provider or receiver does not allow the route, no video row is offered. No passenger-screen-specific API or availability is assumed.
+
+Video providers include YouTube, YouTube Music music videos and the existing streaming-video registry (Netflix, Prime Video, Disney+, Hulu, HBO Max, etc.). This is eligibility only. Provider restrictions, signed-in playback, geographic restrictions, DRM and AirPlay support still determine actual playback. Facebook/Instagram feeds stay on the phone. The existing media player and account sessions are reused.
+
 ## Enable on an approved iPhone
 
 1. Request the audio category at [Apple's CarPlay entitlement form](https://developer.apple.com/contact/carplay) for the QuietFeed app ID.
 2. After approval, create or refresh the matching iOS provisioning profile. In Xcode select the QuietFeed target, use that provisioning profile and set Code Signing Entitlements for the iOS SDK to `Configuration/QuietFeedCarPlayAudio.entitlements`. This alternate file preserves the App Group and requests audio only. Default signing is unchanged because an unapproved entitlement could break signing.
+   - For a video-only approval select `Configuration/QuietFeedCarPlayVideo.entitlements` and set the user-defined iOS build setting `QUIETFEED_CARPLAY_MODE = video`. The Info.plist value enables video browsing mode and removes audio-only library rows.
+   - Apple's WWDC26 describes combined audio and video entitlements for iOS 27, while entitlement reference pages carry a restriction on combining CarPlay entitlements. If Apple explicitly approves both for the target profile/OS, use that approved entitlement file and `QUIETFEED_CARPLAY_MODE = audioAndVideo`. Do not combine unapproved entitlements. No combined signing file or default signing change ships here.
 3. Build and install on a connected iPhone when builds are authorized. Open CarPlay Simulator from Xcode's Device Hub or Additional Tools for Xcode. Test on a compatible physical head unit afterward.
 
 Apple guides: [Preparing your iOS app](https://developer.apple.com/documentation/carplay/preparing-your-ios-app-for-carplay-development), [CarPlay audio](https://developer.apple.com/documentation/carplay/audio), [CarPlay Simulator](https://developer.apple.com/documentation/carplay/testing-your-app-in-carplay-simulator).
@@ -20,8 +30,9 @@ Apple guides: [Preparing your iOS app](https://developer.apple.com/documentation
 - Imported audio list/search, repeated taps, missing tracks, steering-wheel commands, audio interruptions, switching to a phone website, external audio routing, Now Playing and stale commands.
 - App Lock, onboarding, Focus and account isolation. Disconnect must only stop audio acquired by the CarPlay scene.
 - Validate websites individually. Capability matrix entries alone do not establish playable website audio.
-- Siri media intents, provider catalog browsing, saved website items, and native CarPlay video are separate work. iOS 27 parked video requires approved entitlement, a compatible vehicle, AirPlay-compatible media and system-enforced video availability. The audio variant does not request the video entitlement. See [Apple's overview](https://developer.apple.com/carplay/) and [WWDC26](https://developer.apple.com/videos/play/wwdc2026/212/).
+- Verify the route picker with an actual AirPlay video receiver and vehicle. Start a permitted provider video on the phone while parked and choose the car display. Check the Current video row on the approved video build. Test system-driven video-to-audio fallback in CarPlay Simulator, then with a stationary test setup or passenger/second tester following the vehicle manufacturer's safety procedures. Verify no video appears when the system disallows it.
+- Verify YouTube, YouTube Music, Netflix, Prime Video, Disney+, and each remaining streaming provider individually. Siri media intents, provider catalog browsing, saved website items and any separately supported passenger display remain pending. See [Apple's overview](https://developer.apple.com/carplay/), [WWDC26](https://developer.apple.com/videos/play/wwdc2026/212/) and [session capability documentation](https://developer.apple.com/documentation/carplay/cpsessionconfiguration/supportsvideoplayback).
 
 ## Tests
 
-`python3 -B Tests/static/test_carplay_configuration.py -v` verifies scene and signing plist consistency and preservation of background audio and URL routing. CarPlay policy cases in NativeIntegrationTests require Xcode and remain unexecuted until builds are permitted.
+`python3 -B Tests/static/test_carplay_configuration.py -v` verifies scene and signing plist consistency and preservation of background audio and URL routing. `node --test Tests/js/playback-metadata.test.js` tests wireless video lifecycle and ignored stale media events. CarPlay policy cases in NativeIntegrationTests require Xcode and remain unexecuted until builds are permitted.

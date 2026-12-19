@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
+
+Validate the video route picker, routed-video row, vehicle-controlled audio fallback and signing modes once an approved Apple profile and iPhone/head unit are available. Continue the independent provider rotation (ZEE5 and Apple TV) until then. Siri media intents and saved-media/catalog browsing remain pending.
+
 ## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
 
 Continue the existing provider rotation (ZEE5 and Apple TV mini-player controls during media reloads). For CarPlay, when Apple approves the audio entitlement and builds are allowed, follow [CARPLAY](modules/CARPLAY.md) to verify signed launch, search, controls, scene lifetime and phone behavior. Defer parked video and provider catalog launch until capability and account constraints can be verified.
