@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-140 — Retained players and PiP recovery (2026-12-18)
+
+Review Spotify, Pandora and Amazon Music background playback snapshots and music dock ownership when the provider reuses its audio element or switches tracks. On a signed-in iPhone, verify Twitch and Crunchyroll retained-player selection, Twitch PiP reopen/close and foreground recovery, and VoiceOver. Keep earlier provider and CarPlay signing/Siri/vehicle checks open.
+
 ## QF-139 — Mini-player ownership during media reloads (2026-12-18)
 
 Review Twitch and Crunchyroll mini-player and Picture in Picture recovery when the page retains multiple video elements. On a signed-in iPhone verify ZEE5 and Apple TV reloads, safe expansion, resumed playback and VoiceOver. Keep CarPlay device/entitlement/Siri checks and earlier provider checks pending; do not launch provider catalogs without verified eligibility.

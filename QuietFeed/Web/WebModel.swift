@@ -1433,8 +1433,7 @@ final class WebModel: NSObject {
             videos.forEach(function (video) {
               if (video.ended || video.error || video.readyState < 2 || !video.videoWidth ||
                   video.closest('[hidden],[inert],[aria-hidden="true"]')) return;
-              var style = getComputedStyle(video);
-              if (style.visibility !== 'visible' || Number(style.opacity) === 0) return;
+              if (!renderedMedia(video)) return;
               var b = video.getBoundingClientRect();
               var w = Math.min(innerWidth, b.right) - Math.max(0, b.left);
               var h = Math.min(innerHeight, b.bottom) - Math.max(0, b.top);
@@ -1601,7 +1600,7 @@ final class WebModel: NSObject {
           if (!owner) return;
           const video = owner.video.deref();
           owner.detach();
-          if (!video) return;
+          if (!video || owner.closed) return;
           if (video.webkitPresentationMode === 'picture-in-picture') {
             video.webkitSetPresentationMode('inline');
           } else if (document.pictureInPictureElement === video && document.exitPictureInPicture) {
@@ -1650,10 +1649,10 @@ final class WebModel: NSObject {
               if (candidate.paused || candidate.ended || candidate.error || candidate.readyState < 2 ||
                   !candidate.videoWidth ||
                   candidate.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]')) continue;
-              const rect = candidate.getBoundingClientRect(), style = getComputedStyle(candidate);
+              const rect = candidate.getBoundingClientRect();
               const width = Math.min(innerWidth, rect.right) - Math.max(0, rect.left);
               const height = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
-              if (width <= 0 || height <= 0 || style.visibility !== 'visible' || Number(style.opacity) === 0) continue;
+              if (width <= 0 || height <= 0 || !renderedMedia(candidate)) continue;
               const score = width * height + (candidate.muted || candidate.volume <= 0 ? 0 : innerWidth * innerHeight);
               if (score > best) { video = candidate; best = score; }
             }
@@ -1662,27 +1661,36 @@ final class WebModel: NSObject {
             window.__quietFeedPiP?.detach();
             const source = video.currentSrc, url = location.href;
             const events = ['enterpictureinpicture','leavepictureinpicture','webkitpresentationmodechanged'];
+            const reloadEvents = ['loadstart','emptied'];
             const active = () => video.webkitPresentationMode === 'picture-in-picture' ||
               document.pictureInPictureElement === video;
             const detach = () => {
               events.forEach(name=>video.removeEventListener(name, report));
+              reloadEvents.forEach(name=>video.removeEventListener(name, invalidate));
               if (window.__quietFeedPiP === owner) delete window.__quietFeedPiP;
             };
-            const owner = {id: requestID, video: new WeakRef(video), detach};
+            const owner = {id: requestID, video: new WeakRef(video), source, url, mini, detach,
+              wasActive: false, closed: false, invalidated: false};
+            const invalidate = () => { owner.invalidated = true; };
             const report = () => {
               if (window.__quietFeedPiP !== owner) return;
               const showing = active();
-              if (!showing) {
-                detach();
-                window.__quietFeedPiP = {id:requestID, video:new WeakRef(video), source, url,
-                  detach() { if (window.__quietFeedPiP===this) delete window.__quietFeedPiP; }};
+              if (owner.closed) {
+                // A provider can reopen its own presentation before delayed cleanup.
+                if (showing) invalidate();
+                return;
               }
+              // WebKit may report inline mode on the way into PiP. It isn't a close.
+              if (showing === owner.wasActive) return;
+              owner.wasActive = showing;
+              if (!showing) owner.closed = true;
               window.webkit?.messageHandlers?.stillfeed?.postMessage({
                 type:'pictureInPictureStatus', active:showing, requestID
               });
             };
             window.__quietFeedPiP = owner;
             events.forEach(name=>video.addEventListener(name, report));
+            reloadEvents.forEach(name=>video.addEventListener(name, invalidate));
             try {
               if (video.webkitSupportsPresentationMode?.('picture-in-picture') && video.webkitSetPresentationMode) {
                 video.webkitSetPresentationMode('picture-in-picture');
@@ -1692,7 +1700,11 @@ final class WebModel: NSObject {
               } else if (document.pictureInPictureEnabled !== false && video.requestPictureInPicture) {
                 await video.requestPictureInPicture();
               }
-              if (window.__quietFeedPiP===owner && active()) return true;
+              if (window.__quietFeedPiP===owner && !owner.closed && active()) {
+                // Some implementations resolve the request without dispatching an enter event.
+                owner.wasActive = true;
+                return true;
+              }
             } catch {}
             detach();
             return false;
@@ -1747,9 +1759,13 @@ final class WebModel: NSObject {
             if (!owner || owner.id !== requestID) return;
             const video = owner.video.deref();
             owner.detach();
-            if (!shouldPause || !video?.isConnected || owner.url !== location.href ||
-                owner.source !== video.currentSrc || video.paused || video.ended ||
-                video.webkitPresentationMode === 'picture-in-picture' || document.pictureInPictureElement) return;
+            if (!shouldPause || !owner.closed || owner.invalidated || !video?.isConnected ||
+                owner.url !== location.href || owner.source !== video.currentSrc || video.paused ||
+                video.ended || video.error || owner.mini !== window.__quietFeedMiniVideo ||
+                owner.mini?.invalidated || video.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]') ||
+                document.pictureInPictureElement || document.fullscreenElement || document.webkitFullscreenElement ||
+                Array.from(document.querySelectorAll('video')).some(v => v.webkitDisplayingFullscreen ||
+                  ['fullscreen','picture-in-picture'].includes(v.webkitPresentationMode))) return;
             video.pause();
             """, arguments: ["requestID": request, "shouldPause": !self.isApplicationActive],
                  in: nil, contentWorld: .page)

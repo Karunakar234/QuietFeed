@@ -21,3 +21,15 @@ function shownDialog(m) {
       (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight))) return false;
   return true;
 }
+
+
+// Opacity is composited through ancestors. A retained player can have positive
+// bounds and its own opacity of 1 while its entire parent is invisible.
+function renderedMedia(media) {
+  if (getComputedStyle(media).visibility !== 'visible') return false;
+  for (let n = media; n; n = n.parentElement) {
+    const style = getComputedStyle(n);
+    if (style.display === 'none' || (style.opacity !== '' && Number(style.opacity) === 0)) return false;
+  }
+  return true;
+}
