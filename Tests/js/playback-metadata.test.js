@@ -593,3 +593,111 @@ test('Netflix also releases a recycled preview pin on replacement progress',t=>{
   emit(second,'timeupdate');
   assert.equal(messages.at(-1).position,71);
 });
+
+for (const [provider,url,next] of [
+  ['Tubi movie','https://tubitv.com/movies/123/first','/movies/456/second'],
+  ['Tubi series','https://tubitv.com/tv-shows/123/first','/tv-shows/456/second'],
+  ['Pluto live','https://pluto.tv/us/live-tv/channel-one','/us/live-tv/channel-two'],
+  ['Pluto on demand','https://pluto.tv/us/on-demand/movies/first','/us/on-demand/episodes/second']
+]) {
+  test(provider+' rejects retained status and route signals after changing content identity',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+    for (const event of ['timeupdate','pause','waiting','error']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    assert.equal(messages.at(-1).position,71);
+  });
+}
+
+for (const [provider,url] of [
+  ['Tubi','https://tubitv.com/movies/123/title'],
+  ['Pluto TV','https://pluto.tv/us/live-tv/channel-one']
+]) {
+  test(provider+' rejects an explicitly marked preview or hidden competing player',t=>{
+    const {first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    second.dataset.preview='true';
+    emit(second,'playing');
+    delete second.dataset.preview;
+    second.hidden=true;
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    second.hidden=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' permits running replacement recovery after the pinned owner becomes a preview',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc,invalidated:false};
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    first.dataset.testid='preview';
+    emit(second,'timeupdate');
+    assert.equal(messages.at(-1).type,'playbackStatus');
+    assert.equal(messages.at(-1).position,71);
+    assert.equal(messages.filter(m=>m.type==='airPlayVideoStatus').length,1);
+  });
+}
+
+test('Pluto live guide navigation leaves current playback active but retains the channel identity',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://pluto.tv/us/live-tv/channel-one');
+  emit(first,'playing');
+  w.history.pushState({},'','/us/live-tv?guide=1');
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+  emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus');
+  w.history.pushState({},'','/us/live-tv/channel-one#guide');
+  emit(first,'waiting');
+  assert.equal(messages.at(-1).status,'buffering');
+  w.history.pushState({},'','/us/live-tv?guide=1');
+  emit(first,'playing');
+  const count=messages.length;
+  w.history.pushState({},'','/us/live-tv/channel-two');
+  emit(first,'pause');
+  assert.equal(messages.length,count,'a guide must not erase the previously owned channel');
+  emit(second,'playing');
+  assert.equal(messages.at(-1).position,71);
+});
+
+test('Tubi live guide and tracking navigation do not interrupt a continuous player',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://tubitv.com/live');
+  emit(first,'playing');
+  w.history.pushState({},'','/live/guide?ref=example#channels');
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+  emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus');
+});
+
+test('Tubi movie slug changes preserve the same content owner',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://tubitv.com/movies/123/original');
+  emit(first,'playing');
+  w.history.pushState({},'','/movies/123/renamed?ref=guide#details');
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+});
+
+test('Pluto on-demand replacement still reports startup diagnostics after detachment',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://pluto.tv/us/on-demand/movies/first');
+  emit(first,'playing');
+  first.remove();
+  w.history.pushState({},'','/us/on-demand/movies/second');
+  second.paused=true;
+  emit(second,'waiting');
+  emit(second,'error');
+  assert.deepEqual(messages.slice(-2).map(m=>m.status),['buffering','error']);
+  second.paused=false;
+  emit(second,'playing');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+});

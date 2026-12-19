@@ -1,5 +1,9 @@
 # Project State
 
+## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
+
+Tubi and Pluto TV fixtures reproduced stale playback and AirPlay status being sent against different recognized content IDs, marked preview/hidden competitors taking ownership, and recycled preview pins blocking replacement progress. Extend the streaming guard to their primary hosts, using the existing WatchLaterHandoff content markers rather than arbitrary pathname changes. A guide or catalog without a recognized ID does not invalidate an active player or erase its last known identity; same-ID slug, tracking and fragment changes remain eligible. Native live-channel timing, unrecognized routes, episode changes under the same series ID, history accuracy, mini-player recovery and VoiceOver remain unverified.
+
 ## QF-147 — Streaming preview and pin recovery (2026-12-19)
 
 Hulu, HBO Max (including max.com), Paramount+ and Peacock fixtures reproduced late episode events being attributed to new paths, hidden or explicitly marked previews taking playback ownership, and a valid-looking mini-player pin blocking a replacement after the old player was recycled into a preview without emitting an event. The shared status bridge extends the streaming route guard to those primary provider domains and checks retained preview ownership before considering replacement progress. Netflix reproduces the pin defect too and is covered. Subtitle-dialog owner updates, legitimate pins, tracking/fragment changes and detached-player diagnostics remain covered. Native signed-in playback, actual subtitle controls, episode history metadata, mini-player recovery and VoiceOver remain unverified.

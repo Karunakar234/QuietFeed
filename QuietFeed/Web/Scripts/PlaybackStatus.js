@@ -32,17 +32,39 @@
   // during same-document navigation. Prime's episode/ASIN query can identify
   // a different title even when its pathname does not change.
   var primeHost = /(^|\.)(primevideo\.com|amazon\.(com|co\.uk|de|fr|it|es|in|ca|com\.au|co\.jp|com\.br|com\.mx|nl))$/.test(location.hostname);
-  var streamingHost = primeHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
+  var tubiHost = /(^|\.)tubitv\.com$/.test(location.hostname);
+  var plutoHost = /(^|\.)pluto\.tv$/.test(location.hostname);
+  var liveGuideHost = tubiHost || plutoHost;
+  var streamingHost = primeHost || liveGuideHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
   function routeKey() {
     var path = location.pathname.replace(/\/+$/, '') || '/';
+    if (liveGuideHost) {
+      // Match the provider content markers used in WatchLaterHandoff. A guide
+      // or catalogue without a known media ID need not replace a live player.
+      var parts;
+      try { parts = path.split('/').filter(Boolean).map(decodeURIComponent); }
+      catch (_) { return null; }
+      var markers = tubiHost ? ['movies', 'tv-shows'] : ['live-tv', 'movies', 'episodes'];
+      for (var i = parts.length - 1; i >= 0; i--) {
+        if (markers.indexOf(parts[i]) === -1) continue;
+        var id = parts[i + 1];
+        return id && id.length <= 256 && id !== '.' && id !== '..' &&
+          /^[\p{L}\p{N}_.-]+$/u.test(id) ? parts[i] + ':' + id : null;
+      }
+      return null;
+    }
     if (!primeHost) return path;
     var query = new URLSearchParams(location.search);
     var episode = query.get('episodeId');
     var asin = query.get('asin');
     return JSON.stringify([path, episode ? 'episode' : asin ? 'asin' : '', episode || asin || '']);
+  }
+  function changedRoute(key) {
+    return routeOwnedHost && activeRouteKey !== null && activeRouteKey !== key &&
+      (!liveGuideHost || key !== null);
   }
   function markedPreview(media) {
     return !!media.closest('[data-preview="true"],[data-testid="preview"]');
@@ -69,7 +91,7 @@
   }
   function reportRoute(media, reset) {
     if (!media || activeMedia?.deref() !== media) return;
-    if (routeOwnedHost && activeRouteKey !== routeKey() && !reset) return;
+    if (changedRoute(routeKey()) && !reset) return;
     try {
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'airPlayVideoStatus', available: !reset && availableVideo(media), routed: !reset && routedVideo(media)
@@ -101,7 +123,8 @@
     // Keep it from taking over status without altering provider playback.
     if (streamingHost && markedPreview(media)) return;
     if (youtubeHost && media !== active && media !== pinned && markedPreview(media)) return;
-    var pathChanged = routeOwnedHost && activeRouteKey !== null && activeRouteKey !== routeKey();
+    var currentRouteKey = routeOwnedHost ? routeKey() : null;
+    var pathChanged = changedRoute(currentRouteKey);
     // Preserve the existing sole-replacement startup diagnostics when the
     // old streaming player is detached. While it is retained, require a new
     // actual playing event rather than relabel its late progress as a new title.
@@ -121,7 +144,7 @@
           (active?.isConnected || document.querySelectorAll('video,audio').length > 1));
         if (checkVisibility && media !== pinned && !eligiblePostPlayer(media)) return;
         activeMedia = new WeakRef(media);
-        if (routeOwnedHost) activeRouteKey = routeKey();
+        if (routeOwnedHost) activeRouteKey = currentRouteKey;
         lastTime = 0;
         lastMetadataSignature = '';
       } else if (activeMedia) {
@@ -139,7 +162,7 @@
       if (now - lastTime < 5000) return;
       lastTime = now;
     }
-    if (routeOwnedHost && activeRouteKey === null) activeRouteKey = routeKey();
+    if (routeOwnedHost && activeRouteKey === null) activeRouteKey = currentRouteKey;
     try {
       var pageMetadata = metadata(media);
       window.webkit.messageHandlers.stillfeed.postMessage({

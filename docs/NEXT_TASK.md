@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
+
+Review aha, ETV Win and Sun NXT playback ownership and history across recognized title and episode transitions, retained players, provider controls and mini-player recovery. On a signed-in iPhone verify Tubi and Pluto TV continuous live playback through guide navigation, channel/title switching (including reused media elements), history accuracy, actual provider controls, mini-player and VoiceOver. Keep all earlier provider and CarPlay entitlement/Siri/vehicle checks pending.
+
 ## QF-147 — Streaming preview and pin recovery (2026-12-19)
 
 Review Tubi and Pluto TV playback state and history across live-channel and on-demand transitions, retained previews and guide overlays; preserve legitimate continuous live playback and actual provider controls. On a signed-in iPhone verify Hulu, HBO Max, Paramount+ and Peacock episode transitions, subtitle panels, mini-player recovery, history accuracy and VoiceOver. Keep prior provider and CarPlay entitlement/Siri/vehicle checks pending.

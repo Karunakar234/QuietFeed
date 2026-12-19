@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
+
+Protect Tubi and Pluto TV playback reporting from stale recognized content identities, hidden competing players and marked previews, including recycled pins. Preserve continuous status through guide/catalog navigation without a recognized ID and same-ID slug changes. Leave provider playback, controls and restrictions unchanged.
+
 ## QF-147 — Streaming preview and pin recovery (2026-12-19)
 
 Extend streaming episode/preview status ownership to Hulu, HBO Max/Max, Paramount+ and Peacock. Release an explicitly marked preview owner and disregard its now-stale reporting pin even when the replacement reports first; retain valid pin and provider-dialog behavior.

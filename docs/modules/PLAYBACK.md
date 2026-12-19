@@ -1,5 +1,9 @@
 # Playback
 
+## QF-148 — Live guide and on-demand playback ownership (2026-12-19)
+
+Tubi and Pluto TV use the streaming preview/visibility and recycled-pin guards. Their local route key follows the existing WatchLaterHandoff markers (Tubi movies/tv-shows; Pluto live-tv/movies/episodes) with a recognized ID, ignoring slug, query and fragment changes. A URL with no recognized ID permits a retained owner's status and does not clear its last known key; a different recognized ID requires fresh playing when the old owner remains connected. The bridge never changes the provider's media or controls. Unknown live paths and same-series episode IDs cannot establish distinct ownership; a continuous channel change without a fresh playing event may defer status until the provider emits one. Actual provider route/event timing and native history remain device checks.
+
 ## QF-147 — Streaming preview and pin recovery (2026-12-19)
 
 Hulu, HBO Max/max.com, Paramount+ and Peacock primary playback domains now share the QF-146 route and preview ownership guard. Broader affiliated account/content domains are not newly classified as episode playback hosts. If an active owner becomes an explicitly marked preview, status processing releases it and clears its routed-video flags once before inspecting replacement events; a pin on that preview no longer suppresses replacement status, consistent with the existing MiniVideoStatus preview rejection. The bridge does not change the pin object, media, subtitle panels or provider controls. This permits progress-only recovery when the old preview remains connected and emits no event. Active subtitle-dialog playback updates, ordinary URL tracking/fragment changes and startup diagnostics remain covered. Same-path/source unmarked recycling and actual WebKit recovery remain unverified.
