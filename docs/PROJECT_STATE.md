@@ -1,5 +1,9 @@
 # Project State
 
+## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
+
+X, Threads, Reddit, TikTok and LinkedIn source/fixture review reproduced global search overwriting nested local comment fields, clicking nested reply search launchers, accepting a conversation field retargeted during focus, and a mismatched-origin shortcut scan clearing the active menu. WebsiteSearch now walks explicit enclosing search/region/tab-panel labels before and after focus; SiteShortcut rejects wrong-origin requests before any menu mutation. Normal global people search, route checks and draft/modal guards remain intact. No new provider routes, capability claims, or native changes; actual signed-in provider UI, authentication and navigation, WebKit callback timing, filtering, media behavior, VoiceOver and CarPlay remain device checks.
+
 ## QF-152 — Search and shortcut ownership (2026-12-19)
 
 YouTube, YouTube Music, Facebook and Instagram fixtures reproduced search writing into fully transparent retained fields, clicking transparent launchers, and mismatched-host requests cancelling a current search. YouTube/Music also retained the temporary provider search header when a subsequent same-host request encountered a restricted page. Facebook/Instagram shortcuts could select invisible links, and a delayed tap for an older menu could consume a newer menu during a temporary dialog. The shared bridges now reject invisible candidates, scope search request ownership before mutation and reject mismatched selection IDs before clearing menu state. Conservative dialog obstruction and draft safeguards remain unchanged. WebModel/PlatformScreen callback guards were reviewed without native changes; WebKit scheduling, actual signed-in search, navigation and VoiceOver remain device checks.

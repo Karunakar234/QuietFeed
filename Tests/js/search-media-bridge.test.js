@@ -2899,3 +2899,59 @@ for (const host of ['m.facebook.com','www.instagram.com']) {
     assert.equal(hits,1);
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['x','threads','reddit','tiktok','linkedin'].includes(id)) continue;
+
+  test('QF-153 '+id+' nested search respects outer comment region',async t=>{
+    const w=page('<span id="scope">Search comments</span>'+
+      '<section role="region" aria-labelledby="scope"><div role="search" aria-label="Search"><input type="search" value="local"></div></section>'+
+      '<header><input type="search"></header>',base_url);
+    t.after(()=>w.close());
+    const [local,global]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(local.value,'local');
+    assert.equal(global.value,'topic');
+  });
+
+  test('QF-153 '+id+' refuses a nested conversation field retargeted on focus',async t=>{
+    const w=page('<section role="tabpanel" aria-label="Search"><div role="search" aria-label="Search"><input type="search" value="existing"></div></section>',base_url);
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    field.onfocus=()=>w.document.querySelector('section').setAttribute('aria-label','Search this conversation');
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.equal(field.value,'existing');
+  });
+
+  test('QF-153 '+id+' ignores nested reply launcher and opens global search',async t=>{
+    const w=page('<section role="search" aria-label="Search replies"><div role="search" aria-label="Search"><button aria-label="Search"></button></div></section>'+
+      '<header><button aria-label="Search"></button><input hidden type="search"></header>',base_url);
+    t.after(()=>w.close());
+    const [local,global]=w.document.querySelectorAll('button');
+    const field=w.document.querySelector('input');
+    let localClicks=0;
+    local.onclick=()=>{localClicks++;field.hidden=false;};
+    global.onclick=()=>field.hidden=false;
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(localClicks,0);
+    assert.equal(field.value,'topic');
+  });
+
+  test('QF-153 '+id+' preserves ordinary global people search',async t=>{
+    const w=page('<section role="region" aria-label="Discover"><div role="search" aria-label="Search people"><input type="search"></div></section>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(w.document.querySelector('input').value,'topic');
+  });
+
+  test('QF-153 '+id+' stale other-host shortcut scan leaves current menu available',t=>{
+    const w=page('<nav><a href="/saved">Saved</a></nav>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.querySelector('a').onclick=e=>{e.preventDefault();clicks++;};
+    assert.deepEqual(siteItems(w,true,'','current'),['Saved']);
+    assert.deepEqual(siteItems(w,true,'','old','wrong.example.org'),[]);
+    assert.deepEqual(siteItems(w,true,'Saved','current'),['Saved']);
+    assert.equal(clicks,1);
+  });
+}

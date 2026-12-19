@@ -22,10 +22,12 @@ const displayed = el => {
 };
 const blockingDialog = () =>
   Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog);
+// A call dispatched for a different origin cannot retire this document's menu.
+if (location.origin !== 'https://' + expectedHost) return [];
 const previous=window.__quietFeedShortcuts;
 // Reject stale taps before any guard that could clear the current menu.
 if (selection && (!previous || previous.id!==requestID)) return [];
-if (location.origin !== 'https://' + expectedHost || restrictedPage() || blockingDialog() ||
+if (restrictedPage() || blockingDialog() ||
     (social && unsentDraft()) ||
     shownModal()) {
   delete window.__quietFeedShortcuts;

@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
+
+499/499 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty new focused regressions failed on baseline and passed after the fixes across five registered social provider hosts; five compatibility fixtures passed before and after for ordinary global people search. Both shipped bridge function bodies parse with shared dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-152 — Search and shortcut ownership (2026-12-19)
 
 474/474 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24, jsdom 24.1.3). All 18 new focused regressions failed on the baseline and passed with the fixes, covering four registered provider hosts, retained invisible candidates, mismatched-host handoffs, restricted-page header cleanup and stale shortcut taps. Both shipped bridge function bodies parse with their shared dependencies; git diff checks passed. No iOS build, live provider, device, VoiceOver or CarPlay tests performed.

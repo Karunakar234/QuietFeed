@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
+
+Continue the provider search/navigation review with Spotify, Pandora and Amazon Music. Reproduce any search scope, delayed launcher, route change or shortcut/control ownership defect before extending shared bridges; preserve provider queues, existing account sessions and native player state. On signed-in iPhone verify X, Threads, Reddit, TikTok and LinkedIn search, comments/messages, drafts, Back/Close, navigation shortcuts, filtering, media and VoiceOver. Earlier provider playback checks, native WebKit invocation ordering and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-152 — Search and shortcut ownership (2026-12-19)
 
 Continue the cross-provider search/navigation pass with X, Threads, Reddit, TikTok and LinkedIn: review explicit handoff to provider search, post/composer boundaries, route changes, and delayed selection callbacks. Reproduce any defect before extending the shared bridge; do not promote unverified provider routes. On signed-in iPhone verify YouTube/YouTube Music and Facebook/Instagram search, cancellation, Back/Close, provider field visibility, dialogs, drafts, and VoiceOver. Native WebKit invocation order, earlier provider playback and CarPlay entitlement/signing/vehicle checks remain pending.

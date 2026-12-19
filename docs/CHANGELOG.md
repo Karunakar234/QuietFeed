@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
+
+Protect global search handoff from nested post, reply and conversation search scopes, including fields retargeted on focus. Ignore wrong-origin shortcut requests before touching a pending menu. Preserve genuine global people search and existing provider controls.
+
 ## QF-152 — Search and shortcut ownership (2026-12-19)
 
 Reject fully transparent retained search and shortcut controls; prevent mismatched-host handoffs from cancelling current search, clean old YouTube/Music search presentation on same-host restricted requests, and prevent obsolete shortcut taps from consuming newer menus. Preserve modal/draft protections.

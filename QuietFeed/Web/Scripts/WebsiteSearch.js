@@ -95,17 +95,15 @@ try {
         return text && (postSearch.test(text) || messageSearch.test(text) ||
           languageSearch.test(text) || (liveGuide && guideSearch.test(text)));
       });
-    if (liveGuide) {
-      const containers='[role="region"],[role="tabpanel"],[role="search"],search';
-      for (let node=el.closest(containers); node; node=node.parentElement?.closest(containers)) {
-        const label=referencedLabel(node) ?? node.getAttribute('aria-label')?.trim() ?? '';
-        if (guidePanel.test(label) || guideSearch.test(label)) return true;
-      }
+    // A nested generic search landmark must not mask an outer local scope.
+    const containers='[role="region"],[role="tabpanel"],[role="search"],search';
+    for (let node=el.closest(containers); node; node=node.parentElement?.closest(containers)) {
+      if (scoped(node)) return true;
+      const label=referencedLabel(node) ?? node.getAttribute('aria-label')?.trim() ?? '';
+      if (node.matches('[role="tabpanel"]') && languagePanel.test(label)) return true;
+      if (liveGuide && (guidePanel.test(label) || guideSearch.test(label))) return true;
     }
-    const region=el.closest('[role="search"],search');
-    const panel=el.closest('[role="tabpanel"]');
-    return scoped(el) || (region && scoped(region)) ||
-      (panel && languagePanel.test(referencedLabel(panel) ?? panel.getAttribute('aria-label')?.trim() ?? ''));
+    return scoped(el);
   };
   const searchLabel = el => {
     if (localSearch(el)) return false;

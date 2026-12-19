@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
+
+WebsiteSearch now checks explicit local search labels on all enclosing search landmarks, regions and tab panels, rather than only the closest search landmark. This preserves post/reply/conversation boundaries even when a nested generic search box or launcher masks the outer label and when focus changes the surrounding scope. Existing language-panel and Tubi/Pluto guide semantics remain guarded. SiteShortcut rejects mismatched origins before clearing or consuming menu state. Provider routes, requests, controls and credentials are unchanged.
+
 ## QF-152 — Search and shortcut ownership (2026-12-19)
 
 WebsiteSearch refuses a mismatched origin before updating its request token or ending the previous presentation. On the matching origin, the previous cleanup runs before checking restrictions, removing old YouTube/Music header overrides even when a same-document account page denies search. Search and SiteShortcut reject targets inside opacity-zero ancestors even if pointer events are enabled. This changes candidate visibility only; the conservative shared ClosedDialog rule continues treating entering modals as obstructions. SiteShortcut rejects a mismatched selection request before guards that consume a pending menu; a matching selection still rechecks the page, dialog, draft and target. No new provider search routes were enabled. Native async callback scheduling and signed-in DOM changes remain unverified.
