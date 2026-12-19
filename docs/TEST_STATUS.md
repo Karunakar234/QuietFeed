@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-157 — Regional catalog search readiness (2026-12-19)
+
+570/570 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty new fixture regressions failed on baseline and passed after the changes across four registered primary hosts, including localized label compatibility and read-only checks after focus. Both changed bridge function bodies parse with shared dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-156 — Streaming panel ownership and page health (2026-12-19)
 
 550/550 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty new fixture regressions failed on baseline and passed after the fixes across four registered primary hosts. Shared-script wiring assertion, both changed bridge function-body syntax checks and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

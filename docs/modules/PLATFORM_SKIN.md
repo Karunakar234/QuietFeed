@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-157 — Regional catalog search readiness (2026-12-19)
+
+WebsiteSearch waits within the existing bounded polling loop if the discovered search launcher is already aria-expanded=true. Explicit searchbox semantics remain language-independent, but an unresolved or empty aria-labelledby reference is rejected rather than overwriting a recycled field. Both discovery and post-focus revalidation reject aria-readonly=true; PageCheck applies the same read-only check without reading values. No provider-specific routes or media controls are added.
+
 ## QF-156 — Streaming panel ownership and page health (2026-12-19)
 
 SiteShortcut snapshots weak references for mounted aria-controls targets, alongside the raw ID list and whether the target is a heading. A reused ID with a different panel, disappearing/appearing panel, or changed heading/action behavior requires a fresh menu. PageCheck now loads the existing ClosedDialog helper in the isolated client world, treating active role-only and zero-size entering dialogs as obstructions. Ordinary candidate visibility rejects fully transparent wrappers; explicit test-ID preview videos do not produce video/playing/PiP observations. Outputs stay fixed booleans, with no field values or actions.

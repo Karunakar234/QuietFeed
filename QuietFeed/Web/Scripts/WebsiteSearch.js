@@ -111,9 +111,11 @@ try {
   };
   const searchLabel = el => {
     if (localSearch(el)) return false;
+    const label=referencedLabel(el);
+    // A missing/empty referenced name can be a control mid-recycle.
+    if (label==='') return false;
     // Explicit search semantics work independently of the site's language.
     if (el.type==='search' || el.getAttribute('role')==='searchbox') return true;
-    const label=referencedLabel(el);
     return label===null || /^search(?:\s|$)/i.test(label);
   };
   const findField = () => {
@@ -130,7 +132,7 @@ try {
     return Array.from(scope.querySelectorAll(
       spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
       'input[aria-labelledby],input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
-    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && !messageInput(el) && searchLabel(el) &&
+    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && el.getAttribute('aria-readonly')!=='true' && !messageInput(el) && searchLabel(el) &&
       ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
       !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
   };
@@ -151,8 +153,12 @@ try {
         return true;
       });
     if (!trigger) return false;
-    if (trigger.tagName==='A') searchDestination=trigger.href;
-    trigger.click();
+    // The provider may have opened a search panel whose field is still mounting.
+    // An expanded toggle must not be pressed again to close it.
+    if (trigger.getAttribute('aria-expanded')!=='true') {
+      if (trigger.tagName==='A') searchDestination=trigger.href;
+      trigger.click();
+    }
     for (let i=0; i<12 && !field; i++) {
       await new Promise(resolve=>setTimeout(resolve,80));
       if (!allowedPage()) return false;

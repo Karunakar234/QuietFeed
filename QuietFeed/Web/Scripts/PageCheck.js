@@ -28,7 +28,7 @@ const any = selector => Array.from(document.querySelectorAll(selector)).some(vis
 if (shownModal() || Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog))
   return {obstructed:true};
 const search=Array.from(document.querySelectorAll('input[type="search"],input[role="searchbox"],input[name="search_query"],input[placeholder="Search" i],input[aria-label="Search" i],[role="search"] input'))
-  .some(el => visible(el) && !el.readOnly && ['text','search'].includes(el.type));
+  .some(el => visible(el) && !el.readOnly && el.getAttribute('aria-readonly')!=='true' && ['text','search'].includes(el.type));
 const videos=Array.from(document.querySelectorAll(musicVideo ?
     '#movie_player video.html5-main-video,ytmusic-player video' : 'video'))
   .filter(v=>visible(v) && !v.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'));

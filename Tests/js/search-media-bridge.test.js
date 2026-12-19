@@ -3164,3 +3164,56 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     for(const key of ['search','launcher','video','playing','pip']) assert.equal(flags[key],false,key);
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['aha','etv_win','sun_nxt','zee5'].includes(id)) continue;
+
+  test('QF-157 '+id+' waits for an already expanded search instead of toggling it closed',async t=>{
+    const w=page('<button aria-label="Search" aria-expanded="true"></button><input type="search" hidden>',base_url);
+    t.after(()=>w.close());
+    const button=w.document.querySelector('button');
+    const field=w.document.querySelector('input');
+    let clicks=0;
+    button.onclick=()=>{clicks++;button.setAttribute('aria-expanded','false');};
+    w.setTimeout(()=>{if(button.getAttribute('aria-expanded')==='true') field.hidden=false;},20);
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(clicks,0);
+    assert.equal(field.value,'film');
+  });
+
+  test('QF-157 '+id+' skips a searchbox with an unresolved referenced name',async t=>{
+    const w=page('<input type="search" aria-labelledby="not-mounted" value="existing">'+
+      '<span id="local">వెతకండి</span><header><input type="search" aria-labelledby="local"></header>',base_url);
+    t.after(()=>w.close());
+    const [retained,current]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(retained.value,'existing');
+    assert.equal(current.value,'film');
+  });
+
+  test('QF-157 '+id+' skips an explicitly read-only search field',async t=>{
+    const w=page('<input role="searchbox" aria-readonly="true" value="existing"><header><input type="search"></header>',base_url);
+    t.after(()=>w.close());
+    const [readonly,current]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(readonly.value,'existing');
+    assert.equal(current.value,'film');
+  });
+
+  test('QF-157 '+id+' refuses a search field that becomes read-only on focus',async t=>{
+    const w=page('<input type="search" value="existing">',base_url);
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    field.onfocus=()=>field.setAttribute('aria-readonly','true');
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(field.value,'existing');
+  });
+
+  test('QF-157 '+id+' page health does not mark an ARIA read-only search as actionable',t=>{
+    const w=page('<input type="search" aria-readonly="true" value="existing">',base_url);
+    t.after(()=>w.close());
+    assert.equal(pageCheck(w).search,false);
+    w.document.querySelector('input').setAttribute('aria-readonly','false');
+    assert.equal(pageCheck(w).search,true);
+  });
+}

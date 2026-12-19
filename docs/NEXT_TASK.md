@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-157 — Regional catalog search readiness (2026-12-19)
+
+Continue the search/navigation rotation with Tubi, Pluto TV and Apple TV. Inspect guide versus catalog handoff, shortcut and panel ownership, isolated page health, sensitive surfaces and retained controls; reproduce defects before changing bridges. On signed-in iPhone verify aha, ETV Win, Sun NXT and ZEE5 catalog search, localization, signed-in regional playback, original episode controls, filters, mini-player and VoiceOver. Earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-156 — Streaming panel ownership and page health (2026-12-19)
 
 Continue search/navigation review with aha, ETV Win, Sun NXT and ZEE5. Inspect catalog search handoff, explicit labels and launcher eligibility, episodic shortcuts, modality and read-only page diagnostics; reproduce defects before changing shared bridges. On signed-in iPhone verify Hulu, HBO Max/Max redirects, Paramount+ and Peacock catalog/search, panel recycling, page health in isolated WebKit, account, filtering, mini-player and VoiceOver. Prior provider and native invocation timing checks, CarPlay entitlement approval, signing, installation and vehicle verification remain pending (modules/CARPLAY.md).

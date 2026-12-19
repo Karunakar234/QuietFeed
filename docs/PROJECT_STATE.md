@@ -1,5 +1,9 @@
 # Project State
 
+## QF-157 — Regional catalog search readiness (2026-12-19)
+
+aha, ETV Win, Sun NXT and ZEE5 source/fixture review reproduced expanded search toggles closing a still-mounting field, searchboxes with unresolved accessible names receiving queries instead of the valid catalog field, and ARIA read-only fields accepting writes or producing positive page health search flags. WebsiteSearch now waits for an already expanded launcher, requires an explicit referenced name to resolve, and rechecks ARIA read-only state before and after focus. Nonempty localized names on explicit searchboxes still work. PageCheck excludes ARIA read-only candidates without reading field values. Existing account/modal guards, episode shortcuts, filters and playback remain unchanged. Signed-in catalog search, regional playback, user interface accessibility, filtering, mini-player and device behavior remain pending.
+
 ## QF-156 — Streaming panel ownership and page health (2026-12-19)
 
 Hulu, HBO Max, Paramount+ and Peacock primary-host source/fixture review reproduced pending episode controls accepting a replaced panel with the same aria-controls ID, a heading recycled as a clickable shortcut, and page health reporting regular controls behind entering or role-only dialogs. Transparent controls and explicitly marked preview videos also produced false positive health flags. SiteShortcut now binds referenced panel elements weakly and rechecks heading versus action behavior. PageCheck shares ClosedDialog rendered-media and modal checks, including role-only dialogs and zero-size entering wrappers, and excludes test-ID-marked previews. Native bridge remains read-only in the isolated client world; no new routes or provider actions, no media/account changes. Actual signed-in search, navigation, account, media, filtering, mini-player, VoiceOver and Max redirects remain device checks.

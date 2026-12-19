@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-157 — Regional catalog search readiness (2026-12-19)
+
+Wait for an already expanded search instead of toggling it closed, reject unresolved referenced searchbox labels, and respect explicit ARIA read-only fields throughout handoff and page health observations.
+
 ## QF-156 — Streaming panel ownership and page health (2026-12-19)
 
 Reject recycled shortcut panels with unchanged IDs and headings changed into actionable controls. Align read-only page health with shared dialog and rendered-media rules, including transparent controls and marked preview videos.
