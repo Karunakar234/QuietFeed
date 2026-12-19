@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-152 — Search and shortcut ownership (2026-12-19)
+
+474/474 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24, jsdom 24.1.3). All 18 new focused regressions failed on the baseline and passed with the fixes, covering four registered provider hosts, retained invisible candidates, mismatched-host handoffs, restricted-page header cleanup and stale shortcut taps. Both shipped bridge function bodies parse with their shared dependencies; git diff checks passed. No iOS build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
 
 140/140 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Seven new fixtures failed on baseline and passed after the fix; four compatibility fixtures cover same-clip identity, chat/tracking and hidden owner continuity, reused channel player and detached startup diagnostics. PlaybackStatus syntax and git diff checks passed. No native build, live provider, device, background audio, VoiceOver or CarPlay testing performed.

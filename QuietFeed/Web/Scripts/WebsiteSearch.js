@@ -11,6 +11,10 @@ const restrictedPage = () => {
   return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
     /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
 };
+// A delayed call for a different host must not cancel the active page's request.
+// On the same host retire the old search presentation even if the new page is restricted.
+if (location.origin !== 'https://' + expectedHost) return false;
+window.__quietFeedEndSearch?.();
 const initialURL = location.href;
 let searchDestination = null;
 let cancelled = false;
@@ -27,14 +31,13 @@ const visible = el => {
   if (!(rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
     rect.top < innerHeight && rect.left < innerWidth && style.visibility === 'visible' &&
     style.display !== 'none' && style.opacity !== '0')) return false;
-  // A closed comment or chat sheet may stay mounted, faded out and untappable on a wrapper.
+  // A retained control may have a visible box but be fully transparent via an ancestor.
   for (let n = el.parentElement; n; n = n.parentElement) {
     const outer = getComputedStyle(n);
-    if (outer.display === 'none' || (outer.opacity === '0' && outer.pointerEvents === 'none')) return false;
+    if (outer.display === 'none' || outer.opacity === '0') return false;
   }
   return true;
 };
-window.__quietFeedEndSearch?.();
 const style=document.createElement('style');
 const music=expectedHost==='music.youtube.com', youtube=expectedHost==='m.youtube.com';
 const spotify=expectedHost==='open.spotify.com';

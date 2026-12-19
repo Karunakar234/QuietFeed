@@ -1,5 +1,9 @@
 # Project State
 
+## QF-152 — Search and shortcut ownership (2026-12-19)
+
+YouTube, YouTube Music, Facebook and Instagram fixtures reproduced search writing into fully transparent retained fields, clicking transparent launchers, and mismatched-host requests cancelling a current search. YouTube/Music also retained the temporary provider search header when a subsequent same-host request encountered a restricted page. Facebook/Instagram shortcuts could select invisible links, and a delayed tap for an older menu could consume a newer menu during a temporary dialog. The shared bridges now reject invisible candidates, scope search request ownership before mutation and reject mismatched selection IDs before clearing menu state. Conservative dialog obstruction and draft safeguards remain unchanged. WebModel/PlatformScreen callback guards were reviewed without native changes; WebKit scheduling, actual signed-in search, navigation and VoiceOver remain device checks.
+
 ## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
 
 Twitch fixtures reproduced stale status and AirPlay signals across live channel changes, VOD, channel and standalone clips, and catalog return; marked/hidden preview takeovers and recycled pin suppression were also reproduced. Its registered host now uses streaming status ownership. VOD/channel-clip routes compare the recognized videos/clip marker and ID; live channel, standalone clips and browsing use the pathname. Same-ID and query/fragment/trailing-slash changes preserve owner status, including chat overlay and hidden current owner. Provider media is unchanged; the existing provider-owned background audio policy remains intact. Actual background audio, chat route timing, history, PiP/mini-player, sign-in and VoiceOver still need device validation. This completes the QF-141–151 provider playback review rotation at source/fixture level, not live parity verification.

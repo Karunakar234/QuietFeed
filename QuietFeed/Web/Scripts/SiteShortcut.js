@@ -11,28 +11,28 @@ const restrictedPage = () => {
   return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
     /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
 };
-// A closed panel may stay in the page with display:none, or faded out and untappable,
-// on it or an ancestor.
+// A retained control with a fully transparent ancestor cannot be a visible shortcut.
+// Dialog obstruction remains a separate, conservative check.
 const displayed = el => {
   for (let n = el; n; n = n.parentElement) {
     const style = getComputedStyle(n);
-    if (style.display === 'none' || (style.opacity === '0' && style.pointerEvents === 'none')) return false;
+    if (style.display === 'none' || style.opacity === '0') return false;
   }
   return true;
 };
 const blockingDialog = () =>
   Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog);
+const previous=window.__quietFeedShortcuts;
+// Reject stale taps before any guard that could clear the current menu.
+if (selection && (!previous || previous.id!==requestID)) return [];
 if (location.origin !== 'https://' + expectedHost || restrictedPage() || blockingDialog() ||
     (social && unsentDraft()) ||
     shownModal()) {
   delete window.__quietFeedShortcuts;
   return [];
 }
-const previous=window.__quietFeedShortcuts;
 if (selection) {
-  // A delayed tap must not consume a newer menu. A matching request is single-use,
-  // even when the page has changed and later returns to the same URL.
-  if (!previous || previous.id!==requestID) return [];
+  // A matching request is single-use, even if the page later returns to the same URL.
   delete window.__quietFeedShortcuts;
   if (previous.url!==location.href) return [];
 }

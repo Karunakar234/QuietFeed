@@ -2812,3 +2812,90 @@ test('YouTube Music retains controls and seeking for a sole hidden audio-mode vi
   assert.equal(await run('seek',90,snap.token),'ok');
   assert.equal(v.currentTime,90);
 });
+
+for (const host of ['m.youtube.com','music.youtube.com','m.facebook.com','www.instagram.com']) {
+  test(host+' search ignores a retained field in a fully transparent wrapper',async t=>{
+    const w=page('<div style="opacity:0"><input type="search"></div><header><input type="search"></header>','https://'+host+'/');
+    t.after(()=>w.close());
+    const [old,current]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(old.value,'');
+    assert.equal(current.value,'topic');
+  });
+
+  test(host+' search ignores a fully transparent launcher even if pointer events remain enabled',async t=>{
+    const w=page('<div style="opacity:0"><button aria-label="Search"></button></div>'+
+      '<header><button aria-label="Search"></button><input hidden type="search"></header>','https://'+host+'/');
+    t.after(()=>w.close());
+    const [old,current]=w.document.querySelectorAll('button');
+    const field=w.document.querySelector('input');
+    let obsoleteClicks=0;
+    old.onclick=()=>obsoleteClicks++;
+    current.onclick=()=>field.hidden=false;
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(field.value,'topic');
+    assert.equal(obsoleteClicks,0);
+  });
+
+  test(host+' ignores a mismatched-host search callback while the current search is pending',async t=>{
+    const w=page('<button aria-label="Search"></button><input hidden type="search">','https://'+host+'/');
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    w.document.querySelector('button').onclick=()=>field.hidden=false;
+    const request=w.eval('(async function(expectedHost,query,requestID){'+search+'})');
+    const pending=request(host,'current','current-id');
+    assert.equal(await request('wrong.example.org','stale','stale-id'),false);
+    assert.equal(await pending,true);
+    assert.equal(field.value,'current');
+  });
+}
+
+for (const host of ['m.youtube.com','music.youtube.com']) {
+  test(host+' removes the old search header override when a new request encounters a restricted page',async t=>{
+    const w=page('<input type="search">','https://'+host+'/');
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.ok(w.document.querySelector('style'));
+    w.history.pushState({},'','/account');
+    assert.equal(await siteSearch(w,'secret'),false);
+    assert.equal(w.document.querySelector('style'),null);
+    assert.equal(w.document.querySelector('input').value,'topic');
+  });
+}
+
+for (const host of ['m.facebook.com','www.instagram.com']) {
+  test(host+' shortcuts ignore an invisible retained link and recheck visibility on tap',t=>{
+    const w=page('<nav><div style="opacity:0"><a href="/old">Saved</a></div><div><a href="/saved">Saved</a></div></nav>','https://'+host+'/');
+    t.after(()=>w.close());
+    const [old,current]=w.document.querySelectorAll('a');
+    let hits=0;
+    let obsoleteClicks=0;
+    old.onclick=e=>{e.preventDefault();obsoleteClicks++;};
+    current.onclick=e=>{e.preventDefault();hits++;};
+    assert.deepEqual(siteItems(w,true,'','first'),['Saved']);
+    assert.deepEqual(siteItems(w,true,'Saved','first'),['Saved']);
+    assert.equal(hits,1);
+    assert.equal(obsoleteClicks,0);
+    assert.deepEqual(siteItems(w,true,'','second'),['Saved']);
+    current.parentElement.style.opacity='0';
+    assert.deepEqual(siteItems(w,true,'Saved','second'),[]);
+    assert.equal(hits,1);
+  });
+
+  test(host+' a stale shortcut tap cannot consume a fresh menu during a temporary dialog',t=>{
+    const w=page('<nav><a href="/saved">Saved</a></nav>','https://'+host+'/');
+    t.after(()=>w.close());
+    let hits=0;
+    w.document.querySelector('a').onclick=e=>{e.preventDefault();hits++;};
+    assert.deepEqual(siteItems(w,true,'','old'),['Saved']);
+    assert.deepEqual(siteItems(w,true,'','new'),['Saved']);
+    const dialog=w.document.createElement('div');
+    dialog.setAttribute('role','dialog');
+    dialog.setAttribute('aria-modal','true');
+    w.document.body.append(dialog);
+    assert.deepEqual(siteItems(w,true,'Saved','old'),[]);
+    dialog.remove();
+    assert.deepEqual(siteItems(w,true,'Saved','new'),['Saved']);
+    assert.equal(hits,1);
+  });
+}

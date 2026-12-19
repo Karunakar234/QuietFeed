@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-152 — Search and shortcut ownership (2026-12-19)
+
+Continue the cross-provider search/navigation pass with X, Threads, Reddit, TikTok and LinkedIn: review explicit handoff to provider search, post/composer boundaries, route changes, and delayed selection callbacks. Reproduce any defect before extending the shared bridge; do not promote unverified provider routes. On signed-in iPhone verify YouTube/YouTube Music and Facebook/Instagram search, cancellation, Back/Close, provider field visibility, dialogs, drafts, and VoiceOver. Native WebKit invocation order, earlier provider playback and CarPlay entitlement/signing/vehicle checks remain pending.
+
 ## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
 
 Start the next cross-provider pass with native search handoff and navigation recovery: review shared WebsiteSearch, SiteShortcut and WebModel callback ownership for provider changes, Back/Close and cancellation, and add focused regressions only for reproduced defects. Prioritize YouTube/YouTube Music and Facebook/Instagram before rotating through the remaining registry. On a signed-in iPhone verify Twitch live channel/VOD/clip switching, continuous background audio and chat, browse return, history, PiP/mini-player and VoiceOver. Keep all prior provider checks and CarPlay entitlement approval, signing, installation and vehicle validation pending (modules/CARPLAY.md).

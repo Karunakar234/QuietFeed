@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-152 — Search and shortcut ownership (2026-12-19)
+
+WebsiteSearch refuses a mismatched origin before updating its request token or ending the previous presentation. On the matching origin, the previous cleanup runs before checking restrictions, removing old YouTube/Music header overrides even when a same-document account page denies search. Search and SiteShortcut reject targets inside opacity-zero ancestors even if pointer events are enabled. This changes candidate visibility only; the conservative shared ClosedDialog rule continues treating entering modals as obstructions. SiteShortcut rejects a mismatched selection request before guards that consume a pending menu; a matching selection still rechecks the page, dialog, draft and target. No new provider search routes were enabled. Native async callback scheduling and signed-in DOM changes remain unverified.
+
 ## QF-138 — Media reloads (2026-12-18)
 
 SiteShortcut captures loadstart and emptied once per document. A weak set records changed media for the pending menu. A new menu starts fresh and unrelated previews do not invalidate the active player.

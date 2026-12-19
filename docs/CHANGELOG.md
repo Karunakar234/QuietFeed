@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-152 — Search and shortcut ownership (2026-12-19)
+
+Reject fully transparent retained search and shortcut controls; prevent mismatched-host handoffs from cancelling current search, clean old YouTube/Music search presentation on same-host restricted requests, and prevent obsolete shortcut taps from consuming newer menus. Preserve modal/draft protections.
+
 ## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
 
 Add Twitch to the streaming reporting guard. Recognize VOD and channel-clip IDs, retain same-page chat/tracking continuity, reject stale media status after channel/catalog navigation, and drop recycled preview pins without altering provider playback.
