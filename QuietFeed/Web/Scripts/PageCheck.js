@@ -19,20 +19,19 @@ const visible = el => {
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
   if (!(rect.width>0 && rect.height>0 && rect.bottom>0 && rect.right>0 &&
     rect.top<innerHeight && rect.left<innerWidth && style.visibility==='visible' && style.opacity!=='0')) return false;
-  // A closed sheet may stay mounted, faded out and untappable on a wrapper.
-  for (let n=el.parentElement; n; n=n.parentElement) {
-    const outer=getComputedStyle(n);
-    if (outer.display==='none' || (outer.opacity==='0' && outer.pointerEvents==='none')) return false;
-  }
-  return true;
+  // Match rendered control/media visibility, not the conservative modal rule.
+  return renderedMedia(el);
 };
 const any = selector => Array.from(document.querySelectorAll(selector)).some(visible);
-if (any('dialog[open],[aria-modal="true"]')) return {obstructed:true};
+// Entering, zero-size and role-only dialogs obstruct diagnostics just as they
+// obstruct navigation. A genuinely closed/offscreen dialog does not.
+if (shownModal() || Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog))
+  return {obstructed:true};
 const search=Array.from(document.querySelectorAll('input[type="search"],input[role="searchbox"],input[name="search_query"],input[placeholder="Search" i],input[aria-label="Search" i],[role="search"] input'))
   .some(el => visible(el) && !el.readOnly && ['text','search'].includes(el.type));
 const videos=Array.from(document.querySelectorAll(musicVideo ?
     '#movie_player video.html5-main-video,ytmusic-player video' : 'video'))
-  .filter(v=>visible(v) && !v.closest('[data-preview="true"],.ad-showing,.ad-interrupting'));
+  .filter(v=>visible(v) && !v.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'));
 const playing=videos.filter(v=>!v.paused && !v.ended && !v.error && v.readyState>=2 && v.videoWidth>0);
 const pip=playing.some(v=>!v.disablePictureInPicture && !v.hasAttribute('disablepictureinpicture') &&
   document.pictureInPictureEnabled!==false && (typeof v.requestPictureInPicture==='function' ||

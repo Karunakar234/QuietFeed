@@ -1,5 +1,9 @@
 # Project State
 
+## QF-156 — Streaming panel ownership and page health (2026-12-19)
+
+Hulu, HBO Max, Paramount+ and Peacock primary-host source/fixture review reproduced pending episode controls accepting a replaced panel with the same aria-controls ID, a heading recycled as a clickable shortcut, and page health reporting regular controls behind entering or role-only dialogs. Transparent controls and explicitly marked preview videos also produced false positive health flags. SiteShortcut now binds referenced panel elements weakly and rechecks heading versus action behavior. PageCheck shares ClosedDialog rendered-media and modal checks, including role-only dialogs and zero-size entering wrappers, and excludes test-ID-marked previews. Native bridge remains read-only in the isolated client world; no new routes or provider actions, no media/account changes. Actual signed-in search, navigation, account, media, filtering, mini-player, VoiceOver and Max redirects remain device checks.
+
 ## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
 
 Netflix, Prime Video and Disney+ source/fixture review reproduced a safe search overlay being masked by an earlier link that opens a new window or would abandon a draft. A retained visibility-hidden video or trailer in an offscreen closed episode dialog also prevented a valid playback shortcut. WebsiteSearch now filters unsafe links during launcher selection rather than aborting after selection; SiteShortcut uses the existing rendered-media and closed-dialog rules when identifying the player owner. Multiple eligible videos, changed ownership, blank referenced names and reopened dialogs remain conservative obstructions. Existing provider restrictions, native presentation, session state and media are unchanged. Signed-in catalog and control behavior, account flows, filters, mini-player, native timing and VoiceOver still require device validation.

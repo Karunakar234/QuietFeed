@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-156 — Streaming panel ownership and page health (2026-12-19)
+
+Reject recycled shortcut panels with unchanged IDs and headings changed into actionable controls. Align read-only page health with shared dialog and rendered-media rules, including transparent controls and marked preview videos.
+
 ## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
 
 Skip unsafe search anchors while looking for existing safe provider launchers. Keep drafts when an overlay search is available. Exclude visibility-hidden media and trailers retained in closed/offscreen dialogs from playback shortcut ownership; retain ambiguity and modal safeguards.

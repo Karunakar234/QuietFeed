@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-156 — Streaming panel ownership and page health (2026-12-19)
+
+Continue search/navigation review with aha, ETV Win, Sun NXT and ZEE5. Inspect catalog search handoff, explicit labels and launcher eligibility, episodic shortcuts, modality and read-only page diagnostics; reproduce defects before changing shared bridges. On signed-in iPhone verify Hulu, HBO Max/Max redirects, Paramount+ and Peacock catalog/search, panel recycling, page health in isolated WebKit, account, filtering, mini-player and VoiceOver. Prior provider and native invocation timing checks, CarPlay entitlement approval, signing, installation and vehicle verification remain pending (modules/CARPLAY.md).
+
 ## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
 
 Continue the search/navigation rotation with Hulu, HBO Max/Max, Paramount+ and Peacock, focusing on catalog handoff, player and episode panel shortcuts, authentication/modal boundaries, and retained controls. Reproduce defects before changing shared bridges and preserve site-owned media and restrictions. On a signed-in iPhone verify Netflix, Prime Video and Disney+ catalog search, draft/overlay behavior, episode controls, actual playback, filtering, account flows, mini-player and VoiceOver. Prior social/music/streaming device checks, WebKit invocation ordering and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

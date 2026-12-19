@@ -657,7 +657,7 @@ test('Twitch only keeps an audible playing stream eligible and never restarts a 
   }
 });
 
-const checkSource=bundledScript('PageCheck');
+const checkSource=bundledScript('ClosedDialog')+'\n'+bundledScript('PageCheck');
 const pageCheck=(w,music=false)=>w.eval('(function(musicVideo){'+checkSource+'})')(music);
 test('page check ignores a sheet faded out on its wrapper but not one fading in',()=>{
   const w=page('<div class="wrap" style="opacity:0;pointer-events:none"><div role="dialog" aria-modal="true"></div></div>'+
@@ -684,7 +684,7 @@ test('the closed-dialog rule has one source and every caller loads it',()=>{
   assert.ok(swift.includes('pageNavigationSource = closedDialogSource + "\\n" + BundledScript.source("PageDraft")'));
   for (const name of ['SiteShortcut','WebsiteSearch'])
     assert.ok(swift.includes('pageNavigationSource + "\\n" + BundledScript.source("'+name+'")'));
-  for (const name of ['PlayerAction','MiniVideoStatus'])
+  for (const name of ['PlayerAction','MiniVideoStatus','PageCheck'])
     assert.ok(swift.includes('closedDialogSource + "\\n" + BundledScript.source("'+name+'")'),name+' must load ClosedDialog first');
   const quotes='"'.repeat(3);
   for (const fn of ['func setMiniPlayerMode','func startPictureInPicture']) {
@@ -3102,5 +3102,65 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     panel.getBoundingClientRect=main.getBoundingClientRect;
     assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
     assert.equal(clicks,1);
+  });
+}
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['hulu','hbo_max','paramount_plus','peacock'].includes(id)) continue;
+
+  test('QF-156 '+id+' rejects a pending panel shortcut after its referenced panel is replaced',t=>{
+    const w=page('<div class="video-player"><video></video>'+
+      '<button aria-expanded="false" aria-controls="episode-list">Episodes</button>'+
+      '<section id="episode-list" hidden></section></div>',base_url);
+    t.after(()=>w.close());
+    media(w.document.querySelector('video'));
+    let clicks=0;
+    w.document.querySelector('button').onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Episodes']);
+    const panel=w.document.getElementById('episode-list');
+    panel.replaceWith(panel.cloneNode());
+    assert.deepEqual(siteItems(w,false,'Episodes'),[]);
+    assert.equal(clicks,0);
+    assert.deepEqual(siteItems(w),['Episodes']);
+    assert.deepEqual(siteItems(w,false,'Episodes'),['Episodes']);
+    assert.equal(clicks,1);
+  });
+
+  test('QF-156 '+id+' rejects a heading shortcut recycled as a navigation button',t=>{
+    const w=page('<nav><button role="heading">Watchlist</button></nav>',base_url);
+    t.after(()=>w.close());
+    const item=w.document.querySelector('button');
+    let clicks=0;
+    item.onclick=()=>clicks++;
+    item.scrollIntoView=()=>{};
+    assert.deepEqual(siteItems(w),['Watchlist']);
+    item.removeAttribute('role');
+    assert.deepEqual(siteItems(w,false,'Watchlist'),[]);
+    assert.equal(clicks,0);
+  });
+
+  test('QF-156 '+id+' page health treats zero-size entering modal as obstructed',t=>{
+    const w=page('<input type="search"><div role="dialog" aria-modal="true" style="opacity:0"></div>',base_url);
+    t.after(()=>w.close());
+    w.document.querySelector('[role="dialog"]').getBoundingClientRect=()=>({width:0,height:0,left:0,right:0,top:0,bottom:0});
+    assert.equal(JSON.stringify(pageCheck(w)),'{"obstructed":true}');
+  });
+
+  test('QF-156 '+id+' page health respects role-only account dialog',t=>{
+    const w=page('<input type="search"><div role="dialog" aria-label="Choose profile"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(JSON.stringify(pageCheck(w)),'{"obstructed":true}');
+    w.document.querySelector('[role="dialog"]').hidden=true;
+    assert.equal(pageCheck(w).search,true);
+  });
+
+  test('QF-156 '+id+' page health ignores transparent controls and marked preview video',t=>{
+    const w=page('<div style="opacity:0"><input type="search"><button aria-label="Search"></button></div>'+
+      '<video data-testid="preview" muted></video>',base_url);
+    t.after(()=>w.close());
+    const preview=media(w.document.querySelector('video'));
+    preview.requestPictureInPicture=()=>assert.fail('no transport');
+    const flags=pageCheck(w);
+    for(const key of ['search','launcher','video','playing','pip']) assert.equal(flags[key],false,key);
   });
 }

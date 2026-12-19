@@ -69,6 +69,10 @@ function rememberPlayer(root,video) {
 const streamingDraft = !social && unsentDraft();
 const opensPlayerPanel = key => ['Live TV','Episodes','Audio & Subtitles'].includes(key);
 const opensPanel = key => key==='Messages' || opensPlayerPanel(key);
+// Providers can keep a control and reuse its aria-controls ID for a new panel.
+// Resolve any currently mounted targets locally; do not retain the panel nodes.
+const panelTargets = el => (el.getAttribute('aria-controls')?.trim() || '').split(/\s+/)
+  .filter(Boolean).map(id=>document.getElementById(id));
 const targets = new Map();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
   if (el.closest('[role="log"],form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
@@ -132,21 +136,26 @@ if (!selection) {
     document[listenerKey]=true;
   }
   window.__quietFeedShortcuts={id:requestID,url:location.href,invalidated:new WeakSet(),items:new Map(
-    Array.from(targets, ([key,{el,player,video}])=>[key,{
-      ref:new WeakRef(el),href:el.href,
+    Array.from(targets, ([key,{el,heading,player,video}])=>[key,{
+      ref:new WeakRef(el),href:el.href,heading,
       panel:opensPanel(key) ? el.getAttribute('aria-controls') : null,
+      panels:opensPanel(key) ? panelTargets(el).map(panel=>panel ? new WeakRef(panel) : null) : null,
       matchesPlayer:player ? rememberPlayer(player,video) : null
     }]))};
   return Array.from(targets.keys());
 }
 const original=previous.items.get(selection);
 const target=targets.get(selection);
-if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];
+if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href ||
+    original.heading!==target.heading) return [];
 if (target.video && previous.invalidated.has(target.video)) return [];
 if (!!original.matchesPlayer!==!!target.player) return [];
 if (original.matchesPlayer && !original.matchesPlayer(target.player,target.video)) return [];
 if (opensPanel(selection) && !target.heading) {
   if (original.panel!==target.el.getAttribute('aria-controls')) return [];
+  const panels=panelTargets(target.el);
+  if (original.panels.length!==panels.length || panels.some((panel,i)=>
+    original.panels[i] ? original.panels[i].deref()!==panel : panel!==null)) return [];
   if (target.el.getAttribute('aria-expanded')==='true' ||
       target.el.matches('[role="tab"][aria-selected="true"]')) return [selection];
 }

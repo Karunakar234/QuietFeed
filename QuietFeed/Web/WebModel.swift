@@ -1790,7 +1790,7 @@ final class WebModel: NSObject {
         return PlatformPageCheck.evaluate(flags, platformID: platform.id)
     }
 
-    static let pageCheckScript = BundledScript.source("PageCheck")
+    static let pageCheckScript = closedDialogSource + "\n" + BundledScript.source("PageCheck")
 
     /// Read-only copy of the recent diagnostics for the Platform Health view. Doesn't create a WebView.
     var diagnosticsSnapshot: PlaybackDiagnostics { diagnostics }

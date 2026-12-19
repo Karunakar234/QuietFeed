@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-156 — Streaming panel ownership and page health (2026-12-19)
+
+SiteShortcut snapshots weak references for mounted aria-controls targets, alongside the raw ID list and whether the target is a heading. A reused ID with a different panel, disappearing/appearing panel, or changed heading/action behavior requires a fresh menu. PageCheck now loads the existing ClosedDialog helper in the isolated client world, treating active role-only and zero-size entering dialogs as obstructions. Ordinary candidate visibility rejects fully transparent wrappers; explicit test-ID preview videos do not produce video/playing/PiP observations. Outputs stay fixed booleans, with no field values or actions.
+
 ## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
 
 WebsiteSearch evaluates origin, draft, target and download constraints for each anchor during launcher discovery, allowing an existing safe button to be chosen when an earlier candidate is unsafe. SiteShortcut uses shared renderedMedia and shownDialog checks to exclude retained invisible videos and trailers inside closed/offscreen dialogs from player ownership. The selection still rechecks the current player and video, blocks multiple eligible videos and refuses visible dialogs. No new provider routes, media actions or restrictions are introduced.

@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-156 — Streaming panel ownership and page health (2026-12-19)
+
+550/550 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty new fixture regressions failed on baseline and passed after the fixes across four registered primary hosts. Shared-script wiring assertion, both changed bridge function-body syntax checks and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-155 — Streaming search launchers and shortcut media ownership (2026-12-19)
 
 530/530 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twelve new fixture regressions failed on baseline and passed after the fix across Netflix, Prime Video and Disney+ hosts; three compatibility tests confirm that empty referenced control names remain rejected. Both changed bridge function bodies parse with shared dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
