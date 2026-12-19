@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-143 — Social post playback ownership (2026-12-19)
+
+35/35 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24, jsdom 24.1.3). Six new provider regression fixtures failed before the fix and passed afterward; four compatibility fixtures cover reused players, fragment navigation and YouTube URL continuity. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` passed. No iOS build, live sign-in, device or accessibility checks performed.
+
 ## QF-142 — Feed playback status ownership (2026-12-19)
 
 25/25 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24, jsdom 24.1.3). Nine new regression fixtures failed before the fix and passed afterward for Instagram, TikTok and Reddit. Two compatibility cases check sole-player startup errors and initial paused seek. Existing metadata, pin and routed-video fixtures pass. Native build, live sign-in and device checks not run.

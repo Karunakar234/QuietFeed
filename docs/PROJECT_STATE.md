@@ -1,5 +1,9 @@
 # Project State
 
+## QF-143 — Social post playback ownership (2026-12-19)
+
+X, Threads and LinkedIn fixtures reproduced retained-player status being attributed to a new post after same-document path changes, and hidden retained players taking over visible playback. The shared bridge now requires fresh playback following a post path change and rejects hidden/inert takeover candidates on those hosts. Existing owner updates, reused-player playback, fragment navigation and YouTube continuity remain covered. Live post routing, dialogs, metadata timing, saved history and VoiceOver require signed-in iPhone validation.
+
 ## QF-142 — Feed playback status ownership (2026-12-19)
 
 Instagram, TikTok and Reddit fixtures reproduced stale sibling pause/buffering/error/progress events after the owning video paused, missed progress-only takeover by a running replacement, and stale metadata/throttling on same-element reloads. The shared bridge now keeps ownership until real playback or eligible recovery, refreshes the reporting interval and metadata, and preserves sole-player startup/seek diagnostics. Signed-in feed scrolling, WebKit event timing, history accuracy and VoiceOver remain unverified.

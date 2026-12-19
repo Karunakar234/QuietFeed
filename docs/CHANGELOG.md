@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-143 — Social post playback ownership (2026-12-19)
+
+Guard X, Threads and LinkedIn playback status against stale post-path events and hidden/inert retained-player takeover. Preserve visible dialog and reused-player playback, and leave continuous watch/music URL behavior unchanged.
+
 ## QF-142 — Feed playback status ownership (2026-12-19)
 
 Keep feed playback status owned by the current media element even after pause. Recover to a running replacement when the previous owner is no longer running; reset progress throttling and metadata on real media changes and active reloads. Preserve sole-player startup diagnostics and paused seeks.

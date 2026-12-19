@@ -269,3 +269,73 @@ test('initial paused seek on a sole player still reports its position',t=>{
   assert.equal(messages.at(-1).position,30);
   assert.equal(messages.at(-1).status,'paused');
 });
+
+for (const [provider, url, nextPath] of [
+  ['X', 'https://x.com/example/status/123', '/example/status/456'],
+  ['Threads', 'https://www.threads.com/@example/post/abc', '/@example/post/def'],
+  ['LinkedIn', 'https://www.linkedin.com/feed/update/urn:li:activity:123/', '/feed/update/urn:li:activity:456/']
+]) {
+  test(provider+' rejects retained playback after post navigation until fresh playback', t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',nextPath);
+    w.document.title='New post';
+    emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+    for (const event of ['timeupdate','waiting','stalled','pause','error']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1,'old events must not be attributed to the new post');
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    assert.equal(messages.at(-1).metadata.title,'New post');
+    assert.equal(messages.at(-1).position,71);
+    second.currentTime=72;
+    emit(second,'timeupdate');
+    assert.equal(messages.at(-1).position,72);
+  });
+
+  test(provider+' ignores hidden retained players without blocking a visible dialog', t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    const wrapper=w.document.createElement('div');
+    wrapper.hidden=true;
+    second.replaceWith(wrapper);
+    wrapper.append(second);
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    wrapper.hidden=false;
+    wrapper.setAttribute('inert','');
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    wrapper.removeAttribute('inert');
+    wrapper.style.display='none';
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    wrapper.style.display='';
+    wrapper.setAttribute('role','dialog');
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' permits a reused player to establish a new post and ignores fragment navigation', t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',nextPath);
+    emit(first,'loadstart');
+    first.currentTime=0;
+    emit(first,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    assert.equal(messages.at(-1).position,0);
+    w.history.replaceState({},'',nextPath+'#details');
+    first.currentTime=1;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,1);
+  });
+}
+
+test('YouTube retains same-element progress across watch URL changes',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://m.youtube.com/watch?v=first');
+  emit(first,'playing');
+  w.history.pushState({},'','/watch?v=second');
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+});

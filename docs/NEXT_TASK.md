@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-143 — Social post playback ownership (2026-12-19)
+
+Review Facebook Reels and inline video status during feed-to-Reels navigation, pager replacement and return to Home; then revisit YouTube/YouTube Music playback metadata and route changes. On a signed-in iPhone verify X, Threads and LinkedIn post navigation, visible dialogs, feed return, history accuracy, actual playback and VoiceOver. Keep earlier provider and CarPlay entitlement/Siri/vehicle checks pending.
+
 ## QF-142 — Feed playback status ownership (2026-12-19)
 
 Review X, Threads and LinkedIn inline video status across post navigation, dialogs and retained players, including stale page metadata after same-document routing. On a signed-in iPhone verify Instagram, TikTok and Reddit feed scrolling, rapid video replacement, playback history and VoiceOver. Keep earlier provider and CarPlay signing/Siri/vehicle checks pending.

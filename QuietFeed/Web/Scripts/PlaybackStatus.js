@@ -24,6 +24,23 @@
   // A feed can keep the previous video in the DOM after the next one starts.
   // Only a real playing event can take over from a still-playing element.
   var activeMedia;
+  // Social post routes can change while the old inline video remains connected.
+  // Scope this guard to the reviewed providers; continuous music/watch sessions
+  // may intentionally keep playing through URL changes.
+  var socialPostHost = /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com)$/.test(location.hostname);
+  var activePostPath = null;
+  function postPath() {
+    return location.pathname.replace(/\/+$/, '') || '/';
+  }
+  function eligiblePostPlayer(media) {
+    if (media.closest('[hidden],[inert]')) return false;
+    for (var node = media; node; node = node.parentElement) {
+      var style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' ||
+          style.visibility === 'collapse' || style.opacity === '0') return false;
+    }
+    return true;
+  }
   // Only describe an actual routed video. A video element alone (including an
   // audio-only music player or a preview) does not establish video support.
   function availableVideo(media) {
@@ -37,6 +54,7 @@
   }
   function reportRoute(media, reset) {
     if (!media || activeMedia?.deref() !== media) return;
+    if (socialPostHost && activePostPath !== postPath() && !reset) return;
     try {
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'airPlayVideoStatus', available: !reset && availableVideo(media), routed: !reset && routedVideo(media)
@@ -48,7 +66,9 @@
     var pinned = window.__quietFeedMiniVideo?.element?.deref?.();
     if (pinned?.isConnected && pinned !== media) return;
     var active = activeMedia?.deref();
-    if (active !== media) {
+    var pathChanged = socialPostHost && activePostPath !== null && activePostPath !== postPath();
+    if (pathChanged && (status !== 'playing' || progress)) return;
+    if (active !== media || pathChanged) {
       // An actual playing event can take over; progress can recover ownership
       // only when the previous owner is no longer running. A sibling's pause,
       // buffering or error must not overwrite even a paused owner's state.
@@ -56,7 +76,11 @@
       var mayTakeOver = status === 'playing' &&
         (!progress || (!ownerRunning && !media.paused && !media.ended && !media.error));
       if (media === pinned || mayTakeOver) {
+        // Check visibility only on potential takeover, not on every retained
+        // player's progress event. Never displace a visible dialog with a hidden player.
+        if (socialPostHost && media !== pinned && !eligiblePostPlayer(media)) return;
         activeMedia = new WeakRef(media);
+        if (socialPostHost) activePostPath = postPath();
         lastTime = 0;
         lastMetadataSignature = '';
       } else if (activeMedia) {
@@ -74,6 +98,7 @@
       if (now - lastTime < 5000) return;
       lastTime = now;
     }
+    if (socialPostHost && activePostPath === null) activePostPath = postPath();
     try {
       var pageMetadata = metadata(media);
       window.webkit.messageHandlers.stillfeed.postMessage({
