@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-154 — Music search scope and dock visibility (2026-12-19)
+
+WebsiteSearch rejects explicit playlist/queue/library/collection-scoped search labels at the input or enclosing landmarks on Spotify, Pandora and Amazon Music, preserving global catalog search. PlayerAction rejects a mismatched provider origin before invalidating the current token; restricted pages and modal checks still invalidate on the correct origin. Visibility follows open shadow hosts as well as parent elements, rejecting fully transparent controls even when pointer events remain enabled. No provider media, queue, account or navigation API changes.
+
 ## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
 
 WebsiteSearch now checks explicit local search labels on all enclosing search landmarks, regions and tab panels, rather than only the closest search landmark. This preserves post/reply/conversation boundaries even when a nested generic search box or launcher masks the outer label and when focus changes the surrounding scope. Existing language-panel and Tubi/Pluto guide semantics remain guarded. SiteShortcut rejects mismatched origins before clearing or consuming menu state. Provider routes, requests, controls and credentials are unchanged.

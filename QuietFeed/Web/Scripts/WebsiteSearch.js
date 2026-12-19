@@ -81,6 +81,9 @@ try {
   const postSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the\s+)?(?:comments|replies)|this\s+(?:post|thread))\b/i;
   // Keep ordinary people search available outside a recipient picker.
   const messageSearch = /^(?:open\s+)?search\s+(?:in\s+(?:(?:this|the)\s+)?(?:conversation|chat)|this\s+(?:conversation|chat)|(?:for\s+)?(?:recipients?|people\s+to\s+message))\b/i;
+  // These music sites may expose a collection/queue filter next to global search.
+  const musicLibrary = spotify || expectedHost==='www.pandora.com' || expectedHost==='music.amazon.com';
+  const collectionSearch = /^(?:open\s+)?search\s+(?:in\s+(?:(?:this|the|your)\s+)?(?:playlist|queue|library|collection)|(?:this|the|your)\s+(?:playlist|queue|library|collection))\b/i;
   // A player can keep its language filter mounted beside the catalog header.
   const languageSearch = /^(?:open\s+)?search\s+(?:for\s+|in\s+)?(?:subtitles|captions|audio tracks|(?:audio |subtitle )?languages)\b/i;
   const languagePanel = /^(?:audio (?:&|and) (?:subtitles|captions)|subtitles|closed captions|audio languages|subtitle languages)$/i;
@@ -93,7 +96,8 @@ try {
       .some(label=>{
         const text=label?.trim();
         return text && (postSearch.test(text) || messageSearch.test(text) ||
-          languageSearch.test(text) || (liveGuide && guideSearch.test(text)));
+          languageSearch.test(text) || (musicLibrary && collectionSearch.test(text)) ||
+          (liveGuide && guideSearch.test(text)));
       });
     // A nested generic search landmark must not mask an outer local scope.
     const containers='[role="region"],[role="tabpanel"],[role="search"],search';

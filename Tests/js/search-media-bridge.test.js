@@ -2955,3 +2955,70 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(clicks,1);
   });
 }
+
+for (const [service,host,html] of dockFixtures.filter(([id])=>id!=='youtube_music')) {
+  test('QF-154 '+service+' keeps the current music dock after another provider calls it',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const token=JSON.parse(await command(w,service,'inspect')).token;
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.equal(await command(w,'youtube_music','inspect'),null);
+    assert.equal(await command(w,service,'toggle',0,token),'ok');
+    assert.equal(clicks,1);
+  });
+
+  test('QF-154 '+service+' ignores a transparent retained player with pointer events enabled',async t=>{
+    const w=page('<div style="opacity:0">'+html.replace('Song','Old song')+'</div>'+html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const state=JSON.parse(await command(w,service,'inspect'));
+    assert.equal(state.title,'Song');
+    const clicked=[];
+    w.document.onclick=e=>clicked.push(e.target.closest('div[style]')?'old':'current');
+    assert.equal(await command(w,service,'toggle',0,state.token),'ok');
+    assert.deepEqual(clicked,['current']);
+  });
+
+  test('QF-154 '+service+' preserves nested playlist and queue filters',async t=>{
+    const w=page('<section role="region" aria-label="Search in this playlist"><div role="search"><input type="search" value="local"></div></section>'+
+      '<header><input type="search" aria-label="Search songs and playlists"></header>','https://'+host+'/');
+    t.after(()=>w.close());
+    const [local,global]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'topic'),true);
+    assert.equal(local.value,'local');
+    assert.equal(global.value,'topic');
+  });
+
+  test('QF-154 '+service+' does not fill search retargeted to the queue on focus',async t=>{
+    const w=page('<div role="search" aria-label="Search"><input type="search" value="existing"></div>','https://'+host+'/');
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    field.onfocus=()=>field.parentElement.setAttribute('aria-label','Search in the queue');
+    assert.equal(await siteSearch(w,'topic'),false);
+    assert.equal(field.value,'existing');
+  });
+
+  test('QF-154 '+service+' ignores transparent retained library action',async t=>{
+    const button=service==='spotify'?'<button aria-label="Your Library"></button>':
+      service==='pandora'?'<button aria-label="My Collection"></button>':'<button aria-label="Library"></button>';
+    const w=page('<nav><div style="opacity:0">'+button+'</div>'+button+'</nav>','https://'+host+'/');
+    t.after(()=>w.close());
+    const [old,current]=w.document.querySelectorAll('button');
+    const clicks=[];
+    old.onclick=()=>clicks.push('old');
+    current.onclick=()=>clicks.push('current');
+    assert.equal(await command(w,service,'library'),'ok');
+    assert.deepEqual(clicks,['current']);
+  });
+}
+
+test('QF-154 Amazon Music rejects shadow transport inside a transparent host',async t=>{
+  const w=page('<div style="opacity:0"><music-player></music-player></div>'+
+    '<div id="transport"><b id="nowPlayingTitle">Current song</b><button id="playPauseButton">Play</button></div>',
+    'https://music.amazon.com/');
+  t.after(()=>w.close());
+  const root=w.document.querySelector('music-player');
+  const shadow=root.attachShadow({mode:'open'});
+  shadow.innerHTML='<b slot="title">Old song</b><music-button icon-name="pause"></music-button>';
+  assert.equal(JSON.parse(await command(w,'amazon_music','inspect')).title,'Current song');
+});

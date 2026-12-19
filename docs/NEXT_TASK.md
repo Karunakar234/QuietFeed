@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-154 — Music search scope and dock visibility (2026-12-19)
+
+Continue cross-provider search/navigation with Netflix, Prime Video and Disney+. Review catalog search, delayed launchers, navigation recovery, restricted pages and playback-control ownership with focused fixtures; avoid guessing site routes or interfering with DRM. On a signed-in iPhone verify Spotify, Pandora and Amazon Music catalog versus local library search, native dock, original queue/collection controls, sign-in, filters, mini-player, background audio and VoiceOver. Earlier social and streaming checks, WebKit invocation ordering and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
 
 Continue the provider search/navigation review with Spotify, Pandora and Amazon Music. Reproduce any search scope, delayed launcher, route change or shortcut/control ownership defect before extending shared bridges; preserve provider queues, existing account sessions and native player state. On signed-in iPhone verify X, Threads, Reddit, TikTok and LinkedIn search, comments/messages, drafts, Back/Close, navigation shortcuts, filtering, media and VoiceOver. Earlier provider playback checks, native WebKit invocation ordering and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

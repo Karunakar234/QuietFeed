@@ -1,5 +1,9 @@
 # Project State
 
+## QF-154 — Music search scope and dock visibility (2026-12-19)
+
+Spotify, Pandora and Amazon Music source/fixture review reproduced local playlist/queue filters receiving global search text, fully transparent retained players or library buttons winning over visible controls, and another provider’s delayed bridge invocation invalidating a valid dock token. An Amazon Music open shadow transport also won when its host was transparent. WebsiteSearch now excludes explicitly scoped playlist, queue, library or collection searches on these hosts, including after focus; PlayerAction checks visibility across open shadow hosts and rejects a mismatched provider before mutating the current dock. Existing global search, modal guards, track tokens and provider restrictions remain intact. No new site routes or playback entitlements; signed-in catalog, actual controls and queues, filtering, background audio, mini-player, accessibility and account flows require device checks.
+
 ## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
 
 X, Threads, Reddit, TikTok and LinkedIn source/fixture review reproduced global search overwriting nested local comment fields, clicking nested reply search launchers, accepting a conversation field retargeted during focus, and a mismatched-origin shortcut scan clearing the active menu. WebsiteSearch now walks explicit enclosing search/region/tab-panel labels before and after focus; SiteShortcut rejects wrong-origin requests before any menu mutation. Normal global people search, route checks and draft/modal guards remain intact. No new provider routes, capability claims, or native changes; actual signed-in provider UI, authentication and navigation, WebKit callback timing, filtering, media behavior, VoiceOver and CarPlay remain device checks.

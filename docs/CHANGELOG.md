@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-154 — Music search scope and dock visibility (2026-12-19)
+
+Protect global music search from scoped collection and queue filters. Reject transparent retained transport/library controls and hidden open shadow hosts; ignore mismatched-provider invocations without invalidating the current dock.
+
 ## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
 
 Protect global search handoff from nested post, reply and conversation search scopes, including fields retargeted on focus. Ignore wrong-origin shortcut requests before touching a pending menu. Preserve genuine global people search and existing provider controls.

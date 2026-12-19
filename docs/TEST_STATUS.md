@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-154 — Music search scope and dock visibility (2026-12-19)
+
+515/515 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Sixteen new fixture regressions failed on baseline and passed after the fixes, covering three music hosts and an open shadow transport. Both changed bridge function bodies parse with shared dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-153 — Social provider search scope and shortcut ownership (2026-12-19)
 
 499/499 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty new focused regressions failed on baseline and passed after the fixes across five registered social provider hosts; five compatibility fixtures passed before and after for ordinary global people search. Both shipped bridge function bodies parse with shared dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

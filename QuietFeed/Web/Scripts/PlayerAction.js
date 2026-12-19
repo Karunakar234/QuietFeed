@@ -20,16 +20,19 @@ const restrictedPage = () => {
   return Array.from(document.querySelectorAll('input[autocomplete]')).some(input =>
     /(?:^|\s)(?:one-time-code|current-password|new-password|cc-\S+)(?:\s|$)/i.test(input.getAttribute('autocomplete')));
 };
-if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[service] || restrictedPage() ||
-    shownModal()) return invalidate();
+// A callback for a different provider must not invalidate this document's dock.
+if (!Object.hasOwn(hosts,service) || location.origin !== 'https://' + hosts[service]) return null;
+if (restrictedPage() || shownModal()) return invalidate();
 const visible = el => {
   if (!el || el.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
   if (!(rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none' && style.opacity!=='0')) return false;
-  // A closed panel may keep a copy of the player faded out and untappable on a wrapper.
-  for (let n=el.parentElement; n; n=n.parentElement) {
+  // Retained transparent panels must not win over visible controls, even if
+  // pointer events remain enabled. Include hosts of open shadow transports.
+  for (let n=el; n; n=n.parentElement || n.getRootNode().host) {
+    if (n.matches('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled]')) return false;
     const outer=getComputedStyle(n);
-    if (outer.display==='none' || (outer.opacity==='0' && outer.pointerEvents==='none')) return false;
+    if (outer.display==='none' || outer.opacity==='0') return false;
   }
   return true;
 };
