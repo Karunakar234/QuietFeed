@@ -398,3 +398,109 @@ for (const url of ['https://m.youtube.com/watch?v=abc','https://music.youtube.co
     assert.equal(messages.at(-1).position,72);
   });
 }
+
+for (const [provider,url,next] of [
+  ['Netflix','https://www.netflix.com/watch/123','/watch/456'],
+  ['Prime Video','https://www.primevideo.com/detail/series?episodeId=one','/detail/series?episodeId=two'],
+  ['Disney+','https://www.disneyplus.com/play/123','/play/456']
+]) {
+  test(provider+' rejects old episode events after a content route change',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+    for(const event of ['timeupdate','waiting','pause','error']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' rejects marked and hidden retained player takeover',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    second.dataset.preview='true';
+    emit(second,'playing');
+    delete second.dataset.preview;
+    second.hidden=true;
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    second.hidden=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' expires an owner recycled into a marked preview',t=>{
+    const {first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    first.dataset.testid='preview';
+    emit(first,'timeupdate');
+    emit(first,'waiting');
+    assert.equal(messages.filter(m=>m.type==='playbackStatus').length,1);
+    assert.equal(messages.at(-1).type,'airPlayVideoStatus');
+    assert.equal(messages.at(-1).available,false);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test(provider+' keeps startup diagnostics after a detached owner and ignores tracking changes',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    const updated=new w.URL(url);
+    updated.searchParams.set('ref','test');
+    updated.hash='details';
+    w.history.replaceState({},'',updated.href);
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+    first.remove();
+    w.history.pushState({},'',next);
+    second.paused=true;
+    emit(second,'waiting');
+    emit(second,'error');
+    assert.deepEqual(messages.slice(-2).map(m=>m.status),['buffering','error']);
+    second.paused=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+}
+
+test('Prime Video on an allowed Amazon host treats asin changes as content changes',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.amazon.com/gp/video/detail?asin=one');
+  emit(first,'playing');
+  w.history.pushState({},'','/gp/video/detail?asin=two');
+  emit(first,'timeupdate');
+  assert.equal(messages.length,1);
+  emit(second,'playing');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+});
+
+test('Prime Video distinguishes an episode ID from an equal ASIN query value',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.primevideo.com/detail/series?asin=same');
+  emit(first,'playing');
+  w.history.pushState({},'','/detail/series?episodeId=same');
+  emit(first,'timeupdate');
+  assert.equal(messages.length,1);
+  emit(first,'loadstart');
+  first.currentTime=0;
+  emit(first,'playing');
+  assert.equal(messages.at(-1).metadata.url,w.location.href);
+  assert.equal(messages.at(-1).position,0);
+});
+
+test('a Netflix owner can continue reporting when its presentation becomes hidden on the same route',t=>{
+  const {first,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  emit(first,'playing');
+  first.hidden=true;
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+});
+
+test('streaming startup can report a sole hidden video without a competing player',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://www.disneyplus.com/play/123');
+  second.remove();
+  first.hidden=true;
+  emit(first,'playing');
+  assert.equal(messages.at(-1).status,'playing');
+});

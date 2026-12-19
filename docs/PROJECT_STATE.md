@@ -1,5 +1,9 @@
 # Project State
 
+## QF-146 — Streaming episode playback ownership (2026-12-19)
+
+Netflix, Prime Video and Disney+ fixtures reproduced old episode playback status being attributed to a new route, explicit preview or hidden retained players taking over status, and a current player recycled into a preview still reporting episode progress. Prime query-based episode/ASIN changes are now recognized locally. The bridge rejects stale route events while the old player is retained and releases explicitly recycled preview ownership. Detached-player startup diagnostics, ongoing hidden owner status, tracking/fragment changes and sole-player startup remain covered. Native provider playback, episode metadata timing, history accuracy and VoiceOver remain unverified.
+
 ## QF-145 — YouTube and Music retained-player ownership (2026-12-19)
 
 YouTube Music dock fixtures reproduced seeking the first retained video instead of the current track, including hidden and marked preview copies, and ambiguous concurrent candidates. The dock now resolves a single eligible candidate or leaves seek unavailable while keeping provider transport controls. YouTube and Music status fixtures reproduced marked previews taking playback ownership and expired mini-player pins suppressing a replacement owner. The shared bridge now validates the pin identity and ignores marked preview takeovers on YouTube hosts. Native queue transitions, audio mode, history metadata timing, background audio and VoiceOver remain unverified.

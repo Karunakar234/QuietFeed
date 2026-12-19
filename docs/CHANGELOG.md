@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-146 — Streaming episode playback ownership (2026-12-19)
+
+Guard Netflix, Prime Video and Disney+ status against stale episode routes, marked preview ownership and hidden competing players. Recognize Prime episodeId/asin query transitions without treating unrelated query parameters as episode identity. Keep provider playback, DRM, ad handling and controls untouched.
+
 ## QF-145 — YouTube and Music retained-player ownership (2026-12-19)
 
 Resolve YouTube Music seek ownership instead of selecting the first video; disable seeking when candidates conflict while retaining provider transport and sole hidden audio-mode playback. Reject YouTube preview status takeover and let expired mini-player pins release playback reporting.

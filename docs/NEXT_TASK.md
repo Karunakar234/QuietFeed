@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-146 — Streaming episode playback ownership (2026-12-19)
+
+Review Hulu, HBO Max, Paramount+ and Peacock playback ownership during episode changes, subtitle panels, retained previews and native mini-player recovery. On a signed-in iPhone verify Netflix, Prime Video and Disney+ rapid Back, episode changes, preview transitions, history metadata, DRM/provider restrictions and VoiceOver. Keep all prior provider and CarPlay entitlement/Siri/vehicle checks pending.
+
 ## QF-145 — YouTube and Music retained-player ownership (2026-12-19)
 
 Revisit Netflix, Prime Video and Disney+ playback status across retained previews, episode changes and back navigation; prioritize confirmed history/ownership defects without changing DRM or ad handling. On a signed-in iPhone verify YouTube/Music rapid Back, track transitions, audio-only mode, native dock seek, pinned mini-player recovery, actual playback history and VoiceOver. Keep prior provider and CarPlay entitlement/Siri/vehicle checks pending.

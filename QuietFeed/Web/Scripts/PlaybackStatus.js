@@ -28,10 +28,24 @@
   // Scope this guard to the reviewed providers; continuous music/watch sessions
   // may intentionally keep playing through URL changes.
   var socialPostHost = /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com|facebook\.com)$/.test(location.hostname);
-  var activePostPath = null;
+  // The reviewed streaming providers also retain the previous episode player
+  // during same-document navigation. Prime's episode/ASIN query can identify
+  // a different title even when its pathname does not change.
+  var primeHost = /(^|\.)(primevideo\.com|amazon\.(com|co\.uk|de|fr|it|es|in|ca|com\.au|co\.jp|com\.br|com\.mx|nl))$/.test(location.hostname);
+  var streamingHost = primeHost || /(^|\.)(netflix\.com|disneyplus\.com)$/.test(location.hostname);
+  var routeOwnedHost = socialPostHost || streamingHost;
+  var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
-  function postPath() {
-    return location.pathname.replace(/\/+$/, '') || '/';
+  function routeKey() {
+    var path = location.pathname.replace(/\/+$/, '') || '/';
+    if (!primeHost) return path;
+    var query = new URLSearchParams(location.search);
+    var episode = query.get('episodeId');
+    var asin = query.get('asin');
+    return JSON.stringify([path, episode ? 'episode' : asin ? 'asin' : '', episode || asin || '']);
+  }
+  function markedPreview(media) {
+    return !!media.closest('[data-preview="true"],[data-testid="preview"]');
   }
   function eligiblePostPlayer(media) {
     if (media.closest('[hidden],[inert]')) return false;
@@ -55,7 +69,7 @@
   }
   function reportRoute(media, reset) {
     if (!media || activeMedia?.deref() !== media) return;
-    if (socialPostHost && activePostPath !== postPath() && !reset) return;
+    if (routeOwnedHost && activeRouteKey !== routeKey() && !reset) return;
     try {
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'airPlayVideoStatus', available: !reset && availableVideo(media), routed: !reset && routedVideo(media)
@@ -75,10 +89,24 @@
     var active = activeMedia?.deref();
     // A feed preview can start while the main watch/music player is retained.
     // Keep it from taking over status without altering provider playback.
-    if (youtubeHost && media !== active && media !== pinned &&
-        media.closest('[data-preview="true"],[data-testid="preview"]')) return;
-    var pathChanged = socialPostHost && activePostPath !== null && activePostPath !== postPath();
-    if (pathChanged && (status !== 'playing' || progress)) return;
+    if (streamingHost && markedPreview(media)) {
+      // A recycled owner that is explicitly a preview no longer represents
+      // the episode. Clear its route once; do not touch the media itself.
+      if (active === media) {
+        reportRoute(media, true);
+        activeMedia = undefined;
+        lastTime = 0;
+        lastMetadataSignature = '';
+      }
+      return;
+    }
+    if (youtubeHost && media !== active && media !== pinned && markedPreview(media)) return;
+    var pathChanged = routeOwnedHost && activeRouteKey !== null && activeRouteKey !== routeKey();
+    // Preserve the existing sole-replacement startup diagnostics when the
+    // old streaming player is detached. While it is retained, require a new
+    // actual playing event rather than relabel its late progress as a new title.
+    if (pathChanged && (socialPostHost || active?.isConnected) &&
+        (status !== 'playing' || progress)) return;
     if (active !== media || pathChanged) {
       // An actual playing event can take over; progress can recover ownership
       // only when the previous owner is no longer running. A sibling's pause,
@@ -89,9 +117,11 @@
       if (media === pinned || mayTakeOver) {
         // Check visibility only on potential takeover, not on every retained
         // player's progress event. Never displace a visible dialog with a hidden player.
-        if (socialPostHost && media !== pinned && !eligiblePostPlayer(media)) return;
+        var checkVisibility = socialPostHost || (streamingHost && active !== media &&
+          (active?.isConnected || document.querySelectorAll('video,audio').length > 1));
+        if (checkVisibility && media !== pinned && !eligiblePostPlayer(media)) return;
         activeMedia = new WeakRef(media);
-        if (socialPostHost) activePostPath = postPath();
+        if (routeOwnedHost) activeRouteKey = routeKey();
         lastTime = 0;
         lastMetadataSignature = '';
       } else if (activeMedia) {
@@ -109,7 +139,7 @@
       if (now - lastTime < 5000) return;
       lastTime = now;
     }
-    if (socialPostHost && activePostPath === null) activePostPath = postPath();
+    if (routeOwnedHost && activeRouteKey === null) activeRouteKey = routeKey();
     try {
       var pageMetadata = metadata(media);
       window.webkit.messageHandlers.stillfeed.postMessage({
