@@ -2632,3 +2632,88 @@ test('invalidated mini-session never resumes a reloaded source from a background
   w.eval(remember);
   assert.equal(enter(w,true),0,'a new background snapshot cannot reclaim an invalidated pin');
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['twitch','crunchyroll'].includes(id)) continue;
+  test(id+' ignores a player retained in a transparent wrapper and rejects a hidden pin',async t=>{
+    const w=page('<div style="opacity:0"><video></video></div><main><video></video></main>',base_url);
+    t.after(()=>w.close());
+    const [old,current]=Array.from(w.document.querySelectorAll('video'),el=>media(el));
+    old.getBoundingClientRect=()=>({left:0,top:0,right:600,bottom:400,width:600,height:400});
+    assert.equal(w.eval(miniScript(true,true)),true);
+    assert.equal(w.document.querySelector('.quietfeed-mini-player-video'),current);
+    current.parentElement.style.opacity='0';
+    assert.equal(await miniStatus(w),false);
+    assert.equal(w.eval(miniScript(false,true)),true);
+    assert.equal(w.eval(miniScript(true,true)),false);
+  });
+}
+
+function twitchPiP(t) {
+  const w=page('<video></video><video></video>','https://www.twitch.tv/example');
+  t.after(()=>w.close());
+  const [v,other]=Array.from(w.document.querySelectorAll('video'),el=>media(el));
+  other.dataset.preview='true';
+  const messages=[];
+  w.webkit={messageHandlers:{stillfeed:{postMessage:m=>messages.push(m)}}};
+  v.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=v};
+  other.requestPictureInPicture=async()=>assert.fail('unrelated video selected');
+  const close=()=>{w.document.pictureInPictureElement=null;v.dispatchEvent(new w.Event('leavepictureinpicture'));};
+  return {w,v,other,messages,close};
+}
+
+test('Twitch PiP ignores an inline transition before the request actually activates',async t=>{
+  const {w,v,messages}=twitchPiP(t);
+  v.requestPictureInPicture=async()=>{
+    v.dispatchEvent(new w.Event('webkitpresentationmodechanged'));
+    w.document.pictureInPictureElement=v;
+    v.dispatchEvent(new w.Event('enterpictureinpicture'));
+  };
+  assert.equal(await startPiP(w),true);
+  assert.deepEqual(messages.map(m=>m.active),[true]);
+});
+
+test('Twitch PiP delayed close never pauses same-source reloads or a new fullscreen owner',async t=>{
+  for (const variant of ['reload-before-close','reload-after-close','sibling-fullscreen','same-fullscreen','reopened']) {
+    const {w,v,other,close}=twitchPiP(t);
+    let pauses=0;
+    v.pause=()=>pauses++;
+    assert.equal(await startPiP(w),true);
+    if (variant==='reload-before-close') v.dispatchEvent(new w.Event('loadstart'));
+    close();
+    if (variant==='reload-after-close') v.dispatchEvent(new w.Event('emptied'));
+    if (variant==='sibling-fullscreen') other.webkitPresentationMode='fullscreen';
+    if (variant==='same-fullscreen') v.webkitDisplayingFullscreen=true;
+    if (variant==='reopened') {
+      w.document.pictureInPictureElement=v;
+      v.dispatchEvent(new w.Event('enterpictureinpicture'));
+      close();
+    }
+    await stopPiP(w,true);
+    assert.equal(pauses,0,variant);
+    assert.equal(w.__quietFeedPiP,undefined);
+  }
+});
+
+test('Twitch PiP does not choose a larger invisible retained player',async t=>{
+  const {w,v,other}=twitchPiP(t);
+  other.removeAttribute('data-preview');
+  const wrapper=w.document.createElement('div');
+  wrapper.style.opacity='0';
+  other.before(wrapper);wrapper.appendChild(other);
+  other.getBoundingClientRect=()=>({left:0,top:0,right:600,bottom:400,width:600,height:400});
+  assert.equal(await startPiP(w),true);
+  assert.equal(w.document.pictureInPictureElement,v);
+});
+
+test('Twitch foreground cleanup does not end a provider PiP reopened after the original closed',async t=>{
+  const {w,v,close}=twitchPiP(t);
+  assert.equal(await startPiP(w),true);
+  close();
+  v.webkitPresentationMode='picture-in-picture';
+  v.webkitSetPresentationMode=()=>assert.fail('must not close a new provider presentation');
+  v.dispatchEvent(new w.Event('webkitpresentationmodechanged'));
+  w.eval(extract('func exitPictureInPicture'));
+  assert.equal(w.__quietFeedPiP,undefined);
+  assert.equal(v.webkitPresentationMode,'picture-in-picture');
+});

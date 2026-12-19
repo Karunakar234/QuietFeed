@@ -17,8 +17,8 @@ function current() {
   for (const other of document.getElementsByTagName('video')) {
     if (other !== video && ownsPresentation(other)) return false;
   }
-  const rect=video.getBoundingClientRect(), style=getComputedStyle(video);
-  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.opacity!=='0';
+  const rect=video.getBoundingClientRect();
+  return rect.width>0 && rect.height>0 && renderedMedia(video);
 }
 if (!current()) return false;
 if (toggle) {

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-140 — Retained players and PiP recovery (2026-12-18)
+
+Twitch and Crunchyroll fixtures reproduced an invisible retained parent video winning mini-player selection. Twitch also reproduced premature PiP close reporting and destructive delayed/foreground cleanup after same-source reloads or a new presentation. The shared visibility and request-owner changes pass fixture tests. Native PiP remains provider-dependent (Crunchyroll remains provider restricted); actual iPhone playback, event timing, VoiceOver and background behavior are unverified.
+
 ## QF-139 — Mini-player ownership during media reloads (2026-12-18)
 
 ZEE5 and Apple TV simulated same-element, same-source reloads allowed stale mini-player transport and PiP. A pinned video now expires on its own loadstart/emptied events; pending play and background snapshots reject the expired pin. Other media events do not expire it. Existing foreground recovery can return to the full page; signed-in playback, reload timing and VoiceOver remain unverified.

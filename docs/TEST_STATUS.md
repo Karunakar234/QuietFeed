@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-140 — Retained players and PiP recovery (2026-12-18)
+
+441/441 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24, jsdom 24.1.3). Six new regression cases failed against the previous implementation and passed after the fix. Coverage includes Twitch and Crunchyroll transparent retained media, Twitch PiP activation, delayed close, selection and foreground cleanup. Native build, signed-in provider playback and device checks not run.
+
 ## QF-139 — Mini-player ownership during media reloads (2026-12-18)
 
 435/435 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24, jsdom 24.1.3). Four new regressions failed before the fix and passed afterward: Apple TV and ZEE5 reloads, pending mini-player play, and background snapshot expiry. Native build and signed-in provider/vehicle checks not run.

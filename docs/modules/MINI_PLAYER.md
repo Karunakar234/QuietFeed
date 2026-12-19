@@ -22,3 +22,7 @@ QF-UI-020: mini-player Play/Pause, Expand and Close had 44 pt frames but no cont
 ## QF-139 — Mini-player ownership during media reloads (2026-12-18)
 
 A reused video element may load a different episode under the same source URL. The selected video gets pin-scoped loadstart and emptied listeners. Its pin stays invalidated until mini-player mode is cleared or explicitly established again; other videos cannot invalidate it. The existing mini status check rejects stale transport (including pending play completions), and PiP and background resume reject the invalidated pin. Listener ownership ends when mini mode is cleared or a new pin is established. Four new fixture regressions pass; actual ZEE5 and Apple TV WebKit timing remains unverified.
+
+## QF-140 — Retained players and PiP recovery (2026-12-18)
+
+Mini-player selection/status and PiP selection now reject videos with a fully transparent or display:none ancestor, even when their own bounds and opacity look valid. PiP only reports close after confirmed activation. Its request owns the media through delayed close cleanup; loadstart/emptied or a new presentation invalidate delayed pause, which also rejects changed mini pins, marked previews and active fullscreen/PiP owners. Foreground cleanup does not close a provider presentation reopened after the original closed. These are DOM fixture results for Twitch and Crunchyroll, not live provider or device verification. Crunchyroll system PiP stays provider restricted.

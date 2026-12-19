@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-140 — Retained players and PiP recovery (2026-12-18)
+
+Reject videos inside fully transparent or non-rendered wrappers during mini-player selection, status checks and PiP selection. PiP tracks confirmed activation and original request state through close; delayed pause and foreground cleanup do not target reloaded media or a new presentation.
+
 ## QF-139 — Mini-player ownership during media reloads (2026-12-18)
 
 Expire a minimized video's ownership on its own loadstart or emptied events, even when the URL and element are unchanged. Refuse stale transport, PiP handoff and background resume; remove the old listeners when expanding or establishing a new pin.
