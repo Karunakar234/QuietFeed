@@ -5,6 +5,7 @@ Check this registry before adding a type.
 | Component | Path | Responsibility / interface | Used by / limitation |
 |---|---|---|---|
 | `StillfeedApp` | `QuietFeed/App/StillfeedApp.swift` | Model container and environment-service composition | App entry; fatal on unrecoverable store open |
+| `QuietFeedCarPlaySceneDelegate`, `QuietFeedCarPlayServices` | `QuietFeed/App/CarPlayIntegration.swift` | Audio list, local/voice search, owned remote commands and system video presentation | Existing OfflineAudioLibrary and phone PlayerSessions; video entitlement opt-in; no provider catalog or custom video UI |
 | `RootView`, `MainTabs` | `QuietFeed/App/RootView.swift` | Lifecycle, routing, lock, platform overlay, five tabs | App root; owns `PlayerSession` |
 | `IntentRouter` | `QuietFeed/App/AppIntents.swift` | Main-actor pending typed navigation | Intents and RootView; app must consume pending state |
 | `PlayerSession` | `QuietFeed/Web/PlayerSession.swift` | Single active/cached WebModel owner, presentation, account/session cleanup | Root/Platform; do not create parallel session managers |

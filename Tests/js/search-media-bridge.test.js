@@ -1181,6 +1181,31 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
   const wrap=body=>'<div '+playerWrappers[id]+'>'+body+'</div>';
   const player=wrap('<video></video><div role="toolbar"><button>Next Episode</button></div>');
 
+  for (const transition of ['popstate','pagehide','URL mismatch']) {
+    test(id+' expires pending episode controls after '+transition,t=>{
+      const w=page(player,base_url);
+      t.after(()=>w.close());
+      media(w.document.querySelector('video'));
+      let clicks=0;
+      w.document.onclick=()=>clicks++;
+      const original=w.location.href;
+      assert.deepEqual(siteItems(w),['Next Episode']);
+      if (transition==='URL mismatch') {
+        w.history.pushState({},'','/browse');
+        assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+        w.history.replaceState({},'',original);
+      } else {
+        w.dispatchEvent(new w.Event(transition));
+      }
+      assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+      assert.equal(clicks,0);
+      assert.deepEqual(siteItems(w,false,'','new'),['Next Episode']);
+      assert.deepEqual(siteItems(w,false,'Next Episode','scan'),[]);
+      assert.deepEqual(siteItems(w,false,'Next Episode','new'),['Next Episode']);
+      assert.equal(clicks,1);
+    });
+  }
+
   test(id+' rejects an episode shortcut after the video changes under the same toolbar',t=>{
     const w=page(player,base_url);
     t.after(()=>w.close());
@@ -1296,6 +1321,49 @@ test('ambiguous video ownership suppresses transport without hiding library navi
 
 for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
   if (!['hulu','hbo_max','paramount_plus','peacock'].includes(id)) continue;
+
+  test(id+' preserves the subtitle filter during catalog search',async t=>{
+    const w=page('<div role="tabpanel" aria-label="Audio &amp; Subtitles"><input type="search" value="local"></div>'+
+      '<header><input type="search" aria-label="Search titles"></header>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.equal(w.document.querySelector('input').value,'local');
+    assert.equal(w.document.querySelector('header input').value,'film');
+  });
+
+  test(id+' cancels a handoff when focus changes to audio language search',async t=>{
+    const w=page('<input type="search" placeholder="Search titles">',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>{input.placeholder='Search audio languages';};
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(input.value,'');
+  });
+
+  test(id+' keeps a subtitle search dialog separate from catalog search',async t=>{
+    const w=page('<header><input type="search"></header><div role="dialog" aria-labelledby="title">'+
+      '<h2 id="title">Search subtitles</h2><input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.ok(Array.from(w.document.querySelectorAll('input')).every(el=>!el.value));
+  });
+
+  test(id+' avoids reactivating a subtitle tab selected after inspection',t=>{
+    const w=page('<div class="video-player"><video></video><button role="tab" aria-selected="false">Subtitles</button></div>',base_url);
+    t.after(()=>w.close());
+    media(w.document.querySelector('video'));
+    const tab=w.document.querySelector('button');
+    let clicks=0;
+    tab.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Audio & Subtitles']);
+    tab.setAttribute('aria-selected','true');
+    assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+    assert.equal(clicks,0);
+    tab.setAttribute('aria-selected','false');
+    assert.deepEqual(siteItems(w),['Audio & Subtitles']);
+    assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+    assert.equal(clicks,1);
+  });
 
   test(id+' uses referenced labels for library and subtitle controls and rechecks them',t=>{
     const w=page('<span id="list">My List</span><nav><a href="/list" aria-labelledby="list"></a></nav>'+
@@ -2095,6 +2163,49 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
 
 for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
   if (!['tubi','pluto_tv'].includes(id)) continue;
+  test(id+' preserves the channel filter when searching the full catalog',async t=>{
+    const w=page('<video></video><input type="search" placeholder="Search channels" value="sports">'+
+      '<header><input type="search" placeholder="Search channels, movies and shows"></header>',base_url);
+    t.after(()=>w.close());
+    const video=media(w.document.querySelector('video'));
+    const events=[];
+    w.document.oninput=e=>events.push(e.target);
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.deepEqual(events,[w.document.querySelector('header input')]);
+    assert.equal(w.document.querySelector('input').value,'sports');
+    assert.equal(video.paused,false);
+  });
+
+  test(id+' ignores the guide search launcher and opens the catalog',async t=>{
+    const w=page('<span id="guide">Live TV Guide</span><section role="region" aria-labelledby="guide">'+
+      '<div role="search"><button aria-label="Search"></button></div></section><header><button aria-label="Search"></button></header>',base_url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.onclick=e=>{
+      hits.push(e.target.parentElement.tagName);
+      e.target.insertAdjacentHTML('afterend','<input type="search">');
+    };
+    assert.equal(await siteSearch(w,'film'),true);
+    assert.deepEqual(hits,['HEADER']);
+  });
+
+  test(id+' cancels a catalog query when focus switches to the guide',async t=>{
+    const w=page('<div role="tabpanel" aria-label="Browse"><input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    const input=w.document.querySelector('input');
+    input.onfocus=()=>input.parentElement.setAttribute('aria-label','Channel Guide');
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.equal(input.value,'');
+  });
+
+  test(id+' leaves a guide search dialog and the header behind it untouched',async t=>{
+    const w=page('<header><input type="search"></header><div role="dialog" aria-label="Search the TV guide">'+
+      '<input type="search"></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(await siteSearch(w,'film'),false);
+    assert.ok(Array.from(w.document.querySelectorAll('input')).every(el=>!el.value));
+  });
+
   for (const change of ['channel','video','player','preview','interruption','panel','expanded','unchanged']) {
     test(id+' rechecks the player guide before pressing it: '+change,t=>{
       const w=page('<div class="video-player"><video></video><div role="toolbar">'+
@@ -2439,5 +2550,29 @@ for (const change of ['source','popstate']) {
       assert.equal(video.currentTime,action==='seek'?90:0);
       assert.equal(clicks,action==='toggle'?1:0);
     });
+  }
+}
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['aha','etv_win','sun_nxt'].includes(id)) continue;
+  for (const event of ['loadstart','emptied']) {
+    for (const label of ['Next Episode','Audio & Subtitles']) {
+      test(id+' expires '+label+' on same-source '+event,t=>{
+        const w=page('<video id="preview"></video><div class="video-player"><video id="main"></video>'+
+          '<div role="toolbar"><button>'+label+'</button></div></div>',base_url);
+        t.after(()=>w.close());
+        const video=media(w.document.getElementById('main'));
+        let clicks=0;
+        w.document.querySelector('button').onclick=()=>clicks++;
+        assert.deepEqual(siteItems(w),[label]);
+        video.dispatchEvent(new w.Event(event));
+        assert.deepEqual(siteItems(w,false,label),[]);
+        assert.equal(clicks,0);
+        assert.deepEqual(siteItems(w),[label]);
+        w.document.getElementById('preview').dispatchEvent(new w.Event(event));
+        assert.deepEqual(siteItems(w,false,label),[label]);
+        assert.equal(clicks,1);
+      });
+    }
   }
 }

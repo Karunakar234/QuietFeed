@@ -1,6 +1,9 @@
 import SwiftData
 import SwiftUI
 import WebKit
+#if os(iOS) && canImport(AVKit)
+import AVKit
+#endif
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -83,6 +86,25 @@ struct PlatformScreen: View {
     }
     @State private var showSpeed = false
     @State private var showQueue = false
+    #if os(iOS) && canImport(AVKit)
+    @State private var airPlayRequest: AirPlayRequest?
+    private struct AirPlayRequest: Identifiable {
+        let id = UUID()
+        let generation: Int
+        let url: URL
+    }
+
+    private var canOfferAirPlay: Bool {
+        guard model?.canOfferAirPlayVideo == true else { return false }
+        let phase = session.playbackSnapshot.phase
+        return phase == .playing || phase == .paused || phase == .buffering
+    }
+
+    private func chooseAirPlay() {
+        guard canOfferAirPlay, let url = model?.currentURL else { return }
+        airPlayRequest = AirPlayRequest(generation: session.playbackSnapshot.generation, url: url)
+    }
+    #endif
     @State private var queueHint: String?
     @State private var videoQueue: [QueuedVideo] = []
     @State private var playerNotice: String?
@@ -354,6 +376,15 @@ struct PlatformScreen: View {
                 }
                 .accessibilityLabel("Picture in Picture")
             }
+            #if os(iOS) && canImport(AVKit)
+            if canOfferAirPlay {
+                Button(action: chooseAirPlay) {
+                    Image(systemName: "airplay.video")
+                        .frame(width: Layout.minTap, height: Layout.minTap)
+                }
+                .accessibilityLabel("Choose AirPlay display")
+            }
+            #endif
             Button { siteAction() } label: {
                 Image(systemName: "list.bullet.rectangle")
                     .frame(width: Layout.minTap, height: Layout.minTap)
@@ -497,6 +528,38 @@ struct PlatformScreen: View {
                 onOpenInSafari: openInSafari
             ))
             .sheet(isPresented: $showQueue) { queuePanel }
+            #if os(iOS) && canImport(AVKit)
+            .sheet(item: $airPlayRequest) { request in
+                NavigationStack {
+                    VStack(spacing: Space.s16) {
+                        if canOfferAirPlay, session.playbackSnapshot.generation == request.generation,
+                           model?.currentURL == request.url {
+                            QuietFeedVideoRoutePicker()
+                                .frame(width: 64, height: 64)
+                            Text("Choose an AirPlay display")
+                                .font(.headline)
+                            Text("Video requires a compatible receiver and provider permission. In a car, select a display only when safe to do so.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.color.textMuted)
+                                .multilineTextAlignment(.center)
+                        } else {
+                            Text("Playback changed. Reopen AirPlay from the current video.")
+                                .font(.footnote)
+                        }
+                    }
+                    .padding(Space.s24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { ObsidianGlassBackground() }
+                    .navigationTitle("AirPlay")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { airPlayRequest = nil }
+                    } }
+                }
+            }
+            .onChange(of: model?.currentURL) { _, _ in airPlayRequest = nil }
+            .onChange(of: session.playbackSnapshot.generation) { _, _ in airPlayRequest = nil }
+            #endif
             .confirmationDialog("Playback Speed", isPresented: $showSpeed, titleVisibility: .visible) {
                 ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { speed in
                     Button(String(format: "%g×", speed)) { playerCommand(.speed, speed) }
@@ -1242,6 +1305,11 @@ struct PlatformScreen: View {
         if let pictureInPictureAction {
             Button("Picture in Picture", systemImage: "pip", action: pictureInPictureAction)
         }
+        #if os(iOS) && canImport(AVKit)
+        if canOfferAirPlay {
+            Button("AirPlay", systemImage: "airplay.video", action: chooseAirPlay)
+        }
+        #endif
         if let openInSafari {
             Button("Open in Safari", systemImage: "safari", action: openInSafari)
         }
@@ -1386,6 +1454,12 @@ struct PlatformScreen: View {
 
     private var playerEntries: [OverflowEntry] {
         var entries: [OverflowEntry] = []
+        #if os(iOS) && canImport(AVKit)
+        if canOfferAirPlay {
+            entries.append(OverflowEntry(id: "airplay-video", title: "AirPlay",
+                subtitle: "Choose a compatible display", symbol: "airplay.video") { chooseAirPlay() })
+        }
+        #endif
         if Self.edgeToEdgePlatformIDs.contains(platform.id) || streamingProvider {
             entries.append(OverflowEntry(id: "page-shortcuts", title: "Page Shortcuts",
                                          subtitle: "Find controls on this page", symbol: "list.bullet.rectangle") {
@@ -3092,3 +3166,20 @@ private struct MusicDock: View {
         }.accessibilityLabel(Text(label))
     }
 }
+
+#if os(iOS) && canImport(AVKit)
+/// Apple's route picker presents only OS-discovered destinations. Never choose
+/// a receiver for the user or override a provider or vehicle restriction.
+private struct QuietFeedVideoRoutePicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.prioritizesVideoDevices = true
+        picker.tintColor = .white
+        picker.activeTintColor = .systemCyan
+        picker.accessibilityLabel = "Choose AirPlay display"
+        return picker
+    }
+
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+#endif

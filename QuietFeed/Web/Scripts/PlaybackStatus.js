@@ -24,6 +24,25 @@
   // A feed can keep the previous video in the DOM after the next one starts.
   // Only a real playing event can take over from a still-playing element.
   var activeMedia;
+  // Only describe an actual routed video. A video element alone (including an
+  // audio-only music player or a preview) does not establish video support.
+  function availableVideo(media) {
+    return !!(media?.isConnected && media.tagName === 'VIDEO' && media.videoWidth > 0 &&
+      media.videoHeight > 0 && !media.ended && !media.error && !media.disableRemotePlayback &&
+      media.webkitWirelessVideoPlaybackDisabled !== true &&
+      !media.closest('.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]'));
+  }
+  function routedVideo(media) {
+    return availableVideo(media) && media.webkitCurrentPlaybackTargetIsWireless === true;
+  }
+  function reportRoute(media, reset) {
+    if (!media || activeMedia?.deref() !== media) return;
+    try {
+      window.webkit.messageHandlers.stillfeed.postMessage({
+        type: 'airPlayVideoStatus', available: !reset && availableVideo(media), routed: !reset && routedVideo(media)
+      });
+    } catch (_) {}
+  }
   function send(status, media, progress) {
     if (!(media instanceof HTMLMediaElement)) return;
     var pinned = window.__quietFeedMiniVideo?.element?.deref?.();
@@ -50,12 +69,21 @@
         position: media && isFinite(media.currentTime) ? media.currentTime : 0,
         duration: media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0,
         paused: media ? media.paused : true,
+        airPlayVideoAvailable: activeMedia?.deref() === media && availableVideo(media),
+        airPlayVideoRouted: activeMedia?.deref() === media && routedVideo(media),
         // Standard MediaError code (1-4) only; never the message, which can carry URLs.
         errorCode: status === 'error' && media && media.error ? media.error.code : 0,
         metadata: pageMetadata
       });
     } catch (e) {}
   }
+  document.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', function (e) {
+    reportRoute(e.target, false);
+  }, true);
+  ['loadstart', 'emptied', 'ended'].forEach(function (name) {
+    document.addEventListener(name, function (e) { reportRoute(e.target, true); }, true);
+  });
+  window.addEventListener('pagehide', function () { reportRoute(activeMedia?.deref(), true); });
   document.addEventListener('waiting', function (e) { send('buffering', e.target); }, true);
   document.addEventListener('stalled', function (e) { send('buffering', e.target); }, true);
   document.addEventListener('playing', function (e) { send('playing', e.target); }, true);

@@ -120,3 +120,69 @@ test('a pinned video keeps reporting while a second player starts, then releases
   emit(second,'timeupdate');
   assert.equal(messages.at(-1).position,71);
 });
+
+function routeFlags(video, {wireless = true, width = 640, height = 360} = {}) {
+  Object.defineProperties(video, {
+    videoWidth: {value: width, configurable: true},
+    videoHeight: {value: height, configurable: true},
+    webkitCurrentPlaybackTargetIsWireless: {value: wireless, writable: true, configurable: true}
+  });
+}
+
+test('an actual routed video reports eligibility and clears it on wireless disconnect',t=>{
+  const {first,messages,emit}=playbackPair(t,'https://m.youtube.com/watch?v=abc');
+  routeFlags(first);
+  emit(first,'playing');
+  assert.equal(messages.at(-1).airPlayVideoRouted,true);
+  first.webkitCurrentPlaybackTargetIsWireless=false;
+  emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+  assert.equal(messages.at(-1).available,true);
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus'); assert.equal(messages.at(-1).routed,false);
+});
+
+test('unrouted, zero-dimension, disabled and preview media cannot report routed video',t=>{
+  const {first,messages,emit}=playbackPair(t,'https://music.youtube.com/watch?v=abc');
+  routeFlags(first,{wireless:false});
+  emit(first,'playing');
+  assert.equal(messages.at(-1).airPlayVideoRouted,false);
+  assert.equal(messages.at(-1).airPlayVideoAvailable,true);
+  routeFlags(first,{width:0});
+  emit(first,'playing');
+  assert.equal(messages.at(-1).airPlayVideoAvailable,false);
+  assert.equal(messages.at(-1).airPlayVideoRouted,false);
+  routeFlags(first);
+  first.disableRemotePlayback=true;
+  emit(first,'playing');
+  assert.equal(messages.at(-1).airPlayVideoRouted,false);
+  first.disableRemotePlayback=false;
+  first.dataset.preview='true';
+  emit(first,'playing');
+  assert.equal(messages.at(-1).airPlayVideoRouted,false);
+});
+
+test('delayed wireless and reload events from a previous video cannot change current route',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://www.primevideo.com/detail/example');
+  routeFlags(first);
+  routeFlags(second);
+  emit(first,'playing');
+  emit(second,'playing');
+  const count=messages.length;
+  emit(first,'webkitcurrentplaybacktargetiswirelesschanged');
+  emit(first,'emptied');
+  assert.equal(messages.length,count);
+  emit(second,'loadstart');
+  assert.equal(messages.at(-1).available,false);
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus'); assert.equal(messages.at(-1).routed,false);
+  emit(second,'playing');
+  assert.equal(messages.at(-1).airPlayVideoRouted,true);
+  emit(second,'ended');
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus'); assert.equal(messages.at(-1).routed,false);
+});
+
+test('pagehide expires the active video route without publishing a media URL',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  routeFlags(first);
+  emit(first,'playing');
+  w.dispatchEvent(new w.Event('pagehide'));
+  assert.equal(messages.at(-1).type,'airPlayVideoStatus'); assert.equal(messages.at(-1).routed,false);
+});

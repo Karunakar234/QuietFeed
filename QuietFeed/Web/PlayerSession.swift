@@ -29,11 +29,13 @@ final class PlayerSession {
     private var inPictureInPicture = false
     private(set) var sleepDeadline: Date?
     @ObservationIgnored private weak var playbackOwner: WebModel?
+    private var playbackOwnerRevision = 0
     @ObservationIgnored private var sleepTask: Task<Void, Never>?
 
     func bindPlaybackOwner(_ owner: WebModel?) {
         guard let owner, owner.platform.id == platform?.id else { return }
         playbackOwner = owner
+        playbackOwnerRevision &+= 1
     }
 
     /// The timer follows this open page through track changes, minimization and PiP.
@@ -61,6 +63,7 @@ final class PlayerSession {
     private func releasePlaybackOwner() {
         cancelSleepTimer()
         playbackOwner = nil
+        playbackOwnerRevision &+= 1
         inPictureInPicture = false
         isVideoFullscreen = false
         nowPlaying = nil
@@ -142,6 +145,13 @@ final class PlayerSession {
     }
     var webViewPresentation: WebViewPresentation { isMinimized ? .miniPlayer : .fullPage }
     var playbackSnapshot: PlaybackSnapshot { playbackStateMachine.snapshot }
+    /// Read the existing owner only; never create a player or acquire a route from CarPlay.
+    var hasRoutedVideo: Bool {
+        _ = playbackOwnerRevision
+        guard let owner = playbackOwner, owner.platform.id == platform?.id,
+              owner.canOfferAirPlayVideo else { return false }
+        return owner.airPlayVideoRouted
+    }
     var playbackCapabilities: PlatformPlaybackCapabilities? {
         platform.map { PlatformPlaybackCapabilities.forPlatform($0.id) }
     }

@@ -13,9 +13,9 @@ struct StillfeedApp: App {
     @State private var insights = WeeklyInsightsStore()
     @State private var focus: FocusSessionStore
     @State private var usage = UsageStore()
-    @State private var offlineAudio = OfflineAudioLibrary()
+    @State private var offlineAudio: OfflineAudioLibrary
     @State private var connectivity = ConnectivityMonitor()
-    @State private var appLock = AppLock()
+    @State private var appLock: AppLock
     @State private var intentRouter: IntentRouter
 
     init() {
@@ -40,6 +40,13 @@ struct StillfeedApp: App {
         // their intents use are registered here, on every launch, and shared with the UI.
         let focus = FocusSessionStore()
         let router = IntentRouter()
+        let offlineAudio = OfflineAudioLibrary()
+        let appLock = AppLock()
+        _offlineAudio = State(initialValue: offlineAudio)
+        _appLock = State(initialValue: appLock)
+        #if os(iOS) && canImport(CarPlay)
+        QuietFeedCarPlayServices.shared.configure(audio: offlineAudio, appLock: appLock, focus: focus)
+        #endif
         _focus = State(initialValue: focus)
         _intentRouter = State(initialValue: router)
         AppDependencyManager.shared.add(dependency: focus)

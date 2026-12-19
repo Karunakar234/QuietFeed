@@ -1,5 +1,7 @@
 # File Index
 
+CarPlay audio: [CARPLAY](modules/CARPLAY.md), `QuietFeed/App/CarPlayIntegration.swift`, `Configuration/QuietFeedCarPlayAudio.entitlements`.
+
 ## App and navigation
 
 - `QuietFeed/App/StillfeedApp.swift` — entry, SwiftData schema, services, demo data.

@@ -2,6 +2,8 @@
 
 Statuses reflect code plus recorded verification, not desired scope.
 
+CarPlay (QF-CARPLAY-001–003): audio, eligible routed video and user-created imported-audio voice actions implemented in source; approval, native build, Siri and vehicle checks pending. Provider voice/catalog and saved website playback remain pending. See [CARPLAY](modules/CARPLAY.md).
+
 | Phase | Objective | Status | Dependencies / acceptance / verification | Key files |
 |---|---|---|---|---|
 | 01 Obsidian Glass Home | Premium compact Home and floating navigation | IN_PROGRESS | QF-HOME-200/201: header, Highlights, status cards, compact grid, Favorites cards, notifications pages, glass refinement and appearance settings; iPhone 17 simulator checked; smaller width, landscape, mini-player and device checks pending | `HomeScreen.swift`, `HomeCards.swift`, `ObsidianGlass.swift`, `RootView.swift` |

@@ -29,7 +29,13 @@ if (location.origin !== 'https://' + expectedHost || restrictedPage() || blockin
   return [];
 }
 const previous=window.__quietFeedShortcuts;
-if (selection && (previous?.id!==requestID || previous.url!==location.href)) return [];
+if (selection) {
+  // A delayed tap must not consume a newer menu. A matching request is single-use,
+  // even when the page has changed and later returns to the same URL.
+  if (!previous || previous.id!==requestID) return [];
+  delete window.__quietFeedShortcuts;
+  if (previous.url!==location.href) return [];
+}
 const definitions = social ? [
   ['Messages', ['messages','messaging','inbox','direct messages','chat']],
   ['Notifications', ['notifications','alerts','activity']],
@@ -106,7 +112,19 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   targets.set(item[0],{el,heading,player,video});
 }
 if (!selection) {
-  window.__quietFeedShortcuts={id:requestID,url:location.href,items:new Map(
+  // History traversal and page restoration can reuse both the URL and player.
+  const listenerKey=Symbol.for('quietfeed.shortcutNavigation');
+  if (!document[listenerKey]) {
+    const expire=()=>{ delete window.__quietFeedShortcuts; };
+    window.addEventListener('popstate',expire);
+    window.addEventListener('pagehide',expire);
+    // A reload can reuse both the video and currentSrc. Media events do not bubble.
+    const invalidate=event=>window.__quietFeedShortcuts?.invalidated?.add(event.target);
+    document.addEventListener('loadstart',invalidate,true);
+    document.addEventListener('emptied',invalidate,true);
+    document[listenerKey]=true;
+  }
+  window.__quietFeedShortcuts={id:requestID,url:location.href,invalidated:new WeakSet(),items:new Map(
     Array.from(targets, ([key,{el,player,video}])=>[key,{
       ref:new WeakRef(el),href:el.href,
       panel:opensPanel(key) ? el.getAttribute('aria-controls') : null,
@@ -114,15 +132,16 @@ if (!selection) {
     }]))};
   return Array.from(targets.keys());
 }
-delete window.__quietFeedShortcuts;
 const original=previous.items.get(selection);
 const target=targets.get(selection);
 if (!target || original?.ref.deref()!==target.el || original.href!==target.el.href) return [];
+if (target.video && previous.invalidated.has(target.video)) return [];
 if (!!original.matchesPlayer!==!!target.player) return [];
 if (original.matchesPlayer && !original.matchesPlayer(target.player,target.video)) return [];
 if (opensPanel(selection) && !target.heading) {
   if (original.panel!==target.el.getAttribute('aria-controls')) return [];
-  if (target.el.getAttribute('aria-expanded')==='true') return [selection];
+  if (target.el.getAttribute('aria-expanded')==='true' ||
+      target.el.matches('[role="tab"][aria-selected="true"]')) return [selection];
 }
 if (target.heading) target.el.scrollIntoView({block:'center',behavior:'instant'});
 else target.el.click();

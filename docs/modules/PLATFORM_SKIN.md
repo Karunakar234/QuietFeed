@@ -1,5 +1,21 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-138 — Media reloads (2026-12-18)
+
+SiteShortcut captures loadstart and emptied once per document. A weak set records changed media for the pending menu. A new menu starts fresh and unrelated previews do not invalidate the active player.
+
+## QF-137 — Live guide search (2026-12-18)
+
+WebsiteSearch checks English guide and channel search labels on Tubi and Pluto TV. It walks enclosing search regions and tab panels so a nested search box does not mask the guide label. It checks the field again after focus.
+
+## QF-136 — Catalog search and subtitle tabs (2026-12-18)
+
+WebsiteSearch checks explicit English language search labels and enclosing audio or subtitle tab panels before and after focus. SiteShortcut rechecks the panel target before treating a tab with aria-selected=true as already open.
+
+## QF-135 — Shortcut navigation (2026-12-18)
+
+SiteShortcut installs one pair of popstate and pagehide listeners per document. They clear the pending menu even if the provider reuses the player and URL. Selection consumes a matching request before URL validation. A mismatched request ID leaves a newer menu available.
+
 ## YouTube card polish (2026-12-18)
 
 v11 keeps outer card menus unclipped, clips preview wrappers at the top and restores overflow in fullscreen. Thumbnail sources, captions and video fit remain provider controlled. PlatformScreen reserves measured tab height outside the WebView instead of adding another bottom scroll inset.

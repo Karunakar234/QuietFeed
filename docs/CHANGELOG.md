@@ -1,5 +1,33 @@
 # Development Changelog
 
+## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
+
+Added background imported-audio search and transport actions for user-created Siri shortcuts. Existing connected CarPlay scene, local library and remote-command ownership are reused. Ambiguous matches do not start playback.
+
+## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
+
+Added provider AirPlay route chooser, routed-video lifecycle signals and iOS 27 system video presentation in a separately approved CarPlay signing mode. System restrictions remain authoritative.
+
+## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
+
+Added opt-in native CarPlay audio scene with offline library/search, system Now Playing, scoped remote commands and privacy/Focus gating. No video entitlement or provider playback claims.
+
+## QF-138 — Media reloads (2026-12-18)
+
+Playback shortcuts expire when their video reloads even if the player and source URL stay the same. Reopen the menu to get fresh controls.
+
+## QF-137 — Live guide search (2026-12-18)
+
+Catalog search on Tubi and Pluto TV now skips recognized guide controls and preserves channel filters. Combined channel, movie and show searches remain available.
+
+## QF-136 — Catalog search and subtitle tabs (2026-12-18)
+
+Website search skips recognized subtitle and audio language filters. Panel shortcuts avoid tapping tabs that are already selected.
+
+## QF-135 — Shortcut navigation (2026-12-18)
+
+Pending website shortcuts expire on history traversal or page exit. A shortcut rejected after a URL change cannot be retried when the previous URL returns.
+
 ## YouTube card polish (2026-12-18)
 
 Refined video preview clipping, badge and metadata spacing, Shorts and album touch feedback, and measured YouTube/Music footer clearance.

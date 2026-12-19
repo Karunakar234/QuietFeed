@@ -1,5 +1,33 @@
 # Project State
 
+## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
+
+Two background AudioPlaybackIntent actions let user-created Siri shortcuts search imported audio by unique title and control the current CarPlay-owned imported track. No connected scene, multiple scenes, App Lock, Focus blocking, web-session ownership and video-only mode fail closed. No automatic shortcut slots, provider catalogs or signing changes. Source and seven static checks only; native and Siri execution pending.
+
+## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
+
+QF-CARPLAY-002 adds an AirPlay picker for eligible active video pages and a system CarPlay video row for an already-routed video in compatible sessions. Video-only signing opt-in; combined mode requires matching Apple approval. No native builds, receiver, vehicle or live provider checks.
+
+## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
+
+QF-CARPLAY-001 implements an audio-only CarPlay foundation. Apple entitlement approval and signed iPhone/vehicle validation are pending. Default signing is unchanged. Offline audio uses the existing library; eligible website sessions use system Now Playing without creating WebViews.
+
+## QF-138 — Media reloads (2026-12-18)
+
+Aha, ETV Win and Sun NXT simulations reproduced stale episode and subtitle shortcuts across media reloads. Live markup, signed-in playback and WebKit event timing remain unverified.
+
+## QF-137 — Live guide search (2026-12-18)
+
+Simulated Tubi and Pluto TV guides exposed channel filters to catalog queries. Live guide markup, localization and actual playback continuity remain unverified.
+
+## QF-136 — Catalog search and subtitle tabs (2026-12-18)
+
+Hulu, HBO Max, Paramount+ and Peacock simulations reproduced catalog queries entering language filters and duplicate taps on selected subtitle tabs. Signed-in playback, localized panel labels and VoiceOver remain unverified.
+
+## QF-135 — Shortcut navigation (2026-12-18)
+
+Netflix, Prime Video and Disney+ simulations reproduced stale Next Episode actions after history traversal or page suspension. Signed-in playback and actual WebKit restoration still need device verification. YouTube card and Music layout checks remain pending on iPhone.
+
 ## YouTube card polish (2026-12-18)
 
 YouTube and Music v11 use continuous artwork edges, compact metadata and measured native footer clearance. Live WebKit checks pending.

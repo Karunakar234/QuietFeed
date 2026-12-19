@@ -1,5 +1,33 @@
 # Next Task
 
+## QF-CARPLAY-003 — Imported audio voice actions (2026-12-18)
+
+Verify action discovery in Shortcuts and Siri on an approved signed CarPlay audio build: title prompt, unique/ambiguous/missing matches, pause/resume/next/previous, disconnected/reconnected scenes, App Lock, blocking Focus, video-only mode and phone-owned or website playback. Do not claim provider voice search. Until builds and vehicle access are permitted, continue ZEE5/Apple TV mini-player review (QF-138). Saved website items, provider catalog and native media-domain Siri intents remain pending.
+
+## QF-CARPLAY-002 — Eligible video routing (2026-12-18)
+
+Validate the video route picker, routed-video row, vehicle-controlled audio fallback and signing modes once an approved Apple profile and iPhone/head unit are available. Continue the independent provider rotation (ZEE5 and Apple TV) until then. Siri media intents and saved-media/catalog browsing remain pending.
+
+## QF-CARPLAY-001 — CarPlay audio (2026-12-18)
+
+Continue the existing provider rotation (ZEE5 and Apple TV mini-player controls during media reloads). For CarPlay, when Apple approves the audio entitlement and builds are allowed, follow [CARPLAY](modules/CARPLAY.md) to verify signed launch, search, controls, scene lifetime and phone behavior. Defer parked video and provider catalog launch until capability and account constraints can be verified.
+
+## QF-138 — Media reloads (2026-12-18)
+
+Review ZEE5 and Apple TV mini-player controls during media reloads. On iPhone check Aha, ETV Win and Sun NXT during language and episode changes, including website search and VoiceOver. Keep earlier device checks open.
+
+## QF-137 — Live guide search (2026-12-18)
+
+Review Aha, ETV Win and Sun NXT search and playback when switching languages or episodes. On iPhone verify Tubi and Pluto TV guide filters, keyboard and VoiceOver focus, and playback continuity during catalog search. Keep earlier device checks open.
+
+## QF-136 — Catalog search and subtitle tabs (2026-12-18)
+
+Review Tubi and Pluto TV guide and channel search during live playback. On iPhone check Hulu, HBO Max, Paramount+ and Peacock catalog search with subtitle panels open, language switching, keyboard dismissal and VoiceOver. Retain earlier device checks.
+
+## QF-135 — Shortcut navigation (2026-12-18)
+
+Review Hulu, HBO Max, Paramount+ and Peacock for search and subtitle controls during playback transitions. On iPhone check Netflix, Prime Video and Disney+ after Back and episode changes, including VoiceOver focus and reopening the shortcuts menu. Retain the earlier device checks below.
+
 ## YouTube card polish (2026-12-18)
 
 On iPhone, verify inline preview corners and the seam below playback on the current YouTube feed. Check captions, menu taps, scroll transitions, landscape, fullscreen exit and Music player clearance. Inspect the DOM if the live preview is outside the card.

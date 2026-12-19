@@ -92,6 +92,12 @@ struct RootView: View {
                 LockCover()
             }
         }
+        #if os(iOS) && canImport(CarPlay)
+        .onAppear {
+            QuietFeedCarPlayServices.shared.register(session: session)
+            QuietFeedCarPlayServices.shared.onboarded = didOnboard
+        }
+        #endif
         .task {
             await ruleStore.load()
             await AdBlocker.prepare()
@@ -116,7 +122,12 @@ struct RootView: View {
         .onChange(of: intentRouter.pendingPlatformID) { _, _ in openRequestedPlatform() }
         .onChange(of: intentRouter.pendingDeepLink) { _, _ in openRequestedDeepLink() }
         .onChange(of: intentRouter.pendingWatchLaterURL) { _, _ in importWatchLaterInbox() }
-        .onChange(of: didOnboard) { _, _ in openRequestedPlatform() }
+        .onChange(of: didOnboard) { _, value in
+            #if os(iOS) && canImport(CarPlay)
+            QuietFeedCarPlayServices.shared.onboarded = value
+            #endif
+            openRequestedPlatform()
+        }
         .onChange(of: launcherSignature) { _, _ in publishLauncher() }
         .onChange(of: widgetLibrarySignature) { _, _ in publishLauncher() }
         .onChange(of: watchLaterItems.map(\.canonicalKey)) { _, keys in

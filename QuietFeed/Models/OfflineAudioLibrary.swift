@@ -19,6 +19,7 @@ final class OfflineAudioLibrary {
 
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private var playerDelegate: AudioPlayerDelegateBridge?
+    @ObservationIgnored private var playbackRevision = UUID()
     private let folderURL: URL
     private let manifestURL: URL
 
@@ -60,52 +61,79 @@ final class OfflineAudioLibrary {
     }
 
     func togglePlayback(of track: OfflineTrack) {
-        if playingTrackID == track.id, let player {
-            if player.isPlaying {
-                player.pause()
-                isPlaying = false
-            } else {
-                #if canImport(AVFAudio) && !os(macOS)
-                try? AVAudioSession.sharedInstance().setActive(true)
-                #endif
-                player.play()
-                isPlaying = true
-            }
-            return
+        if playingTrackID == track.id {
+            _ = setPlayback(!isPlaying, trackID: track.id)
+        } else {
+            _ = playTrack(id: track.id)
         }
+    }
 
+    /// Selection is idempotent, including repeated CarPlay row taps.
+    @discardableResult
+    func playTrack(id: UUID) -> Bool {
+        guard let track = tracks.first(where: { $0.id == id }) else { return false }
+        if playingTrackID == id { return setPlayback(true, trackID: id) }
+        stopPlayback()
         do {
             #if canImport(AVFAudio) && !os(macOS)
-            try? AVAudioSession.sharedInstance().setActive(true)
+            try AVAudioSession.sharedInstance().setActive(true)
             #endif
             let newPlayer = try AVAudioPlayer(contentsOf: folderURL.appendingPathComponent(track.fileName))
+            let revision = playbackRevision
             let bridge = AudioPlayerDelegateBridge { [weak self] in
-                self?.didFinishPlaying()
+                guard let self, self.playbackRevision == revision else { return }
+                self.stopPlayback()
             }
             newPlayer.delegate = bridge
             newPlayer.prepareToPlay()
-            newPlayer.play()
+            guard newPlayer.play() else {
+                lastError = "This audio format could not be played."
+                return false
+            }
             player = newPlayer
             playerDelegate = bridge
             playingTrackID = track.id
             isPlaying = true
             lastError = nil
+            return true
         } catch {
-            playingTrackID = nil
-            isPlaying = false
-            player = nil
-            playerDelegate = nil
             lastError = "This audio format could not be played."
+            return false
         }
+    }
+
+    @discardableResult
+    func setPlayback(_ shouldPlay: Bool, trackID: UUID) -> Bool {
+        guard playingTrackID == trackID, let player else { return false }
+        if shouldPlay {
+            #if canImport(AVFAudio) && !os(macOS)
+            do { try AVAudioSession.sharedInstance().setActive(true) }
+            catch { isPlaying = player.isPlaying; return false }
+            #endif
+            isPlaying = player.isPlaying || player.play()
+        } else {
+            player.pause()
+            isPlaying = false
+        }
+        return isPlaying == shouldPlay
+    }
+
+    var playbackPosition: TimeInterval { player?.currentTime ?? 0 }
+    var playbackDuration: TimeInterval { player?.duration ?? 0 }
+
+    func stopPlayback(ifTrackID expectedID: UUID? = nil) {
+        if let expectedID, playingTrackID != expectedID { return }
+        playbackRevision = UUID()
+        player?.stop()
+        player = nil
+        playerDelegate = nil
+        playingTrackID = nil
+        isPlaying = false
     }
 
     func remove(_ track: OfflineTrack) {
         if playingTrackID == track.id {
-            player?.stop()
-            player = nil
-            playerDelegate = nil
-            playingTrackID = nil
-            isPlaying = false
+            stopPlayback(ifTrackID: track.id)
         }
         try? FileManager.default.removeItem(at: folderURL.appendingPathComponent(track.fileName))
         tracks.removeAll { $0.id == track.id }
@@ -113,20 +141,9 @@ final class OfflineAudioLibrary {
     }
 
     func reset() {
-        player?.stop()
-        player = nil
-        playerDelegate = nil
-        playingTrackID = nil
-        isPlaying = false
+        stopPlayback()
         try? FileManager.default.removeItem(at: folderURL)
         tracks = []
-    }
-
-    private func didFinishPlaying() {
-        isPlaying = false
-        playingTrackID = nil
-        player = nil
-        playerDelegate = nil
     }
 
     private func persist() {
