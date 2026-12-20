@@ -85,12 +85,12 @@
       border-radius: 999px !important;
       box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
     }
-    ${root} [data-e2e="recommend-list-item-container"]${safe} {
+    ${root}[data-qf-short-video] [data-e2e="recommend-list-item-container"]${safe} {
       border-radius: 0 !important;
       box-shadow: none;
-      outline: none;
+      outline-color: transparent;
     }
-    ${root} [data-e2e="recommend-list-item-container"] video${safe} {
+    ${root}[data-qf-short-video] [data-e2e="recommend-list-item-container"] video${safe} {
       border-radius: 0 !important;
     }
     ` : ''}
@@ -262,12 +262,12 @@
   }
 
   function sync() {
-    lastPath = location.pathname;
+    lastPath = location.pathname + location.hash;
     let path;
     try { path = decodeURIComponent(location.pathname + '/' + location.hash); } catch { path = '/login'; }
     const blocked = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth2?|authorize|password|checkout|payment|register|callback|accounts?|billing|purchase|wallet|security|reset-password|messages|direct|chat|settings)(?:[/?#]|$)/i.test(path);
     document.documentElement.toggleAttribute('data-qf-short-video',
-      /^\/(?:reels?|shorts)(?:\/|$)/i.test(location.pathname) || id === 'tiktok');
+      /^\/(?:reels?|shorts)(?:\/|$)/i.test(location.pathname) || (id === 'tiktok' && /^\/(?:foryou|following|video|@[^/]+\/video)(?:\/|$)/i.test(location.pathname)) || (id === 'tiktok' && location.pathname === '/'));
     document.documentElement.toggleAttribute('data-qf-rounded-page',
       !blocked && !document.fullscreenElement && !document.webkitFullscreenElement && !nativeVideo?.isConnected);
   }
@@ -277,10 +277,10 @@
   document.addEventListener('webkitbeginfullscreen', e => { nativeVideo = e.target; sync(); }, true);
   document.addEventListener('webkitendfullscreen', () => { nativeVideo = null; sync(); }, true);
   // Observe route changes without wrapping the provider's history functions.
-  let lastPath = location.pathname;
+  let lastPath = location.pathname + location.hash;
   new MutationObserver(() => {
     if (!window.document) return;
-    if (lastPath !== location.pathname || (nativeVideo && !nativeVideo.isConnected)) {
+    if (lastPath !== location.pathname + location.hash || (nativeVideo && !nativeVideo.isConnected)) {
       if (!nativeVideo?.isConnected) nativeVideo = null;
       sync();
     }
