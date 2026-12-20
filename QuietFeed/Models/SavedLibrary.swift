@@ -134,7 +134,9 @@ final class PlaybackHistoryItem {
         if let duration = metadata.duration, duration.isFinite, duration > 0 {
             totalDuration = duration
         }
-        mediaTypeRawValue = metadata.mediaType.rawValue
+        if metadata.mediaType != .unknown {
+            mediaTypeRawValue = metadata.mediaType.rawValue
+        }
         metadataStatusRawValue = metadata.status.rawValue
     }
 }
@@ -238,7 +240,7 @@ enum UniversalLibraryLogic {
                 title: preferredTitle(saved: savedItem, history: historyItem),
                 thumbnailURL: historyItem?.thumbnailURL ?? savedItem?.thumbnailURL,
                 creatorName: historyItem?.creatorName ?? savedItem?.creatorName,
-                mediaType: historyItem?.mediaType ?? savedItem?.mediaType ?? .unknown,
+                mediaType: historyItem.flatMap { $0.mediaType == .unknown ? nil : $0.mediaType } ?? savedItem?.mediaType ?? .unknown,
                 duration: historyItem?.totalDuration ?? savedItem?.totalDuration,
                 position: historyItem?.position ?? 0,
                 dateAdded: savedItem?.savedAt,
@@ -262,9 +264,15 @@ enum UniversalLibraryLogic {
         case .completed:
             return items.filter(\.isCompleted)
         case .longMedia:
-            return items.filter { ($0.duration ?? 0) >= 20 * 60 }
+            return items.filter { item in
+                guard let duration = item.duration, duration.isFinite else { return false }
+                return duration >= 20 * 60
+            }
         case .shortMedia:
-            return items.filter { ($0.duration ?? .infinity) <= 10 * 60 }
+            return items.filter { item in
+                guard let duration = item.duration, duration.isFinite, duration > 0 else { return false }
+                return duration <= 10 * 60
+            }
         case .music:
             return items.filter { $0.mediaType == .audio }
         case .playlists:
