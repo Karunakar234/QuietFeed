@@ -90,7 +90,11 @@ enum LocalSearch {
 
     static func playback(matching query: String, in items: [PlaybackHistoryItem], platforms: [Platform]) -> [PlaybackHistoryItem] {
         let names = Dictionary(uniqueKeysWithValues: platforms.map { ($0.id, $0.name) })
-        return ranked(query, values: items) { [$0.title, $0.creatorName ?? "", names[$0.platformID] ?? ""] }
+        // Keep the highest-ranked visible history entry for each content key.
+        // The caller supplies account-filtered history; never fetch other accounts here.
+        let matches = ranked(query, values: items) { [$0.title, $0.creatorName ?? "", names[$0.platformID] ?? ""] }
+        var seen = Set<String>()
+        return matches.filter { seen.insert($0.contentKey).inserted }
     }
 
     static func searchDestinations(for query: String, in enabled: [Platform], experimental: Bool = false) -> [Platform] {
