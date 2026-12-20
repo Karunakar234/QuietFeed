@@ -1,5 +1,9 @@
 # Media Library
 
+## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
+
+PlaybackStatus now aligns its secure YouTube video identity evidence with the library’s watch/shorts/live/embed/short-link keys. Only explicit same-provider contradictions suppress page description fields; titled Music Media Session metadata remains coherent and cross-provider or malformed references are inconclusive. A changed recognized video key prevents a retained owner’s stale completion report until refreshed by real playing or owner adoption. Native PlatformScreen history callbacks already guard owner generation, account, platform and stable content keys; current-URL attribution, actual persistence and explicit Save Current Page post-await ownership need native tests.
+
 ## QF-221 — Secure provider metadata identity evidence (2026-12-20)
 
 Recognized playback identity URLs now share secure absolute HTTPS parsing (including rejection of malformed authority, credentialed/nonstandard-port URLs, known restricted paths/hosts and sensitive query names) before provider-specific IDs are considered. YouTube Music and YouTube retain distinct provider ownership, consistent with the native library validator; cross-provider references do not establish stale metadata. A valid same-provider mismatch still withholds page descriptors; missing/invalid/unrelated references preserve the existing page fallback. QF-166/167 regional and remaining streaming identity fixtures pass as part of the complete metadata suite. No persistence or explicit save changes; the native await/session ownership and title fallback remain separate checks.

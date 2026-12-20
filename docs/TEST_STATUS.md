@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
+
+360/360 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Nine of fifteen new fixtures failed on baseline; all fifteen pass after changes, including YouTube/Music alias contradictions, known-ID terminal changes, same-ID compatibility and cross-provider/sensitive/malformed references. Existing 28-provider playback completion/startup fixture coverage remains green. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, native Swift execution, actual persisted history, live provider/auto-advance, VoiceOver or CarPlay tests performed.
+
 ## QF-227 — Final playback position and completion reporting (2026-12-20)
 
 345/345 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Thirty of the first 31 completion fixtures failed on baseline; all 32 final new fixtures pass, including all 28 registered provider base URLs, measured end position, throttle bypass, replay/reload, stale route/owner and transient delivery retry. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, native Swift execution, persisted history verification, live provider, VoiceOver or CarPlay tests performed.

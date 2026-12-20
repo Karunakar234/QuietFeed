@@ -21,16 +21,24 @@
         Array.from(url.searchParams.keys()).some(name => /^(access_token|token|id_token|code|session|password)$/i.test(name))) return null;
     return url;
   }
-  // Only compare explicit, recognized YouTube watch IDs. Tracking/playlist
-  // parameters are not video identity, and an absent OG URL is not evidence.
-  function watchID(value) {
+  // Match recognized YouTube video identities in the shared library (including
+  // Shorts, live, embed and short links). Tracking/playlist parameters do not
+  // define identity, and absent or ambiguous references are not evidence.
+  function youtubeContentKey(value) {
     try {
       var url = secureContentURL(value);
-      if (!url || !/(^|\.)youtube\.com$/.test(url.hostname) ||
-          url.pathname.replace(/\/+$/, '') !== '/watch') return null;
-      var ids = url.searchParams.getAll('v');
+      if (!url) return null;
+      var shortLink = url.hostname === 'youtu.be' || url.hostname === 'www.youtu.be';
+      if (!shortLink && !/(^|\.)youtube\.com$/.test(url.hostname)) return null;
+      var parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
       var provider = /(^|\.)music\.youtube\.com$/.test(url.hostname) ? 'youtube_music' : 'youtube';
-      return ids.length === 1 && validID(ids[0]) ? provider + ':video:' + ids[0] : null;
+      var key = null;
+      if (shortLink) key = validID(parts[0]) ? 'video:' + parts[0] : null;
+      else if (parts[0] === 'watch') {
+        var ids = url.searchParams.getAll('v');
+        key = ids.length === 1 && validID(ids[0]) ? 'video:' + ids[0] : null;
+      } else key = contentAfter(url.pathname, ['shorts','live','embed'], 'video');
+      return key ? provider + ':' + key : null;
     } catch (_) { return null; }
   }
   function metadata(media) {
@@ -47,7 +55,7 @@
     }
     var stalePage = false;
     if (!sessionTitle && (youtubeHost || socialPostHost || episodeMetadataHost)) {
-      var identity = youtubeHost ? watchID : socialPostHost ? socialContentKey : streamingContentKey;
+      var identity = youtubeHost ? youtubeContentKey : socialPostHost ? socialContentKey : streamingContentKey;
       var currentID = identity(location.href);
       var declaredURL = document.querySelector('meta[property="og:url"]')?.content;
       var declaredID = null;
@@ -139,6 +147,7 @@
   var streamingHost = episodeMetadataHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || twitchHost;
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
+  var activeYoutubeKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
   // Match the ID-after-marker form used by WatchLaterHandoff. The
   // last marker and its kind are significant; the trailing display slug is not.
@@ -331,6 +340,7 @@
       reportRoute(active, true);
       activeMedia = undefined;
       active = undefined;
+      activeYoutubeKey = null;
       lastTime = 0;
       lastMetadataSignature = '';
       lastCompletionPosition = null;
@@ -359,9 +369,13 @@
     // the established owner on the same route; never adopt media at its end.
     var completion = media.ended && !media.error &&
       (status === 'ended' || status === 'playing' || status === 'paused');
+    // Avoid reparsing the watch URL on each ordinary retained-owner timeupdate.
+    var currentYoutubeKey = youtubeHost && (completion || active !== media ||
+      (!progress && status === 'playing')) ? youtubeContentKey(location.href) : null;
     if (status === 'ended' && !completion) return;
     if (completion) {
-      if (active !== media || pathChanged || markedPreview(media) ||
+      if (active !== media || pathChanged ||
+          (activeYoutubeKey && currentYoutubeKey && activeYoutubeKey !== currentYoutubeKey) || markedPreview(media) ||
           media.closest('.ad-showing,.ad-interrupting') ||
           !Number.isFinite(media.currentTime) || media.currentTime < 0 ||
           lastCompletionPosition === media.currentTime) return;
@@ -387,6 +401,7 @@
           (active?.isConnected || document.querySelectorAll('video,audio').length > 1));
         if (checkVisibility && media !== pinned && !eligiblePostPlayer(media)) return;
         activeMedia = new WeakRef(media);
+        activeYoutubeKey = currentYoutubeKey;
         if (routeOwnedHost) activeRouteKey = currentRouteKey;
         lastTime = 0;
         lastMetadataSignature = '';
@@ -400,6 +415,11 @@
         return;
       }
     }
+    // Continuous watch/music progress must still work during browsing. Only a
+    // new actual playing event (or a replacement owner) confirms a new known
+    // video identity for subsequent terminal history reporting.
+    if (!completion && !progress && status === 'playing' && currentYoutubeKey &&
+        activeMedia?.deref() === media) activeYoutubeKey = currentYoutubeKey;
     // Replaying or seeking away from the ended state starts a fresh interval.
     if (!completion && !media.ended && activeMedia?.deref() === media &&
         lastCompletionPosition !== null) {

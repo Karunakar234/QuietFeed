@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
+
+Recognize YouTube Shorts, live, embed and short-link metadata identities alongside watch IDs. Withhold stale terminal history reporting across explicitly different known YouTube/YouTube Music video IDs until playback ownership is refreshed, while preserving continuous progress and same-ID aliases.
+
 ## QF-227 — Final playback position and completion reporting (2026-12-20)
 
 Report the established media owner’s measured final position as paused on explicit completion, even inside the progress throttle, deduplicate repeated terminal events, and reset on playback restart or reload. Preserve AirPlay route reset and avoid stale/unowned or marked preview/ad completion.

@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
+
+Continue phase-15 detailed music-provider review (Spotify, Pandora, Amazon Music, YouTube Music): compare live player/session metadata and recognized catalog identity, especially background continuous playback while browsing; reproduce independent defects without assuming title text proves track identity or altering provider controls. Native history audit found generation/account/platform/stable-link guards but current URL attribution and exact WebView/frame/navigation callback timing remain unverified; retain explicit Save Current Page post-await gap. On signed-in iPhone validate YouTube watch/shorts/live aliases, actual auto-advance and completion, ongoing music progress/history, earlier playback recovery, PiP, accessibility and CarPlay entitlement/signing/vehicle checks. No iOS build.
+
 ## QF-227 — Final playback position and completion reporting (2026-12-20)
 
 Continue phase-21/15 native playback message and library ownership review: inspect WebModel.handleMessage playbackStatus current webView/frame/navigation/account identity and PlayerSession history handler generation. The main configuration installs scripts and popups use empty script controllers; do not suppress legitimate retained-page audio merely because another tab is visible. Reproduce independent defects and add tests where possible; if native-only, document and continue provider fixture work. Validate completed media final measured position in actual history, replay and provider auto-advance on signed-in iPhone, plus earlier failure/recovery, WebKit, PiP, background playback, accessibility and CarPlay entitlement/signing/vehicle checks. Explicit Save Current Page post-await identity remains native pending. No iOS build.

@@ -1684,3 +1684,73 @@ test('QF-227 completion retries after failed delivery and resets after same-elem
   assert.equal(terminal.length,2);
   assert.ok(terminal.every(m=>m.position===60 && m.paused===true));
 });
+
+for(const [name,url,og] of [
+  ['Shorts','https://m.youtube.com/shorts/new','https://www.youtube.com/watch?v=old'],
+  ['live','https://www.youtube.com/live/new','https://youtu.be/old'],
+  ['embed','https://www.youtube.com/embed/new','https://www.youtube.com/shorts/old'],
+  ['watch with short-link OG','https://m.youtube.com/watch?v=new','https://youtu.be/old'],
+  ['music embed','https://music.youtube.com/embed/new','https://music.youtube.com/watch?v=old']
+]){
+  test('QF-228 '+name+' with contradictory explicit video identity withholds stale descriptions',t=>{
+    const {messages,emit}=metadataPage(t,url,null,'<meta property="og:url" content="'+og+'">'+priorPage);
+    emit();
+    const meta=messages.at(-1).metadata;
+    assert.deepEqual([meta.title,meta.creator,meta.thumbnail],['','','']);
+  });
+}
+for(const [name,url,og] of [
+  ['same video alias','https://m.youtube.com/shorts/one','https://youtu.be/one?si=tracking'],
+  ['same live alias','https://m.youtube.com/live/one','https://www.youtube.com/watch?v=one'],
+  ['cross-provider short-link','https://music.youtube.com/watch?v=one','https://youtu.be/other'],
+  ['sensitive short-link','https://m.youtube.com/shorts/one','https://youtu.be/other?token=fixture'],
+  ['malformed encoded ID','https://m.youtube.com/shorts/one','https://www.youtube.com/embed/bad%2Fid']
+]){
+  test('QF-228 '+name+' is not contradictory identity evidence',t=>{
+    const {messages,emit}=metadataPage(t,url,null,'<meta property="og:url" content="'+og+'">'+priorPage);
+    emit();
+    const meta=messages.at(-1).metadata;
+    assert.equal(meta.title,'Old track');
+    assert.equal(meta.creator,'Old artist');
+  });
+}
+for(const [name,url,next] of [
+  ['YouTube watch','https://m.youtube.com/watch?v=first','/watch?v=second'],
+  ['YouTube Shorts','https://m.youtube.com/shorts/first','/shorts/second'],
+  ['YouTube live','https://www.youtube.com/live/first','/watch?v=second'],
+  ['YouTube Music','https://music.youtube.com/watch?v=first','/watch?v=second']
+]){
+  test('QF-228 '+name+' does not attribute a retained previous video completion to a different recognized ID',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    Object.defineProperty(first,'ended',{value:false,writable:true});
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    // Continuous progress is an existing provider behavior, not proof that the
+    // retained element's previous completion belongs to the new URL.
+    emit(first,'timeupdate');
+    const count=messages.filter(m=>m.type==='playbackStatus').length;
+    first.currentTime=99;
+    first.ended=true;
+    emit(first,'timeupdate');
+    emit(first,'pause');
+    emit(first,'ended');
+    assert.equal(messages.filter(m=>m.type==='playbackStatus').length,count);
+    first.ended=false;
+    first.currentTime=0;
+    emit(first,'playing');
+    first.ended=true;
+    first.currentTime=42;
+    emit(first,'ended');
+    const final=messages.filter(m=>m.type==='playbackStatus').at(-1);
+    assert.deepEqual([final.status,final.position,final.paused],['paused',42,true]);
+  });
+}
+test('QF-228 same-ID alias and tracking changes preserve a confirmed terminal position',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://m.youtube.com/watch?v=one');
+  emit(first,'playing');
+  w.history.pushState({},'','/shorts/one?feature=share');
+  first.currentTime=35;
+  Object.defineProperty(first,'ended',{value:true});
+  emit(first,'ended');
+  assert.equal(messages.filter(m=>m.type==='playbackStatus').at(-1).position,35);
+});

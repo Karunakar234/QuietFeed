@@ -1,5 +1,9 @@
 # Playback
 
+## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
+
+For YouTube and YouTube Music, keep the last recognized video key associated with an adopted owner or actual playing event. A final ended/paused/timeupdate report is suppressed only when that key and the current recognized key explicitly differ. Same-ID aliases and ordinary continuous progress remain valid; unknown routes do not imply an identity mismatch. No page URL parsing on ordinary retained-owner timeupdate for this guard. This is conservative completion attribution, not proof of source identity or correction of nonterminal history attribution.
+
 ## QF-227 — Final playback position and completion reporting (2026-12-20)
 
 An ended media owner can report terminal timeupdate/pause/ended even when media.paused is false. PlaybackStatus uses the existing paused message with paused=true, actual finite position and duration, never a synthetic completion percentage. It bypasses regular progress throttling and deduplicates successful equal-position terminal reports; replay/seek, reload and owner changes reset the marker. A failed delivery can be retried. An explicit end event also resets AirPlay as before. Ownership, recognized route and ad/preview guards prevent wrong-player completion; unrecognized route changes and actual library persistence still require native verification. No new native playback phase or storage behavior was introduced.
