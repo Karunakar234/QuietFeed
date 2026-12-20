@@ -764,7 +764,7 @@ test('sensitive pages and blocking dialogs do not return page details',()=>{
   assert.equal(JSON.stringify(pageCheck(w)),'{"obstructed":true}');
 });
 test('page health separates playing, paused, muted, provider denial and hidden players without invoking transport',()=>{
-  const w=page('<video></video><ytmusic-player><video></video></ytmusic-player>');
+  const w=page('<video></video><ytmusic-player><video></video></ytmusic-player>','https://music.youtube.com/watch?v=abc');
   const [other,v]=Array.from(w.document.querySelectorAll('video'),el=>media(el));
   other.muted=true;
   v.requestPictureInPicture=()=>assert.fail('PiP invoked');
@@ -3562,4 +3562,102 @@ test('QF-223 inaccessible stylesheet rules do not suppress other page health fla
   const flags=pageCheck(w);
   assert.ok(flags.search && flags.style);
   assert.equal(flags.banner,false);
+});
+
+for(const [name,setup] of [
+  ['document fullscreen',(w,v)=>{Object.defineProperty(w.document,'fullscreenElement',{value:v});}],
+  ['active PiP',(w,v)=>{w.document.pictureInPictureElement=v;}],
+  ['WebKit fullscreen',(w,v)=>{v.webkitDisplayingFullscreen=true;}],
+  ['WebKit PiP',(w,v)=>{v.webkitPresentationMode='picture-in-picture';}],
+  ['invalidated pin',(w,v)=>{w.__quietFeedMiniVideo={invalidated:true,element:new WeakRef(v)};}],
+  ['stale pinned source',(w,v)=>{v.classList.add('quietfeed-mini-player-video');w.__quietFeedMiniVideo={element:new WeakRef(v),url:w.location.href,source:'previous-source'};}]
+]){
+  test('QF-224 passive PiP respects '+name,async t=>{
+    const w=page('<video></video>');
+    t.after(()=>w.close());
+    const v=media(w.document.querySelector('video'));
+    v.requestPictureInPicture=async()=>assert.fail('unexpected handoff');
+    setup(w,v);
+    const flags=pageCheck(w);
+    assert.equal(flags.playing,true);
+    assert.equal(flags.pip,false);
+    assert.equal(await startPiP(w),false);
+    assert.equal(w.__quietFeedPiP,undefined);
+  });
+}
+test('QF-224 passive PiP reports only the player active handoff would choose',async t=>{
+  const w=page('<video></video><video muted></video>');
+  t.after(()=>w.close());
+  const [main,other]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+  main.disablePictureInPicture=true;
+  other.requestPictureInPicture=async()=>assert.fail('must not substitute a feed player');
+  assert.equal(pageCheck(w).pip,false);
+  assert.equal(await startPiP(w),false);
+  main.disablePictureInPicture=false;
+  main.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=main;};
+  assert.equal(pageCheck(w).pip,true);
+  assert.equal(await startPiP(w),true);
+});
+for(const [name,probe] of [
+  ['missing',undefined],
+  ['non-callable',true],
+  ['throwing',()=>{throw new Error('unsupported');}],
+  ['non-boolean',()=> 'false']
+]){
+  test('QF-224 '+name+' WebKit capability does not break passive health or imply PiP',async t=>{
+    const w=page('<input type="search"><video></video>');
+    t.after(()=>w.close());
+    const v=media(w.document.querySelector('video'));
+    v.webkitSetPresentationMode=()=>assert.fail('unsupported WebKit action');
+    v.webkitSupportsPresentationMode=probe;
+    const flags=pageCheck(w);
+    assert.equal(flags.search,true);
+    assert.equal(flags.playing,true);
+    assert.equal(flags.pip,false);
+    assert.equal(await startPiP(w),false);
+    assert.equal(w.__quietFeedPiP,undefined);
+  });
+}
+test('QF-224 valid pinned video is the only eligible PiP handoff',async t=>{
+  const w=page('<video></video><video class="quietfeed-mini-player-video"></video>');
+  t.after(()=>w.close());
+  const [other,pinned]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+  w.__quietFeedMiniVideo={element:new WeakRef(pinned),url:w.location.href,source:pinned.currentSrc};
+  other.requestPictureInPicture=async()=>assert.fail('non-owner selected');
+  assert.equal(pageCheck(w).pip,false);
+  pinned.requestPictureInPicture=async()=>{w.document.pictureInPictureElement=pinned;};
+  assert.equal(pageCheck(w).pip,true);
+  assert.equal(await startPiP(w),true);
+});
+test('QF-224 malformed mini ownership cannot break page health or select another video',async t=>{
+  const w=page('<input type="search"><video></video>');
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'));
+  v.requestPictureInPicture=async()=>assert.fail('must not substitute a player');
+  w.__quietFeedMiniVideo={element:{deref:true}};
+  const flags=pageCheck(w);
+  assert.equal(flags.search,true);
+  assert.equal(flags.pip,false);
+  assert.equal(await startPiP(w),false);
+});
+test('QF-224 YouTube Music PiP requires the music provider origin',async t=>{
+  const w=page('<ytmusic-player><video></video></ytmusic-player>','https://www.youtube.com/');
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'));
+  v.requestPictureInPicture=async()=>assert.fail('wrong origin');
+  assert.equal(pageCheck(w,true).pip,false);
+  assert.equal(await startPiP(w,true),false);
+});
+test('QF-224 standard API remains available when WebKit explicitly lacks the mode',async t=>{
+  const w=page('<video></video>');
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'));
+  v.webkitSupportsPresentationMode=()=>false;
+  v.webkitSetPresentationMode=()=>assert.fail('unsupported mode');
+  let calls=0;
+  v.requestPictureInPicture=async()=>{calls++;w.document.pictureInPictureElement=v;};
+  assert.equal(pageCheck(w).pip,true);
+  assert.equal(calls,0);
+  assert.equal(await startPiP(w),true);
+  assert.equal(calls,1);
 });

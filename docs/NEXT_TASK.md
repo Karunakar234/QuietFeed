@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
+
+Continue phase-16 provider failure classification: review visible errored/ended/loading player observations and sanitized native health labels, and only classify explicit provider or media evidence; never infer DRM or sign-in failure from generic text. Reproduce independent defects before changing source; add JS fixtures and native test coverage where possible, record Swift/Xcode/device gaps. On signed-in iPhone verify actual PiP handoff/close, pinned and competing players, provider capability denial, WebKit fullscreen, filter evidence, search and background audio. Explicit Save Current Page post-await ownership, native history and accessibility, CarPlay entitlement approval, signing, installation and vehicle validation remain pending. Do not run an iOS build.
+
 ## QF-223 — Passive filter evidence accuracy (2026-12-20)
 
 Continue phase-16 passive health: examine provider error, player availability and PiP availability classification, including unsupported or throwing optional capability methods; reproduce concrete failures with fixtures and preserve existing provider controls. Recheck on signed-in iPhone across all provider groups for actual computed filter style/markers, recycled containers, search/launchers, previews versus background audio and player failures. Explicit Save Current Page post-await URL/model/generation and title ownership, native playback/history, accessibility and CarPlay approval, signing, installation and vehicle validation remain device/native pending. Do not run an iOS build.

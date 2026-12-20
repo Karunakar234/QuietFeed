@@ -40,9 +40,8 @@ const videos=Array.from(document.querySelectorAll(musicVideo ?
     '#movie_player video.html5-main-video,ytmusic-player video' : 'video'))
   .filter(v=>visible(v) && unmarkedMedia(v));
 const playing=videos.filter(v=>!v.paused && !v.ended && !v.error && v.readyState>=2 && v.videoWidth>0);
-const pip=playing.some(v=>!v.disablePictureInPicture && !v.hasAttribute('disablepictureinpicture') &&
-  document.pictureInPictureEnabled!==false && (typeof v.requestPictureInPicture==='function' ||
-    (typeof v.webkitSetPresentationMode==='function' && v.webkitSupportsPresentationMode?.('picture-in-picture'))));
+const selection=playing.length ? pictureInPictureSelection(musicVideo) : null;
+const pip=!!(selection && playing.includes(selection.video) && pictureInPictureAPI(selection.video));
 // Exclude rendered launchers with unsafe navigation or form ownership.
 // This observation deliberately avoids inspecting drafts or executing actions.
 const launcher=Array.from(document.querySelectorAll(launcherSelector))

@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
+
+664/664 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Eleven of the first twelve new fixtures failed on the baseline; all fifteen final fixtures pass, including standard API fallback, malformed pin and wrong music origin. Existing YouTube Music positive health fixture now uses the actual music origin, consistent with the handoff contract. The suite executes the actual composed page-check and Swift-embedded handoff scripts, including the 28-provider boolean contract. Both modified bundled scripts pass `node --check`; git diff checks passed. No native Swift execution, iOS build, real WebKit presentation, signed-in provider, VoiceOver or CarPlay tests performed.
+
 ## QF-223 — Passive filter evidence accuracy (2026-12-20)
 
 649/649 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3), including eight new filter evidence fixtures and the 28-provider fixed-boolean contract. Five of the initial six fixtures failed against the baseline; all eight final fixtures pass. One intermediate fixture mocked CSSOM in a way that broke jsdom computed-style internals; changed it to mock the stylesheet accessor instead. `node --check QuietFeed/Web/Scripts/PageCheck.js` and git diff checks passed. No iOS build, native Swift execution, live provider, device, VoiceOver or CarPlay tests performed.

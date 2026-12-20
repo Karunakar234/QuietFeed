@@ -1,5 +1,9 @@
 # Project State
 
+## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
+
+Phase-16 PageCheck previously reported PiP from any visible playing video even when the active handoff would reject fullscreen/already-presented media, a stale or invalidated mini-player pin, the wrong music origin or the selected preferred player. A malformed or throwing WebKit capability probe could also abort the entire page check. Reuse the active handoff selection and callable capability probe in ClosedDialog.js; observation requires the selected player to be among the visible playing candidates. Session, source, pin, preview, disabled API and presentation guards remain; no substitute player is started. The existing API-evidence boolean remains advisory, not a successful presentation guarantee. Registry-wide fixtures cover shared health; native WebKit and signed-in provider checks remain pending.
+
 ## QF-223 — Passive filter evidence accuracy (2026-12-20)
 
 Phase-16 shared page health now distinguishes a present filter stylesheet from evidence of a hidden banner or recommendation row. A stale marker, missing/disabled/empty/unrelated stylesheet, nonmatching media, inaccessible CSS rules or a display override cannot by itself produce a positive hidden-match observation. The engine’s actual marker rule and computed display are required; no viewport geometry, provider content changes or page actions are involved. The fixed boolean schema remains unchanged. Registry-wide synthetic checks cover all 28 providers; live WebKit and signed-in provider behavior remain unverified.

@@ -1,5 +1,9 @@
 # Browser
 
+## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
+
+PageCheck uses the shared pictureInPictureSelection/pictureInPictureAPI helper and additionally requires the selected video to be in its visible playing set. It no longer claims an available API from a secondary player when the preferred or pinned player cannot hand off. Fullscreen, already-active PiP, wrong music origin, stale/invalidated pin, unsupported/throwing probes and explicit provider veto prevent positive evidence; other flags remain available. This observation does not initiate playback or presentation and is not a guarantee of native PiP.
+
 ## QF-223 — Passive filter evidence accuracy (2026-12-20)
 
 PageCheck keeps Filter stylesheet = Present as a presence-only flag. Hidden banner/row observations require the actual filter marker rule in an enabled matching stylesheet and computed display none on a correspondingly marked node. An inaccessible stylesheet fails closed for hidden-match evidence without suppressing other health flags. This is a passive observation, not proof of ad blocking or rule ownership, and does not change filters or DOM.

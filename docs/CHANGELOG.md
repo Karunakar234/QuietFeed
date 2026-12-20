@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
+
+Align passive PiP diagnostics with actual handoff player selection, mini-player ownership, presentation and capability checks. Malformed or throwing capability probes fail closed without losing unrelated health flags. Preserve the existing handoff and lifecycle verification.
+
 ## QF-223 — Passive filter evidence accuracy (2026-12-20)
 
 Page health requires the active QuietFeed marker hiding rule and a marked element with computed display none before reporting hidden banners or recommendation rows. Retain the independent stylesheet-presence flag and read-only diagnostics.

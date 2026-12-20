@@ -1,5 +1,9 @@
 # Playback
 
+## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
+
+The active PiP bridge reuses its existing selection logic in ClosedDialog.js with PageCheck. Only the selected player is evaluated for a callable public WebKit/standard API; actual WebKit mode support must return true. A throwing capability probe fails closed, and unsupported selection does not detach or set up presentation ownership. Supported handoff still verifies the presentation result, source/session pin and lifecycle events. Native WebKit behavior is unverified.
+
 ## QF-163 — Coherent music dock metadata (2026-12-19)
 
 The shared PlayerAction dock (Spotify, Pandora, Amazon Music, YouTube Music) prefers the DOM player title and its fields. A trimmed nonblank matching session title, with no explicit conflict between available artists, permits filling missing artist/artwork; a missing DOM title uses session-only fields. Blank artwork entries are skipped; missing data remains empty. Matching strings are a compatibility heuristic and cannot disambiguate all same-title tracks. The token still follows the existing player/control/media identity checks, and navigation alone does not stop continuous music. No media commands, route policy, credentials or history storage changed. Native history can still associate playback with a browsed recognized page rather than a continuously playing item; accurate track identity and callback ordering require further evidence and device validation.

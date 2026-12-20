@@ -1629,35 +1629,11 @@ final class WebModel: NSObject {
             }
             let value = try? await self.webView.callAsyncJavaScript("""
             \(Self.closedDialogSource)
-            if (document.pictureInPictureEnabled === false || document.pictureInPictureElement || document.fullscreenElement ||
-                shownModal()) return false;
-            if (music && location.origin !== 'https://music.youtube.com') return false;
-            // WebKit can change presentation before the document flags catch up.
-            const videos = Array.from(document.querySelectorAll('video'));
-            if (videos.some(v => v.webkitDisplayingFullscreen ||
-                ['fullscreen','picture-in-picture'].includes(v.webkitPresentationMode))) return false;
-            // A pinned video owns the handoff. Never substitute a feed card on pause or navigation.
-            const mini = window.__quietFeedMiniVideo;
-            const pinned = mini?.element?.deref?.();
-            if (mini && (mini.invalidated || !pinned?.isConnected || pinned.ownerDocument !== document ||
-                mini.url !== location.href || mini.source !== pinned.currentSrc ||
-                !pinned.matches('video.quietfeed-mini-player-video') || (mini.streaming && pinned.loop))) return false;
-            let video = null, best = -1;
-            for (const candidate of videos) {
-              if (mini && candidate !== pinned) continue;
-              if (music && !candidate.matches('#movie_player video.html5-main-video,ytmusic-player video')) continue;
-              if (candidate.paused || candidate.ended || candidate.error || candidate.readyState < 2 ||
-                  !candidate.videoWidth ||
-                  candidate.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]')) continue;
-              const rect = candidate.getBoundingClientRect();
-              const width = Math.min(innerWidth, rect.right) - Math.max(0, rect.left);
-              const height = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
-              if (width <= 0 || height <= 0 || !renderedMedia(candidate)) continue;
-              const score = width * height + (candidate.muted || candidate.volume <= 0 ? 0 : innerWidth * innerHeight);
-              if (score > best) { video = candidate; best = score; }
-            }
-            if (!video || video.disablePictureInPicture || video.hasAttribute('disablepictureinpicture') ||
-                video.webkitPresentationMode === 'picture-in-picture') return false;
+            const selection = pictureInPictureSelection(music);
+            if (!selection) return false;
+            const {video, mini} = selection;
+            const api = pictureInPictureAPI(video);
+            if (!api) return false;
             window.__quietFeedPiP?.detach();
             const source = video.currentSrc, url = location.href;
             const events = ['enterpictureinpicture','leavepictureinpicture','webkitpresentationmodechanged'];
@@ -1692,12 +1668,12 @@ final class WebModel: NSObject {
             events.forEach(name=>video.addEventListener(name, report));
             reloadEvents.forEach(name=>video.addEventListener(name, invalidate));
             try {
-              if (video.webkitSupportsPresentationMode?.('picture-in-picture') && video.webkitSetPresentationMode) {
+              if (api === 'webkit') {
                 video.webkitSetPresentationMode('picture-in-picture');
                 for (let i=0; i<20 && !active() && window.__quietFeedPiP===owner; i++) {
                   await new Promise(resolve=>setTimeout(resolve,50));
                 }
-              } else if (document.pictureInPictureEnabled !== false && video.requestPictureInPicture) {
+              } else if (api === 'standard') {
                 await video.requestPictureInPicture();
               }
               if (window.__quietFeedPiP===owner && !owner.closed && active()) {
