@@ -1580,3 +1580,107 @@ test('QF-226 ended owner cannot be reported as buffering by delayed events',t=>{
   emit(first,'stalled');
   assert.equal(messages.length,count);
 });
+
+for(const provider of require('../../QuietFeed/Filtering/rules.json').platforms){
+  test('QF-227 '+provider.id+' reports final owner position once as stopped playback',t=>{
+    const {first,second,messages,emit}=playbackPair(t,provider.base_url);
+    Object.defineProperty(first,'ended',{value:false,writable:true});
+    Object.defineProperty(first,'duration',{value:90});
+    emit(first,'playing');
+    emit(first,'timeupdate');
+    first.currentTime=89.75;
+    first.ended=true;
+    // Some media implementations still report paused=false at end, and the
+    // final timeupdate may arrive within the ordinary 5-second throttle.
+    emit(first,'timeupdate');
+    emit(first,'pause');
+    emit(first,'ended');
+    const statuses=messages.filter(m=>m.type==='playbackStatus');
+    assert.deepEqual(statuses.slice(-1).map(m=>[m.status,m.position,m.duration,m.paused]),[['paused',89.75,90,true]]);
+    assert.equal(statuses.length,3,'completion is not throttled or duplicated');
+    assert.equal(messages.at(-1).type,'airPlayVideoStatus');
+    assert.equal(messages.at(-1).routed,false);
+    first.ended=false;
+    first.currentTime=0;
+    emit(first,'playing');
+    first.currentTime=1;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,1,'replay has a fresh progress interval');
+    assert.equal(messages.at(-1).paused,false);
+    first.ended=true;
+    first.currentTime=89.75;
+    emit(first,'ended');
+    assert.equal(messages.filter(m=>m.type==='playbackStatus').at(-1).position,89.75);
+    assert.equal(messages.filter(m=>m.type==='playbackStatus').at(-1).paused,true);
+    second.currentTime=70;
+    Object.defineProperty(second,'ended',{value:true});
+    const count=messages.length;
+    emit(second,'ended');
+    emit(second,'timeupdate');
+    assert.equal(messages.length,count,'unowned completion cannot overwrite history');
+  });
+}
+test('QF-227 ended event alone reports actual position even without prior final timeupdate',t=>{
+  const {first,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  emit(first,'playing');
+  first.currentTime=42;
+  Object.defineProperty(first,'duration',{value:100});
+  Object.defineProperty(first,'ended',{value:true});
+  emit(first,'ended');
+  const status=messages.filter(m=>m.type==='playbackStatus').at(-1);
+  assert.deepEqual([status.status,status.position,status.duration,status.paused],['paused',42,100,true]);
+});
+test('QF-227 stale route completion cannot write final history on the next episode',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  emit(first,'playing');
+  w.history.pushState({},'','/watch/456');
+  first.currentTime=99;
+  Object.defineProperty(first,'ended',{value:true});
+  emit(first,'timeupdate');
+  emit(first,'pause');
+  emit(first,'ended');
+  assert.equal(messages.filter(m=>m.type==='playbackStatus').length,1);
+});
+test('QF-227 unowned, marked or invalid completion never publishes false history',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://m.youtube.com/watch?v=abc');
+  second.remove();
+  Object.defineProperty(first,'ended',{value:true,writable:true});
+  emit(first,'ended');
+  emit(first,'timeupdate');
+  assert.equal(messages.length,0);
+  first.ended=false;
+  emit(first,'playing');
+  first.ended=true;
+  first.dataset.preview='true';
+  const count=messages.filter(m=>m.type==='playbackStatus').length;
+  emit(first,'ended');
+  emit(first,'timeupdate');
+  emit(first,'pause');
+  assert.equal(messages.filter(m=>m.type==='playbackStatus').length,count);
+});
+test('QF-227 completion retries after failed delivery and resets after same-element reload',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  Object.defineProperty(first,'ended',{value:false,writable:true});
+  emit(first,'playing');
+  first.ended=true;
+  first.currentTime=60;
+  let refused=false;
+  w.webkit.messageHandlers.stillfeed.postMessage=m=>{
+    if(m.type==='playbackStatus' && !refused){refused=true;throw new Error('transient delivery failure');}
+    messages.push(m);
+  };
+  emit(first,'ended');
+  assert.equal(messages.filter(m=>m.type==='playbackStatus').length,1);
+  emit(first,'timeupdate');
+  assert.equal(messages.filter(m=>m.type==='playbackStatus').at(-1).position,60);
+  emit(first,'loadstart');
+  first.ended=false;
+  first.currentTime=0;
+  emit(first,'playing');
+  first.ended=true;
+  first.currentTime=60;
+  emit(first,'ended');
+  const terminal=messages.filter(m=>m.type==='playbackStatus' && m.status==='paused');
+  assert.equal(terminal.length,2);
+  assert.ok(terminal.every(m=>m.position===60 && m.paused===true));
+});

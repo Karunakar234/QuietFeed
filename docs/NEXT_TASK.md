@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-227 — Final playback position and completion reporting (2026-12-20)
+
+Continue phase-21/15 native playback message and library ownership review: inspect WebModel.handleMessage playbackStatus current webView/frame/navigation/account identity and PlayerSession history handler generation. The main configuration installs scripts and popups use empty script controllers; do not suppress legitimate retained-page audio merely because another tab is visible. Reproduce independent defects and add tests where possible; if native-only, document and continue provider fixture work. Validate completed media final measured position in actual history, replay and provider auto-advance on signed-in iPhone, plus earlier failure/recovery, WebKit, PiP, background playback, accessibility and CarPlay entitlement/signing/vehicle checks. Explicit Save Current Page post-await identity remains native pending. No iOS build.
+
 ## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
 
 Continue phase-21 playback diagnostics: review ended timeupdate/paused state and final position/history preservation, and audit native playbackStatus message ownership (webView, active account/session, main-frame and current URL) plus recovery hint ordering. Reproduce independently testable defects; avoid dropping valid final progress or falsely clearing errors. Native Swift/device gaps remain for explicit Save Current Page post-await identity, actual live provider failures, buffering and recovery, mixed/pinned playback, WebKit/PiP, accessibility and CarPlay approval, signing, installation and vehicle validation. Do not run an iOS build.

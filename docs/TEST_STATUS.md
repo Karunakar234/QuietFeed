@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-227 — Final playback position and completion reporting (2026-12-20)
+
+345/345 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Thirty of the first 31 completion fixtures failed on baseline; all 32 final new fixtures pass, including all 28 registered provider base URLs, measured end position, throttle bypass, replay/reload, stale route/owner and transient delivery retry. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, native Swift execution, persisted history verification, live provider, VoiceOver or CarPlay tests performed.
+
 ## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
 
 313/313 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Of 43 initial fixtures, 37 failed on baseline; two additional terminal-event fixtures failed before their guard was added. All 45 final new fixtures pass, including all 28 provider base URLs and existing source/route/pin/metadata continuity coverage. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native Swift execution, iOS build, live provider, VoiceOver or CarPlay tests performed.

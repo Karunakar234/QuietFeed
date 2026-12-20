@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-227 — Final playback position and completion reporting (2026-12-20)
+
+Report the established media owner’s measured final position as paused on explicit completion, even inside the progress throttle, deduplicate repeated terminal events, and reset on playback restart or reload. Preserve AirPlay route reset and avoid stale/unowned or marked preview/ad completion.
+
 ## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
 
 Prevent ambiguous startup and explicit ad/preview failure diagnostics, ignore error-state progress and terminal buffering, and constrain emitted media error codes to standard numeric values. Preserve sole-player startup, valid pins and normal recovery events.

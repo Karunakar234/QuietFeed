@@ -1,5 +1,9 @@
 # Playback
 
+## QF-227 — Final playback position and completion reporting (2026-12-20)
+
+An ended media owner can report terminal timeupdate/pause/ended even when media.paused is false. PlaybackStatus uses the existing paused message with paused=true, actual finite position and duration, never a synthetic completion percentage. It bypasses regular progress throttling and deduplicates successful equal-position terminal reports; replay/seek, reload and owner changes reset the marker. A failed delivery can be retried. An explicit end event also resets AirPlay as before. Ownership, recognized route and ad/preview guards prevent wrong-player completion; unrecognized route changes and actual library persistence still require native verification. No new native playback phase or storage behavior was introduced.
+
 ## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
 
 PlaybackStatus failure/buffering events before a connected owner exists require a sole player or valid pinned player. Competing elements have no established ownership, so their startup failure is not attributed to the programme. Established-owner and route logic remains intact, including hidden sole startup and detached-owner replacement. Explicit preview/ad-marked buffering or failure is ignored across providers, error-state progress is rejected, and ended/errored media cannot be reported as buffering. A true playing event after recovery still reports. Error detail is whitelisted to numeric HTML MediaError 1–4, otherwise 0; provider error messages remain unread. No provider media actions, storage or DRM changes.

@@ -3,6 +3,7 @@
   window.__quietfeedPlaybackStatus = true;
   var lastTime = 0;
   var lastMetadataSignature = '';
+  var lastCompletionPosition = null;
   function validID(id) {
     return !!id && id.length <= 256 && id !== '.' && id !== '..' && /^[\p{L}\p{N}_.-]+$/u.test(id);
   }
@@ -332,6 +333,7 @@
       active = undefined;
       lastTime = 0;
       lastMetadataSignature = '';
+      lastCompletionPosition = null;
     }
     if (pinned && pinned !== media) return;
     // A feed preview can start while the main watch/music player is retained.
@@ -352,6 +354,20 @@
     }
     var currentRouteKey = routeOwnedHost ? routeKey() : null;
     var pathChanged = changedRoute(currentRouteKey);
+    // An ended event may follow a throttled timeupdate and media.paused can
+    // still be false. Report the observed final position as stopped, only for
+    // the established owner on the same route; never adopt media at its end.
+    var completion = media.ended && !media.error &&
+      (status === 'ended' || status === 'playing' || status === 'paused');
+    if (status === 'ended' && !completion) return;
+    if (completion) {
+      if (active !== media || pathChanged || markedPreview(media) ||
+          media.closest('.ad-showing,.ad-interrupting') ||
+          !Number.isFinite(media.currentTime) || media.currentTime < 0 ||
+          lastCompletionPosition === media.currentTime) return;
+      status = 'paused';
+      progress = false;
+    }
     // Preserve the existing sole-replacement startup diagnostics when the
     // old streaming player is detached. While it is retained, require a new
     // actual playing event rather than relabel its late progress as a new title.
@@ -374,6 +390,7 @@
         if (routeOwnedHost) activeRouteKey = currentRouteKey;
         lastTime = 0;
         lastMetadataSignature = '';
+        lastCompletionPosition = null;
       } else if (activeMedia) {
         // Preserve startup diagnostics for a sole replacement after removal of
         // the original. With multiple retained players, wait for real playback.
@@ -382,6 +399,12 @@
       } else if (progress && document.querySelectorAll('video,audio').length !== 1) {
         return;
       }
+    }
+    // Replaying or seeking away from the ended state starts a fresh interval.
+    if (!completion && !media.ended && activeMedia?.deref() === media &&
+        lastCompletionPosition !== null) {
+      lastCompletionPosition = null;
+      lastTime = 0;
     }
     // Rejected updates must not consume the current player's reporting interval.
     if (progress) {
@@ -397,7 +420,7 @@
         type: 'playbackStatus', status: status,
         position: media && isFinite(media.currentTime) ? media.currentTime : 0,
         duration: media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0,
-        paused: media ? media.paused : true,
+        paused: completion || media.paused,
         airPlayVideoAvailable: activeMedia?.deref() === media && availableVideo(media),
         airPlayVideoRouted: activeMedia?.deref() === media && routedVideo(media),
         // Standard MediaError code (1-4) only; never the message, which can carry URLs.
@@ -406,6 +429,7 @@
       });
       // A transient delivery failure must not consume a fresh snapshot.
       if (pageMetadata) lastMetadataSignature = pageMetadata.signature;
+      if (completion) lastCompletionPosition = media.currentTime;
     } catch (e) {}
   }
   document.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', function (e) {
@@ -418,7 +442,9 @@
         // the provider keeps the same page URL and title.
         lastTime = 0;
         lastMetadataSignature = '';
+        lastCompletionPosition = null;
       }
+      if (name === 'ended') send('ended', e.target);
       reportRoute(e.target, true);
     }, true);
   });
