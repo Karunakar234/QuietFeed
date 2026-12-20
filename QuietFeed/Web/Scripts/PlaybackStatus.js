@@ -34,7 +34,12 @@
       var identity = youtubeHost ? watchID : socialPostHost ? socialContentKey : streamingContentKey;
       var currentID = identity(location.href);
       var declaredURL = document.querySelector('meta[property="og:url"]')?.content;
-      var declaredID = declaredURL ? identity(declaredURL) : null;
+      var declaredID = null;
+      // A relative or malformed Open Graph URL is not independent evidence
+      // of page ownership. Only an explicit secure URL can contradict it.
+      if (typeof declaredURL === 'string' && /^https:\/\//i.test(declaredURL.trim())) {
+        declaredID = identity(declaredURL.trim());
+      }
       // A cross-provider link or an unresolved share URL is not proof of
       // staleness. Compare only recognized identities within this provider.
       stalePage = !!(currentID && declaredID && currentID !== declaredID &&
