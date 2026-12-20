@@ -3063,6 +3063,11 @@ private struct MusicDock: View {
     @State private var drag: Double?
     @State private var dragToken: String?
 
+    private var safePosition: Double {
+        let value = drag ?? state.position
+        return value.isFinite ? max(0, value) : 0
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if window.dock.width < 3 * Layout.minTap {
@@ -3095,11 +3100,11 @@ private struct MusicDock: View {
                     }
                 }
             }
-            if state.duration > 0 && !window.compact {
+            if state.duration.isFinite && state.duration > 0 && !window.compact {
                 HStack(spacing: 8) {
-                    if window.showsTimes { Text(NowPlayingFormat.time(drag ?? state.position)) }
+                    if window.showsTimes { Text(NowPlayingFormat.time(min(safePosition, state.duration))) }
                     if state.seekable {
-                        Slider(value: Binding(get: { min(drag ?? state.position, state.duration) },
+                        Slider(value: Binding(get: { min(safePosition, state.duration) },
                                               set: { drag = $0; dragToken = state.token }),
                                in: 0...state.duration) { editing in
                             if !editing, let drag, let dragToken {
@@ -3111,7 +3116,7 @@ private struct MusicDock: View {
                         .id(state.token)
                         .accessibilityLabel("Playback position")
                     } else {
-                        ProgressView(value: min(state.position / state.duration, 1))
+                        ProgressView(value: min(safePosition / state.duration, 1))
                     }
                     if window.showsTimes { Text(NowPlayingFormat.time(state.duration)) }
                 }.font(.caption2.monospacedDigit()).tint(graphite ? PlatformAccentProvider.color(for: "youtube_music") : ObsidianGlass.cyan)
@@ -3138,7 +3143,8 @@ private struct MusicDock: View {
                 }
                 .frame(width: 38, height: 38)
                 .background(ObsidianGlass.elevatedSurface)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.12), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title).font(.subheadline.bold())
                     Text(state.artist).font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
