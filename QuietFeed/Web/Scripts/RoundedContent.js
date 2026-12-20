@@ -66,6 +66,18 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'reddit' ? `
+    ${root} :is(shreddit-header,reddit-header-large,[role="search"]) input:is([type="search"],[role="searchbox"]):not(dialog *,[role="dialog"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ${scope} :is(button,a)[role="tab"]${safe} {
+      border-radius: 999px !important;
+    }
+    ${root} shreddit-post:not(shreddit-post *)${safe} {
+      scroll-margin-block: 12px;
+    }
+    ` : ''}
     ${id === 'instagram' ? `
     ${root}:not([data-qf-short-video]) :is(main,[role="main"]) a[href^="/stories/"]${safe} {
       border-radius: 16px !important;
