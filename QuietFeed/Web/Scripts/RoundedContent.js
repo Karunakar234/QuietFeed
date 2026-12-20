@@ -66,6 +66,15 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'hulu' ? `
+    ${scope} :is([data-testid="content-tile"],[data-testid="title-card"],a[href*="/movie/"],a[href*="/series/"]) img${artwork}${safe} {
+      border-radius: 14px !important;
+    }
+    ${root} :is([role="search"],main,header) input:is([type="search"],[role="searchbox"]):not(dialog *,[role="dialog"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ` : ''}
     ${id === 'disney_plus' ? `
     ${scope} :is([data-testid="content-tile"],[data-testid="poster"],a[href*="/movies/"],a[href*="/series/"]) img${artwork}${safe} {
       border-radius: 14px !important;
