@@ -1,5 +1,9 @@
 # Playback
 
+## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
+
+The existing new-player visibility guard includes aria-hidden=true on a player or ancestor; it does not newly gate ordinary retained-owner updates, sole streaming startup or valid pins. Delayed explicit playing/pause events and progress cannot publish playing/paused when the media element still carries an error, so a failed contender cannot take over and the existing error report is not overwritten. Recovery after the error clears uses the existing public media events. No inferred cause, playback manipulation, new diagnostics payload or native state machine change.
+
 ## QF-230 — Unambiguous music transport ownership (2026-12-20)
 
 The music dock selects one unique shown, eligible toggle across its recognized player roots and accessible open shadow controls. Marked previews, ads and form controls are excluded. Nested root aliases with the same control count once; distinct simultaneous controls invalidate the snapshot and reject commands until unique ownership returns. Within that owner, duplicate eligible skip controls are unavailable, without blocking a unique toggle. Provider controls and native navigation remain untouched. This is a local ownership guard, not a stable track identifier or live provider validation.

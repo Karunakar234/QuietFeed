@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
+
+399/399 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty of 22 new fixtures failed on baseline; all 22 pass after the fix. Nine regional/free/creator providers cover hidden contenders, progress recovery, retained current ownership, delayed failure events and failed replacements; Instagram, valid pin and sole hidden startup cases also covered. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, native Swift execution, real provider signed-in validation, native history, accessibility or CarPlay testing.
+
 ## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
 
 717/717 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Sixteen of 23 new fixtures failed on baseline; all 23 pass after the fix. Seven long-form providers cover retained duplicate owners, duplicate aliases within one player and ineligible duplicates; added shared episode/caption panel and global guide cases. `node --check QuietFeed/Web/Scripts/SiteShortcut.js` and git diff checks passed. No iOS build, native Swift execution, real provider/account validation, native history, accessibility or CarPlay testing.

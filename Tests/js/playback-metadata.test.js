@@ -1836,3 +1836,107 @@ for(const [name,url] of [
     assert.equal(messages.filter(m=>m.type==='airPlayVideoStatus').some(m=>!m.available&&!m.routed),true);
   });
 }
+
+const streaming232=['aha','etv_win','sun_nxt','zee5','apple_tv','crunchyroll','tubi','pluto_tv','twitch'];
+for(const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if(!streaming232.includes(id)) continue;
+  test('QF-232 '+id+' rejects a new ARIA-hidden player without stopping the retained owner',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,base_url);
+    const wrapper=w.document.createElement('div');
+    wrapper.setAttribute('aria-hidden','true');
+    second.replaceWith(wrapper);
+    wrapper.append(second);
+    first.pause=second.pause=()=>assert.fail('must not pause provider media');
+    first.play=second.play=()=>assert.fail('must not start provider media');
+    // At startup an explicitly hidden competitor is not an owner.
+    emit(second,'playing');
+    assert.equal(messages.length,0);
+    emit(first,'playing');
+    emit(second,'playing');
+    emit(second,'timeupdate');
+    assert.deepEqual(messages.map(m=>m.position),[14]);
+    first.paused=true;
+    emit(second,'timeupdate');
+    assert.deepEqual(messages.map(m=>m.position),[14]);
+    first.paused=false;
+    // Existing owners can keep reporting from hidden presentation.
+    first.setAttribute('aria-hidden','true');
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+    wrapper.setAttribute('aria-hidden','false');
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+
+  test('QF-232 '+id+' keeps explicit failure until the player actually recovers',t=>{
+    const {first,second,messages,emit}=playbackPair(t,base_url);
+    emit(first,'playing');
+    Object.defineProperty(first,'error',{value:{code:3},writable:true});
+    emit(first,'error');
+    const count=messages.length;
+    first.paused=true;
+    emit(first,'pause');
+    emit(first,'timeupdate');
+    first.paused=false;
+    emit(first,'playing');
+    emit(first,'waiting');
+    assert.equal(messages.length,count);
+    assert.equal(messages.at(-1).status,'error');
+    first.error=null;
+    emit(first,'playing');
+    assert.equal(messages.at(-1).status,'playing');
+    // Delayed playing on a second failed element cannot seize ownership.
+    Object.defineProperty(second,'error',{value:{code:2},writable:true});
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,14);
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+    second.error=null;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+}
+
+test('QF-232 streaming startup preserves sole ARIA-hidden audio/video reporting',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://www.twitch.tv/channel');
+  second.remove();
+  first.setAttribute('aria-hidden','true');
+  emit(first,'playing');
+  assert.equal(messages.at(-1).status,'playing');
+});
+
+test('QF-232 valid pinned owner preserves ARIA-hidden presentation',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://pluto.tv/us/live-tv/channel');
+  first.setAttribute('aria-hidden','true');
+  w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc};
+  emit(first,'playing');
+  assert.equal(messages.at(-1).position,14);
+});
+
+test('QF-232 social post competitor respects explicit ARIA hiding without changing controls',t=>{
+  const {first,second,messages,emit}=playbackPair(t,'https://www.instagram.com/reel/abc/');
+  emit(first,'playing');
+  second.setAttribute('aria-hidden','true');
+  emit(second,'playing');
+  assert.equal(messages.length,1);
+  second.removeAttribute('aria-hidden');
+  emit(second,'playing');
+  assert.equal(messages.at(-1).position,71);
+});
+
+test('QF-232 a pinned player cannot mask its explicit failure with late transport events',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://www.crunchyroll.com/watch/episode');
+  w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc};
+  emit(first,'playing');
+  Object.defineProperty(first,'error',{value:{code:2},writable:true});
+  emit(first,'error');
+  const count=messages.length;
+  emit(first,'playing');
+  emit(first,'pause');
+  assert.equal(messages.length,count);
+  first.error=null;
+  emit(first,'playing');
+  assert.equal(messages.at(-1).status,'playing');
+});

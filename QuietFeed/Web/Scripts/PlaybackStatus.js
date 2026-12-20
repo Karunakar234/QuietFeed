@@ -323,7 +323,7 @@
     return !!media.closest('[data-preview="true"],[data-testid="preview"]');
   }
   function eligiblePostPlayer(media) {
-    if (media.closest('[hidden],[inert]')) return false;
+    if (media.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
     for (var node = media; node; node = node.parentElement) {
       var style = getComputedStyle(node);
       if (style.display === 'none' || style.visibility === 'hidden' ||
@@ -378,9 +378,11 @@
     // Keep it from taking over status without altering provider playback.
     if ((streamingHost || musicCatalogHost) && markedPreview(media)) return;
     if (youtubeHost && media !== active && media !== pinned && markedPreview(media)) return;
-    // Late progress must not turn an explicit media failure into resumed or
-    // paused playback, and terminal media cannot be buffering.
-    if (progress && media.error) return;
+    // A delayed pause or playing event can arrive after media failure as
+    // well as a late timeupdate. Only a cleared error permits resumed/paused
+    // playback; an errored contender must not establish ownership either.
+    if (media.error && (status === 'playing' || status === 'paused')) return;
+    // Terminal media cannot be buffering.
     if (status === 'buffering' && (media.error || media.ended)) return;
     // Failure/buffering events can arrive before any player has established
     // ownership. With competing elements, don't attribute a startup failure

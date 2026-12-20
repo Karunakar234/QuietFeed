@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
+
+Prevent explicitly ARIA-hidden competing streaming/social players from claiming status. Reject delayed playing/pause reports while a media error remains, including failing replacement players, and resume normal reporting once error clears.
+
 ## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
 
 Withhold ambiguous streaming player-bound shortcuts when two distinct eligible controls resolve to the same action, including retained players and duplicate toolbars. Recheck on selection; preserve site-wide navigation and independent controls.

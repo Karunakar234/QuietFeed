@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
+
+Rotate phase-15/16 review to Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn: inspect shared search/navigation shortcuts, retained social video panels and draft/account guards for independently reproducible defects. Preserve provider content, native controls, user data and Obsidian Glass. Retain device-only gaps for current-URL history attribution, explicit Save Current Page post-await ownership, signed-in provider playback, search, filtering, accessibility, background/PiP and CarPlay entitlement/signing/vehicle checks. No iOS build.
+
 ## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
 
 Rotate phase-15/16 detailed review to regional and free/creator streaming providers (aha, ETV Win, Sun NXT, ZEE5, Apple TV, Crunchyroll, Tubi, Pluto TV, Twitch). Inspect independently reproducible retained player, guide/panel navigation and visible playback/recovery defects using shared script fixtures and existing provider boundaries. Preserve provider DRM, account data and legitimate background playback. Keep native current-URL history attribution, explicit Save Current Page post-await ownership, real signed-in player and queue transitions, background/PiP, VoiceOver and CarPlay entitlement/signing/vehicle checks pending. No iOS build.
