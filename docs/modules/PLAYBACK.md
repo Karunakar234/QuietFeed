@@ -1,5 +1,9 @@
 # Playback
 
+## QF-230 — Unambiguous music transport ownership (2026-12-20)
+
+The music dock selects one unique shown, eligible toggle across its recognized player roots and accessible open shadow controls. Marked previews, ads and form controls are excluded. Nested root aliases with the same control count once; distinct simultaneous controls invalidate the snapshot and reject commands until unique ownership returns. Within that owner, duplicate eligible skip controls are unavailable, without blocking a unique toggle. Provider controls and native navigation remain untouched. This is a local ownership guard, not a stable track identifier or live provider validation.
+
 ## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
 
 Spotify, Pandora and Amazon Music now share the existing explicit preview marker exclusion and recycled-owner/pin release logic with reviewed streaming providers. A recycled owner resets AirPlay availability; unrelated marked previews do not take ownership. Real unmarked replacements still take over and music audio can continue while browsing. No changes to player controls, user data, route binding, or YouTube Music Media Session snapshot behavior.

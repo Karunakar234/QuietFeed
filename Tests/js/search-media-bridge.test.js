@@ -3751,3 +3751,127 @@ test('QF-225 passive bridge keys agree with the native strict schema',t=>{
   assert.deepEqual(Object.keys(pageCheck(w)).sort(),nativeKeys);
   assert.match(source,/callAsyncJavaScript\(Self\.pageCheckScript,[\s\S]*?contentWorld: \.defaultClient\)/);
 });
+
+for (const [service,host,html] of dockFixtures) {
+  test('QF-230 '+service+' refuses two simultaneously visible transport owners',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const inspect=()=>command(w,service,'inspect');
+    const first=JSON.parse(await inspect());
+    const old=w.document.body.firstElementChild;
+    const replacement=old.cloneNode(true);
+    old.after(replacement);
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.equal(await command(w,service,'toggle',0,first.token),null);
+    assert.equal(await inspect(),null);
+    assert.equal(clicks,0);
+    old.hidden=true;
+    const fresh=JSON.parse(await inspect());
+    assert.notEqual(fresh.token,first.token);
+    assert.equal(await command(w,service,'toggle',0,fresh.token),'ok');
+    assert.equal(clicks,1);
+  });
+
+  test('QF-230 '+service+' rejects a marked preview despite visible controls',async t=>{
+    const w=page('<div data-preview="true">'+html.replace('Song','Preview')+'</div>'+html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const inspect=()=>command(w,service,'inspect');
+    const state=JSON.parse(await inspect());
+    assert.equal(state.title,'Song');
+    const targets=[];
+    w.document.onclick=e=>targets.push(!!e.target.closest('[data-preview]'));
+    assert.equal(await command(w,service,'toggle',0,state.token),'ok');
+    assert.deepEqual(targets,[false]);
+  });
+
+  test('QF-230 '+service+' rejects duplicate toggles inside one player',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const inspect=()=>command(w,service,'inspect');
+    const state=JSON.parse(await inspect());
+    const button=w.document.querySelector('button');
+    const clone=button.cloneNode(true);
+    button.after(clone);
+    assert.equal(await command(w,service,'toggle',0,state.token),null);
+    assert.equal(await inspect(),null);
+    clone.hidden=true;
+    assert.notEqual(JSON.parse(await inspect()).token,state.token);
+  });
+}
+
+test('QF-230 Amazon Music does not choose between light and shadow transport controls',async t=>{
+  const w=page('<music-player><b slot="title">Song</b><button id="playPauseButton">Play</button></music-player>','https://music.amazon.com/');
+  t.after(()=>w.close());
+  const state=JSON.parse(await command(w,'amazon_music','inspect'));
+  const root=w.document.querySelector('music-player');
+  const shadow=root.attachShadow({mode:'open'});
+  shadow.innerHTML='<slot></slot><music-button icon-name="pause"></music-button>';
+  assert.equal(await command(w,'amazon_music','toggle',0,state.token),null);
+  assert.equal(await command(w,'amazon_music','inspect'),null);
+  root.querySelector('button').hidden=true;
+  const fresh=JSON.parse(await command(w,'amazon_music','inspect'));
+  let clicks=0;
+  shadow.querySelector('music-button').onclick=()=>clicks++;
+  assert.equal(await command(w,'amazon_music','toggle',0,fresh.token),'ok');
+  assert.equal(clicks,1);
+});
+
+test('QF-230 Amazon Music nested provider root aliases share a single transport',async t=>{
+  const w=page('<div id="transport"><music-player><b id="nowPlayingTitle">Song</b><button id="playPauseButton">Play</button></music-player></div>','https://music.amazon.com/');
+  t.after(()=>w.close());
+  const state=JSON.parse(await command(w,'amazon_music','inspect'));
+  let clicks=0;
+  w.document.onclick=()=>clicks++;
+  assert.equal(await command(w,'amazon_music','toggle',0,state.token),'ok');
+  assert.equal(clicks,1);
+});
+
+test('QF-230 Spotify ambiguous skip controls are unavailable, but toggle works',async t=>{
+  const w=page('<footer data-testid="now-playing-bar"><b data-testid="context-item-info-title">Song</b><button data-testid="control-button-playpause">Play</button><button data-testid="control-button-skip-forward"></button><button data-testid="control-button-skip-forward"></button></footer>','https://open.spotify.com/');
+  t.after(()=>w.close());
+  const state=JSON.parse(await command(w,'spotify','inspect'));
+  assert.equal(state.next,false);
+  let clicks=0;
+  w.document.onclick=()=>clicks++;
+  assert.equal(await command(w,'spotify','next',0,state.token),null);
+  assert.equal(await command(w,'spotify','toggle',0,state.token),'ok');
+  assert.equal(clicks,1);
+});
+
+test('QF-230 Amazon Music excludes a preview container within an open shadow host',async t=>{
+  const w=page('<music-player><b slot="title">Song</b><button id="playPauseButton">Play</button></music-player>','https://music.amazon.com/');
+  t.after(()=>w.close());
+  const root=w.document.querySelector('music-player');
+  const shadow=root.attachShadow({mode:'open'});
+  shadow.innerHTML='<slot></slot><div data-testid="preview"><music-button icon-name="pause"></music-button></div>';
+  const state=JSON.parse(await command(w,'amazon_music','inspect'));
+  let clicks=0;
+  root.querySelector('button').onclick=()=>clicks++;
+  assert.equal(await command(w,'amazon_music','toggle',0,state.token),'ok');
+  assert.equal(clicks,1);
+});
+
+test('QF-230 Spotify never offers a form-associated toggle as a dock owner',async t=>{
+  const w=page('<form id="account"></form><footer data-testid="now-playing-bar"><b data-testid="context-item-info-title">Song</b><button data-testid="control-button-playpause" form="account">Submit</button><button data-testid="control-button-playpause">Play</button></footer>','https://open.spotify.com/');
+  t.after(()=>w.close());
+  const state=JSON.parse(await command(w,'spotify','inspect'));
+  const [formButton,playerButton]=w.document.querySelectorAll('button');
+  formButton.onclick=()=>assert.fail('form control clicked');
+  let clicks=0;
+  playerButton.onclick=()=>clicks++;
+  assert.equal(await command(w,'spotify','toggle',0,state.token),'ok');
+  assert.equal(clicks,1);
+});
+
+test('QF-230 Spotify leaves an explicit ad transport alone',async t=>{
+  const w=page('<footer data-testid="now-playing-bar"><b data-testid="context-item-info-title">Song</b><button data-testid="control-button-playpause">Play</button></footer>','https://open.spotify.com/');
+  t.after(()=>w.close());
+  const first=JSON.parse(await command(w,'spotify','inspect'));
+  const root=w.document.querySelector('footer');
+  root.classList.add('ad-interrupting');
+  assert.equal(await command(w,'spotify','toggle',0,first.token),null);
+  assert.equal(await command(w,'spotify','inspect'),null);
+  root.classList.remove('ad-interrupting');
+  assert.notEqual(JSON.parse(await command(w,'spotify','inspect')).token,first.token);
+});

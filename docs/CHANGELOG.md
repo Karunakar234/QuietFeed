@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-230 — Unambiguous music transport ownership (2026-12-20)
+
+Require a unique physical transport toggle for music dock inspection and commands across Spotify, Pandora, Amazon Music and YouTube Music. Ignore preview/ad/form controls, deduplicate nested root aliases and disable ambiguous previous/next controls rather than clicking by DOM order.
+
 ## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
 
 Prevent explicitly marked Spotify, Pandora and Amazon Music previews from taking over the playback bridge or retaining an obsolete mini-player pin. Withhold stale catalog page descriptions on explicit same-kind secure identity disagreement while retaining music progress, controls and provider content.

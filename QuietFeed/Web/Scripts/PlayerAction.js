@@ -135,11 +135,33 @@ const players = {
 const spec=players[service];
 if (!spec) return null;
 // Some providers render transport controls inside an open custom element.
-const bar=Array.from(document.querySelectorAll(spec.root)).find(root=>
-  !root.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled],form') &&
-  (find(spec.toggle,root) || (root.shadowRoot && find(spec.toggle,root.shadowRoot))));
-if (!bar) return invalidate();
-const control=sel=>find(sel,bar) || (bar.shadowRoot && find(sel,bar.shadowRoot));
+// A transition can temporarily retain two mounted player bars. Do not select
+// a transport based on DOM order, even if title and artist look identical.
+const excludedTransport=el=>{
+  for(let n=el; n; n=n.parentElement || n.getRootNode().host) {
+    if(n.matches('form,[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting')) return true;
+  }
+  return !!el.form;
+};
+const dockControls=(root,sel)=>{
+  const matches=Array.from(root.querySelectorAll(sel));
+  if(root.shadowRoot) matches.push(...root.shadowRoot.querySelectorAll(sel));
+  return matches.filter(el=>shown(el) && !excludedTransport(el));
+};
+const owners=new Map();
+for(const root of document.querySelectorAll(spec.root)) {
+  if(root.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"],[disabled],form')) continue;
+  for(const toggle of dockControls(root,spec.toggle)) {
+    // Nested selector aliases can describe the very same physical control.
+    if(!owners.has(toggle)) owners.set(toggle,root);
+  }
+}
+if(owners.size!==1) return invalidate();
+const [[toggle,bar]]=owners;
+const control=sel=>{
+  const matches=dockControls(bar,sel);
+  return matches.length===1 ? matches[0] : null;
+};
 const detail=sel=>{
   const matches=Array.from(bar.querySelectorAll(sel));
   if (bar.shadowRoot) matches.push(...bar.shadowRoot.querySelectorAll(sel));
@@ -147,7 +169,6 @@ const detail=sel=>{
   // Keep single metadata nodes usable even when the compact layout hides them.
   return matches.length>1 ? matches.find(visible) : matches[0];
 };
-const toggle=control(spec.toggle);
 const previous=control(spec.previous), next=control(spec.next);
 const metadata=navigator.mediaSession?.metadata;
 const text=sel=>detail(sel)?.textContent?.trim() || '';

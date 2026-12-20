@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-230 — Unambiguous music transport ownership (2026-12-20)
+
+Rotate phase-15/16 detailed review to long-form streaming providers (Netflix, Prime Video, Disney+, Hulu, HBO Max, Paramount+, Peacock): review provider player/shortcut ownership during visible duplicate controls, modal transitions and retained playback, focusing on independently reproducible regressions and preserving provider DRM and account boundaries. Keep the prior native current-URL history and explicit Save Current Page post-await ownership gaps recorded. On signed-in iPhone verify the four music providers' actual transport ambiguity/transition behavior, queues, background continuity, account separation, VoiceOver and saved history, as well as CarPlay entitlement/signing/vehicle checks. No iOS build.
+
 ## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
 
 Continue phase-15 music dock review: inspect PlayerAction's transport snapshot freshness during provider player replacement, retained shadow DOM, and track transition (including identical titles). Reproduce independent faults with fixture tests; do not infer stable track identity solely from title/artist or modify provider controls. Keep the explicit Save Current Page post-await ownership and native current-URL history attribution gaps in scope for later native validation. On signed-in iPhone verify Spotify, Pandora, Amazon Music, YouTube Music actual queues, search, playback controls, account separation, background continuity, VoiceOver, PiP where supported, saved media/history and CarPlay entitlement/signing/vehicle checks. No iOS build.

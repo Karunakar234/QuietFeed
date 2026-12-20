@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-230 — Unambiguous music transport ownership (2026-12-20)
+
+694/694 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Sixteen of 18 new fixtures failed on baseline; all 18 pass with the fix. Covered all four music providers, concurrent identical bars, duplicate toggles, previews, open shadow controls, nested aliases, ambiguous skip controls, form-associated and ad transports. `node --check QuietFeed/Web/Scripts/PlayerAction.js` and git diff checks passed. No native Swift execution, iOS build, signed-in device, actual transport transitions, history, accessibility or CarPlay validation.
+
 ## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
 
 377/377 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Ten of 17 new fixtures failed on baseline; all passed after the fix. Added 17 fixtures for catalog identity, ambiguous reference compatibility, retained music progress, preview takeover and recycled pinned owner. Updated the Spotify failure fixture to distinguish the AirPlay reset from programme failure messages. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and diff checks passed. No iOS build, native Swift execution, live provider/sign-in, persisted history, background/PiP, accessibility or CarPlay validation.
