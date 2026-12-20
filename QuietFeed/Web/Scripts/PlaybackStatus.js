@@ -98,6 +98,8 @@
     if (/(^|\.)etvwin\.com$/.test(host)) return 'etv_win';
     if (/(^|\.)sunnxt\.com$/.test(host)) return 'sun_nxt';
     if (/(^|\.)zee5\.com$/.test(host)) return 'zee5';
+    if (/(^|\.)tv\.apple\.com$/.test(host)) return 'apple_tv';
+    if (/(^|\.)crunchyroll\.com$/.test(host)) return 'crunchyroll';
     return null;
   }
   var episodeMetadataHost = !!episodeProvider(location.hostname);
@@ -221,6 +223,8 @@
       if (provider === 'etv_win') key = contentTail(parts, ['movies','episodes','shows']);
       if (provider === 'sun_nxt') key = contentTail(parts, ['movie','episode','detail']);
       if (provider === 'zee5') key = contentTail(parts, ['movies','tv-shows','web-series','videos']);
+      if (provider === 'apple_tv') key = contentTail(parts, ['movie','episode','show']);
+      if (provider === 'crunchyroll') key = contentAfter(url.pathname, ['watch','series']);
       return provider && key ? provider + ':' + key : null;
     } catch (_) { return null; }
   }
