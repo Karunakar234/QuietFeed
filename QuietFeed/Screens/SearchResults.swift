@@ -221,7 +221,8 @@ struct SearchResults: View {
                         SearchResultButton(title: item.title,
                                            context: mediaSearchContext(platform: ruleStore.platform(id: item.platformID)?.name ?? item.platformID, creator: item.creatorName),
                                            symbol: "play.circle",
-                                           progress: item.progress) {
+                                           progress: item.progress,
+                                           remainingDuration: item.remainingDuration) {
                             guard connectivity.isOnline else { showOffline = true; return }
                             resumeHistory(item)
                         }
@@ -432,6 +433,7 @@ private struct SearchResultButton: View {
     let context: String
     let symbol: String
     var progress: Double? = nil
+    var remainingDuration: TimeInterval? = nil
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -443,6 +445,13 @@ private struct SearchResultButton: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(TypeRole.body.weight(.semibold)).foregroundStyle(Theme.color.text)
                     Text(context).font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)
+                    if let remainingDuration, remainingDuration.isFinite,
+                       remainingDuration > 0, let progress, progress > 0, progress < 1 {
+                        let minutes = ceil(remainingDuration / 60)
+                        Text("\(minutes.formatted(.number.precision(.fractionLength(0)))) min remaining")
+                            .font(TypeRole.footnote)
+                            .foregroundStyle(Theme.color.textMuted)
+                    }
                     if let progress, progress.isFinite, progress > 0 {
                         ProgressView(value: min(1, progress))
                             .tint(Theme.color.accent)
