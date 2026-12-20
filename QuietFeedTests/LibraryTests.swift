@@ -255,6 +255,19 @@ import UIKit
         let item = WatchLaterItem(canonicalKey: "youtube:video:undo", platformID: "youtube",
                                   url: URL(string: "https://m.youtube.com/watch?v=undo")!,
                                   title: "Undo video", savedAt: savedAt)
+        item.rename(to: "My undo title")
+        item.thumbnailURLString = "https://img.example/thumb.jpg"
+        item.creatorName = "Creator"
+        item.creatorArtworkURLString = "https://img.example/creator.jpg"
+        item.mediaTypeRawValue = MediaType.video.rawValue
+        item.totalDuration = 120
+        item.playbackPosition = 42
+        item.lastPlayedAt = savedAt
+        item.lastMetadataRefresh = savedAt
+        item.isFavorite = true
+        item.tagsString = "travel"
+        item.availabilityRawValue = MediaAvailability.available.rawValue
+        item.metadataSourceRawValue = MediaMetadataSource.providerPage.rawValue
         let collectionIDs = [UUID(), UUID()]
         let memberships = collectionIDs.map {
             SavedCollectionMembership(collectionID: $0, itemKey: item.canonicalKey)
@@ -265,6 +278,20 @@ import UIKit
         #expect(restored.canonicalKey == item.canonicalKey)
         #expect(restored.url == item.url)
         #expect(restored.savedAt == savedAt)
+        #expect(restored.title == "My undo title")
+        #expect(restored.isTitleUserEdited)
+        #expect(restored.thumbnailURLString == item.thumbnailURLString)
+        #expect(restored.creatorName == item.creatorName)
+        #expect(restored.creatorArtworkURLString == item.creatorArtworkURLString)
+        #expect(restored.mediaTypeRawValue == item.mediaTypeRawValue)
+        #expect(restored.totalDuration == item.totalDuration)
+        #expect(restored.playbackPosition == item.playbackPosition)
+        #expect(restored.lastPlayedAt == item.lastPlayedAt)
+        #expect(restored.lastMetadataRefresh == item.lastMetadataRefresh)
+        #expect(restored.isFavorite == item.isFavorite)
+        #expect(restored.tagsString == item.tagsString)
+        #expect(restored.availabilityRawValue == item.availabilityRawValue)
+        #expect(restored.metadataSourceRawValue == item.metadataSourceRawValue)
         #expect(Set(snapshot.restoredMemberships().map(\.collectionID)) == Set(collectionIDs))
         #expect(snapshot.restoredMemberships().allSatisfy { $0.itemKey == item.canonicalKey })
     }
