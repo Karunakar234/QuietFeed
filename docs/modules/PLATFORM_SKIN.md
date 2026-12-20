@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
+
+WebsiteSearch traverses complementary landmarks and named asides as well as existing region/search landmarks; exact discussion labels (“Stream Chat”/“Chat” on Twitch, “Comments”/“Episode Comments” on Crunchyroll) make nested generic search local during discovery and after focus. SiteShortcut excludes non-heading actions wholly outside the horizontal viewport at discovery and selection. Vertically scrolled global navigation and headings remain available; player controls retain both-axis intersection checks. PageCheck excludes post-local controls using the same structural selector as the search bridge, without reading field values; its positive flags remain observations, not a guarantee of search handoff.
+
 ## QF-158 — Named guide and language search scopes (2026-12-19)
 
 WebsiteSearch now walks named HTML sections as well as explicit region, tabpanel and search landmarks. Exact language-panel labels apply to regions and tabpanels; exact guide-only labels on Tubi and Pluto TV include “Search this guide.” A nested generic search is still local if the outer scope is local, including after focus. PageCheck launcher observations reject form-owned buttons and links with unsafe origin, target or download attributes; diagnostics remain boolean-only and do not read drafts or execute actions.

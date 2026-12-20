@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
+
+Start the next independent roadmap pass (phase 15, metadata and library): review recognized provider title/episode identities, app-owned saved media/history and privacy-safe metadata handoff. Prioritize YouTube and YouTube Music before rotating across the registry; reproduce defects, avoid fabricated metadata and preserve stored user data. On signed-in iPhone verify Twitch and Crunchyroll catalog versus discussion search, shortcut behavior, live/VOD/episode playback, original controls, filters, mini-player, Twitch background audio and VoiceOver. The previous search/navigation source rotation covered 28 registered providers; live acceptance, earlier device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-158 — Named guide and language search scopes (2026-12-19)
 
 Continue the search/navigation rotation with Twitch and Crunchyroll. Review catalog versus chat/local search, launcher and shortcut ownership, route transitions and read-only page health; reproduce defects before changing shared bridges. On signed-in iPhone verify Tubi, Pluto TV and Apple TV guide versus catalog search, original player/episode/subtitle controls, account flows, filters, mini-player and VoiceOver. Earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
+
+Protect Twitch chat and Crunchyroll comment-sidebar searches from catalog handoff. Reject horizontally parked shortcut actions while preserving vertically scrolled links and headings. Exclude post-local search controls from read-only page health.
+
 ## QF-158 — Named guide and language search scopes (2026-12-19)
 
 Keep global search out of named local guide and audio/subtitle sections, including during focus changes; recognize “Search this guide” without blocking combined catalog labels. Exclude external-window, download, cross-origin and form-owned search launchers from page-health observations.

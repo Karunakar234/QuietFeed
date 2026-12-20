@@ -119,7 +119,10 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   }
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
   if (!rect.width || !rect.height || style.visibility!=='visible' || style.display==='none' || style.opacity==='0') continue;
-  if (player && (rect.bottom<=0 || rect.right<=0 || rect.top>=innerHeight || rect.left>=innerWidth)) continue;
+  // Parked horizontal navigation drawers are not active shortcuts. Keep
+  // headings and vertically scrolled site navigation reachable on purpose.
+  if (!heading && (rect.right<=0 || rect.left>=innerWidth)) continue;
+  if (player && (rect.bottom<=0 || rect.top>=innerHeight)) continue;
   targets.set(item[0],{el,heading,player,video});
 }
 if (!selection) {

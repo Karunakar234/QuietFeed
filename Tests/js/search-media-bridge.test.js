@@ -3269,3 +3269,84 @@ for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').plat
     assert.equal(catalog.value,'film');
   });
 }
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!['twitch','crunchyroll'].includes(id)) continue;
+  const scope=id==='twitch'?'Stream Chat':'Comments';
+  const shortcut=id==='twitch'?'Live TV':'Episodes';
+  const offscreen=()=>({width:200,height:100,left:-220,right:-20,top:0,bottom:100});
+  test('QF-159 '+id+' preserves a named sidebar search during catalog handoff',async t=>{
+    const w=page('<h2 id="sidebar">'+scope+'</h2><aside aria-labelledby="sidebar">'+
+      '<div role="search"><input type="search" value="existing"></div></aside>'+
+      '<header><input type="search"></header>',base_url);
+    t.after(()=>w.close());
+    const [local,catalog]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'series'),true);
+    assert.equal(local.value,'existing');
+    assert.equal(catalog.value,'series');
+  });
+  test('QF-159 '+id+' skips a named sidebar launcher',async t=>{
+    const w=page('<div role="complementary" aria-label="'+scope+'"><button aria-label="Search"></button></div>'+
+      '<header><button aria-label="Search"></button></header>',base_url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.onclick=e=>{
+      hits.push(e.target.parentElement.tagName);
+      e.target.insertAdjacentHTML('afterend','<input type="search">');
+    };
+    assert.equal(await siteSearch(w,'series'),true);
+    assert.deepEqual(hits,['HEADER']);
+  });
+  test('QF-159 '+id+' cancels query when focused field becomes sidebar search',async t=>{
+    const w=page('<aside aria-label="Browse"><input type="search" value="existing"></aside>',base_url);
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    field.onfocus=()=>field.parentElement.setAttribute('aria-label',scope);
+    assert.equal(await siteSearch(w,'series'),false);
+    assert.equal(field.value,'existing');
+  });
+  test('QF-159 '+id+' selects visible shortcut instead of parked duplicate',t=>{
+    const w=page('<nav><a href="/old">'+shortcut+'</a><a href="/catalog">'+shortcut+'</a></nav>',base_url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.querySelector('a').getBoundingClientRect=offscreen;
+    w.document.onclick=e=>{e.preventDefault();hits.push(e.target.pathname);};
+    assert.deepEqual(siteItems(w),[shortcut]);
+    assert.deepEqual(siteItems(w,false,shortcut),[shortcut]);
+    assert.deepEqual(hits,['/catalog']);
+  });
+  test('QF-159 '+id+' rejects a pending shortcut parked offscreen',t=>{
+    const w=page('<nav><a href="/catalog">'+shortcut+'</a></nav>',base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    assert.deepEqual(siteItems(w),[shortcut]);
+    w.document.querySelector('a').getBoundingClientRect=offscreen;
+    assert.deepEqual(siteItems(w,false,shortcut),[]);
+    assert.equal(clicks,0);
+  });
+  test('QF-159 '+id+' page health excludes post-local search controls',t=>{
+    const w=page('<div role="log"><input type="search"><button aria-label="Search"></button></div>',base_url);
+    t.after(()=>w.close());
+    assert.equal(pageCheck(w).search,false);
+    assert.equal(pageCheck(w).launcher,false);
+    w.document.body.insertAdjacentHTML('beforeend','<header><input type="search"><button aria-label="Search"></button></header>');
+    assert.equal(pageCheck(w).search,true);
+    assert.equal(pageCheck(w).launcher,true);
+  });
+}
+
+test('QF-159 vertically scrolled navigation and headings remain reachable',t=>{
+  const w=page('<nav><a href="/catalog">Episodes</a></nav><h2>Continue Watching</h2>','https://www.crunchyroll.com/');
+  t.after(()=>w.close());
+  let clicks=0,scrolls=0;
+  w.document.onclick=e=>{e.preventDefault();clicks++;};
+  for(const el of w.document.querySelectorAll('a,h2')) el.getBoundingClientRect=()=>({width:200,height:100,left:0,right:200,top:-200,bottom:-100});
+  w.document.querySelector('h2').scrollIntoView=()=>scrolls++;
+  assert.deepEqual(siteItems(w),['Episodes','Continue Watching']);
+  assert.deepEqual(siteItems(w,false,'Episodes'),['Episodes']);
+  assert.equal(clicks,1);
+  assert.deepEqual(siteItems(w),['Episodes','Continue Watching']);
+  assert.deepEqual(siteItems(w,false,'Continue Watching'),['Continue Watching']);
+  assert.equal(scrolls,1);
+});

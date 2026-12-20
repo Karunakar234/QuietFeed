@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
+
+597/597 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twelve new regressions failed on baseline and passed after changes across both registered primary hosts; one compatibility fixture preserves vertically scrolled navigation and headings. Three changed bridge function bodies parse with dependencies; git diff checks passed. First full run lacked an unchanged bundled resource in the partial local checkout, resolved by fetching its exact baseline version before the successful rerun. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-158 — Named guide and language search scopes (2026-12-19)
 
 584/584 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Fourteen new fixture regressions failed on baseline and passed after fixes across three registered primary hosts. Both changed bundled function bodies parse with their dependencies; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

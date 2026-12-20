@@ -91,6 +91,10 @@ try {
   const liveGuide = expectedHost==='tubitv.com' || expectedHost==='pluto.tv';
   const guideSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the|this)\s+)?(?:(?:live\s+)?channels|(?:(?:live\s+)?tv|channel|program)\s+guide|guide)[.…]*$/i;
   const guidePanel = /^(?:(?:live\s+)?tv|channel|program)\s+guide$/i;
+  // Chat/comment sidebars can be mounted outside an explicit log or feed.
+  // Keep these exact host-specific names separate from the global catalog.
+  const discussionPanel = expectedHost==='www.twitch.tv' ? /^(?:stream chat|chat)$/i :
+    expectedHost==='www.crunchyroll.com' ? /^(?:comments|episode comments)$/i : null;
   const localSearch = el => {
     const scoped = node => [referencedLabel(node),node.getAttribute('aria-label'),node.placeholder,node.title]
       .some(label=>{
@@ -102,11 +106,12 @@ try {
     // A nested generic search landmark must not mask an outer local scope.
     // Named HTML sections are implicit regions even without a role attribute.
     const panels='[role="region"],[role="tabpanel"],section[aria-label],section[aria-labelledby]';
-    const containers=panels+',[role="search"],search';
+    const containers=panels+',[role="search"],search,[role="complementary"],aside[aria-label],aside[aria-labelledby]';
     for (let node=el.closest(containers); node; node=node.parentElement?.closest(containers)) {
       if (scoped(node)) return true;
       const label=referencedLabel(node) ?? node.getAttribute('aria-label')?.trim() ?? '';
       if (node.matches(panels) && languagePanel.test(label)) return true;
+      if (discussionPanel?.test(label)) return true;
       if (liveGuide && (guidePanel.test(label) || guideSearch.test(label))) return true;
     }
     return scoped(el);
