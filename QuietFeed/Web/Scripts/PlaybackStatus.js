@@ -100,6 +100,9 @@
     if (/(^|\.)zee5\.com$/.test(host)) return 'zee5';
     if (/(^|\.)tv\.apple\.com$/.test(host)) return 'apple_tv';
     if (/(^|\.)crunchyroll\.com$/.test(host)) return 'crunchyroll';
+    if (/(^|\.)tubitv\.com$/.test(host)) return 'tubi';
+    if (/(^|\.)pluto\.tv$/.test(host)) return 'pluto_tv';
+    if (/(^|\.)twitch\.tv$/.test(host)) return 'twitch';
     return null;
   }
   var episodeMetadataHost = !!episodeProvider(location.hostname);
@@ -225,13 +228,17 @@
       if (provider === 'zee5') key = contentTail(parts, ['movies','tv-shows','web-series','videos']);
       if (provider === 'apple_tv') key = contentTail(parts, ['movie','episode','show']);
       if (provider === 'crunchyroll') key = contentAfter(url.pathname, ['watch','series']);
+      if (provider === 'tubi') key = contentAfter(url.pathname, ['movies','tv-shows']);
+      if (provider === 'pluto_tv') key = contentAfter(url.pathname, ['live-tv','movies','episodes']);
+      if (provider === 'twitch') key = url.hostname === 'clips.twitch.tv' ?
+        (validID(parts[0]) ? 'clip:' + parts[0] : null) : contentAfter(url.pathname, ['videos','clip']);
       return provider && key ? provider + ':' + key : null;
     } catch (_) { return null; }
   }
   function routeKey() {
     var path = location.pathname.replace(/\/+$/, '') || '/';
     if (socialPostHost) return socialContentKey(location.href) || path;
-    if (episodeMetadataHost) {
+    if (episodeMetadataHost && !liveGuideHost && !twitchHost) {
       var content = streamingContentKey(location.href);
       if (content) return content;
     }
