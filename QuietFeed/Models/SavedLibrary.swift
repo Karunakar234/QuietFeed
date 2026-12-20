@@ -67,7 +67,7 @@ final class PlaybackHistoryItem {
         self.platformID = platformID
         self.urlString = url.absoluteString
         self.title = title
-        self.position = max(0, position)
+        self.position = position.isFinite ? max(0, position) : 0
         self.wasPlaying = wasPlaying
         self.accountID = accountID
         self.updatedAt = updatedAt
@@ -81,12 +81,12 @@ final class PlaybackHistoryItem {
         MediaMetadataStatus(rawValue: metadataStatusRawValue) ?? .unavailable
     }
     var progress: Double? {
-        guard let totalDuration, totalDuration.isFinite, totalDuration > 0 else { return nil }
+        guard position.isFinite, let totalDuration, totalDuration.isFinite, totalDuration > 0 else { return nil }
         return min(max(position / totalDuration, 0), 1)
     }
     var remainingDuration: TimeInterval? {
-        guard let totalDuration, totalDuration.isFinite, totalDuration > 0 else { return nil }
-        return max(0, totalDuration - position)
+        guard position.isFinite, let totalDuration, totalDuration.isFinite, totalDuration > 0 else { return nil }
+        return max(0, totalDuration - max(0, position))
     }
 
     // Keep the existing SwiftData unique column. Only the storage layer sees
@@ -115,6 +115,7 @@ final class PlaybackHistoryItem {
 
     func update(url: URL, position: Double, wasPlaying: Bool, accountID: UUID?, at date: Date = .now) {
         guard self.accountID == accountID else { return }
+        guard position.isFinite else { return }
         urlString = url.absoluteString
         self.position = max(0, position)
         self.wasPlaying = wasPlaying
@@ -189,7 +190,7 @@ struct UniversalLibraryItem: Identifiable, Equatable {
 
     var id: String { canonicalKey }
     var progress: Double? {
-        guard let duration, duration.isFinite, duration > 0 else { return nil }
+        guard position.isFinite, let duration, duration.isFinite, duration > 0 else { return nil }
         return min(max(position / duration, 0), 1)
     }
     var isCompleted: Bool { progress.map { $0 >= 0.9 } ?? false }
