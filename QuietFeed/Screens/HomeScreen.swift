@@ -92,7 +92,13 @@ struct HomeScreen: View {
 
     /// History entries worth resuming: started and not nearly finished.
     private var resumableHistory: [PlaybackHistoryItem] {
-        Array(playbackHistory.lazy.filter { $0.position > 0 && ($0.progress ?? 0) < 0.9 }.prefix(8))
+        var seen = Set<String>()
+        return Array(playbackHistory.lazy.filter { item in
+            item.position.isFinite && item.position > 0 &&
+            item.mediaType != .liveStream && item.url != nil &&
+            (item.progress ?? 0) < 0.9 &&
+            seen.insert(item.contentKey).inserted
+        }.prefix(8))
     }
 
     /// The History hero page only appears once there is something to pick up.
@@ -715,6 +721,7 @@ struct HomeScreen: View {
         guard !(focus.isActive && focus.blocksPlatforms) else { showBlockedMessage = true; return }
         isSearchFocused = false
         guard !PlaybackHistoryItem.visible([item], accounts: accounts).isEmpty else { return }
+        guard item.position.isFinite, item.position >= 0 else { return }
         setting(for: platform)?.lastOpenedAt = .now
         session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying,
                      returnFocusToPlatformID: platform.id)
