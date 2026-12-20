@@ -169,6 +169,7 @@ struct SearchResults: View {
         settings.filter(\.isEnabled).compactMap { ruleStore.platform(id: $0.platformID) }
     }
 
+    @AppStorage("searchRemoteArtworkEnabled") private var remoteArtworkEnabled = false
     @State private var scope = LocalSearch.Scope.all
     @State private var resultWidth: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -206,6 +207,10 @@ struct SearchResults: View {
             } else {
                 scopePicker.pickerStyle(.menu).tint(Theme.color.accent).frame(minHeight: Layout.minTap)
             }
+            if !savedMatches.isEmpty || !played.isEmpty {
+                Toggle("Load online media artwork", isOn: $remoteArtworkEnabled)
+                    .font(TypeRole.footnote)
+            }
             if !platformMatches.isEmpty {
                 PlatformSearchSection(platforms: platformMatches, open: openPlatform)
             }
@@ -223,7 +228,8 @@ struct SearchResults: View {
                                            symbol: "play.circle",
                                            progress: item.progress,
                                            remainingDuration: item.remainingDuration,
-                                           artworkPlatformID: item.platformID) {
+                                           artworkPlatformID: item.platformID,
+                                           thumbnailURL: item.thumbnailURL) {
                             guard connectivity.isOnline else { showOffline = true; return }
                             resumeHistory(item)
                         }
@@ -373,7 +379,8 @@ private struct SavedVideoSearchSection: View {
                 SearchResultButton(title: item.title,
                                    context: mediaSearchContext(platform: platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID, creator: item.creatorName),
                                    symbol: item.isFavorite ? "heart.fill" : "play.rectangle",
-                                   artworkPlatformID: item.platformID) { open(item) }
+                                   artworkPlatformID: item.platformID,
+                                           thumbnailURL: item.thumbnailURL) { open(item) }
             }
         }
     }
@@ -437,13 +444,34 @@ private struct SearchResultButton: View {
     var progress: Double? = nil
     var remainingDuration: TimeInterval? = nil
     var artworkPlatformID: String? = nil
+    var thumbnailURL: URL? = nil
+    @AppStorage("searchRemoteArtworkEnabled") private var remoteArtworkEnabled = false
+    @Environment(ConnectivityMonitor.self) private var connectivity
+
+    private var secureThumbnailURL: URL? {
+        guard remoteArtworkEnabled, connectivity.isOnline,
+              let url = thumbnailURL, url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil, url.port == nil else { return nil }
+        return url
+    }
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s12) {
                 if let artworkPlatformID {
                     ZStack(alignment: .bottomTrailing) {
-                        PlatformBrandIcon(platformID: artworkPlatformID, size: 40)
+                        if let url = secureThumbnailURL {
+                            AsyncImage(url: url) { image in
+                                image.resizable().scaledToFill()
+                            } placeholder: {
+                                PlatformBrandIcon(platformID: artworkPlatformID, size: 40)
+                            }
+                            .frame(width: 56, height: 40)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        } else {
+                            PlatformBrandIcon(platformID: artworkPlatformID, size: 40)
+                        }
                         if symbol == "heart.fill" {
                             Image(systemName: symbol)
                                 .font(.caption2)
