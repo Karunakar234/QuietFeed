@@ -93,12 +93,16 @@ struct HomeScreen: View {
     /// History entries worth resuming: started and not nearly finished.
     private var resumableHistory: [PlaybackHistoryItem] {
         var seen = Set<String>()
-        return Array(playbackHistory.lazy.filter { item in
-            item.position.isFinite && item.position > 0 &&
-            item.mediaType != .liveStream && item.url != nil &&
-            (item.progress ?? 0) < 0.9 &&
-            seen.insert(item.contentKey).inserted
-        }.prefix(8))
+        var result: [PlaybackHistoryItem] = []
+        for item in playbackHistory {
+            guard item.position.isFinite, item.position > 0,
+                  item.mediaType != .liveStream, item.url != nil,
+                  (item.progress ?? 0) < 0.9,
+                  seen.insert(item.contentKey).inserted else { continue }
+            result.append(item)
+            if result.count == 8 { break }
+        }
+        return result
     }
 
     /// The History hero page only appears once there is something to pick up.
