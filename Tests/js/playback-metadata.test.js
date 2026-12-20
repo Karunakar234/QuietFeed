@@ -1398,3 +1398,38 @@ for (const [name,host,marker] of [
     assert.equal(messages.at(-1).metadata.title,'Current episode');
   });
 }
+
+for (const [name,base,route,other] of [
+  ['Apple TV','https://tv.apple.com','/episode/series1/123','/episode/series2/123'],
+  ['Crunchyroll','https://www.crunchyroll.com','/watch/123/title','/watch/456/title'],
+  ['Tubi','https://tubitv.com','/movies/123/title','/movies/456/title'],
+  ['Pluto TV','https://pluto.tv','/live-tv/channel1','/live-tv/channel2'],
+  ['Twitch','https://www.twitch.tv','/videos/123','/videos/456']
+]) {
+  test('QF-167 streaming '+name+' withholds contradictory same-kind metadata',t=>{
+    const {w,messages,emit}=metadataPage(t,base+route,null,
+      '<meta property="og:url" content="'+base+other+'">'+priorPage);
+    emit();
+    const stale=messages.at(-1).metadata;
+    assert.deepEqual([stale.title,stale.creator,stale.thumbnail],['','','']);
+    assert.equal(messages.at(-1).status,'playing');
+    w.document.querySelector('meta[property="og:url"]').content=base+route;
+    w.document.querySelector('meta[property="og:title"]').content='Current content';
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Current content');
+  });
+}
+for (const [name,url,alias] of [
+  ['Apple TV','https://tv.apple.com/episode/series1/123','/us/episode/series1/123'],
+  ['Crunchyroll','https://www.crunchyroll.com/watch/123/old','/watch/123/new'],
+  ['Twitch VOD','https://www.twitch.tv/videos/123','/videos/123?ref=share']
+]) {
+  test('QF-167 streaming '+name+' preserves progress across aliases',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',alias);
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+  });
+}
