@@ -2,7 +2,9 @@
   if (!/(^|\.)instagram\.com$/i.test(location.hostname)) return;
   const headerMarker = 'data-quietfeed-instagram-header';
   const navMarker = 'data-quietfeed-instagram-nav';
+  if (document.querySelector('style[data-qf-instagram-chrome]')) return;
   const style = document.createElement('style');
+  style.setAttribute('data-qf-instagram-chrome', '');
   // The top row collapses and turns invisible rather than display:none: Instagram anchors its create menu
   // to its +, which needs a real position, so the menu opens just below QuietFeed's header.
   // On Reels, Instagram sizes each reel to leave room for its own tab bar, and QuietFeed's footer is
@@ -17,7 +19,9 @@
     document.documentElement.toggleAttribute('data-quietfeed-reels', /^\/reels?(\/|$)/.test(location.pathname));
   }
   markReels();
-  setInterval(markReels, 400);
+  addEventListener('popstate', markReels);
+  addEventListener('pageshow', markReels);
+  addEventListener('hashchange', markReels);
   let header, nav;
   let controls = {};
   let links = {};
@@ -165,6 +169,7 @@
   }
   function sync() {
     pending = false;
+    markReels();
     const headerOK = fresh(header, Object.values(controls));
     const navOK = fresh(nav, Object.values(links));
     if (!(headerOK && navOK)) {
