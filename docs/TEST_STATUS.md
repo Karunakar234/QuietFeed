@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
+
+313/313 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Of 43 initial fixtures, 37 failed on baseline; two additional terminal-event fixtures failed before their guard was added. All 45 final new fixtures pass, including all 28 provider base URLs and existing source/route/pin/metadata continuity coverage. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native Swift execution, iOS build, live provider, VoiceOver or CarPlay tests performed.
+
 ## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
 
 676/676 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Eleven initial fixtures failed against baseline; all twelve final fixtures pass, including explicit media state across all 28 provider base URLs and native schema/source consistency. `node --check QuietFeed/Web/Scripts/PageCheck.js` and git diff checks passed. Added native PlatformBehaviorTests coverage for all labels and contradictory payloads; Swift/Xcode unavailable so these native tests were not executed. No iOS build, real WebKit isolation or presentation tests, signed-in provider, VoiceOver or CarPlay tests performed.

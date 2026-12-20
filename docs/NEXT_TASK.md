@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
+
+Continue phase-21 playback diagnostics: review ended timeupdate/paused state and final position/history preservation, and audit native playbackStatus message ownership (webView, active account/session, main-frame and current URL) plus recovery hint ordering. Reproduce independently testable defects; avoid dropping valid final progress or falsely clearing errors. Native Swift/device gaps remain for explicit Save Current Page post-await identity, actual live provider failures, buffering and recovery, mixed/pinned playback, WebKit/PiP, accessibility and CarPlay approval, signing, installation and vehicle validation. Do not run an iOS build.
+
 ## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
 
 Continue phase-16/21 explicit diagnostics: inspect PlaybackStatus error/buffering events, owner/source transitions and recovery hints for stale or non-owner observations; reproduce concrete defects with playback-status fixtures, and never infer DRM/auth from generic provider text. Review explicit Save Current Page post-await URL/model/session generation if independently testable; otherwise retain native gap. On signed-in iPhone validate coarse video states, native labels, actual defaultClient/page world isolation, PiP and pinned handoff, mixed players, filter/search observations, playback/history, VoiceOver and CarPlay approval, signing, installation and vehicle tests. No iOS build.

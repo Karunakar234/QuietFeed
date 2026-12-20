@@ -338,6 +338,18 @@
     // Keep it from taking over status without altering provider playback.
     if (streamingHost && markedPreview(media)) return;
     if (youtubeHost && media !== active && media !== pinned && markedPreview(media)) return;
+    // Late progress must not turn an explicit media failure into resumed or
+    // paused playback, and terminal media cannot be buffering.
+    if (progress && media.error) return;
+    if (status === 'buffering' && (media.error || media.ended)) return;
+    // Failure/buffering events can arrive before any player has established
+    // ownership. With competing elements, don't attribute a startup failure
+    // to the programme; keep the sole-player and valid pinned-player paths.
+    if (status === 'buffering' || status === 'error') {
+      if (markedPreview(media) || media.closest('.ad-showing,.ad-interrupting')) return;
+      if (!active?.isConnected && media !== pinned &&
+          document.querySelectorAll('video,audio').length !== 1) return;
+    }
     var currentRouteKey = routeOwnedHost ? routeKey() : null;
     var pathChanged = changedRoute(currentRouteKey);
     // Preserve the existing sole-replacement startup diagnostics when the
@@ -380,6 +392,7 @@
     if (routeOwnedHost && activeRouteKey === null) activeRouteKey = currentRouteKey;
     try {
       var pageMetadata = metadata(media);
+      var errorCode = status === 'error' ? media.error?.code : 0;
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'playbackStatus', status: status,
         position: media && isFinite(media.currentTime) ? media.currentTime : 0,
@@ -388,7 +401,7 @@
         airPlayVideoAvailable: activeMedia?.deref() === media && availableVideo(media),
         airPlayVideoRouted: activeMedia?.deref() === media && routedVideo(media),
         // Standard MediaError code (1-4) only; never the message, which can carry URLs.
-        errorCode: status === 'error' && media && media.error ? media.error.code : 0,
+        errorCode: [1, 2, 3, 4].includes(errorCode) ? errorCode : 0,
         metadata: pageMetadata?.value ?? null
       });
       // A transient delivery failure must not consume a fresh snapshot.

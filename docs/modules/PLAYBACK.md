@@ -1,5 +1,9 @@
 # Playback
 
+## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
+
+PlaybackStatus failure/buffering events before a connected owner exists require a sole player or valid pinned player. Competing elements have no established ownership, so their startup failure is not attributed to the programme. Established-owner and route logic remains intact, including hidden sole startup and detached-owner replacement. Explicit preview/ad-marked buffering or failure is ignored across providers, error-state progress is rejected, and ended/errored media cannot be reported as buffering. A true playing event after recovery still reports. Error detail is whitelisted to numeric HTML MediaError 1–4, otherwise 0; provider error messages remain unread. No provider media actions, storage or DRM changes.
+
 ## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
 
 Passive video health now differentiates ended/errored media from ready paused and not-ready states, with viable visible media taking precedence. It does not infer provider DRM, credentials or causes from text and does not modify playback or active diagnostic events. The isolated page check cannot assume page-world pin ownership; marked mini-player DOM without accessible ownership yields no positive PiP evidence. Active handoff behavior is unchanged.

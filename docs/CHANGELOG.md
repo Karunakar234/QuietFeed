@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-226 — Playback failure ownership and terminal event accuracy (2026-12-20)
+
+Prevent ambiguous startup and explicit ad/preview failure diagnostics, ignore error-state progress and terminal buffering, and constrain emitted media error codes to standard numeric values. Preserve sole-player startup, valid pins and normal recovery events.
+
 ## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
 
 Distinguish visible playing, paused, not-ready, ended and errored video states; validate the fixed passive health schema and avoid provider-text or DRM/auth inference. Withhold positive PiP evidence for a DOM-marked pin whose ownership is not visible to the isolated page check.

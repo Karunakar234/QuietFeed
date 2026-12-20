@@ -1489,3 +1489,94 @@ for (const declared of [
     assert.equal(messages.at(-1).metadata.title,'Old track');
   });
 }
+
+for(const provider of require('../../QuietFeed/Filtering/rules.json').platforms){
+  test('QF-226 '+provider.id+' rejects ambiguous startup failure events before playback ownership',t=>{
+    const {first,second,messages,emit}=playbackPair(t,provider.base_url);
+    first.hidden=true;
+    first.paused=true;
+    for(const event of ['waiting','stalled','error']) emit(first,event);
+    emit(second,'waiting');
+    assert.equal(messages.length,0,'no selected media owner yet');
+    emit(second,'playing');
+    emit(first,'error');
+    emit(second,'waiting');
+    Object.defineProperty(second,'error',{value:{code:2,get message(){assert.fail('private error message read');}}});
+    emit(second,'error');
+    assert.deepEqual(messages.map(m=>m.status),['playing','buffering','error']);
+    assert.equal(messages.at(-1).errorCode,2);
+  });
+}
+for(const [name,url,marker] of [
+  ['Spotify preview','https://open.spotify.com/','data-preview'],
+  ['Facebook preview','https://m.facebook.com/','data-preview'],
+  ['YouTube ad','https://m.youtube.com/watch?v=abc','ad-showing'],
+  ['Prime ad','https://www.primevideo.com/detail/abc','ad-interrupting']
+]){
+  test('QF-226 '+name+' cannot publish programme failure diagnostics',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    second.remove();
+    const wrapper=w.document.createElement('div');
+    first.replaceWith(wrapper);
+    wrapper.append(first);
+    emit(first,'playing');
+    if(marker==='data-preview') wrapper.dataset.preview='true';
+    else wrapper.classList.add(marker);
+    const count=messages.length;
+    for(const event of ['waiting','stalled','error']) emit(first,event);
+    assert.equal(messages.length,count);
+    wrapper.removeAttribute('data-preview');
+    wrapper.className='';
+    emit(first,'waiting');
+    assert.equal(messages.at(-1).status,'buffering');
+  });
+}
+test('QF-226 valid pinned startup owner and sole hidden startup preserve diagnostics',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc};
+  emit(first,'waiting');
+  assert.equal(messages.at(-1).status,'buffering');
+  delete w.__quietFeedMiniVideo;
+  first.remove();
+  second.hidden=true;
+  emit(second,'waiting');
+  emit(second,'error');
+  assert.deepEqual(messages.slice(-2).map(m=>[m.status,m.position]),[['buffering',71],['error',71]]);
+});
+for(const [code,expected] of [[1,1],[2,2],[3,3],[4,4],[0,0],[5,0],[2.5,0],['2',0],['private value',0],[null,0]]){
+  test('QF-226 media error code '+String(code)+' is constrained to the standard code set',t=>{
+    const {first,second,messages,emit}=playbackPair(t,'https://m.youtube.com/watch?v=abc');
+    second.remove();
+    Object.defineProperty(first,'error',{value:{code,get message(){assert.fail('private error text read');}}});
+    emit(first,'error');
+    assert.equal(messages.at(-1).errorCode,expected);
+    assert.ok(!JSON.stringify(messages).includes('private value'));
+  });
+}
+test('QF-226 late progress and buffering cannot mask an explicit owner error',t=>{
+  const {first,messages,emit}=playbackPair(t,'https://www.netflix.com/watch/123');
+  emit(first,'playing');
+  Object.defineProperty(first,'error',{value:{code:3},writable:true});
+  emit(first,'error');
+  const count=messages.length;
+  emit(first,'timeupdate');
+  first.paused=true;
+  emit(first,'timeupdate');
+  emit(first,'waiting');
+  emit(first,'stalled');
+  assert.equal(messages.length,count);
+  first.error=null;
+  first.paused=false;
+  emit(first,'playing');
+  assert.equal(messages.at(-1).status,'playing');
+});
+test('QF-226 ended owner cannot be reported as buffering by delayed events',t=>{
+  const {first,messages,emit}=playbackPair(t,'https://www.twitch.tv/example');
+  emit(first,'playing');
+  Object.defineProperty(first,'ended',{value:true});
+  emit(first,'ended');
+  const count=messages.length;
+  emit(first,'waiting');
+  emit(first,'stalled');
+  assert.equal(messages.length,count);
+});
