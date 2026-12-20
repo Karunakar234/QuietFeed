@@ -418,9 +418,12 @@ final class PlayerSession {
     }
 
     private func enforceCacheLimit() {
+        var changed = false
         while let candidate = cachePolicy.evictionCandidate(in: cachedSessions.values.map(\.summary)) {
-            evict(candidate)
+            evict(candidate, refresh: false)
+            changed = true
         }
+        if changed { refreshSessionSummaries() }
     }
 
     private func evict(_ key: BrowserSessionKey, refresh: Bool = true) {
@@ -432,10 +435,11 @@ final class PlayerSession {
     }
 
     private func removeCachedSessions(where shouldRemove: (BrowserSessionKey) -> Bool) {
-        cachedSessions.keys.filter(shouldRemove).forEach { evict($0) }
+        let cachedKeys = cachedSessions.keys.filter(shouldRemove)
+        cachedKeys.forEach { evict($0, refresh: false) }
         let restoredKeys = restoredSessionSummaries.keys.filter(shouldRemove)
         for key in restoredKeys { restoredSessionSummaries[key] = nil }
-        if !restoredKeys.isEmpty { refreshSessionSummaries() }
+        if !cachedKeys.isEmpty || !restoredKeys.isEmpty { refreshSessionSummaries() }
     }
 
     private func refreshSessionSummaries() {
