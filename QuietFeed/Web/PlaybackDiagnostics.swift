@@ -101,8 +101,11 @@ enum PlatformPageCheck: Equatable {
     static func evaluate(_ flags: [String: Bool], platformID: String) -> Self {
         if flags["restricted"] == true { return .restricted }
         if flags["obstructed"] == true { return .obstructed }
-        let keys: Set<String> = ["search", "launcher", "video", "playing", "pip", "audio", "style", "banner", "shelf"]
+        let keys: Set<String> = ["search", "launcher", "video", "playing", "videoPaused", "videoNotReady", "videoEnded", "videoError", "pip", "audio", "style", "banner", "shelf"]
         guard Set(flags.keys) == keys else { return .unavailable }
+        let videoStates = ["playing", "videoPaused", "videoNotReady", "videoEnded", "videoError"]
+        guard videoStates.filter({ flags[$0] == true }).count == (flags["video"] == true ? 1 : 0),
+              flags["pip"] != true || flags["playing"] == true else { return .unavailable }
         let features = PlatformPlaybackCapabilities.forPlatform(platformID)
         var rows: [PlatformHealthReport.Row] = []
         func add(_ id: String, _ title: String, _ value: String) {
@@ -110,12 +113,18 @@ enum PlatformPageCheck: Equatable {
         }
         add("search", "Website search", flags["search"] == true ? "Field visible" :
             (flags["launcher"] == true ? "Search button visible" : "Open the website’s search panel and check again."))
-        add("video", "Visible video", flags["playing"] == true ? "Playing" :
-            (flags["video"] == true ? "Paused or loading" : "None detected"))
+        let videoValue: String
+        if flags["playing"] == true { videoValue = "Playing" }
+        else if flags["videoPaused"] == true { videoValue = "Paused" }
+        else if flags["videoNotReady"] == true { videoValue = "Not ready" }
+        else if flags["videoError"] == true { videoValue = "Media error detected" }
+        else if flags["videoEnded"] == true { videoValue = "Ended" }
+        else { videoValue = "None detected" }
+        add("video", "Visible video", videoValue)
         #if !os(macOS)
         if features.pictureInPicture.isAvailable {
             add("pip", "Picture in Picture", flags["playing"] != true ? "Start a visible video first." :
-                (flags["pip"] == true ? "Website API detected" : "Unavailable on this player"))
+                (flags["pip"] == true ? "Website API detected" : "Not confirmed on this player"))
         }
         #endif
         if features.backgroundAudio.isAvailable {

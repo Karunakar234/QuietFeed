@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
+
+676/676 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Eleven initial fixtures failed against baseline; all twelve final fixtures pass, including explicit media state across all 28 provider base URLs and native schema/source consistency. `node --check QuietFeed/Web/Scripts/PageCheck.js` and git diff checks passed. Added native PlatformBehaviorTests coverage for all labels and contradictory payloads; Swift/Xcode unavailable so these native tests were not executed. No iOS build, real WebKit isolation or presentation tests, signed-in provider, VoiceOver or CarPlay tests performed.
+
 ## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
 
 664/664 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Eleven of the first twelve new fixtures failed on the baseline; all fifteen final fixtures pass, including standard API fallback, malformed pin and wrong music origin. Existing YouTube Music positive health fixture now uses the actual music origin, consistent with the handoff contract. The suite executes the actual composed page-check and Swift-embedded handoff scripts, including the 28-provider boolean contract. Both modified bundled scripts pass `node --check`; git diff checks passed. No native Swift execution, iOS build, real WebKit presentation, signed-in provider, VoiceOver or CarPlay tests performed.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
+
+Distinguish visible playing, paused, not-ready, ended and errored video states; validate the fixed passive health schema and avoid provider-text or DRM/auth inference. Withhold positive PiP evidence for a DOM-marked pin whose ownership is not visible to the isolated page check.
+
 ## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
 
 Align passive PiP diagnostics with actual handoff player selection, mini-player ownership, presentation and capability checks. Malformed or throwing capability probes fail closed without losing unrelated health flags. Preserve the existing handoff and lifecycle verification.

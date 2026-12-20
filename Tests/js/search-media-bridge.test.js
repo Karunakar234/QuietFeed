@@ -732,7 +732,7 @@ test('shortcuts, the mini-player, Picture in Picture and music controls agree on
 
 test('page checks return only fixed boolean flags across the provider registry without changing the page',()=>{
   const registry=JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../QuietFeed/Filtering/rules.json'),'utf8'));
-  const keys=['audio','banner','launcher','pip','playing','search','shelf','style','video'];
+  const keys=['audio','banner','launcher','pip','playing','search','shelf','style','video','videoEnded','videoError','videoNotReady','videoPaused'];
   assert.equal(registry.platforms.length,28);
   for(const p of registry.platforms){
     const w=page('<title>private title</title><input type="search" value="personal query">'+
@@ -3660,4 +3660,94 @@ test('QF-224 standard API remains available when WebKit explicitly lacks the mod
   assert.equal(calls,0);
   assert.equal(await startPiP(w),true);
   assert.equal(calls,1);
+});
+
+const pageVideoStateKeys=['playing','videoPaused','videoNotReady','videoEnded','videoError'];
+function assertPageVideoState(flags,expected){
+  assert.equal(flags.video,expected!==null);
+  for(const key of pageVideoStateKeys) assert.equal(flags[key],key===expected,key);
+}
+for(const [name,setup,expected] of [
+  ['playing',()=>{},'playing'],
+  ['ready paused',v=>{v.paused=true;},'videoPaused'],
+  ['ended',v=>{v.paused=true;Object.defineProperty(v,'ended',{value:true});},'videoEnded'],
+  ['errored',v=>{v.paused=true;Object.defineProperty(v,'error',{value:{code:4,get message(){assert.fail('private error text read');}}});},'videoError'],
+  ['not ready paused',v=>{v.paused=true;v.readyState=0;},'videoNotReady'],
+  ['not ready unpaused',v=>{v.readyState=1;},'videoNotReady'],
+  ['zero intrinsic width',v=>{v.videoWidth=0;},'videoNotReady']
+]){
+  test('QF-225 visible video state distinguishes '+name,t=>{
+    const w=page('<input type="search"><video></video>');
+    t.after(()=>w.close());
+    const v=media(w.document.querySelector('video'));
+    v.play=v.pause=()=>assert.fail('transport invoked');
+    setup(v);
+    const flags=pageCheck(w);
+    assertPageVideoState(flags,expected);
+    assert.equal(flags.search,true);
+    assert.equal(flags.pip,false);
+  });
+}
+test('QF-225 all providers expose only sanitized explicit media state',()=>{
+  const {platforms}=require('../../QuietFeed/Filtering/rules.json');
+  for(const p of platforms){
+    const music=p.id==='youtube_music';
+    const w=page('<div role="alert">DRM login error private details</div>'+
+      (music?'<ytmusic-player><video></video></ytmusic-player>':'<video></video>'),p.base_url);
+    try {
+      const v=media(w.document.querySelector('video'),true);
+      assertPageVideoState(pageCheck(w,music),'videoPaused');
+      Object.defineProperty(v,'error',{value:{code:4,get message(){assert.fail('private message read');}}});
+      const flags=pageCheck(w,music);
+      assertPageVideoState(flags,'videoError');
+      assert.ok(Object.values(flags).every(value=>typeof value==='boolean'),p.id);
+      assert.ok(!JSON.stringify(flags).includes('private'),p.id);
+    } finally { w.close(); }
+  }
+});
+test('QF-225 hidden and marked error previews do not count as visible video failures',t=>{
+  const w=page('<video hidden></video><div data-preview="true"><video></video></div><div class="ad-showing"><video></video></div>');
+  t.after(()=>w.close());
+  for(const v of w.document.querySelectorAll('video')){
+    media(v,true);
+    Object.defineProperty(v,'error',{value:{code:2}});
+  }
+  assertPageVideoState(pageCheck(w),null);
+});
+test('QF-225 usable video takes precedence over errors and ended media',t=>{
+  const w=page('<video></video><video></video><video></video>');
+  t.after(()=>w.close());
+  const [main,error,ended]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+  Object.defineProperty(error,'error',{value:{code:2}});
+  Object.defineProperty(ended,'ended',{value:true});
+  assertPageVideoState(pageCheck(w),'playing');
+  main.paused=true;
+  assertPageVideoState(pageCheck(w),'videoPaused');
+  main.readyState=0;
+  assertPageVideoState(pageCheck(w),'videoNotReady');
+  main.hidden=true;
+  assertPageVideoState(pageCheck(w),'videoError');
+  error.hidden=true;
+  assertPageVideoState(pageCheck(w),'videoEnded');
+});
+test('QF-225 isolated page check does not infer ownership of a DOM-marked pin',t=>{
+  const w=page('<video class="quietfeed-mini-player-video"></video><video></video>');
+  t.after(()=>w.close());
+  for(const v of w.document.querySelectorAll('video')){
+    media(v);
+    v.requestPictureInPicture=()=>assert.fail('presentation action invoked');
+  }
+  assert.equal(w.__quietFeedMiniVideo,undefined);
+  assert.equal(pageCheck(w).pip,false);
+});
+test('QF-225 passive bridge keys agree with the native strict schema',t=>{
+  const w=page('<video></video>');
+  t.after(()=>w.close());
+  media(w.document.querySelector('video'));
+  const diagnostics=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../QuietFeed/Web/PlaybackDiagnostics.swift'),'utf8');
+  const declaration=diagnostics.match(/let keys: Set<String> = \[([^\]]+)\]/);
+  assert.ok(declaration);
+  const nativeKeys=JSON.parse('['+declaration[1]+']').sort();
+  assert.deepEqual(Object.keys(pageCheck(w)).sort(),nativeKeys);
+  assert.match(source,/callAsyncJavaScript\(Self\.pageCheckScript,[\s\S]*?contentWorld: \.defaultClient\)/);
 });

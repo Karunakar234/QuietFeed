@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
+
+Continue phase-16/21 explicit diagnostics: inspect PlaybackStatus error/buffering events, owner/source transitions and recovery hints for stale or non-owner observations; reproduce concrete defects with playback-status fixtures, and never infer DRM/auth from generic provider text. Review explicit Save Current Page post-await URL/model/session generation if independently testable; otherwise retain native gap. On signed-in iPhone validate coarse video states, native labels, actual defaultClient/page world isolation, PiP and pinned handoff, mixed players, filter/search observations, playback/history, VoiceOver and CarPlay approval, signing, installation and vehicle tests. No iOS build.
+
 ## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
 
 Continue phase-16 provider failure classification: review visible errored/ended/loading player observations and sanitized native health labels, and only classify explicit provider or media evidence; never infer DRM or sign-in failure from generic text. Reproduce independent defects before changing source; add JS fixtures and native test coverage where possible, record Swift/Xcode/device gaps. On signed-in iPhone verify actual PiP handoff/close, pinned and competing players, provider capability denial, WebKit fullscreen, filter evidence, search and background audio. Explicit Save Current Page post-await ownership, native history and accessibility, CarPlay entitlement approval, signing, installation and vehicle validation remain pending. Do not run an iOS build.

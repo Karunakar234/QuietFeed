@@ -39,8 +39,23 @@ const unmarkedMedia=el=>!el.closest('[data-preview="true"],[data-testid="preview
 const videos=Array.from(document.querySelectorAll(musicVideo ?
     '#movie_player video.html5-main-video,ytmusic-player video' : 'video'))
   .filter(v=>visible(v) && unmarkedMedia(v));
-const playing=videos.filter(v=>!v.paused && !v.ended && !v.error && v.readyState>=2 && v.videoWidth>0);
-const selection=playing.length ? pictureInPictureSelection(musicVideo) : null;
+// Report a single summary of visible, unmarked video states. A usable player
+// takes precedence over an errored/ended secondary element. No provider text,
+// error message, source or inferred DRM/sign-in reason crosses the bridge.
+const available=videos.filter(v=>!v.ended && !v.error);
+const ready=v=>v.readyState>=2 && v.videoWidth>0;
+const playing=available.filter(v=>!v.paused && ready(v));
+const videoPaused=!playing.length && available.some(v=>v.paused && ready(v));
+const videoNotReady=!playing.length && !videoPaused && available.length>0;
+const videoError=!available.length && videos.some(v=>!!v.error);
+const videoEnded=!available.length && !videoError && videos.some(v=>v.ended);
+// The native observation runs in an isolated content world. A DOM marker may
+// be visible there while the active page world's pin identity is not. Do not
+// infer the owner or substitute another video in that case.
+const unverifiedPin=!window.__quietFeedMiniVideo &&
+  (document.documentElement.classList.contains('quietfeed-mini-player') ||
+    document.querySelector('video.quietfeed-mini-player-video'));
+const selection=playing.length && !unverifiedPin ? pictureInPictureSelection(musicVideo) : null;
 const pip=!!(selection && playing.includes(selection.video) && pictureInPictureAPI(selection.video));
 // Exclude rendered launchers with unsafe navigation or form ownership.
 // This observation deliberately avoids inspecting drafts or executing actions.
@@ -69,7 +84,7 @@ const hiddenMatch=key=>markerHiding && Array.from(document.querySelectorAll('[da
   .some(el=>getComputedStyle(el).display==='none');
 return {
   search, launcher,
-  video:videos.length>0, playing:playing.length>0, pip,
+  video:videos.length>0, playing:playing.length>0, videoPaused, videoNotReady, videoEnded, videoError, pip,
   audio:Array.from(document.querySelectorAll('audio,video')).some(m=>unmarkedMedia(m) && !m.paused && !m.ended && !m.error && !m.muted && m.volume>0 && m.readyState>=2),
   style:!!filterStyle,
   banner:hiddenMatch('block_ad_banners'),

@@ -72,7 +72,7 @@ import UIKit
     }
 
     @Test func pageCheckRejectsIncompleteAndUnexpectedFlags() {
-        let keys = ["search", "launcher", "video", "playing", "pip", "audio", "style", "banner", "shelf"]
+        let keys = ["search", "launcher", "video", "playing", "videoPaused", "videoNotReady", "videoEnded", "videoError", "pip", "audio", "style", "banner", "shelf"]
         var flags = Dictionary(uniqueKeysWithValues: keys.map { ($0, false) })
         #expect(PlatformPageCheck.evaluate([:], platformID: "youtube") == .unavailable)
         #expect(PlatformPageCheck.evaluate(["restricted": true], platformID: "youtube") == .restricted)
@@ -88,6 +88,37 @@ import UIKit
         }
         flags["unknown"] = true
         #expect(PlatformPageCheck.evaluate(flags, platformID: "youtube") == .unavailable)
+    }
+
+    @Test func pageCheckDistinguishesObservedVideoStatesAndRejectsContradictions() {
+        let keys = ["search", "launcher", "video", "playing", "videoPaused", "videoNotReady", "videoEnded", "videoError", "pip", "audio", "style", "banner", "shelf"]
+        let empty = Dictionary(uniqueKeysWithValues: keys.map { ($0, false) })
+        let cases = [("playing", "Playing"), ("videoPaused", "Paused"),
+                     ("videoNotReady", "Not ready"), ("videoEnded", "Ended"),
+                     ("videoError", "Media error detected")]
+        func observedValue(_ flags: [String: Bool]) -> String? {
+            guard case .snapshot(let rows) = PlatformPageCheck.evaluate(flags, platformID: "youtube") else { return nil }
+            return rows.first { $0.id == "video" }?.value
+        }
+        #expect(observedValue(empty) == "None detected")
+        for (key, label) in cases {
+            var flags = empty
+            flags["video"] = true
+            flags[key] = true
+            #expect(observedValue(flags) == label)
+        }
+        var contradictory = empty
+        contradictory["video"] = true
+        #expect(PlatformPageCheck.evaluate(contradictory, platformID: "youtube") == .unavailable)
+        contradictory["videoPaused"] = true
+        contradictory["videoError"] = true
+        #expect(PlatformPageCheck.evaluate(contradictory, platformID: "youtube") == .unavailable)
+        contradictory["videoError"] = false
+        contradictory["pip"] = true
+        #expect(PlatformPageCheck.evaluate(contradictory, platformID: "youtube") == .unavailable)
+        contradictory["pip"] = false
+        contradictory["video"] = false
+        #expect(PlatformPageCheck.evaluate(contradictory, platformID: "youtube") == .unavailable)
     }
 
     @Test func recoveryGuidanceClearsAfterPlaybackOrNavigation() {

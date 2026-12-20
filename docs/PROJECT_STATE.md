@@ -1,5 +1,9 @@
 # Project State
 
+## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
+
+Phase-16 PageCheck previously presented any nonplaying visible video as Paused or loading, including errored and ended media. It now reports one explicit coarse state: playing, ready paused, not ready, media error, or ended (or no visible video). A viable visible unmarked player takes precedence over an errored/ended secondary video; preview/ad/hidden exclusions remain. The fixed boolean-only payload adds four flags; native schema checks reject contradictory states and map to sanitized labels without reading provider error messages or inferring DRM/auth causes. Source review also found QF-224’s native PageCheck uses the isolated defaultClient world, unlike the page-world active PiP handoff; a DOM-marked pin without accessible ownership now withholds positive API evidence and the UI says Not confirmed rather than definitive unavailability. Actual WebKit isolation, presentation and Swift labels remain device/native pending.
+
 ## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
 
 Phase-16 PageCheck previously reported PiP from any visible playing video even when the active handoff would reject fullscreen/already-presented media, a stale or invalidated mini-player pin, the wrong music origin or the selected preferred player. A malformed or throwing WebKit capability probe could also abort the entire page check. Reuse the active handoff selection and callable capability probe in ClosedDialog.js; observation requires the selected player to be among the visible playing candidates. Session, source, pin, preview, disabled API and presentation guards remain; no substitute player is started. The existing API-evidence boolean remains advisory, not a successful presentation guarantee. Registry-wide fixtures cover shared health; native WebKit and signed-in provider checks remain pending.

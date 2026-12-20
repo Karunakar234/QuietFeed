@@ -1,5 +1,9 @@
 # Playback
 
+## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
+
+Passive video health now differentiates ended/errored media from ready paused and not-ready states, with viable visible media taking precedence. It does not infer provider DRM, credentials or causes from text and does not modify playback or active diagnostic events. The isolated page check cannot assume page-world pin ownership; marked mini-player DOM without accessible ownership yields no positive PiP evidence. Active handoff behavior is unchanged.
+
 ## QF-224 — Passive PiP and handoff eligibility (2026-12-20)
 
 The active PiP bridge reuses its existing selection logic in ClosedDialog.js with PageCheck. Only the selected player is evaluated for a callable public WebKit/standard API; actual WebKit mode support must return true. A throwing capability probe fails closed, and unsupported selection does not detach or set up presentation ownership. Supported handoff still verifies the presentation result, source/session pin and lifecycle events. Native WebKit behavior is unverified.
