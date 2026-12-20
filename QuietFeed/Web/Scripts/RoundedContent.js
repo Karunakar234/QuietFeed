@@ -66,6 +66,18 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'instagram' ? `
+    ${root}:not([data-qf-short-video]) :is(main,[role="main"]) a[href^="/stories/"]${safe} {
+      border-radius: 16px !important;
+    }
+    ${root}:not([data-qf-short-video]) :is([role="search"],header,[role="banner"]) input:is([type="search"],[role="searchbox"]):not([type="password"],dialog *,[role="dialog"] *) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ${root}[data-qf-short-video] :is(main,[role="main"]) video${safe} {
+      border-radius: 0 !important;
+    }
+    ` : ''}
     ${id === 'facebook' ? `
     ${feedRow} {
       box-sizing: border-box !important;
