@@ -57,11 +57,25 @@
       return;
     }
   }
+  let frame = 0;
   function schedule() {
-    if (pending) return;
+    if (pending || document.hidden) return;
     pending = true;
-    requestAnimationFrame(sync);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (document.hidden) { pending = false; return; }
+      sync();
+    });
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      pending = false;
+    } else schedule();
+  });
+  window.addEventListener('pageshow', schedule);
+  window.addEventListener('popstate', schedule);
   window.__quietfeedRedditHeader = {
     press(kind) {
       if (kind !== 'menu' && kind !== 'search') return false;
