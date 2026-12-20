@@ -294,7 +294,7 @@
     let queued = false;
     function flush() {
       queued = false;
-      if (!window.document) return;
+      if (!window.document || document.hidden) { pending.clear(); return; }
       const updates = [];
       for (const post of pending) {
         const width = post.style.width;
@@ -316,6 +316,7 @@
     }
     function enqueue(post) {
       pending.add(post);
+      if (document.hidden) { pending.clear(); return; }
       if (!queued) {
         queued = true;
         if (window.requestAnimationFrame) window.requestAnimationFrame(flush);
@@ -344,6 +345,10 @@
     discover(document.documentElement);
     window.addEventListener('resize', refresh);
     window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { queued = false; refresh(); }
+      else pending.clear();
+    });
     new MutationObserver(records => {
       if (!window.document) return;
       for (const record of records) {
