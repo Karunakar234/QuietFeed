@@ -1,3 +1,5 @@
+import ImageIO
+import UIKit
 import SwiftData
 import SwiftUI
 
@@ -483,11 +485,7 @@ private struct SearchResultButton: View {
                 if let artworkPlatformID {
                     ZStack(alignment: .bottomTrailing) {
                         if let url = secureThumbnailURL {
-                            AsyncImage(url: url) { image in
-                                image.resizable().scaledToFill()
-                            } placeholder: {
-                                PlatformBrandIcon(platformID: artworkPlatformID, size: 40)
-                            }
+                            SearchThumbnail(url: url, platformID: artworkPlatformID)
                             .frame(width: 56, height: 40)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         } else {
@@ -750,3 +748,77 @@ struct VoiceSearchButton: View {
     }
 }
 #endif
+
+
+// Search artwork uses an isolated, cookie-free session and never follows redirects.
+private final class SearchArtworkRedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+@MainActor
+private struct SearchThumbnail: View {
+    let url: URL
+    let platformID: String
+    @State private var image: UIImage?
+    private static let cache: NSCache<NSURL, UIImage> = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.countLimit = 80
+        cache.totalCostLimit = 8 * 1024 * 1024
+        return cache
+    }()
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                PlatformBrandIcon(platformID: platformID, size: 40)
+            }
+        }
+        .task(id: url) {
+            image = nil
+            if let cached = Self.cache.object(forKey: url as NSURL) {
+                image = cached
+                return
+            }
+            let config = URLSessionConfiguration.ephemeral
+            config.httpShouldSetCookies = false
+            config.httpCookieStorage = nil
+            config.urlCredentialStorage = nil
+            config.urlCache = nil
+            config.timeoutIntervalForRequest = 12
+            let session = URLSession(configuration: config, delegate: SearchArtworkRedirectGuard(), delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            do {
+                let (bytes, response) = try await session.bytes(from: url)
+                let limit = 2 * 1024 * 1024
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                      response.mimeType?.hasPrefix("image/") == true,
+                      response.expectedContentLength <= Int64(limit) else { return }
+                var data = Data()
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    guard data.count < limit else { return }
+                    data.append(byte)
+                }
+                guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: 192
+                      ] as CFDictionary) else { return }
+                try Task.checkCancellation()
+                let decoded = UIImage(cgImage: thumbnail)
+                Self.cache.setObject(decoded, forKey: url as NSURL, cost: thumbnail.bytesPerRow * thumbnail.height)
+                image = decoded
+            } catch {
+                // Keep the local artwork on cancellation or network failure.
+            }
+        }
+    }
+}
