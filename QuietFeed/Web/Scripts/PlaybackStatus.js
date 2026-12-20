@@ -6,15 +6,30 @@
   function validID(id) {
     return !!id && id.length <= 256 && id !== '.' && id !== '..' && /^[\p{L}\p{N}_.-]+$/u.test(id);
   }
+  // Apply the library's secure content-link boundary to all identity
+  // evidence. Do not resolve relative/malformed OG references or sign-in
+  // destinations into plausible content IDs.
+  function secureContentURL(value) {
+    if (typeof value !== 'string' || !/^https:\/\/[^\/\s\\]/i.test(value) ||
+        /[\x00-\x20\\]/.test(value)) return null;
+    var url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        /^(login|accounts|auth|signin)\./.test(url.hostname)) return null;
+    var parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if (parts.some(part => /^(login|signin|sign-in|auth|oauth|authorize|password|checkout|callback)$/i.test(part)) ||
+        Array.from(url.searchParams.keys()).some(name => /^(access_token|token|id_token|code|session|password)$/i.test(name))) return null;
+    return url;
+  }
   // Only compare explicit, recognized YouTube watch IDs. Tracking/playlist
   // parameters are not video identity, and an absent OG URL is not evidence.
   function watchID(value) {
     try {
-      var url = new URL(value, location.href);
-      if (url.protocol !== 'https:' || !/(^|\.)youtube\.com$/.test(url.hostname) ||
+      var url = secureContentURL(value);
+      if (!url || !/(^|\.)youtube\.com$/.test(url.hostname) ||
           url.pathname.replace(/\/+$/, '') !== '/watch') return null;
       var ids = url.searchParams.getAll('v');
-      return ids.length === 1 && validID(ids[0]) ? ids[0] : null;
+      var provider = /(^|\.)music\.youtube\.com$/.test(url.hostname) ? 'youtube_music' : 'youtube';
+      return ids.length === 1 && validID(ids[0]) ? provider + ':video:' + ids[0] : null;
     } catch (_) { return null; }
   }
   function metadata(media) {
@@ -43,11 +58,11 @@
       // A cross-provider link or an unresolved share URL is not proof of
       // staleness. Compare only recognized identities within this provider.
       stalePage = !!(currentID && declaredID && currentID !== declaredID &&
-        (youtubeHost || (episodeMetadataHost ?
+        (episodeMetadataHost ?
           // A series page and a playing episode can legitimately describe
           // different levels of the same programme. Compare like kinds only.
           currentID.split(':').slice(0, 2).join(':') === declaredID.split(':').slice(0, 2).join(':') :
-          currentID.split(':')[0] === declaredID.split(':')[0])));
+          currentID.split(':')[0] === declaredID.split(':')[0]));
     }
     // While explicit page identity disagrees, do not attach its descriptive
     // fields to the new video. Keep status/progress reporting independent.
@@ -149,8 +164,8 @@
   // author names and tracking do not define identity; distinct kinds do.
   function socialContentKey(value) {
     try {
-      var url = new URL(value, location.href);
-      if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+      var url = secureContentURL(value);
+      if (!url) return null;
       var provider = socialProvider(url.hostname);
       var key = null;
       switch (provider) {
@@ -198,13 +213,10 @@
   // keys stay in the page; never expose query values or IDs in diagnostics.
   function streamingContentKey(value) {
     try {
-      var url = new URL(value, location.href);
-      if (url.protocol !== 'https:' || url.username || url.password || url.port ||
-          /^(login|accounts|auth|signin)\./.test(url.hostname)) return null;
+      var url = secureContentURL(value);
+      if (!url) return null;
       var provider = episodeProvider(url.hostname);
       var parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
-      if (parts.some(part => /^(login|signin|sign-in|auth|oauth|authorize|password|checkout|callback)$/i.test(part)) ||
-          Array.from(url.searchParams.keys()).some(name => /^(access_token|token|id_token|code|session|password)$/i.test(name))) return null;
       var key = null;
       if (provider === 'netflix') key = contentAfter(url.pathname, ['watch', 'title'], 'watch');
       if (provider === 'amazon_prime') {

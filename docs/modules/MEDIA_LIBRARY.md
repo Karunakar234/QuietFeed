@@ -1,5 +1,9 @@
 # Media Library
 
+## QF-221 — Secure provider metadata identity evidence (2026-12-20)
+
+Recognized playback identity URLs now share secure absolute HTTPS parsing (including rejection of malformed authority, credentialed/nonstandard-port URLs, known restricted paths/hosts and sensitive query names) before provider-specific IDs are considered. YouTube Music and YouTube retain distinct provider ownership, consistent with the native library validator; cross-provider references do not establish stale metadata. A valid same-provider mismatch still withholds page descriptors; missing/invalid/unrelated references preserve the existing page fallback. QF-166/167 regional and remaining streaming identity fixtures pass as part of the complete metadata suite. No persistence or explicit save changes; the native await/session ownership and title fallback remain separate checks.
+
 ## QF-165 — On-demand episode metadata ownership (2026-12-20)
 
 PlaybackStatus extends the known streaming identity comparison to Hulu watch/movie/series and Paramount+ video/movies ID-after-last-marker shapes, plus HBO Max video/movie/episode/feature and Peacock watch/playback full validated content tails. The shared tail parser preserves Disney+ behavior and retains parent identity. HBO Max and Max are one provider; unrelated CBS/NBC/Disney affiliate domains are not newly classified as playback providers. Same recognized key preserves ongoing status across aliases while different recognized keys or unrecognized path changes retain existing late-event guards. Explicit same-provider same-kind og:url disagreement suppresses title/creator/artwork until matching descriptive metadata arrives. Different kinds, invalid or restricted links and unrelated hosts are inconclusive. No stored keys or native account boundaries change; explicit saving, real device metadata arrival and app history verification remain pending.

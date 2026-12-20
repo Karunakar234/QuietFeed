@@ -1,8 +1,12 @@
 # Project State
 
+## QF-221 — Secure provider metadata identity evidence (2026-12-20)
+
+Rechecked latest main after concurrent QF-166–220 changes. QF-166/167 already extended regional and remaining streaming metadata ownership; their 20 added fixtures are included in the passing suite, so no duplicate implementation. QF-221 reproduced inappropriate descriptive metadata suppression from credentialed/nonstandard-port/auth/sensitive-query YouTube and social references, YouTube versus YouTube Music cross-provider references, and malformed extra-slash HTTPS references. PlaybackStatus now shares the secure identity URL boundary across YouTube, social and existing streaming parsers, checks the more-specific Music identity separately, and still withholds descriptive fields for definite same-provider contradictions. No provider media controls, DRM, stored keys, account data or appearance changes. Native history attribution and explicit Save Current Page callback ownership remain pending; the latter currently compares the returned page against the captured link, but needs a post-await current-session/URL guard and independently testable coverage.
+
 ## QF-166 — Regional streaming metadata ownership (2026-12-20)
 
-PlaybackStatus now recognizes aha, ETV Win, Sun NXT and ZEE5 using the existing SharedWatchLaterValidator full-tail content shapes. Same-provider, same-kind explicit Open Graph identity contradictions suppress descriptive metadata while leaving status reporting independent. Source commit de8ea3a; regression fixtures, native history attribution and signed-in device verification remain pending. No build executed or provider controls, authentication, DRM or filters changed.
+PlaybackStatus now recognizes aha, ETV Win, Sun NXT and ZEE5 using the existing SharedWatchLaterValidator full-tail content shapes. Same-provider, same-kind explicit Open Graph identity contradictions suppress descriptive metadata while leaving status reporting independent. Source commit de8ea3a; regression fixtures now pass in QF-221 (see TEST_STATUS); native history attribution and signed-in device verification remain pending. No build executed or provider controls, authentication, DRM or filters changed.
 
 ## QF-165 — On-demand episode metadata ownership (2026-12-20)
 

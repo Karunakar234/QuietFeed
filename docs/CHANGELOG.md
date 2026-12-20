@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-221 — Secure provider metadata identity evidence (2026-12-20)
+
+Apply a shared secure content-identity URL boundary across playback metadata providers; do not use restricted, malformed, or cross-provider YouTube/Music references as independent staleness evidence. Preserve definite same-provider contradictions and existing playback status.
+
 ## QF-165 — On-demand episode metadata ownership (2026-12-20)
 
 Align Hulu, HBO Max/Max, Paramount+ and Peacock playback/metadata ownership with known library keys; preserve same-content aliases, retain full parent tails where required, and withhold stale descriptions on explicit same-provider same-kind OG mismatch.

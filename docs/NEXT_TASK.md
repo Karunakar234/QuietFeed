@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-221 — Secure provider metadata identity evidence (2026-12-20)
+
+Phase-15 follow-up: review explicit Save Current Page ownership across a suspended WebKit call and account/session switch; inspect current URL/model/generation after await and safe fallback title when declared content identity conflicts. Add regression coverage only where independently testable; do not claim native validation. If Swift/device tests are unavailable, record that gap and continue phase-16 passive provider health/filter fixtures. On signed-in iPhone validate all regional providers (aha, ETV Win, Sun NXT, ZEE5), Apple TV, Crunchyroll, Tubi, Pluto and Twitch metadata/history, content aliases, live-guide continuity, controls, sign-in, filter, mini-player and VoiceOver; verify the secure identity fallback on YouTube/Music/social. Earlier device checks, native history attribution, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-165 — On-demand episode metadata ownership (2026-12-20)
 
 Continue phase-15 metadata and library review for aha, ETV Win, Sun NXT and ZEE5. Compare full parent-path content keys, route ownership and explicit same-provider same-kind OG contradictions, reproduce defects, and preserve provider playback and DRM. On signed-in iPhone validate Hulu, HBO Max/Max, Paramount+ and Peacock content aliases, real episode transitions, metadata/history, provider controls, sign-in, filters, mini-player and VoiceOver. Native explicit Save Current Page, account-scoped history attribution, same-path episode changes, earlier provider/device acceptance, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

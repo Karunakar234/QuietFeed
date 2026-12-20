@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-221 — Secure provider metadata identity evidence (2026-12-20)
+
+268/268 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3), including the existing 20 QF-166/167 regional/remaining streaming fixtures. Fifteen QF-221 cases failed on latest baseline and passed after fixes; ten compatibility fixtures ensure definite mismatches still suppress descriptions and non-explicit references remain inconclusive. All 25 new tests passed. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, live provider, native, VoiceOver or CarPlay tests performed.
+
 ## QF-165 — On-demand episode metadata ownership (2026-12-20)
 
 223/223 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Ten new cases failed on baseline and passed after fixes; twelve compatibility cases cover different identities, hidden contenders, affiliate and different-kind metadata, invalid paths and authentication references. All 22 new cases passed. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay testing performed.

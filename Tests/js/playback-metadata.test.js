@@ -1433,3 +1433,59 @@ for (const [name,url,alias] of [
     assert.equal(messages.at(-1).position,15);
   });
 }
+
+for (const [name,url,declared] of [
+  ['YouTube credentialed OG','https://m.youtube.com/watch?v=123','https://example:placeholder@www.youtube.com/watch?v=456'],
+  ['YouTube nonstandard port','https://m.youtube.com/watch?v=123','https://www.youtube.com:8443/watch?v=456'],
+  ['YouTube authentication host','https://m.youtube.com/watch?v=123','https://accounts.youtube.com/watch?v=456'],
+  ['YouTube sensitive query','https://m.youtube.com/watch?v=123','https://www.youtube.com/watch?v=456&token=fixture'],
+  ['Music cross-provider reference','https://music.youtube.com/watch?v=123','https://www.youtube.com/watch?v=456'],
+  ['YouTube cross-provider reference','https://m.youtube.com/watch?v=123','https://music.youtube.com/watch?v=456'],
+  ['Facebook auth path','https://m.facebook.com/watch?v=123','https://www.facebook.com/login/reel/456/'],
+  ['Instagram auth host','https://www.instagram.com/reel/123','https://accounts.instagram.com/reel/456'],
+  ['X sensitive query','https://x.com/example/status/123','https://x.com/example/status/456?access_token=fixture'],
+  ['Threads encoded auth path','https://www.threads.com/@example/post/123','https://www.threads.net/%61uth/@example/post/456'],
+  ['Reddit callback route','https://www.reddit.com/r/example/comments/123/title','https://www.reddit.com/callback/r/example/comments/456/title'],
+  ['TikTok sensitive query','https://www.tiktok.com/@example/video/123','https://www.tiktok.com/@example/video/456?code=fixture'],
+  ['LinkedIn sign-in route','https://www.linkedin.com/feed/update/urn:li:activity:123','https://www.linkedin.com/sign-in/feed/update/urn:li:activity:456']
+]) {
+  test('QF-221 '+name+' is not independent content identity evidence',t=>{
+    const {messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+declared.replaceAll('&','&amp;')+'">'+priorPage);
+    emit();
+    const meta=messages.at(-1).metadata;
+    assert.deepEqual([meta.title,meta.creator,meta.thumbnail],['Old track','Old artist','https://img.example/old.jpg']);
+  });
+}
+
+for (const [name,url,declared] of [
+  ['YouTube','https://m.youtube.com/watch?v=123','https://www.youtube.com/watch?v=456'],
+  ['YouTube Music without session title','https://music.youtube.com/watch?v=123','https://music.youtube.com/watch?v=456'],
+  ['Facebook','https://m.facebook.com/watch?v=123','https://www.facebook.com/reel/456'],
+  ['X','https://x.com/example/status/123','https://twitter.com/example/status/456'],
+  ['Netflix','https://www.netflix.com/watch/123','https://www.netflix.com/title/456'],
+  ['ZEE5','https://www.zee5.com/tv-shows/series1/123','https://www.zee5.com/tv-shows/series2/123'],
+  ['Twitch','https://www.twitch.tv/videos/123','https://www.twitch.tv/videos/456']
+]) {
+  test('QF-221 '+name+' still rejects a definite secure same-provider mismatch',t=>{
+    const {messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+declared+'">'+priorPage);
+    emit();
+    assert.deepEqual([messages.at(-1).metadata.title,messages.at(-1).metadata.creator,messages.at(-1).metadata.thumbnail],['','','']);
+  });
+}
+
+for (const declared of [
+  'https:///www.netflix.com/title/456',
+  'https:////www.netflix.com/title/456',
+  '/title/456',
+  '//www.netflix.com/title/456',
+  'http://www.netflix.com/title/456'
+]) {
+  test('QF-221 Netflix ignores malformed or non-explicit secure OG '+declared,t=>{
+    const {messages,emit}=metadataPage(t,'https://www.netflix.com/watch/123',null,
+      '<meta property="og:url" content="'+declared+'">'+priorPage);
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Old track');
+  });
+}
