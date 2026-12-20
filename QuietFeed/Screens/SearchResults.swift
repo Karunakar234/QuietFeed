@@ -820,12 +820,22 @@ private struct SearchThumbnail: View {
                     guard data.count < limit else { return }
                     data.append(byte)
                 }
-                guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-                      let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                let imageData = data
+                let decoding = Task.detached(priority: .utility) { () -> CGImage? in
+                    guard !Task.isCancelled,
+                          let source = CGImageSourceCreateWithData(imageData as CFData, nil) else { return nil }
+                    return CGImageSourceCreateThumbnailAtIndex(source, 0, [
                         kCGImageSourceCreateThumbnailFromImageAlways: true,
                         kCGImageSourceCreateThumbnailWithTransform: true,
                         kCGImageSourceThumbnailMaxPixelSize: 192
-                      ] as CFDictionary) else { return }
+                    ] as CFDictionary)
+                }
+                let thumbnail = await withTaskCancellationHandler {
+                    await decoding.value
+                } onCancel: {
+                    decoding.cancel()
+                }
+                guard let thumbnail else { return }
                 try Task.checkCancellation()
                 guard generation == Self.cacheGeneration else { return }
                 let decoded = UIImage(cgImage: thumbnail)
