@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-165 — On-demand episode metadata ownership (2026-12-20)
+
+223/223 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Ten new cases failed on baseline and passed after fixes; twelve compatibility cases cover different identities, hidden contenders, affiliate and different-kind metadata, invalid paths and authentication references. All 22 new cases passed. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay testing performed.
+
 ## QF-164 — Streaming metadata ownership and music continuity (2026-12-20)
 
 201/201 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Twelve new cases failed on baseline and passed after the fix; ten compatibility cases protect catalog/parent changes and inconclusive OG references, including different media kinds. All 22 new cases passed. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay testing performed.

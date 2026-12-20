@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-165 — On-demand episode metadata ownership (2026-12-20)
+
+Continue phase-15 metadata and library review for aha, ETV Win, Sun NXT and ZEE5. Compare full parent-path content keys, route ownership and explicit same-provider same-kind OG contradictions, reproduce defects, and preserve provider playback and DRM. On signed-in iPhone validate Hulu, HBO Max/Max, Paramount+ and Peacock content aliases, real episode transitions, metadata/history, provider controls, sign-in, filters, mini-player and VoiceOver. Native explicit Save Current Page, account-scoped history attribution, same-path episode changes, earlier provider/device acceptance, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-164 — Streaming metadata ownership and music continuity (2026-12-20)
 
 Continue phase-15 metadata and library review for Hulu, HBO Max/Max, Paramount+ and Peacock. Inspect recognized content keys, explicit same-provider metadata contradictions, retained playback, full parent identity and account-scoped history. Reproduce before modifying; preserve provider playback and DRM. On signed-in iPhone validate Netflix, Prime Video and Disney+ same-ID aliases, actual episode/series metadata arrival, controls, filters, mini-player, watch history and VoiceOver, plus Amazon Music continuous playback across catalog navigation. Native explicit Save Current Page, music history attribution, same-path transitions, earlier provider/device acceptance, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

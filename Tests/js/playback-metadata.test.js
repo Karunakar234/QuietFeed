@@ -1268,3 +1268,93 @@ for (const [name,url,declared] of [
     assert.equal(messages.at(-1).metadata.title,'Old track');
   });
 }
+
+for (const [name,url,alias] of [
+  ['Hulu watch ID','https://www.hulu.com/watch/123/old-slug','/watch/123/new-slug?ref=share'],
+  ['HBO Max episode tail','https://www.hbomax.com/episode/series1/123','/en-us/episode/series1/123'],
+  ['Max video tail','https://play.max.com/video/series1/123','/en-us/video/series1/123'],
+  ['Paramount+ video ID','https://www.paramountplus.com/shows/old/video/123','/shows/new/video/123/slug'],
+  ['Peacock full playback path','https://www.peacocktv.com/watch/playback/series1/123','/en-us/watch/playback/series1/123']
+]) {
+  test('QF-165 '+name+' retains progress across recognized aliases',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',alias);
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+}
+
+for (const [name,url,next] of [
+  ['Hulu kind','https://www.hulu.com/watch/123','/series/123'],
+  ['HBO Max parent','https://www.hbomax.com/episode/series1/123','/episode/series2/123'],
+  ['Paramount+ new video','https://www.paramountplus.com/shows/show/video/123','/shows/show/video/456'],
+  ['Peacock parent','https://www.peacocktv.com/watch/playback/series1/123','/watch/playback/series2/123']
+]) {
+  test('QF-165 '+name+' still rejects late progress on different content',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    for(const event of ['timeupdate','waiting','pause','error']) emit(first,event);
+    assert.equal(messages.length,1);
+    second.hidden=true;
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    second.hidden=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+}
+
+for (const [name,url,oldURL,currentURL] of [
+  ['Hulu','https://www.hulu.com/watch/456','https://www.hulu.com/watch/123','https://www.hulu.com/watch/456/new-slug'],
+  ['HBO Max','https://www.hbomax.com/episode/series2/123','https://play.max.com/episode/series1/123','https://play.max.com/episode/series2/123'],
+  ['Max','https://play.max.com/video/series2/123','https://www.hbomax.com/video/series1/123','https://www.hbomax.com/en-us/video/series2/123'],
+  ['Paramount+','https://www.paramountplus.com/shows/show/video/456','https://www.paramountplus.com/shows/show/video/123','https://www.paramountplus.com/shows/new-slug/video/456'],
+  ['Peacock','https://www.peacocktv.com/watch/playback/series2/123','https://www.peacocktv.com/watch/playback/series1/123','https://www.peacocktv.com/en-us/watch/playback/series2/123']
+]) {
+  test('QF-165 '+name+' withholds unrelated metadata until the same identity arrives',t=>{
+    const {w,messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+oldURL+'">'+priorPage);
+    emit();
+    const stale=messages.at(-1).metadata;
+    assert.deepEqual([stale.title,stale.creator,stale.thumbnail],['','','']);
+    assert.equal(messages.at(-1).status,'playing');
+    w.document.querySelector('meta[property="og:url"]').content=currentURL;
+    w.document.querySelector('meta[property="og:title"]').content='Current episode';
+    w.document.querySelector('meta[property="og:image"]').content='https://img.example/current.jpg';
+    w.document.querySelector('meta[name="author"]').content='Current creator';
+    emit();
+    const current=messages.at(-1).metadata;
+    assert.deepEqual([current.title,current.creator,current.thumbnail],['Current episode','Current creator','https://img.example/current.jpg']);
+  });
+}
+
+for (const [name,url,declared] of [
+  ['Hulu series metadata','https://www.hulu.com/watch/123','https://www.hulu.com/series/456'],
+  ['Hulu affiliate','https://www.hulu.com/watch/123','https://www.disneyplus.com/watch/456'],
+  ['Max invalid parent','https://play.max.com/episode/series1/123','https://play.max.com/episode/series%2Ftwo/123'],
+  ['Paramount+ CBS affiliate','https://www.paramountplus.com/video/123','https://www.cbs.com/video/456'],
+  ['Peacock NBC affiliate','https://www.peacocktv.com/watch/playback/123','https://www.nbc.com/watch/playback/456'],
+  ['Peacock account path','https://www.peacocktv.com/watch/playback/123','https://www.peacocktv.com/login/watch/playback/456'],
+  ['HBO Max movie metadata','https://www.hbomax.com/episode/series1/123','https://www.hbomax.com/movie/456']
+]) {
+  test('QF-165 '+name+' is not an explicit same-kind contradiction',t=>{
+    const {messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+declared+'">'+priorPage);
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Old track');
+  });
+}
+
+test('QF-165 Peacock malformed identity still uses pathname ownership',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.peacocktv.com/watch/playback/one%2Ftwo');
+  emit(first,'playing');
+  w.history.pushState({},'','/watch/playback/one%2Fthree');
+  emit(first,'timeupdate');
+  assert.equal(messages.length,1);
+  emit(second,'playing');
+  assert.equal(messages.at(-1).position,71);
+});

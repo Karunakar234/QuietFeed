@@ -90,6 +90,10 @@
     if (/(^|\.)netflix\.com$/.test(host)) return 'netflix';
     if (primeProvider(host)) return 'amazon_prime';
     if (/(^|\.)disneyplus\.com$/.test(host)) return 'disney_plus';
+    if (/(^|\.)hulu\.com$/.test(host)) return 'hulu';
+    if (/(^|\.)(hbomax\.com|max\.com)$/.test(host)) return 'hbo_max';
+    if (/(^|\.)paramountplus\.com$/.test(host)) return 'paramount_plus';
+    if (/(^|\.)peacocktv\.com$/.test(host)) return 'peacock';
     return null;
   }
   var episodeMetadataHost = !!episodeProvider(location.hostname);
@@ -102,7 +106,7 @@
   var appleTVHost = /(^|\.)tv\.apple\.com$/.test(location.hostname);
   var crunchyrollHost = /(^|\.)crunchyroll\.com$/.test(location.hostname);
   var twitchHost = /(^|\.)twitch\.tv$/.test(location.hostname);
-  var streamingHost = episodeMetadataHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || twitchHost || /(^|\.)(hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
+  var streamingHost = episodeMetadataHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || twitchHost;
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
@@ -118,6 +122,14 @@
       return validID(id) ? (kind || parts[i]) + ':' + id : null;
     }
     return null;
+  }
+  // Some providers reuse episode slugs within different parent series.
+  // Keep the entire validated tail after the first marker, like the library.
+  function contentTail(parts, markers) {
+    var start = parts.findIndex(part => markers.includes(part));
+    if (start === -1 || start + 1 >= parts.length) return null;
+    var tail = parts.slice(start+1);
+    return tail.every(validID) ? parts[start] + ':' + tail.join('/') : null;
   }
   // Align these known route shapes with SharedWatchLaterValidator. Slugs,
   // author names and tracking do not define identity; distinct kinds do.
@@ -196,12 +208,11 @@
           }
         }
       }
-      if (provider === 'disney_plus') {
-        var start = parts.findIndex(part => ['play','video','movies','series'].includes(part));
-        if (start !== -1 && start + 1 < parts.length && parts.slice(start+1).every(validID)) {
-          key = parts[start] + ':' + parts.slice(start+1).join('/');
-        }
-      }
+      if (provider === 'disney_plus') key = contentTail(parts, ['play','video','movies','series']);
+      if (provider === 'hulu') key = contentAfter(url.pathname, ['watch','movie','series']);
+      if (provider === 'hbo_max') key = contentTail(parts, ['video','movie','episode','feature']);
+      if (provider === 'paramount_plus') key = contentAfter(url.pathname, ['video','movies']);
+      if (provider === 'peacock') key = contentTail(parts, ['watch','playback']);
       return provider && key ? provider + ':' + key : null;
     } catch (_) { return null; }
   }
