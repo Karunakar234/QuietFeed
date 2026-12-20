@@ -34,7 +34,17 @@ enum LocalSearch {
 
     private static let platformAliases: [String: [String]] = [
         "youtube": ["yt"],
-        "youtube_music": ["yt music", "ytmusic", "youtube music"]
+        "youtube_music": ["yt music", "ytmusic", "youtube music"],
+        "amazon_prime": ["prime video", "amazon video", "prime"],
+        "amazon_music": ["amazon music"],
+        "hbo_max": ["hbo", "max", "hbomax"],
+        "disney_plus": ["disney plus", "disney+"],
+        "paramount_plus": ["paramount plus", "paramount+"],
+        "apple_tv": ["apple tv", "apple tv+"],
+        "x": ["twitter"],
+        "etv_win": ["etvwin", "etv win"],
+        "sun_nxt": ["sunnxt", "sun nxt"],
+        "zee5": ["zee 5"]
     ]
 
     static func platforms(matching query: String, in platforms: [Platform]) -> [Platform] {
