@@ -10,6 +10,8 @@
   const social = ['facebook', 'instagram', 'x', 'threads', 'linkedin', 'reddit', 'tiktok'].includes(id);
   const post = {
     facebook: '[data-type="vscroller"] > [data-tracking-duration-id], [data-pagelet^="FeedUnit_"]',
+    instagram: 'main article, [role="feed"] > [role="article"]',
+    x: '[data-testid="tweet"]',
     reddit: 'shreddit-post',
     linkedin: '.feed-shared-update-v2',
     tiktok: '[data-e2e="recommend-list-item-container"]',
@@ -108,7 +110,7 @@
     }
     ${root}[data-qf-short-video] main video:not(dialog *,[role="dialog"] *),
     ${root} :is([data-quietfeed-reel-pager] video,[data-quietfeed-reel-fit-reel] video,ytm-reel-video-renderer video,ytd-reel-video-renderer video,[data-e2e="feed-video"] video) {
-      border-radius: 16px !important;
+      border-radius: 0 !important;
     }
     @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
       ${card}, ${tile} { box-shadow: inset 0 0 0 1px currentColor; }
