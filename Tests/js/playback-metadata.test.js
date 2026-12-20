@@ -1174,3 +1174,97 @@ for(const [name,url,next] of [
     assert.equal(messages.at(-1).position,71);
   });
 }
+
+for (const [name,url,alias] of [
+  ['Netflix watch/title alias','https://www.netflix.com/watch/123','/title/123?ref=share'],
+  ['Prime detail slug','https://www.primevideo.com/detail/Old-Title/ABCDEFGHIJ','/detail/New-Title/ABCDEFGHIJ'],
+  ['Prime episode alias','https://www.primevideo.com/detail/series?episodeId=episode1','/detail/other-slug?episodeId=episode1'],
+  ['Prime detail/ASIN alias','https://www.amazon.com/gp/video/detail/ABCDEFGHIJ','/gp/video/detail?asin=ABCDEFGHIJ'],
+  ['Disney localized alias','https://www.disneyplus.com/play/123','/en-us/play/123']
+]) {
+  test('QF-164 '+name+' preserves progress for the same recognized content',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',alias);
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+}
+
+for (const [name,url,oldURL,currentURL] of [
+  ['Netflix','https://www.netflix.com/watch/456','https://www.netflix.com/title/123','https://www.netflix.com/title/456'],
+  ['Prime slug','https://www.primevideo.com/detail/current/ABCDEFGHIJ','https://www.primevideo.com/detail/old/KLMNOPQRST','https://www.primevideo.com/detail/alias/ABCDEFGHIJ'],
+  ['Prime episode','https://www.primevideo.com/detail/series?episodeId=two','https://www.primevideo.com/detail/series?episodeId=one','https://www.primevideo.com/detail/series?episodeId=two&ref=share'],
+  ['Prime regional ASIN','https://www.amazon.co.uk/gp/video/detail?asin=two','https://www.primevideo.com/detail/old?asin=one','https://www.amazon.com/gp/video/detail?asin=two'],
+  ['Disney series parent','https://www.disneyplus.com/play/series-two/episode1','https://www.disneyplus.com/play/series-one/episode1','https://www.disneyplus.com/en-us/play/series-two/episode1']
+]) {
+  test('QF-164 '+name+' withholds mismatched descriptive metadata until it catches up',t=>{
+    const {w,messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+oldURL.replaceAll('&','&amp;')+'">'+priorPage);
+    emit();
+    const stale=messages.at(-1).metadata;
+    assert.deepEqual([stale.title,stale.creator,stale.thumbnail],['','','']);
+    assert.equal(messages.at(-1).status,'playing');
+    w.document.querySelector('meta[property="og:url"]').content=currentURL;
+    w.document.querySelector('meta[property="og:title"]').content='Current episode';
+    w.document.querySelector('meta[property="og:image"]').content='https://img.example/current.jpg';
+    w.document.querySelector('meta[name="author"]').content='Current creator';
+    emit();
+    const current=messages.at(-1).metadata;
+    assert.deepEqual([current.title,current.creator,current.thumbnail],['Current episode','Current creator','https://img.example/current.jpg']);
+  });
+}
+
+test('QF-164 Prime repeated episode query cannot mask a changed ambiguous route',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.primevideo.com/detail/series?episodeId=one&episodeId=two');
+  emit(first,'playing');
+  w.history.pushState({},'','/detail/series?episodeId=one&episodeId=three');
+  emit(first,'timeupdate');
+  assert.equal(messages.length,1);
+  emit(second,'playing');
+  assert.equal(messages.at(-1).position,71);
+});
+
+test('QF-164 Amazon Music is not a Prime episode owner; playback continues during catalog navigation',t=>{
+  const {w,first,messages,emit}=playbackPair(t,'https://music.amazon.com/tracks/one');
+  emit(first,'playing');
+  w.history.pushState({},'','/albums/two');
+  first.currentTime=15;
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).position,15);
+});
+
+for (const [name,url,next] of [
+  ['Netflix catalog','https://www.netflix.com/watch/123','/browse'],
+  ['Prime catalog','https://www.primevideo.com/detail/ABCDEFGHIJ','/search'],
+  ['Disney distinct parents','https://www.disneyplus.com/play/series-one/episode1','/play/series-two/episode1']
+]) {
+  test('QF-164 '+name+' still requires a new playback owner',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(first,'timeupdate');
+    assert.equal(messages.length,1);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+}
+
+for (const [name,url,declared] of [
+  ['Prime music host','https://www.amazon.com/gp/video/detail?asin=one','https://music.amazon.com/detail/two'],
+  ['Prime duplicate episode ID','https://www.primevideo.com/detail/series?episodeId=one','https://www.primevideo.com/detail/series?episodeId=two&episodeId=three'],
+  ['Prime episode versus series','https://www.primevideo.com/detail/series?episodeId=one','https://www.primevideo.com/detail/series'],
+  ['Disney play versus series','https://www.disneyplus.com/play/episode1','https://www.disneyplus.com/series/parent'],
+  ['Netflix unrelated domain','https://www.netflix.com/watch/123','https://example.org/watch/456'],
+  ['Netflix auth route','https://www.netflix.com/watch/123','https://www.netflix.com/login/watch/456'],
+  ['Netflix unresolved ID','https://www.netflix.com/watch/123','https://www.netflix.com/watch/']
+]) {
+  test('QF-164 '+name+' does not establish contradictory metadata identity',t=>{
+    const {messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+declared.replaceAll('&','&amp;')+'">'+priorPage);
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Old track');
+  });
+}

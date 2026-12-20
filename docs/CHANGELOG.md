@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-164 — Streaming metadata ownership and music continuity (2026-12-20)
+
+Align Netflix, Prime Video and Disney+ playback/metadata ownership with recognized library content keys, keep same-ID aliases continuous, avoid stale descriptive fields for conflicting explicit same-kind OG identities, and reject ambiguous Prime query changes. Exclude Amazon Music from the broader Prime episode guard.
+
 ## QF-163 — Coherent music dock metadata (2026-12-19)
 
 Prevent the shared music dock from mixing old Media Session fields with new DOM titles or stale DOM details with session-only titles. Keep compatible matching metadata, skip empty artwork slots and preserve complete player snapshots and controls during catalog browsing.

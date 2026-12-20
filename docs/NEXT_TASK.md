@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-164 — Streaming metadata ownership and music continuity (2026-12-20)
+
+Continue phase-15 metadata and library review for Hulu, HBO Max/Max, Paramount+ and Peacock. Inspect recognized content keys, explicit same-provider metadata contradictions, retained playback, full parent identity and account-scoped history. Reproduce before modifying; preserve provider playback and DRM. On signed-in iPhone validate Netflix, Prime Video and Disney+ same-ID aliases, actual episode/series metadata arrival, controls, filters, mini-player, watch history and VoiceOver, plus Amazon Music continuous playback across catalog navigation. Native explicit Save Current Page, music history attribution, same-path transitions, earlier provider/device acceptance, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-163 — Coherent music dock metadata (2026-12-19)
 
 Continue phase-15 metadata and library review for Netflix, Prime Video and Disney+. Inspect recognized title/episode keys, descriptive page metadata ownership across playback transitions, explicit Open Graph contradictions and account-scoped history; reproduce before modifying. Preserve continuous playback, provider controls and DRM. Native explicit Save Current Page and music history attribution while browsing remain separate device/native checks; do not infer track identity from display text. On signed-in iPhone verify Spotify, Pandora, Amazon Music and YouTube Music dock title/artist/artwork, same-title transitions, browsing with continuous audio, original controls, sign-in, filters, background playback, history and VoiceOver. Earlier provider checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

@@ -30,15 +30,19 @@
       }
     }
     var stalePage = false;
-    if (!sessionTitle && (youtubeHost || socialPostHost)) {
-      var identity = youtubeHost ? watchID : socialContentKey;
+    if (!sessionTitle && (youtubeHost || socialPostHost || episodeMetadataHost)) {
+      var identity = youtubeHost ? watchID : socialPostHost ? socialContentKey : streamingContentKey;
       var currentID = identity(location.href);
       var declaredURL = document.querySelector('meta[property="og:url"]')?.content;
       var declaredID = declaredURL ? identity(declaredURL) : null;
       // A cross-provider link or an unresolved share URL is not proof of
       // staleness. Compare only recognized identities within this provider.
       stalePage = !!(currentID && declaredID && currentID !== declaredID &&
-        (youtubeHost || currentID.split(':')[0] === declaredID.split(':')[0]));
+        (youtubeHost || (episodeMetadataHost ?
+          // A series page and a playing episode can legitimately describe
+          // different levels of the same programme. Compare like kinds only.
+          currentID.split(':').slice(0, 2).join(':') === declaredID.split(':').slice(0, 2).join(':') :
+          currentID.split(':')[0] === declaredID.split(':')[0])));
     }
     // While explicit page identity disagrees, do not attach its descriptive
     // fields to the new video. Keep status/progress reporting independent.
@@ -75,7 +79,20 @@
   // The reviewed streaming providers also retain the previous episode player
   // during same-document navigation. Prime's episode/ASIN query can identify
   // a different title even when its pathname does not change.
-  var primeHost = /(^|\.)(primevideo\.com|amazon\.(com|co\.uk|de|fr|it|es|in|ca|com\.au|co\.jp|com\.br|com\.mx|nl))$/.test(location.hostname);
+  function primeProvider(host) {
+    // The more-specific Amazon Music host belongs to the music provider,
+    // not the broader Prime/Amazon domain family.
+    return !/(^|\.)music\.amazon\.com$/.test(host) &&
+      /(^|\.)(primevideo\.com|amazon\.(com|co\.uk|de|fr|it|es|in|ca|com\.au|co\.jp|com\.br|com\.mx|nl))$/.test(host);
+  }
+  var primeHost = primeProvider(location.hostname);
+  function episodeProvider(host) {
+    if (/(^|\.)netflix\.com$/.test(host)) return 'netflix';
+    if (primeProvider(host)) return 'amazon_prime';
+    if (/(^|\.)disneyplus\.com$/.test(host)) return 'disney_plus';
+    return null;
+  }
+  var episodeMetadataHost = !!episodeProvider(location.hostname);
   var tubiHost = /(^|\.)tubitv\.com$/.test(location.hostname);
   var plutoHost = /(^|\.)pluto\.tv$/.test(location.hostname);
   var liveGuideHost = tubiHost || plutoHost;
@@ -85,7 +102,7 @@
   var appleTVHost = /(^|\.)tv\.apple\.com$/.test(location.hostname);
   var crunchyrollHost = /(^|\.)crunchyroll\.com$/.test(location.hostname);
   var twitchHost = /(^|\.)twitch\.tv$/.test(location.hostname);
-  var streamingHost = primeHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || twitchHost || /(^|\.)(netflix\.com|disneyplus\.com|hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
+  var streamingHost = episodeMetadataHost || liveGuideHost || regionalVodHost || appleTVHost || crunchyrollHost || twitchHost || /(^|\.)(hulu\.com|hbomax\.com|max\.com|paramountplus\.com|peacocktv\.com)$/.test(location.hostname);
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
@@ -151,9 +168,50 @@
       return key ? provider + ':' + key : null;
     } catch (_) { return null; }
   }
+  // Recognize the same content shapes as SharedWatchLaterValidator. These
+  // keys stay in the page; never expose query values or IDs in diagnostics.
+  function streamingContentKey(value) {
+    try {
+      var url = new URL(value, location.href);
+      if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+          /^(login|accounts|auth|signin)\./.test(url.hostname)) return null;
+      var provider = episodeProvider(url.hostname);
+      var parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+      if (parts.some(part => /^(login|signin|sign-in|auth|oauth|authorize|password|checkout|callback)$/i.test(part)) ||
+          Array.from(url.searchParams.keys()).some(name => /^(access_token|token|id_token|code|session|password)$/i.test(name))) return null;
+      var key = null;
+      if (provider === 'netflix') key = contentAfter(url.pathname, ['watch', 'title'], 'watch');
+      if (provider === 'amazon_prime') {
+        var episodes = url.searchParams.getAll('episodeId'), asins = url.searchParams.getAll('asin');
+        // Duplicates or malformed IDs are ambiguous, not proof of identity.
+        if (episodes.length > 1 || asins.length > 1) return null;
+        if (episodes.length) key = validID(episodes[0]) ? 'episode:' + episodes[0] : null;
+        else if (asins.length) key = validID(asins[0]) ? 'title:' + asins[0] : null;
+        else {
+          var i = parts.findIndex(part => part === 'detail' || part === 'dp');
+          if (i !== -1) {
+            var id = parts[i+1];
+            if (parts[i] === 'detail' && parts[i+2]?.length >= 10) id = parts[i+2];
+            if (validID(id)) key = 'title:' + id;
+          }
+        }
+      }
+      if (provider === 'disney_plus') {
+        var start = parts.findIndex(part => ['play','video','movies','series'].includes(part));
+        if (start !== -1 && start + 1 < parts.length && parts.slice(start+1).every(validID)) {
+          key = parts[start] + ':' + parts.slice(start+1).join('/');
+        }
+      }
+      return provider && key ? provider + ':' + key : null;
+    } catch (_) { return null; }
+  }
   function routeKey() {
     var path = location.pathname.replace(/\/+$/, '') || '/';
     if (socialPostHost) return socialContentKey(location.href) || path;
+    if (episodeMetadataHost) {
+      var content = streamingContentKey(location.href);
+      if (content) return content;
+    }
     if (liveGuideHost) {
       // A guide or catalogue without a known media ID need not replace a live player.
       return contentAfter(path, tubiHost ? ['movies', 'tv-shows'] : ['live-tv', 'movies', 'episodes']);
@@ -168,9 +226,9 @@
       contentAfter(path, ['videos', 'clip']) || path;
     if (!primeHost) return path;
     var query = new URLSearchParams(location.search);
-    var episode = query.get('episodeId');
-    var asin = query.get('asin');
-    return JSON.stringify([path, episode ? 'episode' : asin ? 'asin' : '', episode || asin || '']);
+    // Preserve the full ambiguous identity-query shape instead of trusting
+    // the first duplicate. Ordinary tracking queries remain irrelevant.
+    return JSON.stringify([path, query.getAll('episodeId'), query.getAll('asin')]);
   }
   function changedRoute(key) {
     return routeOwnedHost && activeRouteKey !== null && activeRouteKey !== key &&
