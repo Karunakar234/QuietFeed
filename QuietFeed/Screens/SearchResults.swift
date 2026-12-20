@@ -451,8 +451,29 @@ private struct SearchResultButton: View {
     private var secureThumbnailURL: URL? {
         guard remoteArtworkEnabled, connectivity.isOnline,
               let url = thumbnailURL, url.scheme?.lowercased() == "https",
-              let host = url.host, !host.isEmpty,
+              let host = url.host?.lowercased(),
+              let platformID = artworkPlatformID,
               url.user == nil, url.password == nil, url.port == nil else { return nil }
+        // Unknown CDN hosts deliberately fall back to bundled brand artwork.
+        let domains: [String: [String]] = [
+            "youtube": ["ytimg.com"],
+            "youtube_music": ["ytimg.com", "googleusercontent.com"],
+            "spotify": ["scdn.co"],
+            "netflix": ["nflximg.net", "nflximg.com"],
+            "amazon_prime": ["media-amazon.com", "ssl-images-amazon.com"],
+            "amazon_music": ["media-amazon.com", "ssl-images-amazon.com"],
+            "disney_plus": ["disneyplus.com", "disney-plus.net"],
+            "apple_tv": ["mzstatic.com"],
+            "twitch": ["ttvnw.net", "jtvnw.net"],
+            "reddit": ["redd.it", "redditmedia.com"],
+            "x": ["twimg.com"],
+            "facebook": ["fbcdn.net"],
+            "instagram": ["cdninstagram.com"],
+            "threads": ["cdninstagram.com"]
+        ]
+        guard domains[platformID, default: []].contains(where: {
+            host == $0 || host.hasSuffix("." + $0)
+        }) else { return nil }
         return url
     }
     let action: () -> Void
