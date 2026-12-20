@@ -219,7 +219,7 @@ struct SearchResults: View {
                 SearchResultSection(title: "Playback History", symbol: "clock.arrow.circlepath") {
                     SearchRows(items: played) { item in
                         SearchResultButton(title: item.title,
-                                           context: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
+                                           context: mediaSearchContext(platform: ruleStore.platform(id: item.platformID)?.name ?? item.platformID, creator: item.creatorName),
                                            symbol: "play.circle",
                                            progress: item.progress) {
                             guard connectivity.isOnline else { showOffline = true; return }
@@ -355,6 +355,12 @@ private struct PlatformSearchSection: View {
     }
 }
 
+private func mediaSearchContext(platform: String, creator: String?) -> String {
+    guard let creator = creator?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !creator.isEmpty else { return platform }
+    return platform + " · " + creator
+}
+
 private struct SavedVideoSearchSection: View {
     let items: [WatchLaterItem]
     let platforms: [Platform]
@@ -363,8 +369,8 @@ private struct SavedVideoSearchSection: View {
         SearchResultSection(title: "Saved Media", symbol: "bookmark.fill") {
             SearchRows(items: items) { item in
                 SearchResultButton(title: item.title,
-                                   context: platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID,
-                                   symbol: "play.rectangle") { open(item) }
+                                   context: mediaSearchContext(platform: platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID, creator: item.creatorName),
+                                   symbol: item.isFavorite ? "heart.fill" : "play.rectangle") { open(item) }
             }
         }
     }
