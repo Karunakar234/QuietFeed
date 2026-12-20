@@ -421,7 +421,7 @@
     }
 
     function schedule() {
-      if (s.frame) return;
+      if (s.frame || document.hidden) return;
       s.frame = requestAnimationFrame(choose);
     }
 
@@ -580,6 +580,8 @@
       const v = s.active;
       if (document.hidden) {
         s.resumeOnShow = !!(v && !v.paused);
+        if (s.frame) { cancelAnimationFrame(s.frame); s.frame = 0; }
+        clearTimeout(s.settleTimer);
         return;
       }
       if (s.resumeOnShow && v && v.isConnected) play(v);
@@ -685,6 +687,7 @@
     const sheetChange = record => ['role', 'aria-modal', 'hidden'].includes(record.attributeName) ||
       (record.target.nodeType === 1 && (record.target.closest(SHEETS) || record.target.querySelector(SHEETS)));
     s.observer = new MutationObserver(records => {
+      if (document.hidden) return;
       if (records.some(record => record.type === 'childList' ? record.addedNodes.length || record.removedNodes.length :
         sheetChange(record))) schedule();
     });
