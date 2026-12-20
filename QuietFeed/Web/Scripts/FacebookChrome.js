@@ -112,7 +112,7 @@
       border: 2px solid var(--qf-cyan,#20E6F2);
       border-radius: 16px;
       pointer-events: none;
-      z-index: 2147483647;
+      z-index: 1;
     }
     ${feed} [${storyMarker}]:active {
       outline: 2px solid var(--qf-cyan,#0abacc);
@@ -121,6 +121,10 @@
     ${composerPill},
     :is(header,[role="banner"],[role="search"],form[action^="/search"]) input:is([type="search"],[role="searchbox"],[aria-label="Search Facebook" i]):not([role="dialog"] *,[type="password"]) {
       border-radius: 999px !important;
+    }
+    ${feed} :is([role="search"],form[action^="/search"]) input:is([type="search"],[role="searchbox"],[aria-label="Search Facebook" i]):not([role="dialog"] *,[type="password"]) {
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+      background-clip: padding-box;
     }
     ${composerPill.replace(feed, feed + dark)} {
       background-color: rgba(255,255,255,.06) !important;
@@ -184,6 +188,9 @@
       scroll-margin-inline: 12px;
     }
     ${story} > img:only-child { border-radius: inherit; }
+    ${feed} [${storyMarker}] :is(img,video):not([class*="avatar" i], [class*="avatar" i] *, [alt*="profile picture" i], [style*="50%"]) {
+      border-radius: 16px;
+    }
     ${action} {
       min-height: 44px;
       border-radius: 12px !important;
