@@ -1,5 +1,9 @@
 # Project State
 
+## QF-223 — Passive filter evidence accuracy (2026-12-20)
+
+Phase-16 shared page health now distinguishes a present filter stylesheet from evidence of a hidden banner or recommendation row. A stale marker, missing/disabled/empty/unrelated stylesheet, nonmatching media, inaccessible CSS rules or a display override cannot by itself produce a positive hidden-match observation. The engine’s actual marker rule and computed display are required; no viewport geometry, provider content changes or page actions are involved. The fixed boolean schema remains unchanged. Registry-wide synthetic checks cover all 28 providers; live WebKit and signed-in provider behavior remain unverified.
+
 ## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
 
 Phase-15 explicit Save Current Page native callback review confirms the captured link is compared after WebKit returns but live URL/model/session generation are not revalidated. Native Swift/Xcode testing is unavailable in this environment and builds remain prohibited; defer this path rather than claim validation, and continue independent phase-16 fixtures. QF-222 reproduced passive health reporting local playlist/queue, guide, language, chat, comment and recycled composer searches as global search, missing supported launchers, and counting explicitly marked preview/ad media as audible playback. PageDraft now supplies the same read-only search scope and selector helper to WebsiteSearch and PageCheck. Native script composition includes the existing shared navigation source; the active search behavior, modal restrictions and safe navigation checks remain. PageCheck excludes marked preview/ad media from audio observations without requiring genuine background audio to be visible. Returns fixed booleans only, no field values or provider actions. No native account, UI, persistence or DRM changes. Actual WebKit page health accuracy and signed-in providers remain unverified.

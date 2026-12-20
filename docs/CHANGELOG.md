@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-223 — Passive filter evidence accuracy (2026-12-20)
+
+Page health requires the active QuietFeed marker hiding rule and a marked element with computed display none before reporting hidden banners or recommendation rows. Retain the independent stylesheet-presence flag and read-only diagnostics.
+
 ## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
 
 Share active search scope and selector rules with passive page health, so local scopes/composers are not reported as global search and supported launchers are recognized. Ignore marked preview/ad media in audible-playback observations while retaining hidden background audio.

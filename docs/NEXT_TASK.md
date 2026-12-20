@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-223 — Passive filter evidence accuracy (2026-12-20)
+
+Continue phase-16 passive health: examine provider error, player availability and PiP availability classification, including unsupported or throwing optional capability methods; reproduce concrete failures with fixtures and preserve existing provider controls. Recheck on signed-in iPhone across all provider groups for actual computed filter style/markers, recycled containers, search/launchers, previews versus background audio and player failures. Explicit Save Current Page post-await URL/model/generation and title ownership, native playback/history, accessibility and CarPlay approval, signing, installation and vehicle validation remain device/native pending. Do not run an iOS build.
+
 ## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
 
 Continue phase-16 passive health/filter review: inspect stale filter-marker evidence, actual hidden shelves/banners, provider error and player availability classification; reproduce concrete defects in bundled-script fixtures and preserve existing filters. Explicit Save Current Page post-await URL/model/generation and title ownership remains native-test pending; do not claim it fixed or run an iOS build. On signed-in iPhone test page health and actual provider search/launchers on music providers, Tubi/Pluto, Apple TV, Twitch, Crunchyroll, Facebook/Instagram, Netflix and other streaming providers; check marked preview/ad versus legitimate background audio observations, native diagnostics, VoiceOver, earlier playback/history/device checks and CarPlay entitlement approval, signing, installation and vehicle validation.

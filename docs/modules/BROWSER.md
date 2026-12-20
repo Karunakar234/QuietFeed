@@ -1,5 +1,9 @@
 # Browser
 
+## QF-223 — Passive filter evidence accuracy (2026-12-20)
+
+PageCheck keeps Filter stylesheet = Present as a presence-only flag. Hidden banner/row observations require the actual filter marker rule in an enabled matching stylesheet and computed display none on a correspondingly marked node. An inaccessible stylesheet fails closed for hidden-match evidence without suppressing other health flags. This is a passive observation, not proof of ad blocking or rule ownership, and does not change filters or DOM.
+
 ## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
 
 Passive PageCheck now loads the existing pageNavigationSource (ClosedDialog + PageDraft) and uses the same providerSearchScope helper as WebsiteSearch, including scoped region/label, collection/queue, language, live guide and discussion exclusions, composer semantics, unresolved references and supported search field/launcher selectors. Accessibility labels are inspected locally to classify controls; no field values or page text leave the script, no focus/click/navigation actions occur, and modal restrictions remain. The check deliberately does not inspect drafts, so launcher presence is not proof that active navigation would be allowed. Audio flags exclude explicitly marked previews/ads, but hidden unmarked background audio still counts. No provider controls or playback are modified. Native diagnostics execution and live provider accuracy remain unverified.

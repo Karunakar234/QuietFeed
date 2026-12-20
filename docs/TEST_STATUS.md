@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-223 — Passive filter evidence accuracy (2026-12-20)
+
+649/649 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3), including eight new filter evidence fixtures and the 28-provider fixed-boolean contract. Five of the initial six fixtures failed against the baseline; all eight final fixtures pass. One intermediate fixture mocked CSSOM in a way that broke jsdom computed-style internals; changed it to mock the stylesheet accessor instead. `node --check QuietFeed/Web/Scripts/PageCheck.js` and git diff checks passed. No iOS build, native Swift execution, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
 
 641/641 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Seventeen of the initial 18 QF-222 fixtures failed on baseline, then passed after changes; the final 20 include a privacy/read-only fixture and native source composition assertion. An intermediate suite run had a source-wiring assertion expecting the old direct ClosedDialog concatenation; updated it to verify the shared pageNavigationSource route. Three composed script function bodies parse; git diff checks passed. No iOS build, native Swift execution, live provider, device, VoiceOver or CarPlay tests performed.

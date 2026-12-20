@@ -52,11 +52,27 @@ const launcher=Array.from(document.querySelectorAll(launcherSelector))
     if (label!==null && !/^(?:open )?search$/i.test(label)) return false;
     return el.tagName!=='A' || (el.origin===location.origin && !el.hasAttribute('download') && (!el.target || el.target==='_self'));
   });
+// A marker can survive a replaced stylesheet or a provider's display override.
+// Keep stylesheet presence separate from evidence of an applied hiding rule.
+const filterStyle=document.querySelector('style#stillfeed-style');
+const markerRuleActive=()=>{
+  try {
+    const sheet=filterStyle?.sheet;
+    if (!sheet || sheet.disabled || filterStyle.disabled) return false;
+    const media=filterStyle.media;
+    if (media && media.toLowerCase()!=='all' && !window.matchMedia?.(media)?.matches) return false;
+    return Array.from(sheet.cssRules).some(rule=>rule.selectorText==='[data-stillfeed-hidden]' &&
+      rule.style?.getPropertyValue('display')==='none' && rule.style.getPropertyPriority('display')==='important');
+  } catch { return false; }
+};
+const markerHiding=markerRuleActive();
+const hiddenMatch=key=>markerHiding && Array.from(document.querySelectorAll('[data-stillfeed-hidden="'+key+'"]'))
+  .some(el=>getComputedStyle(el).display==='none');
 return {
   search, launcher,
   video:videos.length>0, playing:playing.length>0, pip,
   audio:Array.from(document.querySelectorAll('audio,video')).some(m=>unmarkedMedia(m) && !m.paused && !m.ended && !m.error && !m.muted && m.volume>0 && m.readyState>=2),
-  style:!!document.querySelector('style#stillfeed-style'),
-  banner:!!document.querySelector('[data-stillfeed-hidden="block_ad_banners"]'),
-  shelf:!!document.querySelector('[data-stillfeed-hidden="hide_recommendation_rows"]')
+  style:!!filterStyle,
+  banner:hiddenMatch('block_ad_banners'),
+  shelf:hiddenMatch('hide_recommendation_rows')
 };

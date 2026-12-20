@@ -736,7 +736,7 @@ test('page checks return only fixed boolean flags across the provider registry w
   assert.equal(registry.platforms.length,28);
   for(const p of registry.platforms){
     const w=page('<title>private title</title><input type="search" value="personal query">'+
-      '<a href="/search">Search</a><style id="stillfeed-style"></style><aside data-stillfeed-hidden="block_ad_banners">private</aside>'+
+      '<a href="/search">Search</a><style id="stillfeed-style">[data-stillfeed-hidden]{display:none!important}</style><aside data-stillfeed-hidden="block_ad_banners">private</aside>'+
       '<section data-stillfeed-hidden="hide_recommendation_rows">private</section>',p.base_url);
     const before=w.document.documentElement.outerHTML;
     let actions=0;
@@ -3498,4 +3498,68 @@ test('QF-222 page health reads no field values or activates controls',t=>{
 test('QF-222 native source composes the same shared navigation helpers for page health',()=>{
   assert.match(source,/static let pageCheckScript = pageNavigationSource \+ "\\n" \+ BundledScript\.source\("PageCheck"\)/);
   assert.match(source,/static let pageNavigationSource = closedDialogSource \+ "\\n" \+ BundledScript\.source\("PageDraft"\)/);
+});
+
+test('QF-223 stale visible filter markers do not report hidden content',t=>{
+  const w=page('<style id="stillfeed-style">[data-stillfeed-hidden]{display:none!important}</style>'+
+    '<aside style="display:block!important" data-stillfeed-hidden="block_ad_banners"></aside>'+
+    '<section style="display:block!important" data-stillfeed-hidden="hide_recommendation_rows"></section>');
+  t.after(()=>w.close());
+  assert.equal(w.getComputedStyle(w.document.querySelector('aside')).display,'block');
+  const flags=pageCheck(w);
+  assert.equal(flags.style,true);
+  assert.equal(flags.banner,false);
+  assert.equal(flags.shelf,false);
+  // A stale marker must not mask valid evidence later in the document.
+  const row=w.document.createElement('section');
+  row.setAttribute('data-stillfeed-hidden','hide_recommendation_rows');
+  w.document.body.append(row);
+  assert.equal(pageCheck(w).shelf,true);
+});
+for(const [name,style,disable] of [
+  ['missing','',false],
+  ['empty','<style id="stillfeed-style"></style>',false],
+  ['unrelated','<style id="stillfeed-style">aside{display:none}</style>',false],
+  ['disabled','<style id="stillfeed-style">[data-stillfeed-hidden]{display:none!important}</style>',true]
+]){
+  test('QF-223 '+name+' filter stylesheet is not evidence of a hidden filter match',t=>{
+    const w=page(style+'<aside style="display:none" data-stillfeed-hidden="block_ad_banners"></aside>'+
+      '<section style="display:none" data-stillfeed-hidden="hide_recommendation_rows"></section>');
+    t.after(()=>w.close());
+    if(disable) w.document.querySelector('#stillfeed-style').sheet.disabled=true;
+    const flags=pageCheck(w);
+    assert.equal(flags.style,!!style);
+    assert.equal(flags.banner,false);
+    assert.equal(flags.shelf,false);
+  });
+}
+test('QF-223 real filter hiding is observed without viewport geometry or DOM changes',t=>{
+  const w=page('<style id="stillfeed-style">[data-stillfeed-hidden]{display:none!important}</style>'+
+    '<aside data-stillfeed-hidden="block_ad_banners"></aside>'+
+    '<section data-stillfeed-hidden="hide_recommendation_rows"></section>');
+  t.after(()=>w.close());
+  for(const el of w.document.querySelectorAll('[data-stillfeed-hidden]'))
+    el.getBoundingClientRect=()=>assert.fail('hidden evidence must not require layout geometry');
+  const before=w.document.documentElement.outerHTML;
+  const flags=pageCheck(w);
+  assert.ok(flags.style && flags.banner && flags.shelf);
+  assert.equal(w.document.documentElement.outerHTML,before);
+});
+test('QF-223 nonmatching media stylesheet does not report marked content',t=>{
+  const w=page('<style id="stillfeed-style" media="print">[data-stillfeed-hidden]{display:none!important}</style>'+
+    '<aside style="display:none" data-stillfeed-hidden="block_ad_banners"></aside>');
+  t.after(()=>w.close());
+  w.matchMedia=media=>({matches:media==='screen'});
+  assert.equal(pageCheck(w).banner,false);
+  w.document.querySelector('style').media='screen';
+  assert.equal(pageCheck(w).banner,true);
+});
+test('QF-223 inaccessible stylesheet rules do not suppress other page health flags',t=>{
+  const w=page('<style id="stillfeed-style">[data-stillfeed-hidden]{display:none!important}</style>'+
+    '<input type="search"><aside data-stillfeed-hidden="block_ad_banners"></aside>');
+  t.after(()=>w.close());
+  Object.defineProperty(w.document.querySelector('style'),'sheet',{value:{get cssRules(){throw new Error('unavailable');}}});
+  const flags=pageCheck(w);
+  assert.ok(flags.search && flags.style);
+  assert.equal(flags.banner,false);
 });
