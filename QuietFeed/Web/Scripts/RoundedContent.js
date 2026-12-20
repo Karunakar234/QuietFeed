@@ -66,6 +66,20 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'linkedin' ? `
+    ${root} :is([role="search"],header,.global-nav__search) input:is([type="search"],[role="searchbox"],.search-global-typeahead__input):not(dialog *,[role="dialog"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ${scope} :is(.job-card-container,.jobs-search-results__list-item,.feed-shared-update-v2)${safe} {
+      border-radius: 18px !important;
+      background-clip: padding-box;
+      scroll-margin-block: 12px;
+    }
+    ${scope} [role="tablist"] [role="tab"]${safe} {
+      border-radius: 999px !important;
+    }
+    ` : ''}
     ${id === 'tiktok' ? `
     ${root} :is([role="search"],header) input:is([type="search"],[role="searchbox"],[data-e2e="search-user-input"]):not(dialog *,[role="dialog"] *,[type="password"]) {
       border-radius: 999px !important;
