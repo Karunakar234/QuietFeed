@@ -236,8 +236,8 @@ struct MiniPlayerLayout: Equatable, Sendable {
         let showsTimes: Bool
 
         init(bounds: CGSize, keyboard: Bool, largeText: Bool) {
-            let width = max(0, bounds.width)
-            let height = max(0, bounds.height)
+            let width = bounds.width.isFinite ? max(0, bounds.width) : 0
+            let height = bounds.height.isFinite ? max(0, bounds.height) : 0
             let margin = min(12, width / 12)
             let available = max(0, width - 2 * margin)
             // Keep navigation clear whenever space permits. Release top clearance
@@ -251,7 +251,7 @@ struct MiniPlayerLayout: Equatable, Sendable {
                                           availableWidth: min(available, room * MiniPlayerLayout.aspectRatio))
             let dockWidth = min(540, available)
             let wantsStack = largeText || dockWidth < 360
-            let dockRoom = height - bottom
+            let dockRoom = max(0, height - bottom)
             let dockHeight: CGFloat = wantsStack ? (largeText ? 184 : 144) : 96
             showsTimes = dockWidth >= 280 && !largeText
             let useCompact = dockWidth < 212 || dockRoom < dockHeight
@@ -266,8 +266,9 @@ struct MiniPlayerLayout: Equatable, Sendable {
     static let aspectRatio: CGFloat = 16 / 9
 
     static func size(preferredWidth: CGFloat, availableWidth: CGFloat) -> CGSize {
-        let availableWidth = max(0, availableWidth)
-        let idealWidth = min(max(preferredWidth, minimumWidth), maximumWidth)
+        let availableWidth = availableWidth.isFinite ? max(0, availableWidth) : 0
+        let preferred = preferredWidth.isFinite ? preferredWidth : minimumWidth
+        let idealWidth = min(max(preferred, minimumWidth), maximumWidth)
         let width = min(idealWidth, availableWidth)
         return CGSize(width: width, height: width / aspectRatio)
     }
