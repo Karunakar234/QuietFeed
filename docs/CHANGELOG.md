@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-160 — Coherent playback metadata snapshots (2026-12-19)
+
+Keep YouTube Music track fields coherent, retain available artwork despite empty slots, and suppress descriptive page fields when explicit YouTube watch IDs disagree. Use structured metadata deduplication and retry a fresh snapshot after a bridge delivery failure.
+
 ## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
 
 Protect Twitch chat and Crunchyroll comment-sidebar searches from catalog handoff. Reject horizontally parked shortcut actions while preserving vertically scrolled links and headings. Exclude post-local search controls from read-only page health.

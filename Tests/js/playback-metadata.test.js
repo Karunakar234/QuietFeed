@@ -930,3 +930,93 @@ test('Twitch reports startup diagnostics for a sole detached-owner replacement',
   emit(second,'playing');
   assert.equal(messages.at(-1).metadata.url,w.location.href);
 });
+
+function metadataPage(t,url,session,html='') {
+  const {window:w}=new JSDOM('<title>Page title</title>'+html+'<video></video>',{url,runScripts:'outside-only'});
+  t.after(()=>w.close());
+  const messages=[];
+  w.webkit={messageHandlers:{stillfeed:{postMessage:m=>messages.push(m)}}};
+  if(session) Object.defineProperty(w.navigator,'mediaSession',{value:{metadata:session},configurable:true});
+  w.eval(SOURCE);
+  const video=w.document.querySelector('video');
+  const emit=(event='playing')=>video.dispatchEvent(new w.Event(event));
+  return {w,messages,emit};
+}
+
+const priorPage='<meta property="og:title" content="Old track"><meta property="og:image" content="https://img.example/old.jpg"><meta name="author" content="Old artist">';
+test('QF-160 Music does not borrow creator or artwork from the page for a partial current track',t=>{
+  const {messages,emit}=metadataPage(t,'https://music.youtube.com/watch?v=new',
+    {title:'New track',artist:'  ',artwork:[]},priorPage);
+  emit();
+  assert.equal(messages.at(-1).metadata.title,'New track');
+  assert.equal(messages.at(-1).metadata.creator,'');
+  assert.equal(messages.at(-1).metadata.thumbnail,'');
+});
+
+test('QF-160 Music without a session title uses page fields rather than mixing sources',t=>{
+  const {messages,emit}=metadataPage(t,'https://music.youtube.com/watch?v=existing',
+    {title:'   ',artist:'Unidentified artist',album:'Unidentified album',artwork:[{src:'https://img.example/wrong.jpg'}]},priorPage);
+  emit();
+  const meta=messages.at(-1).metadata;
+  assert.deepEqual([meta.title,meta.creator,meta.thumbnail,meta.album],
+    ['Old track','Old artist','https://img.example/old.jpg','']);
+});
+
+test('QF-160 Music keeps available artwork when the last artwork slot is empty',t=>{
+  const {messages,emit}=metadataPage(t,'https://music.youtube.com/watch?v=new',
+    {title:'New track',artwork:[{src:'https://img.example/current.jpg'},{src:''}]},priorPage);
+  emit();
+  assert.equal(messages.at(-1).metadata.thumbnail,'https://img.example/current.jpg');
+});
+
+test('QF-160 Music metadata fields with literal separators do not collide',t=>{
+  const session={title:'Track',artist:'Artist|Live',album:'Album',artwork:[]};
+  const {messages,emit}=metadataPage(t,'https://music.youtube.com/watch?v=one',session);
+  emit();
+  session.artist='Artist';
+  session.album='Live|Album';
+  emit();
+  assert.equal(messages.at(-1).metadata.creator,'Artist');
+  assert.equal(messages.at(-1).metadata.album,'Live|Album');
+  emit();
+  assert.equal(messages.at(-1).metadata,null,'unchanged metadata remains deduplicated');
+});
+
+for(const url of ['https://m.youtube.com/watch?v=one','https://music.youtube.com/watch?v=one']){
+  test('QF-160 '+new URL(url).hostname+' retries metadata after a bridge send fails',t=>{
+    const {w,messages,emit}=metadataPage(t,url,{title:'Track'});
+    const handler=w.webkit.messageHandlers.stillfeed;
+    handler.postMessage=()=>{throw Error('bridge unavailable');};
+    emit();
+    handler.postMessage=m=>messages.push(m);
+    emit();
+    assert.ok(messages.at(-1).metadata);
+    emit();
+    assert.equal(messages.at(-1).metadata,null);
+  });
+}
+
+test('QF-160 YouTube with explicitly stale watch Open Graph identity does not publish old title or artwork',t=>{
+  const {w,messages,emit}=metadataPage(t,'https://m.youtube.com/watch?v=new',null,
+    '<meta property="og:url" content="https://www.youtube.com/watch?v=old">'+priorPage);
+  emit();
+  const old=messages.at(-1).metadata;
+  assert.deepEqual([old.title,old.creator,old.thumbnail],['','','']);
+  w.document.querySelector('meta[property="og:url"]').content='https://www.youtube.com/watch?v=new&feature=share';
+  w.document.querySelector('meta[property="og:title"]').content='Current video';
+  w.document.querySelector('meta[property="og:image"]').content='https://img.example/current.jpg';
+  w.document.querySelector('meta[name="author"]').content='Current creator';
+  emit();
+  const current=messages.at(-1).metadata;
+  assert.deepEqual([current.title,current.creator,current.thumbnail],['Current video','Current creator','https://img.example/current.jpg']);
+});
+
+test('QF-160 YouTube accepts same explicit watch ID with different host and tracking parameters',t=>{
+  const {messages,emit}=metadataPage(t,'https://m.youtube.com/watch?v=one&list=playlist#details',null,
+    '<meta property="og:url" content="https://www.youtube.com/watch?v=one&feature=share">'+priorPage);
+  emit();
+  const meta=messages.at(-1).metadata;
+  assert.equal(meta.title,'Old track');
+  assert.equal(meta.creator,'Old artist');
+  assert.equal(meta.thumbnail,'https://img.example/old.jpg');
+});

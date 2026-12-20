@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-160 — Coherent playback metadata snapshots (2026-12-19)
+
+148/148 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Seven new fixture regressions failed on baseline and passed after changes; one compatibility fixture confirms same watch ID across host and tracking differences. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
 
 597/597 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twelve new regressions failed on baseline and passed after changes across both registered primary hosts; one compatibility fixture preserves vertically scrolled navigation and headings. Three changed bridge function bodies parse with dependencies; git diff checks passed. First full run lacked an unchanged bundled resource in the partial local checkout, resolved by fetching its exact baseline version before the successful rerun. No native build, live provider, device, VoiceOver or CarPlay tests performed.

@@ -3,23 +3,51 @@
   window.__quietfeedPlaybackStatus = true;
   var lastTime = 0;
   var lastMetadataSignature = '';
+  // Only compare explicit, recognized YouTube watch IDs. Tracking/playlist
+  // parameters are not video identity, and an absent OG URL is not evidence.
+  function watchID(value) {
+    try {
+      var url = new URL(value, location.href);
+      if (url.protocol !== 'https:' || !/(^|\.)youtube\.com$/.test(url.hostname) ||
+          url.pathname.replace(/\/+$/, '') !== '/watch') return null;
+      var ids = url.searchParams.getAll('v');
+      return ids.length === 1 && /^[\p{L}\p{N}_.-]{1,256}$/u.test(ids[0]) &&
+        ids[0] !== '.' && ids[0] !== '..' ? ids[0] : null;
+    } catch (_) { return null; }
+  }
   function metadata(media) {
-    // YouTube Music keeps its document title as "YouTube Music" while a track plays, so the
-    // track comes from the page's Media Session there. Other sites keep the page metadata.
+    // A titled Music session is one coherent snapshot. Missing track fields
+    // must not inherit the previous track's page author, artwork or album.
     var session = location.hostname === 'music.youtube.com' && navigator.mediaSession && navigator.mediaSession.metadata;
-    var art = session && session.artwork && session.artwork.length ? session.artwork[session.artwork.length - 1].src : '';
-    var title = (session && session.title) || document.querySelector('meta[property="og:title"]')?.content || document.title || '';
-    var thumbnail = art || document.querySelector('meta[property="og:image"]')?.content || '';
-    var creator = (session && session.artist) || document.querySelector('meta[name="author"]')?.content || '';
-    // Album is shown only in the transient now-playing state; the page's metadata never carries it.
-    var album = session && typeof session.album === 'string' ? session.album.trim().slice(0, 180) : '';
+    var sessionTitle = typeof session?.title === 'string' ? session.title.trim() : '';
+    var art = '';
+    if (sessionTitle && session.artwork) {
+      for (var i = session.artwork.length - 1; i >= 0; i--) {
+        var src = session.artwork[i]?.src;
+        if (typeof src === 'string' && src.trim()) { art = src.trim(); break; }
+      }
+    }
+    var stalePage = false;
+    if (!sessionTitle && /(^|\.)youtube\.com$/.test(location.hostname)) {
+      var currentID = watchID(location.href);
+      var declaredURL = document.querySelector('meta[property="og:url"]')?.content;
+      var declaredID = declaredURL ? watchID(declaredURL) : null;
+      stalePage = !!(currentID && declaredID && currentID !== declaredID);
+    }
+    // While explicit page identity disagrees, do not attach its descriptive
+    // fields to the new video. Keep status/progress reporting independent.
+    var title = sessionTitle || (stalePage ? '' : document.querySelector('meta[property="og:title"]')?.content || document.title || '');
+    var thumbnail = sessionTitle ? art : (stalePage ? '' : document.querySelector('meta[property="og:image"]')?.content || '');
+    var creator = sessionTitle ? (typeof session.artist === 'string' ? session.artist.trim() : '') :
+      (stalePage ? '' : document.querySelector('meta[name="author"]')?.content || '');
+    // Album is shown only in the transient now-playing state.
+    var album = sessionTitle && typeof session.album === 'string' ? session.album.trim().slice(0, 180) : '';
     var duration = media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
     var type = media && media.tagName === 'AUDIO' ? 'audio' : 'video';
-    var signature = [location.href, title, thumbnail, creator, album, Math.round(duration), type].join('|');
+    var signature = JSON.stringify([location.href, title, thumbnail, creator, album, Math.round(duration), type]);
     if (signature === lastMetadataSignature) return null;
-    lastMetadataSignature = signature;
-    return { url: location.href, title: title, thumbnail: thumbnail,
-      creator: creator, album: album, duration: duration, mediaType: type };
+    return { signature: signature, value: { url: location.href, title: title, thumbnail: thumbnail,
+      creator: creator, album: album, duration: duration, mediaType: type } };
   }
   // A feed can keep the previous video in the DOM after the next one starts.
   // Only a real playing event can take over from a still-playing element.
@@ -191,8 +219,10 @@
         airPlayVideoRouted: activeMedia?.deref() === media && routedVideo(media),
         // Standard MediaError code (1-4) only; never the message, which can carry URLs.
         errorCode: status === 'error' && media && media.error ? media.error.code : 0,
-        metadata: pageMetadata
+        metadata: pageMetadata?.value ?? null
       });
+      // A transient delivery failure must not consume a fresh snapshot.
+      if (pageMetadata) lastMetadataSignature = pageMetadata.signature;
     } catch (e) {}
   }
   document.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', function (e) {

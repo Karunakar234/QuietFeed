@@ -1,5 +1,9 @@
 # Media Library
 
+## QF-160 — Coherent playback metadata snapshots (2026-12-19)
+
+PlaybackStatus treats a nonblank YouTube Music Media Session title as the source of one coherent track snapshot; missing artist/art/album remain absent rather than being taken from unrelated page fields. Untitled sessions fall back to page metadata. Artwork selection keeps the last nonblank entry. For page fallback on YouTube hosts, only explicit valid HTTPS /watch IDs are compared with og:url; disagreement suppresses descriptive fields, while progress/status continue. The same ID across host/query variants stays valid. Missing or unrecognized OG identity does not prove staleness; other routes and the explicit Save Current Page path are unchanged. Structured signatures avoid delimiter collisions and are committed only after a successful bridge post. Existing native canonical-key and account ownership checks remain in place. Native callback timing and actual saved/history updates remain device-only verification.
+
 ## QF-084 — Phase 1 media identity and profile isolation (2026-12-13)
 
 The app and Share extension use SharedWatchLaterValidator. Content hosts exclude unrelated authentication domains. A provider-specific identifier is required to record playback. A supported ordinary link can still be bookmarked. Rules reflect known URL shapes and need testing with real regional links.

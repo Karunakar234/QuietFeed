@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-160 — Coherent playback metadata snapshots (2026-12-19)
+
+Continue phase-15 provider metadata review with Facebook and Instagram. Review recognized post/Reels identities, page metadata ownership across route changes, saved references and account-scoped history; reproduce defects before changing code. Revisit explicit Save Current Page metadata and native callback ownership separately where testable without an iOS build. On a signed-in iPhone verify YouTube/Music now-playing title, artist, artwork, album, track changes, history and saved metadata, provider controls, filters, mini-player, background audio and VoiceOver. Keep earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation pending (modules/CARPLAY.md).
+
 ## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
 
 Start the next independent roadmap pass (phase 15, metadata and library): review recognized provider title/episode identities, app-owned saved media/history and privacy-safe metadata handoff. Prioritize YouTube and YouTube Music before rotating across the registry; reproduce defects, avoid fabricated metadata and preserve stored user data. On signed-in iPhone verify Twitch and Crunchyroll catalog versus discussion search, shortcut behavior, live/VOD/episode playback, original controls, filters, mini-player, Twitch background audio and VoiceOver. The previous search/navigation source rotation covered 28 registered providers; live acceptance, earlier device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
