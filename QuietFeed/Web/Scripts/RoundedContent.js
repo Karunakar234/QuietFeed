@@ -66,6 +66,15 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'disney_plus' ? `
+    ${scope} :is([data-testid="content-tile"],[data-testid="poster"],a[href*="/movies/"],a[href*="/series/"]) img${artwork}${safe} {
+      border-radius: 14px !important;
+    }
+    ${root} :is([role="search"],main) input:is([type="search"],[role="searchbox"]):not(dialog *,[role="dialog"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ` : ''}
     ${id === 'amazon_prime' ? `
     ${scope} :is([data-automation-id="title-card"],[data-testid="title-card"]) img${artwork}${safe} {
       border-radius: 14px !important;
