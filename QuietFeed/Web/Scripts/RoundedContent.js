@@ -33,6 +33,7 @@
   const fallback = id === 'youtube' || id === 'youtube_music'
     ? ':not(:has(style#qf-youtube-style,style#qf-youtube-music-style))' : '';
   const root = 'html[data-qf-rounded-page]:not(:has(input[type="password"],input[autocomplete="one-time-code"]))' + fallback;
+  const regionalCatalogue = ['aha','etv_win','sun_nxt','zee5'].includes(id);
   const streamingCatalogue = ['netflix','amazon_prime','disney_plus','hulu','hbo_max','paramount_plus','peacock'].includes(id);
   const scope = root + ' :is(main,[role="main"],[role="feed"],[role="grid"],[data-testid="shelf"],#contents,ytm-app,ytmusic-app)';
   const safe = ':not(dialog *,[role="dialog"] *,[aria-modal="true"] *,[role="menu"] *,[role="navigation"] *,nav *,form *,[contenteditable="true"] *,[data-quietfeed-reel-pager] *)';
@@ -65,6 +66,15 @@
     ${card} :is(img[sizes],img[width="100%"],[data-type="image"] img, [data-visualcompletion="media-vc-image"])${artwork}${safe} {
       border-radius: 14px !important;
       max-width: 100%;
+    }
+    ` : ''}
+    ${regionalCatalogue ? `
+    ${scope} :is(a[href*="/movie/"],a[href*="/movies/"],a[href*="/episode/"],a[href*="/episodes/"],a[href*="/webseries/"],a[href*="/web-series/"],a[href*="/tv-shows/"],a[href*="/detail/"]) img${artwork}${safe} {
+      border-radius: 14px !important;
+    }
+    ${root} :is([role="search"],main,header) input:is([type="search"],[role="searchbox"]):not(dialog *,[role="dialog"] *,[aria-modal="true"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
     }
     ` : ''}
     ${id === 'peacock' ? `
@@ -332,7 +342,7 @@
     const blocked = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth2?|authorize|password|checkout|payment|register|callback|accounts?|billing|purchase|wallet|security|reset-password|messages|direct|chat|settings)(?:[/?#]|$)/i.test(path);
     document.documentElement.toggleAttribute('data-qf-short-video',
       /^\/(?:reels?|shorts)(?:\/|$)/i.test(location.pathname) || (id === 'tiktok' && /^\/(?:foryou|following|video|@[^/]+\/video)(?:\/|$)/i.test(location.pathname)) || (id === 'tiktok' && location.pathname === '/'));
-    const playbackRoute = streamingCatalogue && /(?:^|\/)(?:watch|play|playback|player)(?:\/|$)/i.test(location.pathname);
+    const playbackRoute = (streamingCatalogue || regionalCatalogue) && /(?:^|\/)(?:watch|play|playback|player)(?:\/|$)/i.test(location.pathname);
     document.documentElement.toggleAttribute('data-qf-rounded-page',
       !blocked && !playbackRoute && !document.fullscreenElement && !document.webkitFullscreenElement && !nativeVideo?.isConnected);
   }
