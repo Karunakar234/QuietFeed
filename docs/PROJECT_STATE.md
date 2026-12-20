@@ -1,5 +1,9 @@
 # Project State
 
+## QF-166 — Regional streaming metadata ownership (2026-12-20)
+
+PlaybackStatus now recognizes aha, ETV Win, Sun NXT and ZEE5 using the existing SharedWatchLaterValidator full-tail content shapes. Same-provider, same-kind explicit Open Graph identity contradictions suppress descriptive metadata while leaving status reporting independent. Source commit de8ea3a; regression fixtures, native history attribution and signed-in device verification remain pending. No build executed or provider controls, authentication, DRM or filters changed.
+
 ## QF-165 — On-demand episode metadata ownership (2026-12-20)
 
 Phase-15 Hulu, HBO Max/Max, Paramount+ and Peacock review reproduced playback progress being dropped across recognized same-content URL aliases and descriptive fields from a different explicit Open Graph content ID being attached to the current episode. PlaybackStatus now recognizes Hulu watch/movie/series and Paramount+ video/movies ID-after-marker shapes; HBO Max and Peacock retain the full validated content tail, including series parents. HBO Max and Max domains share a provider key. A different recognized same-provider, same-kind OG ID withholds title/creator/artwork until metadata catches up; unrelated hosts, affiliated non-content hosts, unresolved IDs and different kinds remain inconclusive. Existing preview, retained-player, catalog and visibility guards remain; invalid paths fall back to pathname. Disney+ shares the same unchanged tail rule. No account storage, provider controls, UI, DRM or filter changes. Native page-save and history attribution, same-path episode changes and live metadata timing remain unverified.
