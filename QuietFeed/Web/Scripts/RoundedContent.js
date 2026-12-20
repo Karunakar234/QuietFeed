@@ -374,12 +374,19 @@
   document.addEventListener('webkitendfullscreen', () => { nativeVideo = null; sync(); }, true);
   // Observe route changes without wrapping the provider's history functions.
   let lastPath = location.pathname + location.hash;
+  let routeSyncQueued = false;
   new MutationObserver(() => {
-    if (!window.document) return;
-    if (lastPath !== location.pathname + location.hash || (nativeVideo && !nativeVideo.isConnected)) {
+    if (!window.document || routeSyncQueued) return;
+    if (lastPath === location.pathname + location.hash && !(nativeVideo && !nativeVideo.isConnected)) return;
+    routeSyncQueued = true;
+    const flush = () => {
+      routeSyncQueued = false;
+      if (!window.document) return;
       if (!nativeVideo?.isConnected) nativeVideo = null;
       sync();
-    }
+    };
+    if (document.hidden || !window.requestAnimationFrame) flush();
+    else window.requestAnimationFrame(flush);
   }).observe(document.documentElement, { childList: true, subtree: true });
   sync();
 })();
