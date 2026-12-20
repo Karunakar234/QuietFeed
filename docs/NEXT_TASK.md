@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-163 — Coherent music dock metadata (2026-12-19)
+
+Continue phase-15 metadata and library review for Netflix, Prime Video and Disney+. Inspect recognized title/episode keys, descriptive page metadata ownership across playback transitions, explicit Open Graph contradictions and account-scoped history; reproduce before modifying. Preserve continuous playback, provider controls and DRM. Native explicit Save Current Page and music history attribution while browsing remain separate device/native checks; do not infer track identity from display text. On signed-in iPhone verify Spotify, Pandora, Amazon Music and YouTube Music dock title/artist/artwork, same-title transitions, browsing with continuous audio, original controls, sign-in, filters, background playback, history and VoiceOver. Earlier provider checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).
+
 ## QF-162 — Social post aliases and metadata ownership (2026-12-19)
 
 Continue phase-15 metadata and library review with Spotify, Pandora and Amazon Music. Inspect recognized music/episode identities, continuous playback during browsing, source-coherent metadata and account-scoped history; reproduce defects before changing code and avoid interrupting actual continuous music. Revisit explicit Save Current Page/native callback ownership separately when independently testable. On signed-in iPhone verify X, Threads, Reddit, TikTok and LinkedIn route aliases, post/video transitions, real metadata arrival, history, original controls, sign-in, filters and VoiceOver. Keep earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation pending (modules/CARPLAY.md).

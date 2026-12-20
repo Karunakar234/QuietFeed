@@ -152,10 +152,21 @@ const previous=control(spec.previous), next=control(spec.next);
 const metadata=navigator.mediaSession?.metadata;
 const text=sel=>detail(sel)?.textContent?.trim() || '';
 const titleNode=detail(spec.title);
-const title=(titleNode?.textContent?.trim() || metadata?.title || '').slice(0,200);
-const artist=(text(spec.artist) || metadata?.artist || '').slice(0,200);
+// DOM and Media Session can update at different times during a track change.
+// Prefer the player title and only supplement its details when the session
+// agrees; if the player has no title, use the session as a coherent fallback.
+const clean=value=>typeof value==='string' ? value.trim() : '';
+const domTitle=clean(titleNode?.textContent), sessionTitle=clean(metadata?.title);
+const domArtist=text(spec.artist), sessionArtist=clean(metadata?.artist);
+const matchingSession=!!domTitle && domTitle===sessionTitle &&
+  (!domArtist || !sessionArtist || domArtist===sessionArtist);
+const useSession=!domTitle || matchingSession;
+const title=(domTitle || sessionTitle).slice(0,200);
 if (!title) return invalidate();
-const artwork=(detail('img')?.src || metadata?.artwork?.[0]?.src || '').slice(0,2000);
+const sessionArtwork=useSession ?
+  Array.from(metadata?.artwork || []).map(item=>clean(item?.src)).find(Boolean) || '' : '';
+const artist=((domTitle ? domArtist : '') || (useSession ? sessionArtist : '')).slice(0,200);
+const artwork=((domTitle ? clean(detail('img')?.src) : '') || sessionArtwork).slice(0,2000);
 // YouTube Music can retain the old video under the same player while a track
 // changes. Never seek the first DOM match when ownership is ambiguous. A sole
 // hidden video is valid for audio mode, so visibility only breaks a tie.

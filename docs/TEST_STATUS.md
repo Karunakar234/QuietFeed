@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-163 — Coherent music dock metadata (2026-12-19)
+
+621/621 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty new regressions failed on baseline and passed after fixes; four compatibility fixtures confirm unchanged full DOM metadata and transport token continuity while browsing. All 24 new cases passed, covering Spotify, Pandora, Amazon Music and YouTube Music. The bundled PlayerAction function body parses with ClosedDialog; git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-162 — Social post aliases and metadata ownership (2026-12-19)
 
 179/179 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Fourteen new regressions failed on baseline and passed after the fix; two compatibility fixtures retain Reddit comment-route and TikTok same-video continuity. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

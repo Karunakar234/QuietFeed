@@ -3350,3 +3350,75 @@ test('QF-159 vertically scrolled navigation and headings remain reachable',t=>{
   assert.deepEqual(siteItems(w,false,'Continue Watching'),['Continue Watching']);
   assert.equal(scrolls,1);
 });
+
+const dockArtist = {
+  spotify:'<span data-testid="context-item-info-subtitles">DOM artist</span>',
+  amazon_music:'<span id="nowPlayingSubtitle">DOM artist</span>',
+  pandora:'<span data-qa="playing_artist_name">DOM artist</span>',
+  youtube_music:'<span class="byline">DOM artist</span>'
+};
+for (const [service,host,html] of dockFixtures) {
+  const setup = (t,metadata) => {
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    Object.defineProperty(w.navigator,'mediaSession',{value:{metadata}});
+    return w;
+  };
+  const inspect = async w=>JSON.parse(await command(w,service,'inspect'));
+  test('QF-163 '+service+' does not borrow fields from a different session title',async t=>{
+    const w=setup(t,{title:'Old song',artist:'Old artist',artwork:[{src:'https://example.org/old.jpg'}]});
+    const state=await inspect(w);
+    assert.equal(state.title,'Song');
+    assert.equal(state.artist,'');
+    assert.equal(state.artwork,'');
+  });
+
+  test('QF-163 '+service+' does not borrow fields from an untitled session',async t=>{
+    const w=setup(t,{title:'   ',artist:'Old artist',artwork:[{src:'https://example.org/old.jpg'}]});
+    const state=await inspect(w);
+    assert.equal(state.title,'Song');
+    assert.equal(state.artist,'');
+    assert.equal(state.artwork,'');
+  });
+
+  test('QF-163 '+service+' session fallback does not combine stale DOM details',async t=>{
+    const w=setup(t,{title:'New song',artist:'New artist',artwork:[{src:'https://example.org/new.jpg'}]});
+    const bar=w.document.body.firstElementChild;
+    bar.querySelector('b').textContent=' ';
+    bar.insertAdjacentHTML('beforeend',dockArtist[service]+'<img src="https://example.org/old.jpg">');
+    const state=await inspect(w);
+    assert.equal(state.title,'New song');
+    assert.equal(state.artist,'New artist');
+    assert.equal(state.artwork,'https://example.org/new.jpg');
+  });
+
+  test('QF-163 '+service+' skips empty session artwork slots for a matching title',async t=>{
+    const w=setup(t,{title:' Song ',artist:'Session artist',artwork:[{src:''},{src:'https://example.org/new.jpg'}]});
+    const state=await inspect(w);
+    assert.equal(state.title,'Song');
+    assert.equal(state.artist,'Session artist');
+    assert.equal(state.artwork,'https://example.org/new.jpg');
+  });
+
+  test('QF-163 '+service+' does not borrow artwork when same-title artists disagree',async t=>{
+    const w=setup(t,{title:'Song',artist:'Other artist',artwork:[{src:'https://example.org/old.jpg'}]});
+    w.document.body.firstElementChild.insertAdjacentHTML('beforeend',dockArtist[service]);
+    const state=await inspect(w);
+    assert.equal(state.title,'Song');
+    assert.equal(state.artist,'DOM artist');
+    assert.equal(state.artwork,'');
+  });
+
+  test('QF-163 '+service+' retains complete DOM metadata during catalog navigation',async t=>{
+    const w=setup(t,{title:'Old song',artist:'Old artist',artwork:[{src:'https://example.org/old.jpg'}]});
+    w.document.body.firstElementChild.insertAdjacentHTML('beforeend',dockArtist[service]+'<img src="https://example.org/current.jpg">');
+    const before=await inspect(w);
+    w.history.pushState({},'','/search');
+    const after=await inspect(w);
+    assert.equal(after.title,'Song');
+    assert.equal(after.artist,'DOM artist');
+    assert.equal(after.artwork,'https://example.org/current.jpg');
+    assert.equal(after.token,before.token);
+    assert.equal(await command(w,service,'toggle',0,after.token),'ok');
+  });
+}

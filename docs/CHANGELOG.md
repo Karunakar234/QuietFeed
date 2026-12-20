@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-163 — Coherent music dock metadata (2026-12-19)
+
+Prevent the shared music dock from mixing old Media Session fields with new DOM titles or stale DOM details with session-only titles. Keep compatible matching metadata, skip empty artwork slots and preserve complete player snapshots and controls during catalog browsing.
+
 ## QF-162 — Social post aliases and metadata ownership (2026-12-19)
 
 Align social post playback and metadata ownership for X, Threads, Reddit, TikTok and LinkedIn with recognized library keys. Preserve same-ID route aliases, reject stale/hidden contenders on identity changes, and suppress descriptive page metadata when explicit same-provider IDs disagree.

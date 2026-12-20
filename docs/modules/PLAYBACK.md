@@ -1,5 +1,9 @@
 # Playback
 
+## QF-163 — Coherent music dock metadata (2026-12-19)
+
+The shared PlayerAction dock (Spotify, Pandora, Amazon Music, YouTube Music) prefers the DOM player title and its fields. A trimmed nonblank matching session title, with no explicit conflict between available artists, permits filling missing artist/artwork; a missing DOM title uses session-only fields. Blank artwork entries are skipped; missing data remains empty. Matching strings are a compatibility heuristic and cannot disambiguate all same-title tracks. The token still follows the existing player/control/media identity checks, and navigation alone does not stop continuous music. No media commands, route policy, credentials or history storage changed. Native history can still associate playback with a browsed recognized page rather than a continuously playing item; accurate track identity and callback ordering require further evidence and device validation.
+
 ## QF-151 — Twitch live, VOD and clip playback ownership (2026-12-19)
 
 Twitch now shares the streaming route/preview/visibility and recycled-pin status guards. On its registered domain compare recognized videos/clip marker plus ID (as in WatchLaterHandoff) or fall back to the pathname; clips.twitch.tv uses the standalone clip pathname. The guard ignores query, fragment and trailing slash changes, including same-page chat presentation, while requiring fresh playing after switching known content or browsing paths if the old player remains connected. A current hidden owner remains eligible to report progress. This does not pause, start or reroute media. Actual path-based chat navigation and continuous live changes without a new playing event may defer status; the provider-owned background audio policy is unchanged and live behavior remains unverified.
