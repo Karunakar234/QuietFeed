@@ -1,5 +1,9 @@
 # Media Library
 
+## QF-161 — Social content identity and metadata ownership (2026-12-19)
+
+PlaybackStatus now uses recognized Facebook keys for watch/video.php v queries, reel/videos aliases and posts; Instagram p/reel/tv kinds remain distinct, matching the saved-library validator’s known identity shapes. Identity changes require new playback while same-ID host/path/query aliases preserve continuity; unrecognized routes retain pathname guards. On these two provider domains, an explicitly different recognized same-provider og:url suppresses title/creator/artwork until it matches; missing/unresolved or cross-provider OG references do not establish staleness. Account-scoped native persistence and explicit Save Current Page are unchanged. This is fixture-backed bridge behavior, not a guarantee of live provider metadata timing or native history correctness.
+
 ## QF-160 — Coherent playback metadata snapshots (2026-12-19)
 
 PlaybackStatus treats a nonblank YouTube Music Media Session title as the source of one coherent track snapshot; missing artist/art/album remain absent rather than being taken from unrelated page fields. Untitled sessions fall back to page metadata. Artwork selection keeps the last nonblank entry. For page fallback on YouTube hosts, only explicit valid HTTPS /watch IDs are compared with og:url; disagreement suppresses descriptive fields, while progress/status continue. The same ID across host/query variants stays valid. Missing or unrecognized OG identity does not prove staleness; other routes and the explicit Save Current Page path are unchanged. Structured signatures avoid delimiter collisions and are committed only after a successful bridge post. Existing native canonical-key and account ownership checks remain in place. Native callback timing and actual saved/history updates remain device-only verification.

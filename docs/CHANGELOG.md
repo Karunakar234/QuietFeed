@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-161 — Social content identity and metadata ownership (2026-12-19)
+
+Align Facebook video and Instagram post/Reels/TV status ownership with recognized saved-library identities. Reject stale progress after content changes and hidden Instagram contenders, preserve same-ID aliases, and suppress old descriptive page fields when explicit same-provider Open Graph IDs disagree.
+
 ## QF-160 — Coherent playback metadata snapshots (2026-12-19)
 
 Keep YouTube Music track fields coherent, retain available artwork despite empty slots, and suppress descriptive page fields when explicit YouTube watch IDs disagree. Use structured metadata deduplication and retry a fresh snapshot after a bridge delivery failure.

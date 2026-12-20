@@ -1020,3 +1020,81 @@ test('QF-160 YouTube accepts same explicit watch ID with different host and trac
   assert.equal(meta.creator,'Old artist');
   assert.equal(meta.thumbnail,'https://img.example/old.jpg');
 });
+
+for(const [name,url,next] of [
+  ['Facebook watch query','https://m.facebook.com/watch?v=123','/watch?v=456'],
+  ['Facebook video.php query','https://www.facebook.com/video.php?v=123','/video.php?v=456'],
+  ['Instagram reel','https://www.instagram.com/reel/first/','/reel/second/'],
+  ['Instagram post','https://www.instagram.com/p/first/','/p/second/'],
+  ['Instagram TV','https://www.instagram.com/tv/first/','/tv/second/'],
+  ['Instagram route kind','https://www.instagram.com/p/shared/','/reel/shared/'],
+  ['Instagram catalog return','https://www.instagram.com/reel/first/','/']
+]){
+  test('QF-161 '+name+' rejects old progress until new playback',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    for(const event of ['timeupdate','waiting','pause','error','webkitcurrentplaybacktargetiswirelesschanged']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1,'old status must not be relabeled as the new content');
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+}
+
+for(const [name,url,alias] of [
+  ['Facebook canonical video alias','https://m.facebook.com/reel/123/','/watch?v=123&ref=share'],
+  ['Instagram canonical reel alias','https://www.instagram.com/reel/first/','/example/reel/first/?igsh=tracking']
+]){
+  test('QF-161 '+name+' preserves progress for the same identity',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',alias);
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+  });
+}
+
+for(const [name,url,oldURL,currentURL] of [
+  ['Facebook','https://m.facebook.com/watch?v=456','https://www.facebook.com/reel/123/','https://www.facebook.com/example/videos/456/'],
+  ['Instagram','https://www.instagram.com/reel/second/','https://www.instagram.com/reel/first/','https://www.instagram.com/example/reel/second/?igsh=tracking']
+]){
+  test('QF-161 '+name+' does not attach descriptive fields with an explicitly different identity',t=>{
+    const {w,messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+oldURL+'">'+priorPage);
+    emit();
+    const stale=messages.at(-1).metadata;
+    assert.deepEqual([stale.title,stale.creator,stale.thumbnail],['','','']);
+    w.document.querySelector('meta[property="og:url"]').content=currentURL;
+    w.document.querySelector('meta[property="og:title"]').content='Current content';
+    w.document.querySelector('meta[property="og:image"]').content='https://img.example/current.jpg';
+    w.document.querySelector('meta[name="author"]').content='Current creator';
+    emit();
+    const current=messages.at(-1).metadata;
+    assert.deepEqual([current.title,current.creator,current.thumbnail],['Current content','Current creator','https://img.example/current.jpg']);
+  });
+}
+
+test('QF-161 Instagram rejects a hidden retained player on a new post',t=>{
+  const {w,first,second,messages,emit}=playbackPair(t,'https://www.instagram.com/p/first/');
+  emit(first,'playing');
+  w.history.pushState({},'','/p/second/');
+  second.hidden=true;
+  emit(second,'playing');
+  assert.equal(messages.length,1);
+  second.hidden=false;
+  emit(second,'playing');
+  assert.equal(messages.at(-1).position,71);
+});
+
+for(const declared of ['https://www.facebook.com/reel/123/','https://www.instagram.com/','https://www.instagram.com/reel/']){
+  test('QF-161 Instagram retains page fallback for unrelated or unresolved OG identity '+declared,t=>{
+    const {messages,emit}=metadataPage(t,'https://www.instagram.com/reel/current/',null,
+      '<meta property="og:url" content="'+declared+'">'+priorPage);
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Old track');
+    assert.equal(messages.at(-1).metadata.creator,'Old artist');
+  });
+}

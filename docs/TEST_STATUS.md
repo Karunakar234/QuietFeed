@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-161 — Social content identity and metadata ownership (2026-12-19)
+
+163/163 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Eleven new regressions failed on baseline and passed after fixes; four compatibility cases cover same-ID Instagram alias and unrelated/unresolved OG identity. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-160 — Coherent playback metadata snapshots (2026-12-19)
 
 148/148 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Seven new fixture regressions failed on baseline and passed after changes; one compatibility fixture confirms same watch ID across host and tracking differences. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

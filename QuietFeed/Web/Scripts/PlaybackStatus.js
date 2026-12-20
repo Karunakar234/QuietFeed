@@ -3,6 +3,9 @@
   window.__quietfeedPlaybackStatus = true;
   var lastTime = 0;
   var lastMetadataSignature = '';
+  function validID(id) {
+    return !!id && id.length <= 256 && id !== '.' && id !== '..' && /^[\p{L}\p{N}_.-]+$/u.test(id);
+  }
   // Only compare explicit, recognized YouTube watch IDs. Tracking/playlist
   // parameters are not video identity, and an absent OG URL is not evidence.
   function watchID(value) {
@@ -11,8 +14,7 @@
       if (url.protocol !== 'https:' || !/(^|\.)youtube\.com$/.test(url.hostname) ||
           url.pathname.replace(/\/+$/, '') !== '/watch') return null;
       var ids = url.searchParams.getAll('v');
-      return ids.length === 1 && /^[\p{L}\p{N}_.-]{1,256}$/u.test(ids[0]) &&
-        ids[0] !== '.' && ids[0] !== '..' ? ids[0] : null;
+      return ids.length === 1 && validID(ids[0]) ? ids[0] : null;
     } catch (_) { return null; }
   }
   function metadata(media) {
@@ -28,11 +30,15 @@
       }
     }
     var stalePage = false;
-    if (!sessionTitle && /(^|\.)youtube\.com$/.test(location.hostname)) {
-      var currentID = watchID(location.href);
+    if (!sessionTitle && (youtubeHost || facebookHost || instagramHost)) {
+      var identity = youtubeHost ? watchID : socialContentKey;
+      var currentID = identity(location.href);
       var declaredURL = document.querySelector('meta[property="og:url"]')?.content;
-      var declaredID = declaredURL ? watchID(declaredURL) : null;
-      stalePage = !!(currentID && declaredID && currentID !== declaredID);
+      var declaredID = declaredURL ? identity(declaredURL) : null;
+      // A cross-provider link or an unresolved share URL is not proof of
+      // staleness. Compare only recognized identities within this provider.
+      stalePage = !!(currentID && declaredID && currentID !== declaredID &&
+        (youtubeHost || currentID.split(':')[0] === declaredID.split(':')[0]));
     }
     // While explicit page identity disagrees, do not attach its descriptive
     // fields to the new video. Keep status/progress reporting independent.
@@ -55,7 +61,10 @@
   // Social post routes can change while the old inline video remains connected.
   // Scope this guard to the reviewed providers; continuous music/watch sessions
   // may intentionally keep playing through URL changes.
-  var socialPostHost = /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com|facebook\.com)$/.test(location.hostname);
+  var facebookHost = /(^|\.)facebook\.com$/.test(location.hostname);
+  var instagramHost = /(^|\.)instagram\.com$/.test(location.hostname);
+  var socialPostHost = facebookHost || instagramHost ||
+    /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com)$/.test(location.hostname);
   // The reviewed streaming providers also retain the previous episode player
   // during same-document navigation. Prime's episode/ASIN query can identify
   // a different title even when its pathname does not change.
@@ -75,20 +84,44 @@
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
   // Match the ID-after-marker form used by WatchLaterHandoff. The
   // last marker and its kind are significant; the trailing display slug is not.
-  function contentAfter(path, markers) {
+  function contentAfter(path, markers, kind) {
     var parts;
     try { parts = path.split('/').filter(Boolean).map(decodeURIComponent); }
     catch (_) { return null; }
     for (var i = parts.length - 1; i >= 0; i--) {
       if (markers.indexOf(parts[i]) === -1) continue;
       var id = parts[i + 1];
-      return id && id.length <= 256 && id !== '.' && id !== '..' &&
-        /^[\p{L}\p{N}_.-]+$/u.test(id) ? parts[i] + ':' + id : null;
+      return validID(id) ? (kind || parts[i]) + ':' + id : null;
     }
+    return null;
+  }
+  // Align these known route shapes with SharedWatchLaterValidator. Facebook
+  // video aliases share one identity; Instagram post/reel/TV kinds stay distinct.
+  function socialContentKey(value) {
+    try {
+      var url = new URL(value, location.href);
+      if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+      var key = null;
+      if (/(^|\.)facebook\.com$/.test(url.hostname)) {
+        var first = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] || '');
+        if (first === 'watch' || first === 'video.php') {
+          var ids = url.searchParams.getAll('v');
+          key = ids.length === 1 && validID(ids[0]) ? 'video:' + ids[0] : null;
+        } else {
+          key = contentAfter(url.pathname, ['videos','reel'], 'video') || contentAfter(url.pathname, ['posts']);
+        }
+        return key ? 'facebook:' + key : null;
+      }
+      if (/(^|\.)instagram\.com$/.test(url.hostname)) {
+        key = contentAfter(url.pathname, ['p','reel','tv']);
+        return key ? 'instagram:' + key : null;
+      }
+    } catch (_) {}
     return null;
   }
   function routeKey() {
     var path = location.pathname.replace(/\/+$/, '') || '/';
+    if (facebookHost || instagramHost) return socialContentKey(location.href) || path;
     if (liveGuideHost) {
       // A guide or catalogue without a known media ID need not replace a live player.
       return contentAfter(path, tubiHost ? ['movies', 'tv-shows'] : ['live-tv', 'movies', 'episodes']);
