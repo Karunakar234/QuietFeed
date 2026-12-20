@@ -66,6 +66,20 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'tiktok' ? `
+    ${root} :is([role="search"],header) input:is([type="search"],[role="searchbox"],[data-e2e="search-user-input"]):not(dialog *,[role="dialog"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ${root} [data-e2e="recommend-list-item-container"]${safe} {
+      border-radius: 0 !important;
+      box-shadow: none;
+      outline: none;
+    }
+    ${root} [data-e2e="recommend-list-item-container"] video${safe} {
+      border-radius: 0 !important;
+    }
+    ` : ''}
     ${id === 'threads' ? `
     ${root} :is([role="search"],main) input:is([type="search"],[role="searchbox"]):not(dialog *,[role="dialog"] *,[type="password"],[contenteditable="true"] *) {
       border-radius: 999px !important;
