@@ -216,7 +216,9 @@ final class PlayerSession {
         let removable = cachedSessions.values
             .filter { !$0.summary.isPinned && !$0.summary.isPlayingMedia }
             .map(\.summary.key)
-        removable.forEach(evict)
+        guard !removable.isEmpty else { return }
+        removable.forEach { evict($0, refresh: false) }
+        refreshSessionSummaries()
     }
 
     /// Whether `model` is the page kept in the background, so closing mustn't shut it down.
@@ -356,7 +358,7 @@ final class PlayerSession {
     }
 
     func closeInactiveSessions() {
-        cachedSessions.keys.filter { cachedSessions[$0]?.summary.isPinned == false }.forEach(evict)
+        cachedSessions.keys.filter { cachedSessions[$0]?.summary.isPinned == false }.forEach { evict($0) }
         restoredSessionSummaries = restoredSessionSummaries.filter { $0.value.isPinned }
         refreshSessionSummaries()
     }
@@ -421,16 +423,16 @@ final class PlayerSession {
         }
     }
 
-    private func evict(_ key: BrowserSessionKey) {
+    private func evict(_ key: BrowserSessionKey, refresh: Bool = true) {
         guard var cached = cachedSessions.removeValue(forKey: key) else { return }
         _ = cached.stateMachine.handle(.evict)
         cached.model.shutdown()
         webViewEvictionCount += 1
-        refreshSessionSummaries()
+        if refresh { refreshSessionSummaries() }
     }
 
     private func removeCachedSessions(where shouldRemove: (BrowserSessionKey) -> Bool) {
-        cachedSessions.keys.filter(shouldRemove).forEach(evict)
+        cachedSessions.keys.filter(shouldRemove).forEach { evict($0) }
         let restoredKeys = restoredSessionSummaries.keys.filter(shouldRemove)
         for key in restoredKeys { restoredSessionSummaries[key] = nil }
         if !restoredKeys.isEmpty { refreshSessionSummaries() }
