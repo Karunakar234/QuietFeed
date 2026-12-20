@@ -340,6 +340,9 @@
       [${PAGER}] { scroll-snap-type: y mandatory !important; overscroll-behavior-y: contain !important;
         scroll-behavior: auto !important; overflow-x: hidden !important; touch-action: pan-y !important; }
       [${PAGER}] > * { scroll-snap-align: start !important; scroll-snap-stop: always !important; box-sizing: border-box !important; }
+      [${PAGER}] { scroll-padding-block: 0 !important; }
+      [${PAGER}] > * { scroll-margin-block: 0 !important; }
+      [${PAGER}] video[${COVER}] { border-radius: 0 !important; }
       [${PAGER}][${SHEET_LOCK}] { overflow-y: hidden !important; }
       [${PAGER}] :is(button, [role="button"]):is([aria-label^="like" i], [aria-label^="unlike" i], [aria-label^="remove like" i],
         [aria-label^="comment" i], [aria-label^="share" i], [aria-label^="send" i], [aria-label^="save" i],
