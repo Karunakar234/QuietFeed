@@ -94,6 +94,10 @@
     if (/(^|\.)(hbomax\.com|max\.com)$/.test(host)) return 'hbo_max';
     if (/(^|\.)paramountplus\.com$/.test(host)) return 'paramount_plus';
     if (/(^|\.)peacocktv\.com$/.test(host)) return 'peacock';
+    if (/(^|\.)aha\.video$/.test(host)) return 'aha';
+    if (/(^|\.)etvwin\.com$/.test(host)) return 'etv_win';
+    if (/(^|\.)sunnxt\.com$/.test(host)) return 'sun_nxt';
+    if (/(^|\.)zee5\.com$/.test(host)) return 'zee5';
     return null;
   }
   var episodeMetadataHost = !!episodeProvider(location.hostname);
@@ -213,6 +217,10 @@
       if (provider === 'hbo_max') key = contentTail(parts, ['video','movie','episode','feature']);
       if (provider === 'paramount_plus') key = contentAfter(url.pathname, ['video','movies']);
       if (provider === 'peacock') key = contentTail(parts, ['watch','playback']);
+      if (provider === 'aha') key = contentTail(parts, ['movie','episode','webseries']);
+      if (provider === 'etv_win') key = contentTail(parts, ['movies','episodes','shows']);
+      if (provider === 'sun_nxt') key = contentTail(parts, ['movie','episode','detail']);
+      if (provider === 'zee5') key = contentTail(parts, ['movies','tv-shows','web-series','videos']);
       return provider && key ? provider + ':' + key : null;
     } catch (_) { return null; }
   }
