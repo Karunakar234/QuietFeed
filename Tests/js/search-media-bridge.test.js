@@ -657,7 +657,7 @@ test('Twitch only keeps an audible playing stream eligible and never restarts a 
   }
 });
 
-const checkSource=bundledScript('ClosedDialog')+'\n'+bundledScript('PageCheck');
+const checkSource=pageNavigation+'\n'+bundledScript('PageCheck');
 const pageCheck=(w,music=false)=>w.eval('(function(musicVideo){'+checkSource+'})')(music);
 test('page check ignores a sheet faded out on its wrapper but not one fading in',()=>{
   const w=page('<div class="wrap" style="opacity:0;pointer-events:none"><div role="dialog" aria-modal="true"></div></div>'+
@@ -682,9 +682,9 @@ test('the closed-dialog rule has one source and every caller loads it',()=>{
   assert.deepEqual(defining.map(f=>path.basename(f)),['ClosedDialog.js']);
   const swift=fs.readFileSync(path.join(root,'Web/WebModel.swift'),'utf8');
   assert.ok(swift.includes('pageNavigationSource = closedDialogSource + "\\n" + BundledScript.source("PageDraft")'));
-  for (const name of ['SiteShortcut','WebsiteSearch'])
+  for (const name of ['SiteShortcut','WebsiteSearch','PageCheck'])
     assert.ok(swift.includes('pageNavigationSource + "\\n" + BundledScript.source("'+name+'")'));
-  for (const name of ['PlayerAction','MiniVideoStatus','PageCheck'])
+  for (const name of ['PlayerAction','MiniVideoStatus'])
     assert.ok(swift.includes('closedDialogSource + "\\n" + BundledScript.source("'+name+'")'),name+' must load ClosedDialog first');
   const quotes='"'.repeat(3);
   for (const fn of ['func setMiniPlayerMode','func startPictureInPicture']) {
@@ -3422,3 +3422,80 @@ for (const [service,host,html] of dockFixtures) {
     assert.equal(await command(w,service,'toggle',0,after.token),'ok');
   });
 }
+
+for (const [name,url,local,global] of [
+  ['Spotify','https://open.spotify.com/','<section aria-label="Search in this playlist"><div role="search"><input type="search"><button aria-label="Search"></button></div></section>','<input data-testid="search-input" type="text">'],
+  ['Pandora','https://www.pandora.com/','<section aria-label="Search in your collection"><input type="search"><button aria-label="Search"></button></section>','<input type="search" aria-label="Search songs">'],
+  ['Amazon Music','https://music.amazon.com/','<input type="search" placeholder="Search this queue">','<input type="search" aria-label="Search artists">'],
+  ['Tubi','https://tubitv.com/','<section aria-label="Live TV Guide"><input type="search"><button aria-label="Search"></button></section>','<input type="search" aria-label="Search channels, movies and shows">'],
+  ['Pluto TV','https://pluto.tv/','<input type="search" aria-label="Search this guide">','<input type="search" placeholder="Search movies">'],
+  ['Apple TV','https://tv.apple.com/','<section aria-label="Audio &amp; Subtitles"><input type="search"><button aria-label="Search"></button></section>','<input type="search">'],
+  ['Twitch','https://www.twitch.tv/','<aside aria-label="Stream Chat"><input type="search"><button aria-label="Search"></button></aside>','<input type="search">'],
+  ['Crunchyroll','https://www.crunchyroll.com/','<aside aria-label="Episode Comments"><input type="search"><button aria-label="Search"></button></aside>','<input type="search">'],
+  ['Facebook','https://m.facebook.com/','<input type="search" aria-label="Search comments">','<input type="search" aria-label="Search people">'],
+  ['Instagram','https://www.instagram.com/','<input type="search" aria-label="Write a comment">','<input type="search">'],
+  ['Netflix','https://www.netflix.com/','<input type="search" aria-labelledby="unmounted">','<input data-uia="search-box-input" type="text">']
+]) {
+  test('QF-222 '+name+' page health distinguishes local and global search',t=>{
+    const w=page(local,url);
+    t.after(()=>w.close());
+    assert.equal(pageCheck(w).search,false);
+    assert.equal(pageCheck(w).launcher,false);
+    w.document.body.insertAdjacentHTML('beforeend','<header>'+global+'<button aria-label="Search"></button></header>');
+    assert.equal(pageCheck(w).search,true);
+    assert.equal(pageCheck(w).launcher,true);
+  });
+}
+
+for (const [name,url,html] of [
+  ['Netflix','https://www.netflix.com/','<button data-uia="search-box-launcher"></button>'],
+  ['Spotify','https://open.spotify.com/','<button data-testid="search-button"></button>'],
+  ['Instagram','https://www.instagram.com/','<a href="/explore/search/">Search</a>'],
+  ['YouTube Music','https://music.youtube.com/','<ytmusic-search-box><button id="search-icon"></button></ytmusic-search-box>']
+]) {
+  test('QF-222 '+name+' page health recognizes actual supported launchers without activating them',t=>{
+    const w=page(html,url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=()=>clicks++;
+    assert.equal(pageCheck(w).launcher,true);
+    assert.equal(clicks,0);
+  });
+}
+
+for (const [name,url,html] of [
+  ['Prime','https://www.primevideo.com/','<video data-preview="true"></video>'],
+  ['Disney','https://www.disneyplus.com/','<div class="ad-showing"><video></video></div>'],
+  ['Spotify','https://open.spotify.com/','<audio data-testid="preview"></audio>']
+]) {
+  test('QF-222 '+name+' does not report marked preview or ad as audible playback',t=>{
+    const w=page(html,url);
+    t.after(()=>w.close());
+    const marked=media(w.document.querySelector('video,audio'));
+    assert.equal(marked.muted,false);
+    assert.equal(pageCheck(w).audio,false);
+    // Parked music/audio may legitimately have no rendered video.
+    w.document.body.insertAdjacentHTML('beforeend','<audio hidden></audio>');
+    media(w.document.querySelector('audio:last-child'));
+    assert.equal(pageCheck(w).audio,true);
+  });
+}
+
+test('QF-222 page health reads no field values or activates controls',t=>{
+  const w=page('<input type="search" aria-labelledby="search-label"><span id="search-label">Search</span><button aria-label="Search"></button>',
+    'https://www.netflix.com/');
+  t.after(()=>w.close());
+  const input=w.document.querySelector('input');
+  Object.defineProperty(input,'value',{get(){assert.fail('read private field value');}});
+  input.focus=()=>assert.fail('focused field');
+  w.document.querySelector('button').click=()=>assert.fail('activated launcher');
+  const flags=pageCheck(w);
+  assert.equal(flags.search,true);
+  assert.equal(flags.launcher,true);
+  assert.ok(Object.values(flags).every(value=>typeof value==='boolean'));
+});
+
+test('QF-222 native source composes the same shared navigation helpers for page health',()=>{
+  assert.match(source,/static let pageCheckScript = pageNavigationSource \+ "\\n" \+ BundledScript\.source\("PageCheck"\)/);
+  assert.match(source,/static let pageNavigationSource = closedDialogSource \+ "\\n" \+ BundledScript\.source\("PageDraft"\)/);
+});

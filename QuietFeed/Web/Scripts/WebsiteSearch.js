@@ -40,7 +40,6 @@ const visible = el => {
 };
 const style=document.createElement('style');
 const music=expectedHost==='music.youtube.com', youtube=expectedHost==='m.youtube.com';
-const spotify=expectedHost==='open.spotify.com';
 let opened=false;
 let field;
 function cleanup() {
@@ -70,61 +69,7 @@ try {
   const dialogs = () => Array.from(document.querySelectorAll(
     'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
   )).filter(shownDialog);
-  // Distinguish absent references from unresolved ones during page updates.
-  const referencedLabel = el => {
-    const ids=el.getAttribute('aria-labelledby')?.trim();
-    if (!ids) return el.hasAttribute('aria-labelledby') ? '' : null;
-    const nodes=ids.split(/\s+/).map(id=>document.getElementById(id));
-    return nodes.every(Boolean) ? nodes.map(node=>node.textContent).join(' ').trim().replace(/\s+/g,' ') : '';
-  };
-  // Comment search can sit beside the post or reuse the header after focus.
-  const postSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the\s+)?(?:comments|replies)|this\s+(?:post|thread))\b/i;
-  // Keep ordinary people search available outside a recipient picker.
-  const messageSearch = /^(?:open\s+)?search\s+(?:in\s+(?:(?:this|the)\s+)?(?:conversation|chat)|this\s+(?:conversation|chat)|(?:for\s+)?(?:recipients?|people\s+to\s+message))\b/i;
-  // These music sites may expose a collection/queue filter next to global search.
-  const musicLibrary = spotify || expectedHost==='www.pandora.com' || expectedHost==='music.amazon.com';
-  const collectionSearch = /^(?:open\s+)?search\s+(?:in\s+(?:(?:this|the|your)\s+)?(?:playlist|queue|library|collection)|(?:this|the|your)\s+(?:playlist|queue|library|collection))\b/i;
-  // A player can keep its language filter mounted beside the catalog header.
-  const languageSearch = /^(?:open\s+)?search\s+(?:for\s+|in\s+)?(?:subtitles|captions|audio tracks|(?:audio |subtitle )?languages)\b/i;
-  const languagePanel = /^(?:audio (?:&|and) (?:subtitles|captions)|subtitles|closed captions|audio languages|subtitle languages)$/i;
-  // Match channel-only filters, not catalog labels like "Search channels, movies and shows".
-  const liveGuide = expectedHost==='tubitv.com' || expectedHost==='pluto.tv';
-  const guideSearch = /^(?:open\s+)?search\s+(?:in\s+)?(?:(?:the|this)\s+)?(?:(?:live\s+)?channels|(?:(?:live\s+)?tv|channel|program)\s+guide|guide)[.…]*$/i;
-  const guidePanel = /^(?:(?:live\s+)?tv|channel|program)\s+guide$/i;
-  // Chat/comment sidebars can be mounted outside an explicit log or feed.
-  // Keep these exact host-specific names separate from the global catalog.
-  const discussionPanel = expectedHost==='www.twitch.tv' ? /^(?:stream chat|chat)$/i :
-    expectedHost==='www.crunchyroll.com' ? /^(?:comments|episode comments)$/i : null;
-  const localSearch = el => {
-    const scoped = node => [referencedLabel(node),node.getAttribute('aria-label'),node.placeholder,node.title]
-      .some(label=>{
-        const text=label?.trim();
-        return text && (postSearch.test(text) || messageSearch.test(text) ||
-          languageSearch.test(text) || (musicLibrary && collectionSearch.test(text)) ||
-          (liveGuide && guideSearch.test(text)));
-      });
-    // A nested generic search landmark must not mask an outer local scope.
-    // Named HTML sections are implicit regions even without a role attribute.
-    const panels='[role="region"],[role="tabpanel"],section[aria-label],section[aria-labelledby]';
-    const containers=panels+',[role="search"],search,[role="complementary"],aside[aria-label],aside[aria-labelledby]';
-    for (let node=el.closest(containers); node; node=node.parentElement?.closest(containers)) {
-      if (scoped(node)) return true;
-      const label=referencedLabel(node) ?? node.getAttribute('aria-label')?.trim() ?? '';
-      if (node.matches(panels) && languagePanel.test(label)) return true;
-      if (discussionPanel?.test(label)) return true;
-      if (liveGuide && (guidePanel.test(label) || guideSearch.test(label))) return true;
-    }
-    return scoped(el);
-  };
-  const searchLabel = el => {
-    if (localSearch(el)) return false;
-    const label=referencedLabel(el);
-    // A missing/empty referenced name can be a control mid-recycle.
-    if (label==='') return false;
-    // Explicit search semantics work independently of the site's language.
-    if (el.type==='search' || el.getAttribute('role')==='searchbox') return true;
-    return label===null || /^search(?:\s|$)/i.test(label);
-  };
+  const {referencedLabel,localSearch,searchLabel,fieldSelector,launcherSelector}=providerSearchScope(expectedHost);
   const findField = () => {
     const open=dialogs();
     const scope=open.length ? open[0] : document;
@@ -136,19 +81,14 @@ try {
       const label=referenced ?? scope.getAttribute('aria-label')?.trim();
       if (label ? !/^search(?:\s|$)/i.test(label) : !scope.querySelector('[role="search"]')) return null;
     }
-    return Array.from(scope.querySelectorAll(
-      spotify ? 'input[data-testid="search-input"],input[role="searchbox"],input[type="search"]' :
-      'input[aria-labelledby],input[data-testid="search-input"],input[data-uia="search-box-input"],input[name="search"],input[aria-label^="Search " i],input[placeholder^="Search " i],ytmusic-search-box input,ytm-searchbox input,input.searchbox-input,input[type="search"],input[role="searchbox"],[role="search"] input,input[name="search_query"],input[aria-label="Search" i],input[placeholder="Search" i]'
-    )).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && el.getAttribute('aria-readonly')!=='true' && !messageInput(el) && searchLabel(el) &&
+    return Array.from(scope.querySelectorAll(fieldSelector)).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && el.getAttribute('aria-readonly')!=='true' && !messageInput(el) && searchLabel(el) &&
       ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
       !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
   };
   field=findField();
   if (!field) {
     if (dialogs().length) return false;
-    const selector='button[aria-labelledby],button[aria-label="Search" i],button[aria-label="Open search" i],button[title="Search" i]' +
-      ',button[data-uia="search-box-launcher"],button[data-testid="search-button"],a[href="/search"],a[href="/search/"],a[href="/explore/search/"]' + (music ? ',ytmusic-search-box #search-icon' : '');
-    const trigger=Array.from(document.querySelectorAll(selector))
+    const trigger=Array.from(document.querySelectorAll(launcherSelector))
       .find(el=>{
         if (el.closest(postContext) || localSearch(el) || !visible(el) || el.disabled || el.closest('form,dialog,[role="dialog"]') || el.form) return false;
         const label=referencedLabel(el);

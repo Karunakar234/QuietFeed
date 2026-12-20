@@ -26,26 +26,36 @@ const visible = el => {
 // obstruct navigation. A genuinely closed/offscreen dialog does not.
 if (shownModal() || Array.from(document.querySelectorAll('[role="dialog"],[role="alertdialog"]')).some(shownDialog))
   return {obstructed:true};
-// Match the search handoff's post-local exclusions without reading field values.
+// Use the active handoff's read-only scope and selector rules, without
+// inspecting drafts or field values, focusing elements or activating controls.
 const postContext='[role="log"],article,[role="article"],[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)';
-const search=Array.from(document.querySelectorAll('input[type="search"],input[role="searchbox"],input[name="search_query"],input[placeholder="Search" i],input[aria-label="Search" i],[role="search"] input'))
-  .some(el => visible(el) && !el.closest(postContext) && !el.readOnly && el.getAttribute('aria-readonly')!=='true' && ['text','search'].includes(el.type));
+const {referencedLabel,localSearch,searchLabel,fieldSelector,launcherSelector}=providerSearchScope(location.hostname);
+const search=Array.from(document.querySelectorAll(fieldSelector))
+  .some(el=>visible(el) && !el.closest(postContext) && !el.readOnly && el.getAttribute('aria-readonly')!=='true' &&
+    !messageInput(el) && searchLabel(el) && ['text','search'].includes(el.type) &&
+    !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
+    !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
+const unmarkedMedia=el=>!el.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting');
 const videos=Array.from(document.querySelectorAll(musicVideo ?
     '#movie_player video.html5-main-video,ytmusic-player video' : 'video'))
-  .filter(v=>visible(v) && !v.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'));
+  .filter(v=>visible(v) && unmarkedMedia(v));
 const playing=videos.filter(v=>!v.paused && !v.ended && !v.error && v.readyState>=2 && v.videoWidth>0);
 const pip=playing.some(v=>!v.disablePictureInPicture && !v.hasAttribute('disablepictureinpicture') &&
   document.pictureInPictureEnabled!==false && (typeof v.requestPictureInPicture==='function' ||
     (typeof v.webkitSetPresentationMode==='function' && v.webkitSupportsPresentationMode?.('picture-in-picture'))));
 // Exclude rendered launchers with unsafe navigation or form ownership.
 // This observation deliberately avoids inspecting drafts or executing actions.
-const launcher=Array.from(document.querySelectorAll('button[aria-label="Search" i],button[aria-label="Open search" i],button[data-uia="search-box-launcher"],a[href="/search"],a[href="/search/"]'))
-  .some(el=>visible(el) && !el.closest(postContext) && !el.closest('form,dialog,[role="dialog"]') && !el.form &&
-    (el.tagName!=='A' || (el.origin===location.origin && !el.hasAttribute('download') && (!el.target || el.target==='_self'))));
+const launcher=Array.from(document.querySelectorAll(launcherSelector))
+  .some(el=>{
+    if (!visible(el) || el.closest(postContext) || localSearch(el) || el.closest('form,dialog,[role="dialog"]') || el.form) return false;
+    const label=referencedLabel(el);
+    if (label!==null && !/^(?:open )?search$/i.test(label)) return false;
+    return el.tagName!=='A' || (el.origin===location.origin && !el.hasAttribute('download') && (!el.target || el.target==='_self'));
+  });
 return {
   search, launcher,
   video:videos.length>0, playing:playing.length>0, pip,
-  audio:Array.from(document.querySelectorAll('audio,video')).some(m=>!m.paused && !m.ended && !m.error && !m.muted && m.volume>0 && m.readyState>=2),
+  audio:Array.from(document.querySelectorAll('audio,video')).some(m=>unmarkedMedia(m) && !m.paused && !m.ended && !m.error && !m.muted && m.volume>0 && m.readyState>=2),
   style:!!document.querySelector('style#stillfeed-style'),
   banner:!!document.querySelector('[data-stillfeed-hidden="block_ad_banners"]'),
   shelf:!!document.querySelector('[data-stillfeed-hidden="hide_recommendation_rows"]')

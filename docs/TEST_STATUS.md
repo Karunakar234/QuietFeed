@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
+
+641/641 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Seventeen of the initial 18 QF-222 fixtures failed on baseline, then passed after changes; the final 20 include a privacy/read-only fixture and native source composition assertion. An intermediate suite run had a source-wiring assertion expecting the old direct ClosedDialog concatenation; updated it to verify the shared pageNavigationSource route. Three composed script function bodies parse; git diff checks passed. No iOS build, native Swift execution, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-221 — Secure provider metadata identity evidence (2026-12-20)
 
 268/268 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3), including the existing 20 QF-166/167 regional/remaining streaming fixtures. Fifteen QF-221 cases failed on latest baseline and passed after fixes; ten compatibility fixtures ensure definite mismatches still suppress descriptions and non-explicit references remain inconclusive. All 25 new tests passed. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, live provider, native, VoiceOver or CarPlay tests performed.

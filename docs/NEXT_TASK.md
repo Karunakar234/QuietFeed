@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
+
+Continue phase-16 passive health/filter review: inspect stale filter-marker evidence, actual hidden shelves/banners, provider error and player availability classification; reproduce concrete defects in bundled-script fixtures and preserve existing filters. Explicit Save Current Page post-await URL/model/generation and title ownership remains native-test pending; do not claim it fixed or run an iOS build. On signed-in iPhone test page health and actual provider search/launchers on music providers, Tubi/Pluto, Apple TV, Twitch, Crunchyroll, Facebook/Instagram, Netflix and other streaming providers; check marked preview/ad versus legitimate background audio observations, native diagnostics, VoiceOver, earlier playback/history/device checks and CarPlay entitlement approval, signing, installation and vehicle validation.
+
 ## QF-221 — Secure provider metadata identity evidence (2026-12-20)
 
 Phase-15 follow-up: review explicit Save Current Page ownership across a suspended WebKit call and account/session switch; inspect current URL/model/generation after await and safe fallback title when declared content identity conflicts. Add regression coverage only where independently testable; do not claim native validation. If Swift/device tests are unavailable, record that gap and continue phase-16 passive provider health/filter fixtures. On signed-in iPhone validate all regional providers (aha, ETV Win, Sun NXT, ZEE5), Apple TV, Crunchyroll, Tubi, Pluto and Twitch metadata/history, content aliases, live-guide continuity, controls, sign-in, filter, mini-player and VoiceOver; verify the secure identity fallback on YouTube/Music/social. Earlier device checks, native history attribution, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation remain pending (modules/CARPLAY.md).

@@ -1774,7 +1774,8 @@ final class WebModel: NSObject {
 
 
     /// Run only at the user's request. The isolated main-frame script returns a fixed
-    /// set of booleans and never invokes provider actions or reads text or field values.
+    /// set of booleans; labels are classified locally without returning page text,
+    /// reading field values or invoking provider actions.
     func checkCurrentPage() async -> PlatformPageCheck {
         guard !hasShutdown, activeTab == nil, !Task.isCancelled else { return .unavailable }
         guard let url = webView.url, WatchLaterLinkValidator.validate(url, platforms: [platform]) != nil else {
@@ -1790,7 +1791,7 @@ final class WebModel: NSObject {
         return PlatformPageCheck.evaluate(flags, platformID: platform.id)
     }
 
-    static let pageCheckScript = closedDialogSource + "\n" + BundledScript.source("PageCheck")
+    static let pageCheckScript = pageNavigationSource + "\n" + BundledScript.source("PageCheck")
 
     /// Read-only copy of the recent diagnostics for the Platform Health view. Doesn't create a WebView.
     var diagnosticsSnapshot: PlaybackDiagnostics { diagnostics }

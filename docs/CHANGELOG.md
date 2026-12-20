@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
+
+Share active search scope and selector rules with passive page health, so local scopes/composers are not reported as global search and supported launchers are recognized. Ignore marked preview/ad media in audible-playback observations while retaining hidden background audio.
+
 ## QF-221 — Secure provider metadata identity evidence (2026-12-20)
 
 Apply a shared secure content-identity URL boundary across playback metadata providers; do not use restricted, malformed, or cross-provider YouTube/Music references as independent staleness evidence. Preserve definite same-provider contradictions and existing playback status.

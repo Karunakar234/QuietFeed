@@ -1,5 +1,9 @@
 # Browser
 
+## QF-222 — Passive provider health search and audio accuracy (2026-12-20)
+
+Passive PageCheck now loads the existing pageNavigationSource (ClosedDialog + PageDraft) and uses the same providerSearchScope helper as WebsiteSearch, including scoped region/label, collection/queue, language, live guide and discussion exclusions, composer semantics, unresolved references and supported search field/launcher selectors. Accessibility labels are inspected locally to classify controls; no field values or page text leave the script, no focus/click/navigation actions occur, and modal restrictions remain. The check deliberately does not inspect drafts, so launcher presence is not proof that active navigation would be allowed. Audio flags exclude explicitly marked previews/ads, but hidden unmarked background audio still counts. No provider controls or playback are modified. Native diagnostics execution and live provider accuracy remain unverified.
+
 ## QF-SCROLL-047 — bounded scroll settling work (2026-12-11)
 
 WebKit `contentOffset` still drives the existing direction thresholds, but offset updates now only update a timestamp. One Swift task per active gesture checks for 500 ms idle instead of cancelling and allocating a task every frame. Inner page scrollers use one JavaScript timer following a moving 1.2 s deadline instead of clearing and recreating a timeout on every event. Runtime smoothness and frame pacing remain unmeasured pending an authorized Instruments trace.
