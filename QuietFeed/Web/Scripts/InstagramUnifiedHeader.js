@@ -184,7 +184,7 @@
   }
   // Coalesced to one pass per frame, and at most one full scan every 250 ms while a row is missing.
   function schedule() {
-    if (pending) return;
+    if (pending || document.hidden) return;
     pending = true;
     const wait = 250 - (Date.now() - lastScan);
     if (wait > 0) setTimeout(() => requestAnimationFrame(sync), wait); else requestAnimationFrame(sync);
@@ -227,12 +227,22 @@
   // flash while the throttled full scan waits.
   let strayPending = false;
   function scheduleStrays() {
-    if (strayPending) return;
+    if (strayPending || document.hidden) return;
     strayPending = true;
     requestAnimationFrame(() => { strayPending = false; hideStrays(); });
   }
   new MutationObserver(() => { scheduleStrays(); schedule(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true,
     attributeFilter: ['aria-label', 'title', 'href'] });
   addEventListener('resize', schedule, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      pending = false;
+      strayPending = false;
+      schedule();
+    }
+  });
+  addEventListener('pageshow', schedule);
+  addEventListener('popstate', schedule);
+  addEventListener('hashchange', schedule);
   sync();
 })();
