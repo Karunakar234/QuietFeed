@@ -220,7 +220,8 @@ struct SearchResults: View {
                     SearchRows(items: played) { item in
                         SearchResultButton(title: item.title,
                                            context: ruleStore.platform(id: item.platformID)?.name ?? item.platformID,
-                                           symbol: "play.circle") {
+                                           symbol: "play.circle",
+                                           progress: item.progress) {
                             guard connectivity.isOnline else { showOffline = true; return }
                             resumeHistory(item)
                         }
@@ -424,6 +425,7 @@ private struct SearchResultButton: View {
     let title: String
     let context: String
     let symbol: String
+    var progress: Double? = nil
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -435,6 +437,12 @@ private struct SearchResultButton: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(TypeRole.body.weight(.semibold)).foregroundStyle(Theme.color.text)
                     Text(context).font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)
+                    if let progress, progress.isFinite, progress > 0 {
+                        ProgressView(value: min(1, progress))
+                            .tint(Theme.color.accent)
+                            .accessibilityLabel("Playback progress")
+                            .accessibilityValue(Text(min(1, progress), format: .percent.precision(.fractionLength(0))))
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
