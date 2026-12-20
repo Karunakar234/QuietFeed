@@ -66,6 +66,19 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'x' ? `
+    ${root} :is([role="search"],[data-testid="SearchBox_Search_Input_label"]) input:is([type="search"],[role="searchbox"],[data-testid="SearchBox_Search_Input"]):not(dialog *,[role="dialog"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ${scope} [role="tablist"] [role="tab"]${safe} {
+      border-radius: 999px !important;
+    }
+    ${card} [data-testid="tweetPhoto"]${safe} {
+      border-radius: 14px !important;
+    }
+    ${card} { scroll-margin-block: 12px; }
+    ` : ''}
     ${id === 'reddit' ? `
     ${root} :is(shreddit-header,reddit-header-large,[role="search"]) input:is([type="search"],[role="searchbox"]):not(dialog *,[role="dialog"] *,[type="password"]) {
       border-radius: 999px !important;
