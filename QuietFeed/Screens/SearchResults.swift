@@ -778,7 +778,10 @@ private struct SearchThumbnail: View {
         return cache
     }()
 
+    private static var cacheGeneration = UUID()
+
     static func clearCache() {
+        cacheGeneration = UUID()
         cache.removeAllObjects()
     }
 
@@ -792,6 +795,7 @@ private struct SearchThumbnail: View {
         }
         .task(id: url) {
             image = nil
+            let generation = Self.cacheGeneration
             if let cached = Self.cache.object(forKey: url as NSURL) {
                 image = cached
                 return
@@ -823,6 +827,7 @@ private struct SearchThumbnail: View {
                         kCGImageSourceThumbnailMaxPixelSize: 192
                       ] as CFDictionary) else { return }
                 try Task.checkCancellation()
+                guard generation == Self.cacheGeneration else { return }
                 let decoded = UIImage(cgImage: thumbnail)
                 Self.cache.setObject(decoded, forKey: url as NSURL, cost: thumbnail.bytesPerRow * thumbnail.height)
                 image = decoded
