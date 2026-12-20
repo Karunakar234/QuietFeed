@@ -332,6 +332,19 @@ struct SavedItemRemovalSnapshot {
     let title: String
     let savedAt: Date
     let collectionIDs: [UUID]
+    let isTitleUserEdited: Bool
+    let thumbnailURLString: String?
+    let creatorName: String?
+    let creatorArtworkURLString: String?
+    let mediaTypeRawValue: String
+    let totalDuration: Double?
+    let playbackPosition: Double
+    let lastPlayedAt: Date?
+    let lastMetadataRefresh: Date?
+    let isFavorite: Bool
+    let tagsString: String
+    let availabilityRawValue: String
+    let metadataSourceRawValue: String
 
     init?(item: WatchLaterItem, memberships: [SavedCollectionMembership]) {
         guard let url = item.url else { return nil }
@@ -340,11 +353,38 @@ struct SavedItemRemovalSnapshot {
         self.url = url
         title = item.title
         savedAt = item.savedAt
+        isTitleUserEdited = item.isTitleUserEdited
+        thumbnailURLString = item.thumbnailURLString
+        creatorName = item.creatorName
+        creatorArtworkURLString = item.creatorArtworkURLString
+        mediaTypeRawValue = item.mediaTypeRawValue
+        totalDuration = item.totalDuration
+        playbackPosition = item.playbackPosition
+        lastPlayedAt = item.lastPlayedAt
+        lastMetadataRefresh = item.lastMetadataRefresh
+        isFavorite = item.isFavorite
+        tagsString = item.tagsString
+        availabilityRawValue = item.availabilityRawValue
+        metadataSourceRawValue = item.metadataSourceRawValue
         collectionIDs = memberships.filter { $0.itemKey == item.canonicalKey }.map(\.collectionID)
     }
 
     func restoredItem() -> WatchLaterItem {
-        WatchLaterItem(canonicalKey: canonicalKey, platformID: platformID, url: url, title: title, savedAt: savedAt)
+        let item = WatchLaterItem(canonicalKey: canonicalKey, platformID: platformID, url: url, title: title, savedAt: savedAt)
+        item.isTitleUserEdited = isTitleUserEdited
+        item.thumbnailURLString = thumbnailURLString
+        item.creatorName = creatorName
+        item.creatorArtworkURLString = creatorArtworkURLString
+        item.mediaTypeRawValue = mediaTypeRawValue
+        item.totalDuration = totalDuration
+        item.playbackPosition = playbackPosition
+        item.lastPlayedAt = lastPlayedAt
+        item.lastMetadataRefresh = lastMetadataRefresh
+        item.isFavorite = isFavorite
+        item.tagsString = tagsString
+        item.availabilityRawValue = availabilityRawValue
+        item.metadataSourceRawValue = metadataSourceRawValue
+        return item
     }
 
     func restoredMemberships() -> [SavedCollectionMembership] {
