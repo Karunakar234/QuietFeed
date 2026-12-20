@@ -102,11 +102,19 @@ enum LocalSearch {
         guard !query.isEmpty else { return [] }
         // Three stable buckets avoid sorting or allocating a score for every field.
         var exact: [Value] = [], prefix: [Value] = [], partial: [Value] = []
+        let words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         for value in values {
             var best = Int.max
-            for field in candidates(value) where !field.isEmpty {
+            let fields = candidates(value).filter { !$0.isEmpty }
+            for field in fields {
                 best = min(best, matchScore(query, in: field))
                 if best == 0 { break }
+            }
+            if best == Int.max && words.count > 1 {
+                let normalizedFields = fields.map(normalized)
+                if words.allSatisfy({ word in normalizedFields.contains(where: { $0.contains(word) }) }) {
+                    best = 2
+                }
             }
             switch best {
             case 0: exact.append(value)
@@ -121,6 +129,7 @@ enum LocalSearch {
     private static func normalized(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
     private static func matchScore(_ query: String, in candidate: String) -> Int {
