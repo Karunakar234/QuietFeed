@@ -1,7 +1,9 @@
 (function () {
   if (!/(^|\.)reddit\.com$/i.test(location.hostname)) return;
   const marker = 'data-quietfeed-reddit-header';
+  if (document.querySelector('style[data-qf-reddit-chrome]')) return;
   const style = document.createElement('style');
+  style.setAttribute('data-qf-reddit-chrome', '');
   style.textContent = `[${marker}] { display: none !important; }`;
   document.head.appendChild(style);
   let header;
@@ -15,6 +17,10 @@
   }
   function visible(node) {
     return !!node && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
+  }
+  function shownDialog(node) {
+    return visible(node) && !node.closest('[hidden],[inert],[aria-hidden="true"]') &&
+      node.getBoundingClientRect().height > 0;
   }
   const candidates = 'a[href], button, [role="button"], input, [role="searchbox"], [slot]';
   function eligible(node) {
