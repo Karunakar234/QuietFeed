@@ -74,6 +74,9 @@ const opensPanel = key => key==='Messages' || opensPlayerPanel(key);
 const panelTargets = el => (el.getAttribute('aria-controls')?.trim() || '').split(/\s+/)
   .filter(Boolean).map(id=>document.getElementById(id));
 const targets = new Map();
+// A pending episode/panel shortcut must not pick an arbitrary control when
+// retained players or duplicate toolbars present the same eligible action.
+const ambiguousPlayerKeys = new Set();
 for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="link"],h1,h2,h3,[role="heading"]')) {
   if (el.closest('[role="log"],form,article,[role="article"],dialog,[role="dialog"],[hidden],[inert],[aria-hidden="true"],[disabled],[aria-disabled="true"]') || el.form) continue;
   if (social && el.closest('[role="feed"],[contenteditable]:not([contenteditable="false"]),[role="textbox"]')) continue;
@@ -85,7 +88,11 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   const referenced=labels?.join(' ');
   const label=(referenced || el.getAttribute('aria-label') || el.title || el.textContent || '').trim().replace(/\s+/g,' ').toLowerCase();
   const item=definitions.find(([,aliases])=>aliases.includes(label));
-  if (!item || targets.has(item[0])) continue;
+  if (!item || ambiguousPlayerKeys.has(item[0])) continue;
+  const existing=targets.get(item[0]);
+  // Preserve site-wide navigation and headings. For an already-discovered
+  // player-bound action, validate other candidates before deciding uniqueness.
+  if (existing && !existing.player) continue;
   const playback=['Skip Intro','Skip Recap','Next Episode','Audio & Subtitles'].includes(item[0]);
   if (streamingDraft && !heading && (!playback || item[0]==='Next Episode' || el.matches('a,[role="link"]'))) continue;
   if (!displayed(el)) continue;
@@ -123,6 +130,13 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   // headings and vertically scrolled site navigation reachable on purpose.
   if (!heading && (rect.right<=0 || rect.left>=innerWidth)) continue;
   if (player && (rect.bottom<=0 || rect.top>=innerHeight)) continue;
+  if (existing) {
+    if (player) {
+      targets.delete(item[0]);
+      ambiguousPlayerKeys.add(item[0]);
+    }
+    continue;
+  }
   targets.set(item[0],{el,heading,player,video});
 }
 if (!selection) {

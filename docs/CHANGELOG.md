@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
+
+Withhold ambiguous streaming player-bound shortcuts when two distinct eligible controls resolve to the same action, including retained players and duplicate toolbars. Recheck on selection; preserve site-wide navigation and independent controls.
+
 ## QF-230 — Unambiguous music transport ownership (2026-12-20)
 
 Require a unique physical transport toggle for music dock inspection and commands across Spotify, Pandora, Amazon Music and YouTube Music. Ignore preview/ad/form controls, deduplicate nested root aliases and disable ambiguous previous/next controls rather than clicking by DOM order.

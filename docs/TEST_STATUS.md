@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
+
+717/717 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Sixteen of 23 new fixtures failed on baseline; all 23 pass after the fix. Seven long-form providers cover retained duplicate owners, duplicate aliases within one player and ineligible duplicates; added shared episode/caption panel and global guide cases. `node --check QuietFeed/Web/Scripts/SiteShortcut.js` and git diff checks passed. No iOS build, native Swift execution, real provider/account validation, native history, accessibility or CarPlay testing.
+
 ## QF-230 — Unambiguous music transport ownership (2026-12-20)
 
 694/694 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Sixteen of 18 new fixtures failed on baseline; all 18 pass with the fix. Covered all four music providers, concurrent identical bars, duplicate toggles, previews, open shadow controls, nested aliases, ambiguous skip controls, form-associated and ad transports. `node --check QuietFeed/Web/Scripts/PlayerAction.js` and git diff checks passed. No native Swift execution, iOS build, signed-in device, actual transport transitions, history, accessibility or CarPlay validation.

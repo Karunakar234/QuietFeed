@@ -3875,3 +3875,90 @@ test('QF-230 Spotify leaves an explicit ad transport alone',async t=>{
   root.classList.remove('ad-interrupting');
   assert.notEqual(JSON.parse(await command(w,'spotify','inspect')).token,first.token);
 });
+
+const longForm231 = ['netflix','amazon_prime','disney_plus','hulu','hbo_max','paramount_plus','peacock'];
+for(const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if(!longForm231.includes(id)) continue;
+  const wrap=body=>'<div '+(playerWrappers[id] || 'class="video-player"')+'>'+body+'</div>';
+  const player=wrap('<video></video><button>Next Episode</button>');
+  test('QF-231 '+id+' cancels a pending episode shortcut when a second player exposes the same action',t=>{
+    const w=page('<nav><a href="/list">Watchlist</a></nav>'+player,base_url);
+    t.after(()=>w.close());
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    assert.deepEqual(siteItems(w),['Watchlist','Next Episode']);
+    w.document.body.insertAdjacentHTML('beforeend',player);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicks,0);
+    assert.deepEqual(siteItems(w,false,'','duplicate'),['Watchlist']);
+    assert.deepEqual(siteItems(w,false,'Next Episode','duplicate'),[]);
+    const [old,current]=w.document.querySelectorAll('video');
+    old.parentElement.hidden=true;
+    assert.deepEqual(siteItems(w,false,'','fresh'),['Watchlist','Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode','fresh'),['Next Episode']);
+    assert.equal(clicks,1);
+    assert.equal(current.parentElement.hidden,false);
+  });
+
+  test('QF-231 '+id+' suppresses duplicate aliases within one player without hiding distinct controls',t=>{
+    const w=page(wrap('<video></video><button>Next Episode</button><button>Play Next Episode</button><button>Next Episode</button>'+
+      '<button>Audio &amp; Subtitles</button><button>Skip Intro</button>'),base_url);
+    t.after(()=>w.close());
+    const clicked=[];
+    w.document.onclick=e=>clicked.push(e.target.textContent);
+    assert.deepEqual(siteItems(w),['Audio & Subtitles','Skip Intro']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),[]);
+    assert.equal(clicked.length,0);
+    assert.deepEqual(siteItems(w),['Audio & Subtitles','Skip Intro']);
+    assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),['Audio & Subtitles']);
+    assert.deepEqual(clicked,['Audio & Subtitles']);
+  });
+
+  test('QF-231 '+id+' ignores hidden, preview, disabled and offscreen duplicate controls',t=>{
+    const w=page(wrap('<video></video><button hidden>Next Episode</button>'+
+      '<button disabled>Next Episode</button><button data-preview="true">Next Episode</button>'+
+      '<button style="opacity:0">Next Episode</button><button>Next Episode</button>'+
+      '<button>Next Episode</button>'),base_url);
+    t.after(()=>w.close());
+    const buttons=w.document.querySelectorAll('button');
+    buttons[3].style.opacity='0';
+    buttons[4].getBoundingClientRect=()=>({width:100,height:30,top:-90,bottom:-60,left:0,right:100});
+    const clicks=[];
+    w.document.onclick=e=>clicks.push(e.target);
+    assert.deepEqual(siteItems(w),['Next Episode']);
+    assert.deepEqual(siteItems(w,false,'Next Episode'),['Next Episode']);
+    assert.equal(clicks.length,1);
+    assert.equal(clicks[0],buttons[5]);
+  });
+}
+
+test('QF-231 duplicate player panel controls cannot open an ambiguous episode or caption panel',t=>{
+  const w=page('<div class="video-player"><video></video>'+
+    '<button aria-expanded="false" aria-controls="episodes-a">Episodes</button>'+
+    '<button aria-expanded="false" aria-controls="captions-a">Audio &amp; Subtitles</button></div>'+
+    '<div id="episodes-a" hidden></div><div id="captions-a" hidden></div>','https://www.netflix.com/');
+  t.after(()=>w.close());
+  const bar=w.document.querySelector('.video-player');
+  let hits=0;
+  w.document.onclick=()=>hits++;
+  assert.deepEqual(siteItems(w),['Episodes','Audio & Subtitles']);
+  bar.insertAdjacentHTML('beforeend','<button aria-expanded="false" aria-controls="episodes-b">Episodes</button>');
+  assert.deepEqual(siteItems(w,false,'Episodes'),[]);
+  assert.deepEqual(siteItems(w),['Audio & Subtitles']);
+  bar.insertAdjacentHTML('beforeend','<button aria-expanded="false" aria-controls="captions-b">Subtitles</button>');
+  assert.deepEqual(siteItems(w,false,'Audio & Subtitles'),[]);
+  assert.deepEqual(siteItems(w),[]);
+  assert.equal(hits,0);
+});
+
+test('QF-231 global guide navigation remains independent of duplicate playback controls',t=>{
+  const w=page('<nav><a href="/guide">Live TV</a></nav>'+
+    '<div class="video-player"><video></video><button>Next Episode</button><button>Next Episode</button></div>',
+    'https://www.hulu.com/');
+  t.after(()=>w.close());
+  let clicks=0;
+  w.document.onclick=e=>{e.preventDefault();clicks++;};
+  assert.deepEqual(siteItems(w),['Live TV']);
+  assert.deepEqual(siteItems(w,false,'Live TV'),['Live TV']);
+  assert.equal(clicks,1);
+});

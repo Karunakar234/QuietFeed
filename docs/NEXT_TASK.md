@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
+
+Rotate phase-15/16 detailed review to regional and free/creator streaming providers (aha, ETV Win, Sun NXT, ZEE5, Apple TV, Crunchyroll, Tubi, Pluto TV, Twitch). Inspect independently reproducible retained player, guide/panel navigation and visible playback/recovery defects using shared script fixtures and existing provider boundaries. Preserve provider DRM, account data and legitimate background playback. Keep native current-URL history attribution, explicit Save Current Page post-await ownership, real signed-in player and queue transitions, background/PiP, VoiceOver and CarPlay entitlement/signing/vehicle checks pending. No iOS build.
+
 ## QF-230 — Unambiguous music transport ownership (2026-12-20)
 
 Rotate phase-15/16 detailed review to long-form streaming providers (Netflix, Prime Video, Disney+, Hulu, HBO Max, Paramount+, Peacock): review provider player/shortcut ownership during visible duplicate controls, modal transitions and retained playback, focusing on independently reproducible regressions and preserving provider DRM and account boundaries. Keep the prior native current-URL history and explicit Save Current Page post-await ownership gaps recorded. On signed-in iPhone verify the four music providers' actual transport ambiguity/transition behavior, queues, background continuity, account separation, VoiceOver and saved history, as well as CarPlay entitlement/signing/vehicle checks. No iOS build.

@@ -1,5 +1,9 @@
 # Browser
 
+## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
+
+SiteShortcut discovery and selection now apply existing eligibility and owner checks to duplicate candidates for an already selected player-bound logical action. A second distinct eligible player-bound control suppresses that action for the entire scan; a third alias cannot add it back. This avoids DOM-order clicks during retained player/toolbar transitions, including Next Episode, Episodes and Audio & Subtitles, while keeping other actions and first non-player navigation/headings as before. Existing request IDs, single-use selection, video/source, panel, account, draft and modal guards remain in force.
+
 ## QF-225 — Explicit passive video state and isolated PiP evidence (2026-12-20)
 
 Passive PageCheck returns a fixed 13-boolean snapshot with one video-state flag when visible unmarked video exists: playing, ready paused, not ready, media error, or ended. In mixed-player pages the order is playing, paused, not ready, error, ended, so an unusable secondary player does not imply total failure. Not ready is deliberately not a buffering/DRM/sign-in diagnosis. No error text, URL, source or provider message crosses the bridge. PlaybackDiagnostics rejects missing/unexpected keys or inconsistent video/PiP flags. QF-224 fixture behavior assumed shared JS globals; actual native PageCheck uses defaultClient while active PiP runs in the page world. A visible DOM mini-player marker with no accessible ownership now conservatively suppresses positive PiP evidence; the label is Not confirmed on this player. No world switch or transport action was introduced.
