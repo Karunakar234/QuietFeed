@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-162 — Social post aliases and metadata ownership (2026-12-19)
+
+Align social post playback and metadata ownership for X, Threads, Reddit, TikTok and LinkedIn with recognized library keys. Preserve same-ID route aliases, reject stale/hidden contenders on identity changes, and suppress descriptive page metadata when explicit same-provider IDs disagree.
+
 ## QF-161 — Social content identity and metadata ownership (2026-12-19)
 
 Align Facebook video and Instagram post/Reels/TV status ownership with recognized saved-library identities. Reject stale progress after content changes and hidden Instagram contenders, preserve same-ID aliases, and suppress old descriptive page fields when explicit same-provider Open Graph IDs disagree.

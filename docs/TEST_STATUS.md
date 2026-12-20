@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-162 — Social post aliases and metadata ownership (2026-12-19)
+
+179/179 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Fourteen new regressions failed on baseline and passed after the fix; two compatibility fixtures retain Reddit comment-route and TikTok same-video continuity. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.
+
 ## QF-161 — Social content identity and metadata ownership (2026-12-19)
 
 163/163 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Eleven new regressions failed on baseline and passed after fixes; four compatibility cases cover same-ID Instagram alias and unrelated/unresolved OG identity. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No native build, live provider, device, VoiceOver or CarPlay tests performed.

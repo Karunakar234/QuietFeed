@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-162 — Social post aliases and metadata ownership (2026-12-19)
+
+Continue phase-15 metadata and library review with Spotify, Pandora and Amazon Music. Inspect recognized music/episode identities, continuous playback during browsing, source-coherent metadata and account-scoped history; reproduce defects before changing code and avoid interrupting actual continuous music. Revisit explicit Save Current Page/native callback ownership separately when independently testable. On signed-in iPhone verify X, Threads, Reddit, TikTok and LinkedIn route aliases, post/video transitions, real metadata arrival, history, original controls, sign-in, filters and VoiceOver. Keep earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation pending (modules/CARPLAY.md).
+
 ## QF-161 — Social content identity and metadata ownership (2026-12-19)
 
 Continue phase-15 metadata and library review with X, Threads, Reddit, TikTok and LinkedIn. Compare recognized post/video identities with history keys, explicit page metadata identity and retained-player behavior; reproduce defects before changing code. Revisit explicit Save Current Page and native callback ownership when independently testable; do not claim native validation. On signed-in iPhone verify Facebook/Instagram post and Reels transitions, watch query IDs, true metadata arrival, saved/history entries, original controls, sign-in, filtering and VoiceOver. Keep earlier provider device checks, WebKit timing and CarPlay entitlement approval, signing, installation and vehicle validation pending (modules/CARPLAY.md).

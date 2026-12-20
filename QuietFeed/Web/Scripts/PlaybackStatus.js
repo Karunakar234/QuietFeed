@@ -30,7 +30,7 @@
       }
     }
     var stalePage = false;
-    if (!sessionTitle && (youtubeHost || facebookHost || instagramHost)) {
+    if (!sessionTitle && (youtubeHost || socialPostHost)) {
       var identity = youtubeHost ? watchID : socialContentKey;
       var currentID = identity(location.href);
       var declaredURL = document.querySelector('meta[property="og:url"]')?.content;
@@ -61,10 +61,17 @@
   // Social post routes can change while the old inline video remains connected.
   // Scope this guard to the reviewed providers; continuous music/watch sessions
   // may intentionally keep playing through URL changes.
-  var facebookHost = /(^|\.)facebook\.com$/.test(location.hostname);
-  var instagramHost = /(^|\.)instagram\.com$/.test(location.hostname);
-  var socialPostHost = facebookHost || instagramHost ||
-    /(^|\.)(x\.com|twitter\.com|threads\.net|threads\.com|linkedin\.com)$/.test(location.hostname);
+  function socialProvider(host) {
+    if (/(^|\.)facebook\.com$/.test(host)) return 'facebook';
+    if (/(^|\.)instagram\.com$/.test(host)) return 'instagram';
+    if (/(^|\.)(x\.com|twitter\.com)$/.test(host)) return 'x';
+    if (/(^|\.)(threads\.net|threads\.com)$/.test(host)) return 'threads';
+    if (/(^|\.)reddit\.com$/.test(host) || host === 'redd.it') return 'reddit';
+    if (/(^|\.)tiktok\.com$/.test(host)) return 'tiktok';
+    if (/(^|\.)linkedin\.com$/.test(host)) return 'linkedin';
+    return null;
+  }
+  var socialPostHost = !!socialProvider(location.hostname);
   // The reviewed streaming providers also retain the previous episode player
   // during same-document navigation. Prime's episode/ASIN query can identify
   // a different title even when its pathname does not change.
@@ -95,33 +102,58 @@
     }
     return null;
   }
-  // Align these known route shapes with SharedWatchLaterValidator. Facebook
-  // video aliases share one identity; Instagram post/reel/TV kinds stay distinct.
+  // Align these known route shapes with SharedWatchLaterValidator. Slugs,
+  // author names and tracking do not define identity; distinct kinds do.
   function socialContentKey(value) {
     try {
       var url = new URL(value, location.href);
       if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+      var provider = socialProvider(url.hostname);
       var key = null;
-      if (/(^|\.)facebook\.com$/.test(url.hostname)) {
-        var first = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] || '');
-        if (first === 'watch' || first === 'video.php') {
-          var ids = url.searchParams.getAll('v');
-          key = ids.length === 1 && validID(ids[0]) ? 'video:' + ids[0] : null;
-        } else {
-          key = contentAfter(url.pathname, ['videos','reel'], 'video') || contentAfter(url.pathname, ['posts']);
-        }
-        return key ? 'facebook:' + key : null;
+      switch (provider) {
+        case 'facebook':
+          var first = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] || '');
+          if (first === 'watch' || first === 'video.php') {
+            var ids = url.searchParams.getAll('v');
+            key = ids.length === 1 && validID(ids[0]) ? 'video:' + ids[0] : null;
+          } else {
+            key = contentAfter(url.pathname, ['videos','reel'], 'video') || contentAfter(url.pathname, ['posts']);
+          }
+          break;
+        case 'instagram':
+          key = contentAfter(url.pathname, ['p','reel','tv']);
+          break;
+        case 'x':
+          key = contentAfter(url.pathname, ['status','statuses'], 'status');
+          break;
+        case 'threads':
+          key = contentAfter(url.pathname, ['post']);
+          break;
+        case 'reddit':
+          if (url.hostname === 'redd.it') {
+            var post = decodeURIComponent(url.pathname.split('/').filter(Boolean)[0] || '');
+            key = validID(post) ? 'post:' + post : null;
+          } else key = contentAfter(url.pathname, ['comments'], 'post');
+          break;
+        case 'tiktok':
+          key = contentAfter(url.pathname, ['video','photo']);
+          break;
+        case 'linkedin':
+          var parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+          var last = parts[parts.length - 1] || '';
+          var prefix = 'urn:li:activity:';
+          if (last.startsWith(prefix)) {
+            var activity = last.slice(prefix.length);
+            key = validID(activity) ? 'activity:' + activity : null;
+          } else key = contentAfter(url.pathname, ['posts']);
+          break;
       }
-      if (/(^|\.)instagram\.com$/.test(url.hostname)) {
-        key = contentAfter(url.pathname, ['p','reel','tv']);
-        return key ? 'instagram:' + key : null;
-      }
-    } catch (_) {}
-    return null;
+      return key ? provider + ':' + key : null;
+    } catch (_) { return null; }
   }
   function routeKey() {
     var path = location.pathname.replace(/\/+$/, '') || '/';
-    if (facebookHost || instagramHost) return socialContentKey(location.href) || path;
+    if (socialPostHost) return socialContentKey(location.href) || path;
     if (liveGuideHost) {
       // A guide or catalogue without a known media ID need not replace a live player.
       return contentAfter(path, tubiHost ? ['movies', 'tv-shows'] : ['live-tv', 'movies', 'episodes']);

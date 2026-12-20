@@ -1,5 +1,9 @@
 # Media Library
 
+## QF-162 — Social post aliases and metadata ownership (2026-12-19)
+
+PlaybackStatus expands the recognized social identity comparison to X status/statuses, Threads post, Reddit comments and exact redd.it post links, TikTok video/photo (distinct kinds), and LinkedIn activity URNs including encoded colons and posts. These follow known SharedWatchLaterValidator shapes without changing stored keys. Identical keys preserve status across author/slug/query aliases. Reddit and TikTok use the existing social route-ownership and visibility checks; new content or catalog path requires fresh playback. Explicit same-provider og:url disagreement with a recognized current ID suppresses title/creator/artwork until it resolves, with unresolved/cross-provider identities inconclusive. No provider media actions, account schema or explicit Save Current Page changes. Real WebKit timing and native history updates remain pending.
+
 ## QF-161 — Social content identity and metadata ownership (2026-12-19)
 
 PlaybackStatus now uses recognized Facebook keys for watch/video.php v queries, reel/videos aliases and posts; Instagram p/reel/tv kinds remain distinct, matching the saved-library validator’s known identity shapes. Identity changes require new playback while same-ID host/path/query aliases preserve continuity; unrecognized routes retain pathname guards. On these two provider domains, an explicitly different recognized same-provider og:url suppresses title/creator/artwork until it matches; missing/unresolved or cross-provider OG references do not establish staleness. Account-scoped native persistence and explicit Save Current Page are unchanged. This is fixture-backed bridge behavior, not a guarantee of live provider metadata timing or native history correctness.

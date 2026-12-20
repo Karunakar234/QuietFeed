@@ -1098,3 +1098,79 @@ for(const declared of ['https://www.facebook.com/reel/123/','https://www.instagr
     assert.equal(messages.at(-1).metadata.creator,'Old artist');
   });
 }
+
+for(const [name,url,next] of [
+  ['Reddit post','https://www.reddit.com/r/a/comments/first/title/','/r/a/comments/second/title/'],
+  ['Reddit catalog return','https://www.reddit.com/r/a/comments/first/title/','/r/a/'],
+  ['TikTok video','https://www.tiktok.com/@example/video/123','/@example/video/456'],
+  ['TikTok video/photo kind','https://www.tiktok.com/@example/video/123','/@example/photo/123']
+]){
+  test('QF-162 '+name+' rejects retained playback after identity changes',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    for(const event of ['timeupdate','waiting','pause','error','webkitcurrentplaybacktargetiswirelesschanged']) emit(first,event);
+    emit(second,'timeupdate');
+    assert.equal(messages.length,1);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+}
+
+for(const [name,url,alias] of [
+  ['X status alias','https://x.com/example/status/123','/i/statuses/123?ref=share'],
+  ['Threads post alias','https://www.threads.com/@old/post/abc','/@new/post/abc?ref=share'],
+  ['LinkedIn encoded activity alias','https://www.linkedin.com/feed/update/urn:li:activity:123/','/feed/update/urn%3Ali%3Aactivity%3A123/?ref=share'],
+  ['Reddit comment route','https://www.reddit.com/r/a/comments/first/old/','/r/a/comments/first/new/commentid/?ref=share'],
+  ['TikTok video alias','https://www.tiktok.com/@old/video/123','/@new/video/123?ref=share']
+]){
+  test('QF-162 '+name+' preserves ongoing status for the same library identity',t=>{
+    const {w,first,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',alias);
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+  });
+}
+
+for(const [name,url,oldURL,currentURL] of [
+  ['X','https://x.com/example/status/456','https://twitter.com/example/status/123','https://twitter.com/example/statuses/456'],
+  ['Threads','https://www.threads.com/@example/post/second','https://www.threads.net/@example/post/first','https://www.threads.net/@other/post/second'],
+  ['Reddit','https://www.reddit.com/r/a/comments/second/title/','https://www.reddit.com/r/a/comments/first/title/','https://redd.it/second'],
+  ['TikTok','https://www.tiktok.com/@example/video/456','https://www.tiktok.com/@example/video/123','https://www.tiktok.com/@other/video/456'],
+  ['LinkedIn','https://www.linkedin.com/feed/update/urn:li:activity:456/','https://www.linkedin.com/feed/update/urn:li:activity:123/','https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A456/']
+]){
+  test('QF-162 '+name+' withholds mismatched descriptive metadata until same-ID OG arrives',t=>{
+    const {w,messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+oldURL+'">'+priorPage);
+    emit();
+    const old=messages.at(-1).metadata;
+    assert.deepEqual([old.title,old.creator,old.thumbnail],['','','']);
+    w.document.querySelector('meta[property="og:url"]').content=currentURL;
+    w.document.querySelector('meta[property="og:title"]').content='Current content';
+    w.document.querySelector('meta[property="og:image"]').content='https://img.example/current.jpg';
+    w.document.querySelector('meta[name="author"]').content='Current creator';
+    emit();
+    const current=messages.at(-1).metadata;
+    assert.deepEqual([current.title,current.creator,current.thumbnail],['Current content','Current creator','https://img.example/current.jpg']);
+  });
+}
+
+for(const [name,url,next] of [
+  ['Reddit','https://www.reddit.com/r/a/comments/first/title/','/r/a/comments/second/title/'],
+  ['TikTok','https://www.tiktok.com/@example/video/123','/@example/video/456']
+]){
+  test('QF-162 '+name+' cannot acquire playback from a hidden retained element',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    second.hidden=true;
+    emit(second,'playing');
+    assert.equal(messages.length,1);
+    second.hidden=false;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+}
