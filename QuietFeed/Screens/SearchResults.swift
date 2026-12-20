@@ -779,10 +779,13 @@ private struct SearchThumbnail: View {
     }()
 
     private static var cacheGeneration = UUID()
+    private static var inFlight = Set<URL>()
+    private static let maximumConcurrentDownloads = 4
 
     static func clearCache() {
         cacheGeneration = UUID()
         cache.removeAllObjects()
+        inFlight.removeAll()
     }
 
     var body: some View {
@@ -799,6 +802,20 @@ private struct SearchThumbnail: View {
             if let cached = Self.cache.object(forKey: url as NSURL) {
                 image = cached
                 return
+            }
+            // Wait for an existing owner instead of starting a duplicate request.
+            while Self.inFlight.contains(url) || Self.inFlight.count >= Self.maximumConcurrentDownloads {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                guard !Task.isCancelled, generation == Self.cacheGeneration else { return }
+                if let cached = Self.cache.object(forKey: url as NSURL) {
+                    image = cached
+                    return
+                }
+            }
+            guard !Task.isCancelled, generation == Self.cacheGeneration else { return }
+            Self.inFlight.insert(url)
+            defer {
+                if generation == Self.cacheGeneration { Self.inFlight.remove(url) }
             }
             let config = URLSessionConfiguration.ephemeral
             config.httpShouldSetCookies = false
