@@ -1358,3 +1358,43 @@ test('QF-165 Peacock malformed identity still uses pathname ownership',t=>{
   emit(second,'playing');
   assert.equal(messages.at(-1).position,71);
 });
+
+for (const [name,host,marker] of [
+  ['aha','www.aha.video','episode'],
+  ['ETV Win','www.etvwin.com','episodes'],
+  ['Sun NXT','www.sunnxt.com','episode'],
+  ['ZEE5','www.zee5.com','tv-shows']
+]) {
+  const base='https://'+host;
+  const route='/'+marker+'/series1/123';
+  test('QF-166 regional '+name+' preserves progress across localized aliases',t=>{
+    const {w,first,messages,emit}=playbackPair(t,base+route);
+    emit(first,'playing');
+    w.history.pushState({},'','/en'+route+'?ref=share');
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.equal(messages.at(-1).position,15);
+    assert.equal(messages.at(-1).metadata.url,w.location.href);
+  });
+  test('QF-166 regional '+name+' rejects retained playback across different parents',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,base+route);
+    emit(first,'playing');
+    w.history.pushState({},'',route.replace('series1','series2'));
+    emit(first,'timeupdate');
+    assert.equal(messages.length,1);
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+  test('QF-166 regional '+name+' withholds stale descriptive metadata',t=>{
+    const {w,messages,emit}=metadataPage(t,base+route,null,
+      '<meta property="og:url" content="'+base+route.replace('series1','series2')+'">'+priorPage);
+    emit();
+    const stale=messages.at(-1).metadata;
+    assert.deepEqual([stale.title,stale.creator,stale.thumbnail],['','','']);
+    assert.equal(messages.at(-1).status,'playing');
+    w.document.querySelector('meta[property="og:url"]').content=base+'/en'+route;
+    w.document.querySelector('meta[property="og:title"]').content='Current episode';
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Current episode');
+  });
+}
