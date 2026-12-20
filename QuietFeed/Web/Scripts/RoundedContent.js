@@ -66,6 +66,15 @@
       max-width: 100%;
     }
     ` : ''}
+    ${id === 'netflix' ? `
+    ${root} :is([data-uia="title-card"],.title-card-container) img${artwork}${safe} {
+      border-radius: 14px !important;
+    }
+    ${root} :is([role="search"],.searchBox) input:is([type="search"],[role="searchbox"],[data-uia="search-box-input"]):not(dialog *,[role="dialog"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ` : ''}
     ${id === 'linkedin' ? `
     ${root} :is([role="search"],header,.global-nav__search) input:is([type="search"],[role="searchbox"],.search-global-typeahead__input):not(dialog *,[role="dialog"] *,[type="password"]) {
       border-radius: 999px !important;
