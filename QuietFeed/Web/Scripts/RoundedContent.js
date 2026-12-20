@@ -33,6 +33,7 @@
   const fallback = id === 'youtube' || id === 'youtube_music'
     ? ':not(:has(style#qf-youtube-style,style#qf-youtube-music-style))' : '';
   const root = 'html[data-qf-rounded-page]:not(:has(input[type="password"],input[autocomplete="one-time-code"]))' + fallback;
+  const streamingCatalogue = ['netflix','amazon_prime','disney_plus','hulu','hbo_max','paramount_plus','peacock'].includes(id);
   const scope = root + ' :is(main,[role="main"],[role="feed"],[role="grid"],[data-testid="shelf"],#contents,ytm-app,ytmusic-app)';
   const safe = ':not(dialog *,[role="dialog"] *,[aria-modal="true"] *,[role="menu"] *,[role="navigation"] *,nav *,form *,[contenteditable="true"] *,[data-quietfeed-reel-pager] *)';
   const tile = scope + ' :is(' + tiles.join(',') + ')' + safe;
@@ -331,8 +332,9 @@
     const blocked = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth2?|authorize|password|checkout|payment|register|callback|accounts?|billing|purchase|wallet|security|reset-password|messages|direct|chat|settings)(?:[/?#]|$)/i.test(path);
     document.documentElement.toggleAttribute('data-qf-short-video',
       /^\/(?:reels?|shorts)(?:\/|$)/i.test(location.pathname) || (id === 'tiktok' && /^\/(?:foryou|following|video|@[^/]+\/video)(?:\/|$)/i.test(location.pathname)) || (id === 'tiktok' && location.pathname === '/'));
+    const playbackRoute = streamingCatalogue && /(?:^|\/)(?:watch|play|playback|player)(?:\/|$)/i.test(location.pathname);
     document.documentElement.toggleAttribute('data-qf-rounded-page',
-      !blocked && !document.fullscreenElement && !document.webkitFullscreenElement && !nativeVideo?.isConnected);
+      !blocked && !playbackRoute && !document.fullscreenElement && !document.webkitFullscreenElement && !nativeVideo?.isConnected);
   }
   let nativeVideo;
   for (const event of ['pageshow', 'popstate', 'hashchange']) window.addEventListener(event, sync);
