@@ -283,6 +283,12 @@ struct SearchResults: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { resultWidth = $0 }
         .environment(\.searchExpansionKey, scope.rawValue + "|" + query)
+        .onChange(of: remoteArtworkEnabled) { _, enabled in
+            if !enabled { SearchThumbnail.clearCache() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            SearchThumbnail.clearCache()
+        }
         .sheet(item: $selectedFilter) { match in
             if let setting = settings.first(where: { $0.platformID == match.platformID }) {
                 FilterSearchDetail(match: match, setting: setting)
@@ -771,6 +777,10 @@ private struct SearchThumbnail: View {
         cache.totalCostLimit = 8 * 1024 * 1024
         return cache
     }()
+
+    static func clearCache() {
+        cache.removeAllObjects()
+    }
 
     var body: some View {
         Group {
