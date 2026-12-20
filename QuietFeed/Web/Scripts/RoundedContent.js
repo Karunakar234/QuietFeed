@@ -33,6 +33,7 @@
   const fallback = id === 'youtube' || id === 'youtube_music'
     ? ':not(:has(style#qf-youtube-style,style#qf-youtube-music-style))' : '';
   const root = 'html[data-qf-rounded-page]:not(:has(input[type="password"],input[autocomplete="one-time-code"]))' + fallback;
+  const musicCatalogue = ['spotify','amazon_music'].includes(id);
   const internationalCatalogue = ['apple_tv','crunchyroll','tubi','pluto_tv','twitch'].includes(id);
   const regionalCatalogue = ['aha','etv_win','sun_nxt','zee5'].includes(id);
   const streamingCatalogue = ['netflix','amazon_prime','disney_plus','hulu','hbo_max','paramount_plus','peacock'].includes(id);
@@ -67,6 +68,15 @@
     ${card} :is(img[sizes],img[width="100%"],[data-type="image"] img, [data-visualcompletion="media-vc-image"])${artwork}${safe} {
       border-radius: 14px !important;
       max-width: 100%;
+    }
+    ` : ''}
+    ${musicCatalogue ? `
+    ${scope} :is(a[href*="/album/"],a[href*="/playlist/"],[data-testid="card-container"]) img${artwork}${safe}:not([alt*="artist" i]) {
+      border-radius: 14px !important;
+    }
+    ${root} :is([role="search"],header,main) input:is([type="search"],[role="searchbox"]):not(dialog *,[role="dialog"] *,[aria-modal="true"] *,[type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
     }
     ` : ''}
     ${internationalCatalogue ? `
