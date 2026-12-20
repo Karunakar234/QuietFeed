@@ -222,7 +222,8 @@ struct SearchResults: View {
                                            context: mediaSearchContext(platform: ruleStore.platform(id: item.platformID)?.name ?? item.platformID, creator: item.creatorName),
                                            symbol: "play.circle",
                                            progress: item.progress,
-                                           remainingDuration: item.remainingDuration) {
+                                           remainingDuration: item.remainingDuration,
+                                           artworkPlatformID: item.platformID) {
                             guard connectivity.isOnline else { showOffline = true; return }
                             resumeHistory(item)
                         }
@@ -371,7 +372,8 @@ private struct SavedVideoSearchSection: View {
             SearchRows(items: items) { item in
                 SearchResultButton(title: item.title,
                                    context: mediaSearchContext(platform: platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID, creator: item.creatorName),
-                                   symbol: item.isFavorite ? "heart.fill" : "play.rectangle") { open(item) }
+                                   symbol: item.isFavorite ? "heart.fill" : "play.rectangle",
+                                   artworkPlatformID: item.platformID) { open(item) }
             }
         }
     }
@@ -434,14 +436,29 @@ private struct SearchResultButton: View {
     let symbol: String
     var progress: Double? = nil
     var remainingDuration: TimeInterval? = nil
+    var artworkPlatformID: String? = nil
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s12) {
-                Image(systemName: symbol)
-                    .foregroundStyle(Theme.color.accent)
-                    .frame(width: 24)
+                if let artworkPlatformID {
+                    ZStack(alignment: .bottomTrailing) {
+                        PlatformBrandIcon(platformID: artworkPlatformID, size: 40)
+                        if symbol == "heart.fill" {
+                            Image(systemName: symbol)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.color.accent)
+                                .padding(3)
+                                .background(Theme.color.surface, in: Circle())
+                        }
+                    }
                     .accessibilityHidden(true)
+                } else {
+                    Image(systemName: symbol)
+                        .foregroundStyle(Theme.color.accent)
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(TypeRole.body.weight(.semibold)).foregroundStyle(Theme.color.text)
                     Text(context).font(TypeRole.footnote).foregroundStyle(Theme.color.textMuted)
