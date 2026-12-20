@@ -1,5 +1,9 @@
 # Media Library
 
+## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
+
+Spotify, Pandora and Amazon Music catalog identity comparisons use secure provider URLs and library-aligned ID/parent-path forms, including the Amazon Music trackAsin alias. Only a same-provider, same-kind contradiction blanks the outgoing page title, creator and artwork. A page/album key is not evidence of the active track; no title matching or new persisted track attribution is introduced. Native current-URL history attribution and explicit Save Current Page post-await ownership remain device-only gaps.
+
 ## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
 
 PlaybackStatus now aligns its secure YouTube video identity evidence with the library’s watch/shorts/live/embed/short-link keys. Only explicit same-provider contradictions suppress page description fields; titled Music Media Session metadata remains coherent and cross-provider or malformed references are inconclusive. A changed recognized video key prevents a retained owner’s stale completion report until refreshed by real playing or owner adoption. Native PlatformScreen history callbacks already guard owner generation, account, platform and stable content keys; current-URL attribution, actual persistence and explicit Save Current Page post-await ownership need native tests.

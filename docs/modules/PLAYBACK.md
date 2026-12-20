@@ -1,5 +1,9 @@
 # Playback
 
+## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
+
+Spotify, Pandora and Amazon Music now share the existing explicit preview marker exclusion and recycled-owner/pin release logic with reviewed streaming providers. A recycled owner resets AirPlay availability; unrelated marked previews do not take ownership. Real unmarked replacements still take over and music audio can continue while browsing. No changes to player controls, user data, route binding, or YouTube Music Media Session snapshot behavior.
+
 ## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
 
 For YouTube and YouTube Music, keep the last recognized video key associated with an adopted owner or actual playing event. A final ended/paused/timeupdate report is suppressed only when that key and the current recognized key explicitly differ. Same-ID aliases and ordinary continuous progress remain valid; unknown routes do not imply an identity mismatch. No page URL parsing on ordinary retained-owner timeupdate for this guard. This is conservative completion attribution, not proof of source identity or correction of nonterminal history attribution.

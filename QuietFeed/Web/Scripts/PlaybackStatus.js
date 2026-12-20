@@ -54,8 +54,8 @@
       }
     }
     var stalePage = false;
-    if (!sessionTitle && (youtubeHost || socialPostHost || episodeMetadataHost)) {
-      var identity = youtubeHost ? youtubeContentKey : socialPostHost ? socialContentKey : streamingContentKey;
+    if (!sessionTitle && (youtubeHost || socialPostHost || episodeMetadataHost || musicCatalogHost)) {
+      var identity = youtubeHost ? youtubeContentKey : socialPostHost ? socialContentKey : musicCatalogHost ? musicCatalogKey : streamingContentKey;
       var currentID = identity(location.href);
       var declaredURL = document.querySelector('meta[property="og:url"]')?.content;
       var declaredID = null;
@@ -67,9 +67,9 @@
       // A cross-provider link or an unresolved share URL is not proof of
       // staleness. Compare only recognized identities within this provider.
       stalePage = !!(currentID && declaredID && currentID !== declaredID &&
-        (episodeMetadataHost ?
-          // A series page and a playing episode can legitimately describe
-          // different levels of the same programme. Compare like kinds only.
+        ((episodeMetadataHost || musicCatalogHost) ?
+          // A series/episode or album/track can legitimately describe
+          // different levels of the catalog. Compare like kinds only.
           currentID.split(':').slice(0, 2).join(':') === declaredID.split(':').slice(0, 2).join(':') :
           currentID.split(':')[0] === declaredID.split(':')[0]));
     }
@@ -134,6 +134,13 @@
     if (/(^|\.)twitch\.tv$/.test(host)) return 'twitch';
     return null;
   }
+  function musicCatalogProvider(host) {
+    if (host === 'open.spotify.com') return 'spotify';
+    if (/(^|\.)pandora\.com$/.test(host)) return 'pandora';
+    if (/(^|\.)music\.amazon\.com$/.test(host)) return 'amazon_music';
+    return null;
+  }
+  var musicCatalogHost = !!musicCatalogProvider(location.hostname);
   var episodeMetadataHost = !!episodeProvider(location.hostname);
   var tubiHost = /(^|\.)tubitv\.com$/.test(location.hostname);
   var plutoHost = /(^|\.)pluto\.tv$/.test(location.hostname);
@@ -169,6 +176,27 @@
     if (start === -1 || start + 1 >= parts.length) return null;
     var tail = parts.slice(start+1);
     return tail.every(validID) ? parts[start] + ':' + tail.join('/') : null;
+  }
+  // Catalog identity is evidence about page descriptions, not the track
+  // currently playing in a retained music dock. Do not route-bind music.
+  function musicCatalogKey(value) {
+    try {
+      var url = secureContentURL(value);
+      if (!url) return null;
+      var provider = musicCatalogProvider(url.hostname);
+      var key = null;
+      if (provider === 'spotify') key = contentAfter(url.pathname, ['track','episode','show','album','playlist']);
+      if (provider === 'pandora') key = contentTail(url.pathname.split('/').filter(Boolean).map(decodeURIComponent),
+        ['track','station','podcast','artist']);
+      if (provider === 'amazon_music') {
+        var ids = url.searchParams.getAll('trackAsin');
+        if (ids.length) {
+          if (ids.length !== 1 || !validID(ids[0])) return null;
+          key = 'tracks:' + ids[0];
+        } else key = contentAfter(url.pathname, ['albums','tracks','playlists','podcasts']);
+      }
+      return key ? provider + ':' + key : null;
+    } catch (_) { return null; }
   }
   // Align these known route shapes with SharedWatchLaterValidator. Slugs,
   // author names and tracking do not define identity; distinct kinds do.
@@ -331,12 +359,12 @@
     // present while native recovery expands the page; do not let it block a
     // new playback owner after its source or document route changes.
     if (!pinned?.isConnected || pin.invalidated || pin.url !== location.href ||
-        pin.source !== pinned.currentSrc || (streamingHost && markedPreview(pinned))) pinned = null;
+        pin.source !== pinned.currentSrc || ((streamingHost || musicCatalogHost) && markedPreview(pinned))) pinned = null;
     var active = activeMedia?.deref();
     // The provider may recycle our old player into a marked preview without
     // emitting any events on it. Check the owner before considering a
     // replacement, even when its mini-player pin has not yet been cleared.
-    if (streamingHost && active && markedPreview(active)) {
+    if ((streamingHost || musicCatalogHost) && active && markedPreview(active)) {
       reportRoute(active, true);
       activeMedia = undefined;
       active = undefined;
@@ -348,7 +376,7 @@
     if (pinned && pinned !== media) return;
     // A feed preview can start while the main watch/music player is retained.
     // Keep it from taking over status without altering provider playback.
-    if (streamingHost && markedPreview(media)) return;
+    if ((streamingHost || musicCatalogHost) && markedPreview(media)) return;
     if (youtubeHost && media !== active && media !== pinned && markedPreview(media)) return;
     // Late progress must not turn an explicit media failure into resumed or
     // paused playback, and terminal media cannot be buffering.

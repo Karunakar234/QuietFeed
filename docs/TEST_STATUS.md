@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
+
+377/377 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Ten of 17 new fixtures failed on baseline; all passed after the fix. Added 17 fixtures for catalog identity, ambiguous reference compatibility, retained music progress, preview takeover and recycled pinned owner. Updated the Spotify failure fixture to distinguish the AirPlay reset from programme failure messages. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and diff checks passed. No iOS build, native Swift execution, live provider/sign-in, persisted history, background/PiP, accessibility or CarPlay validation.
+
 ## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
 
 360/360 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Nine of fifteen new fixtures failed on baseline; all fifteen pass after changes, including YouTube/Music alias contradictions, known-ID terminal changes, same-ID compatibility and cross-provider/sensitive/malformed references. Existing 28-provider playback completion/startup fixture coverage remains green. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, native Swift execution, actual persisted history, live provider/auto-advance, VoiceOver or CarPlay tests performed.

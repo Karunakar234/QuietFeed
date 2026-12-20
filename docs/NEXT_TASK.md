@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
+
+Continue phase-15 music dock review: inspect PlayerAction's transport snapshot freshness during provider player replacement, retained shadow DOM, and track transition (including identical titles). Reproduce independent faults with fixture tests; do not infer stable track identity solely from title/artist or modify provider controls. Keep the explicit Save Current Page post-await ownership and native current-URL history attribution gaps in scope for later native validation. On signed-in iPhone verify Spotify, Pandora, Amazon Music, YouTube Music actual queues, search, playback controls, account separation, background continuity, VoiceOver, PiP where supported, saved media/history and CarPlay entitlement/signing/vehicle checks. No iOS build.
+
 ## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
 
 Continue phase-15 detailed music-provider review (Spotify, Pandora, Amazon Music, YouTube Music): compare live player/session metadata and recognized catalog identity, especially background continuous playback while browsing; reproduce independent defects without assuming title text proves track identity or altering provider controls. Native history audit found generation/account/platform/stable-link guards but current URL attribution and exact WebView/frame/navigation callback timing remain unverified; retain explicit Save Current Page post-await gap. On signed-in iPhone validate YouTube watch/shorts/live aliases, actual auto-advance and completion, ongoing music progress/history, earlier playback recovery, PiP, accessibility and CarPlay entitlement/signing/vehicle checks. No iOS build.

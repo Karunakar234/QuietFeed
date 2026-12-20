@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-229 — Music catalog metadata and preview ownership (2026-12-20)
+
+Prevent explicitly marked Spotify, Pandora and Amazon Music previews from taking over the playback bridge or retaining an obsolete mini-player pin. Withhold stale catalog page descriptions on explicit same-kind secure identity disagreement while retaining music progress, controls and provider content.
+
 ## QF-228 — YouTube video aliases and terminal identity (2026-12-20)
 
 Recognize YouTube Shorts, live, embed and short-link metadata identities alongside watch IDs. Withhold stale terminal history reporting across explicitly different known YouTube/YouTube Music video IDs until playback ownership is refreshed, while preserving continuous progress and same-ID aliases.

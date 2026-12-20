@@ -1524,7 +1524,11 @@ for(const [name,url,marker] of [
     else wrapper.classList.add(marker);
     const count=messages.length;
     for(const event of ['waiting','stalled','error']) emit(first,event);
-    assert.equal(messages.length,count);
+    if(name==='Spotify preview') {
+      // Recycling the owner clears its AirPlay state, not a programme failure.
+      assert.deepEqual(messages.slice(count).map(m=>[m.type,m.available,m.routed]),
+        [['airPlayVideoStatus',false,false]]);
+    } else assert.equal(messages.length,count);
     wrapper.removeAttribute('data-preview');
     wrapper.className='';
     emit(first,'waiting');
@@ -1754,3 +1758,81 @@ test('QF-228 same-ID alias and tracking changes preserve a confirmed terminal po
   emit(first,'ended');
   assert.equal(messages.filter(m=>m.type==='playbackStatus').at(-1).position,35);
 });
+
+for (const [name,url,oldURL,currentURL] of [
+  ['Spotify track','https://open.spotify.com/track/two','https://open.spotify.com/track/one','https://open.spotify.com/intl-de/track/two?si=share'],
+  ['Spotify episode','https://open.spotify.com/episode/two','https://open.spotify.com/episode/one','https://open.spotify.com/episode/two'],
+  ['Pandora parent path','https://www.pandora.com/artist/two/track/song','https://www.pandora.com/artist/one/track/song','https://pandora.com/artist/two/track/song'],
+  ['Amazon Music track ASIN','https://music.amazon.com/albums/album?trackAsin=two','https://music.amazon.com/albums/album?trackAsin=one','https://music.amazon.com/tracks/two']
+]) {
+  test('QF-229 '+name+' rejects contradictory catalog descriptions without stopping progress',t=>{
+    const {w,messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+oldURL+'">'+priorPage);
+    emit();
+    const stale=messages.at(-1).metadata;
+    assert.deepEqual([stale.title,stale.creator,stale.thumbnail],['','','']);
+    assert.equal(messages.at(-1).status,'playing');
+    w.document.querySelector('meta[property="og:url"]').content=currentURL;
+    w.document.querySelector('meta[property="og:title"]').content='Current catalog page';
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Current catalog page');
+  });
+}
+
+for (const [name,url,declared] of [
+  ['Spotify album versus track','https://open.spotify.com/track/two','https://open.spotify.com/album/one'],
+  ['Spotify foreign host','https://open.spotify.com/track/two','https://example.org/track/one'],
+  ['Spotify credentials','https://open.spotify.com/track/two','https://user@open.spotify.com/track/one'],
+  ['Pandora invalid part','https://pandora.com/artist/two','https://pandora.com/artist/one%20two'],
+  ['Amazon Music repeated ASIN','https://music.amazon.com/tracks/two','https://music.amazon.com/albums/album?trackAsin=one&trackAsin=three'],
+  ['Amazon Music album versus track','https://music.amazon.com/tracks/two','https://music.amazon.com/albums/one'],
+  ['Amazon Music same ASIN','https://music.amazon.com/tracks/two','https://music.amazon.com/albums/album?trackAsin=two']
+]) {
+  test('QF-229 '+name+' is not contradictory metadata evidence',t=>{
+    const {messages,emit}=metadataPage(t,url,null,
+      '<meta property="og:url" content="'+declared.replaceAll('&','&amp;')+'">'+priorPage);
+    emit();
+    assert.equal(messages.at(-1).metadata.title,'Old track');
+  });
+}
+
+for(const [name,url,next] of [
+  ['Spotify','https://open.spotify.com/track/one','/album/two'],
+  ['Pandora','https://www.pandora.com/artist/one','/artist/two'],
+  ['Amazon Music','https://music.amazon.com/tracks/one','/albums/two']
+]){
+  test('QF-229 '+name+' marked preview cannot displace continuous music playback',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    second.dataset.preview='true';
+    emit(second,'playing');
+    assert.equal(messages.length,0);
+    emit(first,'playing');
+    w.history.pushState({},'',next);
+    emit(second,'playing');
+    emit(second,'timeupdate');
+    first.currentTime=15;
+    emit(first,'timeupdate');
+    assert.deepEqual(messages.map(m=>m.position),[14,15]);
+    // An unmarked real player can still take over.
+    delete second.dataset.preview;
+    emit(second,'playing');
+    assert.equal(messages.at(-1).position,71);
+  });
+}
+
+for(const [name,url] of [
+  ['Spotify','https://open.spotify.com/track/one'],
+  ['Pandora','https://www.pandora.com/artist/one'],
+  ['Amazon Music','https://music.amazon.com/tracks/one']
+]){
+  test('QF-229 '+name+' recycled preview releases even a stale mini-player pin',t=>{
+    const {w,first,second,messages,emit}=playbackPair(t,url);
+    emit(first,'playing');
+    w.__quietFeedMiniVideo={element:new w.WeakRef(first),url:w.location.href,source:first.currentSrc};
+    first.dataset.testid='preview';
+    emit(second,'playing');
+    emit(first,'timeupdate');
+    assert.deepEqual(messages.filter(m=>m.type==='playbackStatus').map(m=>m.position),[14,71]);
+    assert.equal(messages.filter(m=>m.type==='airPlayVideoStatus').some(m=>!m.available&&!m.routed),true);
+  });
+}
