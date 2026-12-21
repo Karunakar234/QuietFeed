@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-236 — Async saved-page and playback owner validation (2026-12-20)
+
+1251/1251 passed: `node --test Tests/js/native-ownership.test.js Tests/js/bundled-scripts.test.js Tests/js/search-media-bridge.test.js Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). The three new source-boundary regressions all failed on baseline and pass after the fix, covering post-await page ownership, presented model/account ownership and playback-message WebView ownership. Bundled script parsing, shared search/media bridge and playback metadata compatibility also passed. An attempted all-JavaScript run from the temporary partial checkout was not accepted as validation because that checkout omitted the Share extension source and its highly concurrent rounded-content timing fixtures failed; neither group exercises these changes. Git diff checks passed. No iOS build, Swift execution, live provider/account, native history, accessibility or CarPlay testing.
+
 ## QF-235 — Unambiguous provider search handoff (2026-12-20)
 
 845/845 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). 85 of 86 added fixtures failed on baseline; all 86 passed after the fix. Every registered provider covers duplicate global fields, focus-time duplication and duplicate launchers, including recovery after retirement. Two additional tests cover delayed field mounting and valid dialog scope. JavaScript syntax check passed when wrapped in its async function context; git diff checks passed. No iOS build, native Swift execution, live provider/account validation, playback history, accessibility or CarPlay testing.

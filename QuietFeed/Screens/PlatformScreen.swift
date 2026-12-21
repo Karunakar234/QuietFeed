@@ -1390,7 +1390,13 @@ struct PlatformScreen: View {
 
     private func saveCurrentPage() {
         Task { @MainActor in
-            guard let metadata = await model?.currentSavedVideoMetadata(platforms: ruleStore.platforms) else {
+            guard let sourceModel = model, let sourceAccountID = sourceModel.dataStoreID else { return }
+            let metadata = await sourceModel.currentSavedVideoMetadata(platforms: ruleStore.platforms)
+            guard !Task.isCancelled, model === sourceModel,
+                  session.platform?.id == platform.id,
+                  session.activeDataStoreID == sourceAccountID,
+                  sourceModel.dataStoreID == sourceAccountID else { return }
+            guard let metadata else {
                 presentSaveFeedback(.init(kind: .warning, text: "This page isn’t a supported video link."))
                 return
             }

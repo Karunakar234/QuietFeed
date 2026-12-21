@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-236 — Async saved-page and playback owner validation (2026-12-20)
+
+Continue the shared browser-session and account lifecycle review: inspect restoration metadata, cached/preloaded WebModel ownership, account deletion/cleanup and library repair for independently reproducible defects. Preserve sessions and user data; avoid repeating search, retained-player and async save/message-owner fixes. Native signed-in provider behavior, current-URL history accuracy, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.
+
 ## QF-235 — Unambiguous provider search handoff (2026-12-20)
 
 Continue the shared account/session and library review: inspect stale native Save Current Page and playback URL attribution ownership for source-level or independently testable improvements, plus other concrete session restore defects. Keep device-only signed-in account behavior, native current-URL history and explicit save validation, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks pending. Avoid repeating provider search uniqueness and retained player fixes. No iOS build.

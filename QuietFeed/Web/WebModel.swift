@@ -1560,7 +1560,8 @@ final class WebModel: NSObject {
           title: document.querySelector('meta[property="og:title"]')?.content || document.title || ''
         };
         """, arguments: [:], in: nil, contentWorld: .page)
-        guard let values = value as? [String: Any],
+        guard !Task.isCancelled, !hasShutdown, activeTab == nil, webView.url == currentURL,
+              let values = value as? [String: Any],
               let pageURLString = values["url"] as? String,
               let pageURL = URL(string: pageURLString),
               let pageLink = WatchLaterLinkValidator.validate(pageURL, platforms: platforms),
@@ -2726,12 +2727,11 @@ final class WebModel: NSObject {
             airPlayVideoAvailable = isAirPlayVideoPage && (body["available"] as? Bool == true)
             airPlayVideoRouted = airPlayVideoAvailable && (body["routed"] as? Bool == true)
         case "playbackStatus":
-            guard message.frameInfo.isMainFrame, let status = body["status"] as? String else { return }
-            if message.webView === webView {
-                airPlayVideoAvailable = isAirPlayVideoPage && status != "error" &&
-                    (body["airPlayVideoAvailable"] as? Bool == true)
-                airPlayVideoRouted = airPlayVideoAvailable && (body["airPlayVideoRouted"] as? Bool == true)
-            }
+            guard message.webView === webView, message.frameInfo.isMainFrame,
+                  let status = body["status"] as? String else { return }
+            airPlayVideoAvailable = isAirPlayVideoPage && status != "error" &&
+                (body["airPlayVideoAvailable"] as? Bool == true)
+            airPlayVideoRouted = airPlayVideoAvailable && (body["airPlayVideoRouted"] as? Bool == true)
             if let position = body["position"] as? NSNumber, position.doubleValue.isFinite {
                 playbackPosition = max(0, position.doubleValue)
             }

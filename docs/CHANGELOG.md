@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-236 — Async saved-page and playback owner validation (2026-12-20)
+
+Reject Save Current Page results after navigation, teardown, native-tab presentation, model replacement or account/session replacement. Accept playback status only from the WebModel's owned main WebView before progress/history or playback-state mutation.
+
 ## QF-235 — Unambiguous provider search handoff (2026-12-20)
 
 Prevent active website search from choosing a duplicate eligible field or launcher by DOM order. Recheck uniqueness during delayed mounting and after focus; retain dialog scope, local/credential/draft guards and recovery when a duplicate retires.

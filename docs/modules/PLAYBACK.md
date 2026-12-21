@@ -1,5 +1,9 @@
 # Playback
 
+## QF-236 — Playback message WebView ownership (2026-12-20)
+
+The playbackStatus bridge now requires both the owned WebModel WebView and its main frame before updating AirPlay state, playback position, metadata/album, persistence callbacks, diagnostics or coordinator phase. A stale or auxiliary WebView cannot attribute its media event to the active page URL. The page message payload and privacy boundary are unchanged; live WebKit/navigation timing and native history accuracy still require device validation.
+
 ## QF-234 — YouTube retained player and panel ownership (2026-12-20)
 
 YouTube speed enumerates distinct videos under every recognized watch-player ID rather than the first matching root. The existing primary-video preference, preview/ad filtering, visibility and media readiness remain in force; the generic player fallback is used only when no watch root exists. YouTube queue and YouTube Music queue/lyrics require a unique eligible visible button; only when no such button exists may Music use a unique matching provider tab. Ambiguous actions return unavailable without clicking; selected/expanded controls are not clicked again. This is a local DOM ownership guard, not native or live provider verification.
