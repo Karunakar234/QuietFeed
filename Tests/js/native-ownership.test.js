@@ -6,6 +6,9 @@ const path = require('node:path');
 const read = name => fs.readFileSync(path.resolve(__dirname, '../..', name), 'utf8');
 const webModel = read('QuietFeed/Web/WebModel.swift');
 const platformScreen = read('QuietFeed/Screens/PlatformScreen.swift');
+const browserSessions = read('QuietFeed/Screens/BrowserSessionScreens.swift');
+const playerSession = read('QuietFeed/Web/PlayerSession.swift');
+const models = read('QuietFeed/Models/Models.swift');
 
 function body(source, anchor, nextAnchor) {
   const start = source.indexOf(anchor);
@@ -43,4 +46,27 @@ test('QF-236 playback status accepts events only from the owned main web view', 
   const mutationAt = branch.indexOf('playbackPosition =');
   assert.ok(guardAt >= 0 && mutationAt > guardAt);
   assert.match(branch.slice(guardAt, mutationAt), /message\.frameInfo\.isMainFrame/);
+});
+
+test('QF-237 session restoration resolves and persists the exact account before opening', () => {
+  const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
+  const resolveAt = method.indexOf('AccountSelection.restorationAccount(');
+  const selectAt = method.indexOf('AccountSelection.select(');
+  const saveAt = method.indexOf('try context.save()');
+  const openAt = method.indexOf('session.open(');
+  assert.ok(resolveAt >= 0 && selectAt > resolveAt && saveAt > selectAt && openAt > saveAt);
+  assert.match(method, /session\.closeCachedSession\(summary\.key\)/);
+  assert.match(method.slice(openAt), /forceNewVisit:\s*true/);
+});
+
+test('QF-237 restoration account lookup requires both platform and data-store identity', () => {
+  const method = body(models, 'static func restorationAccount(', '\n    static func select(');
+  assert.match(method, /\$0\.platformID == key\.platformID/);
+  assert.match(method, /\$0\.id == key\.dataStoreID/);
+});
+
+test('QF-237 same-platform nil-URL restoration can force a new visit', () => {
+  const method = body(playerSession, 'func open(_ platform:', '\n    @discardableResult\n    func minimize');
+  assert.match(method, /forceNewVisit:\s*Bool\s*=\s*false/);
+  assert.match(method, /self\.platform\?\.id == platform\.id && url == nil && !forceNewVisit/);
 });

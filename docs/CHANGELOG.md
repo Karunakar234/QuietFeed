@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-237 — Account-bound browser session restoration (2026-12-21)
+
+Restore parked browser sessions only through their exact provider/account data-store identity, persist that account selection before opening, discard orphaned summaries and force a fresh presentation when the ordinary same-platform Home shortcut would expand the wrong account.
+
 ## QF-236 — Async saved-page and playback owner validation (2026-12-20)
 
 Reject Save Current Page results after navigation, teardown, native-tab presentation, model replacement or account/session replacement. Accept playback status only from the WebModel's owned main WebView before progress/history or playback-state mutation.

@@ -29,6 +29,22 @@ import UIKit
         #expect(existingMain.isActive)
     }
 
+    @Test func browserSessionRestorationRequiresTheExactPlatformAccount() {
+        let targetID = UUID()
+        let target = Account(id: targetID, platformID: "youtube", label: "Work", isActive: false)
+        let sibling = Account(platformID: "youtube", label: "Main")
+        let wrongPlatform = Account(id: targetID, platformID: "youtube_music", label: "Music")
+        let key = BrowserSessionKey(platformID: "youtube", dataStoreID: targetID)
+
+        let selected = AccountSelection.restorationAccount(
+            for: key,
+            in: [sibling, wrongPlatform, target]
+        )
+
+        #expect(selected === target)
+        #expect(AccountSelection.restorationAccount(for: key, in: [sibling, wrongPlatform]) == nil)
+    }
+
     @Test func accountChangeRebuildsAnOpenPlatformWithoutChangingItsRoute() {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         let session = PlayerSession(defaults: defaults)

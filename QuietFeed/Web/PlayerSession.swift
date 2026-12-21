@@ -246,9 +246,10 @@ final class PlayerSession {
     /// Opens a platform full screen, at its home or at `url`. Opening the platform that's
     /// already in the mini-player, without a new page, expands it instead of reloading.
     func open(_ platform: Platform, at url: URL? = nil, resumePosition: Double? = nil,
-              resumeShouldPlay: Bool = false, returnFocusToPlatformID: String? = nil, isSearch: Bool = false) {
+              resumeShouldPlay: Bool = false, returnFocusToPlatformID: String? = nil,
+              isSearch: Bool = false, forceNewVisit: Bool = false) {
         guard !cleanupPlatformIDs.contains(platform.id) else { return }
-        if self.platform?.id == platform.id && url == nil {
+        if self.platform?.id == platform.id && url == nil && !forceNewVisit {
             expand()
             return
         }

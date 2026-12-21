@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-237 — Account-bound browser session restoration (2026-12-21)
+
+6/6 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). All three new source-boundary regressions failed on baseline and pass after the fix, covering exact platform/account resolution, persistence before open, orphan cleanup and forced same-platform nil-URL visits. Added a Swift Testing case for exact AccountSelection resolution; it was not executed because iOS builds and native test execution were prohibited. Git diff checks passed. No iOS build, live provider/account, actual WebView cache reuse, accessibility, background/PiP or CarPlay testing.
+
 ## QF-236 — Async saved-page and playback owner validation (2026-12-20)
 
 1251/1251 passed: `node --test Tests/js/native-ownership.test.js Tests/js/bundled-scripts.test.js Tests/js/search-media-bridge.test.js Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). The three new source-boundary regressions all failed on baseline and pass after the fix, covering post-await page ownership, presented model/account ownership and playback-message WebView ownership. Bundled script parsing, shared search/media bridge and playback metadata compatibility also passed. An attempted all-JavaScript run from the temporary partial checkout was not accepted as validation because that checkout omitted the Share extension source and its highly concurrent rounded-content timing fixtures failed; neither group exercises these changes. Git diff checks passed. No iOS build, Swift execution, live provider/account, native history, accessibility or CarPlay testing.

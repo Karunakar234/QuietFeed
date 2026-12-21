@@ -1,5 +1,9 @@
 # Browser
 
+## QF-237 — Account-bound browser session restoration (2026-12-21)
+
+`BrowserSessionSummary.key` remains the authoritative provider/account identity. The session switcher resolves both fields against SwiftData, activates and saves that exact account, then opens with `forceNewVisit` so PlatformScreen rebuilds or takes the cache for the selected data store even when the restored URL is Home. Missing providers/accounts close only that orphaned cached entry; a save failure rolls back and leaves the session available for retry. Ordinary platform opens still expand an already presented same-platform Home page. No credentials, cookies, account labels or page metadata are copied across stores.
+
 ## QF-235 — Unambiguous provider search handoff (2026-12-20)
 
 WebsiteSearch now collects eligible fields in the existing active dialog/document scope. Multiple eligible fields abort without writing or opening a launcher; with no field and no obstructing dialog, exactly one eligible launcher may be used. The same uniqueness guard applies to delayed mounting and after focus. Existing local search, form, account, draft, visibility and request cancellation guards remain. Passive PageCheck still reports presence, not unique ownership or authorization. This deliberately prefers an unavailable handoff to guessing; visitors can use the site’s own search or retry after a transition.

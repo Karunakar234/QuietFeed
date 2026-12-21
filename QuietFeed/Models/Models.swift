@@ -80,6 +80,12 @@ enum AccountSelection {
             ?? platformAccounts.sorted { $0.createdAt < $1.createdAt }.first
     }
 
+    static func restorationAccount(for key: BrowserSessionKey, in accounts: [Account]) -> Account? {
+        accounts.first {
+            $0.platformID == key.platformID && $0.id == key.dataStoreID
+        }
+    }
+
     static func select(_ selected: Account, in accounts: [Account]) {
         for account in accounts where account.platformID == selected.platformID {
             account.isActive = account.id == selected.id

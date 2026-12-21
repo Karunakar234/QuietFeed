@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-237 — Account-bound browser session restoration (2026-12-21)
+
+Continue the shared browser-session lifecycle review: inspect restoration metadata sanitization, restoration-disable cleanup, cached/preloaded WebModel eviction and account-deletion retry paths for independently reproducible defects. Then resume provider rotation only when the shared lifecycle is sound. Preserve provider content, user data, authentication and Obsidian Glass; avoid repeating exact-account restore, async save/message ownership and provider search fixes. Native signed-in account switching, real cached WebView reuse, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.
+
 ## QF-236 — Async saved-page and playback owner validation (2026-12-20)
 
 Continue the shared browser-session and account lifecycle review: inspect restoration metadata, cached/preloaded WebModel ownership, account deletion/cleanup and library repair for independently reproducible defects. Preserve sessions and user data; avoid repeating search, retained-player and async save/message-owner fixes. Native signed-in provider behavior, current-URL history accuracy, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.

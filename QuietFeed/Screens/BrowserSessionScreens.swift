@@ -1,9 +1,12 @@
 import SwiftUI
+import SwiftData
 
 struct ObsidianSessionSwitcher: View {
     @Environment(PlayerSession.self) private var session
     @Environment(RuleStore.self) private var ruleStore
+    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query private var accounts: [Account]
     @State private var query = ""
     @State private var confirmsCloseAll = false
 
@@ -73,8 +76,19 @@ struct ObsidianSessionSwitcher: View {
     }
 
     private func restore(_ summary: BrowserSessionSummary) {
-        guard let platform = ruleStore.platform(id: summary.key.platformID) else { return }
-        session.open(platform, at: summary.lastSafeURL)
+        guard let platform = ruleStore.platform(id: summary.key.platformID),
+              let account = AccountSelection.restorationAccount(for: summary.key, in: accounts) else {
+            session.closeCachedSession(summary.key)
+            return
+        }
+        AccountSelection.select(account, in: accounts)
+        do {
+            try context.save()
+        } catch {
+            context.rollback()
+            return
+        }
+        session.open(platform, at: summary.lastSafeURL, forceNewVisit: true)
         dismiss()
     }
 }
