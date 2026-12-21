@@ -27,7 +27,15 @@ const unsentDraft = (emptyPrompt = null, additionalMessageInput = null) => Array
   const text=(el.matches('textarea,input') ? el.value : el.textContent) || '';
   if (!text.replace(/[\s\u200b-\u200d\ufeff]/g,'')) return false;
   const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
-  return rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none';
+  if (!(rect.width>0 && rect.height>0 && style.visibility==='visible' && style.display!=='none')) return false;
+  // Providers can retain a dismissed composer in a fully transparent wrapper.
+  // Match the shared visible-control boundary without reading or clearing its draft.
+  for (let node=el.parentElement; node; node=node.parentElement) {
+    const outer=getComputedStyle(node);
+    if (outer.display==='none' || outer.visibility==='hidden' ||
+        outer.visibility==='collapse' || outer.opacity==='0') return false;
+  }
+  return true;
 });
 
 // Read-only search scope and selector rules shared by the active handoff and
@@ -95,3 +103,4 @@ function providerSearchScope(expectedHost) {
       ',button[data-uia="search-box-launcher"],button[data-testid="search-button"],a[href="/search"],a[href="/search/"],a[href="/explore/search/"]' + (music ? ',ytmusic-search-box #search-icon' : '');
   return {referencedLabel,localSearch,searchLabel,fieldSelector,launcherSelector};
 }
+

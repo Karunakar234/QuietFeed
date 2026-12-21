@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-242 — Hidden social draft visibility (2026-12-21)
+
+Continue the detailed provider rotation with music providers (YouTube Music, Spotify, Pandora and Amazon Music). Prioritize independently reproducible original-control, queue/library navigation, background ownership, mini-player, accessibility and privacy defects without repeating completed search or transport ambiguity work. On a signed-in iPhone, verify Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn after dismissing and reopening composers, including navigation, draft preservation, Reels/feed playback, filtering and VoiceOver. Native background/PiP, memory pressure/relaunch, account deletion/retry and CarPlay entitlement/signing/vehicle checks remain device-only gaps. No iOS build.
+
 ## QF-241 — Stable global guide shortcut priority (2026-12-21)
 
 Continue the detailed provider rotation with the social group (Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn). Prioritize independently reproducible navigation, original-control, accessibility, privacy and retained-player defects without repeating completed search/player ownership work. On a signed-in iPhone, verify the Tubi and Pluto TV global Live TV shortcut when a player-local guide control is also mounted, plus the remaining regional/free/creator providers' navigation, playback, filters, mini-player and VoiceOver. Native memory pressure/relaunch, account deletion/retry, background/PiP and CarPlay entitlement/signing/vehicle checks remain device-only gaps. No iOS build.

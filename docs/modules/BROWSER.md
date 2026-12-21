@@ -1,5 +1,9 @@
 # Browser
 
+## QF-242 — Hidden social draft visibility (2026-12-21)
+
+The shared `unsentDraft` helper now applies ancestor display, visibility and opacity checks after finding nonempty composer text. A provider may therefore keep a dismissed, fully transparent composer mounted without disabling social shortcuts. Visible drafts retain the existing conservative navigation guard, including a second check at selection time, and QuietFeed never clears or submits provider text.
+
 ## QF-241 — Stable global guide shortcut priority (2026-12-21)
 
 SiteShortcut candidate priority is now independent of DOM order when a provider exposes the same label in a player and in global navigation. An eligible non-player navigation control or heading replaces an earlier player-bound candidate; once global navigation is selected, later player controls cannot replace it. Player-only episode, subtitle, language and playback controls keep their existing exact-owner, reload, panel and ambiguity checks.

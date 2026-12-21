@@ -1171,6 +1171,24 @@ test('a hidden draft does not block a visible search or navigation',async t=>{
   assert.equal(w.document.querySelector('textarea').value,'draft');
 });
 
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms
+  .filter(p=>['facebook','instagram','x','threads','reddit','tiktok','linkedin'].includes(p.id))) {
+  test('QF-242 '+id+' ignores a retained draft in a fully transparent composer',t=>{
+    const w=page('<div id="composer" style="opacity:0"><textarea>unfinished reply</textarea></div>'+
+      '<nav><a href="/messages">Messages</a></nav>',base_url);
+    t.after(()=>w.close());
+    const wrapper=w.document.querySelector('#composer');
+    const draft=w.document.querySelector('textarea');
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    assert.deepEqual(siteItems(w,true),['Messages']);
+    wrapper.style.opacity='1';
+    assert.deepEqual(siteItems(w,true,'Messages'),[]);
+    assert.equal(clicks,0);
+    assert.equal(draft.value,'unfinished reply');
+  });
+}
+
 const playerWrappers = {
   netflix:'data-uia="player"',
   amazon_prime:'class="atvwebplayersdk-player-container"',

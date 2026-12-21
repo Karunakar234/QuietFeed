@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-242 — Hidden social draft visibility (2026-12-21)
+
+Stop fully transparent retained composer wrappers from blocking social navigation while preserving visible draft protection. The shared draft check still leaves provider text untouched and immediately blocks a pending shortcut if the composer becomes visible.
+
 ## QF-241 — Stable global guide shortcut priority (2026-12-21)
 
 Make streaming shortcut discovery prefer a provider's site-wide navigation or heading over an earlier player-local control with the same label. This removes DOM-order-dependent Live TV routing on Tubi and Pluto TV while retaining player ownership checks for episode, language and playback controls.
