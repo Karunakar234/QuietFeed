@@ -1,5 +1,9 @@
 # Browser
 
+## QF-241 — Stable global guide shortcut priority (2026-12-21)
+
+SiteShortcut candidate priority is now independent of DOM order when a provider exposes the same label in a player and in global navigation. An eligible non-player navigation control or heading replaces an earlier player-bound candidate; once global navigation is selected, later player controls cannot replace it. Player-only episode, subtitle, language and playback controls keep their existing exact-owner, reload, panel and ambiguity checks.
+
 ## QF-240 — Restorable automatic WebView eviction (2026-12-21)
 
 Automatic cache-limit and memory-warning eviction now moves the sanitized summary into `restoredSessionSummaries` after the lifecycle transition and before WebModel shutdown, provided restoration is enabled and the account key is nonprivate. Explicit session close, Close inactive, account cleanup and full platform cleanup use the default destructive eviction path. Selecting an evicted card removes and persists that restored entry before opening a forced new visit; selecting a still-live cached card leaves it available for the existing exact-account `takePreloaded` handoff.

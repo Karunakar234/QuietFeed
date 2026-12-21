@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-241 — Stable global guide shortcut priority (2026-12-21)
+
+Make streaming shortcut discovery prefer a provider's site-wide navigation or heading over an earlier player-local control with the same label. This removes DOM-order-dependent Live TV routing on Tubi and Pluto TV while retaining player ownership checks for episode, language and playback controls.
+
 ## QF-240 — Restorable automatic WebView eviction (2026-12-21)
 
 Keep sanitized evicted session cards when automatic cache or memory-pressure eviction releases a WebView, while explicit close and cleanup remain destructive. Consume an evicted card before its fresh exact-account restore so it cannot remain stale or reopen repeatedly.

@@ -134,7 +134,7 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
     if (player) {
       targets.delete(item[0]);
       ambiguousPlayerKeys.add(item[0]);
-    }
+    } else targets.set(item[0],{el,heading,player,video});
     continue;
   }
   targets.set(item[0],{el,heading,player,video});

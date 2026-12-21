@@ -3963,6 +3963,23 @@ test('QF-231 global guide navigation remains independent of duplicate playback c
   assert.equal(clicks,1);
 });
 
+for (const {name,url} of [
+  {name:'Tubi',url:'https://tubitv.com/'},
+  {name:'Pluto TV',url:'https://pluto.tv/'}
+]) {
+  test('QF-241 '+name+' global guide wins when a player-local guide control appears first',t=>{
+    const w=page('<div class="video-player"><video></video><button aria-expanded="false">Live TV</button></div>'+
+      '<nav><a href="/guide">Live TV</a></nav>',url);
+    t.after(()=>w.close());
+    const hits=[];
+    w.document.querySelector('button').onclick=()=>hits.push('player');
+    w.document.querySelector('a').onclick=e=>{e.preventDefault();hits.push('global');};
+    assert.deepEqual(siteItems(w),['Live TV']);
+    assert.deepEqual(siteItems(w,false,'Live TV'),['Live TV']);
+    assert.deepEqual(hits,['global']);
+  });
+}
+
 const social233={
   facebook:'Comment…',instagram:'Message...',
   x:'Reply …',threads:'Reply...',
@@ -4182,3 +4199,4 @@ test('QF-235 unique search dialog field remains valid beside retained header fie
   assert.equal(await siteSearch(w,'term'),true);
   assert.deepEqual(Array.from(w.document.querySelectorAll('input'),el=>el.value),['header','old','term']);
 });
+

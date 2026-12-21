@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-241 — Stable global guide shortcut priority (2026-12-21)
+
+Continue the detailed provider rotation with the social group (Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn). Prioritize independently reproducible navigation, original-control, accessibility, privacy and retained-player defects without repeating completed search/player ownership work. On a signed-in iPhone, verify the Tubi and Pluto TV global Live TV shortcut when a player-local guide control is also mounted, plus the remaining regional/free/creator providers' navigation, playback, filters, mini-player and VoiceOver. Native memory pressure/relaunch, account deletion/retry, background/PiP and CarPlay entitlement/signing/vehicle checks remain device-only gaps. No iOS build.
+
 ## QF-240 — Restorable automatic WebView eviction (2026-12-21)
 
 The shared browser/account lifecycle pass is complete at source level. Resume detailed provider rotation using the current registry and prior coverage reports, prioritizing independently reproducible navigation, original-control, accessibility and mini-player defects without repeating search/player ownership work. Start with regional/free/creator streaming providers, then social, music and long-form groups as evidence warrants. Native memory pressure/relaunch, signed-in deletion/retry, accessibility, background/PiP and CarPlay entitlement/signing/vehicle checks remain device-only gaps. No iOS build.

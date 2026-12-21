@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-241 — Stable global guide shortcut priority (2026-12-21)
+
+847/847 passed: `node --test --test-force-exit --test-timeout=360000 search-media-bridge.test.js` from `Tests/js` (Node 24.24.0). Two new Tubi/Pluto regressions cover a player-local Live TV control preceding the global guide and verify that discovery is passive and selection activates only the global navigation. The complete shared search/navigation/media bridge suite passed. No iOS build, Swift/Xcode test, live provider/account, accessibility, background/PiP or CarPlay validation was performed.
+
 ## QF-240 — Restorable automatic WebView eviction (2026-12-21)
 
 12/12 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). Both new source-boundary regressions failed on baseline and pass after the fix, covering memory/cache-limit preservation, restoration preference/private-key gating, explicit-close nonpreservation, evicted-card consumption and forced fresh presentation. Git diff checks passed. Swift/Xcode tests were not executed because builds and native execution were prohibited. No iOS build, real memory warning/relaunch, live provider/account, accessibility, background/PiP or CarPlay testing.
