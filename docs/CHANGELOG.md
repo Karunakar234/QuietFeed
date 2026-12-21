@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-238 — Restoration opt-out and metadata privacy (2026-12-21)
+
+Make the restore toggle immediately remove restart-only cards and persisted metadata without closing live cached pages, prevent cache refreshes from rewriting data after opt-out, and sanitize persisted restoration URLs/titles including decoded legacy records.
+
 ## QF-237 — Account-bound browser session restoration (2026-12-21)
 
 Restore parked browser sessions only through their exact provider/account data-store identity, persist that account selection before opening, discard orphaned summaries and force a fresh presentation when the ordinary same-platform Home shortcut would expand the wrong account.

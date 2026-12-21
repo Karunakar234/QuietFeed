@@ -117,21 +117,32 @@ final class PlayerSession {
             defaults.removeObject(forKey: RecoveryKey.platformID)
             defaults.removeObject(forKey: RecoveryKey.savedAt)
         }
-        if BrowserSessionPreferences(defaults: defaults).restoresPreviousSessions,
-           let data = defaults.data(forKey: RecoveryKey.browserSessions),
-           let saved = try? JSONDecoder().decode([BrowserSessionSummary].self, from: data) {
-            for summary in saved where !summary.key.isPrivate {
-                var restored = summary
-                restored.lifecycleState = .evicted
-                restored.isPlayingMedia = false
-                if let existing = restoredSessionSummaries[restored.key],
-                   existing.lastAccessedAt >= restored.lastAccessedAt {
-                    continue
+        let preferences = BrowserSessionPreferences(defaults: defaults)
+        if preferences.restoresPreviousSessions {
+            if let data = defaults.data(forKey: RecoveryKey.browserSessions) {
+                if let saved = try? JSONDecoder().decode([BrowserSessionSummary].self, from: data) {
+                    for summary in saved where !summary.key.isPrivate {
+                        var restored = summary
+                        restored.pageTitle = Self.sanitizedRestorationTitle(restored.pageTitle)
+                        restored.lastSafeURL = Self.sanitizedRestorationURL(restored.lastSafeURL)
+                        restored.lifecycleState = .evicted
+                        restored.isPlayingMedia = false
+                        if let existing = restoredSessionSummaries[restored.key],
+                           existing.lastAccessedAt >= restored.lastAccessedAt {
+                            continue
+                        } else {
+                            restoredSessionSummaries[restored.key] = restored
+                        }
+                    }
+                    sessionSummaries = restoredSessionSummaries.values.sorted {
+                        $0.lastAccessedAt > $1.lastAccessedAt
+                    }
                 } else {
-                    restoredSessionSummaries[restored.key] = restored
+                    defaults.removeObject(forKey: RecoveryKey.browserSessions)
                 }
             }
-            sessionSummaries = restoredSessionSummaries.values.sorted { $0.lastAccessedAt > $1.lastAccessedAt }
+        } else {
+            defaults.removeObject(forKey: RecoveryKey.browserSessions)
         }
     }
 
@@ -182,8 +193,8 @@ final class PlayerSession {
             summary: BrowserSessionSummary(
                 key: key,
                 platformName: model.platform.name,
-                pageTitle: model.containsSearch ? nil : model.webView.title,
-                lastSafeURL: model.containsSearch ? nil : Self.safeRestorationURL(model.currentURL ?? model.requestedStartURL),
+                pageTitle: model.containsSearch ? nil : Self.sanitizedRestorationTitle(model.webView.title),
+                lastSafeURL: model.containsSearch ? nil : Self.sanitizedRestorationURL(model.currentURL ?? model.requestedStartURL),
                 lastAccessedAt: .now,
                 isPinned: cachedSessions[key]?.summary.isPinned ?? false,
                 isPlayingMedia: false,
@@ -396,6 +407,13 @@ final class PlayerSession {
         cleanupDataStoreIDs.remove(dataStoreID)
     }
 
+    /// Applies the person's restart-restoration choice immediately. Live cached pages keep
+    /// working during this launch; only evicted restart cards and persisted metadata are removed.
+    func restorationPreferenceDidChange(_ enabled: Bool) {
+        if !enabled { restoredSessionSummaries.removeAll() }
+        refreshSessionSummaries(persistRestoration: enabled)
+    }
+
     func discardRecovery() {
         recoveryPlatformID = nil
         defaults.removeObject(forKey: RecoveryKey.platformID)
@@ -443,12 +461,18 @@ final class PlayerSession {
         if !cachedKeys.isEmpty || !restoredKeys.isEmpty { refreshSessionSummaries() }
     }
 
-    private func refreshSessionSummaries() {
+    private func refreshSessionSummaries(persistRestoration: Bool? = nil) {
         var combined = restoredSessionSummaries
         for cached in cachedSessions.values { combined[cached.summary.key] = cached.summary }
         sessionSummaries = combined.values.sorted { lhs, rhs in
             if lhs.isPinned != rhs.isPinned { return lhs.isPinned }
             return lhs.lastAccessedAt > rhs.lastAccessedAt
+        }
+        let shouldPersist = persistRestoration
+            ?? BrowserSessionPreferences(defaults: defaults).restoresPreviousSessions
+        guard shouldPersist else {
+            defaults.removeObject(forKey: RecoveryKey.browserSessions)
+            return
         }
         let persistent = Array(sessionSummaries.filter { !$0.key.isPrivate }.prefix(12))
         if let data = try? JSONEncoder().encode(persistent) {
@@ -456,8 +480,25 @@ final class PlayerSession {
         }
     }
 
-    private static func safeRestorationURL(_ url: URL?) -> URL? {
-        guard let url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-        return url
+    static func sanitizedRestorationURL(_ url: URL?) -> URL? {
+        guard let url,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              ["http", "https"].contains(components.scheme?.lowercased() ?? ""),
+              components.host?.isEmpty == false else { return nil }
+        components.user = nil
+        components.password = nil
+        components.query = nil
+        components.fragment = nil
+        return components.url
+    }
+
+    static func sanitizedRestorationTitle(_ title: String?) -> String? {
+        guard let title else { return nil }
+        let withoutControls = title.unicodeScalars.map {
+            CharacterSet.controlCharacters.contains($0) ? " " : String($0)
+        }.joined()
+        let collapsed = withoutControls.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !collapsed.isEmpty else { return nil }
+        return String(collapsed.prefix(160))
     }
 }

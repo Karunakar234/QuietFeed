@@ -70,3 +70,32 @@ test('QF-237 same-platform nil-URL restoration can force a new visit', () => {
   assert.match(method, /forceNewVisit:\s*Bool\s*=\s*false/);
   assert.match(method, /self\.platform\?\.id == platform\.id && url == nil && !forceNewVisit/);
 });
+
+test('QF-238 disabling restoration clears only restart metadata and reacts immediately', () => {
+  const settingsAt = browserSessions.indexOf('struct BrowserSessionSettingsScreen:');
+  assert.notEqual(settingsAt, -1);
+  const settings = browserSessions.slice(settingsAt);
+  assert.match(settings, /\.onChange\(of: restoresSessions\)/);
+  assert.match(settings, /session\.restorationPreferenceDidChange\(enabled\)/);
+
+  const method = body(playerSession, 'func restorationPreferenceDidChange(', '\n    func discardRecovery');
+  assert.match(method, /restoredSessionSummaries\.removeAll\(\)/);
+  assert.match(method, /refreshSessionSummaries\(persistRestoration: enabled\)/);
+});
+
+test('QF-238 cache refresh cannot rewrite restoration data after opt-out', () => {
+  const method = body(playerSession, 'private func refreshSessionSummaries(', '\n    static func sanitizedRestorationURL');
+  const preferenceAt = method.indexOf('BrowserSessionPreferences(defaults: defaults).restoresPreviousSessions');
+  const removeAt = method.indexOf('defaults.removeObject(forKey: RecoveryKey.browserSessions)');
+  const encodeAt = method.indexOf('JSONEncoder().encode');
+  assert.ok(preferenceAt >= 0 && removeAt > preferenceAt && encodeAt > removeAt);
+});
+
+test('QF-238 persisted restoration URLs remove credentials, query and fragment', () => {
+  const method = body(playerSession, 'static func sanitizedRestorationURL(', '\n    static func sanitizedRestorationTitle');
+  assert.match(method, /components\.user = nil/);
+  assert.match(method, /components\.password = nil/);
+  assert.match(method, /components\.query = nil/);
+  assert.match(method, /components\.fragment = nil/);
+  assert.match(playerSession, /lastSafeURL: model\.containsSearch \? nil : Self\.sanitizedRestorationURL/);
+});

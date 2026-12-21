@@ -199,5 +199,8 @@ struct BrowserSessionSettingsScreen: View {
         .background { ObsidianGlassBackground() }
         .navigationTitle("Browser Sessions")
         .sheet(isPresented: $showSessions) { ObsidianSessionSwitcher() }
+        .onChange(of: restoresSessions) { _, enabled in
+            session.restorationPreferenceDidChange(enabled)
+        }
     }
 }

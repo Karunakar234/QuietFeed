@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-238 — Restoration opt-out and metadata privacy (2026-12-21)
+
+9/9 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). All three new source-boundary regressions failed on baseline and pass after the fix, covering immediate toggle propagation, removal of persisted restart metadata, prevention of later opt-out rewrites and URL credential/query/fragment stripping before persistence. Added three Swift Testing cases for URL/title sanitization and restart-card removal; they were not executed because iOS builds and native test execution were prohibited. Git diff checks passed. No iOS build, native relaunch, live WebView/account/provider, accessibility, background/PiP or CarPlay testing.
+
 ## QF-237 — Account-bound browser session restoration (2026-12-21)
 
 6/6 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). All three new source-boundary regressions failed on baseline and pass after the fix, covering exact platform/account resolution, persistence before open, orphan cleanup and forced same-platform nil-URL visits. Added a Swift Testing case for exact AccountSelection resolution; it was not executed because iOS builds and native test execution were prohibited. Git diff checks passed. No iOS build, live provider/account, actual WebView cache reuse, accessibility, background/PiP or CarPlay testing.

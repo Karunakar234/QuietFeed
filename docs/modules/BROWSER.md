@@ -1,5 +1,9 @@
 # Browser
 
+## QF-238 — Restoration opt-out and metadata privacy (2026-12-21)
+
+The Restore previous platforms toggle now calls PlayerSession immediately. Turning it off clears only evicted restart summaries and `browserSessionRestorationMetadata.v1`; live cached WebModels remain available during the launch. Every summary refresh checks the preference, so parking, pinning, eviction or closing cannot recreate the metadata while disabled. HTTP(S) restoration URLs retain scheme, host, port and path but drop user/password, query and fragment; titles remove control characters, collapse whitespace and stop at 160 characters. The same sanitizers run when reading legacy metadata and corrupt payloads are removed. Search sessions and private keys remain excluded under the prior rules.
+
 ## QF-237 — Account-bound browser session restoration (2026-12-21)
 
 `BrowserSessionSummary.key` remains the authoritative provider/account identity. The session switcher resolves both fields against SwiftData, activates and saves that exact account, then opens with `forceNewVisit` so PlatformScreen rebuilds or takes the cache for the selected data store even when the restored URL is Home. Missing providers/accounts close only that orphaned cached entry; a save failure rolls back and leaves the session available for retry. Ordinary platform opens still expand an already presented same-platform Home page. No credentials, cookies, account labels or page metadata are copied across stores.
