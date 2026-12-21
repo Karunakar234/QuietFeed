@@ -4110,3 +4110,75 @@ test('QF-234 YouTube Music ambiguous queue buttons do not fall through to tabs',
   assert.equal(await command(w,'youtube_music','queue'),null);
   assert.equal(clicks,0);
 });
+
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  test('QF-235 '+id+' leaves duplicate global fields alone and does not open a launcher',async t=>{
+    const w=page('<input type="search" value="old"><input type="search" value="current">'+
+      '<button aria-label="Search"></button>',base_url);
+    t.after(()=>w.close());
+    const [old,current]=w.document.querySelectorAll('input');
+    let updates=0,clicks=0;
+    w.document.addEventListener('input',()=>updates++);
+    w.document.querySelector('button').onclick=()=>clicks++;
+    assert.equal(await siteSearch(w,'new query'),false);
+    assert.deepEqual([old.value,current.value],['old','current']);
+    assert.equal(updates,0);
+    assert.equal(clicks,0);
+    assert.equal(w.document.querySelector('style'),null);
+    old.hidden=true;
+    assert.equal(await siteSearch(w,'new query'),true);
+    assert.deepEqual([old.value,current.value],['old','new query']);
+    assert.equal(updates,1);
+    assert.equal(clicks,0);
+  });
+
+  test('QF-235 '+id+' rechecks unique ownership when focus mounts another search field',async t=>{
+    const w=page('<input type="search" value="existing"><input type="search" value="replacement" hidden>',base_url);
+    t.after(()=>w.close());
+    const [first,second]=w.document.querySelectorAll('input');
+    first.onfocus=()=>{second.hidden=false;};
+    let updates=0;
+    w.document.addEventListener('input',()=>updates++);
+    assert.equal(await siteSearch(w,'private query'),false);
+    assert.deepEqual([first.value,second.value],['existing','replacement']);
+    assert.equal(updates,0);
+    assert.equal(w.document.querySelector('style'),null);
+  });
+
+  test('QF-235 '+id+' refuses duplicate search launchers without opening either',async t=>{
+    const w=page('<button aria-label="Open search"></button><button aria-label="Search"></button>'+
+      '<input type="search" hidden>',base_url);
+    t.after(()=>w.close());
+    const [old,current]=w.document.querySelectorAll('button');
+    const field=w.document.querySelector('input');
+    const calls=[];
+    old.onclick=()=>{calls.push('old');field.hidden=false;};
+    current.onclick=()=>{calls.push('current');field.hidden=false;};
+    assert.equal(await siteSearch(w,'term'),false);
+    assert.deepEqual(calls,[]);
+    assert.equal(field.value,'');
+    old.hidden=true;
+    assert.equal(await siteSearch(w,'term'),true);
+    assert.deepEqual(calls,['current']);
+    assert.equal(field.value,'term');
+  });
+}
+
+test('QF-235 delayed search launcher refuses multiple newly mounted fields',async t=>{
+  const w=page('<button aria-label="Search"></button><input type="search" value="left" hidden>'+
+    '<input type="search" value="right" hidden>','https://m.youtube.com/');
+  t.after(()=>w.close());
+  const fields=Array.from(w.document.querySelectorAll('input'));
+  w.document.querySelector('button').onclick=()=>fields.forEach(el=>el.hidden=false);
+  assert.equal(await siteSearch(w,'term'),false);
+  assert.deepEqual(fields.map(el=>el.value),['left','right']);
+  assert.equal(w.document.querySelector('style'),null);
+});
+
+test('QF-235 unique search dialog field remains valid beside retained header fields',async t=>{
+  const w=page('<input type="search" value="header"><input type="search" value="old">'+
+    '<div role="dialog" aria-label="Search"><input type="search" value="dialog"></div>','https://www.netflix.com/');
+  t.after(()=>w.close());
+  assert.equal(await siteSearch(w,'term'),true);
+  assert.deepEqual(Array.from(w.document.querySelectorAll('input'),el=>el.value),['header','old','term']);
+});

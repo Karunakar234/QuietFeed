@@ -70,26 +70,30 @@ try {
     'dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'
   )).filter(shownDialog);
   const {referencedLabel,localSearch,searchLabel,fieldSelector,launcherSelector}=providerSearchScope(expectedHost);
-  const findField = () => {
+  const findFields = () => {
     const open=dialogs();
     const scope=open.length ? open[0] : document;
-    if (open.length > 1) return null;
+    if (open.length > 1) return [];
     if (open.length) {
-      if (scope.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)')) return null;
+      if (scope.querySelector('textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"]:not(input)')) return [];
       const referenced=referencedLabel(scope);
-      if (referenced==='' || localSearch(scope)) return null;
+      if (referenced==='' || localSearch(scope)) return [];
       const label=referenced ?? scope.getAttribute('aria-label')?.trim();
-      if (label ? !/^search(?:\s|$)/i.test(label) : !scope.querySelector('[role="search"]')) return null;
+      if (label ? !/^search(?:\s|$)/i.test(label) : !scope.querySelector('[role="search"]')) return [];
     }
-    return Array.from(scope.querySelectorAll(fieldSelector)).find(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && el.getAttribute('aria-readonly')!=='true' && !messageInput(el) && searchLabel(el) &&
+    return Array.from(scope.querySelectorAll(fieldSelector)).filter(el => !el.closest(postContext) && visible(el) && !el.disabled && !el.readOnly && el.getAttribute('aria-readonly')!=='true' && !messageInput(el) && searchLabel(el) &&
       ['text','search'].includes(el.type) && !el.closest('form:has(input[type="password"]),dialog:has(input[type="password"]),[role="dialog"]:has(input[type="password"])') &&
       !el.form?.querySelector('input[type="password"]') && !/username|password|one-time-code|cc-/i.test(el.autocomplete));
   };
-  field=findField();
+  // Search surfaces can overlap during a provider transition. Do not
+  // choose a field (or open another panel) based on DOM order.
+  let fields=findFields();
+  if (fields.length>1) return false;
+  field=fields[0];
   if (!field) {
     if (dialogs().length) return false;
-    const trigger=Array.from(document.querySelectorAll(launcherSelector))
-      .find(el=>{
+    const triggers=Array.from(document.querySelectorAll(launcherSelector))
+      .filter(el=>{
         if (el.closest(postContext) || localSearch(el) || !visible(el) || el.disabled || el.closest('form,dialog,[role="dialog"]') || el.form) return false;
         const label=referencedLabel(el);
         if (label!==null && !/^(?:open )?search$/i.test(label)) return false;
@@ -99,7 +103,8 @@ try {
             el.hasAttribute('download') || (el.target && el.target!=='_self'))) return false;
         return true;
       });
-    if (!trigger) return false;
+    if (triggers.length!==1) return false;
+    const trigger=triggers[0];
     // The provider may have opened a search panel whose field is still mounting.
     // An expanded toggle must not be pressed again to close it.
     if (trigger.getAttribute('aria-expanded')!=='true') {
@@ -109,12 +114,16 @@ try {
     for (let i=0; i<12 && !field; i++) {
       await new Promise(resolve=>setTimeout(resolve,80));
       if (!allowedPage()) return false;
-      field=findField();
+      fields=findFields();
+      if (fields.length>1) return false;
+      field=fields[0];
     }
   }
   if (!field || !allowedPage()) return false;
   field.focus();
-  if (document.activeElement!==field || !allowedPage() || field!==findField()) return false;
+  if (document.activeElement!==field || !allowedPage()) return false;
+  fields=findFields();
+  if (fields.length!==1 || field!==fields[0]) return false;
   if (music || youtube) document.addEventListener('focusout',blur,true);
   if (query) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,query);

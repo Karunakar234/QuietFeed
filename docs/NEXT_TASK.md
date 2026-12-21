@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-235 — Unambiguous provider search handoff (2026-12-20)
+
+Continue the shared account/session and library review: inspect stale native Save Current Page and playback URL attribution ownership for source-level or independently testable improvements, plus other concrete session restore defects. Keep device-only signed-in account behavior, native current-URL history and explicit save validation, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks pending. Avoid repeating provider search uniqueness and retained player fixes. No iOS build.
+
 ## QF-234 — YouTube retained player and panel ownership (2026-12-20)
 
 The detailed provider rotation is complete for this pass. Revisit shared provider account/search/session lifecycle, especially async ownership checks around search focus and saved-page/history routing. Prioritize independently reproducible defects and avoid repeating previous ownership fixes. Native current-URL history attribution, explicit Save Current Page post-await ownership, signed-in provider search/filtering, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.

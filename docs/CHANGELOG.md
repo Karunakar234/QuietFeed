@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-235 — Unambiguous provider search handoff (2026-12-20)
+
+Prevent active website search from choosing a duplicate eligible field or launcher by DOM order. Recheck uniqueness during delayed mounting and after focus; retain dialog scope, local/credential/draft guards and recovery when a duplicate retires.
+
 ## QF-234 — YouTube retained player and panel ownership (2026-12-20)
 
 Require unambiguous YouTube speed targets across retained watch roots and unambiguous YouTube/YouTube Music queue and lyrics panel controls. Preserve provider button priority, tab fallback, selected-control no-ops, and existing watch-player and media safety rules.

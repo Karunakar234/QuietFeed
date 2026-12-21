@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-235 — Unambiguous provider search handoff (2026-12-20)
+
+845/845 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). 85 of 86 added fixtures failed on baseline; all 86 passed after the fix. Every registered provider covers duplicate global fields, focus-time duplication and duplicate launchers, including recovery after retirement. Two additional tests cover delayed field mounting and valid dialog scope. JavaScript syntax check passed when wrapped in its async function context; git diff checks passed. No iOS build, native Swift execution, live provider/account validation, playback history, accessibility or CarPlay testing.
+
 ## QF-234 — YouTube retained player and panel ownership (2026-12-20)
 
 759/759 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). All eight new fixtures failed on baseline and passed after the fix. Coverage includes simultaneous watch players, hidden first root, feed exclusion, duplicate queue/lyrics buttons and tabs, no fallthrough on ambiguity, recovery after retirement and selected-control no-ops. `node --check QuietFeed/Web/Scripts/PlayerAction.js` and git diff checks passed. No iOS build, Swift execution, live signed-in provider, native fullscreen/PiP, playback history, accessibility or CarPlay testing.

@@ -1,5 +1,9 @@
 # Browser
 
+## QF-235 — Unambiguous provider search handoff (2026-12-20)
+
+WebsiteSearch now collects eligible fields in the existing active dialog/document scope. Multiple eligible fields abort without writing or opening a launcher; with no field and no obstructing dialog, exactly one eligible launcher may be used. The same uniqueness guard applies to delayed mounting and after focus. Existing local search, form, account, draft, visibility and request cancellation guards remain. Passive PageCheck still reports presence, not unique ownership or authorization. This deliberately prefers an unavailable handoff to guessing; visitors can use the site’s own search or retry after a transition.
+
 ## QF-233 — Social composer ellipsis draft protection (2026-12-20)
 
 PageDraft.messageInput treats bare message/reply/comment labels with a trailing ellipsis or whitespace as composer prompts even if the provider retains input type=search. Existing explicit action prompts and search labels with substantive following words (e.g. Message search) retain prior meaning. Shared WebsiteSearch pre/post-focus selection, SiteShortcut draft checks and passive PageCheck benefit from this classification; no new input-value inspection in passive diagnostics, submission or provider navigation was added.
