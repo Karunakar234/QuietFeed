@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-234 — YouTube retained player and panel ownership (2026-12-20)
+
+The detailed provider rotation is complete for this pass. Revisit shared provider account/search/session lifecycle, especially async ownership checks around search focus and saved-page/history routing. Prioritize independently reproducible defects and avoid repeating previous ownership fixes. Native current-URL history attribution, explicit Save Current Page post-await ownership, signed-in provider search/filtering, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.
+
 ## QF-233 — Social composer ellipsis draft protection (2026-12-20)
 
 Rotate phase-15/16 detailed review to YouTube and YouTube Music: inspect search surface handoff, retained provider navigation/controls, mini-player/fullscreen and status recovery for independently reproducible defects. Then revisit shared cross-provider gaps rather than repeat prior fixes. Preserve original provider controls, Obsidian Glass, account data, supported media APIs and user drafts. Native current-URL history attribution, explicit Save Current Page post-await ownership, actual signed-in provider behavior/search/filtering, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.

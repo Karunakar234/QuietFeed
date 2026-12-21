@@ -4047,3 +4047,66 @@ for(const prompt of ['Write a comment…','Send a message to a friend','Add your
     assert.equal(global.value,'new topic');
   });
 }
+
+test('QF-234 YouTube speed refuses simultaneous watch players and recovers after retirement',async t=>{
+  const w=page('<div id="movie_player"><video class="html5-main-video"></video></div>'+
+    '<div id="movie_player"><video class="html5-main-video"></video></div>', 'https://m.youtube.com/watch?v=test');
+  t.after(()=>w.close());
+  const [old,current]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+  for(const v of [old,current]) Object.defineProperty(v,'duration',{value:300});
+  assert.equal(await command(w,'youtube','speed',1.5),null);
+  assert.equal(old.playbackRate,1);
+  assert.equal(current.playbackRate,1);
+  old.parentElement.setAttribute('aria-hidden','true');
+  assert.equal(await command(w,'youtube','speed',1.5),'ok');
+  assert.equal(old.playbackRate,1);
+  assert.equal(current.playbackRate,1.5);
+});
+
+test('QF-234 YouTube speed considers every watch root but not feed fallbacks',async t=>{
+  const w=page('<div id="movie_player" hidden><video></video></div>'+
+    '<div id="movie_player"><video></video></div>'+
+    '<div class="html5-video-player"><video class="html5-main-video"></video></div>', 'https://m.youtube.com/watch?v=test');
+  t.after(()=>w.close());
+  const [old,current,feed]=Array.from(w.document.querySelectorAll('video'),v=>media(v));
+  for(const v of [old,current,feed]) Object.defineProperty(v,'duration',{value:300});
+  assert.equal(await command(w,'youtube','speed',2),'ok');
+  assert.deepEqual([old.playbackRate,current.playbackRate,feed.playbackRate],[1,2,1]);
+});
+
+for(const [service,host,action,label] of [
+  ['youtube','m.youtube.com','queue','Show queue'],
+  ['youtube_music','music.youtube.com','queue','Up next'],
+  ['youtube_music','music.youtube.com','lyrics','Lyrics']
+]) {
+  for(const shape of service==='youtube_music' ? ['button','tab'] : ['button']) {
+    test('QF-234 '+service+' '+action+' refuses duplicate '+shape+' and recovers after retirement',async t=>{
+      const markup=shape==='button' ? '<button aria-label="'+label+'"></button>' :
+        '<ytmusic-player-page><button role="tab">'+label+'</button></ytmusic-player-page>';
+      const w=page(markup+markup,'https://'+host+'/');
+      t.after(()=>w.close());
+      const [old,current]=w.document.querySelectorAll('button');
+      const calls=[];
+      old.onclick=()=>calls.push('old');
+      current.onclick=()=>calls.push('current');
+      assert.equal(await command(w,service,action),null);
+      assert.deepEqual(calls,[]);
+      old.hidden=true;
+      assert.equal(await command(w,service,action),'ok');
+      assert.deepEqual(calls,['current']);
+      current.setAttribute('aria-selected','true');
+      assert.equal(await command(w,service,action),'ok');
+      assert.deepEqual(calls,['current']);
+    });
+  }
+}
+
+test('QF-234 YouTube Music ambiguous queue buttons do not fall through to tabs',async t=>{
+  const w=page('<button aria-label="Queue"></button><button aria-label="Up next"></button>'+
+    '<ytmusic-player-page><button role="tab">Up next</button></ytmusic-player-page>','https://music.youtube.com/');
+  t.after(()=>w.close());
+  let clicks=0;
+  w.document.addEventListener('click',()=>clicks++);
+  assert.equal(await command(w,'youtube_music','queue'),null);
+  assert.equal(clicks,0);
+});

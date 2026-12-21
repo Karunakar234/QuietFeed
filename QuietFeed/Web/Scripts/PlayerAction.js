@@ -69,17 +69,24 @@ if (service==='amazon_music' || service==='pandora') {
   if (Object.hasOwn(destinations,action)) return press(find(destinations[action]));
   if (!['inspect','toggle','previous','next'].includes(action)) return null;
 }
+// A retained player or toolbar can contain another visible copy of the
+// same action. Prefer the existing button tier, but never guess within it.
+const youtubePanel = (buttons, tabLabel) => {
+  const eligible = el => shown(el) && !el.closest('form,[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting') && !el.form;
+  const matches=Array.from(document.querySelectorAll(buttons)).filter(eligible);
+  if (matches.length) return matches.length===1 ? press(matches[0]) : null;
+  if (!tabLabel) return null;
+  const tabs=Array.from(document.querySelectorAll('ytmusic-player-page [role="tab"],ytmusic-player-page tp-yt-paper-tab'))
+    .filter(el=>eligible(el) && tabLabel.test(el.textContent.trim()));
+  return tabs.length===1 ? press(tabs[0]) : null;
+};
 if (action==='queue') {
   if (spotify) return press(find('button[data-testid="control-button-queue"],button[aria-label="Queue" i]'));
-  if (service==='youtube') return press(find('button[aria-label="Show queue" i],button[aria-label="Show playlist" i],button[aria-label="Queue" i]'));
-  return press(find('button[aria-label="Up next" i],button[aria-label="Queue" i]') ||
-    Array.from(document.querySelectorAll('ytmusic-player-page [role="tab"],ytmusic-player-page tp-yt-paper-tab'))
-      .find(el=>shown(el) && /^up next$/i.test(el.textContent.trim())));
+  if (service==='youtube') return youtubePanel('button[aria-label="Show queue" i],button[aria-label="Show playlist" i],button[aria-label="Queue" i]');
+  return youtubePanel('button[aria-label="Up next" i],button[aria-label="Queue" i]',/^up next$/i);
 }
 if (action==='lyrics' && service==='youtube_music') {
-  return press(find('button[aria-label="Lyrics" i]') ||
-    Array.from(document.querySelectorAll('ytmusic-player-page [role="tab"],ytmusic-player-page tp-yt-paper-tab'))
-      .find(el=>shown(el) && /^lyrics$/i.test(el.textContent.trim())));
+  return youtubePanel('button[aria-label="Lyrics" i]',/^lyrics$/i);
 }
 if (spotify && action==='library') return press(find('a[href="/collection"],a[href="/collection/playlists"],button[aria-label="Your Library" i]'));
 if (spotify && action==='playlists') return press(find('a[href="/collection/playlists"],button[aria-label="Playlists" i]') ||
@@ -88,8 +95,10 @@ if (spotify && action==='playlists') return press(find('a[href="/collection/play
 if (service==='youtube') {
   if (action!=='speed' || ![0.5,0.75,1,1.25,1.5,1.75,2].includes(value)) return null;
   // A feed card can precede the watch player during same-document navigation.
-  const player=document.getElementById('movie_player');
-  const candidates=Array.from((player || document).querySelectorAll(player ? 'video' : '.html5-video-player video'))
+  // Same-document navigation can also leave duplicate watch-player IDs.
+  // Query all of them, deduplicating nested roots, before choosing a target.
+  const selector=document.querySelector('#movie_player') ? '#movie_player video' : '.html5-video-player video';
+  const candidates=Array.from(document.querySelectorAll(selector))
     .filter(v=>visible(v) && !v.closest('[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'));
   const primary=candidates.filter(v=>v.matches('.html5-main-video'));
   const targets=primary.length ? primary : candidates;

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-234 — YouTube retained player and panel ownership (2026-12-20)
+
+Require unambiguous YouTube speed targets across retained watch roots and unambiguous YouTube/YouTube Music queue and lyrics panel controls. Preserve provider button priority, tab fallback, selected-control no-ops, and existing watch-player and media safety rules.
+
 ## QF-233 — Social composer ellipsis draft protection (2026-12-20)
 
 Recognize punctuated bare composer placeholders in the existing shared draft matcher. Preserve unsent text during provider search handoff and navigation; exclude recycled composers from passive search health while retaining genuine Message search.

@@ -1,5 +1,9 @@
 # Project State
 
+## QF-234 — YouTube retained player and panel ownership (2026-12-20)
+
+Phase-15/16 source review of YouTube and YouTube Music reproduced PlayerAction targeting the first duplicate watch-player ID for speed (or missing an eligible replacement when the first root is hidden), and pressing the first of multiple eligible queue/lyrics controls during retained-panel transitions. Speed now considers all watch roots, preserving primary-video preference and the existing feed fallback only when no watch root exists. Queue/lyrics require exactly one eligible control within the existing preferred button tier or fallback tab tier; ambiguous buttons do not fall through. Hidden, disabled, offscreen, ad/preview and form controls do not count as eligible panel actions. Already-selected controls remain no-ops. Search handoff, presentation, mini-player and account guards were inspected; no unrelated changes. Real provider DOM, account, native fullscreen/PiP, playback history and accessibility remain unverified.
+
 ## QF-233 — Social composer ellipsis draft protection (2026-12-20)
 
 Phase-15/16 review across Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn reproduced the shared PageDraft matcher failing to recognize an input recycled from search into a single-line composer with a bare label plus dots/ellipsis (Comment…, Reply ..., Message...). WebsiteSearch could overwrite its unsent value or re-target it after focus; SiteShortcut failed to block navigation while that draft existed, and passive PageCheck reported it as search. The matcher now recognizes bare composer labels followed only by whitespace, dots or ellipsis, retaining existing explicit action prompts and ordinary Message search semantics. No new text capture, logging, account changes, filter changes or provider submissions. Live site editor behavior, native search handoff, signed-in playback/history, accessibility, background/PiP and CarPlay remain pending.

@@ -1,5 +1,9 @@
 # Playback
 
+## QF-234 — YouTube retained player and panel ownership (2026-12-20)
+
+YouTube speed enumerates distinct videos under every recognized watch-player ID rather than the first matching root. The existing primary-video preference, preview/ad filtering, visibility and media readiness remain in force; the generic player fallback is used only when no watch root exists. YouTube queue and YouTube Music queue/lyrics require a unique eligible visible button; only when no such button exists may Music use a unique matching provider tab. Ambiguous actions return unavailable without clicking; selected/expanded controls are not clicked again. This is a local DOM ownership guard, not native or live provider verification.
+
 ## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
 
 The existing new-player visibility guard includes aria-hidden=true on a player or ancestor; it does not newly gate ordinary retained-owner updates, sole streaming startup or valid pins. Delayed explicit playing/pause events and progress cannot publish playing/paused when the media element still carries an error, so a failed contender cannot take over and the existing error report is not overwritten. Recovery after the error clears uses the existing public media events. No inferred cause, playback manipulation, new diagnostics payload or native state machine change.

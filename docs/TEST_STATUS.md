@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-234 — YouTube retained player and panel ownership (2026-12-20)
+
+759/759 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). All eight new fixtures failed on baseline and passed after the fix. Coverage includes simultaneous watch players, hidden first root, feed exclusion, duplicate queue/lyrics buttons and tabs, no fallthrough on ambiguity, recovery after retirement and selected-control no-ops. `node --check QuietFeed/Web/Scripts/PlayerAction.js` and git diff checks passed. No iOS build, Swift execution, live signed-in provider, native fullscreen/PiP, playback history, accessibility or CarPlay testing.
+
 ## QF-233 — Social composer ellipsis draft protection (2026-12-20)
 
 751/751 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty-eight of 34 new fixtures failed on baseline; all 34 pass with the fix. Seven social providers cover pre-focus handoff, draft navigation protection, focus retargeting and passive search status; six compatibility cases cover existing action prompts and Message search. `node --check QuietFeed/Web/Scripts/PageDraft.js` and git diff checks passed. No iOS build, native Swift execution, live provider/account validation, native history, accessibility or CarPlay testing.
