@@ -1,5 +1,9 @@
 # Browser
 
+## QF-233 — Social composer ellipsis draft protection (2026-12-20)
+
+PageDraft.messageInput treats bare message/reply/comment labels with a trailing ellipsis or whitespace as composer prompts even if the provider retains input type=search. Existing explicit action prompts and search labels with substantive following words (e.g. Message search) retain prior meaning. Shared WebsiteSearch pre/post-focus selection, SiteShortcut draft checks and passive PageCheck benefit from this classification; no new input-value inspection in passive diagnostics, submission or provider navigation was added.
+
 ## QF-231 — Unambiguous streaming player shortcuts (2026-12-20)
 
 SiteShortcut discovery and selection now apply existing eligibility and owner checks to duplicate candidates for an already selected player-bound logical action. A second distinct eligible player-bound control suppresses that action for the entire scan; a third alias cannot add it back. This avoids DOM-order clicks during retained player/toolbar transitions, including Next Episode, Episodes and Audio & Subtitles, while keeping other actions and first non-player navigation/headings as before. Existing request IDs, single-use selection, video/source, panel, account, draft and modal guards remain in force.

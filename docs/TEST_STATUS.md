@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-233 — Social composer ellipsis draft protection (2026-12-20)
+
+751/751 passed: `node --test Tests/js/search-media-bridge.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty-eight of 34 new fixtures failed on baseline; all 34 pass with the fix. Seven social providers cover pre-focus handoff, draft navigation protection, focus retargeting and passive search status; six compatibility cases cover existing action prompts and Message search. `node --check QuietFeed/Web/Scripts/PageDraft.js` and git diff checks passed. No iOS build, native Swift execution, live provider/account validation, native history, accessibility or CarPlay testing.
+
 ## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
 
 399/399 passed: `node --test Tests/js/playback-metadata.test.js` (Node 24.24.0, jsdom 24.1.3). Twenty of 22 new fixtures failed on baseline; all 22 pass after the fix. Nine regional/free/creator providers cover hidden contenders, progress recovery, retained current ownership, delayed failure events and failed replacements; Instagram, valid pin and sole hidden startup cases also covered. `node --check QuietFeed/Web/Scripts/PlaybackStatus.js` and git diff checks passed. No iOS build, native Swift execution, real provider signed-in validation, native history, accessibility or CarPlay testing.

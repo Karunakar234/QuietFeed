@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-233 — Social composer ellipsis draft protection (2026-12-20)
+
+Recognize punctuated bare composer placeholders in the existing shared draft matcher. Preserve unsent text during provider search handoff and navigation; exclude recycled composers from passive search health while retaining genuine Message search.
+
 ## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
 
 Prevent explicitly ARIA-hidden competing streaming/social players from claiming status. Reject delayed playing/pause reports while a media error remains, including failing replacement players, and resume normal reporting once error clears.

@@ -3962,3 +3962,88 @@ test('QF-231 global guide navigation remains independent of duplicate playback c
   assert.deepEqual(siteItems(w,false,'Live TV'),['Live TV']);
   assert.equal(clicks,1);
 });
+
+const social233={
+  facebook:'Comment…',instagram:'Message...',
+  x:'Reply …',threads:'Reply...',
+  reddit:'Comment ...',tiktok:'Comment…',linkedin:'Message...'
+};
+for(const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if(!Object.hasOwn(social233,id)) continue;
+  const prompt=social233[id];
+  test('QF-233 '+id+' skips a recycled search composer and preserves its draft',async t=>{
+    const w=page('<span id="composer">'+prompt+'</span><input type="search" aria-labelledby="composer" value="unfinished">'+
+      '<header><input type="search" aria-label="Message search"></header>',base_url);
+    t.after(()=>w.close());
+    const [draft,global]=w.document.querySelectorAll('input');
+    let draftEvents=0;
+    draft.oninput=()=>draftEvents++;
+    assert.equal(await siteSearch(w,'new topic'),true);
+    assert.equal(draft.value,'unfinished');
+    assert.equal(draftEvents,0);
+    assert.equal(global.value,'new topic');
+  });
+
+  test('QF-233 '+id+' protects a newly entered draft before a pending navigation tap',t=>{
+    const w=page('<nav><a href="/notifications">Notifications</a></nav>'+
+      '<input type="search" placeholder="'+prompt+'">',base_url);
+    t.after(()=>w.close());
+    const draft=w.document.querySelector('input');
+    let clicks=0;
+    w.document.onclick=e=>{e.preventDefault();clicks++;};
+    assert.deepEqual(siteItems(w,true),['Notifications']);
+    draft.value='unfinished';
+    assert.deepEqual(siteItems(w,true,'Notifications'),[]);
+    assert.deepEqual(siteItems(w,true),[]);
+    assert.equal(clicks,0);
+    assert.equal(draft.value,'unfinished');
+    draft.value='';
+    assert.deepEqual(siteItems(w,true),['Notifications']);
+    assert.deepEqual(siteItems(w,true,'Notifications'),['Notifications']);
+    assert.equal(clicks,1);
+  });
+
+  test('QF-233 '+id+' rechecks a retargeted composer after focus without overwriting it',async t=>{
+    const w=page('<input type="search" aria-label="Search">',base_url);
+    t.after(()=>w.close());
+    const field=w.document.querySelector('input');
+    field.onfocus=()=>{field.setAttribute('aria-label',prompt);field.value='unfinished';};
+    assert.equal(await siteSearch(w,'new topic'),false);
+    assert.equal(field.value,'unfinished');
+  });
+
+  test('QF-233 '+id+' passive health does not report a composer as global search',t=>{
+    const w=page('<input type="search" aria-label="'+prompt+'" value="unfinished">',base_url);
+    t.after(()=>w.close());
+    const draft=w.document.querySelector('input');
+    let events=0;
+    draft.oninput=()=>events++;
+    assert.equal(pageCheck(w).search,false);
+    assert.equal(draft.value,'unfinished');
+    assert.equal(events,0);
+    w.document.body.insertAdjacentHTML('beforeend','<header><input type="search" aria-label="Message search"></header>');
+    assert.equal(pageCheck(w).search,true);
+  });
+}
+
+test('QF-233 explicit message search retains search semantics, not draft semantics',async t=>{
+  const w=page('<nav><a href="/notifications">Notifications</a></nav>'+
+    '<input type="search" placeholder="Message search" value="old query">','https://www.instagram.com/');
+  t.after(()=>w.close());
+  assert.deepEqual(siteItems(w,true),['Notifications']);
+  assert.equal(pageCheck(w).search,true);
+  assert.equal(await siteSearch(w,'new query'),true);
+  assert.equal(w.document.querySelector('input').value,'new query');
+});
+
+for(const prompt of ['Write a comment…','Send a message to a friend','Add your reply here','Compose a reply…','Enter a comment...']) {
+  test('QF-233 explicit composer prompt remains protected: '+prompt,async t=>{
+    const w=page('<input type="search" placeholder="'+prompt+'" value="unfinished">'+
+      '<header><input type="search" aria-label="Search"></header>','https://m.facebook.com/');
+    t.after(()=>w.close());
+    const [draft,global]=w.document.querySelectorAll('input');
+    assert.equal(await siteSearch(w,'new topic'),true);
+    assert.equal(draft.value,'unfinished');
+    assert.equal(global.value,'new topic');
+  });
+}

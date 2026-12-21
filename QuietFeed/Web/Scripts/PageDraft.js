@@ -4,10 +4,11 @@ function messageInput(el) {
   if (el.type !== 'text' && el.type !== 'search') return false;
   const action = /^(?:(write|send|add|type|enter|compose|start)\s+(?:(?:a|an|your)\s+)?)?(?:message|reply|comment)\b/i;
   // A search field may be labeled "Message search". Require a composer
-  // prompt or an exact label before overriding explicit search semantics.
+  // prompt or a bare composer label (optionally ending in an ellipsis)
+  // before overriding explicit search semantics.
   const composer = label => {
     const match = action.exec(label);
-    return !!match && (el.type === 'text' || !!match[1] || match[0] === label);
+    return !!match && (el.type === 'text' || !!match[1] || /^[\s.…]*$/.test(label.slice(match[0].length)));
   };
   const ids = el.getAttribute('aria-labelledby')?.trim();
   if (ids && composer(ids.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ').trim())) return true;

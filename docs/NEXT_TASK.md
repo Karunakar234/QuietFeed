@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-233 — Social composer ellipsis draft protection (2026-12-20)
+
+Rotate phase-15/16 detailed review to YouTube and YouTube Music: inspect search surface handoff, retained provider navigation/controls, mini-player/fullscreen and status recovery for independently reproducible defects. Then revisit shared cross-provider gaps rather than repeat prior fixes. Preserve original provider controls, Obsidian Glass, account data, supported media APIs and user drafts. Native current-URL history attribution, explicit Save Current Page post-await ownership, actual signed-in provider behavior/search/filtering, background/PiP, accessibility and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.
+
 ## QF-232 — Retained player accessibility and failure-state ownership (2026-12-20)
 
 Rotate phase-15/16 review to Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn: inspect shared search/navigation shortcuts, retained social video panels and draft/account guards for independently reproducible defects. Preserve provider content, native controls, user data and Obsidian Glass. Retain device-only gaps for current-URL history attribution, explicit Save Current Page post-await ownership, signed-in provider playback, search, filtering, accessibility, background/PiP and CarPlay entitlement/signing/vehicle checks. No iOS build.
