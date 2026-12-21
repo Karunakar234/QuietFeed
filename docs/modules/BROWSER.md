@@ -1,5 +1,9 @@
 # Browser
 
+## QF-240 — Restorable automatic WebView eviction (2026-12-21)
+
+Automatic cache-limit and memory-warning eviction now moves the sanitized summary into `restoredSessionSummaries` after the lifecycle transition and before WebModel shutdown, provided restoration is enabled and the account key is nonprivate. Explicit session close, Close inactive, account cleanup and full platform cleanup use the default destructive eviction path. Selecting an evicted card removes and persists that restored entry before opening a forced new visit; selecting a still-live cached card leaves it available for the existing exact-account `takePreloaded` handoff.
+
 ## QF-239 — Immediate browser cache-limit enforcement (2026-12-21)
 
 Changing Cached sessions now calls PlayerSession with the selected bound. Reductions immediately run the existing BrowserSessionPoolPolicy until no eligible over-limit candidate remains, using the normal eviction path to transition lifecycle state, shut down the WebModel, update counters and refresh/persist summaries once. Pinned and playing sessions may temporarily keep the pool above the preference by design; active pages are not part of the parked pool. Raising the value has no side effect.

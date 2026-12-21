@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-240 — Restorable automatic WebView eviction (2026-12-21)
+
+Keep sanitized evicted session cards when automatic cache or memory-pressure eviction releases a WebView, while explicit close and cleanup remain destructive. Consume an evicted card before its fresh exact-account restore so it cannot remain stale or reopen repeatedly.
+
 ## QF-239 — Immediate browser cache-limit enforcement (2026-12-21)
 
 Apply reductions from the Cached sessions picker immediately through the existing LRU eviction policy, releasing excess eligible WebViews while preserving active, pinned and playing sessions.

@@ -53,10 +53,10 @@ test('QF-237 session restoration resolves and persists the exact account before 
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');
   const selectAt = method.indexOf('AccountSelection.select(');
   const saveAt = method.indexOf('try context.save()');
-  const openAt = method.indexOf('session.open(');
-  assert.ok(resolveAt >= 0 && selectAt > resolveAt && saveAt > selectAt && openAt > saveAt);
+  const restoreAt = method.indexOf('session.restore(');
+  assert.ok(resolveAt >= 0 && selectAt > resolveAt && saveAt > selectAt && restoreAt > saveAt);
   assert.match(method, /session\.closeCachedSession\(summary\.key\)/);
-  assert.match(method.slice(openAt), /forceNewVisit:\s*true/);
+  assert.match(method.slice(restoreAt), /session\.restore\(platform, from: summary\)/);
 });
 
 test('QF-237 restoration account lookup requires both platform and data-store identity', () => {
@@ -112,5 +112,29 @@ test('QF-239 reducing the cache limit immediately enforces bounded WebView owner
   const enforcement = body(playerSession, 'private func enforceCacheLimit(', '\n    private func evict');
   assert.match(enforcement, /BrowserSessionPoolPolicy\(maximumCachedSessions:/);
   assert.match(enforcement, /while let candidate = policy\.evictionCandidate/);
-  assert.match(enforcement, /evict\(candidate, refresh: false\)/);
+  assert.match(enforcement, /evict\(candidate, refresh: false, preserveRestoration: true\)/);
+});
+
+test('QF-240 automatic eviction preserves a restorable card but explicit close does not', () => {
+  const memoryWarning = body(playerSession, 'func handleMemoryWarning()', '\n    /// Whether `model`');
+  assert.match(memoryWarning, /evict\(\$0, refresh: false, preserveRestoration: true\)/);
+  const enforcement = body(playerSession, 'private func enforceCacheLimit(', '\n    private func evict');
+  assert.match(enforcement, /evict\(candidate, refresh: false, preserveRestoration: true\)/);
+
+  const eviction = body(playerSession, 'private func evict(', '\n    private func removeCachedSessions');
+  assert.match(eviction, /restoredSessionSummaries\[key\] = keepsSummary \? cached\.summary : nil/);
+  assert.match(eviction, /BrowserSessionPreferences\(defaults: defaults\)\.restoresPreviousSessions/);
+  const explicitClose = body(playerSession, 'func closeCachedSession(', '\n    func closeInactiveSessions');
+  assert.doesNotMatch(explicitClose, /preserveRestoration:\s*true/);
+});
+
+test('QF-240 restoring an evicted card consumes it before opening a fresh visit', () => {
+  const screenRestore = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
+  assert.match(screenRestore, /session\.restore\(platform, from: summary\)/);
+  const restore = body(playerSession, 'func restore(_ platform: Platform, from summary:', '\n    @discardableResult\n    func minimize');
+  const consumeAt = restore.indexOf('restoredSessionSummaries[summary.key] = nil');
+  const refreshAt = restore.indexOf('refreshSessionSummaries()', consumeAt);
+  const openAt = restore.indexOf('open(platform, at: summary.lastSafeURL', refreshAt);
+  assert.ok(consumeAt >= 0 && refreshAt > consumeAt && openAt > refreshAt);
+  assert.match(restore.slice(openAt), /forceNewVisit:\s*true/);
 });

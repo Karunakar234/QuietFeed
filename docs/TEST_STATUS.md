@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-240 — Restorable automatic WebView eviction (2026-12-21)
+
+12/12 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). Both new source-boundary regressions failed on baseline and pass after the fix, covering memory/cache-limit preservation, restoration preference/private-key gating, explicit-close nonpreservation, evicted-card consumption and forced fresh presentation. Git diff checks passed. Swift/Xcode tests were not executed because builds and native execution were prohibited. No iOS build, real memory warning/relaunch, live provider/account, accessibility, background/PiP or CarPlay testing.
+
 ## QF-239 — Immediate browser cache-limit enforcement (2026-12-21)
 
 10/10 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). The new source-boundary regression failed on baseline and passes after the fix, covering picker propagation, explicit new-limit use, repeated policy eviction and shutdown through the existing eviction path. Existing policy tests already cover LRU selection plus pinned/playing protection, but Swift tests were not executed because iOS builds and native test execution were prohibited. Git diff checks passed. No iOS build, real WebKit cache/memory-pressure, live provider/account deletion, accessibility, background/PiP or CarPlay testing.

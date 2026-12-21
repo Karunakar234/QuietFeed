@@ -228,7 +228,7 @@ final class PlayerSession {
             .filter { !$0.summary.isPinned && !$0.summary.isPlayingMedia }
             .map(\.summary.key)
         guard !removable.isEmpty else { return }
-        removable.forEach { evict($0, refresh: false) }
+        removable.forEach { evict($0, refresh: false, preserveRestoration: true) }
         refreshSessionSummaries()
     }
 
@@ -279,6 +279,19 @@ final class PlayerSession {
         recoveryPlatformID = nil
         defaults.set(platform.id, forKey: RecoveryKey.platformID)
         defaults.set(Date.now, forKey: RecoveryKey.savedAt)
+    }
+
+    /// Consumes an evicted card before rebuilding its page. A still-cached page remains in the
+    /// pool and is handed to PlatformScreen through the normal exact-account take path.
+    @discardableResult
+    func restore(_ platform: Platform, from summary: BrowserSessionSummary) -> Bool {
+        guard platform.id == summary.key.platformID,
+              !cleanupPlatformIDs.contains(platform.id),
+              !cleanupDataStoreIDs.contains(summary.key.dataStoreID) else { return false }
+        restoredSessionSummaries[summary.key] = nil
+        refreshSessionSummaries()
+        open(platform, at: summary.lastSafeURL, forceNewVisit: true)
+        return true
     }
 
     @discardableResult
@@ -444,15 +457,25 @@ final class PlayerSession {
         let policy = BrowserSessionPoolPolicy(maximumCachedSessions: maximum)
         var changed = false
         while let candidate = policy.evictionCandidate(in: cachedSessions.values.map(\.summary)) {
-            evict(candidate, refresh: false)
+            evict(candidate, refresh: false, preserveRestoration: true)
             changed = true
         }
         if changed { refreshSessionSummaries() }
     }
 
-    private func evict(_ key: BrowserSessionKey, refresh: Bool = true) {
+    private func evict(
+        _ key: BrowserSessionKey,
+        refresh: Bool = true,
+        preserveRestoration: Bool = false
+    ) {
         guard var cached = cachedSessions.removeValue(forKey: key) else { return }
         _ = cached.stateMachine.handle(.evict)
+        cached.summary.lifecycleState = cached.stateMachine.state
+        cached.summary.isPlayingMedia = false
+        let keepsSummary = preserveRestoration
+            && !key.isPrivate
+            && BrowserSessionPreferences(defaults: defaults).restoresPreviousSessions
+        restoredSessionSummaries[key] = keepsSummary ? cached.summary : nil
         cached.model.shutdown()
         webViewEvictionCount += 1
         if refresh { refreshSessionSummaries() }

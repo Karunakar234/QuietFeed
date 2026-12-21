@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-240 — Restorable automatic WebView eviction (2026-12-21)
+
+The shared browser/account lifecycle pass is complete at source level. Resume detailed provider rotation using the current registry and prior coverage reports, prioritizing independently reproducible navigation, original-control, accessibility and mini-player defects without repeating search/player ownership work. Start with regional/free/creator streaming providers, then social, music and long-form groups as evidence warrants. Native memory pressure/relaunch, signed-in deletion/retry, accessibility, background/PiP and CarPlay entitlement/signing/vehicle checks remain device-only gaps. No iOS build.
+
 ## QF-239 — Immediate browser cache-limit enforcement (2026-12-21)
 
 Continue the shared lifecycle review with memory-warning eviction and account deletion after partial success, especially WebKit deletion followed by SwiftData fetch/save failure or relaunch retry. Implement only independently reproducible stale-owner, stale-summary or data-loss defects; preserve the account record and user data whenever deletion has not fully committed. Avoid repeating cache-limit wiring, restoration privacy and exact-account restore. Native memory pressure, signed-in deletion/retry, relaunch, accessibility, background/PiP and CarPlay entitlement/signing/vehicle checks remain pending. No iOS build.

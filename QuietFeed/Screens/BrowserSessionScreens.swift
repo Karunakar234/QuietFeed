@@ -88,7 +88,7 @@ struct ObsidianSessionSwitcher: View {
             context.rollback()
             return
         }
-        session.open(platform, at: summary.lastSafeURL, forceNewVisit: true)
+        guard session.restore(platform, from: summary) else { return }
         dismiss()
     }
 }
