@@ -99,3 +99,18 @@ test('QF-238 persisted restoration URLs remove credentials, query and fragment',
   assert.match(method, /components\.fragment = nil/);
   assert.match(playerSession, /lastSafeURL: model\.containsSearch \? nil : Self\.sanitizedRestorationURL/);
 });
+
+test('QF-239 reducing the cache limit immediately enforces bounded WebView ownership', () => {
+  const settingsAt = browserSessions.indexOf('struct BrowserSessionSettingsScreen:');
+  assert.notEqual(settingsAt, -1);
+  const settings = browserSessions.slice(settingsAt);
+  assert.match(settings, /\.onChange\(of: maximumCachedSessions\)/);
+  assert.match(settings, /session\.cacheLimitDidChange\(to: maximum\)/);
+
+  const method = body(playerSession, 'func cacheLimitDidChange(', '\n    private func enforceCacheLimit');
+  assert.match(method, /enforceCacheLimit\(maximumCachedSessions: maximumCachedSessions\)/);
+  const enforcement = body(playerSession, 'private func enforceCacheLimit(', '\n    private func evict');
+  assert.match(enforcement, /BrowserSessionPoolPolicy\(maximumCachedSessions:/);
+  assert.match(enforcement, /while let candidate = policy\.evictionCandidate/);
+  assert.match(enforcement, /evict\(candidate, refresh: false\)/);
+});

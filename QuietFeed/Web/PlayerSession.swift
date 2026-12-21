@@ -432,13 +432,18 @@ final class PlayerSession {
         cleanupPlatformIDs.subtract(platformIDs)
     }
 
-    private var cachePolicy: BrowserSessionPoolPolicy {
-        BrowserSessionPoolPolicy(maximumCachedSessions: BrowserSessionPreferences(defaults: defaults).maximumCachedSessions)
+    /// Applies a reduced cache preference immediately instead of waiting for the next parked page.
+    /// The pool policy continues to protect pinned and playing sessions.
+    func cacheLimitDidChange(to maximumCachedSessions: Int) {
+        enforceCacheLimit(maximumCachedSessions: maximumCachedSessions)
     }
 
-    private func enforceCacheLimit() {
+    private func enforceCacheLimit(maximumCachedSessions: Int? = nil) {
+        let maximum = maximumCachedSessions
+            ?? BrowserSessionPreferences(defaults: defaults).maximumCachedSessions
+        let policy = BrowserSessionPoolPolicy(maximumCachedSessions: maximum)
         var changed = false
-        while let candidate = cachePolicy.evictionCandidate(in: cachedSessions.values.map(\.summary)) {
+        while let candidate = policy.evictionCandidate(in: cachedSessions.values.map(\.summary)) {
             evict(candidate, refresh: false)
             changed = true
         }

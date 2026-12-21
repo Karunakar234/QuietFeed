@@ -1,5 +1,9 @@
 # Browser
 
+## QF-239 — Immediate browser cache-limit enforcement (2026-12-21)
+
+Changing Cached sessions now calls PlayerSession with the selected bound. Reductions immediately run the existing BrowserSessionPoolPolicy until no eligible over-limit candidate remains, using the normal eviction path to transition lifecycle state, shut down the WebModel, update counters and refresh/persist summaries once. Pinned and playing sessions may temporarily keep the pool above the preference by design; active pages are not part of the parked pool. Raising the value has no side effect.
+
 ## QF-238 — Restoration opt-out and metadata privacy (2026-12-21)
 
 The Restore previous platforms toggle now calls PlayerSession immediately. Turning it off clears only evicted restart summaries and `browserSessionRestorationMetadata.v1`; live cached WebModels remain available during the launch. Every summary refresh checks the preference, so parking, pinning, eviction or closing cannot recreate the metadata while disabled. HTTP(S) restoration URLs retain scheme, host, port and path but drop user/password, query and fragment; titles remove control characters, collapse whitespace and stop at 160 characters. The same sanitizers run when reading legacy metadata and corrupt payloads are removed. Search sessions and private keys remain excluded under the prior rules.

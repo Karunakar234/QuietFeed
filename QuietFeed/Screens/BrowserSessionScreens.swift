@@ -202,5 +202,8 @@ struct BrowserSessionSettingsScreen: View {
         .onChange(of: restoresSessions) { _, enabled in
             session.restorationPreferenceDidChange(enabled)
         }
+        .onChange(of: maximumCachedSessions) { _, maximum in
+            session.cacheLimitDidChange(to: maximum)
+        }
     }
 }

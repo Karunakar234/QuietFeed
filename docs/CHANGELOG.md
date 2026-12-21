@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-239 — Immediate browser cache-limit enforcement (2026-12-21)
+
+Apply reductions from the Cached sessions picker immediately through the existing LRU eviction policy, releasing excess eligible WebViews while preserving active, pinned and playing sessions.
+
 ## QF-238 — Restoration opt-out and metadata privacy (2026-12-21)
 
 Make the restore toggle immediately remove restart-only cards and persisted metadata without closing live cached pages, prevent cache refreshes from rewriting data after opt-out, and sanitize persisted restoration URLs/titles including decoded legacy records.

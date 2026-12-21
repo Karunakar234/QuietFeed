@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-239 — Immediate browser cache-limit enforcement (2026-12-21)
+
+10/10 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). The new source-boundary regression failed on baseline and passes after the fix, covering picker propagation, explicit new-limit use, repeated policy eviction and shutdown through the existing eviction path. Existing policy tests already cover LRU selection plus pinned/playing protection, but Swift tests were not executed because iOS builds and native test execution were prohibited. Git diff checks passed. No iOS build, real WebKit cache/memory-pressure, live provider/account deletion, accessibility, background/PiP or CarPlay testing.
+
 ## QF-238 — Restoration opt-out and metadata privacy (2026-12-21)
 
 9/9 passed: `node --test Tests/js/native-ownership.test.js` (Node 24.24.0). All three new source-boundary regressions failed on baseline and pass after the fix, covering immediate toggle propagation, removal of persisted restart metadata, prevention of later opt-out rewrites and URL credential/query/fragment stripping before persistence. Added three Swift Testing cases for URL/title sanitization and restart-card removal; they were not executed because iOS builds and native test execution were prohibited. Git diff checks passed. No iOS build, native relaunch, live WebView/account/provider, accessibility, background/PiP or CarPlay testing.
