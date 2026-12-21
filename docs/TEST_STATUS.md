@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-243 — Unambiguous music track metadata (2026-12-21)
+
+858/858 passed: `node --test --test-force-exit --test-timeout=360000 search-media-bridge.test.js` from `Tests/js` (Node 24.24.0). Four new fixtures cover Spotify, Amazon Music, Pandora and YouTube Music. All four failed on baseline by returning the first visible stale title, then pass after the fix by withholding dock state during ambiguity and recovering the current title after the stale row is hidden. No iOS build, Swift/Xcode test, live account/provider, accessibility, background/PiP or CarPlay validation was performed.
+
 ## QF-242 — Hidden social draft visibility (2026-12-21)
 
 854/854 passed: `node --test --test-force-exit --test-timeout=360000 search-media-bridge.test.js` from `Tests/js` (Node 24.24.0). Seven new fixtures cover Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn. All seven failed on the baseline hidden-wrapper case and pass after the fix; each confirms that transparent retained drafts do not block navigation, that making the composer visible invalidates the pending shortcut, and that draft text is neither cleared nor submitted. No iOS build, Swift/Xcode test, live account/provider, accessibility, background/PiP or CarPlay validation was performed.

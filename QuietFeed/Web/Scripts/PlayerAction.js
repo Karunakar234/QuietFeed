@@ -175,8 +175,11 @@ const detail=sel=>{
   const matches=Array.from(bar.querySelectorAll(sel));
   if (bar.shadowRoot) matches.push(...bar.shadowRoot.querySelectorAll(sel));
   // A track transition can leave the old row mounted ahead of the current one.
-  // Keep single metadata nodes usable even when the compact layout hides them.
-  return matches.length>1 ? matches.find(visible) : matches[0];
+  // Keep a single metadata node usable even when the compact layout hides it,
+  // but never assign a track by DOM order while two identities are visible.
+  if (matches.length<=1) return matches[0];
+  const displayed=matches.filter(visible);
+  return displayed.length===1 ? displayed[0] : null;
 };
 const previous=control(spec.previous), next=control(spec.next);
 const metadata=navigator.mediaSession?.metadata;

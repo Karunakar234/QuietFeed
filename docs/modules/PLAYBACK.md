@@ -1,5 +1,9 @@
 # Playback
 
+## QF-243 — Unambiguous music track metadata (2026-12-21)
+
+Music dock metadata no longer chooses the first DOM node when multiple title candidates are visible inside the selected player bar. A single candidate remains usable even when a compact provider layout hides it; multiple candidates require exactly one visible node. Ambiguous overlap invalidates inspection and control ownership until the provider retires or hides the stale row.
+
 ## QF-236 — Playback message WebView ownership (2026-12-20)
 
 The playbackStatus bridge now requires both the owned WebModel WebView and its main frame before updating AirPlay state, playback position, metadata/album, persistence callbacks, diagnostics or coordinator phase. A stale or auxiliary WebView cannot attribute its media event to the active page URL. The page message payload and privacy boundary are unchanged; live WebKit/navigation timing and native history accuracy still require device validation.
@@ -303,3 +307,4 @@ Prime does not support app-initiated PiP. Its presentation-stop callback now lea
   - `retryFacebookReel()` calls `window.__quietfeedFacebookReels.command('retry')`, which reloads only the reel's video element.
 - **Lifecycle:** history changes, `popstate`, `pagehide` and `pageshow` start or stop it, and stopping removes every listener, the observer and the timers.
 - **Limits:** English "Like" label for the double tap; signed-in device behaviour unverified.
+

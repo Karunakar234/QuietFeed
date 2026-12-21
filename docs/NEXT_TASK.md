@@ -1,5 +1,9 @@
 # Next Task
 
+## QF-243 — Unambiguous music track metadata (2026-12-21)
+
+Continue the detailed provider rotation with long-form streaming providers (Netflix, Prime Video, Disney+, Hulu, Max/HBO Max, Paramount+ and Peacock). Prioritize independently reproducible episode/control ownership, subtitle panels, navigation, retained players, mini-player, accessibility and privacy defects without repeating completed search, route identity or shortcut ambiguity work. On a signed-in iPhone, verify YouTube Music, Spotify, Pandora and Amazon Music during overlapping track-title transitions, queue/library navigation, background playback, mini-player and VoiceOver. Native background/PiP, real track timing, memory pressure/relaunch, account deletion/retry and CarPlay entitlement/signing/vehicle checks remain device-only gaps. No iOS build.
+
 ## QF-242 — Hidden social draft visibility (2026-12-21)
 
 Continue the detailed provider rotation with music providers (YouTube Music, Spotify, Pandora and Amazon Music). Prioritize independently reproducible original-control, queue/library navigation, background ownership, mini-player, accessibility and privacy defects without repeating completed search or transport ambiguity work. On a signed-in iPhone, verify Facebook, Instagram, X, Threads, Reddit, TikTok and LinkedIn after dismissing and reopening composers, including navigation, draft preservation, Reels/feed playback, filtering and VoiceOver. Native background/PiP, memory pressure/relaunch, account deletion/retry and CarPlay entitlement/signing/vehicle checks remain device-only gaps. No iOS build.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-243 — Unambiguous music track metadata (2026-12-21)
+
+Pause the shared music dock while two track-title identities are simultaneously visible inside one provider player, then recover when exactly one visible title remains. This prevents DOM order from assigning stale metadata or controls during track transitions.
+
 ## QF-242 — Hidden social draft visibility (2026-12-21)
 
 Stop fully transparent retained composer wrappers from blocking social navigation while preserving visible draft protection. The shared draft check still leaves provider text untouched and immediately blocks a pending shortcut if the composer becomes visible.

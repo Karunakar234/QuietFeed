@@ -864,6 +864,21 @@ const dockFixtures = [
   ['pandora', 'www.pandora.com', '<div class="Tuner"><b data-qa="playing_track_title">Song</b><button data-qa="play_button">Play</button></div>'],
   ['youtube_music', 'music.youtube.com', '<ytmusic-player-bar><b class="title">Song</b><button id="play-pause-button">Play</button></ytmusic-player-bar>']
 ];
+for (const [service,host,html] of dockFixtures) {
+  test('QF-243 '+service+' refuses two simultaneously visible track titles',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    const bar=w.document.body.firstElementChild;
+    const current=bar.querySelector('b');
+    const stale=current.cloneNode(true);
+    stale.textContent='Previous song';
+    current.before(stale);
+    assert.equal(await command(w,service,'inspect'),null);
+    stale.hidden=true;
+    const state=JSON.parse(await command(w,service,'inspect'));
+    assert.equal(state.title,'Song');
+  });
+}
 for (const [service, host, html] of dockFixtures) {
   test(service+' dock rejects a stale command after identical player replacement', async t => {
     const w=page(html,'https://'+host+'/');
