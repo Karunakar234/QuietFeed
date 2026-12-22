@@ -209,7 +209,8 @@ final class WebModel: NSObject {
         webView.evaluateJavaScript("window.__quietFeedSearchRequest = null; window.__quietFeedEndSearch?.()")
     }
 
-    /// Explicit handoff only. The site renders its own suggestions. Never read them,
+    /// Explicit handoff only. The site renders its own suggestions here (live rows for the native panel come from
+    /// `providerSuggestions(for:)`, YouTube hosts only). Never
     /// submit the form, or inject a query into an authentication or embedded frame.
     func openWebsiteSearch(_ text: String) async -> Bool {
         guard !hasShutdown, activeTab == nil, text.count <= 200,
@@ -229,7 +230,46 @@ final class WebModel: NSObject {
         return opened
     }
 
+    private var suggestionRequest: UUID?
+
+    /// Live suggestions from the provider's own search box in this signed-in page (QF-244). The text
+    /// stays in memory for the native search panel only; nothing is submitted or persisted.
+    func providerSuggestions(for text: String) async -> ProviderSuggestionResult {
+        guard !hasShutdown, activeTab == nil, text.count <= 200,
+              ProviderSuggestionResult.supports(platform.id),
+              let host = platform.baseUrl.host?.lowercased(),
+              webView.url?.scheme == "https", webView.url?.host?.lowercased() == host else { return .unavailable }
+        let request = UUID()
+        suggestionRequest = request
+        containsSearch = true
+        let reply = try? await webView.callAsyncJavaScript(Self.providerSuggestionsScript,
+            arguments: ["expectedHost": host, "query": text, "requestID": request.uuidString], in: nil, contentWorld: .page)
+        guard suggestionRequest == request, !Task.isCancelled, !hasShutdown else { return .stale }
+        return ProviderSuggestionResult.parse(reply)
+    }
+
+    /// Ends suggestion requests and clears the provider box QuietFeed typed into. If QuietFeed opened
+    /// m.youtube.com's search overlay, its single Back control closes it again.
+    func cancelProviderSuggestions(restorePage: Bool = true) {
+        guard suggestionRequest != nil else { return }
+        suggestionRequest = nil
+        guard restorePage else {
+            webView.evaluateJavaScript("window.__quietFeedSuggestRequest = null; delete window.__quietFeedSuggestOpened")
+            return
+        }
+        webView.evaluateJavaScript("""
+        (() => { window.__quietFeedSuggestRequest = null;
+          const f = document.querySelector('ytmusic-search-box input,ytm-searchbox input');
+          if (f && f.value) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(f,'');
+            f.dispatchEvent(new Event('input',{bubbles:true})); f.blur(); }
+          if (window.__quietFeedSuggestOpened) { delete window.__quietFeedSuggestOpened;
+            const back = document.querySelectorAll('ytm-mobile-topbar-renderer button[aria-label="Back" i]');
+            if (back.length === 1) back[0].click(); } })()
+        """)
+    }
+
     private static let pageNavigationSource = closedDialogSource + "\n" + BundledScript.source("PageDraft")
+    static let providerSuggestionsScript = pageNavigationSource + "\n" + BundledScript.source("ProviderSuggestions")
     static let websiteSearchScript = pageNavigationSource + "\n" + BundledScript.source("WebsiteSearch")
 
     enum SiteShortcut: String, CaseIterable {

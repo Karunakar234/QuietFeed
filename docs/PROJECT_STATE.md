@@ -1,5 +1,14 @@
 # Project State
 
+## QF-244 — Live YouTube and YouTube Music search suggestions (2026-12-21)
+
+Root cause of the search gap: the native search panel offered only on-device history while typing; provider suggestions appeared only after a manual hand-off to the site's own field. Results, ranking, filters, pagination and Shorts/channel/playlist/artist navigation already come from the provider's own results pages in the signed-in WebView (`PlatformSearchRoute`), and voice search, per-account local history, individual delete, clear-all and the private-history toggle already existed. Those were left unchanged.
+
+New: `ProviderSuggestions.js` types the query into the provider's own header search box in the existing signed-in WebView (no second session, no private endpoint) and returns only the rows the provider rendered, marking rows the provider labels as account history. `ProviderSuggestionLoader` debounces by 300 ms, cancels the previous request and drops stale replies. `PlatformSearchBar` shows a labeled "<Provider> suggestions" section with bold highlighting of the typed text, tap-to-search, an arrow to edit a suggestion without searching, and loading/empty/offline/unavailable states with Retry. Local history is labeled "Recent on this device". Submitting or handing off does not clear the provider box; cancelling clears it, and a m.youtube.com search overlay opened by QuietFeed is closed through its single Back control. Suggestions stay in memory only.
+
+Unverified: the live provider markup. The selectors (`ytmusic-search-suggestion`, `role=option` lists, `ytm-search` rows) are covered only by fixtures, so the feature may show "suggestions aren't available" until it has been checked on a signed-in device. Provider account history is shown but never edited.
+
+
 ## QF-243 — Unambiguous music track metadata (2026-12-21)
 
 The music rotation reviewed YouTube Music, Spotify, Pandora and Amazon Music against shared transport, queue/library, search, metadata, background, mini-player and passive-health fixtures. During a track transition, two visible title rows inside one otherwise valid player bar were resolved with `find(visible)`, so the earlier DOM row could expose stale track metadata and receive a fresh control token. Metadata selection now keeps the existing single-node fallback for compact/hidden layouts, but with multiple nodes requires exactly one visible match. Ambiguous transitions return no dock state; once the stale row is hidden, inspection recovers the current title without clicking playback or altering provider media. No queues, accounts, filters, DRM, ads or Obsidian Glass UI changed. Live signed-in transitions, provider timing, background audio, mini-player, VoiceOver and CarPlay were not validated.

@@ -337,3 +337,86 @@ import UIKit
         #expect(PlatformSearchHistory(defaults: defaults).entries(for: "youtube").map(\.query) == ["kept"])
     }
 }
+
+/// QF-244: live provider suggestions for YouTube and YouTube Music.
+@MainActor
+@Suite struct ProviderSuggestionTests {
+    @Test func onlyYouTubeProvidersOfferLiveSuggestions() {
+        #expect(ProviderSuggestionResult.supports("youtube"))
+        #expect(ProviderSuggestionResult.supports("youtube_music"))
+        #expect(!ProviderSuggestionResult.supports("spotify"))
+        #expect(!ProviderSuggestionResult.supports("netflix"))
+    }
+
+    @Test func parseKeepsProviderOrderAndDropsInvalidRows() {
+        let reply: [String: Any] = ["status": "live", "items": [
+            ["text": "  telugu   songs ", "history": true],
+            ["text": "Telugu Songs"],
+            ["text": "https://evil.example/x"],
+            ["text": String(repeating: "a", count: 201)],
+            ["text": ""],
+            ["history": true],
+            ["text": "తెలుగు పాటలు"]
+        ]]
+        #expect(ProviderSuggestionResult.parse(reply) == .live([
+            ProviderSearchSuggestion(text: "telugu songs", isAccountHistory: true),
+            ProviderSearchSuggestion(text: "తెలుగు పాటలు", isAccountHistory: false)
+        ]))
+    }
+
+    @Test func parseMapsStatusesWithoutInventingRows() {
+        #expect(ProviderSuggestionResult.parse(nil) == .unavailable)
+        #expect(ProviderSuggestionResult.parse(["status": "restricted", "items": []]) == .unavailable)
+        #expect(ProviderSuggestionResult.parse(["status": "stale"]) == .stale)
+        #expect(ProviderSuggestionResult.parse(["status": "empty", "items": []]) == .empty)
+        #expect(ProviderSuggestionResult.parse(["status": "live", "items": [["text": " "]]]) == .empty)
+        let many = (0..<20).map { ["text": "q\($0)"] }
+        guard case .live(let items) = ProviderSuggestionResult.parse(["status": "live", "items": many]) else {
+            Issue.record("expected live"); return
+        }
+        #expect(items.count == 12)
+    }
+
+    @Test func highlightMatchesAnyScriptAndCase() {
+        let text = "Telugu songs telugu"
+        #expect(ProviderSuggestionResult.matches(of: "TELUGU", in: text).map { String(text[$0]) } == ["Telugu", "telugu"])
+        let hindi = "हिंदी गाने"
+        #expect(ProviderSuggestionResult.matches(of: "गाने", in: hindi).map { String(hindi[$0]) } == ["गाने"])
+        #expect(ProviderSuggestionResult.matches(of: "  ", in: text).isEmpty)
+        #expect(ProviderSuggestionResult.matches(of: "café", in: "Cafe live").count == 1)
+    }
+
+    @Test func loaderDebouncesAndKeepsOnlyTheLatestQuery() async throws {
+        let asked = Recorder<String>()
+        let loader = ProviderSuggestionLoader { query in
+            asked.values.append(query)
+            return .live([ProviderSearchSuggestion(text: query + " x", isAccountHistory: false)])
+        }
+        loader.update("t", online: true)
+        loader.update("te", online: true)
+        loader.update(" tel ", online: true)
+        #expect(loader.phase == .loading)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(asked.values == ["tel"])
+        #expect(loader.phase == .done("tel", .live([ProviderSearchSuggestion(text: "tel x", isAccountHistory: false)])))
+    }
+
+    @Test func loaderIgnoresStaleRepliesAndOfflineOrEmptyQueries() async throws {
+        let restored = Recorder<Bool>()
+        let loader = ProviderSuggestionLoader(fetch: { _ in .stale }, onCancel: { restored.values.append($0) })
+        loader.update("a", online: true)
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(loader.phase == .loading)
+        loader.update("a", online: false)
+        #expect(loader.phase == .idle)
+        loader.update("   ", online: true)
+        #expect(loader.phase == .idle)
+        loader.cancel(restorePage: false)
+        loader.cancel()
+        #expect(restored.values == [false, true])
+    }
+}
+
+@MainActor private final class Recorder<Value> {
+    var values: [Value] = []
+}

@@ -276,6 +276,124 @@ struct PlatformSearchHistory {
     }
 }
 
+/// One suggestion rendered by the provider's own search box (QF-244). `isAccountHistory` means the
+/// provider marked the row as the account's search history; QuietFeed never edits that history.
+struct ProviderSearchSuggestion: Equatable, Hashable, Sendable {
+    let text: String
+    let isAccountHistory: Bool
+}
+
+/// The outcome of one live-suggestion request. Suggestions are kept in memory only and never
+/// persisted, logged, or included in diagnostics.
+enum ProviderSuggestionResult: Equatable, Sendable {
+    /// The provider rendered suggestions for this exact query.
+    case live([ProviderSearchSuggestion])
+    /// The provider answered but showed nothing for this query.
+    case empty
+    /// The provider box couldn't be reached (signed-out gate, layout change, restricted page, other provider).
+    case unavailable
+    /// A newer request or a navigation replaced this one.
+    case stale
+
+    /// Which providers expose live suggestions through their own search box.
+    static func supports(_ platformID: String) -> Bool {
+        platformID == "youtube" || platformID == "youtube_music"
+    }
+
+    /// Validates the page script's reply. Unknown shapes become `.unavailable`; text is trimmed,
+    /// length-limited and de-duplicated case-insensitively without changing the provider's order.
+    static func parse(_ raw: Any?) -> ProviderSuggestionResult {
+        guard let reply = raw as? [String: Any], let status = reply["status"] as? String else { return .unavailable }
+        switch status {
+        case "stale": return .stale
+        case "empty": return .empty
+        case "live": break
+        default: return .unavailable
+        }
+        var seen = Set<String>()
+        var items: [ProviderSearchSuggestion] = []
+        for case let row as [String: Any] in (reply["items"] as? [Any]) ?? [] {
+            guard let rawText = row["text"] as? String else { continue }
+            let text = rawText.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            guard !text.isEmpty, text.count <= 200, !text.contains("://"),
+                  seen.insert(text.lowercased()).inserted else { continue }
+            items.append(ProviderSearchSuggestion(text: text, isAccountHistory: row["history"] as? Bool == true))
+            if items.count == 12 { break }
+        }
+        return items.isEmpty ? .empty : .live(items)
+    }
+
+    /// Ranges of `term` inside `text` for highlighting, case- and diacritic-insensitive. Works for any
+    /// script (Telugu, Devanagari, Latin) because matching is done on Swift's grapheme-aware strings.
+    static func matches(of term: String, in text: String) -> [Range<String.Index>] {
+        let needle = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return [] }
+        var ranges: [Range<String.Index>] = []
+        var start = text.startIndex
+        while start < text.endIndex,
+              let found = text.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive], range: start..<text.endIndex) {
+            ranges.append(found)
+            start = found.upperBound
+        }
+        return ranges
+    }
+}
+
+/// Debounced live-suggestion requests for one search panel: waits ~300 ms after typing stops,
+/// cancels the previous request, and ignores any reply that is not for the latest query.
+@MainActor @Observable
+final class ProviderSuggestionLoader {
+    enum Phase: Equatable {
+        case idle
+        case loading
+        case done(String, ProviderSuggestionResult)
+    }
+
+    static let debounce: Duration = .milliseconds(300)
+    private(set) var phase: Phase = .idle
+    private var task: Task<Void, Never>?
+    private var generation = 0
+    private let fetch: @MainActor @Sendable (String) async -> ProviderSuggestionResult
+    private let onCancel: @MainActor @Sendable (Bool) -> Void
+
+    init(fetch: @escaping @MainActor @Sendable (String) async -> ProviderSuggestionResult,
+         onCancel: @escaping @MainActor @Sendable (Bool) -> Void = { _ in }) {
+        self.fetch = fetch
+        self.onCancel = onCancel
+    }
+
+    /// Suggestions for the query as typed now, or the most recent ones while a newer request loads.
+    func update(_ rawQuery: String, online: Bool) {
+        task?.cancel()
+        generation += 1
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard online, !query.isEmpty, query.count <= 200 else {
+            phase = .idle
+            return
+        }
+        phase = .loading
+        let current = generation
+        task = Task { [weak self] in
+            do { try await Task.sleep(for: Self.debounce) } catch { return }
+            guard let self, current == self.generation else { return }
+            let result = await self.fetch(query)
+            // A newer keystroke or cancellation owns the panel now.
+            guard !Task.isCancelled, current == self.generation, result != .stale else { return }
+            self.phase = .done(query, result)
+        }
+    }
+
+    /// Stops loading. `restorePage` clears the provider box QuietFeed typed into; pass `false` when the
+    /// page is about to navigate to results or the person handed the query to the provider's own field.
+    func cancel(restorePage: Bool = true) {
+        task?.cancel()
+        task = nil
+        generation += 1
+        phase = .idle
+        onCancel(restorePage)
+    }
+}
+
 /// Deletes WebKit website data stores, retrying once for stores a closing page still holds.
 enum WebsiteDataCleaner {
     /// Returns the identifiers that still couldn't be removed.

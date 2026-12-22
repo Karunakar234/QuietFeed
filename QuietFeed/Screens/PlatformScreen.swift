@@ -1198,7 +1198,11 @@ struct PlatformScreen: View {
             if showSearch {
                 PlatformSearchBar(platform: platform, accountID: model?.dataStoreID,
                                   panelHeight: max(Layout.minTap, min(300, remaining)),
-                                  cancelWebsite: { model?.cancelWebsiteSearch() }, websiteSearch: { text in
+                                  cancelWebsite: { model?.cancelWebsiteSearch() },
+                                  liveSuggestions: { text in
+                    guard let model, !session.cleanupPlatformIDs.contains(platform.id) else { return .unavailable }
+                    return await model.providerSuggestions(for: text)
+                }, cancelSuggestions: { model?.cancelProviderSuggestions(restorePage: $0) }, websiteSearch: { text in
                     guard let model, !session.cleanupPlatformIDs.contains(platform.id) else { return false }
                     return await model.openWebsiteSearch(text)
                 }) { url, text in
@@ -2590,6 +2594,9 @@ private struct PlatformSearchBar: View {
     let panelHeight: CGFloat
     @State private var detailsHeight: CGFloat = 100
     let cancelWebsite: () -> Void
+    let liveSuggestions: @MainActor @Sendable (String) async -> ProviderSuggestionResult
+    let cancelSuggestions: @MainActor @Sendable (Bool) -> Void
+    @State private var loader: ProviderSuggestionLoader?
     @State private var handoff: Task<Void, Never>?
     private var history: PlatformSearchHistory? {
         accountID.map { PlatformSearchHistory(accountID: $0) }
@@ -2661,13 +2668,24 @@ private struct PlatformSearchBar: View {
         .frame(maxWidth: 640)
         .padding(.horizontal, 12)
         .padding(.bottom, Space.s8)
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            if loader == nil, ProviderSuggestionResult.supports(platform.id) {
+                loader = ProviderSuggestionLoader(fetch: liveSuggestions, onCancel: cancelSuggestions)
+            }
+        }
         .onChange(of: remember, initial: true) { _, enabled in
             recent = enabled ? (history?.entries(for: platform.id) ?? []) : []
         }
-        .onChange(of: query) { _, _ in cancelHandoff(); notice = nil }
-        .onChange(of: connectivity.isOnline) { _, online in if !online { cancelHandoff() } }
-        .onDisappear { cancelHandoff() }
+        .onChange(of: query) { _, text in
+            cancelHandoff(); notice = nil
+            loader?.update(text, online: connectivity.isOnline)
+        }
+        .onChange(of: connectivity.isOnline) { _, online in
+            if !online { cancelHandoff() }
+            loader?.update(query, online: online)
+        }
+        .onDisappear { cancelHandoff(); loader?.cancel() }
     }
 
     private func cancelHandoff() {
@@ -2694,10 +2712,11 @@ private struct PlatformSearchBar: View {
                 Text("Experimental search · Results may require sign-in.").font(.caption)
             }
             if let notice { Text(notice).font(.footnote) }
+            if loader != nil { liveSection }
             let matches = PlatformSearchHistory.suggestions(for: query, in: remember ? recent : [])
             if !matches.isEmpty {
                 VStack(alignment: .leading, spacing: Space.s4) {
-                    Text("Recent searches")
+                    Text(loader == nil ? "Recent searches" : "Recent on this device")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(ObsidianGlass.secondaryText)
                         .padding(.top, Space.s8)
@@ -2708,7 +2727,7 @@ private struct PlatformSearchBar: View {
                                 Button { run(entry.query) } label: {
                                     HStack(spacing: Space.s8) {
                                         Image(systemName: "clock").accessibilityHidden(true)
-                                        Text(entry.query).lineLimit(1)
+                                        Text(highlighted(entry.query)).lineLimit(1)
                                         Spacer(minLength: 0)
                                     }
                                     .frame(minHeight: Layout.minTap)
@@ -2745,12 +2764,100 @@ private struct PlatformSearchBar: View {
         }
     }
 
+    /// Bold the typed text inside a suggestion, as the provider apps do.
+    private func highlighted(_ text: String) -> AttributedString {
+        var styled = AttributedString(text)
+        for range in ProviderSuggestionResult.matches(of: query, in: text) {
+            guard let lower = AttributedString.Index(range.lowerBound, within: styled),
+                  let upper = AttributedString.Index(range.upperBound, within: styled) else { continue }
+            styled[lower..<upper].font = .body.weight(.bold)
+            styled[lower..<upper].foregroundColor = ObsidianGlass.primaryText
+        }
+        return styled
+    }
+
+    /// Suggestions the provider rendered for this query in the signed-in page. Labeled with the
+    /// provider's name; local history is a separate, labeled section below.
+    @ViewBuilder private var liveSection: some View {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty, let loader {
+            VStack(alignment: .leading, spacing: Space.s4) {
+                Text("\(platform.name) suggestions")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+                    .padding(.top, Space.s8)
+                    .accessibilityAddTraits(.isHeader)
+                switch loader.phase {
+                case .idle:
+                    if !connectivity.isOnline {
+                        Label("Offline. Showing searches saved on this device.", systemImage: "wifi.slash")
+                            .font(.footnote).frame(minHeight: Layout.minTap)
+                    }
+                case .loading:
+                    HStack(spacing: Space.s8) {
+                        ProgressView()
+                        Text("Getting suggestions…").font(.footnote)
+                    }
+                    .frame(minHeight: Layout.minTap)
+                    .accessibilityElement(children: .combine)
+                case .done(let asked, let result):
+                    switch result {
+                    case .live(let items):
+                        VStack(spacing: 0) {
+                            ForEach(items, id: \.self) { item in suggestionRow(item, stale: asked != trimmed) }
+                        }
+                    case .empty:
+                        Text("No suggestions from \(platform.name). Press Search to see results.")
+                            .font(.footnote).frame(minHeight: Layout.minTap)
+                    case .unavailable, .stale:
+                        HStack {
+                            Text("\(platform.name) suggestions aren’t available on this page.").font(.footnote)
+                            Spacer(minLength: 0)
+                            Button("Retry") { loader.update(query, online: connectivity.isOnline) }
+                                .font(.footnote.weight(.semibold))
+                                .frame(minHeight: Layout.minTap)
+                        }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, Space.s16)
+            .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+
+    private func suggestionRow(_ item: ProviderSearchSuggestion, stale: Bool) -> some View {
+        HStack(spacing: Space.s8) {
+            Button { run(item.text) } label: {
+                HStack(spacing: Space.s8) {
+                    Image(systemName: item.isAccountHistory ? "clock.arrow.circlepath" : "magnifyingglass")
+                        .accessibilityHidden(true)
+                    Text(highlighted(item.text)).lineLimit(2)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(item.isAccountHistory
+                ? "Search \(item.text), from your \(platform.name) history"
+                : "Search \(item.text)")
+            Button { query = item.text } label: {
+                Image(systemName: "arrow.up.left")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Edit \(item.text) in the search field")
+        }
+        .opacity(stale ? 0.6 : 1)
+    }
+
     private func handOffToProvider(_ text: String) {
         guard !presentingWebsite else { return }
         guard connectivity.isOnline else { notice = "Connect to search this website."; return }
         guard text.count <= 200 else { notice = "Use 200 characters or fewer."; return }
         focused = false
         presentingWebsite = true
+        loader?.cancel(restorePage: false)
         handoff = Task { @MainActor in
             guard !Task.isCancelled else { return }
             let opened = await websiteSearch(text)
@@ -2772,6 +2879,7 @@ private struct PlatformSearchBar: View {
             notice = "Enter a valid search of up to 200 characters."
             return
         }
+        loader?.cancel(restorePage: false)
         open(url, text)
         onClose()
     }

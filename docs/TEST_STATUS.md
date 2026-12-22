@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-244 — Live YouTube and YouTube Music search suggestions (2026-12-21)
+
+Xcode build-for-testing passed with no warnings in the changed files. 20/20 Swift tests passed: `ProviderSuggestionTests` (6 new: parsing, de-duplication, 12-row cap, Telugu/Hindi highlighting, 300 ms debounce, stale-reply and offline handling), `PlatformSearchRouteTests` and `LocalSearchTests`. JS: `provider-suggestions.test.js` (6 new) and `bundled-scripts.test.js` passed (10/10). The full JS suite gave 1846/1853 on Node 24.15.0. The 7 failures (`rounded-content.test.js` ×6, `reel-app-prompts.test.js` Reddit fading sheet ×1) reproduce on unmodified `bd3a00e` in a clean worktree, so they predate this change. Not run: live signed-in YouTube/YouTube Music suggestion markup, simulator UI, VoiceOver, landscape, device voice search.
+
 ## QF-243 — Unambiguous music track metadata (2026-12-21)
 
 858/858 passed: `node --test --test-force-exit --test-timeout=360000 search-media-bridge.test.js` from `Tests/js` (Node 24.24.0). Four new fixtures cover Spotify, Amazon Music, Pandora and YouTube Music. All four failed on baseline by returning the first visible stale title, then pass after the fix by withholding dock state during ambiguity and recovering the current title after the stale row is hidden. No iOS build, Swift/Xcode test, live account/provider, accessibility, background/PiP or CarPlay validation was performed.
