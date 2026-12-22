@@ -244,5 +244,16 @@
   addEventListener('pageshow', schedule);
   addEventListener('popstate', schedule);
   addEventListener('hashchange', schedule);
+  // Instagram can change routes without a popstate event or a DOM mutation.
+  for (const name of ['pushState', 'replaceState']) {
+    const original = history[name];
+    if (typeof original !== 'function') continue;
+    history[name] = function () {
+      const result = original.apply(this, arguments);
+      markReels();
+      schedule();
+      return result;
+    };
+  }
   sync();
 })();
