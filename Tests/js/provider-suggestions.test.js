@@ -114,7 +114,8 @@ test('m.youtube.com header stays laid out but invisible while suggesting, and ca
   assert.equal(w.getComputedStyle(bar).pointerEvents, 'none');
   const swift = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../QuietFeed/Web/WebModel.swift'), 'utf8');
   const cancel = swift.slice(swift.indexOf('func cancelProviderSuggestions'));
-  w.eval(cancel.split('"""')[1]);
+  const cleanup = cancel.split('"""')[1].replace('\\(request.uuidString)', 'r1');
+  w.eval(cleanup);
   assert.equal(w.document.getElementById('quietfeed-suggest-header'), null);
   assert.equal(w.getComputedStyle(bar).display, 'none');
   assert.equal(header.dataset.mode, undefined);
