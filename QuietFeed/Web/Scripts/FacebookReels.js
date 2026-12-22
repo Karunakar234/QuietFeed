@@ -353,12 +353,13 @@
     (document.head || document.documentElement).appendChild(coverStyle);
 
     function coverPortrait(video) {
-      const eligible = video && !s.dialogOpen && innerWidth < innerHeight &&
+      const width = viewportWidth(), height = viewportHeight();
+      const eligible = video && !s.dialogOpen && width > 0 && height > width &&
         video.videoWidth > 0 && video.videoHeight > video.videoWidth &&
-        video.videoWidth / video.videoHeight <= 1.35 * innerWidth / innerHeight &&
+        video.videoWidth / video.videoHeight <= 1.35 * width / height &&
         !video.closest(SHEETS) && reelItem(video);
       const rect = eligible && video.getBoundingClientRect();
-      const next = rect && rect.width >= innerWidth * 0.9 && rect.height >= innerHeight * 0.7 ? video : null;
+      const next = rect && rect.width >= width * 0.9 && rect.height >= height * 0.7 ? video : null;
       if (covered && covered !== next) covered.removeAttribute(COVER);
       covered = next;
       if (!next) return;
