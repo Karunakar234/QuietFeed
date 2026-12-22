@@ -203,8 +203,11 @@
       // for a few seconds so the next tap reaches its + directly.
       if (kind === 'create' && header) {
         const before = document.querySelectorAll('[role="dialog"], [role="menu"]').length;
+        const pressedHeader = header;
+        const pressedPath = location.pathname;
         tap(control);
         setTimeout(() => {
+          if (header !== pressedHeader || !pressedHeader.isConnected || location.pathname !== pressedPath) return;
           const menus = [...document.querySelectorAll('[role="dialog"], [role="menu"]')]
             .filter(d => d.getBoundingClientRect().height > 0);
           if (menus.length > 0 && document.querySelectorAll('[role="dialog"], [role="menu"]').length >= before) return;
@@ -213,7 +216,7 @@
           clearTimeout(revealTimer);
           revealTimer = setTimeout(() => {
             revealed = false;
-            if (header?.isConnected) header.setAttribute(headerMarker, '');
+            if (header === pressedHeader && pressedHeader.isConnected && location.pathname === pressedPath) pressedHeader.setAttribute(headerMarker, '');
             schedule();
           }, 8000);
         }, 450);
