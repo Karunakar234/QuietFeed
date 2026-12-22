@@ -1,8 +1,8 @@
 # Next Task
 
-## QF-246 — Verify live provider suggestions inside the app, signed in (2026-12-21)
+## QF-247 — Verify live provider suggestions inside the app, signed in (2026-12-21)
 
-On a signed-in iPhone or simulator, open YouTube and YouTube Music search and type "Telugu", "हिंदी" and an English query. Confirm that the selectors fixed in QF-245 work in WKWebView while signed in, and that account-history rows get the history icon. Check that cancelling restores the page (provider search box closed, video still playing), that the mini-player and footer stay above the keyboard in portrait and landscape, and VoiceOver labels for suggestion rows and the edit arrow. Separately, triage the 7 JS failures that predate QF-244 (`rounded-content.test.js`, `reel-app-prompts.test.js`) on Node 24.15.
+On a signed-in iPhone or simulator, open YouTube and YouTube Music search and type "Telugu", "हिंदी" and an English query. Confirm that the selectors fixed in QF-245 and the hidden-header fix from QF-246 work in WKWebView while signed in, and that account-history rows get the history icon. Check that cancelling restores the page (provider search box closed, video still playing), that the mini-player and footer stay above the keyboard in portrait and landscape, and VoiceOver labels for suggestion rows and the edit arrow. Separately, triage the 7 JS failures that predate QF-244 (`rounded-content.test.js`, `reel-app-prompts.test.js`) on Node 24.15.
 
 
 ## QF-243 — Unambiguous music track metadata (2026-12-21)

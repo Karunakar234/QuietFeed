@@ -32,6 +32,17 @@ const launcherSelector = music
   ? 'ytmusic-search-box button[aria-label="Initiate search" i]'
   : 'ytm-mobile-topbar-renderer button.topbar-button-search-button,ytm-mobile-topbar-renderer button[aria-label="Search YouTube" i]:not(yt-searchbox *)';
 
+// QuietFeed's skin hides m.youtube.com's header with display:none, and
+// yt-searchbox renders no suggestions while it is not laid out (checked live
+// 2026-12-21). Keep it laid out but invisible and untouchable while the native
+// panel is open; cancelProviderSuggestions removes this style.
+if (youtube && !document.getElementById('quietfeed-suggest-header')) {
+  const keep = document.createElement('style');
+  keep.id = 'quietfeed-suggest-header';
+  keep.textContent = 'html body ytm-mobile-topbar-renderer { display:block !important; position:fixed !important; top:0 !important; left:0 !important; width:100% !important; opacity:0 !important; pointer-events:none !important; clip-path:inset(50%) !important; }';
+  document.head.appendChild(keep);
+}
+
 let field = findField();
 if (!field || !isOpen()) {
   // Press the provider's own header Search button once; QuietFeed's native

@@ -254,11 +254,11 @@ final class WebModel: NSObject {
         guard suggestionRequest != nil else { return }
         suggestionRequest = nil
         guard restorePage else {
-            webView.evaluateJavaScript("window.__quietFeedSuggestRequest = null; delete window.__quietFeedSuggestOpened")
+            webView.evaluateJavaScript("window.__quietFeedSuggestRequest = null; delete window.__quietFeedSuggestOpened; document.getElementById('quietfeed-suggest-header')?.remove()")
             return
         }
         webView.evaluateJavaScript("""
-        (() => { window.__quietFeedSuggestRequest = null;
+        (() => { window.__quietFeedSuggestRequest = null; document.getElementById('quietfeed-suggest-header')?.remove();
           const f = document.querySelector('ytmusic-search-box input#input,yt-searchbox input[name="search_query"],ytm-searchbox input');
           if (f && f.value) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(f,'');
             f.dispatchEvent(new Event('input',{bubbles:true})); f.blur(); }

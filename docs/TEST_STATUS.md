@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-246 — Suggestions with QuietFeed's hidden YouTube header (2026-12-21)
+
+Headless Chrome on live m.youtube.com (iPhone user agent, signed out) with the app's `display:none` header rule: before the fix, "Telugu" returned `empty`; after it, "Telugu" and "हिंदी" returned live suggestions. YouTube Music with its app hiding rule returned live suggestions without changes. JS: 11/11 passed (`provider-suggestions` including a new hidden-header and cancel-restore regression, `bundled-scripts`). Xcode build-for-testing passed; Swift `ProviderSuggestionTests` 6/6 passed. Not run: the app in WKWebView, signed in.
+
 ## QF-245 — Live suggestion selectors fixed (2026-12-21)
 
 The shipped `ProviderSuggestions.js` ran against live m.youtube.com and music.youtube.com in headless Chrome (iPhone user agent, signed out). It returned 12 live suggestions on YouTube for "Telugu", "Telugu songs" and "हिंदी गाने"; on YouTube Music it returned 11 for "Telugu" and 10 for "తెలుగు పాటలు". The `cancelProviderSuggestions` cleanup closed both boxes and cleared both fields. JS: 868/868 passed (`provider-suggestions`, `bundled-scripts`, `search-media-bridge`; fixtures rebuilt from the live markup). Xcode build-for-testing passed; Swift 10/10 passed (`ProviderSuggestionTests`, `PlatformSearchRouteTests`). Not run: the app in WKWebView, a signed-in session, VoiceOver, landscape.

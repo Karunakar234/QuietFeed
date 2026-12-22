@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-246 — Suggestions with QuietFeed's hidden YouTube header (2026-12-21)
+
+YouTube suggestions now load even though QuietFeed hides YouTube's own header. The header stays invisible and untouchable while suggestions load and returns to its normal hidden state when search closes.
+
 ## QF-245 — Live suggestion selectors fixed (2026-12-21)
 
 YouTube and YouTube Music search now shows real live suggestions. The bridge targets the providers' current search boxes, opens them before typing, and closes them again on cancel.

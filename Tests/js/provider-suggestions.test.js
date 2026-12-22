@@ -92,3 +92,31 @@ test('an empty provider list reports empty, not fabricated rows', async () => {
   const {w} = musicPage(() => []);
   assert.deepEqual(await suggest(w, 'music.youtube.com', 'zzzz'), {status: 'empty', items: []});
 });
+
+// QF-246: QuietFeed hides m.youtube.com's header with display:none, and yt-searchbox renders no
+// suggestions until it is laid out. The bridge keeps it laid out but invisible; cancel removes that.
+test('m.youtube.com header stays laid out but invisible while suggesting, and cancel restores the skin', async () => {
+  const w = page('<style>ytm-mobile-topbar-renderer { display: none !important; }</style><ytm-mobile-topbar-renderer><header>' +
+    '<button class="topbar-button-search-button" aria-label="Search YouTube"></button>' +
+    '<yt-searchbox role="search"><input name="search_query" role="combobox" type="text"><div role="listbox"></div></yt-searchbox>' +
+    '<button aria-label="Back"></button></header></ytm-mobile-topbar-renderer>', 'https://m.youtube.com/');
+  const bar = w.document.querySelector('ytm-mobile-topbar-renderer'), header = w.document.querySelector('header');
+  w.document.querySelector('.topbar-button-search-button').onclick = () => { header.dataset.mode = 'searching'; };
+  w.document.querySelector('[aria-label="Back"]').onclick = () => { delete header.dataset.mode; };
+  w.document.querySelector('input').addEventListener('input', () => setTimeout(() => {
+    // Model the provider: nothing renders while the bar is display:none.
+    if (w.getComputedStyle(bar).display === 'none') return;
+    w.document.querySelector('[role="listbox"]').innerHTML = '<div role="option">telugu songs</div>';
+  }, 10));
+  const reply = await suggest(w, 'm.youtube.com', 'telugu');
+  assert.deepEqual(reply.items.map(i => i.text), ['telugu songs']);
+  assert.equal(w.getComputedStyle(bar).opacity, '0');
+  assert.equal(w.getComputedStyle(bar).pointerEvents, 'none');
+  const swift = require('node:fs').readFileSync(require('node:path').resolve(__dirname, '../../QuietFeed/Web/WebModel.swift'), 'utf8');
+  const cancel = swift.slice(swift.indexOf('func cancelProviderSuggestions'));
+  w.eval(cancel.split('"""')[1]);
+  assert.equal(w.document.getElementById('quietfeed-suggest-header'), null);
+  assert.equal(w.getComputedStyle(bar).display, 'none');
+  assert.equal(header.dataset.mode, undefined);
+  assert.equal(w.document.querySelector('input').value, '');
+});

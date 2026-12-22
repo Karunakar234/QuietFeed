@@ -1,5 +1,9 @@
 # Project State
 
+## QF-246 — Suggestions with QuietFeed's hidden YouTube header (2026-12-21)
+
+The app still showed "No suggestions from YouTube" after QF-245. QuietFeed's YouTube skin sets `ytm-mobile-topbar-renderer { display: none !important; }`, and m.youtube.com's `yt-searchbox` renders no suggestions while it is not laid out. This was reproduced in headless Chrome with the same rule. `visibility:hidden` also fails, while `opacity:0` with `clip-path` works. `ProviderSuggestions.js` now adds `#quietfeed-suggest-header`, which keeps the header laid out but invisible and untouchable during a suggestion session. Both cancel paths remove it, so the skin, and the visible header used by the "Send query to website" hand-off, return unchanged. YouTube Music suggests even with its bar hidden, so it is unaffected. Not yet confirmed inside WKWebView.
+
 ## QF-245 — Live suggestion selectors fixed (2026-12-21)
 
 On the simulator, the QF-244 panel showed "No suggestions from YouTube" for "Telugu". The live markup, captured with headless Chrome using an iPhone user agent while signed out, showed why: m.youtube.com now uses `yt-searchbox`, with `[role=listbox] [role=option]` rows, and fetches suggestions only after its header opens through `button.topbar-button-search-button` (`data-mode="searching"`). YouTube Music fetches only after "Initiate search" sets `ytmusic-search-box[opened]`. `ProviderSuggestions.js` now targets these, opens a box only when it is closed, and reads the provider's accessible text. Cancelling clears the field and closes either box through its single Back control. The shipped script returned live English, Telugu and Hindi suggestions on both sites, and cancelling restored both pages. Signed-in personalization and account-history markers were not observed (signed-out session).
