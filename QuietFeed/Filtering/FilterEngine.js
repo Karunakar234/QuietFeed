@@ -153,7 +153,7 @@
   function safeFilterTarget(node, rule) {
     if (isBannerRule(rule)) return safeBanner(node);
     // Never apply recommendation filters to personal collections or search results.
-    if (/(^|\/)(search|watchlist|my-list|library|collection|saved|favorites|history|queue|account|login|signin|sign-in|checkout|subscribe)(\/|$)/i.test(location.pathname)) return false;
+    if (/(^|\/)(search|results|watchlist|my-list|library|collection|saved|favorites|history|queue|account|login|signin|sign-in|checkout|subscribe)(\/|$)/i.test(location.pathname)) return false;
     return recommendationShelf(node, rule);
   }
   function writeStyle() {
