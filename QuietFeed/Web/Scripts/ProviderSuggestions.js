@@ -87,9 +87,9 @@ const read = () => {
   }
   return items;
 };
-const snapshot = () => read().map(item => item.text).join('\n');
+const snapshot = items => items.map(item => item.text).join('\n');
 
-const before = snapshot();
+const before = snapshot(read());
 const changedQuery = field.value !== query;
 const beforeRows = Array.from(document.querySelectorAll(rowSelector));
 const rowsReplaced = () => {
@@ -108,8 +108,8 @@ for (let i = 0; i < 20; i++) {
   await new Promise(resolve => setTimeout(resolve, 90));
   if (!current() || !field.isConnected || findField() !== field || !isOpen() || field.value !== query) return {status: 'stale', items: []};
   latest = read();
-  if (latest.length && (snapshot() !== before || rowsReplaced())) break;
+  if (latest.length && (!changedQuery || snapshot(latest) !== before || rowsReplaced())) break;
 }
 if (!current()) return {status: 'stale', items: []};
-if (changedQuery && latest.length && snapshot() === before && !rowsReplaced()) return {status: 'empty', items: []};
+if (changedQuery && latest.length && snapshot(latest) === before && !rowsReplaced()) return {status: 'empty', items: []};
 return {status: latest.length ? 'live' : 'empty', items: latest};
