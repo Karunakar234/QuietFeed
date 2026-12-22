@@ -1207,7 +1207,13 @@ struct PlatformScreen: View {
                     return await model.openWebsiteSearch(text)
                 }) { url, text in
                     guard !session.cleanupPlatformIDs.contains(platform.id) else { return }
-                    session.open(platform, at: url, isSearch: true)
+                    if let model, session.platform?.id == platform.id {
+                        // Keep the authenticated WebView and its Back history for in-platform search.
+                        model.open(url)
+                        model.trackSearchLaunch(url)
+                    } else {
+                        session.open(platform, at: url, isSearch: true)
+                    }
                 } onClose: {
                     withAnimation(Motion.gentle) { showSearch = false }
                 }
