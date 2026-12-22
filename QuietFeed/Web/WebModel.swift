@@ -183,9 +183,12 @@ final class WebModel: NSObject {
 
     /// The visible reel's position, length and state, read while QuietFeed's controls are on screen.
     func facebookReelSnapshot() async -> FacebookReels.Snapshot? {
-        guard platform.id == "facebook", !hasShutdown else { return nil }
+        guard platform.id == "facebook", !hasShutdown, activeTab == nil,
+              !Task.isCancelled, let url = webView.url else { return nil }
         let result = try? await webView.callAsyncJavaScript(
             "return window.__quietfeedFacebookReels?.snapshot() ?? null;", arguments: [:], in: nil, contentWorld: .page)
+        guard !hasShutdown, activeTab == nil, !Task.isCancelled,
+              webView.url == url else { return nil }
         return FacebookReels.Snapshot(result as? [String: Any])
     }
 
