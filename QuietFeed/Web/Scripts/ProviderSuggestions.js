@@ -91,20 +91,25 @@ const snapshot = () => read().map(item => item.text).join('\n');
 
 const before = snapshot();
 const changedQuery = field.value !== query;
+const beforeRows = Array.from(document.querySelectorAll(rowSelector));
+const rowsReplaced = () => {
+  const rows = Array.from(document.querySelectorAll(rowSelector));
+  return rows.length > 0 && rows.every(row => !beforeRows.includes(row));
+};
 const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
 if (field.value !== query) {
   setValue.call(field, query);
   field.dispatchEvent(new Event('input', {bubbles: true}));
 }
 // Do not attribute an unchanged list to a newly typed query. Identical
-// suggestions are acceptable only when the field already held this query.
+// suggestions are acceptable when the provider replaces its rows or the field already held this query.
 let latest = [];
 for (let i = 0; i < 20; i++) {
   await new Promise(resolve => setTimeout(resolve, 90));
   if (!current() || !field.isConnected || findField() !== field || !isOpen() || field.value !== query) return {status: 'stale', items: []};
   latest = read();
-  if (latest.length && snapshot() !== before) break;
+  if (latest.length && (snapshot() !== before || rowsReplaced())) break;
 }
 if (!current()) return {status: 'stale', items: []};
-if (changedQuery && latest.length && snapshot() === before) return {status: 'empty', items: []};
+if (changedQuery && latest.length && snapshot() === before && !rowsReplaced()) return {status: 'empty', items: []};
 return {status: latest.length ? 'live' : 'empty', items: latest};
