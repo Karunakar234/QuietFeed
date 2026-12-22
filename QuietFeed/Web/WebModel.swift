@@ -565,7 +565,7 @@ final class WebModel: NSObject {
     /// checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider's top and bottom bars,
     /// which QuietFeed's capsule and navigation replace (QF-UNIFIED-HEADER-010). Sign-in, account, and
     /// consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 11
+    static let youTubeStyleVersion = 12
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -629,7 +629,7 @@ final class WebModel: NSObject {
             'ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytd-reel-item-renderer { border-radius: 18px !important; background: var(--qf-surface); box-shadow: inset 0 0 0 1px var(--qf-border) !important; }',
             ':is(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytd-reel-item-renderer) img { border-radius: 18px !important; }',
             'ytm-reel-shelf-renderer:has(.reel-shelf-items:empty):not(:has([aria-busy="true"],ytm-continuation-item-renderer)) { display: none !important; }',
-            'ytm-searchbox input, input.searchbox-input { background: var(--qf-panel) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; caret-color: var(--qf-cyan); }',
+            'yt-searchbox input, ytm-searchbox input, input.searchbox-input { background: var(--qf-panel) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline) !important; border-radius: var(--qf-radius-pill) !important; caret-color: var(--qf-cyan); }',
             'ytm-comments-entry-point-header-renderer, ytm-slim-video-description-renderer, ytm-structured-description-content-renderer { background: var(--qf-surface) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }',
             // ytm-bottom-sheet-renderer also wraps each card's ⋮ button and bottom-sheet-container is only a wrapper,
             // so the open sheet is styled through its layout container (captured on the simulator).
