@@ -251,14 +251,15 @@ final class WebModel: NSObject {
     /// Ends suggestion requests and clears the provider box QuietFeed typed into. If QuietFeed opened
     /// the provider's search box, its single Back control closes it again (checked live 2026-12-21).
     func cancelProviderSuggestions(restorePage: Bool = true) {
-        guard suggestionRequest != nil else { return }
+        guard let request = suggestionRequest else { return }
         suggestionRequest = nil
         guard restorePage else {
-            webView.evaluateJavaScript("window.__quietFeedSuggestRequest = null; delete window.__quietFeedSuggestOpened; document.getElementById('quietfeed-suggest-header')?.remove()")
+            webView.evaluateJavaScript("if (window.__quietFeedSuggestRequest === '\(request.uuidString)') { window.__quietFeedSuggestRequest = null; delete window.__quietFeedSuggestOpened; document.getElementById('quietfeed-suggest-header')?.remove(); }")
             return
         }
         webView.evaluateJavaScript("""
-        (() => { window.__quietFeedSuggestRequest = null; document.getElementById('quietfeed-suggest-header')?.remove();
+        (() => { if (window.__quietFeedSuggestRequest !== '\(request.uuidString)') return;
+          window.__quietFeedSuggestRequest = null; document.getElementById('quietfeed-suggest-header')?.remove();
           const f = document.querySelector('ytmusic-search-box input#input,yt-searchbox input[name="search_query"],ytm-searchbox input');
           if (f && f.value) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(f,'');
             f.dispatchEvent(new Event('input',{bubbles:true})); f.blur(); }
