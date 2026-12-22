@@ -569,7 +569,7 @@ final class WebModel: NSObject {
     /// checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider's top and bottom bars,
     /// which QuietFeed's capsule and navigation replace (QF-UNIFIED-HEADER-010). Sign-in, account, and
     /// consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 12
+    static let youTubeStyleVersion = 13
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -607,6 +607,7 @@ final class WebModel: NSObject {
             '.ytChipShapeChip.ytChipShapeActive { background: var(--qf-text) !important; color: var(--qf-bg) !important; border-color: var(--qf-text) !important; box-shadow: none; }',
             'ytm-chip-cloud-chip-renderer .chip-container { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
             'ytm-chip-cloud-chip-renderer .chip-container[aria-selected="true"], ytm-chip-cloud-chip-renderer[aria-selected="true"] .chip-container { background: var(--qf-text) !important; color: var(--qf-bg) !important; border-color: var(--qf-text) !important; }',
+            'ytm-search :is(ytm-video-with-context-renderer, ytm-compact-video-renderer, ytm-playlist-renderer) :is(ytm-thumbnail, .video-thumbnail-container, .compact-media-item-image) { border-radius: var(--qf-radius) !important; }',
             // Keep clipping on the preview only. Menus and captions retain provider behavior.
             ':is(ytm-rich-item-renderer,ytm-media-item) :is(.ytLockupMetadataViewModelHost,.media-item-info) { column-gap: 8px; }',
             'ytm-rich-item-renderer, ytm-media-item { margin: 0 12px 13px !important; max-width: calc(100% - 24px) !important; }',
