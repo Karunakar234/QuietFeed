@@ -2614,6 +2614,7 @@ private struct PlatformSearchBar: View {
         !PlatformSearchRoute.supports(platform.id, includeCandidates: experimental || PlatformSearchRoute.candidatesEnabledAtLaunch)
     }
     @State private var presentingWebsite = false
+    @State private var submittedSearch = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -2685,7 +2686,9 @@ private struct PlatformSearchBar: View {
             if !online { cancelHandoff() }
             loader?.update(query, online: online)
         }
-        .onDisappear { cancelHandoff(); loader?.cancel() }
+        .onDisappear {
+            if !submittedSearch { cancelHandoff(); loader?.cancel() }
+        }
     }
 
     private func cancelHandoff() {
@@ -2710,6 +2713,14 @@ private struct PlatformSearchBar: View {
                 Text("Search sends your text to \(platform.name)’s search field when available. You may need to sign in.").font(.caption)
             } else if !PlatformSearchRoute.supports(platform.id) {
                 Text("Experimental search · Results may require sign-in.").font(.caption)
+            }
+            if !usesWebsiteSearch {
+                Button { run(query) } label: {
+                    Label("Search \(platform.name)", systemImage: "magnifyingglass")
+                        .frame(minHeight: Layout.minTap)
+                }
+                .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !connectivity.isOnline)
+                .foregroundStyle(ObsidianGlass.cyan)
             }
             if let notice { Text(notice).font(.footnote) }
             if loader != nil { liveSection }
@@ -2871,7 +2882,8 @@ private struct PlatformSearchBar: View {
 
     /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
     private func run(_ text: String) {
-        guard !presentingWebsite else { return }
+        guard !submittedSearch else { return }
+        if presentingWebsite { cancelHandoff() }
         guard connectivity.isOnline else { notice = "Connect to search this website."; return }
         if usesWebsiteSearch { handOffToProvider(text); return }
         guard let url = PlatformSearchRoute.url(for: platform.id, query: text,
@@ -2879,6 +2891,8 @@ private struct PlatformSearchBar: View {
             notice = "Enter a valid search of up to 200 characters."
             return
         }
+        submittedSearch = true
+        cancelHandoff()
         loader?.cancel(restorePage: false)
         open(url, text)
         onClose()
