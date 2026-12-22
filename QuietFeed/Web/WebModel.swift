@@ -1276,6 +1276,8 @@ final class WebModel: NSObject {
     /// skipping any per-reel history entries; with no earlier Facebook screen, opens Facebook Home. The Reels
     /// coordinator pauses the reel as the route changes, so no audio carries over.
     func leaveFacebookReels() {
+        cancelProviderSuggestions(restorePage: false)
+        cancelWebsiteSearch()
         let back = webView.backForwardList.backList
         if let index = FacebookReels.exitIndex(in: back.map(\.url)) {
             webView.go(to: back[index])
