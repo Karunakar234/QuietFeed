@@ -245,7 +245,21 @@ final class WebModel: NSObject {
         let reply = try? await webView.callAsyncJavaScript(Self.providerSuggestionsScript,
             arguments: ["expectedHost": host, "query": text, "requestID": request.uuidString], in: nil, contentWorld: .page)
         guard suggestionRequest == request, !Task.isCancelled, !hasShutdown else { return .stale }
-        return ProviderSuggestionResult.parse(reply)
+        let result = ProviderSuggestionResult.parse(reply)
+        switch result {
+        case .stale, .unavailable:
+            // One bounded retry for a provider header that was replaced during rendering.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard suggestionRequest == request, !Task.isCancelled, !hasShutdown,
+                  activeTab == nil, webView.url?.scheme == "https",
+                  webView.url?.host?.lowercased() == host else { return .stale }
+            let retry = try? await webView.callAsyncJavaScript(Self.providerSuggestionsScript,
+                arguments: ["expectedHost": host, "query": text, "requestID": request.uuidString], in: nil, contentWorld: .page)
+            guard suggestionRequest == request, !Task.isCancelled, !hasShutdown else { return .stale }
+            return ProviderSuggestionResult.parse(retry)
+        default:
+            return result
+        }
     }
 
     /// Ends suggestion requests and clears the provider box QuietFeed typed into. If QuietFeed opened
