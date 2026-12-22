@@ -2882,7 +2882,10 @@ private struct PlatformSearchBar: View {
             guard !Task.isCancelled else { return }
             handoff = nil
             presentingWebsite = false
-            if opened { onClose() }
+            if opened {
+                submittedSearch = true // Preserve the provider field during successful handoff.
+                onClose()
+            }
             else { notice = "Website search is unavailable here. Open the website’s search field and try again." }
         }
     }
@@ -2899,6 +2902,7 @@ private struct PlatformSearchBar: View {
             return
         }
         submittedSearch = true
+        focused = false
         cancelHandoff()
         loader?.cancel(restorePage: false)
         open(url, text)
