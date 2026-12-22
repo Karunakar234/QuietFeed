@@ -421,6 +421,33 @@ import UIKit
         #expect(loader.phase == .done("tel", .live([ProviderSearchSuggestion(text: "tel x", isAccountHistory: false)])))
     }
 
+    @Test func emptyOrUnavailableSuggestionsDoNotInvalidateDirectSearch() async throws {
+        for result in [ProviderSuggestionResult.empty, .unavailable] {
+            let loader = ProviderSuggestionLoader { _ in result }
+            let query = "తెలుగు పాటలు"
+            loader.update(query, online: true)
+            try await Task.sleep(for: .milliseconds(700))
+            #expect(loader.phase == .done(query, result))
+            for id in ["youtube", "youtube_music"] {
+                #expect(PlatformSearchRoute.url(for: id, query: query) != nil)
+            }
+            loader.cancel(restorePage: false)
+            #expect(loader.phase == .idle)
+        }
+    }
+
+    @Test func cancellationRejectsLateAutocompleteResponse() async throws {
+        let loader = ProviderSuggestionLoader { query in
+            try? await Task.sleep(for: .milliseconds(500))
+            return .live([ProviderSearchSuggestion(text: query, isAccountHistory: false)])
+        }
+        loader.update("old", online: true)
+        try await Task.sleep(for: .milliseconds(400))
+        loader.cancel(restorePage: false)
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(loader.phase == .idle)
+    }
+
     @Test func loaderIgnoresStaleRepliesAndOfflineOrEmptyQueries() async throws {
         let restored = Recorder<Bool>()
         let loader = ProviderSuggestionLoader(fetch: { _ in .stale }, onCancel: { restored.values.append($0) })
