@@ -2839,7 +2839,7 @@ private struct PlatformSearchBar: View {
 
     private func suggestionRow(_ item: ProviderSearchSuggestion, stale: Bool) -> some View {
         HStack(spacing: Space.s8) {
-            Button { run(item.text) } label: {
+            Button { guard !stale else { return }; run(item.text) } label: {
                 HStack(spacing: Space.s8) {
                     Image(systemName: item.isAccountHistory ? "clock.arrow.circlepath" : "magnifyingglass")
                         .accessibilityHidden(true)
@@ -2852,13 +2852,14 @@ private struct PlatformSearchBar: View {
             .accessibilityLabel(item.isAccountHistory
                 ? "Search \(item.text), from your \(platform.name) history"
                 : "Search \(item.text)")
-            Button { query = item.text } label: {
+            Button { guard !stale else { return }; query = item.text } label: {
                 Image(systemName: "arrow.up.left")
                     .frame(width: Layout.minTap, height: Layout.minTap)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Edit \(item.text) in the search field")
         }
+        .disabled(stale)
         .opacity(stale ? 0.6 : 1)
     }
 
