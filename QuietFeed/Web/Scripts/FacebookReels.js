@@ -584,7 +584,8 @@
         clearTimeout(s.settleTimer);
         return;
       }
-      if (s.resumeOnShow && v && v.isConnected) play(v);
+      if (s.resumeOnShow && v && v.isConnected && onReelPage() &&
+          visibleRatio(v) > 0.5 && !s.dialogOpen && !dialogVisible() && !inFullscreen()) play(v);
       s.resumeOnShow = false;
       schedule();
     });
