@@ -244,7 +244,9 @@ final class WebModel: NSObject {
         containsSearch = true
         let reply = try? await webView.callAsyncJavaScript(Self.providerSuggestionsScript,
             arguments: ["expectedHost": host, "query": text, "requestID": request.uuidString], in: nil, contentWorld: .page)
-        guard suggestionRequest == request, !Task.isCancelled, !hasShutdown else { return .stale }
+        guard suggestionRequest == request, !Task.isCancelled, !hasShutdown,
+                  activeTab == nil, webView.url?.scheme == "https",
+                  webView.url?.host?.lowercased() == host else { return .stale }
         let result = ProviderSuggestionResult.parse(reply)
         switch result {
         case .stale, .unavailable:
@@ -255,7 +257,9 @@ final class WebModel: NSObject {
                   webView.url?.host?.lowercased() == host else { return .stale }
             let retry = try? await webView.callAsyncJavaScript(Self.providerSuggestionsScript,
                 arguments: ["expectedHost": host, "query": text, "requestID": request.uuidString], in: nil, contentWorld: .page)
-            guard suggestionRequest == request, !Task.isCancelled, !hasShutdown else { return .stale }
+            guard suggestionRequest == request, !Task.isCancelled, !hasShutdown,
+                  activeTab == nil, webView.url?.scheme == "https",
+                  webView.url?.host?.lowercased() == host else { return .stale }
             return ProviderSuggestionResult.parse(retry)
         default:
             return result
