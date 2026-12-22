@@ -2351,8 +2351,14 @@ final class WebModel: NSObject {
           var pageHandlers = {};
           function press(selectors) {
             for (var i = 0; i < selectors.length; i++) {
-              var button = document.querySelector(selectors[i]);
-              if (button && !button.disabled) { button.click(); return true; }
+              var matches = Array.from(document.querySelectorAll(selectors[i])).filter(function (button) {
+                return button.isConnected && !button.disabled &&
+                  !button.closest('[hidden],[inert],[aria-hidden="true"],[aria-disabled="true"]') &&
+                  button.getClientRects().length > 0 &&
+                  getComputedStyle(button).visibility === 'visible';
+              });
+              if (matches.length === 1) { matches[0].click(); return true; }
+              if (matches.length > 1) return false;
             }
             return false;
           }
