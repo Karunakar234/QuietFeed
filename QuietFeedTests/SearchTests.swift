@@ -128,6 +128,26 @@ import UIKit
 }
 
 @Suite struct PlatformSearchRouteTests {
+    @Test func youtubeSearchPreservesMultilingualAndReservedCharacters() throws {
+        let queries = ["తెలుగు పాటలు", "हिंदी गाने", "Café & music + live #1", "a/b?c=d"]
+        for (id, host, path, key) in [
+            ("youtube", "m.youtube.com", "/results", "search_query"),
+            ("youtube_music", "music.youtube.com", "/search", "q")
+        ] {
+            for query in queries {
+                let url = try #require(PlatformSearchRoute.url(for: id, query: query))
+                let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+                #expect(components.scheme == "https")
+                #expect(components.host == host)
+                #expect(components.path == path)
+                #expect(components.fragment == nil)
+                #expect(components.queryItems == [URLQueryItem(name: key, value: query)])
+            }
+            #expect(PlatformSearchRoute.url(for: id, query: "   ") == nil)
+            #expect(PlatformSearchRoute.url(for: id, query: String(repeating: "a", count: 201)) == nil)
+        }
+    }
+
     @Test func verifiedPlatformsBuildTheirSearchPages() {
         #expect(PlatformSearchRoute.url(for: "amazon_prime", query: "quiet feed")?.absoluteString
             == "https://www.primevideo.com/search/?phrase=quiet%20feed")
