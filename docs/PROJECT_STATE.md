@@ -1,5 +1,9 @@
 # Project State
 
+## QF-245 — Live suggestion selectors fixed (2026-12-21)
+
+On the simulator, the QF-244 panel showed "No suggestions from YouTube" for "Telugu". The live markup, captured with headless Chrome using an iPhone user agent while signed out, showed why: m.youtube.com now uses `yt-searchbox`, with `[role=listbox] [role=option]` rows, and fetches suggestions only after its header opens through `button.topbar-button-search-button` (`data-mode="searching"`). YouTube Music fetches only after "Initiate search" sets `ytmusic-search-box[opened]`. `ProviderSuggestions.js` now targets these, opens a box only when it is closed, and reads the provider's accessible text. Cancelling clears the field and closes either box through its single Back control. The shipped script returned live English, Telugu and Hindi suggestions on both sites, and cancelling restored both pages. Signed-in personalization and account-history markers were not observed (signed-out session).
+
 ## QF-244 — Live YouTube and YouTube Music search suggestions (2026-12-21)
 
 Root cause of the search gap: the native search panel offered only on-device history while typing; provider suggestions appeared only after a manual hand-off to the site's own field. Results, ranking, filters, pagination and Shorts/channel/playlist/artist navigation already come from the provider's own results pages in the signed-in WebView (`PlatformSearchRoute`), and voice search, per-account local history, individual delete, clear-all and the private-history toggle already existed. Those were left unchanged.

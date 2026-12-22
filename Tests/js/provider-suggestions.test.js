@@ -1,5 +1,5 @@
 // QF-244: live suggestions read from the provider's own search box, using the shipped script.
-// Fixtures model the provider markup; live-site markup is unverified (see docs/modules/BROWSER.md).
+// Fixtures mirror markup captured from the live sites on 2026-12-21 (headless Chrome, iPhone UA, signed out).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {JSDOM} = require('jsdom');
@@ -14,64 +14,73 @@ function page(html, url) {
 const suggest = (w, host, q, id = 'r1') =>
   w.eval('(async function(expectedHost,query,requestID){' + script + '})')(host, q, id).then(r => JSON.parse(JSON.stringify(r)));
 
-// The provider renders rows for the typed query after its own input handler runs.
+// YouTube Music: the box fetches only once "Initiate search" has set [opened].
 function musicPage(rows) {
-  const w = page('<ytmusic-nav-bar><ytmusic-search-box><input type="text" aria-label="Search"></ytmusic-search-box></ytmusic-nav-bar>' +
-    '<ytmusic-search-suggestions-section></ytmusic-search-suggestions-section>', 'https://music.youtube.com/');
-  const field = w.document.querySelector('input');
-  field.form?.addEventListener('submit', () => assert.fail('submitted'));
+  const w = page('<ytmusic-nav-bar><ytmusic-search-box role="search"><button aria-label="Initiate search"></button>' +
+    '<input id="input" role="combobox" aria-controls="suggestion-list"><div id="suggestion-list" role="listbox"></div>' +
+    '</ytmusic-search-box></ytmusic-nav-bar>', 'https://music.youtube.com/');
+  const box = w.document.querySelector('ytmusic-search-box'), field = box.querySelector('input');
+  let opens = 0;
+  box.querySelector('button').onclick = () => { opens++; box.setAttribute('opened', ''); };
   field.addEventListener('input', () => setTimeout(() => {
-    w.document.querySelector('ytmusic-search-suggestions-section').innerHTML = rows(field.value);
+    if (!box.hasAttribute('opened')) return;
+    box.querySelector('[role="listbox"]').innerHTML = '<ytmusic-search-suggestions-section>' + rows(field.value).map(([raw, extra = '']) => [raw.replaceAll('&', '&amp;').replaceAll('"', '&quot;'), extra]).map(([text, extra]) =>
+      `<ytmusic-search-suggestion><div role="option" aria-label="${text}"><yt-formatted-string title="${text}"><span class="bold">${field.value}</span></yt-formatted-string></div>${extra}</ytmusic-search-suggestion>`).join('') +
+      '</ytmusic-search-suggestions-section>';
   }, 20));
-  return {w, field};
+  return {w, field, opens: () => opens};
 }
 
 test('YouTube Music returns provider rows in order, marking account history, without submitting', async () => {
-  const {w, field} = musicPage(q =>
-    `<ytmusic-search-suggestion><yt-icon icon="history"></yt-icon><span class="text">${q} songs</span><button aria-label="Remove suggestion"></button></ytmusic-search-suggestion>` +
-    `<ytmusic-search-suggestion><span class="text">${q} hits 2026</span></ytmusic-search-suggestion>` +
-    `<ytmusic-search-suggestion><span class="text">${q.toUpperCase()} SONGS</span></ytmusic-search-suggestion>`);
+  const {w, field, opens} = musicPage(q => [[`${q} songs`, '<button aria-label="Remove suggestion"></button>'],
+    [`${q} hits 2026`], [`${q.toUpperCase()} SONGS`]]);
   const reply = await suggest(w, 'music.youtube.com', 'telugu');
+  assert.equal(opens(), 1);
+  assert.equal(field.value, 'telugu');
+  // An already open box is not toggled again.
+  await suggest(w, 'music.youtube.com', 'telugu s', 'r2');
+  assert.equal(opens(), 1);
   assert.equal(reply.status, 'live');
   assert.deepEqual(reply.items, [{text: 'telugu songs', history: true}, {text: 'telugu hits 2026', history: false}]);
-  assert.equal(field.value, 'telugu');
 });
 
 test('Unicode queries in Telugu and Hindi pass through unchanged', async () => {
-  const {w, field} = musicPage(q => `<ytmusic-search-suggestion><span class="text">${q} పాటలు</span></ytmusic-search-suggestion>`);
+  const {w, field} = musicPage(q => [[`${q} పాటలు`]]);
   const reply = await suggest(w, 'music.youtube.com', 'తెలుగు & "हिंदी"');
   assert.equal(field.value, 'తెలుగు & "हिंदी"');
   assert.deepEqual(reply.items.map(i => i.text), ['తెలుగు & "हिंदी" పాటలు']);
 });
 
 test('a newer request makes the older one stale', async () => {
-  const {w} = musicPage(q => `<ytmusic-search-suggestion><span class="text">${q}!</span></ytmusic-search-suggestion>`);
+  const {w} = musicPage(q => [[`${q}!`]]);
   const first = suggest(w, 'music.youtube.com', 'tel', 'a');
   const second = suggest(w, 'music.youtube.com', 'telugu', 'b');
   assert.equal((await first).status, 'stale');
   assert.deepEqual((await second).items.map(i => i.text), ['telugu!']);
 });
 
-test('m.youtube.com opens its own search box once, then reads role-based options', async () => {
-  const w = page('<ytm-mobile-topbar-renderer><button aria-label="Search YouTube"></button></ytm-mobile-topbar-renderer>', 'https://m.youtube.com/');
+test('m.youtube.com opens its yt-searchbox header once, then reads listbox options', async () => {
+  const w = page('<ytm-mobile-topbar-renderer><header class="mobile-topbar-header">' +
+    '<button class="icon-button topbar-button-search-button" aria-label="Search YouTube"></button>' +
+    '<yt-searchbox role="search"><form action="/results"><input name="search_query" role="combobox" type="text"></form>' +
+    '<button aria-label="Search" title="Search YouTube"></button><div role="listbox"></div></yt-searchbox></header></ytm-mobile-topbar-renderer>',
+    'https://m.youtube.com/');
+  const header = w.document.querySelector('header'), field = w.document.querySelector('input');
   let opened = 0;
-  w.document.querySelector('button').onclick = () => {
-    opened++;
-    const overlay = w.document.createElement('ytm-search');
-    overlay.innerHTML = '<ytm-searchbox><input name="search" type="text"><div role="listbox"></div></ytm-searchbox>';
-    w.document.body.append(overlay);
-    overlay.querySelector('input').addEventListener('input', event => setTimeout(() => {
-      overlay.querySelector('[role="listbox"]').innerHTML = `<div role="option">${event.target.value} movie</div>`;
-    }, 10));
-  };
+  w.document.querySelector('form').onsubmit = () => assert.fail('submitted');
+  w.document.querySelector('.topbar-button-search-button').onclick = () => { opened++; header.dataset.mode = 'searching'; };
+  field.addEventListener('input', () => setTimeout(() => {
+    w.document.querySelector('[role="listbox"]').innerHTML =
+      `<div class="ytSuggestionComponentSuggestion" role="presentation"><div class="ytSuggestionComponentText" role="option"><span role="button"><span class="ytSuggestionComponentBold">${field.value}</span> movies</span></div></div>`;
+  }, 10));
   const reply = await suggest(w, 'm.youtube.com', 'telugu');
   assert.equal(opened, 1);
-  assert.deepEqual(reply, {status: 'live', items: [{text: 'telugu movie', history: false}]});
+  assert.deepEqual(reply, {status: 'live', items: [{text: 'telugu movies', history: false}]});
   assert.equal(w.__quietFeedSuggestOpened, true);
 });
 
 test('no suggestions for other hosts, sign-in pages, password forms or missing boxes', async () => {
-  const box = '<ytmusic-search-box><input type="text" aria-label="Search"></ytmusic-search-box>';
+  const box = '<ytmusic-search-box opened><input id="input" role="combobox"></ytmusic-search-box>';
   assert.equal((await suggest(page(box, 'https://music.youtube.com/'), 'www.netflix.com', 'a')).status, 'unsupported');
   assert.equal((await suggest(page(box, 'https://www.youtube.com/'), 'm.youtube.com', 'a')).status, 'unsupported');
   assert.equal((await suggest(page(box, 'https://music.youtube.com/signin'), 'music.youtube.com', 'a')).status, 'restricted');
@@ -80,6 +89,6 @@ test('no suggestions for other hosts, sign-in pages, password forms or missing b
 });
 
 test('an empty provider list reports empty, not fabricated rows', async () => {
-  const {w} = musicPage(() => '');
+  const {w} = musicPage(() => []);
   assert.deepEqual(await suggest(w, 'music.youtube.com', 'zzzz'), {status: 'empty', items: []});
 });

@@ -15,49 +15,61 @@ const current = () => window.__quietFeedSuggestRequest === requestID && location
 const {localSearch, searchLabel} = providerSearchScope(expectedHost);
 // Only the provider's global header search box. The header may be hidden by the
 // QuietFeed skin, so visibility is not required; local and post searches are.
-const header = music ? 'ytmusic-search-box input' : 'ytm-searchbox input,ytm-mobile-topbar-renderer input[name="search"],input[name="search_query"]';
+// Live markup checked 2026-12-21: m.youtube.com uses yt-searchbox (older pages
+// used ytm-searchbox); YouTube Music uses ytmusic-search-box.
+const header = music ? 'ytmusic-search-box input#input,ytmusic-search-box input[role="combobox"]'
+  : 'yt-searchbox input[name="search_query"],ytm-searchbox input[name="search"],ytm-searchbox input[name="search_query"]';
 const findField = () => {
-  const fields = Array.from(document.querySelectorAll(header)).filter(el =>
+  const fields = Array.from(new Set(document.querySelectorAll(header))).filter(el =>
     !el.disabled && !el.readOnly && ['text', 'search'].includes(el.type) && !localSearch(el) && searchLabel(el) &&
     !el.closest('article,[role="article"],[role="feed"]'));
   return fields.length === 1 ? fields[0] : null;
 };
+// The provider fetches suggestions only while its search box is open.
+const isOpen = () => music ? !!document.querySelector('ytmusic-search-box[opened]')
+  : !!document.querySelector('ytm-mobile-topbar-renderer [data-mode="searching"]');
+const launcherSelector = music
+  ? 'ytmusic-search-box button[aria-label="Initiate search" i]'
+  : 'ytm-mobile-topbar-renderer button.topbar-button-search-button,ytm-mobile-topbar-renderer button[aria-label="Search YouTube" i]:not(yt-searchbox *)';
 
 let field = findField();
-if (!field) {
-  // m.youtube.com mounts the search box only after its header search button.
-  // Press it once; QuietFeed's native panel covers the provider overlay.
-  const launchers = Array.from(document.querySelectorAll(music
-    ? 'ytmusic-search-box #search-icon,ytmusic-nav-bar button[aria-label="Search" i]'
-    : 'ytm-mobile-topbar-renderer button[aria-label="Search" i],ytm-mobile-topbar-renderer button[aria-label="Search YouTube" i]'));
-  if (launchers.length !== 1 || unsentDraft()) return {status: 'unavailable', items: []};
-  launchers[0].click();
-  window.__quietFeedSuggestOpened = true;
-  for (let i = 0; i < 15 && !field; i++) {
-    await new Promise(resolve => setTimeout(resolve, 80));
-    if (!current()) return {status: 'stale', items: []};
-    field = findField();
+if (!field || !isOpen()) {
+  // Press the provider's own header Search button once; QuietFeed's native
+  // panel sits above the provider overlay while suggestions load.
+  const launchers = Array.from(new Set(document.querySelectorAll(launcherSelector)));
+  if (launchers.length !== 1 || unsentDraft()) {
+    if (!field) return {status: 'unavailable', items: []};
+  } else {
+    launchers[0].click();
+    window.__quietFeedSuggestOpened = true;
+    for (let i = 0; i < 15 && !(field && isOpen()); i++) {
+      await new Promise(resolve => setTimeout(resolve, 80));
+      if (!current()) return {status: 'stale', items: []};
+      field = findField();
+    }
+    if (!field) return {status: 'unavailable', items: []};
   }
-  if (!field) return {status: 'unavailable', items: []};
 }
 
-// Provider suggestion rows. Role-based markup first, then the provider's
-// element names. Each row reports whether the provider marks it as account
-// search history (a remove control or a history icon).
+// Provider suggestion rows are role=option entries in the box's listbox. The
+// provider's own accessible name (aria-label/title) is the cleanest text; the
+// row container reports whether the provider marks it as account history.
 const rowSelector = music
-  ? 'ytmusic-search-suggestions-section ytmusic-search-suggestion,ytmusic-search-box [role="listbox"] [role="option"]'
-  : 'ytm-search [role="listbox"] [role="option"],ytm-searchbox [role="listbox"] [role="option"],ytm-search ytm-search-suggestion,ytm-search .search-suggestion,ytm-search .searchbox-dropdown-item';
+  ? 'ytmusic-search-box [role="listbox"] [role="option"]'
+  : 'yt-searchbox [role="listbox"] [role="option"],ytm-searchbox [role="listbox"] [role="option"]';
 const seen = new Set();
 const read = () => {
   const items = [];
   seen.clear();
   for (const row of document.querySelectorAll(rowSelector)) {
     if (row.closest('[hidden],[aria-hidden="true"]')) continue;
-    const textNode = row.querySelector(music ? '.text,yt-formatted-string' : '.search-suggestion-text,.text,[class*="suggestion-text"]') || row;
-    const text = (textNode.innerText || textNode.textContent || '').replace(/\s+/g, ' ').trim();
+    const titled = music ? row.querySelector('yt-formatted-string[title]') : null;
+    const raw = row.getAttribute('aria-label') || titled?.getAttribute('title') || row.innerText || row.textContent || '';
+    const text = raw.replace(/\s+/g, ' ').trim();
     if (!text || text.length > 200 || seen.has(text.toLocaleLowerCase())) continue;
     seen.add(text.toLocaleLowerCase());
-    const history = !!row.querySelector('[aria-label^="Remove" i],[aria-label^="Delete" i],.remove-icon,[icon*="history" i],[class*="history" i]');
+    const container = row.closest('ytmusic-search-suggestion,.ytSuggestionComponentSuggestion') || row;
+    const history = !!container.querySelector('[aria-label^="Remove" i],[aria-label^="Delete" i],.remove-icon,[icon*="history" i],[class*="RemoveButton"]');
     items.push({text, history});
     if (items.length >= 12) break;
   }

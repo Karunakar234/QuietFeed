@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-245 — Live suggestion selectors fixed (2026-12-21)
+
+The shipped `ProviderSuggestions.js` ran against live m.youtube.com and music.youtube.com in headless Chrome (iPhone user agent, signed out). It returned 12 live suggestions on YouTube for "Telugu", "Telugu songs" and "हिंदी गाने"; on YouTube Music it returned 11 for "Telugu" and 10 for "తెలుగు పాటలు". The `cancelProviderSuggestions` cleanup closed both boxes and cleared both fields. JS: 868/868 passed (`provider-suggestions`, `bundled-scripts`, `search-media-bridge`; fixtures rebuilt from the live markup). Xcode build-for-testing passed; Swift 10/10 passed (`ProviderSuggestionTests`, `PlatformSearchRouteTests`). Not run: the app in WKWebView, a signed-in session, VoiceOver, landscape.
+
 ## QF-244 — Live YouTube and YouTube Music search suggestions (2026-12-21)
 
 Xcode build-for-testing passed with no warnings in the changed files. 20/20 Swift tests passed: `ProviderSuggestionTests` (6 new: parsing, de-duplication, 12-row cap, Telugu/Hindi highlighting, 300 ms debounce, stale-reply and offline handling), `PlatformSearchRouteTests` and `LocalSearchTests`. JS: `provider-suggestions.test.js` (6 new) and `bundled-scripts.test.js` passed (10/10). The full JS suite gave 1846/1853 on Node 24.15.0. The 7 failures (`rounded-content.test.js` ×6, `reel-app-prompts.test.js` Reddit fading sheet ×1) reproduce on unmodified `bd3a00e` in a clean worktree, so they predate this change. Not run: live signed-in YouTube/YouTube Music suggestion markup, simulator UI, VoiceOver, landscape, device voice search.

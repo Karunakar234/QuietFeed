@@ -249,7 +249,7 @@ final class WebModel: NSObject {
     }
 
     /// Ends suggestion requests and clears the provider box QuietFeed typed into. If QuietFeed opened
-    /// m.youtube.com's search overlay, its single Back control closes it again.
+    /// the provider's search box, its single Back control closes it again (checked live 2026-12-21).
     func cancelProviderSuggestions(restorePage: Bool = true) {
         guard suggestionRequest != nil else { return }
         suggestionRequest = nil
@@ -259,11 +259,11 @@ final class WebModel: NSObject {
         }
         webView.evaluateJavaScript("""
         (() => { window.__quietFeedSuggestRequest = null;
-          const f = document.querySelector('ytmusic-search-box input,ytm-searchbox input');
+          const f = document.querySelector('ytmusic-search-box input#input,yt-searchbox input[name="search_query"],ytm-searchbox input');
           if (f && f.value) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(f,'');
             f.dispatchEvent(new Event('input',{bubbles:true})); f.blur(); }
           if (window.__quietFeedSuggestOpened) { delete window.__quietFeedSuggestOpened;
-            const back = document.querySelectorAll('ytm-mobile-topbar-renderer button[aria-label="Back" i]');
+            const back = [...new Set(document.querySelectorAll('ytm-mobile-topbar-renderer button[aria-label="Back" i],ytmusic-search-box button[aria-label="Back" i],ytmusic-nav-bar button[aria-label="Back" i]'))];
             if (back.length === 1) back[0].click(); } })()
         """)
     }

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-245 — Live suggestion selectors fixed (2026-12-21)
+
+YouTube and YouTube Music search now shows real live suggestions. The bridge targets the providers' current search boxes, opens them before typing, and closes them again on cancel.
+
 ## QF-244 — Live YouTube and YouTube Music search suggestions (2026-12-21)
 
 The YouTube and YouTube Music search panels now show the provider's own live, personalized suggestions as you type. Suggestions are debounced, can't be replaced by an older reply, highlight the typed text and can be edited with an arrow before searching. They are clearly separated from on-device history, which shows as a labeled fallback.
