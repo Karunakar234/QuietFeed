@@ -65,10 +65,12 @@
     if (video.closest('[hidden],[inert],[aria-hidden="true"]')) return 0;
     const rect = video.getBoundingClientRect();
     if (!rect || rect.height <= 0 || rect.width <= 0) return 0;
-    const width = Math.min(rect.right, viewportWidth()) - Math.max(rect.left, 0);
+    const leftEdge = window.visualViewport?.offsetLeft || 0;
+    const topEdge = window.visualViewport?.offsetTop || 0;
+    const width = Math.min(rect.right, leftEdge + viewportWidth()) - Math.max(rect.left, leftEdge);
     if (width <= 0) return 0;
-    const top = Math.max(rect.top, 0);
-    const bottom = Math.min(rect.bottom, viewportHeight());
+    const top = Math.max(rect.top, topEdge);
+    const bottom = Math.min(rect.bottom, topEdge + viewportHeight());
     return (width / rect.width) * (Math.max(0, bottom - top) / rect.height);
   }
 
@@ -565,7 +567,10 @@
     listen(document, 'webkitfullscreenchange', fullscreenChanged);
     listen(document, 'scroll', scrolled, { capture: true, passive: true });
     listen(document, 'scrollend', () => { s.lastScroll = 0; schedule(); }, { capture: true, passive: true });
-    if (window.visualViewport) listen(window.visualViewport, 'resize', schedule, { passive: true });
+    if (window.visualViewport) {
+      listen(window.visualViewport, 'resize', schedule, { passive: true });
+      listen(window.visualViewport, 'scroll', schedule, { passive: true });
+    }
     if (typeof IntersectionObserver === 'function') {
       s.io = new IntersectionObserver(schedule, { threshold: [0, KEEP_RATIO, 0.5, SWITCH_RATIO, 1] });
     }
