@@ -2641,7 +2641,10 @@ private struct PlatformSearchBar: View {
                     .foregroundStyle(ObsidianGlass.primaryText)
                     .onSubmit { run(query) }
                 if !query.isEmpty {
-                    Button { query = "" } label: {
+                    Button {
+                        query = ""
+                        focused = true
+                    } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 18))
                             .foregroundStyle(ObsidianGlass.secondaryText)
@@ -2670,7 +2673,7 @@ private struct PlatformSearchBar: View {
             }
             .frame(height: min(panelHeight, detailsHeight))
             .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.immediately)
+            .scrollDismissesKeyboard(.interactively)
         }
         .frame(maxWidth: 640)
         .padding(.horizontal, 12)
