@@ -120,3 +120,33 @@ test('m.youtube.com header stays laid out but invisible while suggesting, and ca
   assert.equal(header.dataset.mode, undefined);
   assert.equal(w.document.querySelector('input').value, '');
 });
+
+
+test('identical suggestion text is accepted when provider replaces its rows', async () => {
+  const {w} = musicPage(() => [['popular songs']]);
+  try {
+    assert.equal((await suggest(w, 'music.youtube.com', 'pop', 'a')).status, 'live');
+    assert.deepEqual(await suggest(w, 'music.youtube.com', 'popular', 'b'),
+      {status: 'live', items: [{text: 'popular songs', history: false}]});
+  } finally { w.close(); }
+});
+
+test('unchanged old rows are rejected after a different query', async () => {
+  const {w, field} = musicPage(q => [[q + ' songs']]);
+  try {
+    await suggest(w, 'music.youtube.com', 'old', 'a');
+    const replacement = field.cloneNode(true);
+    field.replaceWith(replacement); // No provider input listener: old rows remain.
+    assert.deepEqual(await suggest(w, 'music.youtube.com', 'new', 'b'),
+      {status: 'empty', items: []});
+  } finally { w.close(); }
+});
+
+test('replacing the search field during a request invalidates the response', async () => {
+  const {w, field} = musicPage(q => [[q + ' songs']]);
+  try {
+    const pending = suggest(w, 'music.youtube.com', 'music', 'a');
+    field.replaceWith(field.cloneNode(true));
+    assert.equal((await pending).status, 'stale');
+  } finally { w.close(); }
+});
