@@ -1,5 +1,12 @@
 # Next Task
 
+## Search integration verification gate — 2026-12-22
+
+The search follow-up implementation is committed through e33fee2. Stop speculative search styling changes until a reproducible defect is identified. Verify the direct search route independently of autocomplete first, then provider suggestions, cancellation, handoff, retry, private history, Back/Forward and artwork. Use signed-in YouTube and YouTube Music on iPhone with English, Telugu and Hindi queries. Capture the failing step and sanitized diagnostic status if any; do not collect account tokens or search history.
+
+Run JS regression tests and Swift tests on a supported host when build/test deferral is lifted. The new tests have not been executed in this implementation sequence. A successful source commit is not evidence of working provider search. See PROJECT_STATE.md for the verification gate. If device access is unavailable, retain the blocker and continue unrelated provider work only where independently reproducible defects exist.
+
+
 ## QF-247 — Verify live provider suggestions inside the app, signed in (2026-12-21)
 
 On a signed-in iPhone or simulator, open YouTube and YouTube Music search and type "Telugu", "हिंदी" and an English query. Confirm that the selectors fixed in QF-245 and the hidden-header fix from QF-246 work in WKWebView while signed in, and that account-history rows get the history icon. Check that cancelling restores the page (provider search box closed, video still playing), that the mini-player and footer stay above the keyboard in portrait and landscape, and VoiceOver labels for suggestion rows and the edit arrow. Separately, triage the 7 JS failures that predate QF-244 (`rounded-content.test.js`, `reel-app-prompts.test.js`) on Node 24.15.
