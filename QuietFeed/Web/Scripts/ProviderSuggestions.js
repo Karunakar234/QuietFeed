@@ -90,13 +90,14 @@ const read = () => {
 const snapshot = () => read().map(item => item.text).join('\n');
 
 const before = snapshot();
+const changedQuery = field.value !== query;
 const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
 if (field.value !== query) {
   setValue.call(field, query);
   field.dispatchEvent(new Event('input', {bubbles: true}));
 }
-// Wait for the provider to replace its list for this query. An unchanged list
-// is still valid after the deadline (the same suggestions can apply).
+// Do not attribute an unchanged list to a newly typed query. Identical
+// suggestions are acceptable only when the field already held this query.
 let latest = [];
 for (let i = 0; i < 20; i++) {
   await new Promise(resolve => setTimeout(resolve, 90));
@@ -105,4 +106,5 @@ for (let i = 0; i < 20; i++) {
   if (latest.length && snapshot() !== before) break;
 }
 if (!current()) return {status: 'stale', items: []};
+if (changedQuery && latest.length && snapshot() === before) return {status: 'empty', items: []};
 return {status: latest.length ? 'live' : 'empty', items: latest};
