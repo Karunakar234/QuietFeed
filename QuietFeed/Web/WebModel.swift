@@ -3030,7 +3030,8 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard !hasShutdown else { return }
         if let searchNavigation, searchNavigation === navigation, successfulSearchResponse,
-           let account = dataStoreID, let url = webView.url, url == retryDestination,
+           let account = dataStoreID, PlatformSearchHistory(accountID: account).enabled(for: platform.id),
+           let url = webView.url, url == retryDestination,
            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.value,
            PlatformSearchRoute.url(for: platform.id, query: query) == url {
             PlatformSearchHistory(accountID: account).record(query, platformID: platform.id)
