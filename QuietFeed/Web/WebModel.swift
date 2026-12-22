@@ -1267,6 +1267,8 @@ final class WebModel: NSObject {
     }
 
     func goBack() {
+        cancelProviderSuggestions(restorePage: false)
+        cancelWebsiteSearch()
         if webView.canGoBack { webView.goBack() } else { loadHome() }
     }
 
@@ -1284,6 +1286,8 @@ final class WebModel: NSObject {
 
     func goForward() {
         guard webView.canGoForward else { return }
+        cancelProviderSuggestions(restorePage: false)
+        cancelWebsiteSearch()
         webView.goForward()
     }
 
