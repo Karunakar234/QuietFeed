@@ -160,7 +160,7 @@
         commonRow([icon], rect => rect.top < 180)?.setAttribute(headerMarker, '');
       }
     }
-    if (nav) {
+    if (nav && !document.documentElement.hasAttribute('data-quietfeed-reels')) {
       for (const link of document.querySelectorAll('a[href="/"], a[href="/explore/"], a[href="/direct/inbox/"], a[href="/reels/"]')) {
         if (!shown(link) || link.getBoundingClientRect().top < innerHeight - 140) continue;
         commonRow([link], rect => rect.bottom >= innerHeight - 8)?.setAttribute(navMarker, '');
