@@ -739,7 +739,7 @@ final class WebModel: NSObject {
     /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
     /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
     /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
-    static let youTubeMusicStyleVersion = 11
+    static let youTubeMusicStyleVersion = 12
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -789,6 +789,8 @@ final class WebModel: NSObject {
             'ytmusic-item-section-renderer ytmusic-responsive-list-item-renderer { margin: 0 16px 8px 0 !important; max-width: calc(100% - 16px) !important; }',
             'ytmusic-carousel-shelf-renderer #previous-items-button, ytmusic-carousel-shelf-renderer #next-items-button { background: var(--qf-chip) !important; border: 1px solid var(--qf-border); border-radius: var(--qf-radius-pill) !important; color: var(--qf-text) !important; }',
             'ytmusic-responsive-list-item-renderer img { border-radius: 8px; }',
+            'ytmusic-search-page ytmusic-responsive-list-item-renderer :is(ytmusic-thumbnail-renderer, img) { border-radius: 12px; }',
+            'ytmusic-search-page ytmusic-responsive-list-item-renderer :is(ytmusic-thumbnail-renderer, img)[class*="circle"], ytmusic-search-page ytmusic-responsive-list-item-renderer [class*="circle"] img { border-radius: 50%; }',
             'ytmusic-responsive-list-item-renderer:active, ytmusic-two-row-item-renderer:active { background-color: var(--qf-pressed); }',
             // Explore tiles (captured). The edge is an inset shadow, so a genre tile's coloured border stays.
             'ytmusic-navigation-button-renderer button { background: var(--qf-surface) !important; box-shadow: inset 0 0 0 1px var(--qf-border); border-radius: var(--qf-radius) !important; }',
