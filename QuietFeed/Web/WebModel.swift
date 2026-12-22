@@ -3020,8 +3020,10 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         cancelWebsiteSearch()
         if requestedNavigation !== navigation {
+            cancelProviderSuggestions(restorePage: false)
             retryDestination = nil
             searchNavigation = nil
+            successfulSearchResponse = false
         }
         guard !hasShutdown else { return }
         clearAirPlayVideoStatus()
