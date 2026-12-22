@@ -355,3 +355,30 @@ test('history fallback shares the player timer and survives repeated rule change
     changePath({}, '', '/');
   }
 });
+
+
+test('Recommendation shelf filtering preserves YouTube and YouTube Music search routes', async () => {
+  const rule = {
+    platform_id: 'youtube', key: 'hide_recommendation_rows', action: 'hide',
+    selectors: ['section'], text_matches: ['^recommended for you$']
+  };
+  for (const url of [
+    'https://m.youtube.com/',
+    'https://m.youtube.com/results?search_query=music',
+    'https://music.youtube.com/search?q=music'
+  ]) {
+    const page = load({
+      url,
+      html: '<section id="shelf" aria-label="Recommended for you"><h2>Recommended for you</h2><p>Music result</p></section>',
+      rules: [{ ...rule, platform_id: url.includes('music.youtube.com') ? 'youtube_music' : 'youtube' }]
+    });
+    try {
+      await tick();
+      assert.equal(page.document.getElementById('shelf').hasAttribute('data-stillfeed-hidden'),
+        new URL(url).pathname === '/', url);
+      assert.deepEqual(page.navigations, []);
+    } finally {
+      page.close();
+    }
+  }
+});
