@@ -1104,8 +1104,10 @@ final class WebModel: NSObject {
 
     private func load(_ url: URL) {
         cancelWebsiteSearch()
+        cancelProviderSuggestions(restorePage: false)
         retryDestination = url
         searchNavigation = nil
+        successfulSearchResponse = false
         recoveryGeneration.invalidate()
         state = .loading(progress: 0)
         requestedNavigation = webView.load(URLRequest(url: url))
