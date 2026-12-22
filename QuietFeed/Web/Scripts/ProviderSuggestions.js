@@ -61,6 +61,7 @@ if (!field || !isOpen()) {
     if (!field) return {status: 'unavailable', items: []};
   }
 }
+if (!current() || !field?.isConnected || findField() !== field || !isOpen()) return {status: 'unavailable', items: []};
 
 // Provider suggestion rows are role=option entries in the box's listbox. The
 // provider's own accessible name (aria-label/title) is the cleanest text; the
@@ -99,9 +100,9 @@ if (field.value !== query) {
 let latest = [];
 for (let i = 0; i < 20; i++) {
   await new Promise(resolve => setTimeout(resolve, 90));
-  if (!current() || field.value !== query) return {status: 'stale', items: []};
+  if (!current() || !field.isConnected || findField() !== field || !isOpen() || field.value !== query) return {status: 'stale', items: []};
   latest = read();
-  if (latest.length && (snapshot() !== before || i >= 6)) break;
+  if (latest.length && snapshot() !== before) break;
 }
 if (!current()) return {status: 'stale', items: []};
 return {status: latest.length ? 'live' : 'empty', items: latest};
