@@ -265,6 +265,14 @@
       overflow: visible !important;
     }
     ` : ''}
+    /* Shared search and tab styling; provider controls retain their behavior. */
+    ${root}:not([data-qf-short-video]) :is([role="search"],header,[role="banner"]) input:is([type="search"],[role="searchbox"])${safe.replace(',form *','')}:not([type="password"]) {
+      border-radius: 999px !important;
+      box-shadow: inset 0 0 0 1px rgba(128,165,185,.24);
+    }
+    ${scope} [role="tablist"] [role="tab"]${safe} {
+      border-radius: 999px !important;
+    }
     ${tile} {
       border-radius: 16px !important;
       box-shadow: ${glass};
