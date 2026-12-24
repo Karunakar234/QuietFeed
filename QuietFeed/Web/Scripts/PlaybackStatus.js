@@ -44,8 +44,7 @@
   function metadata(media) {
     // A titled Music session is one coherent snapshot. Missing track fields
     // must not inherit the previous track's page author, artwork or album.
-    var session = (location.hostname === 'music.youtube.com' || location.hostname === 'open.spotify.com' ||
-      musicCatalogProvider(location.hostname) === 'amazon_music') &&
+    var session = (location.hostname === 'music.youtube.com' || musicCatalogHost) &&
       navigator.mediaSession && navigator.mediaSession.metadata;
     var sessionTitle = typeof session?.title === 'string' ? session.title.trim() : '';
     var art = '';
