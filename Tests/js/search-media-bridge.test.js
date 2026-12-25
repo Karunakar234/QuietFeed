@@ -3996,6 +3996,27 @@ test('QF-231 global guide navigation remains independent of duplicate playback c
   assert.equal(clicks,1);
 });
 
+for (const {id,base_url} of require('../../QuietFeed/Filtering/rules.json').platforms) {
+  if (!longForm231.includes(id)) continue;
+  test(id+' global episode heading survives earlier ambiguous player controls',t=>{
+    const player='<div class="video-player"><video></video><button aria-expanded="false">Episodes</button></div>';
+    const w=page(player,base_url);
+    t.after(()=>w.close());
+    let clicks=0,scrolls=0;
+    w.document.onclick=()=>clicks++;
+    assert.deepEqual(siteItems(w),['Episodes']);
+    w.document.body.insertAdjacentHTML('beforeend',player+'<h2>Episodes</h2>');
+    w.document.querySelector('h2').scrollIntoView=()=>scrolls++;
+    // A pending player action must never silently switch to the heading.
+    assert.deepEqual(siteItems(w,false,'Episodes'),[]);
+    assert.equal(scrolls,0);
+    assert.deepEqual(siteItems(w),['Episodes']);
+    assert.deepEqual(siteItems(w,false,'Episodes'),['Episodes']);
+    assert.equal(clicks,0);
+    assert.equal(scrolls,1);
+  });
+}
+
 for (const {name,url} of [
   {name:'Tubi',url:'https://tubitv.com/'},
   {name:'Pluto TV',url:'https://pluto.tv/'}

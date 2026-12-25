@@ -1,5 +1,9 @@
 # Browser
 
+## QF-250 — Episode shortcuts with duplicate player controls (2026-12-25)
+
+Duplicate player controls make only player-bound candidates ambiguous. When the provider also exposes a catalog destination or heading with the same label, a fresh shortcut can target it. Selection still requires the originally discovered element, so a pending player shortcut cannot switch to a catalog destination.
+
 ## QF-242 — Hidden social draft visibility (2026-12-21)
 
 The shared `unsentDraft` helper now applies ancestor display, visibility and opacity checks after finding nonempty composer text. A provider may therefore keep a dismissed, fully transparent composer mounted without disabling social shortcuts. Visible drafts retain the existing conservative navigation guard, including a second check at selection time, and QuietFeed never clears or submits provider text.

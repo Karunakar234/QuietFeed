@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-250 — Keep episode section shortcuts available (2026-12-25)
+
+Keep the provider’s Episodes section reachable when duplicate player controls make the in-player action unavailable. Previously discovered controls still require the original target.
+
 ## QF-248 — Restored music no longer blocks the tab bar (2026-12-25)
 
 Music restored after closing another provider no longer blocks taps on the tab bar or Home. If its mini-player can't read the track, the full YouTube Music page opens instead of a strip with no controls.

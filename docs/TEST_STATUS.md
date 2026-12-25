@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-250 — Episode shortcuts with duplicate player controls (2026-12-25)
+
+The seven long-form provider fixtures failed on the baseline and passed with the fix. Each checks that a pending player action expires, a fresh action scrolls to the Episodes heading, and neither duplicate player control receives a click. The search and media bridge suite passed 865/865 on Node 24.24.0 using `node --test --test-force-exit --test-timeout=360000 Tests/js/search-media-bridge.test.js`. iOS builds and live provider checks were deferred.
+
 ## QF-248 — Continuity simulator subset (2026-12-25)
 
 iPhone 17 simulator, iOS 27.2, YouTube Music signed out, driven through Xcode device interaction:

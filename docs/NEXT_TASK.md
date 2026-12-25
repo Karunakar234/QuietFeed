@@ -4,6 +4,8 @@
 
 On live music.youtube.com (signed out and signed in), `PlayerAction` `inspect` returns no track while a song plays. As a result, "Shrink to Mini Player" shows "Mini-player unavailable", and restored music opens the full page instead of the dock (QF-248). Capture the live `ytmusic-player-bar` markup on the iPhone layout: the play/pause control, title and byline, and whether more than one toggle or bar is mounted. Then fix the `youtube_music` spec in `PlayerAction.js` with fixtures from that markup. Afterwards, re-check the restored dock's controls and tab-bar taps in the simulator. The device-only steps of the QF-247 checklist (calls, FaceTime, Siri, alarm, other apps, AirPods, Bluetooth, CarPlay, Lock Screen) remain open for a physical iPhone.
 
+While the YouTube Music markup is unavailable, continue independent provider work. The long-form source rotation closed the duplicate Episodes shortcut defect in QF-250. Next, triage the previously reported rounded-content and Reels app-prompt fixture failures against current main, starting with a reproducible failure. Check Episodes shortcut behavior alongside captions and mini-player on signed-in devices when available.
+
 
 ## QF-248 — Run the playback continuity device checklist (2026-12-24)
 

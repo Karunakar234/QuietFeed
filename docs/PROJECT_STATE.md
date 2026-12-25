@@ -1,5 +1,9 @@
 # Project State
 
+## QF-250 — Keep episode section shortcuts available (2026-12-25)
+
+Fixtures for Netflix, Prime Video, Disney+, Hulu, HBO Max, Paramount+ and Peacock reproduced duplicate Episodes controls suppressing a later catalog heading with the same label. Shortcut discovery now confines that ambiguity to player controls. A fresh shortcut can scroll to the catalog heading, and a pending shortcut tied to a player control expires if the target changes. Live provider layout, captions, mini-player and VoiceOver still need signed-in checks.
+
 ## QF-248 — Continuity simulator checks and restored-dock fixes (2026-12-25)
 
 The simulator subset of the QF-247 checklist ran on an iPhone 17 simulator, iOS 27.2, signed out. Passed: the Playback Continuity settings (shown, on by default, persisted); YouTube Music playback; music restored and resumed after closing Instagram; no restore with the setting off; background playback continuing for 28 s.

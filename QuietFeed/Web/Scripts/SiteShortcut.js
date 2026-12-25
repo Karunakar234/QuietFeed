@@ -88,7 +88,7 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   const referenced=labels?.join(' ');
   const label=(referenced || el.getAttribute('aria-label') || el.title || el.textContent || '').trim().replace(/\s+/g,' ').toLowerCase();
   const item=definitions.find(([,aliases])=>aliases.includes(label));
-  if (!item || ambiguousPlayerKeys.has(item[0])) continue;
+  if (!item) continue;
   const existing=targets.get(item[0]);
   // Preserve site-wide navigation and headings. For an already-discovered
   // player-bound action, validate other candidates before deciding uniqueness.
@@ -100,6 +100,8 @@ for (const el of document.querySelectorAll('a[href],button,[role="tab"],[role="l
   const playerPanel=!heading && opensPlayerPanel(item[0]);
   const player=(playback || playerPanel) ? el.closest(playerSelector) ||
     (playback ? el.closest('[role="toolbar"]') : null) : null;
+  // Duplicate player controls cannot suppress a site-wide destination.
+  if (player && ambiguousPlayerKeys.has(item[0])) continue;
   let video=null;
   if (playback || player) {
     if (heading || !player || el.closest(preview) || el.closest(interruption)) continue;
