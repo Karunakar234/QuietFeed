@@ -1322,6 +1322,7 @@ final class WebModel: NSObject {
         wasPlayingBeforeAudioInterruption = false
         backgroundGeneration += 1
         isVideoFullscreen = false
+        let parkGeneration = audioRecoveryGeneration
         webView.evaluateJavaScript("""
         (() => {
             delete window.__quietfeedParkedMusic;
@@ -1341,8 +1342,13 @@ final class WebModel: NSObject {
             }
             media.forEach(m => m.pause());
         })();
-        """)
-        webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+        """) { [weak self] _, _ in
+            guard let self, !self.hasShutdown, self.isParkedForAudioRecovery else { return }
+            if self.audioRecoveryGeneration != parkGeneration {
+                self.webView.evaluateJavaScript("delete window.__quietfeedParkedMusic")
+            }
+            self.webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+        }
     }
 
     /// Reopening a parked page lets it play again; nothing starts by itself.
