@@ -1010,9 +1010,11 @@ final class WebModel: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.hasShutdown else { return }
-                guard !self.isParkedForAudioRecovery, self.activeTab == nil, !self.systemAudioInterruptionActive else { return }
+                guard !self.systemAudioInterruptionActive else { return }
                 self.systemAudioInterruptionActive = true
                 self.backgroundGeneration += 1
+                self.audioRecoveryGeneration += 1
+                guard !self.isParkedForAudioRecovery, self.activeTab == nil else { return }
                 if !self.wasPlayingBeforeAudioInterruption && self.playbackWasPlaying {
                     self.wasPlayingBeforeAudioInterruption = true
                     self.interruptedPageURL = self.webView.url
@@ -1035,11 +1037,11 @@ final class WebModel: NSObject {
             MainActor.assumeIsolated {
                 guard let self, !self.hasShutdown else { return }
                 if type == AVAudioSession.InterruptionType.began.rawValue {
-                    guard !self.isParkedForAudioRecovery, self.activeTab == nil,
-                          !self.systemAudioInterruptionActive else { return }
+                    guard !self.systemAudioInterruptionActive else { return }
                     self.systemAudioInterruptionActive = true
                     self.backgroundGeneration += 1
                     self.audioRecoveryGeneration += 1
+                    guard !self.isParkedForAudioRecovery, self.activeTab == nil else { return }
                     self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
                     self.interruptedPageURL = self.playbackWasPlaying ? self.webView.url : nil
                     if self.wasPlayingBeforeAudioInterruption {
@@ -1299,6 +1301,7 @@ final class WebModel: NSObject {
         interruptedPageURL = nil
         wasPlayingBeforeAudioInterruption = false
         playbackWasPlaying = false
+        webView.evaluateJavaScript("delete window.__quietfeedParkedMusic")
         webView.pauseAllMediaPlayback(completionHandler: nil)
         for tab in tabs { tab.webView.pauseAllMediaPlayback(completionHandler: nil) }
     }
@@ -1354,11 +1357,12 @@ final class WebModel: NSObject {
         webView.setAllMediaPlaybackSuspended(false) { [weak self] in
             guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
                   self.audioRecoveryGeneration == generation else { return }
+            let allowedToResume = resumeMusic && !self.systemAudioInterruptionActive
             self.webView.evaluateJavaScript("""
                 (() => {
                     const saved = window.__quietfeedParkedMusic;
                     delete window.__quietfeedParkedMusic;
-                    if (!\(resumeMusic ? "true" : "false") || !saved) return;
+                    if (!\(allowedToResume ? "true" : "false") || !saved) return;
                     const m = saved.element;
                     if (!m.isConnected || m.currentSrc !== saved.source || location.href !== saved.url ||
                         m.ended || m.error || m.muted || m.volume <= 0) return;
