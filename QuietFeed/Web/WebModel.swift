@@ -1305,7 +1305,7 @@ final class WebModel: NSObject {
 
     /// Closing keeps the page for an instant reopen: playback stops as it would on close, but
     /// the page stays loaded in the background.
-    func park() {
+    func park(preserveMusicIntent: Bool = false) {
         guard !hasShutdown else { return }
         cancelWebsiteSearch()
         if platform.id == "youtube" || platform.id == "youtube_music" {
@@ -1320,20 +1320,52 @@ final class WebModel: NSObject {
         backgroundGeneration += 1
         isVideoFullscreen = false
         webView.evaluateJavaScript("""
-        document.querySelectorAll('video, audio').forEach(function (media) { media.pause(); });
+        (() => {
+            delete window.__quietfeedParkedMusic;
+            const media = Array.from(document.querySelectorAll('video, audio'));
+            const playing = media.filter(m => !m.paused && !m.ended && !m.error &&
+                !m.muted && m.volume > 0 && m.currentSrc &&
+                !m.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"]'));
+            if (\(preserveMusicIntent ? "true" : "false") && playing.length === 1) {
+                const element = playing[0];
+                const snapshot = {element, source: element.currentSrc, url: location.href};
+                window.__quietfeedParkedMusic = snapshot;
+                for (const event of ['loadstart', 'emptied', 'ended']) {
+                    element.addEventListener(event, () => {
+                        if (window.__quietfeedParkedMusic === snapshot) delete window.__quietfeedParkedMusic;
+                    }, {once: true});
+                }
+            }
+            media.forEach(m => m.pause());
+        })();
         """)
         webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
     }
 
     /// Reopening a parked page lets it play again; nothing starts by itself.
-    func unpark() {
+    func unpark(resumeMusic: Bool = false) {
         guard !hasShutdown else { return }
         logPrimeLifecycle("unpark")
         isParkedForAudioRecovery = false
         isApplicationActive = true
         backgroundGeneration += 1
         resetPictureInPicture()
-        webView.setAllMediaPlaybackSuspended(false, completionHandler: nil)
+        let generation = audioRecoveryGeneration
+        webView.setAllMediaPlaybackSuspended(false) { [weak self] in
+            guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
+                  self.audioRecoveryGeneration == generation else { return }
+            self.webView.evaluateJavaScript("""
+                (() => {
+                    const saved = window.__quietfeedParkedMusic;
+                    delete window.__quietfeedParkedMusic;
+                    if (!\(resumeMusic ? "true" : "false") || !saved) return;
+                    const m = saved.element;
+                    if (!m.isConnected || m.currentSrc !== saved.source || location.href !== saved.url ||
+                        m.ended || m.error || m.muted || m.volume <= 0) return;
+                    if (m.paused) m.play().catch(() => {});
+                })();
+                """)
+        }
     }
 
     func goBack() {
