@@ -529,6 +529,7 @@ final class WebModel: NSObject {
     @ObservationIgnored private var interruptedPageURL: URL?
     @ObservationIgnored private var audioRecoveryGeneration = 0
     @ObservationIgnored private var isParkedForAudioRecovery = false
+    @ObservationIgnored private var systemAudioInterruptionActive = false
     @ObservationIgnored private var loadStartedAt: ContinuousClock.Instant?
     @ObservationIgnored private var diagnostics: PlaybackDiagnostics {
         didSet { persistNewestHealthEvent(previous: oldValue) }
@@ -1009,7 +1010,9 @@ final class WebModel: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.hasShutdown else { return }
-                guard !self.isParkedForAudioRecovery, self.activeTab == nil else { return }
+                guard !self.isParkedForAudioRecovery, self.activeTab == nil, !self.systemAudioInterruptionActive else { return }
+                self.systemAudioInterruptionActive = true
+                self.backgroundGeneration += 1
                 if !self.wasPlayingBeforeAudioInterruption && self.playbackWasPlaying {
                     self.wasPlayingBeforeAudioInterruption = true
                     self.interruptedPageURL = self.webView.url
@@ -1019,6 +1022,31 @@ final class WebModel: NSObject {
                 self.logPrimeLifecycle("audio-interrupted")
                 if self.wasPlayingBeforeAudioInterruption {
                     self.playbackStateHandler?(.interrupted, self.playbackPosition ?? 0, nil)
+                }
+            }
+        })
+        notificationObservers.append(center.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let options = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            MainActor.assumeIsolated {
+                guard let self, !self.hasShutdown else { return }
+                if type == AVAudioSession.InterruptionType.began.rawValue {
+                    guard !self.isParkedForAudioRecovery, self.activeTab == nil,
+                          !self.systemAudioInterruptionActive else { return }
+                    self.systemAudioInterruptionActive = true
+                    self.backgroundGeneration += 1
+                    self.audioRecoveryGeneration += 1
+                    self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
+                    self.interruptedPageURL = self.playbackWasPlaying ? self.webView.url : nil
+                    if self.wasPlayingBeforeAudioInterruption {
+                        self.playbackStateHandler?(.interrupted, self.playbackPosition ?? 0, nil)
+                    }
+                } else if type == AVAudioSession.InterruptionType.ended.rawValue {
+                    self.finishAudioInterruption(shouldResume: AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume))
                 }
             }
         })
@@ -1219,12 +1247,17 @@ final class WebModel: NSObject {
 
     #if canImport(UIKit)
     private func handleAudioResumption(_ notification: Notification) {
-        guard !hasShutdown else { return }
+        guard let context = notification.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext else { return }
+        finishAudioInterruption(shouldResume: context.recommendation == .shouldResume)
+    }
+
+    private func finishAudioInterruption(shouldResume: Bool) {
+        guard !hasShutdown, systemAudioInterruptionActive else { return }
+        systemAudioInterruptionActive = false
         diagnostics.record(.audioInterruptionEnded)
         logPrimeLifecycle("audio-interruption-ended")
         guard wasPlayingBeforeAudioInterruption else { return }
-        guard let context = notification.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext,
-              context.recommendation == .shouldResume else {
+        guard shouldResume else {
             wasPlayingBeforeAudioInterruption = false
             playbackStateHandler?(.paused, playbackPosition ?? 0, nil)
             return
@@ -1368,6 +1401,11 @@ final class WebModel: NSObject {
         guard !Task.isCancelled, !hasShutdown, activeTab == nil, value.isFinite,
               platform.id == "youtube" || PlatformPlaybackCapabilities.musicDockIDs.contains(platform.id),
               let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
+        if action == .toggle || action == .next || action == .previous {
+            audioRecoveryGeneration += 1
+            wasPlayingBeforeAudioInterruption = false
+            interruptedPageURL = nil
+        }
         let result = try? await webView.callAsyncJavaScript(Self.playerActionScript,
             arguments: ["service": platform.id, "action": action.rawValue, "value": value, "token": token],
             in: nil, contentWorld: .page)
@@ -1943,7 +1981,8 @@ final class WebModel: NSObject {
     /// apps' audio, and leaving QuietFeed with a paused video shouldn't stop someone's music.
     func continuePlaybackInBackground() {
         guard !hasShutdown else { return }
-        guard playsInBackground, !isApplicationActive, activeTab == nil else { return }
+        guard playsInBackground, !isApplicationActive, activeTab == nil,
+              !systemAudioInterruptionActive else { return }
         let generation = backgroundGeneration
         // Twitch and music sites outside YouTube own their transport. Keep their existing audio
         // session available only if they are still playing on background entry.
@@ -1971,7 +2010,7 @@ final class WebModel: NSObject {
         """
         webView.evaluateJavaScript(source) { [weak self] result, _ in
             guard let self, !self.hasShutdown, !self.isApplicationActive, self.activeTab == nil,
-                  self.backgroundGeneration == generation,
+                  self.backgroundGeneration == generation, !self.systemAudioInterruptionActive,
                   let resumed = result as? Int, resumed > 0 else { return }
             #if canImport(AVFAudio) && !os(macOS)
             AVAudioSession.sharedInstance().activate { _, _ in }
