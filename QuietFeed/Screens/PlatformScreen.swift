@@ -1032,7 +1032,7 @@ struct PlatformScreen: View {
                 case .offline, .error:
                     model.shutdown()
                 default:
-                    model.park()
+                    model.park(preserveMusicIntent: session.shouldPreserveMusicIntent(model))
                     session.preload(model)
                 }
             }
@@ -1661,7 +1661,7 @@ struct PlatformScreen: View {
             }
         }
         session.setVideoFullscreen(false)
-        updatePlayerPresentation { session.close() }
+        updatePlayerPresentation { session.close(restorePreviousMusic: true) }
     }
 
     private func toggleFilters() {
