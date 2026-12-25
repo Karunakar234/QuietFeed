@@ -30,6 +30,8 @@ final class PlayerSession {
     private(set) var sleepDeadline: Date?
     @ObservationIgnored private weak var playbackOwner: WebModel?
     private var playbackOwnerRevision = 0
+    // A temporary provider visit can return to the exact retained music account.
+    @ObservationIgnored private var suspendedMusic: (platform: Platform, key: BrowserSessionKey)?
     @ObservationIgnored private var sleepTask: Task<Void, Never>?
 
     func bindPlaybackOwner(_ owner: WebModel?) {
@@ -264,6 +266,14 @@ final class PlayerSession {
             expand()
             return
         }
+        if let previous = self.platform, previous.id != platform.id,
+           ["youtube", "youtube_music"].contains(previous.id),
+           playbackSnapshot.phase == .playing,
+           let owner = playbackOwner, let account = owner.dataStoreID {
+            suspendedMusic = (previous, BrowserSessionKey(platformID: previous.id, dataStoreID: account))
+        } else if ["youtube", "youtube_music", "spotify", "pandora", "amazon_music"].contains(platform.id) {
+            suspendedMusic = nil
+        }
         releasePlaybackOwner()
         // A repeated explicit URL still needs a fresh view and event handlers.
         visitRevision += 1
@@ -336,7 +346,9 @@ final class PlayerSession {
         nowPlaying = info
     }
 
-    func close() {
+    func close(restorePreviousMusic: Bool = false) {
+        let previousMusic = suspendedMusic
+        suspendedMusic = nil
         let returnPlatformID = pendingFocusReturnPlatformID
         releasePlaybackOwner()
         platform = nil
@@ -354,6 +366,15 @@ final class PlayerSession {
             focusReturnRequest += 1
         }
         discardRecovery()
+        if restorePreviousMusic, let previousMusic,
+           cachedSessions[previousMusic.key] != nil,
+           !cleanupPlatformIDs.contains(previousMusic.key.platformID),
+           !cleanupDataStoreIDs.contains(previousMusic.key.dataStoreID) {
+            // Restore presentation only. Playback must be separately authorized
+            // against the exact cached media before issuing a play command.
+            open(previousMusic.platform, forceNewVisit: true)
+            minimize()
+        }
     }
 
     func recordWebViewCreation() {
@@ -391,6 +412,7 @@ final class PlayerSession {
     /// Rebuilds an open platform with another account after its selection is persisted.
     /// Changing the identity releases the old PlatformScreen and its WebModel first.
     func accountDidChange(platformID: String) {
+        if suspendedMusic?.key.platformID == platformID { suspendedMusic = nil }
         discardPreloaded(platformID: platformID)
         guard platform?.id == platformID else { return }
         activeDataStoreID = nil
@@ -409,6 +431,7 @@ final class PlayerSession {
     /// Releases only pages using the account being deleted. Another account on the same
     /// platform remains open and signed in.
     func beginAccountCleanup(platformID: String, dataStoreID: UUID) {
+        if suspendedMusic?.key.dataStoreID == dataStoreID { suspendedMusic = nil }
         cleanupDataStoreIDs.insert(dataStoreID)
         removeCachedSessions { $0.dataStoreID == dataStoreID }
         if platform?.id == platformID, activeDataStoreID == dataStoreID {
@@ -436,6 +459,7 @@ final class PlayerSession {
     /// Prevents a page from reopening or being speculatively preloaded while its data store is
     /// being removed. The caller must balance this with `endCleanup` after every outcome.
     func beginCleanup(platformIDs: Set<String>) {
+        if let suspendedMusic, platformIDs.contains(suspendedMusic.key.platformID) { self.suspendedMusic = nil }
         cleanupPlatformIDs.formUnion(platformIDs)
         if let activeID = platform?.id, platformIDs.contains(activeID) { close() }
         removeCachedSessions { platformIDs.contains($0.platformID) }
@@ -469,6 +493,7 @@ final class PlayerSession {
         preserveRestoration: Bool = false
     ) {
         guard var cached = cachedSessions.removeValue(forKey: key) else { return }
+        if suspendedMusic?.key == key { suspendedMusic = nil }
         _ = cached.stateMachine.handle(.evict)
         cached.summary.lifecycleState = cached.stateMachine.state
         cached.summary.isPlayingMedia = false
