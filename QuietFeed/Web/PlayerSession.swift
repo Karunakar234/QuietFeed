@@ -228,7 +228,7 @@ final class PlayerSession {
     /// signed-in session remain untouched.
     func handleMemoryWarning() {
         let removable = cachedSessions.values
-            .filter { !$0.summary.isPinned && !$0.summary.isPlayingMedia }
+            .filter { !$0.summary.isPinned && !$0.summary.isPlayingMedia && $0.summary.key != suspendedMusic?.key }
             .map(\.summary.key)
         guard !removable.isEmpty else { return }
         removable.forEach { evict($0, refresh: false, preserveRestoration: true) }
@@ -275,13 +275,15 @@ final class PlayerSession {
             expand()
             return
         }
-        if let previous = self.platform, previous.id != platform.id,
+        // An explicit new music provider replaces the previous listening session.
+        let replacesMusic = ["youtube", "youtube_music", "spotify", "pandora", "amazon_music"].contains(platform.id)
+        if replacesMusic {
+            suspendedMusic = nil
+        } else if let previous = self.platform, previous.id != platform.id,
            ["youtube", "youtube_music"].contains(previous.id),
            playbackSnapshot.phase == .playing,
            let owner = playbackOwner, let account = owner.dataStoreID {
             suspendedMusic = (previous, BrowserSessionKey(platformID: previous.id, dataStoreID: account))
-        } else if ["youtube", "youtube_music", "spotify", "pandora", "amazon_music"].contains(platform.id) {
-            suspendedMusic = nil
         }
         releasePlaybackOwner()
         // A repeated explicit URL still needs a fresh view and event handlers.
@@ -489,7 +491,11 @@ final class PlayerSession {
             ?? BrowserSessionPreferences(defaults: defaults).maximumCachedSessions
         let policy = BrowserSessionPoolPolicy(maximumCachedSessions: maximum)
         var changed = false
-        while let candidate = policy.evictionCandidate(in: cachedSessions.values.map(\.summary)) {
+        while let candidate = policy.evictionCandidate(in: cachedSessions.values.map { cached in
+            var summary = cached.summary
+            if summary.key == suspendedMusic?.key { summary.isPlayingMedia = true }
+            return summary
+        }) {
             evict(candidate, refresh: false, preserveRestoration: true)
             changed = true
         }
