@@ -691,7 +691,8 @@ struct PlatformScreen: View {
                             model: model,
                             colorScheme: colorScheme,
                             holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL),
-                            locksSideways: PlatformTabs.locksSidewaysPanning(platformID: platform.id, url: model.currentURL)
+                            locksSideways: PlatformTabs.locksSidewaysPanning(platformID: platform.id, url: model.currentURL),
+                            isInteractive: !docked
                         )
                             .frame(width: docked ? geo.size.width : nil, height: docked ? geo.size.height : nil)
                             .allowsHitTesting(!docked)
@@ -964,6 +965,9 @@ struct PlatformScreen: View {
                 } else if minimized { glassEdge(cornerRadius: Radius.md) }
             }
             .shadow(color: minimized ? Shadow.pop.color : .clear, radius: Shadow.pop.radius, y: Shadow.pop.y)
+            // A restored dock waits briefly for its track (adoptRestoredMusicDock). Until then show
+            // nothing rather than a clipped slice of the page; audio is unaffected.
+            .opacity(docked && dockState == nil ? 0 : 1)
             .position(docked
                       ? CGPoint(x: geo.size.width / 2, y: geo.size.height - window.insets.bottom - window.dock.height / 2)
                       : minimized
@@ -1078,6 +1082,9 @@ struct PlatformScreen: View {
         .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
             session.setPictureInPicture(active)
         }
+        // Music restored into the dock after another provider closes (PlayerSession.close) arrives
+        // already minimized, without the track state the dock needs for its controls.
+        .task(id: session.isMinimized) { await adoptRestoredMusicDock() }
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
             // this view's tap handler. Always restore the page on every expansion path.
@@ -1630,6 +1637,26 @@ struct PlatformScreen: View {
                 miniPlayerExplanation = "Start an eligible video before minimizing. The current page has stayed open."
             }
         }
+    }
+
+    /// Fills in the dock for music that `PlayerSession` restored straight into the mini-player.
+    /// Bounded: if the player never reports a track, open the page instead of leaving a dock
+    /// with no controls, matching "Shrink to Mini Player", which also requires a track.
+    private func adoptRestoredMusicDock() async {
+        guard musicProvider, session.isMinimized, dockState == nil else { return }
+        for attempt in 0..<5 {
+            if attempt > 0 {
+                do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+            }
+            guard session.isMinimized, dockState == nil else { return }
+            if let state = await model?.musicState() {
+                guard session.isMinimized, dockState == nil else { return }
+                dockState = state
+                return
+            }
+        }
+        guard !Task.isCancelled, session.isMinimized, dockState == nil else { return }
+        expand()
     }
 
     private func expand() {

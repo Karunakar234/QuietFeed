@@ -14,6 +14,10 @@ struct WebViewContainer: UIViewRepresentable {
     /// A video in QuietFeed's in-window full screen: the page behind it neither scrolls, pans nor stays zoomed,
     /// so the video stays fixed. Touches still reach the page (play, seek, the provider's controls).
     var freezesPage = false
+    /// False while the page sits behind the docked music player. The web view keeps its full-page size
+    /// there (so the provider's layout and player stay intact) but is clipped to the dock; without this
+    /// the invisible remainder swallowed taps on the tab bar below it (QF-248).
+    var isInteractive = true
 
     @MainActor final class Coordinator {
         var holdsVideoStill = false
@@ -44,16 +48,20 @@ struct WebViewContainer: UIViewRepresentable {
             }
         }
         applyVideoLock(to: model.webView, context: context)
+        model.webView.isUserInteractionEnabled = isInteractive
         return model.webView
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {
         applyAppearance(to: uiView)
+        if uiView.isUserInteractionEnabled != isInteractive { uiView.isUserInteractionEnabled = isInteractive }
         applyVideoLock(to: uiView, context: context)
     }
 
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         coordinator.offsetObservation = nil
+        // The web view outlives this container: never leave it unable to receive touches.
+        uiView.isUserInteractionEnabled = true
         // The web view outlives this container (mini player, Home): never leave it frozen.
         if coordinator.freezesPage { uiView.scrollView.isScrollEnabled = true }
     }
@@ -98,6 +106,8 @@ struct WebViewContainer: NSViewRepresentable {
     var holdsVideoStill = false
     var locksSideways = false
     var freezesPage = false
+    /// Matches the UIKit container's API; AppKit hit testing follows SwiftUI's `allowsHitTesting`.
+    var isInteractive = true
 
     func makeNSView(context: Context) -> WKWebView {
         applyAppearance(to: model.webView)

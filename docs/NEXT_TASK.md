@@ -1,5 +1,10 @@
 # Next Task
 
+## QF-249 — YouTube Music track inspection on the live site (2026-12-25)
+
+On live music.youtube.com (signed out and signed in), `PlayerAction` `inspect` returns no track while a song plays. As a result, "Shrink to Mini Player" shows "Mini-player unavailable", and restored music opens the full page instead of the dock (QF-248). Capture the live `ytmusic-player-bar` markup on the iPhone layout: the play/pause control, title and byline, and whether more than one toggle or bar is mounted. Then fix the `youtube_music` spec in `PlayerAction.js` with fixtures from that markup. Afterwards, re-check the restored dock's controls and tab-bar taps in the simulator. The device-only steps of the QF-247 checklist (calls, FaceTime, Siri, alarm, other apps, AirPods, Bluetooth, CarPlay, Lock Screen) remain open for a physical iPhone.
+
+
 ## QF-248 — Run the playback continuity device checklist (2026-12-24)
 
 On a signed-in iPhone, run the 15-step checklist in `docs/modules/PLAYBACK.md` (QF-247) for YouTube Music and YouTube, in the foreground, background and locked. Record each result in `docs/TEST_STATUS.md`, including the Playback diagnostics entries (resume requested, succeeded, failed or blocked). If resume is rejected after a call while locked, capture the diagnostics before changing `resumeAttemptDelays` or the activation step. Decide separately whether concurrent music while browsing another provider is wanted: it needs two live WebViews and has memory and audio-ownership costs.

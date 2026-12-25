@@ -1,5 +1,9 @@
 # Development Changelog
 
+## QF-248 — Restored music no longer blocks the tab bar (2026-12-25)
+
+Music restored after closing another provider no longer blocks taps on the tab bar or Home. If its mini-player can't read the track, the full YouTube Music page opens instead of a strip with no controls.
+
 ## QF-247 — Playback continuity after interruptions (2026-12-24)
 
 YouTube and YouTube Music no longer stay stopped after QuietFeed's own audio use, such as voice search. After a call or Siri they resume from the same position when iOS allows it, with bounded, verified retries. If iOS declines, playback stays paused in the mini-player for one-tap resume. Two new Settings toggles control automatic resume.

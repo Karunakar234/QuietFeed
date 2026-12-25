@@ -1,5 +1,22 @@
 # Test Status
 
+## QF-248 — Continuity simulator subset (2026-12-25)
+
+iPhone 17 simulator, iOS 27.2, YouTube Music signed out, driven through Xcode device interaction:
+
+| Step | Result | Evidence |
+|---|---|---|
+| Settings toggles shown, on by default, persisted | PASS | Turned off, left, returned: still off; turned back on |
+| YouTube Music plays | PASS | Pause shown; 0:05 → 0:18 |
+| Close Instagram → music restored and resumed | PASS (after fix) | 0:11 before → 0:41 after; full page opened ~3 s later |
+| Setting off → not restored | PASS | No mini-player or page after close |
+| Background 28 s | PASS | 2:15 → 2:43, Pause still shown |
+| Tab bar after restore | FAIL → fixed | Taps were blocked by the docked web view; after the fix the tab bar works |
+| Diagnostics show the new entries | NOT OBSERVABLE | No real interruption is possible in the simulator |
+| Dock controls after restore | NOT OBSERVABLE | `inspect` returns no track on live YouTube Music (open defect) |
+
+Xcode build-for-testing passed. Swift 21/21 (`PlaybackContinuityTests`, `PlayerSessionRecoveryTests`). Not run: the physical-device steps (calls, FaceTime, Siri, alarm, other apps, AirPods, Bluetooth, CarPlay, Lock Screen), a simulator re-check of the invisible-while-waiting change, and a live probe of `PlayerAction` (headless Chrome would not start in this environment).
+
 ## QF-247 — Playback continuity after interruptions (2026-12-24)
 
 Xcode build-for-testing passed. Swift 32/32: `PlaybackContinuityTests` (10 new: call ends with and without a resume signal, manual pause before the call, setting off, unsupported providers, navigation/parking, app versus system deactivation, bounded attempts, settings defaults, tap-to-resume hint), `PlayerSessionRecoveryTests`, `PlaybackRecoveryDiagnosticsTests`, `MediaErrorDiagnosticsTests`. JS: `playback-continuity.test.js` 4/4 (the shipped resume script: verified resume, already playing, rejected play(), and no guessing between players, ended, muted, preview or sourceless media); `search-media-bridge` + `bundled-scripts` 862/862. Not run: simulator UI or any physical-device scenario in the PLAYBACK.md checklist (calls, FaceTime, Siri, other apps' audio, AirPods/Bluetooth/CarPlay routes, lock screen, background).

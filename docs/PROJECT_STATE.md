@@ -1,5 +1,17 @@
 # Project State
 
+## QF-248 — Continuity simulator checks and restored-dock fixes (2026-12-25)
+
+The simulator subset of the QF-247 checklist ran on an iPhone 17 simulator, iOS 27.2, signed out. Passed: the Playback Continuity settings (shown, on by default, persisted); YouTube Music playback; music restored and resumed after closing Instagram; no restore with the setting off; background playback continuing for 28 s.
+
+Defects found and fixed:
+- The restored music dock left the full-size web view able to receive touches outside the dock, so tab-bar and Home taps did nothing. `WebViewContainer` now sets `isUserInteractionEnabled = false` while docked and re-enables it on dismantle.
+- A restored dock never received track state and showed a clipped artwork slice with no controls. `adoptRestoredMusicDock` now tries 5 times about 600 ms apart. If no track is reported, it opens the full page, the same rule "Shrink to Mini Player" follows. The dock stays invisible while it waits.
+
+Simulator re-check after the fix: the full page opened about 3 s after closing Instagram, music kept playing (0:11 → 0:41), and the tab bar worked after closing it. The invisible-while-waiting change is build-verified only.
+
+Still open: `PlayerAction` `inspect` returns no track on live signed-out YouTube Music, so "Shrink to Mini Player" reports "Mini-player unavailable" while a song plays, and the dock's own controls stay unverified. The checklist steps for calls, Siri, other apps, routes, CarPlay and the Lock Screen need a physical device.
+
 ## QF-247 — Playback continuity after interruptions (2026-12-24)
 
 Root cause of YouTube/YouTube Music staying stopped: `WebModel` treated every iOS 27 `didBecomeInactive` as a system interruption, including deactivations QuietFeed requests itself (voice search, offline audio). iOS sends no resumption recommendation for those, so `systemAudioInterruptionActive` stayed set for the life of the page. That blocked background continuation, retained-music restoration on provider close, and the recording of later calls. Fixes:

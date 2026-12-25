@@ -1,5 +1,9 @@
 # Playback
 
+## QF-248 — Restored music dock (2026-12-25)
+
+Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives already minimized, without `dockState`. `PlatformScreen.adoptRestoredMusicDock` fetches it (5 tries, about 600 ms apart). While it waits, the dock is invisible. If no track is reported, the page expands. The docked `WebViewContainer` keeps its full-page size, but `isInteractive: false` sets `isUserInteractionEnabled = false`, so it can't take taps outside the dock.
+
 ## QF-247 — Playback continuity after interruptions (2026-12-24)
 
 **Ownership.** `WebModel` observes the audio session and resumes its own page; `PlayerSession` owns the retained-music stack (`suspendedMusic` → `close(restorePreviousMusic:)` → `unpark(resumeMusic:)`); `PlaybackStateMachine` holds phases. `PlaybackContinuity` (Web/PlaybackContinuity.swift) contains only the pure decisions and settings keys. No second coordinator was added.
@@ -12,7 +16,7 @@
 - Only one provider page is active: music pauses while another provider is open and returns when it is closed (setting on).
 - No silent audio, polling or private call APIs. DRM, autoplay and provider restrictions are respected (a rejected `play()` is final after the bounded attempts).
 
-**Physical-device checklist (not yet run).** Run on a signed-in iPhone, with YouTube Music, then YouTube, playing in the mini-player and also with the app in the background or locked:
+**Physical-device checklist.** Simulator results for steps 9 (background only), 10 and the settings are in TEST_STATUS QF-248; all other steps are not yet run. Run on a signed-in iPhone, with YouTube Music, then YouTube, playing in the mini-player and also with the app in the background or locked:
 
 1. Incoming call, declined: resumes from the same position.
 2. Answered call, then ended: resumes.
