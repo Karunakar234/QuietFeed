@@ -526,6 +526,9 @@ final class WebModel: NSObject {
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
     @ObservationIgnored private var wasPlayingBeforeAudioInterruption = false
+    @ObservationIgnored private var interruptedPageURL: URL?
+    @ObservationIgnored private var audioRecoveryGeneration = 0
+    @ObservationIgnored private var isParkedForAudioRecovery = false
     @ObservationIgnored private var loadStartedAt: ContinuousClock.Instant?
     @ObservationIgnored private var diagnostics: PlaybackDiagnostics {
         didSet { persistNewestHealthEvent(previous: oldValue) }
@@ -1006,7 +1009,12 @@ final class WebModel: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.hasShutdown else { return }
-                self.wasPlayingBeforeAudioInterruption = self.playbackWasPlaying
+                guard !self.isParkedForAudioRecovery, self.activeTab == nil else { return }
+                if !self.wasPlayingBeforeAudioInterruption && self.playbackWasPlaying {
+                    self.wasPlayingBeforeAudioInterruption = true
+                    self.interruptedPageURL = self.webView.url
+                    self.audioRecoveryGeneration += 1
+                }
                 self.diagnostics.record(.audioInterrupted)
                 self.logPrimeLifecycle("audio-interrupted")
                 if self.wasPlayingBeforeAudioInterruption {
@@ -1109,6 +1117,9 @@ final class WebModel: NSObject {
     }
 
     private func load(_ url: URL) {
+        audioRecoveryGeneration += 1
+        interruptedPageURL = nil
+        wasPlayingBeforeAudioInterruption = false
         cancelWebsiteSearch()
         cancelProviderSuggestions(restorePage: false)
         retryDestination = url
@@ -1219,14 +1230,30 @@ final class WebModel: NSObject {
             return
         }
         wasPlayingBeforeAudioInterruption = false
-        // Prime and Twitch own interruption recovery. The first document media
-        // element may be a preview rather than the active player (or live in a child frame).
-        guard platform.id != "amazon_prime", platform.id != "twitch" else {
-            logPrimeLifecycle("audio-recovery-provider-owned")
-            return
+        let interruptedURL = interruptedPageURL
+        interruptedPageURL = nil
+        // Only recover providers with existing supported background transport.
+        guard !isParkedForAudioRecovery, activeTab == nil,
+              let interruptedURL, webView.url == interruptedURL,
+              platform.id == "youtube" || platform.id == "youtube_music" else { return }
+        let generation = audioRecoveryGeneration
+        Task { @MainActor [weak self] in
+            guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
+                  self.audioRecoveryGeneration == generation, self.webView.url == interruptedURL,
+                  self.activeTab == nil else { return }
+            // Do not guess between competing players or restart an ended resource.
+            // Actual playbackStatus events, not the request, confirm resumed playback.
+            _ = try? await self.webView.callAsyncJavaScript("""
+                const candidates = Array.from(document.querySelectorAll('video, audio')).filter(media =>
+                    media.isConnected && media.currentSrc && !media.ended && !media.error &&
+                    !media.muted && media.volume > 0 && !media.loop &&
+                    !media.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]'));
+                if (candidates.length !== 1) return false;
+                const media = candidates[0];
+                if (!media.paused) return true;
+                try { await media.play(); return !media.paused; } catch { return false; }
+                """, arguments: [:], in: nil, contentWorld: .page)
         }
-        webView.evaluateJavaScript("document.querySelector('video, audio')?.play().catch(function () {});")
-        playbackStateHandler?(.playing, playbackPosition ?? 0, nil)
     }
     #endif
 
@@ -1235,6 +1262,8 @@ final class WebModel: NSObject {
     func pauseForListeningBreak() {
         guard !hasShutdown else { return }
         backgroundGeneration += 1
+        audioRecoveryGeneration += 1
+        interruptedPageURL = nil
         wasPlayingBeforeAudioInterruption = false
         playbackWasPlaying = false
         webView.pauseAllMediaPlayback(completionHandler: nil)
@@ -1251,6 +1280,10 @@ final class WebModel: NSObject {
         }
         exitPictureInPicture()
         logPrimeLifecycle("park")
+        isParkedForAudioRecovery = true
+        audioRecoveryGeneration += 1
+        interruptedPageURL = nil
+        wasPlayingBeforeAudioInterruption = false
         backgroundGeneration += 1
         isVideoFullscreen = false
         webView.evaluateJavaScript("""
@@ -1263,6 +1296,7 @@ final class WebModel: NSObject {
     func unpark() {
         guard !hasShutdown else { return }
         logPrimeLifecycle("unpark")
+        isParkedForAudioRecovery = false
         isApplicationActive = true
         backgroundGeneration += 1
         resetPictureInPicture()
