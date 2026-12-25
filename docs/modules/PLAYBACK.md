@@ -1,5 +1,35 @@
 # Playback
 
+## QF-247 — Playback continuity after interruptions (2026-12-24)
+
+**Ownership.** `WebModel` observes the audio session and resumes its own page; `PlayerSession` owns the retained-music stack (`suspendedMusic` → `close(restorePreviousMusic:)` → `unpark(resumeMusic:)`); `PlaybackStateMachine` holds phases. `PlaybackContinuity` (Web/PlaybackContinuity.swift) contains only the pure decisions and settings keys. No second coordinator was added.
+
+**Flow.** `didBecomeInactive` (system source) / legacy interruption began → latch, remember whether media was playing and on which page. `resumptionRecommendation` / legacy ended → `PlaybackContinuity.decision`, whose order is: was playing → system recommends resume → setting on → YouTube or YouTube Music → not parked or tab → same page. Then `resumeAfterInterruption` runs `interruptionResumeScript`, which returns `playing`, `rejected` or `unavailable`, up to 3 times. `didBecomeActive` clears a stale latch. Headphone removal (`oldDeviceUnavailable`) still pauses through `pauseForListeningBreak`, which invalidates every pending resume. Nothing resumes on the speaker by itself.
+
+**Limits (by design or platform).**
+- iOS does not report when another app merely closes. Without a resume recommendation, playback stays paused with the session intact (tap Play).
+- Other providers own their transport and are not auto-resumed.
+- Only one provider page is active: music pauses while another provider is open and returns when it is closed (setting on).
+- No silent audio, polling or private call APIs. DRM, autoplay and provider restrictions are respected (a rejected `play()` is final after the bounded attempts).
+
+**Physical-device checklist (not yet run).** Run on a signed-in iPhone, with YouTube Music, then YouTube, playing in the mini-player and also with the app in the background or locked:
+
+1. Incoming call, declined: resumes from the same position.
+2. Answered call, then ended: resumes.
+3. Two calls back to back: resumes once, after the last one.
+4. Paused by you before the call: stays paused.
+5. FaceTime audio call: resumes.
+6. Siri request: resumes.
+7. Alarm or timer: resumes.
+8. Spotify or Apple Music plays, then stops: stays paused. Play in the mini-player continues from the same position.
+9. Voice search used, then back to background: playback continues in the background (regression for the latch).
+10. Facebook opened from the music, then closed: music resumes in the mini-player. With the setting off: stays paused.
+11. AirPods removed: pauses and does not resume on the speaker.
+12. Bluetooth speaker or car connected: playback continues on the new route.
+13. CarPlay connected or disconnected: audio follows the route, and no video appears in CarPlay.
+14. Lock Screen and Control Center play/pause stay in sync with the mini-player.
+15. Settings → Playback Continuity → Resume After Calls off: stays paused after a call.
+
 ## QF-243 — Unambiguous music track metadata (2026-12-21)
 
 Music dock metadata no longer chooses the first DOM node when multiple title candidates are visible inside the selected player bar. A single candidate remains usable even when a compact provider layout hides it; multiple candidates require exactly one visible node. Ambiguous overlap invalidates inspection and control ownership until the provider retires or hides the stale row.

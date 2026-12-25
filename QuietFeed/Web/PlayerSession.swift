@@ -378,7 +378,8 @@ final class PlayerSession {
             focusReturnRequest += 1
         }
         discardRecovery()
-        if restorePreviousMusic, let previousMusic,
+        // "Resume music after closing another provider" (QF-247, on by default).
+        if restorePreviousMusic, PlaybackContinuity.restoresMusicAfterProvider(defaults), let previousMusic,
            cachedSessions[previousMusic.key] != nil,
            !cleanupPlatformIDs.contains(previousMusic.key.platformID),
            !cleanupDataStoreIDs.contains(previousMusic.key.dataStoreID) {

@@ -1007,9 +1007,13 @@ final class WebModel: NSObject {
             forName: AVAudioSession.didBecomeInactiveNotification,
             object: AVAudioSession.sharedInstance(),
             queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] notification in
+            // QF-247: a deactivation QuietFeed requested itself (voice search, offline audio) gets no
+            // resumption recommendation, so latching it blocked background playback and music
+            // restoration until relaunch. Only system deactivations are interruptions.
+            let deactivation = PlaybackContinuity.deactivation(from: notification)
             MainActor.assumeIsolated {
-                guard let self, !self.hasShutdown else { return }
+                guard let self, !self.hasShutdown, deactivation.isInterruption else { return }
                 guard !self.systemAudioInterruptionActive else { return }
                 self.systemAudioInterruptionActive = true
                 self.backgroundGeneration += 1
@@ -1050,6 +1054,22 @@ final class WebModel: NSObject {
                 } else if type == AVAudioSession.InterruptionType.ended.rawValue {
                     self.finishAudioInterruption(shouldResume: AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume))
                 }
+            }
+        })
+        // An active session means audio is flowing again (the person pressed Play, or the
+        // provider resumed). Clear a latch whose resumption notice never arrived, without
+        // starting anything, so later interruptions and background playback work again.
+        notificationObservers.append(center.addObserver(
+            forName: AVAudioSession.didBecomeActiveNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.hasShutdown, self.systemAudioInterruptionActive else { return }
+                self.systemAudioInterruptionActive = false
+                self.wasPlayingBeforeAudioInterruption = false
+                self.interruptedPageURL = nil
+                self.diagnostics.record(.staleInterruptionCleared)
             }
         })
         notificationObservers.append(center.addObserver(
@@ -1259,37 +1279,79 @@ final class WebModel: NSObject {
         diagnostics.record(.audioInterruptionEnded)
         logPrimeLifecycle("audio-interruption-ended")
         guard wasPlayingBeforeAudioInterruption else { return }
-        guard shouldResume else {
-            wasPlayingBeforeAudioInterruption = false
-            playbackStateHandler?(.paused, playbackPosition ?? 0, nil)
-            return
-        }
         wasPlayingBeforeAudioInterruption = false
         let interruptedURL = interruptedPageURL
         interruptedPageURL = nil
-        // Only recover providers with existing supported background transport.
-        guard !isParkedForAudioRecovery, activeTab == nil,
-              let interruptedURL, webView.url == interruptedURL,
-              platform.id == "youtube" || platform.id == "youtube_music" else { return }
-        let generation = audioRecoveryGeneration
+        let decision = PlaybackContinuity.decision(
+            wasPlaying: true,
+            systemRecommendsResume: shouldResume,
+            enabled: PlaybackContinuity.resumesAfterInterruptions(),
+            providerSupportsResume: PlaybackContinuity.supportsInterruptionResume(platform.id),
+            samePage: interruptedURL != nil && webView.url == interruptedURL,
+            parkedOrTabOpen: isParkedForAudioRecovery || activeTab != nil)
+        guard decision == .resume, let interruptedURL else {
+            diagnostics.record(.resumeBlocked)
+            // Keep the session (page, position, queue) and show Paused: one tap on Play resumes.
+            // Other providers own their transport, so their own status events stay authoritative.
+            if decision == .stayPaused(.systemSaidDoNotResume) || decision == .stayPaused(.disabledInSettings) {
+                playbackStateHandler?(.paused, playbackPosition ?? 0, nil)
+            }
+            return
+        }
+        diagnostics.record(.resumeRequested)
+        resumeAfterInterruption(at: interruptedURL, generation: audioRecoveryGeneration)
+    }
+
+    /// Bounded, verified resume of the one player that was playing (QF-247). A deliberate pause,
+    /// a new interruption, navigation, parking or a tab bumps `audioRecoveryGeneration` or changes
+    /// the page, which ends the attempts. The current element continues from its own position, so
+    /// nothing reloads or restarts; on failure the session stays intact for one-tap resume.
+    private func resumeAfterInterruption(at interruptedURL: URL, generation: Int) {
         Task { @MainActor [weak self] in
-            guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
-                  self.audioRecoveryGeneration == generation, self.webView.url == interruptedURL,
-                  self.activeTab == nil else { return }
-            // Do not guess between competing players or restart an ended resource.
-            // Actual playbackStatus events, not the request, confirm resumed playback.
-            _ = try? await self.webView.callAsyncJavaScript("""
-                const candidates = Array.from(document.querySelectorAll('video, audio')).filter(media =>
-                    media.isConnected && media.currentSrc && !media.ended && !media.error &&
-                    !media.muted && media.volume > 0 && !media.loop &&
-                    !media.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]'));
-                if (candidates.length !== 1) return false;
-                const media = candidates[0];
-                if (!media.paused) return true;
-                try { await media.play(); return !media.paused; } catch { return false; }
-                """, arguments: [:], in: nil, contentWorld: .page)
+            for (attempt, delay) in PlaybackContinuity.resumeAttemptDelays.enumerated() {
+                if delay > .zero {
+                    do { try await Task.sleep(for: delay) } catch { return }
+                }
+                guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
+                      self.audioRecoveryGeneration == generation, !self.systemAudioInterruptionActive,
+                      self.webView.url == interruptedURL, self.activeTab == nil else { return }
+                // In the background, play() can be refused until the session is active again.
+                // Ask once, only after a rejected attempt, never repeatedly.
+                #if canImport(AVFAudio) && !os(macOS)
+                if attempt == 1, !self.isApplicationActive {
+                    AVAudioSession.sharedInstance().activate { _, _ in }
+                }
+                #endif
+                let raw = try? await self.webView.callAsyncJavaScript(Self.interruptionResumeScript,
+                    arguments: [:], in: nil, contentWorld: .page)
+                guard !self.hasShutdown, self.audioRecoveryGeneration == generation,
+                      self.webView.url == interruptedURL else { return }
+                let result = PlaybackContinuity.AttemptResult(scriptResult: raw)
+                if result == .playing {
+                    self.diagnostics.record(.resumeSucceeded)
+                    return
+                }
+                guard result.shouldRetry else { break }
+            }
+            guard let self, !self.hasShutdown, self.audioRecoveryGeneration == generation else { return }
+            self.diagnostics.record(.resumeFailed)
+            self.playbackStateHandler?(.paused, self.playbackPosition ?? 0, nil)
         }
     }
+
+    /// One resume attempt. Never guesses between competing players or restarts an ended resource;
+    /// "playing" is reported only after the element actually left the paused state.
+    static let interruptionResumeScript = """
+        const candidates = Array.from(document.querySelectorAll('video, audio')).filter(media =>
+            media.isConnected && media.currentSrc && !media.ended && !media.error &&
+            !media.muted && media.volume > 0 && !media.loop &&
+            !media.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]'));
+        if (candidates.length !== 1) return 'unavailable';
+        const media = candidates[0];
+        if (!media.paused) return 'playing';
+        try { await media.play(); } catch { return 'rejected'; }
+        return media.paused ? 'rejected' : 'playing';
+        """
     #endif
 
     /// A deliberate pause must invalidate both pending resume paths. WebKit's

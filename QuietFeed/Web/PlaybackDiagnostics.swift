@@ -16,6 +16,12 @@ enum PlaybackDiagnosticOutcome: String, Sendable {
     case audioInterrupted = "audio interrupted"
     case audioInterruptionEnded = "audio interruption ended"
     case audioRouteChanged = "audio route changed"
+    // Continuity (QF-247). Fixed strings only: no titles, URLs or account data.
+    case resumeRequested = "automatic resume requested"
+    case resumeSucceeded = "automatic resume succeeded"
+    case resumeFailed = "automatic resume failed; tap Play to continue"
+    case resumeBlocked = "automatic resume not allowed"
+    case staleInterruptionCleared = "audio active again; interruption cleared"
     // Detail recorded after `playbackFailed`: the standard HTMLMediaElement `MediaError.code` only.
     // Only the category informs recovery guidance. Never display provider error text.
     case mediaErrorAborted = "media error: aborted (1)"
@@ -155,7 +161,9 @@ struct PlatformHealthReport: Equatable {
         guard online else { return "Reconnect to the internet, then retry the page." }
         for event in entries.reversed() {
             switch event.outcome {
-            case .loadStarted, .loadFinished, .playbackResumed: return nil
+            case .loadStarted, .loadFinished, .playbackResumed, .resumeSucceeded: return nil
+            case .resumeFailed:
+                return "Playback stayed paused after an interruption. Press Play in the mini-player to continue where you left off."
             case .mediaErrorNetwork, .loadTimedOut:
                 return "The connection stalled. Check your connection and retry playback."
             case .mediaErrorDecode:

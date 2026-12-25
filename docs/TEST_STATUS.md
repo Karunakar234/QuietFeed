@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-247 — Playback continuity after interruptions (2026-12-24)
+
+Xcode build-for-testing passed. Swift 32/32: `PlaybackContinuityTests` (10 new: call ends with and without a resume signal, manual pause before the call, setting off, unsupported providers, navigation/parking, app versus system deactivation, bounded attempts, settings defaults, tap-to-resume hint), `PlayerSessionRecoveryTests`, `PlaybackRecoveryDiagnosticsTests`, `MediaErrorDiagnosticsTests`. JS: `playback-continuity.test.js` 4/4 (the shipped resume script: verified resume, already playing, rejected play(), and no guessing between players, ended, muted, preview or sourceless media); `search-media-bridge` + `bundled-scripts` 862/862. Not run: simulator UI or any physical-device scenario in the PLAYBACK.md checklist (calls, FaceTime, Siri, other apps' audio, AirPods/Bluetooth/CarPlay routes, lock screen, background).
+
 ## QF-246 — Suggestions with QuietFeed's hidden YouTube header (2026-12-21)
 
 Headless Chrome on live m.youtube.com (iPhone user agent, signed out) with the app's `display:none` header rule: before the fix, "Telugu" returned `empty`; after it, "Telugu" and "हिंदी" returned live suggestions. YouTube Music with its app hiding rule returned live suggestions without changes. JS: 11/11 passed (`provider-suggestions` including a new hidden-header and cancel-restore regression, `bundled-scripts`). Xcode build-for-testing passed; Swift `ProviderSuggestionTests` 6/6 passed. Not run: the app in WKWebView, signed in.

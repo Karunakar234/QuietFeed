@@ -1,5 +1,10 @@
 # Next Task
 
+## QF-248 — Run the playback continuity device checklist (2026-12-24)
+
+On a signed-in iPhone, run the 15-step checklist in `docs/modules/PLAYBACK.md` (QF-247) for YouTube Music and YouTube, in the foreground, background and locked. Record each result in `docs/TEST_STATUS.md`, including the Playback diagnostics entries (resume requested, succeeded, failed or blocked). If resume is rejected after a call while locked, capture the diagnostics before changing `resumeAttemptDelays` or the activation step. Decide separately whether concurrent music while browsing another provider is wanted: it needs two live WebViews and has memory and audio-ownership costs.
+
+
 ## Search integration verification gate — 2026-12-22
 
 The search follow-up implementation is committed through e33fee2. Stop speculative search styling changes until a reproducible defect is identified. Verify the direct search route independently of autocomplete first, then provider suggestions, cancellation, handoff, retry, private history, Back/Forward and artwork. Use signed-in YouTube and YouTube Music on iPhone with English, Telugu and Hindi queries. Capture the failing step and sanitized diagnostic status if any; do not collect account tokens or search history.

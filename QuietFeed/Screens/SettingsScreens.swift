@@ -552,6 +552,8 @@ struct SettingsScreen: View {
     @State private var showOfflineAudio = false
     @State private var showPlatforms = false
     @State private var showData = false
+    @AppStorage(PlaybackContinuity.resumeAfterInterruptionsKey) private var resumeAfterInterruptions = true
+    @AppStorage(PlaybackContinuity.restoreMusicAfterProviderKey) private var restoreMusicAfterProvider = true
     @AppStorage(PlatformSearchHistory.enabledKey) private var rememberSearches = true
     @AppStorage(PlatformSearchRoute.experimentalKey) private var experimentalSearch = false
     @State private var confirmClearSearches = false
@@ -758,6 +760,14 @@ struct SettingsScreen: View {
                     } label: {
                         Label("Offline Audio", systemImage: "arrow.down.circle")
                     }
+                }
+
+                ThemedSection(
+                    "Playback Continuity",
+                    footer: "After a call, Siri or another app’s audio, YouTube and YouTube Music continue from the same position when iOS allows it. Music paused for another provider resumes when you close it. Playback always pauses when headphones disconnect and never resumes on its own after you pause it."
+                ) {
+                    Toggle("Resume After Calls and Interruptions", isOn: $resumeAfterInterruptions)
+                    Toggle("Resume Music After Closing Another Provider", isOn: $restoreMusicAfterProvider)
                 }
 
                 ThemedSection(
