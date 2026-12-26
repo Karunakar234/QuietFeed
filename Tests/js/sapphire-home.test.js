@@ -1,0 +1,38 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const app = path.resolve(__dirname, '../../QuietFeed');
+const read = name => fs.readFileSync(path.join(app, name), 'utf8');
+const home = read('Screens/HomeScreen.swift');
+const theme = read('Theme/ObsidianGlass.swift');
+const settings = read('Screens/SettingsScreens.swift');
+
+test('Sapphire Home and Settings share independent defaults for previously hidden widgets', () => {
+  for (const [key, value] of [['heroKey','true'], ['statusKey','true'], ['collapsedKey','false']]) {
+    assert.ok(theme.includes('static let ' + key + ' = "sapphire.'));
+    const line = home.split('\n').find(l => l.includes('@AppStorage(HomeAppearance.' + key + ')'));
+    assert.ok(line?.endsWith(' = ' + value), key);
+    assert.ok(settings.includes('HomeAppearance.' + key));
+  }
+});
+
+test('Home places the hero above the launcher and keeps legacy lists behind All apps', () => {
+  const body = home.slice(home.indexOf('ObsidianHomeHeader('),home.indexOf('// The floating dock'));
+  assert.match(body,/if showHomeHero \{ sapphireHero \}\s+channelPicker\s+quickApps/);
+  assert.match(body,/if showAllApps \{\s+if showHomeFavorites \{ favoritesRow \}\s+allPlatformsSection\s+\} else if showHomeContinueWatching && !channelHistory.isEmpty \{\s+continueWatchingSection\s+\} else if !channelApps.isEmpty \{\s+discoveryShelf/);
+  assert.equal(body.match(/allPlatformsSection/g)?.length,1);
+  assert.equal(body.match(/favoritesRow/g)?.length,1);
+});
+
+test('all three Sapphire images resolve to real JPEGs in the asset catalog', () => {
+  for (const name of ['SapphireHero','SapphireRail','SapphireOrbitArt']) {
+    assert.ok(home.includes('"' + name + '"'));
+    const base = 'Assets.xcassets/' + name + '.imageset/';
+    const {images} = JSON.parse(read(base + 'Contents.json'));
+    const file = images.find(img => img.idiom === 'universal').filename;
+    const bytes = fs.readFileSync(path.join(app, base, file));
+    assert.equal(bytes.readUInt16BE(0),0xffd8);
+    assert.equal(bytes.readUInt16BE(bytes.length - 2),0xffd9);
+  }
+});

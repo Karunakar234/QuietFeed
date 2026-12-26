@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire Home composition (2026-12-26)
+
+Restored Sapphire artwork and status independently of previous Home widgets. Moved duplicate app lists into All apps, added Explore artwork and compact Continue cards.
+
 ## Sapphire glass (2026-12-25)
 
 Added Sapphire Home, shared pearl styling, provider surface rules, the Library tab, visual references and regression fixtures.

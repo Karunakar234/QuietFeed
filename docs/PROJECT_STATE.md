@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire Home composition (2026-12-26)
+
+Fixed the Home composition seen with hidden legacy highlights and status cards. Sapphire has independent defaults. The grid opens only on request. Two landscape tiles cover the empty-history state. Device confirmation pending.
+
 ## Sapphire glass (2026-12-25)
 
 Sapphire glass now uses a light native shell, whale hero with local resume data, filtered quick launch, Library tab and provider-specific surface styling. [Implementation brief and design boards](prompts/SAPPHIRE.md). Xcode and live provider parity are pending.

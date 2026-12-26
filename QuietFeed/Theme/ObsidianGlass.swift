@@ -159,6 +159,10 @@ enum PlatformAccentProvider {
 
 /// Person-chosen Home appearance (Settings ▸ Appearance). Stored in `UserDefaults` so every surface reads one value.
 enum HomeAppearance {
+    // Sapphire artwork and its compact strip are separate from the retired dashboard widgets.
+    static let heroKey = "sapphire.showArtwork"
+    static let collapsedKey = "sapphire.artworkCollapsed"
+    static let statusKey = "sapphire.showStatus"
     static let glassIntensityKey = "glassIntensity"
     static let reducedEffectsKey = "reducedVisualEffects"
     static let platformLayoutKey = "homePlatformLayout"
@@ -661,22 +665,21 @@ struct ObsidianHomeHeader: View {
     let searchFocused: FocusState<Bool>.Binding
     let toggleSearch: () -> Void
     var openNotifications: (() -> Void)? = nil
-    /// Shows a dot on the bell. Only pass true when a real unread count exists.
-    var hasUnreadNotifications = false
     let openProfile: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// The reference header: the play-mark logo in a thin cyan ring, the wordmark and its subtitle, then
-    /// compact glass Search, Notifications and Profile buttons. At accessibility sizes the wordmark gets its own row.
     private var topRow: some View {
         HStack(spacing: Space.s8) {
-            Image("BrandMark")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 30, height: 30)
-                .frame(width: 42, height: 42)
-                .background(ObsidianGlass.panel.opacity(0.7), in: Circle())
-                .overlay { Circle().strokeBorder(ObsidianGlass.cyan.opacity(0.55), lineWidth: 1) }
+            Image(systemName: "play.fill")
+                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .foregroundStyle(LinearGradient(colors: [.cyan, ObsidianGlass.electricBlue, ObsidianGlass.purple],
+                                                startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.32))
+                }
+                .shadow(color: ObsidianGlass.restrainedShadow, radius: 4, y: 3)
                 .accessibilityHidden(true)
             if !titleOnOwnRow { title.padding(.leading, 2) }
             Spacer(minLength: 0)
@@ -684,24 +687,21 @@ struct ObsidianHomeHeader: View {
                 HStack(spacing: Space.s4) {
                     circleButton(isSearching ? "xmark" : "magnifyingglass",
                                  label: isSearching ? "Close search" : "Search QuietFeed", action: toggleSearch)
-                    if let openNotifications {
-                        circleButton("bell", label: "Notifications", action: openNotifications)
-                            .overlay(alignment: .topTrailing) {
-                                if hasUnreadNotifications {
-                                    Circle().fill(ObsidianGlass.destructive).frame(width: 9, height: 9)
-                                        .offset(x: -9, y: 9)
-                                        .accessibilityHidden(true)
-                                }
-                            }
-                            .accessibilityValue(hasUnreadNotifications ? Text("Unread") : Text(""))
-                    }
                     circleButton("person.crop.circle", label: "Profile", action: openProfile)
+                        .contextMenu {
+                            Button("Profile", systemImage: "person.crop.circle", action: openProfile)
+                            if let openNotifications {
+                                Button("Notifications", systemImage: "bell", action: openNotifications)
+                            }
+                        }
+                        .accessibilityHint("Touch and hold for notifications")
+                        .accessibilityAction(named: "Notifications") { openNotifications?() }
                 }
             }
         }
     }
 
-    /// From XXL text the wordmark and subtitle no longer fit beside three buttons, so they get their own row.
+    /// Give large text a separate row.
     private var titleOnOwnRow: Bool { dynamicTypeSize >= .xxLarge }
 
     /// A 38 pt glass disc inside a 44 pt touch target.
@@ -808,32 +808,50 @@ struct ObsidianContinueWatchingCard: View {
     /// Adds the video to Watch Later; nil when it is already saved or can't be saved.
     var addToWatchlist: (() -> Void)? = nil
 
+    var fallbackImage = "SapphireOrbitArt"
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         Button(action: resume) {
-            VStack(alignment: .leading, spacing: 0) {
-                mediaArtwork
-                VStack(alignment: .leading, spacing: Space.s4) {
-                    HStack(alignment: .top, spacing: Space.s8) {
-                        PlatformBrandIcon(platformID: platformID, size: 22)
-                        Text(title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(ObsidianGlass.primaryText)
-                            .lineLimit(2)
-                        Spacer(minLength: 0)
-                        Image(systemName: "ellipsis")
-                            .foregroundStyle(ObsidianGlass.secondaryText)
-                            .accessibilityHidden(true)
-                    }
-                    Text(creator.flatMap { $0.isEmpty ? nil : "\(platformName) · \($0)" } ?? platformName)
-                        .font(.caption)
-                        .foregroundStyle(ObsidianGlass.secondaryText)
-                        .lineLimit(1)
+            Color.clear
+                .aspectRatio(1.55, contentMode: .fit)
+                .overlay {
+                    if let thumbnailURL {
+                        AsyncImage(url: thumbnailURL) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: { fallbackArtwork }
+                    } else { fallbackArtwork }
                 }
-                .padding(Space.s8)
-            }
-            .frame(width: 212, alignment: .leading)
-            .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformArt.forPlatform(platformID).iconColor)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay {
+                    LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
+                }
+                .overlay(alignment: .topLeading) {
+                    PlatformBrandIcon(platformID: platformID, size: 24).padding(9)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if let seconds = remainingDuration, seconds.isFinite, seconds > 0, !dynamicTypeSize.isAccessibilitySize {
+                        Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
+                            .font(.caption2.monospacedDigit().bold())
+                            .foregroundStyle(.white).padding(5)
+                            .background(.black.opacity(0.66), in: Capsule()).padding(8)
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(title).font(.subheadline.bold()).foregroundStyle(.white)
+                            .lineLimit(2).minimumScaleFactor(0.8)
+                        if let progress, progress.isFinite {
+                            ProgressView(value: min(1, max(0, progress))).tint(.white)
+                        }
+                    }
+                    .padding(10)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(.white.opacity(0.9), lineWidth: 1.5)
+                }
+                .shadow(color: ObsidianGlass.restrainedShadow, radius: 5, y: 4)
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -848,47 +866,8 @@ struct ObsidianContinueWatchingCard: View {
         .accessibilityHint("Resumes playback")
     }
 
-    private var mediaArtwork: some View {
-        ZStack(alignment: .bottom) {
-            Group {
-                if let thumbnailURL {
-                    AsyncImage(url: thumbnailURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { fallbackArtwork }
-                } else {
-                    fallbackArtwork
-                }
-            }
-            .frame(width: 212, height: 130)
-            .clipped()
-            if let progress {
-                GeometryReader { proxy in
-                    Rectangle()
-                        .fill(ObsidianGlass.cyan)
-                        .frame(width: proxy.size.width * min(max(progress, 0), 1), height: 4)
-                }
-                .frame(height: 4)
-            }
-            if let remainingDuration {
-                Text(Duration.seconds(remainingDuration), format: .time(pattern: .minuteSecond))
-                    .font(.caption2.monospacedDigit().weight(.semibold))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 3)
-                    .foregroundStyle(.white).background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 5))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .padding(6)
-            }
-        }
-        .frame(height: 130)
-    }
-
     private var fallbackArtwork: some View {
-        ZStack {
-            LinearGradient(colors: [ObsidianGlass.panel, ObsidianGlass.raisedBackground], startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: platformSymbol)
-                .font(.largeTitle.weight(.semibold))
-                .foregroundStyle(ObsidianGlass.cyan)
-        }
+        Image(fallbackImage).resizable().scaledToFill()
     }
 }
 

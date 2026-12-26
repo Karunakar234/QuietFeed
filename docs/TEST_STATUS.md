@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire Home composition (2026-12-26)
+
+62 targeted Node checks passed for sapphire-home, sapphire-glass, rounded-content and youtube-style-adapter. The three Home checks verify source structure, preference wiring and JPEG resources. Xcode, screenshot comparison and VoiceOver remain pending.
+
 ## V6.16 D11 user pause on iPhone (2026-12-26)
 
 Debug build at 669aca8, `ad-mode mode=standard`, engine bytes=135295.

@@ -1,5 +1,9 @@
 # Home
 
+## Sapphire Home composition (2026-12-26)
+
+Sapphire uses separate artwork, collapse and status preferences. The initial order is header, whale, channels, six-wide apps, Continue or Explore, then status. All apps expands favorites and the category grid. Long-press Profile for notifications. Explore opens enabled providers with local illustrations and has no fictional history.
+
 
 ## QF-HOME-201 — Home visual refinement (2026-12-18)
 

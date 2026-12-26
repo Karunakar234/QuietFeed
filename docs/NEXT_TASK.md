@@ -1,5 +1,9 @@
 # Next Task
 
+## Sapphire Home composition (2026-12-26)
+
+Compare updated Home against docs/prompts/sapphire/home.jpg on iPhone with old highlights hidden and with empty and populated history. Check All apps, VoiceOver focus return, Profile notifications, collapsed artwork, rotation and minimized playback. Continue the existing validation below.
+
 ## Sapphire glass (2026-12-25)
 
 Validate [Sapphire](prompts/SAPPHIRE.md) with Xcode and signed-in devices, including Library, progress, keyboard, reduced effects, dialogs and fullscreen restoration. Continue the existing device plan below.

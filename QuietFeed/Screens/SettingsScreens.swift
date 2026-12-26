@@ -569,9 +569,9 @@ struct SettingsScreen: View {
     @AppStorage("showFocusModeCard") private var showsFocusModeCard = true
     @AppStorage("showHomeResumeCard") private var showsResumeCard = true
     @AppStorage("showHomeRecommendations") private var showsRecommendations = true
-    @AppStorage("showHomeHero") private var showsHero = true
+    @AppStorage(HomeAppearance.heroKey) private var showsHero = true
     @AppStorage("homeHeroAutoRotate") private var heroAutoRotates = true
-    @AppStorage("showHomeDashboard") private var showsDashboard = true
+    @AppStorage(HomeAppearance.statusKey) private var showsDashboard = true
     @AppStorage(HomeAppearance.platformLayoutKey) private var platformLayout = HomeAppearance.PlatformLayout.grid.rawValue
     @AppStorage(HomeAppearance.glassIntensityKey) private var glassIntensity = HomeAppearance.GlassIntensity.moderate.rawValue
     @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
@@ -594,7 +594,7 @@ struct SettingsScreen: View {
         platformLayout = HomeAppearance.PlatformLayout.grid.rawValue
         glassIntensity = HomeAppearance.GlassIntensity.moderate.rawValue
         reducedEffects = false
-        UserDefaults.standard.removeObject(forKey: "homeHeroCollapsed")
+        UserDefaults.standard.removeObject(forKey: HomeAppearance.collapsedKey)
         UserDefaults.standard.removeObject(forKey: "homePlatformCategory")
     }
 
@@ -603,13 +603,13 @@ struct SettingsScreen: View {
             Form {
                 ThemedSection("General") {
                     LabeledContent {
-                        Text("Obsidian Glass")
+                        Text("Sapphire Glass")
                             .foregroundStyle(ObsidianGlass.secondaryText)
                     } label: {
                         Label("Theme", systemImage: "circle.hexagongrid.fill")
                             .foregroundStyle(ObsidianGlass.cyan)
                     }
-                    Text("QuietFeed uses one focused, dark glass appearance designed for media browsing and reduced visual noise.")
+                    Text("Pearl glass, sapphire controls and illustrated media cards. Touch and hold the Home profile button for notifications.")
                         .font(TypeRole.footnote)
                         .foregroundStyle(ObsidianGlass.secondaryText)
                 }
@@ -648,14 +648,14 @@ struct SettingsScreen: View {
 
                 ThemedSection("Home Screen") {
                     Toggle(
-                        "Hide Highlights",
+                        "Hide Sapphire Artwork",
                         isOn: Binding(get: { !showsHero }, set: { showsHero = !$0 })
                     )
                     if showsHero {
                         Toggle("Rotate Highlights Automatically", isOn: $heroAutoRotates)
                     }
                     Toggle(
-                        "Hide Status Cards",
+                        "Hide Status Strip",
                         isOn: Binding(get: { !showsDashboard }, set: { showsDashboard = !$0 })
                     )
                     Toggle(
