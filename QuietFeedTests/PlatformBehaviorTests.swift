@@ -779,6 +779,23 @@ import UIKit
         #expect(PlatformHeaderStyle.forPlatform("instagram").inlineControls == [.accountMenu, .create, .activity])
     }
 
+    /// Sapphire: the wide floating capsule only for the reference's premium streaming and social providers;
+    /// every other provider, including ones added later, gets the lighter integrated header. All keep
+    /// the provider's name as a wordmark and never show the local account avatar.
+    @Test func sapphireHeaderTreatmentsFollowTheReferenceBoards() {
+        for id in ["netflix", "amazon_prime", "disney_plus", "facebook", "instagram"] {
+            #expect(PlatformHeaderStyle.forPlatform(id).treatment == .floating, "\(id) floats")
+        }
+        for id in ["youtube", "youtube_music", "spotify", "hulu", "hbo_max", "paramount_plus", "peacock", "tubi", "a_platform_added_later"] {
+            let style = PlatformHeaderStyle.forPlatform(id)
+            #expect(style.treatment == .integrated, "\(id) is integrated")
+            #expect(style.showsWordmark && style.logoOnly && !style.showsLocalAvatar)
+        }
+        // Treatment does not change which verified controls a provider gets.
+        #expect(PlatformHeaderStyle.forPlatform("instagram").inlineControls == [.accountMenu, .create, .activity])
+        #expect(PlatformHeaderStyle.forPlatform("youtube").showsProviderProfile)
+    }
+
     @Test func providerMenuLabelsCarryNoProviderData() {
         #expect(ProviderHeaderControl.menu.menuItem(platformName: "YouTube").title == "YouTube Menu")
         #expect(ProviderHeaderControl.menu.menuItem(platformName: "YouTube Music").title == "YouTube Music Menu")

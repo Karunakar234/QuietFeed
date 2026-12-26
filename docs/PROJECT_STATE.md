@@ -1,5 +1,15 @@
 # Project State
 
+## Sapphire provider headers (2026-12-26)
+
+Provider headers now follow the reference boards:
+
+- a floating capsule for Netflix, Prime Video, Disney+, Facebook and Instagram, and an integrated bar for the rest;
+- the provider's name as a wordmark next to its mark;
+- crystal Search, profile and Close buttons.
+
+Controls, their order, account access and YouTube's classic graphite chrome are unchanged. Checked in Xcode previews only.
+
 ## Sapphire waveform, crystal tiles and spatial cards (2026-12-26)
 
 Music dock:

@@ -1,5 +1,25 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Sapphire provider headers (2026-12-26)
+
+`PlatformHeaderStyle.treatment` decides how `WebTopBar` looks:
+
+- **Floating:** Netflix, Prime Video, Disney+, Facebook and Instagram use the existing floating capsule glass.
+- **Integrated:** every other provider, including ones added later, gets a lighter bar. It drops the capsule for a pearl fade that keeps the wordmark legible over scrolled pages.
+
+All headers:
+
+- Show the provider's name next to its mark as a wordmark (`showsWordmark`). It uses the system font in a colour close to the brand (`ProviderWordmark`). It never shows an account name or status. When space is tight, only the symbol shows.
+- Put Search, provider profile and Close on 38 pt crystal discs, with 44 pt tap targets.
+- Keep the control order: verified provider controls, Search, profile, Close.
+- Keep Back, page actions and the account panel unchanged.
+
+Exceptions and unchanged behaviour:
+
+- YouTube's classic graphite chrome keeps its graphite capsule and plain icons.
+- There is still no local avatar (QF-GLOBAL-SKIN-004). Profile appears only where the provider's own control is verified (YouTube and YouTube Music).
+- Facebook and Instagram app-style pages keep their in-page header capsules.
+
 ## Sapphire glass (2026-12-25)
 
 [Sapphire glass targets and per-provider interactions](../prompts/SAPPHIRE.md). ObsidianGlassPalette now supplies a light palette to SwiftUI and the YouTube skins. RoundedContent handles eligible social, music and streaming elements in place. Only a sampled light body receives the pearl canvas. Provider-owned catalogs, tabs and actions remain dependent on real markup.

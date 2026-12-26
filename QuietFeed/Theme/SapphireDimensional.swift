@@ -140,7 +140,65 @@ struct SpatialCard: ViewModifier {
     ], center: .center)
 }
 
+/// A 38 pt crystal disc behind a header control's icon: pearl face, white rim, top highlight and a soft
+/// sapphire shadow. The caller keeps the 44 pt tap target.
+struct CrystalCircle: ViewModifier {
+    var enabled = true
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        if enabled {
+            let plain = reducedEffects || reduceTransparency
+            content
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .frame(width: 38, height: 38)
+                .background {
+                    ZStack {
+                        Circle().fill(plain ? AnyShapeStyle(ObsidianGlass.panel)
+                                            : AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.95), Color(red: 0.91, green: 0.93, blue: 1).opacity(0.85)],
+                                                                           startPoint: .top, endPoint: .bottom)))
+                        if !plain {
+                            Ellipse().fill(.white.opacity(0.9)).frame(width: 20, height: 6).blur(radius: 2).offset(y: -12)
+                        }
+                    }
+                }
+                .overlay {
+                    Circle().strokeBorder(contrast == .increased ? AnyShapeStyle(ObsidianGlass.primaryText)
+                                                                  : AnyShapeStyle(LinearGradient(colors: [.white, ObsidianGlass.electricBlue.opacity(0.25)],
+                                                                                                 startPoint: .top, endPoint: .bottom)),
+                                          lineWidth: 1)
+                }
+                .shadow(color: plain ? .clear : ObsidianGlass.electricBlue.opacity(0.16), radius: 5, y: 3)
+        } else {
+            content
+        }
+    }
+}
+
+/// Text colour for a provider's name beside its symbol, close to each brand's own wordmark colour.
+/// The name is set in the system font; no provider typeface or wordmark artwork is bundled.
+enum ProviderWordmark {
+    static func color(for platformID: String) -> Color {
+        switch platformID {
+        case "netflix": Color(red: 0.90, green: 0.04, blue: 0.08)
+        case "hulu": Color(red: 0.07, green: 0.62, blue: 0.27)
+        case "tubi": Color(red: 0.45, green: 0.07, blue: 0.94)
+        case "amazon_prime", "amazon_music": Color(red: 0.05, green: 0.45, blue: 0.85)
+        case "paramount_plus": Color(red: 0.0, green: 0.33, blue: 0.85)
+        case "facebook": Color(red: 0.03, green: 0.40, blue: 1.0)
+        case "hbo_max", "disney_plus": Color(red: 0.06, green: 0.08, blue: 0.40)
+        default: ObsidianGlass.primaryText
+        }
+    }
+}
+
 extension View {
+    func crystalCircle(enabled: Bool = true) -> some View {
+        modifier(CrystalCircle(enabled: enabled))
+    }
+
     func crystalTile(tint: Color, cornerRadius: CGFloat = 17) -> some View {
         modifier(CrystalTile(tint: tint, cornerRadius: cornerRadius))
     }
@@ -148,4 +206,19 @@ extension View {
     func spatialCard(_ side: SpatialCardSide, tint: Color = ObsidianGlass.electricBlue, cornerRadius: CGFloat = 20) -> some View {
         modifier(SpatialCard(side: side, tint: tint, cornerRadius: cornerRadius))
     }
+}
+
+#Preview("Sapphire provider headers") {
+    VStack(spacing: 90) {
+        WebTopBar(title: "Netflix", platformID: "netflix", showsTitle: false, showsAccountAvatar: false,
+                  onClose: {}, onSearch: {}, showsInlineSearch: true, showsWordmark: true, integrated: false)
+        WebTopBar(title: "Hulu", platformID: "hulu", showsTitle: false, showsAccountAvatar: false,
+                  onClose: {}, onSearch: {}, showsInlineSearch: true, showsWordmark: true, integrated: true)
+        WebTopBar(title: "YouTube", platformID: "youtube", showsTitle: false, showsAccountAvatar: false,
+                  onClose: {}, onSearch: {}, showsInlineSearch: true, onProviderProfile: {},
+                  showsWordmark: true, integrated: true)
+        Spacer()
+    }
+    .padding(.top, 8)
+    .background(ObsidianGlassBackground())
 }

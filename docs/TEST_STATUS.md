@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire provider headers (2026-12-26)
+
+App build succeeded. PlatformTabs, CandidateSearchRoute, PlatformHeaderMenuRules and PlatformOverflowRules: 32 of 33 Swift tests passed, including the new `sapphireHeaderTreatmentsFollowTheReferenceBoards`. The failure is `borderTokenIsTheGlassSurfaceEdge`, which predates this change: it still expects the old cyan border token `rgba(0, 223, 255, …)`, while the Sapphire palette from 59f4814 produces `rgba(24, 69, 217, …)`. Full JS suite: 2,015 of 2,015 passed. An Xcode preview rendered the Netflix, Hulu and YouTube headers. Not verified: live provider pages, scrolled content under the integrated fade, landscape, large text and VoiceOver.
+
 ## Sapphire waveform, crystal tiles and spatial cards (2026-12-26)
 
 App build succeeded. 38 Swift tests passed: SapphireHeroQuality, HomeDashboard, MediaPlaybackEngine (including dock layout) and PlayerSessionRecovery. Full JS suite: 2,014 of 2,014 passed, with two new Sapphire checks. Xcode previews rendered the waveform and Home (iPhone 18 Pro simulator). Not verified: the dock with live music, legibility of the waveform behind text, VoiceOver, scroll performance, and the tilted cards' hit areas on device.

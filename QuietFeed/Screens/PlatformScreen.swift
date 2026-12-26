@@ -1283,6 +1283,8 @@ struct PlatformScreen: View {
                     model?.pressProviderHeaderControl(control)
                 }
             },
+            showsWordmark: style.logoOnly && style.showsWordmark,
+            integrated: style.treatment == .integrated,
             providerMenuEntries: style.providerMenus.map { control in
                 let item = control.menuItem(platformName: platform.name)
                 return OverflowEntry(id: "provider-\(control.rawValue)", title: item.title, subtitle: item.subtitle,

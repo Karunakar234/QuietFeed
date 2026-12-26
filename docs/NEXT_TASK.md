@@ -1,14 +1,14 @@
 # Next Task
 
-## Sapphire provider headers (2026-12-26)
+## Sapphire provider bottom navigation (2026-12-26)
 
-Hero, dock and tile device checks still need an iPhone (see below). Meanwhile, start the provider phase from the reference boards in docs/prompts/sapphire with the native provider header in PlatformScreen:
+Decide what to do about the stale `borderTokenIsTheGlassSurfaceEdge` expectation: does the web border token follow the Sapphire palette (`ObsidianGlassWeb`)? Then restyle the provider footer tabs in `PlatformScreen` as the floating glass dock from the reference boards:
 
-- provider mark on the leading edge, with Search, profile and Close in that order as circular crystal buttons;
-- a wide floating capsule for Netflix, Prime Video, Disney+, Facebook and Instagram;
-- a lighter integrated treatment for the other providers.
+- per-provider destinations, from `PlatformTabs`;
+- the selected item in sapphire, with icon above label;
+- icon-only tabs for Instagram.
 
-Reuse `ObsidianGlass` and `SapphireDimensional`. Keep Page Actions, account switching and fullscreen collapse.
+Keep only verified destinations, and keep fullscreen and keyboard hiding. On a device, check headers on live pages: the integrated fade over scrolled content, landscape and VoiceOver.
 
 ## Sapphire live Home hero (2026-12-26)
 

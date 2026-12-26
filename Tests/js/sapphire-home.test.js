@@ -109,3 +109,21 @@ test('Home uses crystal tiles and open-book spatial cards with accessible fallba
   assert.match(dim,/guard !reduceMotion, !plain else \{ return \}/);
   assert.doesNotMatch(dim,/glassEffect|\.blur\(radius: [0-9]+\)\s*\n\s*\.background\(\.ultraThinMaterial/);
 });
+
+test('Provider headers use crystal circles and a wordmark without dropping controls', () => {
+  const prims = read('Theme/Primitives.swift');
+  const caps = read('Web/PlatformCapabilities.swift');
+  const platform = read('Screens/PlatformScreen.swift');
+  const bar = prims.slice(prims.indexOf('struct WebTopBar'), prims.indexOf('private var compactBar'));
+  assert.equal(bar.match(/\.crystalCircle\(enabled: !graphite\)/g)?.length, 3);
+  // Order: provider controls, Search, provider profile, Close.
+  const order = ['ProviderHeaderButtons(buttons:', 'Button("Search', 'account on the page"', 'Button("Close'].map(s => bar.indexOf(s));
+  assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])), order.join(','));
+  assert.match(caps,/floatingCapsuleIDs: Set<String> = \["netflix", "amazon_prime", "disney_plus", "facebook", "instagram"\]/);
+  assert.match(platform,/integrated: style.treatment == \.integrated/);
+  assert.match(prims,/graphite \|\| !integrated/);
+  // The wordmark is the provider name only; no account label sneaks in.
+  const mark = bar.slice(bar.indexOf('} else if showsWordmark {'), bar.indexOf('.padding(.horizontal, Space.s4)', bar.indexOf('} else if showsWordmark {')));
+  assert.match(mark,/Text\(title\)/);
+  assert.doesNotMatch(mark,/accountLabel/);
+});

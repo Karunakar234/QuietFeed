@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire provider headers (2026-12-26)
+
+Added floating and integrated Sapphire header treatments, provider wordmarks and crystal circle buttons to the shared provider header.
+
 ## Sapphire waveform, crystal tiles and spatial cards (2026-12-26)
 
 Added a holographic ribbon waveform to the music dock, crystal app tiles and open-book Continue and Explore cards on Home.

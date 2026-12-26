@@ -547,10 +547,15 @@ struct WebTopBar: View {
     var onProviderProfile: (() -> Void)? = nil
     /// Verified live website controls moved out of a safely replaced provider header.
     var providerHeaderButtons: [ProviderHeaderButton] = []
+    /// The provider's name beside its symbol in logo-only headers (never an account name).
+    var showsWordmark = false
+    /// Sapphire's lighter header: no capsule, a soft pearl fade behind crystal circle buttons.
+    var integrated = false
     /// The provider's own menus, reached through its hidden top bar, listed first in the provider section.
     var providerMenuEntries: [OverflowEntry] = []
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
+    private var graphite: Bool { PlatformTabs.usesClassicYouTubeChrome(platformID) }
     @State private var showsAccountPanel = false
     @State private var showsOverflow = false
     /// The integrated header's account presentation shows the page actions in place of the account panel.
@@ -578,7 +583,7 @@ struct WebTopBar: View {
         .frame(height: PlatformTabs.usesClassicYouTubeChrome(platformID) && !isShort ? 52 : Layout.minTap)
         .foregroundStyle(ObsidianGlass.primaryText)
         .buttonStyle(.plain)
-        .providerBarSurface(graphite: PlatformTabs.usesClassicYouTubeChrome(platformID), accent: accent, header: true)
+        .modifier(HeaderSurface(graphite: graphite, integrated: integrated && !isCompact, accent: accent))
         .frame(maxWidth: isShort ? 560 : 720)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, isCompact ? 72 : 12)
@@ -704,6 +709,19 @@ struct WebTopBar: View {
                             titleLabel(showingAccount: false, showsIcon: true)
                             titleLabel(showingAccount: false, showsIcon: false)
                         }
+                    } else if showsWordmark {
+                        // Widest first: the wordmark goes before the symbol is ever squeezed.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) {
+                                PlatformBrandIcon(platformID: platformID, size: 28)
+                                Text(title)
+                                    .font(.title3.weight(.heavy)).tracking(-0.4)
+                                    .foregroundStyle(graphite ? AnyShapeStyle(.primary) : AnyShapeStyle(ProviderWordmark.color(for: platformID)))
+                                    .lineLimit(1)
+                            }
+                            PlatformBrandIcon(platformID: platformID, size: 28)
+                        }
+                        .padding(.horizontal, Space.s4)
                     } else {
                         PlatformBrandIcon(platformID: platformID, size: 28)
                             .padding(.horizontal, Space.s4)
@@ -747,6 +765,7 @@ struct WebTopBar: View {
             if showsInlineSearch, let onSearch {
                 Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
                     .labelStyle(.iconOnly)
+                    .crystalCircle(enabled: !graphite)
                     .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                     .contentShape(Rectangle())
             }
@@ -755,6 +774,7 @@ struct WebTopBar: View {
                 Button("\(title) account on the page", systemImage: "person.crop.circle", action: onProviderProfile)
                     .labelStyle(.iconOnly)
                     .font(.system(size: 22))
+                    .crystalCircle(enabled: !graphite)
                     .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                     .contentShape(Rectangle())
                     .accessibilityHint("Opens \(title)'s own sign-in or account menu")
@@ -762,6 +782,8 @@ struct WebTopBar: View {
             if let onClose {
                 Button("Close \(title)", systemImage: "xmark", action: onClose)
                     .labelStyle(.iconOnly)
+                    .fontWeight(.semibold)
+                    .crystalCircle(enabled: !graphite)
                     .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
         }
@@ -916,6 +938,30 @@ extension View {
             platformCapsuleGlass(accent: accent)
         } else {
             platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
+        }
+    }
+}
+
+/// The header's backing: the classic graphite capsule, Sapphire's lighter integrated fade, or the floating
+/// capsule glass. The integrated fade keeps the wordmark legible over scrolled page content.
+private struct HeaderSurface: ViewModifier {
+    let graphite: Bool
+    let integrated: Bool
+    let accent: Color
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if graphite || !integrated {
+            content.providerBarSurface(graphite: graphite, accent: accent, header: true)
+        } else {
+            content.background {
+                LinearGradient(colors: [ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.94),
+                                        ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.7),
+                                        ObsidianGlass.background.opacity(0)],
+                               startPoint: .top, endPoint: .bottom)
+                    .padding(.horizontal, -12).padding(.top, -60).padding(.bottom, -14)
+                    .allowsHitTesting(false)
+            }
         }
     }
 }
