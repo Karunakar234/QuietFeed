@@ -89,6 +89,12 @@ Simulator: owner-approved, iPhone 18 Pro, iOS 27.2, fresh install, signed out.
 
 **Not run:** VoiceOver. The VoiceOver row in the simulator's Settings did not open.
 
+## Fullscreen displacement in the simulator (2026-12-26)
+
+Xcode `RunSomeTests` on the iPhone 18 Pro simulator, scheme MyApp, offline `-QFTestFullscreen` fixture in WebKit element fullscreen. FullscreenGestureTests: `testDiagonalSeekDoesNotMovePlayer`, `testDownwardDriftingSeekKeepsPlayerStillAndPresented` and `testFastLeftwardSeekKeepsPlayerStill` passed, 3 of 3. Each reported "Stable seek" with fullscreen still presented, so neither the page check nor the native probe saw movement.
+
+The first run of the third test started off the thumb and reported "No seek". It was rewritten to start on the thumb, not counted as a pass. Not run: physical iPhone, real providers, rotation and the 40 device cases.
+
 ## Fullscreen seeking (2026-12-26)
 
 18 focused Node checks passed in a source subset, including 14 fullscreen cases and four bundle checks. The full repository suite was not run. Local Chromium lacked its executable. Xcode, UI tests and live playback remain pending.

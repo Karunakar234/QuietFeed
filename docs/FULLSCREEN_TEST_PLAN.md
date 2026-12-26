@@ -4,7 +4,7 @@ Run from the repository root.
 
     node --test Tests/js/fullscreen-presentation.test.js Tests/js/bundled-scripts.test.js
 
-In Xcode run FullscreenPresentationTests and FullscreenGestureTests in a Debug iOS scheme. The UI test opens a local fixture via -QFTestFullscreen, drags diagonally and checks video bounds and scroll coordinates on animation frames. Run on a clean simulator. For a real timeline, open Tests/fixtures/fullscreen.html, choose a local video, enter fullscreen and drag. The standalone fixture exercises browser behavior only.
+In Xcode run FullscreenPresentationTests and FullscreenGestureTests in a Debug iOS scheme. The UI test opens a local fixture via -QFTestFullscreen, drags diagonally and checks video bounds and scroll coordinates on animation frames. Run on a clean simulator. The three drags (diagonal, downward-drifting, fast leftward) start on the slider thumb, because iOS range inputs move only when the press starts there. In DEBUG on iOS, `FullscreenDisplacementProbe` samples the web view's on-screen frame every display frame while fullscreen is showing, re-baselining only on window-size changes. It logs `[QF-FULLSCREEN] container moved Npt while presented` when the frame moves more than 1 pt, and the fixture then reports "Native moved". On a device, reproduce with a Debug build and read that line in the Xcode console. For a real timeline, open Tests/fixtures/fullscreen.html, choose a local video, enter fullscreen and drag. The standalone fixture exercises browser behavior only.
 
 ## Device acceptance
 

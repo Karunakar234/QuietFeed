@@ -14,7 +14,12 @@ Reinstall first if the owner wants the tap-target fix on the device.
 
 ## Fullscreen seeking (2026-12-26)
 
-Run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md), starting with a diagonal scrub on the affected provider. Compare native, HTML and faux fullscreen before extending provider selectors.
+The simulator does not reproduce the movement: three fixture drags pass, and the DEBUG probe sees no displacement. To confirm the source, run a Debug build on the iPhone. Scrub on the affected provider and on the `-QFTestFullscreen` fixture, and read the Xcode console:
+- `[QF-FULLSCREEN] container moved Npt` means WebKit's fullscreen window moved the web view;
+- no such line, yet the picture still moves, means the provider's player is moving inside the page;
+- the `mode=` value shows native, html or provider.
+
+Fix only the confirmed source. Then run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md).
 
 ## Sapphire accessibility follow-up (2026-12-26)
 

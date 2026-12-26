@@ -88,6 +88,60 @@ final class FullscreenScrollLock {
 #endif
 
 #if DEBUG && os(iOS)
+/// Debug-only measurement of the reported bug: does the presented web view itself move on screen
+/// while fullscreen is showing? Page-side geometry can't see this, because WebKit's fullscreen
+/// window moves the whole web view natively. Samples once per frame only while fullscreen is active,
+/// and re-baselines when the size changes (rotation), so deliberate rotation isn't counted.
+@MainActor
+final class FullscreenDisplacementProbe: NSObject {
+    private weak var view: WKWebView?
+    private var link: CADisplayLink?
+    private var baseline: CGRect?
+    private var windowSize: CGSize = .zero
+    private var settleUntil: CFTimeInterval = 0
+    private(set) var maxDisplacement: CGFloat = 0
+    var onDisplaced: ((CGFloat) -> Void)?
+
+    func start(_ view: WKWebView) {
+        stop()
+        self.view = view
+        maxDisplacement = 0
+        baseline = nil
+        // WebKit animates into fullscreen; measure only once the presentation has settled.
+        settleUntil = CACurrentMediaTime() + 0.8
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        if maxDisplacement > 1 {
+            print("[QF-FULLSCREEN] unexpected container displacement max=\(Int(maxDisplacement.rounded()))pt")
+        }
+        baseline = nil
+    }
+
+    @objc private func tick() {
+        guard let view, let window = view.window, CACurrentMediaTime() >= settleUntil else { return }
+        let frame = view.convert(view.bounds, to: nil)
+        // Only a new window size (rotation) resets the baseline; a scaled or shifted
+        // web view inside the same window is exactly the movement being measured.
+        guard let start = baseline, windowSize == window.bounds.size else {
+            baseline = frame
+            windowSize = window.bounds.size
+            return
+        }
+        let moved = max(abs(frame.minX - start.minX), abs(frame.minY - start.minY),
+                        abs(frame.maxX - start.maxX), abs(frame.maxY - start.maxY))
+        guard moved > maxDisplacement else { return }
+        let first = maxDisplacement <= 1 && moved > 1
+        maxDisplacement = moved
+        if first { onDisplaced?(moved) }
+    }
+}
+
 /// Offline UI test. The reserved .example domain never receives a request.
 enum FullscreenFixture {
     static let platform = Platform(id: "qf_fixture", name: "Scrub fixture",
@@ -121,8 +175,13 @@ enum FullscreenFixture {
     document.onpointerup=()=>{
       if(!start)return;
       cancelAnimationFrame(frame);
-      statusNode.textContent=moved?'Moved':bar.value===value?'No seek':'Stable seek';
+      const pageMoved=moved, seeked=bar.value!==value;
       start=null;
+      // The app reports native movement of the whole web view (WebKit's fullscreen window)
+      // within a frame or two; wait briefly so it is included.
+      setTimeout(()=>{
+        statusNode.textContent=pageMoved?'Moved':window.__qfNativeDisplaced?'Native moved':seeked?'Stable seek':'No seek';
+      },400);
     };
     document.onpointercancel=()=>{cancelAnimationFrame(frame);start=null;statusNode.textContent='Cancelled'};
     </script>

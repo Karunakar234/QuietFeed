@@ -449,8 +449,24 @@ final class WebModel: NSObject {
         isVideoFullscreen = presentation.active
         #if DEBUG
         print("[QF-FULLSCREEN] provider=\(platform.id) active=\(isVideoFullscreen) mode=\(presentation.mode.rawValue)")
+        #if os(iOS)
+        if isVideoFullscreen, let view = webView {
+            let fixture = platform.id == FullscreenFixture.platform.id
+            displacementProbe.onDisplaced = { [weak view] amount in
+                print("[QF-FULLSCREEN] container moved \(Int(amount.rounded()))pt while presented")
+                // The offline fixture shows native movement to its UI test; real pages are never written to.
+                if fixture { view?.evaluateJavaScript("window.__qfNativeDisplaced = true") }
+            }
+            displacementProbe.start(view)
+        } else {
+            displacementProbe.stop()
+        }
+        #endif
         #endif
     }
+    #if DEBUG && os(iOS)
+    @ObservationIgnored private let displacementProbe = FullscreenDisplacementProbe()
+    #endif
 
     /// Notifications carry no authority. Read the live document, never apply
     /// a queued message from the page that previously occupied this web view.

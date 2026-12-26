@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen movement not reproduced in the simulator (2026-12-26)
+
+A DEBUG probe and three fixture drags show no web-view or page movement in the simulator. The iPhone root cause still needs a Debug device run; see NEXT_TASK.
+
 ## Home tap targets (2026-12-26)
 
 Home's "All apps"/"Close" link and the collapsed "Show highlights" bar now have 44 pt hit areas. The Watch Later empty state no longer points to itself. The current build is installed on the owner's iPhone, and the device checklist results are pending.

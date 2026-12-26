@@ -67,5 +67,54 @@ final class FullscreenGestureTests: XCTestCase {
         exit.tap()
         XCTAssertTrue(enter.waitForExistence(timeout: 5))
     }
+
+    /// A thumb drifting downward while scrubbing is the direction WebKit's fullscreen
+    /// swipe-to-dismiss follows. The page-side check can't see that native movement, so
+    /// the fixture also reports "Native moved" from the app's displacement probe.
+    @MainActor
+    func testDownwardDriftingSeekKeepsPlayerStillAndPresented() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-didOnboard", "YES", "-QFTestFullscreen"]
+        app.launch()
+        defer { app.terminate() }
+        let enter = app.buttons["Enter fullscreen"]
+        XCTAssertTrue(enter.waitForExistence(timeout: 15))
+        enter.tap()
+        let exit = app.buttons["Exit fullscreen"]
+        XCTAssertTrue(exit.waitForExistence(timeout: 5))
+        let bar = app.sliders["Seek"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        let end = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 4))
+        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        let status = app.staticTexts["Stable seek"]
+        XCTAssertTrue(status.waitForExistence(timeout: 3),
+                      "Status was: \(app.staticTexts.matching(NSPredicate(format: "label IN {'Moved','Native moved','No seek','Cancelled'}")).firstMatch.label)")
+        XCTAssertTrue(exit.exists, "Fullscreen was dismissed by the seek")
+    }
+
+    /// A fast leftward flick from the thumb (value 20) with downward drift. iOS range inputs
+    /// move only when the press starts on the thumb, so every drag starts there.
+    @MainActor
+    func testFastLeftwardSeekKeepsPlayerStill() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-didOnboard", "YES", "-QFTestFullscreen"]
+        app.launch()
+        defer { app.terminate() }
+        let enter = app.buttons["Enter fullscreen"]
+        XCTAssertTrue(enter.waitForExistence(timeout: 15))
+        enter.tap()
+        let exit = app.buttons["Exit fullscreen"]
+        XCTAssertTrue(exit.waitForExistence(timeout: 5))
+        let bar = app.sliders["Seek"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let end = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 1.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0.1)
+        let status = app.staticTexts["Stable seek"]
+        XCTAssertTrue(status.waitForExistence(timeout: 3),
+                      "Status was: \(app.staticTexts.matching(NSPredicate(format: "label IN {'Moved','Native moved','No seek','Cancelled'}")).firstMatch.label)")
+        XCTAssertTrue(exit.exists, "Fullscreen was dismissed by the seek")
+    }
 }
 #endif

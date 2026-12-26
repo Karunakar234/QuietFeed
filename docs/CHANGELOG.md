@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen displacement probe (2026-12-26)
+
+DEBUG-only probe measures whether the presented web view moves on screen during fullscreen. Two more fixture drags were added: downward-drifting and fast leftward. All three drags pass in the simulator with no movement, so the iPhone report is not reproduced there and no fix was applied yet.
+
 ## Full JS suite run (2026-12-26)
 
 Ran `prime-video-ads.test.js` to completion for the first time in this series: 153 of 153 passed in about 9 minutes, almost all of it real timer waits.
