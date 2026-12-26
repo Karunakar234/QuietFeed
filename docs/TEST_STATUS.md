@@ -1,5 +1,17 @@
 # Test Status
 
+## Live hero rectangle (2026-12-26)
+
+- **Build:** succeeded.
+- **Swift:** SapphireHeroQuality and HomeDashboard, 35 of 35 passed.
+- **JS:** 1,901 of 1,901 passed across 41 of 42 files, including the new QF-UI-028 check. `prime-video-ads.test.js` was not run.
+
+**Simulator** (owner-approved, iPhone 18 Pro, signed out, no reinstall):
+- **Home, For you:** no rectangle. The sky, soft clouds, faint sun shafts and the orbit ring are visible, the whale is lit properly, and the scene animates.
+- **3D Preview:** the whale shows colour and shading.
+- **Watch:** the hero is clean.
+- **Found:** the Listen headphones model has an angular headband and ring-shaped ear cups, and the portal pedestal is a bright, flat white (QF-UI-029).
+
 ## Sapphire Home simulator pass (2026-12-26)
 
 **Build and tests (after merging origin/main):**

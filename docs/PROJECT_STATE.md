@@ -1,5 +1,9 @@
 # Project State
 
+## Live hero rectangle fixed (2026-12-26)
+
+QF-UI-028 is resolved: the live Home whale scene no longer shows a white rectangle, and the 3D Preview whale is no longer blown out. Both were confirmed in the simulator. Still open there: the angular headphones model and the bright portal pedestal (QF-UI-029).
+
 ## Sapphire Home simulator pass (2026-12-26)
 
 Owner-approved simulator pass on a fresh install, signed out. The hero now holds still under Reduce Motion. Watch Later from Home has a Done button. Library smart-collection titles line up at AX3.

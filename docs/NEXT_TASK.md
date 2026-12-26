@@ -4,9 +4,13 @@
 
 Run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md), starting with a diagonal scrub on the affected provider. Compare native, HTML and faux fullscreen before extending provider selectors.
 
-## Sapphire live hero white rectangle (2026-12-26)
+## Sapphire headphones and pedestal (2026-12-26)
 
-Fix QF-UI-028. With motion on, a hard-edged white rectangle washes out the live Home whale scene. The frozen render under Reduce Motion doesn't have it, so look at the full-quality-only layers: reflections, sun shafts and clouds. Also check the blown-out whale in 3D Preview. Then confirm in the simulator.
+Fix QF-UI-029:
+- Give the Listen headphones a curved headband and solid ear cups, in both the hero and 3D Preview.
+- Tone down the bright, flat white pedestal under the Home portal.
+
+Keep the frozen and still tiers and the existing SapphireHeroQuality tests passing, then confirm in the simulator.
 
 ## Sapphire accessibility follow-up (2026-12-26)
 

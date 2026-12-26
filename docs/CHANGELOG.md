@@ -1,5 +1,10 @@
 # Development Changelog
 
+## Live hero rectangle (2026-12-26)
+
+- Full-quality sun shafts and volumetric clouds now write premultiplied colour, which removes the white rectangle from the live hero.
+- The 3D Preview whale and headphones now use the hero's lights.
+
 ## Sapphire Home simulator pass (2026-12-26)
 
 - Under Reduce Motion, Low Power and serious heat, the hero shows one fixed render of the scene instead of a paused live view whose shaders kept moving the whale.
