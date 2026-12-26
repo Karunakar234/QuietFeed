@@ -4,25 +4,15 @@
 
 Run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md), starting with a diagonal scrub on the affected provider. Compare native, HTML and faux fullscreen before extending provider selectors.
 
-## Cinematic Home (2026-12-26)
+## Sapphire live hero white rectangle (2026-12-26)
 
-Check Home on iPhone 18 Pro at default and AX3 sizes against the Sapphire reference. Verify channel scrolling, preview and live-mode switching, playback, bookmark and collapsed state.
-
-## Sapphire logo (2026-12-26)
-
-Check the new app icon and Home header at normal and accessibility text sizes during the next simulator pass.
+Fix QF-UI-028. With motion on, a hard-edged white rectangle washes out the live Home whale scene. The frozen render under Reduce Motion doesn't have it, so look at the full-quality-only layers: reflections, sun shafts and clouds. Also check the blown-out whale in 3D Preview. Then confirm in the simulator.
 
 ## Sapphire accessibility follow-up (2026-12-26)
 
-Simulator pass done, apart from these checks:
-- Turn on Reduce Motion in the simulator's Settings app. Confirm the hero is frozen, there is no card sweep, and the shield rings are still.
-- Run real VoiceOver over Home, Library (QF-UI-027), Blocking and Stats.
-- Check the Stats day-only x-axis at AX3.
-- Run onboarding on a fresh install.
-- Open the browser Tabs sheet with two or more tabs.
-- Check QF-UI-026 by hand.
-
-Fix only the defects found.
+The simulator pass is done. Still open:
+- real VoiceOver over Home, Library (QF-UI-027), Blocking and Stats; the simulator's VoiceOver row did not open, so use a device;
+- QF-UI-026 by hand on a device.
 
 ## Sapphire live Home hero (2026-12-26)
 

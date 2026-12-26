@@ -1,5 +1,33 @@
 # Test Status
 
+## Sapphire Home simulator pass (2026-12-26)
+
+**Build and tests (after merging origin/main):**
+- The app build succeeded.
+- Swift: SavedLibrary, HomeDashboard and SapphireHeroQuality, 35 of 35 passed.
+- JS: 1,900 of 1,900 passed across 41 of 42 files, including the new frozen-hero check. `prime-video-ads.test.js` was not run because it exceeds the time limit.
+
+Simulator: owner-approved, iPhone 18 Pro, iOS 27.2, fresh install, signed out.
+
+**Pass:**
+- Onboarding: two pages, hero corners rounded, platform selection works.
+- The app icon.
+- The Home wordmark sits inline.
+- Channel taps, the 3D Preview sheet, the Live 3D switch, and collapse and expand.
+- QF-UI-026: three taps each on "All apps" and "Close" never selected Social.
+- At AX3, the Stats x-axis has no overlap (Week 20/22/24/26, Month 6/13/20).
+- At AX3, Library titles align at x 92.3 after the fix.
+- Watch Later opens with Done and closes.
+- The Tabs sheet with two tabs shows the selected row, a swipe Close action and Close All.
+- Under Reduce Motion, the Blocking shield is still.
+- Under Reduce Motion, the hero after the fix: 0.00% pixel change over 3 s, after scrolling and across channel changes. The animation resumes with Reduce Motion off.
+
+**Found:**
+- Before the fix, the whale moved under Reduce Motion (8–10% of the hero changed).
+- The live hero shows a hard-edged white rectangle (QF-UI-028).
+
+**Not run:** VoiceOver. The VoiceOver row in the simulator's Settings did not open.
+
 ## Fullscreen seeking (2026-12-26)
 
 18 focused Node checks passed in a source subset, including 14 fullscreen cases and four bundle checks. The full repository suite was not run. Local Chromium lacked its executable. Xcode, UI tests and live playback remain pending.

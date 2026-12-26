@@ -472,3 +472,16 @@ test('Sapphire dock opens Library over the current tab and yields to playback', 
   assert.match(bar, /minWidth: Layout.minTap/);
   assert.match(bar, /\.accessibilityAddTraits\(active \? \.isSelected : \[\]\)/);
 });
+
+test('Reduce Motion freezes the live hero as one fixed render, and Home shelf sheets close with Done', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  assert.match(scene,/if reduceMotion \|\| lowPower \|\| thermal == \.serious \{ return \.frozen \}/);
+  assert.match(scene,/\} else if quality == \.frozen \{\s+SapphireHeroFrozenFrame\(/);
+  const frozen = scene.slice(scene.indexOf('private struct SapphireHeroFrozenFrame'), scene.indexOf('private struct SapphireHeroStage'));
+  assert.match(frozen,/snapshot\(atTime: 0,/);
+  assert.doesNotMatch(frozen,/SCNView|isPlaying = true/);
+  assert.match(home,/LibraryShelfScreen\(scope: selected\)\s+\.toolbar \{[\s\S]{0,200}?Button\("Done"\) \{ shelf = nil \}/);
+  const library = read('Screens/UniversalLibraryScreen.swift');
+  assert.match(library,/@ScaledMetric\(relativeTo: \.subheadline\) private var iconWidth/);
+  assert.match(library,/\.frame\(width: iconWidth\)/);
+});

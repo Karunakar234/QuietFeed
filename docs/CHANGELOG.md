@@ -1,5 +1,11 @@
 # Development Changelog
 
+## Sapphire Home simulator pass (2026-12-26)
+
+- Under Reduce Motion, Low Power and serious heat, the hero shows one fixed render of the scene instead of a paused live view whose shaders kept moving the whale.
+- The Watch Later sheet opened from Home has a Done button.
+- Library smart-collection icons sit in a text-scaled column, so titles align at accessibility sizes. Item counts are inflected ("1 item").
+
 ## Fullscreen seeking (2026-12-26)
 
 Connected the fullscreen scroll lock and isolated document observation. Added cancellation, restoration and gesture tests.

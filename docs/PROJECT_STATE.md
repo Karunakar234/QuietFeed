@@ -1,5 +1,20 @@
 # Project State
 
+## Sapphire Home simulator pass (2026-12-26)
+
+Owner-approved simulator pass on a fresh install, signed out. The hero now holds still under Reduce Motion. Watch Later from Home has a Done button. Library smart-collection titles line up at AX3.
+
+These were checked and pass:
+- onboarding;
+- the app icon;
+- the AX3 Stats axis;
+- the Tabs sheet with two tabs;
+- QF-UI-026, which did not reproduce.
+
+Open:
+- VoiceOver could not be turned on in the simulator.
+- The live hero shows a white rectangle (QF-UI-028).
+
 ## Fullscreen seeking (2026-12-26)
 
 The iPhone player now freezes the outer browser during recognized fullscreen sessions. [Device acceptance](FULLSCREEN_TEST_PLAN.md) is pending.
