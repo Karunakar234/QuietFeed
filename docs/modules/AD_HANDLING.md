@@ -1,5 +1,10 @@
 # Ad Handling
 
+## V6.15 Prime testing laboratory (2026-12-25)
+
+- `skipPlaybackAd` calls `primeHandleAd` inside a try. On an exception it logs `handling-fault` and runs `primeRelease('engine-fault')`, which restores every owned property and posts the cover and stop as inactive. Checks continue.
+- Lab (`Tests/js/twin/prime-lab.js`): faults `mute-throw`, `mute-ignore`, `rate-throw`, `rate-ignore`, `pause-throw`, `frames-throw` and `ready-throw` (engine requests only; restores and simulated user actions are unaffected). Also `minimize(script, fails)` and `differential(stable, candidate, seeds, {policies, faults})`. CLI: `node Tests/js/twin/prime-lab.js <git-ref> <seeds>`. The twin now records throwing timer callbacks as `uncaught-exception`, as a browser would report them.
+
 ## V6.14 Prime bounded model check (2026-12-25)
 
 - `primeTransition` also carries `stopped` (the transaction stopped, or had `stopSpent`) through `gap` and `confirm` into `claim`, which sets `transaction.stopSpent`. A Strict break pauses at most once, across player gaps. A gap still withdraws Watch ad: the stop is posted inactive, because the player may never return.

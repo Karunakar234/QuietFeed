@@ -55,7 +55,7 @@ function scenario(seed) {
   return { seed, rateEffective: r() < 0.5, framesFreeze: r() < 0.15, introControl, end: t + 4000, events };
 }
 
-function virtualWindow(w) {
+function virtualWindow(w, onError) {
   let now = 1000;
   let nextID = 1;
   const timers = new Map();
@@ -76,7 +76,8 @@ function virtualWindow(w) {
         const [id, timer] = due;
         now = Math.max(now, timer.at);
         if (timer.every) timer.at = now + timer.every; else timers.delete(id);
-        timer.fn();
+        // A browser reports a throwing timer callback and keeps running; so does the twin.
+        try { timer.fn(); } catch (error) { if (onError) onError(error); else throw error; }
         await new Promise(resolve => setImmediate(resolve));
       }
       now = until;
@@ -91,7 +92,8 @@ async function replay(script, policy, options = {}) {
     url: 'https://www.primevideo.com/detail/0TWIN/', runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window;
-  const clock = virtualWindow(w);
+  const violations = [];
+  const clock = virtualWindow(w, () => violations.push('uncaught-exception'));
   const messages = [];
   w.webkit = { messageHandlers: { stillfeed: { postMessage: m => messages.push(m) } } };
   w.__stillfeedNavigate = () => {};
@@ -105,7 +107,6 @@ async function replay(script, policy, options = {}) {
   const media = root.getElementById('media');
   const sim = { paused: false, muted: false, rate: 1, time: 0, frames: 0, userMuted: false, userRate: 1 };
   const commands = [];
-  const violations = [];
   let twinDriving = false;
   let resumeAllowed = false;
   let step = 0;
@@ -114,17 +115,34 @@ async function replay(script, policy, options = {}) {
     commands.push({ step, kind, value, ad: !!ad, hidden: visibility === 'hidden' });
   };
   const fire = type => media.dispatchEvent(new w.Event(type));
+  // V6.15 seeded provider faults: only the engine's own requests fail; restores and the twin's
+  // simulated user and provider actions are unaffected, so violations stay attributable to the engine.
+  const faults = new Set(options.faults || []);
+  const fault = name => faults.has(name) && !twinDriving;
   Object.defineProperties(media, {
     paused: { get: () => sim.paused, configurable: true },
     ended: { get: () => false, configurable: true },
-    readyState: { get: () => 4, configurable: true },
+    readyState: { get: () => { if (fault('ready-throw')) throw new Error('fault'); return 4; }, configurable: true },
     currentSrc: { get: () => 'blob:twin', configurable: true },
     currentTime: { get: () => sim.time, set(v) { record('seek', v); sim.time = v; }, configurable: true },
-    muted: { get: () => sim.muted, set(v) { record('muted', !!v); sim.muted = !!v; }, configurable: true },
-    playbackRate: { get: () => sim.rate, set(v) { record('rate', v); sim.rate = v; }, configurable: true }
+    muted: { get: () => sim.muted, set(v) {
+      record('muted', !!v);
+      if (v && fault('mute-throw')) throw new Error('fault');
+      if (v && fault('mute-ignore')) return;
+      sim.muted = !!v;
+    }, configurable: true },
+    playbackRate: { get: () => sim.rate, set(v) {
+      record('rate', v);
+      if (v === 16 && fault('rate-throw')) throw new Error('fault');
+      if (v === 16 && fault('rate-ignore')) return;
+      sim.rate = v;
+    }, configurable: true }
   });
-  media.getVideoPlaybackQuality = () => ({ totalVideoFrames: sim.frames });
-  media.pause = () => { record('pause'); sim.paused = true; };
+  media.getVideoPlaybackQuality = () => {
+    if (fault('frames-throw')) throw new Error('fault');
+    return { totalVideoFrames: sim.frames };
+  };
+  media.pause = () => { record('pause'); if (fault('pause-throw')) throw new Error('fault'); sim.paused = true; };
   media.play = () => {
     if (!twinDriving) {
       record('play');

@@ -2,9 +2,9 @@
 
 Independent fixture work: Reddit menu recovery is covered. Triage the six remaining failures in `rounded-content.test.js` on the Facebook width and clipping fixtures, the LinkedIn card radius, and the Facebook, Instagram and TikTok edge-to-edge video expectations. Check each expectation against documented design before changing behavior.
 
-## V6.15 Testing laboratory (2026-12-25)
+## V6.16 Real device validation (2026-12-25)
 
-Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.15. Expand the Node fixtures and Swift tests with seeded failure injection, minimized replay cases and differential checks. Run every regression on the stable and candidate implementations, and report the exact command, seed and pass, fail and skip counts. Carried forward: run `PrimeUILeaseTests` on Xcode, and the device checks for V6.06–V6.14.
+Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.16. This needs a signed-in iPhone. Follow `docs/modules/PRIME_DEVICE_VALIDATION.md` and record the device, OS, source revision and sanitized outcomes. Never record results that were not observed.
 ## Prime Video playback safeguards (2026-12-25)
 
 On a signed-in iPhone, check a Prime break without Skip, a late Skip, player replacement after Show Player, and Strict resume after the ad clears. Confirm original audio and speed on return to content. Keep the pending YouTube Music investigation below separate.

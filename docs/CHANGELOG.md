@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.15 Prime testing laboratory (2026-12-25)
+
+Prime Video ad handling now recovers cleanly if the player reports an error mid-ad, instead of leaving the break half-handled.
+
 ## V6.14 Prime bounded model check (2026-12-25)
 
 In Prime Video's Strict mode, an ad break is never paused a second time after you resume it, even if the player reloads.

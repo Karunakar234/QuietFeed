@@ -1597,7 +1597,14 @@
       post({ type: 'adNotice', active: false });
       state.strictReported = false;
     }
-    if (isPrimeVideo) primeHandleAd(enabled, primeSeconds);
+    if (isPrimeVideo) {
+      // V6.15: a throwing provider getter or setter must never leave a break half-handled. Release it,
+      // restoring every owned property, and keep checking (Skip still works on later checks).
+      try { primeHandleAd(enabled, primeSeconds); } catch (e) {
+        primeLog({ event: 'handling-fault' });
+        try { primeRelease('engine-fault'); } catch (ignored) {}
+      }
+    }
 
     if (pressOnly) {
       // Prime owns the ad-to-content handoff. Muting, play(), seeking, or changing the rate on

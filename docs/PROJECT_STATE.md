@@ -1,5 +1,9 @@
 # Project State
 
+## V6.15 Prime testing laboratory (2026-12-25)
+
+V6.15 is fixture-checked. The twin now injects seven seeded provider faults. A delta-debugging minimizer and a git-ref differential runner were added. Fault injection found an engine defect, now fixed: a throwing provider getter escaped `primeHandleAd` on every check. Swift coverage for V6 is `PrimeUILeaseTests` (V6.09), which has not run yet; it is scheduled for the final Xcode run.
+
 ## V6.14 Prime bounded model check (2026-12-25)
 
 V6.14 is checked within stated bounds. Tests/js/twin/prime-model.js enumerates every Strict and Conceal event sequence up to a given depth through the shipped engine and compares each step with a reference model. It found one engine defect, now fixed: after Watch ad or a user takeover, a player gap let the same break pause a second time. Depth 5 is clean (32,768 Conceal and 59,049 Strict sequences). This is bounded testing, not a proof.
