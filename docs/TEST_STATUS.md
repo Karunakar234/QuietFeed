@@ -1,5 +1,25 @@
 # Test Status
 
+## Sapphire simulator validation pass (2026-12-26)
+
+Simulator UI run (owner-approved), iPhone 18 Pro simulator, iOS 27.2, signed out, by automated interaction.
+
+**First walk:**
+- Home, All Platforms, Profile, Notifications, Edit Home, Focus, Blocking, Stats, Automation and Search rendered without layout breaks.
+- Issues found: teal leftovers, the Filters search field showing content through, Automation title truncation, no Done on Focus and Automation, the hourly Stats axis, "1 sessions", the More-tab navigation (QF-UI-025) and suspected stray Social taps (QF-UI-026).
+- Not reached: onboarding (already completed on this simulator).
+- Not tested: accessibility settings, dark mode and VoiceOver.
+- Side effect: one stray tap briefly opened Spotify signed out, which may have added a recent entry or usage session on this simulator.
+
+**Re-check after fixes:** Home colours, Focus Done, the Filters edge, the Stats day axis, the "1 session" row, Automation's inline title with Done, and Search platform logos all passed. Two notes remain:
+- The frosted bar above Filters' search still shows faint blurred content; this is the system bar material.
+- Week Usage shows 0:00 for about 11 s of use, because the formatter shows hours and minutes.
+
+**Automated tests:**
+- App build succeeded.
+- HomeDashboard and ObsidianGlassWebToken: 13 of 13 Swift tests passed.
+- JS: 1,868 of 1,868 passed across 41 of 42 files. `prime-video-ads.test.js` was not run (it exceeds the time limit).
+
 ## Sapphire sheets (2026-12-26)
 
 App build succeeded. HomeDashboard: 9 of 9 Swift tests passed. JS: 1,868 of 1,868 passed across 41 of 42 files, including the new sheets check. `prime-video-ads.test.js` (unchanged) was not run because it exceeds the tool's time limit. The new "Sapphire profile sheet" and "Sapphire notifications sheet" Xcode previews rendered on the iPhone 18 Pro simulator. Not verified: Focus quick start, Facebook More, Automation & Shortcuts, VoiceOver, large text and device.

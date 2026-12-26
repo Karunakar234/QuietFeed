@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire simulator validation pass (2026-12-26)
+
+Fixed simulator-found defects on Home, Filters, Stats, Search, Focus and Automation. Logged the iPhone "More" tab issue (QF-UI-025) for an owner decision.
+
 ## Sapphire sheets (2026-12-26)
 
 Restyled Focus quick start, Notifications, Profile, Facebook More and Automation & Shortcuts with crystal symbols, glass rows and Sapphire selected states.

@@ -1431,8 +1431,12 @@ private struct FocusQuickStartSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { ObsidianGlassBackground() }
             .navigationTitle("Focus Mode")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
         }
         .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
     }
 }
 

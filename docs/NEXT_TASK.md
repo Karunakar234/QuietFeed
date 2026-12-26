@@ -1,17 +1,21 @@
 # Next Task
 
-## Sapphire simulator validation pass (2026-12-26) — needs owner approval
+## Fix the iPhone "More" tab for Library and Settings (QF-UI-025) — owner decision first (2026-12-26)
 
-The Sapphire screens are complete in source and checked only in Xcode previews. With the owner's approval for a simulator UI run (iPhone 18 Pro, iOS 27.2), walk the screens and record real results in `TEST_STATUS.md`. Fix only defects found. Default appearance first, then Reduce Motion, Reduce Transparency, Increase Contrast, AX large text and VoiceOver spot checks.
+On iPhone, Library and Settings open inside UIKit's More navigation because `MainTabs` has six tabs. Ask the owner to choose:
 
-Screens to walk: Home, All apps, Edit Home, Library, Search, Blocking and Focus, Stats, Settings, Filters, Profile, Notifications, Facebook More, Automation & Shortcuts, Onboarding and the browser Tabs sheet. Specific checks owed:
+- (a) five tabs: move Library behind Home's Profile/Library entry points, which already exist;
+- (b) a custom tab container that keeps each tab's state without UIKit's More.
 
-- Focus quick start, Facebook More and Automation & Shortcuts (no previews);
-- Onboarding (fresh install) and the browser Tabs sheet with two or more tabs;
-- All Platforms with "All apps" open, and Edit Home reordering;
-- Search results with real thumbnails and Library shelf rows;
-- the Blocking shield during an active Focus session;
-- the Stats chart with recorded usage. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
+Then implement, keeping routing (`selectAppTab`, intents), state and the floating bar. Verify in the simulator.
+
+Still owed after that:
+- accessibility settings (Reduce Motion, Reduce Transparency, Increase Contrast, AX sizes), dark mode and VoiceOver in the simulator;
+- onboarding on a fresh install;
+- the Tabs sheet with two or more tabs;
+- QF-UI-026 by hand.
+
+Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
 
 ## Sapphire live Home hero (2026-12-26)
 

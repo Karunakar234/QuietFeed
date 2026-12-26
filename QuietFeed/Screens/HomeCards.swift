@@ -12,11 +12,10 @@ enum Neon {
     static let navy = Color(red: 0.03, green: 0.04, blue: 0.12)
     static let deepViolet = Color(red: 0.06, green: 0.03, blue: 0.17)
 
-    /// Teal for icons, numbers and text that sit on the screen or on glass. The bright neon
-    /// teal can't be read on a light background, so Light mode uses the darker accent teal
-    /// from the design tokens; Dark mode keeps the neon. Fixed dark artwork (the Focus hero,
-    /// recommendation art) still uses `teal`.
-    static let glow = Color.adaptive(light: Color(red: 0.055, green: 0.420, blue: 0.439), dark: teal)
+    /// The accent for icons, numbers and text that sit on the screen or on glass. Sapphire: this is the
+    /// shared Sapphire blue (the simulator pass found teal icons and insight numbers left on Home).
+    /// Fixed dark artwork (the Focus hero, recommendation art) still uses `teal`.
+    static let glow = ObsidianGlass.cyan
 }
 
 extension Color {

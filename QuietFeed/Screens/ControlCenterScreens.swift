@@ -174,6 +174,20 @@ struct StatsScreen: View {
             .sorted { $0.date < $1.date }
     }
 
+    /// The daily chart's date range: the whole selected week or month (and at least a week for All Time), so a
+    /// single recorded day isn't stretched into an hourly axis (seen in the simulator pass).
+    private var chartDomain: ClosedRange<Date> {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? .now
+        var start = calendar.startOfDay(for: startDate)
+        if range == .all {
+            let weekBack = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+            start = min(dailyRows.first?.date ?? today, weekBack)
+        }
+        return start...max(start, end)
+    }
+
     var body: some View {
         GlassScreen(title: "Stats", subtitle: "Private activity measured only while platforms are open in QuietFeed.",
                     symbol: "chart.bar.fill") {
@@ -212,6 +226,7 @@ struct StatsScreen: View {
                             AxisValueLabel().foregroundStyle(ObsidianGlass.secondaryText)
                         }
                     }
+                    .chartXScale(domain: chartDomain)
                     .frame(minHeight: 190)
                     .chartYAxisLabel("Minutes")
                     .accessibilityLabel("Daily QuietFeed usage")
@@ -253,7 +268,7 @@ struct StatsScreen: View {
 
             if let top = platformRows.first {
                 GlassSectionCard("Local insight", symbol: "sparkles") {
-                    Text("\(top.name) is your most-used platform for this range, across \(top.sessions) sessions.")
+                    Text("\(top.name) is your most-used platform for this range, across ^[\(top.sessions) session](inflect: true).")
                         .font(.body).foregroundStyle(ObsidianGlass.primaryText)
                 }
             }
@@ -309,7 +324,7 @@ private struct PlatformUsageRow: View {
                     .font(.footnote).foregroundStyle(ObsidianGlass.secondaryText)
             }
             ProgressView(value: fraction).tint(PlatformAccentProvider.color(for: row.id))
-            Text("\(row.sessions) sessions · \(fraction, format: .percent.precision(.fractionLength(0)))")
+            Text("^[\(row.sessions) session](inflect: true) · \(fraction, format: .percent.precision(.fractionLength(0)))")
                 .font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
         }
         .accessibilityElement(children: .combine)

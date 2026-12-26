@@ -362,7 +362,8 @@ private struct PlatformSearchSection: View {
     var body: some View {
         SearchResultSection(title: "Platforms", symbol: "square.grid.2x2") {
             SearchRows(items: platforms) { platform in
-                SearchResultButton(title: platform.name, context: "Open with current start preference", symbol: platform.symbol) {
+                SearchResultButton(title: platform.name, context: "Open with current start preference", symbol: platform.symbol,
+                                   artworkPlatformID: platform.id) {
                     open(platform)
                 }
             }

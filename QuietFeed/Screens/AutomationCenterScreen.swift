@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AutomationCenterScreen: View {
+    @Environment(\.dismiss) private var dismiss
     @AppStorage(NativeIntegrationPreferences.spotlightEnabled) private var spotlightEnabled = true
     @AppStorage(NativeIntegrationPreferences.indexPlaybackHistory) private var indexPlaybackHistory = false
     @AppStorage(NativeIntegrationPreferences.personalizedSuggestions) private var personalizedSuggestions = true
@@ -68,6 +69,11 @@ struct AutomationCenterScreen: View {
         .scrollIndicators(.hidden)
         .background { ObsidianGlassBackground() }
         .navigationTitle("Automation & Shortcuts")
+        // Inline: the large title was cut to "Automation & Shortcu…" on an iPhone 18 Pro (simulator pass).
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+        }
     }
 }
 

@@ -1,5 +1,21 @@
 # Project State
 
+## Sapphire simulator validation pass (2026-12-26)
+
+With the owner's approval, the Sapphire screens were walked in the iPhone 18 Pro simulator (iOS 27.2, signed out). Defects found and fixed:
+
+- teal on Home's Weekly Insights, Recommended, Saved Library and Recently Used (`Neon.glow` is now the Sapphire blue);
+- preset rows showing through Filters' pinned search field (hard top scroll edge);
+- Automation & Shortcuts title truncation and its missing Done;
+- the Focus quick start sheet's missing Done and drag indicator;
+- the Stats daily chart stretching one day into an hourly axis (the date domain is now the whole range);
+- "1 sessions" (inflected);
+- plain symbols in Search's Platforms rows (now provider marks).
+
+A re-check in the simulator confirmed the fixes; the insight sentence plural is build-verified only.
+
+Open: QF-UI-025 (Library and Settings inside the system "More" tab, an owner decision) and QF-UI-026 (suspected stray "Social" taps).
+
 ## Sapphire sheets (2026-12-26)
 
 Home's sheets, Facebook More and Automation now share the Sapphire look:
