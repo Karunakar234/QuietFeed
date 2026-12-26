@@ -1385,10 +1385,7 @@ struct HomeProfileSheet: View {
             List {
                 Section {
                     HStack(spacing: Space.s12) {
-                        Image("BrandMark").resizable().scaledToFit().frame(width: 44, height: 44)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .shadow(color: ObsidianGlass.cyan.opacity(0.3), radius: 8, y: 3)
-                            .accessibilityHidden(true)
+                        SapphireProfileBadge(diameter: 44)
                         VStack(alignment: .leading) {
                             Text("QuietFeed").font(.headline)
                             Text("On this device").font(.caption).foregroundStyle(ObsidianGlass.secondaryText)

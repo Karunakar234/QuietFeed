@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen seeking (2026-12-26)
+
+Run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md), starting with a diagonal scrub on the affected provider. Compare native, HTML and faux fullscreen before extending provider selectors.
+
 ## Cinematic Home (2026-12-26)
 
 Check Home on iPhone 18 Pro at default and AX3 sizes against the Sapphire reference. Verify channel scrolling, preview and live-mode switching, playback, bookmark and collapsed state.

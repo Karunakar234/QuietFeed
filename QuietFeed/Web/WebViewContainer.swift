@@ -11,7 +11,7 @@ struct WebViewContainer: UIViewRepresentable {
     var holdsVideoStill = false
     /// A video page (YouTube watch and Shorts) whose panel must not slide sideways; vertical scrolling is unchanged.
     var locksSideways = false
-    /// A video in QuietFeed's in-window full screen: the page behind it neither scrolls, pans nor stays zoomed,
+    /// During fullscreen, hold the outer page without changing its zoom or playback position,
     /// so the video stays fixed. Touches still reach the page (play, seek, the provider's controls).
     var freezesPage = false
     /// False while the page sits behind the docked music player. The web view keeps its full-page size
@@ -22,7 +22,7 @@ struct WebViewContainer: UIViewRepresentable {
     @MainActor final class Coordinator {
         var holdsVideoStill = false
         var locksSideways = false
-        var freezesPage = false
+        let lock = FullscreenScrollLock()
         var offsetObservation: NSKeyValueObservation?
     }
 
@@ -42,7 +42,7 @@ struct WebViewContainer: UIViewRepresentable {
         let coordinator = context.coordinator
         coordinator.offsetObservation = scrollView.observe(\.contentOffset, options: [.new]) { scrollView, _ in
             MainActor.assumeIsolated {
-                guard coordinator.holdsVideoStill || coordinator.locksSideways || coordinator.freezesPage,
+                guard !coordinator.lock.active, coordinator.holdsVideoStill || coordinator.locksSideways,
                       scrollView.contentOffset.x != 0 else { return }
                 scrollView.contentOffset.x = 0
             }
@@ -63,21 +63,19 @@ struct WebViewContainer: UIViewRepresentable {
         // The web view outlives this container: never leave it unable to receive touches.
         uiView.isUserInteractionEnabled = true
         // The web view outlives this container (mini player, Home): never leave it frozen.
-        if coordinator.freezesPage { uiView.scrollView.isScrollEnabled = true }
+        coordinator.lock.release()
     }
 
     private func applyVideoLock(to webView: WKWebView, context: Context) {
         let coordinator = context.coordinator
         let scrollView = webView.scrollView
         coordinator.locksSideways = locksSideways
-        if coordinator.freezesPage != freezesPage {
-            coordinator.freezesPage = freezesPage
-            scrollView.isScrollEnabled = !freezesPage
-            if freezesPage, scrollView.zoomScale != scrollView.minimumZoomScale {
-                scrollView.setZoomScale(scrollView.minimumZoomScale, animated: false)
-            }
+        if freezesPage {
+            coordinator.lock.acquire(webView)
+            return
         }
-        if (locksSideways || freezesPage), scrollView.contentOffset.x != 0 { scrollView.contentOffset.x = 0 }
+        coordinator.lock.release()
+        if locksSideways, scrollView.contentOffset.x != 0 { scrollView.contentOffset.x = 0 }
         guard coordinator.holdsVideoStill != holdsVideoStill else { return }
         coordinator.holdsVideoStill = holdsVideoStill
         // The page's own feed (reels, Shorts, TikTok) still scrolls inside it; only the outer view is held.

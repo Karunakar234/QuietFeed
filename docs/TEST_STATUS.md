@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen seeking (2026-12-26)
+
+18 focused Node checks passed in a source subset, including 14 fullscreen cases and four bundle checks. The full repository suite was not run. Local Chromium lacked its executable. Xcode, UI tests and live playback remain pending.
+
 ## Sapphire accessibility pass (2026-12-26)
 
 - **Build:** the app build succeeded, before and after merging e275588.

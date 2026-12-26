@@ -438,3 +438,37 @@ test('Crystal touch feedback stays local and lets buttons, menus and scrolling h
   assert.match(dim, /!plain && !reduceMotion && !voiceOver && contrast == \.standard && phase == \.active/);
   assert.match(dim, /\.onDisappear \{ contact = nil \}/);
 });
+
+test('Home uses a shared local summit badge and keeps profile, notifications and search accessible', () => {
+  const header = theme.slice(theme.indexOf('struct SapphireProfileBadge'), theme.indexOf('struct ObsidianSectionHeader'));
+  assert.match(header, /Image\("SapphireRail"\)/);
+  assert.match(header, /Button\(action: openProfile\)[\s\S]*SapphireProfileBadge\(diameter: 38\)[\s\S]*\.frame\(width: Layout.minTap, height: Layout.minTap\)/);
+  assert.match(header, /\.accessibilityLabel\("Profile"\)/);
+  assert.match(header, /\.contextMenu[\s\S]*action: openNotifications[\s\S]*\.accessibilityAction\(named: "Notifications"\)/);
+  assert.match(header, /"Search QuietFeed", action: toggleSearch/);
+  assert.match(read('Screens/HomeCards.swift'), /struct HomeProfileSheet[\s\S]*SapphireProfileBadge\(diameter: 44\)/);
+});
+
+test('Home gives the scrolling and fixed channel pickers independent selection animations', () => {
+  const picker = home.slice(home.indexOf('private var channelPicker'), home.indexOf('private var statusStrip'));
+  assert.match(picker, /channelButtons\(in: fixedSelection\)[\s\S]*channelButtons\(in: scrollingSelection\)/);
+  assert.match(picker, /matchedGeometryEffect\(id: "channel", in: channelSelection\)/);
+  assert.match(picker, /reduceMotion \|\| simpleChannels \? nil/);
+  assert.match(picker, /selected \? \.isSelected : \[\]/);
+});
+
+test('Sapphire dock opens Library over the current tab and yields to playback', () => {
+  const root = read('App/RootView.swift');
+  const tabs = root.slice(root.indexOf('struct MainTabs'), root.indexOf('private struct ObsidianFloatingTabBar'));
+  const bar = root.slice(root.indexOf('private struct ObsidianFloatingTabBar'));
+  assert.match(tabs, /\.sheet\(isPresented: \$showDockLibrary\) \{\s*NavigationStack \{ SavedLibraryScreen\(\) \}/);
+  assert.match(tabs, /\.onChange\(of: isCovered\)[\s\S]*if covered \{ showDockLibrary = false \}/);
+  assert.match(tabs, /if !isKeyboardVisible && !isCovered \{\s*ObsidianFloatingTabBar\(selection: \$selection, openLibrary: \{ showDockLibrary = true \}\)/);
+  assert.deepEqual([...bar.matchAll(/(?:tab\(\.\w+, |label\()"(\w+)"/g)].map(m => m[1]),
+                   ['Home', 'Filters', 'Blocking', 'Stats', 'Library', 'Settings']);
+  assert.match(bar, /Button\(action: openLibrary\)/);
+  assert.match(bar, /controls\.sapphireDock/);
+  assert.match(bar, /reduceMotion \|\| plain \? nil/);
+  assert.match(bar, /minWidth: Layout.minTap/);
+  assert.match(bar, /\.accessibilityAddTraits\(active \? \.isSelected : \[\]\)/);
+});

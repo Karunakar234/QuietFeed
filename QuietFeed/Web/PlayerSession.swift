@@ -317,7 +317,7 @@ final class PlayerSession {
 
     @discardableResult
     func minimize(ifVideoEligible isEligible: Bool = true) -> Bool {
-        guard platform != nil, isEligible else { return false }
+        guard platform != nil, !isVideoFullscreen, isEligible else { return false }
         isMinimized = true
         syncPresentation()
         return true

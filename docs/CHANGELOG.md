@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen seeking (2026-12-26)
+
+Connected the fullscreen scroll lock and isolated document observation. Added cancellation, restoration and gesture tests.
+
 ## Sapphire accessibility pass (2026-12-26)
 
 - At accessibility sizes, Library smart collections and Stats metrics use one column, the Collections header wraps, Filters cards put the status under the name, and Stats axes use fewer, day-only labels.
