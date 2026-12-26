@@ -8,23 +8,17 @@ Check Home on iPhone 18 Pro at default and AX3 sizes against the Sapphire refere
 
 Check the new app icon and Home header at normal and accessibility text sizes during the next simulator pass.
 
-## Sapphire accessibility pass in the simulator (2026-12-26)
+## Sapphire accessibility follow-up (2026-12-26)
 
-The owner approved simulator UI runs for the Sapphire validation. On the iPhone 18 Pro simulator, check Home, Library, Blocking, Stats, Settings and Filters under:
+Simulator pass done, apart from these checks:
+- Turn on Reduce Motion in the simulator's Settings app. Confirm the hero is frozen, there is no card sweep, and the shield rings are still.
+- Run real VoiceOver over Home, Library (QF-UI-027), Blocking and Stats.
+- Check the Stats day-only x-axis at AX3.
+- Run onboarding on a fresh install.
+- Open the browser Tabs sheet with two or more tabs.
+- Check QF-UI-026 by hand.
 
-- Reduce Motion: the hero is frozen, there is no card sweep, and the shield rings are still;
-- Reduce Transparency and QuietFeed's Reduce Visual Effects: plain surfaces, no glows;
-- Increase Contrast: strong edges;
-- AX3 text: no clipping, and the tab bar labels drop;
-- dark mode: Sapphire is the only appearance, so confirm the app stays legible;
-- VoiceOver spot checks, including QF-UI-027.
-
-Also check:
-- onboarding on a fresh install;
-- the browser Tabs sheet with two or more tabs;
-- QF-UI-026 by hand.
-
-Fix only the defects found. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
+Fix only the defects found.
 
 ## Sapphire live Home hero (2026-12-26)
 

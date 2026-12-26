@@ -1,5 +1,13 @@
 # Project State
 
+## Sapphire accessibility pass (2026-12-26)
+
+Simulator pass (owner-approved, iPhone 18 Pro) at Increase Contrast + AX3, in dark mode and with Reduce Visual Effects. Fixes:
+- Library, Filters and Stats now reflow at accessibility sizes;
+- the still hero no longer widens Home.
+
+Not yet verified: Reduce Motion (the simulator setting could not be turned on), real VoiceOver, the AX3 day-only Stats axis, a fresh-install onboarding, the Tabs sheet with two or more tabs, and QF-UI-026.
+
 ## Cinematic Home (2026-12-26)
 
 The cinematic whale is the default. The live scene is opt-in. Home keeps the five-tab navigation decision.

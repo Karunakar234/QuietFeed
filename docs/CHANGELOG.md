@@ -1,5 +1,10 @@
 # Development Changelog
 
+## Sapphire accessibility pass (2026-12-26)
+
+- At accessibility sizes, Library smart collections and Stats metrics use one column, the Collections header wraps, Filters cards put the status under the name, and Stats axes use fewer, day-only labels.
+- With Reduce Visual Effects on, the still hero artwork no longer makes Home wider than the screen.
+
 ## Cinematic Home (2026-12-26)
 
 Switched Home to detailed whale artwork, tightened the header and media rows, and moved 3D controls into Highlight options.

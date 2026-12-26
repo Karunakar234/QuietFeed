@@ -1,5 +1,24 @@
 # Test Status
 
+## Sapphire accessibility pass (2026-12-26)
+
+- **Build:** the app build succeeded, before and after merging e275588.
+- **Swift:** SavedLibrary and HomeDashboard, 22 of 22 passed.
+- **JS:** 1,871 of 1,871 passed across 41 of 42 files after the merge, including the new accessibility-size check. `prime-video-ads.test.js` was not run (it exceeds the time limit).
+
+Simulator (owner-approved, iPhone 18 Pro, iOS 27.2, signed out):
+- **Increase Contrast + AX3:**
+  - Before the fixes, Filters names broke mid-word and Stats and Library text was hyphenated, with an uneven Library grid.
+  - After the fixes, all of these were re-checked and are fixed.
+  - The Stats x-axis labels overlapped. The day-only fix is checked only by the build and the source test.
+- **Dark mode:** the app stays in its light Sapphire appearance and is legible.
+- **Reduce Visual Effects:**
+  - Before the fix, the Home scroll view was 535pt wide on a 402pt screen, so the page was clipped on both sides.
+  - After the fix, it measures `{0,0,402,874}` and nothing is clipped, both before and after scrolling.
+  - With the setting off again, Home looks normal.
+- **Reduce Motion:** not tested. Writing the setting with `defaults` did not take effect, and resetting it was blocked by the sandbox.
+- **VoiceOver:** not run.
+
 ## Cinematic Home (2026-12-26)
 
 Six focused node:test checks in sapphire-home.test.js passed for Home defaults, layout, preview actions, scene lifecycle, crystal tiles and compact navigation. No simulator or Swift build in this run.
