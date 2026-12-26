@@ -6,6 +6,27 @@ import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func ribbonProjectionIsBoundedAndPinned() {
+        for phase in [0.0, 1.7, 3.2, 5.8] {
+            for across in [-1.0, 0.0, 1.0] {
+                for step in 0...64 {
+                    let x = Double(step) / 64
+                    let point = SapphireRibbon.sample(x: x, across: across, phase: phase, energy: 1)
+                    #expect(point.x == CGFloat(x))
+                    #expect(point.y >= 0 && point.y <= 1)
+                    if step == 0 || step == 64 { #expect(abs(point.y - 0.5) < 0.00001) }
+                }
+            }
+        }
+    }
+
+    @MainActor @Test func ribbonRetainsAmplitudeAcrossRapidPlaybackChanges() {
+        let rising = SapphireRibbon.amplitude(from: 0.18, playing: true, elapsed: 0.4)
+        #expect(abs(rising - 0.59) < 0.00001)
+        #expect(SapphireRibbon.amplitude(from: rising, playing: false, elapsed: 0) == rising)
+        #expect(abs(SapphireRibbon.amplitude(from: rising, playing: false, elapsed: 2) - 0.18) < 0.00001)
+    }
+
     @MainActor @Test func contactTracksFaceAndYieldsAtTenPoints() throws {
         let size = CGSize(width: 180, height: 100)
         let center = try #require(CrystalContact(point: CGPoint(x: 90, y: 50), size: size))

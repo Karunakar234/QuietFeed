@@ -102,7 +102,12 @@ test('Music dock shows a procedural holographic waveform without dropping contro
   // Honest labelling: the motif is not audio analysis, is hidden from VoiceOver and rests when paused.
   assert.match(wave,/not audio analysis/);
   assert.match(wave,/\.accessibilityHidden\(true\)/);
-  assert.match(wave,/paused: reduceMotion \|\| \(settled && !playing\)/);
+  assert.match(wave,/paused: frozen \|\| \(settled && !playing\)/);
+  assert.match(wave,/let frozen = reduceMotion \|\| plain \|\| scenePhase != \.active/);
+  assert.match(wave,/let plain = reducedEffects \|\| reduceTransparency/);
+  assert.match(wave,/SapphireRibbon\.sample\(/);
+  assert.match(wave,/\.allowsHitTesting\(false\)/);
+  assert.match(wave,/phaseOrigin = phase\(at: now, running: old\)/);
 });
 
 test('Home uses crystal tiles and open-book spatial cards with accessible fallbacks', () => {

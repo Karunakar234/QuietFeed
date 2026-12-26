@@ -1,5 +1,26 @@
 import SwiftUI
 
+/// Cross-sections of a twisted strip. Perspective changes its apparent width as the
+/// edges trade places. The envelope pins both ends to the horizontal centerline.
+enum SapphireRibbon {
+    static func sample(x: Double, across: Double, phase: Double, energy: Double) -> CGPoint {
+        let envelope = sin(.pi * x)
+        let angle = x * 4.6 * .pi - phase
+        let twist = x * 3.2 * .pi + phase * 0.65
+        let center = 0.58 * sin(angle) + 0.12 * sin(angle * 1.6 + phase)
+        let depth = 0.52 * cos(angle) + 0.45 * across * sin(twist)
+        let perspective = 1 / (1 - 0.2 * depth)
+        let width = (0.17 + 0.12 * energy) * across * cos(twist)
+        let y = (energy * center + width) * envelope * perspective
+        return CGPoint(x: x, y: 0.5 + 0.39 * y)
+    }
+
+    static func amplitude(from start: Double, playing: Bool, elapsed: Double) -> Double {
+        let t = min(1, max(0, elapsed / (playing ? 0.8 : 1.2)))
+        return start + ((playing ? 1 : 0.18) - start) * t * t * (3 - 2 * t)
+    }
+}
+
 /// Flowing translucent ribbons of light for music surfaces.
 ///
 /// This is a procedural, playback-responsive motif. It is not audio analysis: provider audio plays
@@ -11,20 +32,29 @@ struct HolographicWaveform: View {
     @State private var changedAt = Date.distantPast
     @State private var settled = true
 
-    /// Cyan, sapphire, lavender, pink and white strands with their own amplitude, frequency and speed.
-    private static let strands: [(color: Color, amplitude: Double, frequency: Double, speed: Double, width: Double, opacity: Double)] = [
-        (Color(red: 0.44, green: 0.91, blue: 1.0), 1.0, 1.6, 1.1, 2.2, 0.85),
-        (Color(red: 0.40, green: 0.55, blue: 1.0), 0.8, 2.1, -0.8, 1.8, 0.8),
-        (Color(red: 0.67, green: 0.50, blue: 1.0), 0.65, 2.7, 1.5, 1.6, 0.75),
-        (Color(red: 1.0, green: 0.67, blue: 0.90), 0.55, 1.2, -1.3, 1.4, 0.7),
-        (Color.white, 0.4, 3.2, 0.9, 1.0, 0.9)
-    ]
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @State private var startEnergy = 0.18
+    @State private var phaseOrigin = 0.0
+
+    private func phase(at date: Date, running: Bool) -> Double {
+        let elapsed = max(0, date.timeIntervalSince(changedAt))
+        if changedAt == .distantPast { return running ? date.timeIntervalSinceReferenceDate : 0 }
+        // Decelerate to zero velocity during the same 1.2 seconds as the amplitude.
+        let t = min(1.2, elapsed)
+        return phaseOrigin + (running ? elapsed : t * (1 - t / 2.4))
+    }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || (settled && !playing))) { timeline in
+        let plain = reducedEffects || reduceTransparency
+        let frozen = reduceMotion || plain || scenePhase != .active
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: frozen || (settled && !playing))) { timeline in
             Canvas { context, size in
-                draw(in: &context, size: size, time: reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate,
-                     energy: energy(at: timeline.date))
+                let energy = SapphireRibbon.amplitude(from: startEnergy, playing: playing,
+                                                     elapsed: timeline.date.timeIntervalSince(changedAt))
+                draw(in: &context, size: size, time: frozen ? 0 : phase(at: timeline.date, running: playing),
+                     energy: frozen ? 0.6 : energy, plain: plain)
             }
         }
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.18),
@@ -32,50 +62,63 @@ struct HolographicWaveform: View {
                              startPoint: .leading, endPoint: .trailing))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: playing, initial: false) { _, _ in
-            changedAt = .now
+        .onChange(of: playing, initial: false) { old, _ in
+            let now = Date.now
+            phaseOrigin = phase(at: now, running: old)
+            startEnergy = SapphireRibbon.amplitude(from: startEnergy, playing: old, elapsed: now.timeIntervalSince(changedAt))
+            changedAt = now
             settled = false
         }
         .task(id: changedAt) {
+            guard !playing, !settled else { return }
             // Let the curve ease to rest, then stop redrawing while paused.
             try? await Task.sleep(for: .seconds(1.4))
             if !Task.isCancelled { settled = true }
         }
     }
 
-    /// 0…1 motion energy: rises over 0.8 s on play and settles to a gentle resting curve over 1.2 s on pause.
-    private func energy(at date: Date) -> Double {
-        if reduceMotion { return 0.35 }
-        let elapsed = max(0, date.timeIntervalSince(changedAt))
-        let rest = 0.18
-        if playing { return rest + (1 - rest) * smooth(min(1, elapsed / 0.8)) }
-        return rest + (1 - rest) * (1 - smooth(min(1, elapsed / 1.2)))
-    }
-
-    private func smooth(_ x: Double) -> Double { x * x * (3 - 2 * x) }
-
-    private func draw(in context: inout GraphicsContext, size: CGSize, time: Double, energy: Double) {
-        let mid = size.height / 2
-        let height = size.height * 0.42
-        let steps = max(24, Int(size.width / 3))
-        for (index, strand) in Self.strands.enumerated() {
-            var path = Path()
+    private func draw(in context: inout GraphicsContext, size: CGSize, time: Double, energy: Double, plain: Bool) {
+        guard size.width > 0, size.height > 0 else { return }
+        let steps = min(96, max(32, Int(size.width / 2)))
+        let bands = plain ? 0 : 8
+        let spectrum = Gradient(colors: [.pink, .purple, .cyan, .blue, .purple, .pink, .cyan])
+        let ink = GraphicsContext.Shading.linearGradient(spectrum, startPoint: .zero,
+                                                        endPoint: CGPoint(x: size.width, y: 0))
+        var previous = [CGPoint]()
+        for row in 0...bands {
+            let across = plain ? 0.0 : Double(row) * 2 / Double(bands) - 1
+            var points = [CGPoint]()
+            points.reserveCapacity(steps + 1)
             for step in 0...steps {
-                let x = Double(step) / Double(steps)
-                // Envelope keeps the ribbons fullest in the middle.
-                let envelope = sin(.pi * x)
-                let phase = time * strand.speed + Double(index) * 0.9
-                let wave = sin(x * .pi * 2 * strand.frequency + phase) * 0.7
-                    + sin(x * .pi * 2 * strand.frequency * 1.9 - phase * 0.6) * 0.3
-                let y = mid + height * strand.amplitude * envelope * energy * wave
-                let point = CGPoint(x: x * size.width, y: y)
-                if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                let p = SapphireRibbon.sample(x: Double(step) / Double(steps), across: across,
+                                              phase: time, energy: energy)
+                points.append(CGPoint(x: p.x * size.width, y: p.y * size.height))
             }
-            // A soft glow under a thin bright core.
-            context.stroke(path, with: .color(strand.color.opacity(strand.opacity * 0.3)),
-                           style: StrokeStyle(lineWidth: strand.width * 3, lineCap: .round, lineJoin: .round))
-            context.stroke(path, with: .color(strand.color.opacity(strand.opacity)),
-                           style: StrokeStyle(lineWidth: strand.width, lineCap: .round, lineJoin: .round))
+            var line = Path()
+            line.addLines(points)
+            if plain {
+                context.stroke(line, with: .color(.blue), lineWidth: 1.6)
+                return
+            }
+            if row > 0 {
+                var strip = line
+                for point in previous.reversed() { strip.addLine(to: point) }
+                strip.closeSubpath()
+                var face = context
+                face.opacity = 0.22 + abs(across) * 0.18
+                face.fill(strip, with: ink, style: FillStyle(eoFill: true))
+            }
+            let edge = row == 0 || row == bands
+            var fiber = context
+            fiber.opacity = edge ? 0.85 : 0.36
+            fiber.stroke(line, with: ink, lineWidth: edge ? 1.2 : 0.6)
+            if edge || row == bands / 2 {
+                let glint = 0.5 + 0.36 * sin(time * 0.9 + across * 2)
+                let highlight = CGPoint(x: glint * size.width, y: size.height / 2)
+                context.stroke(line, with: .radialGradient(Gradient(colors: [.white, .clear]),
+                    center: highlight, startRadius: 1, endRadius: max(2, size.width * 0.24)), lineWidth: 1.4)
+            }
+            previous = points
         }
     }
 }
