@@ -140,3 +140,19 @@ test('Provider docks use the Sapphire surface while keeping their items and clas
   assert.equal(bar.match(/accessibilityAddTraits\(item\.isActive \? \.isSelected : \[\]\)/g)?.length, 3);
   assert.match(platform,/PlatformNavigationBar\(items: platformTabs,/);
 });
+
+test('Blocking shows a Sapphire shield hero driven by the real Focus state and charts recorded usage only', () => {
+  const control = read('Screens/ControlCenterScreens.swift');
+  const dim = read('Theme/SapphireDimensional.swift');
+  assert.match(control,/SapphireShieldHero\(progress: focus\.isActive \? 1 : \(focus\.isEnabled \? 0\.35 : 0\), active: focus\.isActive\)/);
+  assert.equal(control.match(/labelStyle\(SapphireCheckLabelStyle\(\)\)/g)?.length, 2);
+  const hero = dim.slice(dim.indexOf('struct SapphireShieldHero'), dim.indexOf('struct SapphireCheckLabelStyle'));
+  assert.match(hero,/private var animates: Bool \{ active && !reduceMotion && !reducedEffects \}/);
+  assert.match(hero,/paused: !animates/);
+  assert.match(hero,/\.accessibilityHidden\(true\)/);
+  // The daily chart reads recorded rows and gives each bar an accessible date and duration.
+  const chart = control.slice(control.indexOf('Chart(dailyRows)'), control.indexOf('GlassSectionCard("Platform breakdown"'));
+  assert.match(chart,/\.foregroundStyle\(SapphireChart\.barFill\)/);
+  assert.match(chart,/\.accessibilityLabel\(row\.date\.formatted/);
+  assert.match(chart,/\.accessibilityValue\(Duration\.seconds\(row\.duration\)/);
+});

@@ -44,17 +44,9 @@ private struct BlockingStatusContent: View {
     let title: String
 
     var body: some View {
-        ZStack {
-            Circle().stroke(ObsidianGlass.hairline, lineWidth: 7)
-            Circle()
-                .trim(from: 0, to: focus.isActive ? 1 : (focus.isEnabled ? 0.35 : 0))
-                .stroke(ObsidianGlass.cyan, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            Image(systemName: focus.isActive ? "checkmark.shield.fill" : "shield")
-                .foregroundStyle(ObsidianGlass.cyan)
-        }
-        .frame(width: 68, height: 68)
-        .accessibilityHidden(true)
+        SapphireShieldHero(progress: focus.isActive ? 1 : (focus.isEnabled ? 0.35 : 0), active: focus.isActive)
+
+
 
         VStack(alignment: .leading, spacing: Space.s4) {
             Text("Protection \(title)").font(.title3.bold()).foregroundStyle(ObsidianGlass.primaryText)
@@ -121,7 +113,9 @@ private struct BlockingScopeCard: View {
     var body: some View {
         GlassSectionCard("Protection scope", symbol: "info.circle") {
             Label("Timed platform blocking", systemImage: "checkmark.circle.fill")
+                .labelStyle(SapphireCheckLabelStyle())
             Label("Local notification support", systemImage: "checkmark.circle.fill")
+                .labelStyle(SapphireCheckLabelStyle())
             Label("Provider apps and system-wide websites are not blocked", systemImage: "minus.circle")
                 .foregroundStyle(ObsidianGlass.secondaryText)
             Text("QuietFeed does not record page titles, URLs, or sensitive content in a blocking activity log.")
@@ -202,7 +196,21 @@ struct StatsScreen: View {
                 } else {
                     Chart(dailyRows) { row in
                         BarMark(x: .value("Day", row.date, unit: .day), y: .value("Minutes", row.duration / 60))
-                            .foregroundStyle(ObsidianGlass.cyan.gradient)
+                            .foregroundStyle(SapphireChart.barFill)
+                            .clipShape(.rect(cornerRadius: 5))
+                            .accessibilityLabel(row.date.formatted(.dateTime.weekday(.wide).month().day()))
+                            .accessibilityValue(Duration.seconds(row.duration).formatted(.time(pattern: .hourMinute)))
+                    }
+                    .chartXAxis {
+                        AxisMarks { _ in
+                            AxisValueLabel().foregroundStyle(ObsidianGlass.secondaryText)
+                        }
+                    }
+                    .chartYAxis {
+                        AxisMarks { _ in
+                            AxisGridLine().foregroundStyle(ObsidianGlass.hairline)
+                            AxisValueLabel().foregroundStyle(ObsidianGlass.secondaryText)
+                        }
                     }
                     .frame(minHeight: 190)
                     .chartYAxisLabel("Minutes")

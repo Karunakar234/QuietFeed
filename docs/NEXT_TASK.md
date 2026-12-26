@@ -1,15 +1,14 @@
 # Next Task
 
-## Sapphire app screens (2026-12-26)
+## Sapphire Search and Library (2026-12-26)
 
-Apply the Sapphire design to Filters, Blocking, Stats and Settings:
+Apply the Sapphire design to Search (Home search and results) and Library (Watch Later, History, Downloads):
 
-- glass groups with `ObsidianGlassSurface`;
-- sapphire switches and selected chips;
-- a shield hero on Blocking that shows the real protection state;
-- sapphire and violet charts on Stats, with accessible labels, using only recorded data.
+- glass result rows and sapphire selected filters;
+- `spatialCard` artwork where the row shows a real thumbnail;
+- sapphire empty states.
 
-Reuse `SapphireDimensional`. Do not change stored settings or behaviour. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
+Reuse `SapphireDimensional`. Do not change stored items, search routing or playback. Also check the Blocking shield with an active Focus session and the Stats chart with recorded usage. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
 
 ## Sapphire live Home hero (2026-12-26)
 

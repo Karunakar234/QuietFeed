@@ -29,15 +29,17 @@ struct ThemeColors {
     let borderInput = adaptiveColor((0.478, 0.529, 0.525), (0.463, 0.522, 0.518))
     let text = adaptiveColor((0.063, 0.094, 0.102), (0.933, 0.961, 0.957))
     let textMuted = adaptiveColor((0.325, 0.376, 0.373), (0.627, 0.690, 0.682))
-    let accent = adaptiveColor((0.055, 0.420, 0.439), (0.361, 0.776, 0.769))
-    let onAccent = adaptiveColor((1.000, 1.000, 1.000), (0.024, 0.125, 0.122))
-    let accentSoft = adaptiveColor((0.882, 0.949, 0.949), (0.071, 0.212, 0.220))
-    let onAccentSoft = adaptiveColor((0.039, 0.310, 0.325), (0.702, 0.925, 0.918))
+    // Sapphire: the legacy accent tokens now carry the shared Sapphire blue (ObsidianGlassPalette.cyan,
+    // rgb 24 69 217) so screens that still name `Theme.color.accent` match the single appearance.
+    let accent = adaptiveColor((0.094, 0.271, 0.851), (0.494, 0.627, 1.000))
+    let onAccent = adaptiveColor((1.000, 1.000, 1.000), (0.039, 0.063, 0.224))
+    let accentSoft = adaptiveColor((0.898, 0.922, 1.000), (0.090, 0.129, 0.329))
+    let onAccentSoft = adaptiveColor((0.063, 0.224, 0.875), (0.780, 0.835, 1.000))
     let danger = adaptiveColor((0.761, 0.169, 0.169), (1.000, 0.439, 0.439))
     let success = adaptiveColor((0.184, 0.420, 0.122), (0.561, 0.820, 0.416))
     let warning = adaptiveColor((0.541, 0.325, 0.000), (0.961, 0.710, 0.267))
-    let focus = adaptiveColor((0.055, 0.420, 0.439), (0.361, 0.776, 0.769))
-    let shieldBg = adaptiveColor((0.043, 0.231, 0.243), (0.024, 0.125, 0.122))
+    let focus = adaptiveColor((0.094, 0.271, 0.851), (0.494, 0.627, 1.000))
+    let shieldBg = adaptiveColor((0.063, 0.224, 0.875), (0.039, 0.063, 0.224))
     let onShield = adaptiveColor((0.949, 0.984, 0.984), (0.902, 0.969, 0.965))
 }
 

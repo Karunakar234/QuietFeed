@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire app screens (2026-12-26)
+
+App build succeeded. SapphireHeroQuality and ObsidianGlassWebToken: 7 of 7 Swift tests passed. JS: 1,864 of 1,864 passed across 41 of 42 files, including the new Blocking/Stats check. `prime-video-ads.test.js` (129 slow tests, unchanged here) did not finish within the tool's time limit: 25 tests had passed, with no failures, when it was stopped. Xcode previews rendered Blocking, Stats (empty state) and Settings on the iPhone 18 Pro simulator. Not verified: the Stats chart with recorded data, an active Focus session's spinning rings, VoiceOver, large text and device.
+
 ## Sapphire provider docks (2026-12-26)
 
 App build succeeded. PlatformTabs and ObsidianGlassWebToken: 27 of 27 Swift tests passed. Five palette expectations that had been stale since 59f4814 were updated to the Sapphire palette: the border token, the base tokens, Reduce Transparency, Increase Contrast and the SwiftUI colours. Full JS suite: 2,016 of 2,016 passed. An Xcode preview rendered the Hulu labeled dock and the Instagram icon-only dock. Not verified: live provider pages, landscape, large text and VoiceOver.

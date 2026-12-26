@@ -228,6 +228,94 @@ struct SapphireDock: ViewModifier {
     }
 }
 
+/// The Blocking hero: a dimensional sapphire shield inside tilted orbit rings, with a progress arc that
+/// reflects the real Focus state (`progress` is supplied by the caller from `FocusSessionStore`).
+/// The rings turn slowly only while protection is active, and stay still under Reduce Motion or
+/// QuietFeed's Reduced effects. Decorative; the adjacent text carries the state for VoiceOver.
+struct SapphireShieldHero: View {
+    var progress: Double
+    var active: Bool
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var animates: Bool { active && !reduceMotion && !reducedEffects }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animates)) { timeline in
+            let spin = animates ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 24) / 24 * 360 : 0
+            ZStack {
+                orbit(width: 92, height: 30, tilt: -18, spin: spin)
+                orbit(width: 84, height: 26, tilt: 24, spin: -spin * 0.7)
+                Circle().stroke(ObsidianGlass.hairline, lineWidth: 4).frame(width: 74, height: 74)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(AngularGradient(colors: [ObsidianGlass.cyan, ObsidianGlass.purple, ObsidianGlass.cyan], center: .center),
+                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 74, height: 74)
+                shield
+            }
+        }
+        .frame(width: 96, height: 96)
+        .accessibilityHidden(true)
+    }
+
+    private var shield: some View {
+        let plain = reduceTransparency || reducedEffects
+        return ZStack {
+            Image(systemName: "shield.fill")
+                .font(.system(size: 40, weight: .semibold))
+                .foregroundStyle(LinearGradient(colors: [Color(red: 0.55, green: 0.70, blue: 1), ObsidianGlass.cyan, ObsidianGlass.purple],
+                                                startPoint: .topLeading, endPoint: .bottomTrailing))
+                .shadow(color: plain ? .clear : ObsidianGlass.cyan.opacity(active ? 0.45 : 0.2), radius: active ? 10 : 5, y: 3)
+            // Glass facet highlight on the upper-left of the shield.
+            if !plain {
+                Image(systemName: "shield.lefthalf.filled")
+                    .font(.system(size: 40, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.22))
+            }
+            Image(systemName: active ? "checkmark" : "pause.fill")
+                .font(.system(size: 15, weight: .heavy))
+                .foregroundStyle(.white)
+                .opacity(progress > 0 ? 1 : 0.5)
+        }
+        .overlay {
+            if contrast == .increased {
+                Image(systemName: "shield").font(.system(size: 40, weight: .semibold)).foregroundStyle(ObsidianGlass.primaryText)
+            }
+        }
+    }
+
+    private func orbit(width: CGFloat, height: CGFloat, tilt: Double, spin: Double) -> some View {
+        Ellipse()
+            .stroke(AngularGradient(colors: [.white.opacity(0.9), ObsidianGlass.electricBlue.opacity(0.35),
+                                             ObsidianGlass.purple.opacity(0.4), .white.opacity(0.9)],
+                                    center: .center, angle: .degrees(spin)),
+                    lineWidth: 1.2)
+            .frame(width: width, height: height)
+            .rotationEffect(.degrees(tilt))
+            .opacity(reduceTransparency ? 0.6 : 1)
+    }
+}
+
+/// A list label whose symbol is drawn in the Sapphire accent while the title keeps the primary text colour.
+struct SapphireCheckLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Label {
+            configuration.title.foregroundStyle(ObsidianGlass.primaryText)
+        } icon: {
+            configuration.icon.foregroundStyle(ObsidianGlass.cyan)
+        }
+    }
+}
+
+/// Chart fills for recorded-usage charts: sapphire rising into violet.
+enum SapphireChart {
+    static let barFill = LinearGradient(colors: [ObsidianGlass.purple, ObsidianGlass.cyan], startPoint: .top, endPoint: .bottom)
+}
+
 extension View {
     func sapphireDock(cornerRadius: CGFloat = 28) -> some View {
         modifier(SapphireDock(cornerRadius: cornerRadius))
