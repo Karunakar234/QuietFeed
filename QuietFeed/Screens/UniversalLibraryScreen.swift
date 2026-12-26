@@ -249,6 +249,8 @@ private struct LibraryCollectionsSection: View {
 private struct LibrarySmartCollectionsSection: View {
     let items: [UniversalLibraryItem]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Icon column width; scales with text so titles stay aligned at accessibility sizes.
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 28
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
@@ -263,12 +265,12 @@ private struct LibrarySmartCollectionsSection: View {
                             // Decorative: the title names the collection. Exposed, "Completed"'s checkmark symbol was
                             // reported with the Selected trait (QF-UI-027).
                             Image(systemName: kind.symbol).foregroundStyle(Theme.color.accent)
-                                // A fixed column so titles line up whatever the symbol's width.
-                                .frame(minWidth: 28)
+                                // A fixed, text-scaled column so titles line up whatever the symbol's width.
+                                .frame(width: iconWidth)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading) {
                                 Text(kind.title).font(.subheadline.weight(.semibold))
-                                Text("\(count) items").font(.caption).foregroundStyle(.secondary)
+                                Text("^[\(count) item](inflect: true)").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                         }

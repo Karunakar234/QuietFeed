@@ -697,7 +697,13 @@ struct HomeScreen: View {
             }
         }
         .sheet(item: $shelf) { selected in
-            NavigationStack { LibraryShelfScreen(scope: selected) }
+            NavigationStack {
+                LibraryShelfScreen(scope: selected)
+                    .toolbar {
+                        // The sheet's own way out; the shelf is also pushed inside Library, which has Back.
+                        ToolbarItem(placement: .topBarLeading) { Button("Done") { shelf = nil } }
+                    }
+            }
         }
         .alert("Connect to the internet to continue", isPresented: $showOffline) {
             Button("OK", role: .cancel) {}

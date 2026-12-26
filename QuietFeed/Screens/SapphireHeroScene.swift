@@ -1,5 +1,6 @@
 #if os(iOS)
 import CoreMotion
+import Metal
 import SceneKit
 import SwiftUI
 import UIKit
@@ -51,6 +52,8 @@ struct SapphireHeroScene: View {
                 Color.clear
                     .overlay { Image("SapphireHero").resizable().scaledToFill() }
                     .clipped()
+            } else if quality == .frozen {
+                SapphireHeroFrozenFrame(headphones: headphones, exhibit: exhibit)
             } else {
                 SapphireHeroStage(quality: quality, running: active && visible && phase == .active,
                                   pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones, exhibit: exhibit)
@@ -77,6 +80,35 @@ struct SapphireHeroScene: View {
 }
 
 // MARK: - SceneKit stage
+
+/// Reduce Motion, Low Power and serious thermal state: one offscreen render at a fixed scene time, shown as
+/// an image. A live SCNView redraws on layout and its shaders advance with scn_frame.time, so the whale kept
+/// moving under Reduce Motion even with the scene paused.
+private struct SapphireHeroFrozenFrame: View {
+    let headphones: Bool
+    let exhibit: SapphireExhibit?
+    @Environment(\.displayScale) private var displayScale
+    @State private var frame: UIImage?
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .overlay { if let frame { Image(uiImage: frame).resizable() } }
+                .task(id: proxy.size) { frame = render(size: proxy.size) }
+        }
+    }
+
+    private func render(size: CGSize) -> UIImage? {
+        guard size.width > 1, size.height > 1 else { return nil }
+        let scene = SapphireHeroBuilder.makeScene(particles: 0, headphones: headphones, exhibit: exhibit, quality: .frozen)
+        scene.isPaused = true
+        let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = scene.rootNode.childNode(withName: "camera", recursively: true)
+        let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
+        return renderer.snapshot(atTime: 0, with: pixels, antialiasingMode: .multisampling4X)
+    }
+}
 
 private struct SapphireHeroStage: UIViewRepresentable {
     let quality: SapphireHeroQuality
