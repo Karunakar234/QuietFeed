@@ -592,8 +592,7 @@ struct LibraryShelfScreen: View {
         .overlay {
             if matches.isEmpty {
                 if query.isEmpty {
-                    GlassEmptyState(symbol: "rectangle.stack", title: "No items yet",
-                                    message: "Open History or Watch Later to favorite titles and make playlists.")
+                    GlassEmptyState(symbol: "rectangle.stack", title: "No items yet", message: emptyMessage)
                         .padding(Space.s16)
                 } else { ContentUnavailableView.search(text: query) }
             }
@@ -615,6 +614,15 @@ struct LibraryShelfScreen: View {
         .alert("Library", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(issue ?? "") }
+    }
+
+    /// Points somewhere other than the shelf being shown; Watch Later used to send people to Watch Later.
+    private var emptyMessage: LocalizedStringKey {
+        switch scope {
+        case .saved: "Use Add to Watch Later on a title to save it here."
+        case .resume: "Titles you start and don't finish appear here."
+        default: "Open History or Watch Later to favorite titles and make playlists."
+        }
     }
 
     private func play(_ item: UniversalLibraryItem) {

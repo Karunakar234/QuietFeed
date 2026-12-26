@@ -157,9 +157,13 @@ struct HomeScreen: View {
         let shouldRotate = pendingResume == nil && rotateHighlights && !voiceOverEnabled && !reduceMotion && !highlightsCollapsed
             && scenePhase == .active && session.platform == nil && entries.count > 1
         if highlightsCollapsed {
-            Button("Show highlights", systemImage: "chevron.down") { highlightsCollapsed = false }
-                .frame(maxWidth: .infinity, minHeight: Layout.minTap)
-                .obsidianGlassSurface()
+            // The frame sits inside the label so the whole glass bar is tappable, not just its text.
+            Button { highlightsCollapsed = false } label: {
+                Label("Show highlights", systemImage: "chevron.down")
+                    .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                    .contentShape(Rectangle())
+            }
+            .obsidianGlassSurface()
         } else {
             heroContent(entries.indices.contains(highlightIndex) ? entries[highlightIndex] : entries.first)
                 .onChange(of: channel) { _, _ in highlightIndex = 0; pendingResume = nil }
@@ -430,12 +434,17 @@ struct HomeScreen: View {
             HStack {
                 Text("My apps").font(.title3.weight(.heavy)).foregroundStyle(ObsidianGlass.primaryText)
                 Spacer()
-                Button(showAllApps ? "Close" : "All apps ↗") {
+                Button {
                     channel = .all
                     platformCategory = "all"
                     launcherDestination = .all
                     showAllApps.toggle()
-                }.font(.subheadline.bold()).frame(minHeight: Layout.minTap)
+                } label: {
+                    // 44 pt hit area inside the label; a frame outside the button didn't enlarge it.
+                    Text(showAllApps ? "Close" : "All apps ↗")
+                        .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                        .contentShape(Rectangle())
+                }.font(.subheadline.bold())
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             if channelApps.isEmpty {

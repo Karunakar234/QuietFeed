@@ -515,3 +515,11 @@ test('The platform glass is unlit, mostly clear blue and premultiplied so it no 
   assert.equal(platform.match(/lightingModel = \.constant/g)?.length, 2);
   assert.doesNotMatch(platform,/physicallyBased/);
 });
+
+test('Home "All apps" and "Show highlights" put their 44 pt hit area inside the label, and Watch Later\'s empty text points elsewhere', () => {
+  assert.match(home,/Label\("Show highlights", systemImage: "chevron\.down"\)\s+\.frame\(maxWidth: \.infinity, minHeight: Layout\.minTap\)\s+\.contentShape\(Rectangle\(\)\)/);
+  assert.match(home,/Text\(showAllApps \? "Close" : "All apps ↗"\)\s+(\/\/[^\n]*\s+)?\.frame\(minWidth: Layout\.minTap, minHeight: Layout\.minTap\)\s+\.contentShape\(Rectangle\(\)\)/);
+  assert.doesNotMatch(home,/\}\.font\(\.subheadline\.bold\(\)\)\.frame\(minHeight: Layout\.minTap\)/);
+  const library = read('Screens/UniversalLibraryScreen.swift');
+  assert.match(library,/case \.saved: "Use Add to Watch Later on a title to save it here\."/);
+});
