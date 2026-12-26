@@ -18,9 +18,8 @@
   function visible(node) {
     return !!node && node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
   }
-  function shownDialog(node) {
-    return visible(node) && !node.closest('[hidden],[inert],[aria-hidden="true"]') &&
-      node.getBoundingClientRect().height > 0;
+  function blocksHeader(node) {
+    return visible(node) && node.getBoundingClientRect().height > 0 && shownDialog(node);
   }
   const candidates = 'a[href], button, [role="button"], input, [role="searchbox"], [slot]';
   function eligible(node) {
@@ -59,11 +58,11 @@
   }
   let frame = 0;
   function schedule() {
-    if (pending || document.hidden) return;
+    if (pending || !window.document || document.hidden) return;
     pending = true;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      if (document.hidden) { pending = false; return; }
+      if (!window.document || document.hidden) { pending = false; return; }
       sync();
     });
   }
@@ -80,7 +79,7 @@
     press(kind) {
       if (kind !== 'menu' && kind !== 'search') return false;
       const dialogs='dialog[open],[aria-modal="true"],[role="dialog"],[role="alertdialog"]';
-      if (Array.from(document.querySelectorAll(dialogs)).some(shownDialog)) return false;
+      if (Array.from(document.querySelectorAll(dialogs)).some(blocksHeader)) return false;
       sync();
       const control = kind === 'menu' ? menu : search;
       if (!control) return false;

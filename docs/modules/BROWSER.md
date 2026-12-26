@@ -1,5 +1,7 @@
 # Browser
 
+Reddit's header menu uses the shared dialog check in addition to the header script's layout checks. A transparent comments sheet that still receives taps blocks the menu. Once the sheet or its wrapper is transparent and stops receiving taps, the menu becomes available again.
+
 ## QF-250 — Episode shortcuts with duplicate player controls (2026-12-25)
 
 Duplicate player controls make only player-bound candidates ambiguous. When the provider also exposes a catalog destination or heading with the same label, a fresh shortcut can target it. Selection still requires the originally discovered element, so a pending player shortcut cannot switch to a catalog destination.

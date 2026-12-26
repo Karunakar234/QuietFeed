@@ -275,3 +275,17 @@ test('Reddit header waits for a fading comments sheet to stop accepting taps',t=
   assert.equal(w.__quietfeedRedditHeader.press('menu'),true);
   assert.deepEqual(events,['menu:click']);
 });
+
+test('Reddit header checks whether a transparent comments wrapper still accepts taps',t=>{
+  const {w,events}=load('https://www.reddit.com/',
+    '<header><button id="menu" aria-label="Menu"></button><input type="search"></header>'+
+    '<section style="opacity:0"><div role="dialog" aria-label="Comments" style="pointer-events:auto"></div></section>',REDDIT);
+  t.after(()=>shut(w));
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),false);
+  assert.deepEqual(events,[]);
+  const dialog=w.document.querySelector('[role="dialog"]');
+  dialog.parentElement.style.pointerEvents='none';
+  dialog.style.pointerEvents='none';
+  assert.equal(w.__quietfeedRedditHeader.press('menu'),true);
+  assert.deepEqual(events,['menu:click']);
+});

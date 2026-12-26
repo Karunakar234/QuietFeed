@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Reddit menu recovery after comments close (2026-12-25)
+
+Restore the Reddit menu shortcut after a faded comments sheet stops accepting taps.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 Added the 18-phase V6 implementation prompt and selector. Prime Video stops retrying experimental acceleration after failed settings writes or restoration, while leaving official Skip available.

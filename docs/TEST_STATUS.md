@@ -1,5 +1,9 @@
 # Test Status
 
+## Reddit menu recovery after comments close (2026-12-25)
+
+Both fading-dialog regressions failed on the baseline. The final run of `node --test --test-force-exit Tests/js/reel-app-prompts.test.js` passed 43/43 on Node 24.24.0. The preceding run had one intermittent TikTok backdrop fixture failure that passed on rerun. The separate baseline run of `rounded-content.test.js` passed 16/22. Reddit script syntax passed `node --check`. iOS build, signed-in playback and VoiceOver checks remain pending.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 Baseline 1fa69d1, Node 24 and jsdom. All three new quarantine cases failed before the change. Afterward, 87 Prime fixture tests passed in disjoint name groups and both phase selector tests passed. Zero failed or skipped. FilterEngine.js passed node --check. No Xcode build, full cross-provider run or signed-in device verification.
