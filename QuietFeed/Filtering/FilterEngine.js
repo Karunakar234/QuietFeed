@@ -45,8 +45,7 @@
     // asks the app to cover the player until the ad ends; 'strict' pauses once and asks the app to offer Leave.
     // Experimental acceleration requests a public media rate once. No stream rewriting or seeking.
     primeAdMode: 'standard',
-    primeAd: null,
-    primeReleased: false,
+    primeBreak: { phase: 'idle', ad: null },
     // Document-local. Never suppress official controls or persist failures across loads.
     primeAccelerationQuarantined: false,
     primeFrameID: null,
@@ -689,12 +688,13 @@
       if (!window.crypto || typeof window.crypto.randomUUID !== 'function') return;
       state.primeFrameID = window.crypto.randomUUID();
     }
-    var ad = state.primeAd;
+    var ad = state.primeBreak.ad;
     state.primeFrameLastReport = now;
     var seconds = ad && ad.mode === 'conceal' && typeof ad.seconds === 'number' ? ad.seconds : 0;
     post({ type: 'primeFrameAdState', frameID: state.primeFrameID,
       covered: !!(ad && ad.mode === 'conceal'),
       stopped: !!(ad && ad.stopped && !ad.resumeRequested),
+      stopID: ad && ad.stopped && !ad.resumeRequested ? ad.stopID : null,
       seconds: seconds });
   }
 
@@ -738,20 +738,38 @@
     return state.primePlayer;
   }
 
-  // A temporary media gap is not evidence that the break ended.
+  // Only this reducer changes break ownership. Publish recovery before calling
+  // provider code so a synchronous callback cannot reclaim an outgoing transaction.
+  function primeTransition(event, transaction) {
+    var current = state.primeBreak;
+    switch (event) {
+      case 'confirm':
+        if (current.phase !== 'idle' && current.phase !== 'suspected') return current;
+        return { phase: 'confirmed', ad: null };
+      case 'claim':
+        return current.phase === 'confirmed' ? { phase: 'intervening', ad: transaction } : current;
+      case 'recover': return { phase: 'recovering', ad: null };
+      case 'release': return { phase: 'released', ad: null };
+      case 'gap':
+        // A missing element neither proves content resumed nor cancels Show Player.
+        return current.phase === 'released' || current.phase === 'idle' ? current :
+          { phase: 'suspected', ad: null };
+      case 'reset': return { phase: 'idle', ad: null };
+      default: return current;
+    }
+  }
   function primeRelease(reason) {
-    state.primeReleased = true;
-    primeEndAd(reason);
+    primeEndAd(reason, 'release');
   }
   function primeHandleAd(skipVisible, countdown) {
-    if (state.primeReleased) return;
+    if (state.primeBreak.phase !== 'confirmed' && state.primeBreak.phase !== 'intervening') return;
     var now = performance.now();
-    var ad = state.primeAd;
+    var ad = state.primeBreak.ad;
     if (ad && now - ad.startedAt >= STALE_AD_MS) { primeRelease('stale'); return; }
-    if (state.primeAdMode === 'standard') { primeEndAd('standard'); return; }
+    if (state.primeAdMode === 'standard') return;
     // Give an official Skip a short opportunity to succeed before starting a new cover.
     // Once covered, keep the cover until the ad signal clears (not merely a visible Skip).
-    if (skipVisible && !state.primeAd && state.lastSkipAt &&
+    if (skipVisible && !state.primeBreak.ad && state.lastSkipAt &&
         Date.now() - state.lastSkipAt < AD_SKIP_SUPPRESS_MS && !state.primeSkipUnconfirmed) return;
     if (skipVisible && state.primeAdMode === 'strict') {
       // Do not fight the provider's control or automatically resume a paused player.
@@ -760,8 +778,10 @@
     }
     var media = state.primeMedia && state.primeMedia.isConnected && !state.primeMedia.ended ? state.primeMedia : null;
     if (!ad) {
-      ad = state.primeAd = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false,
+      ad = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false,
         seconds: countdown === null ? 0 : countdown };
+      state.primeBreak = primeTransition('claim', ad);
+      if (state.primeBreak.ad !== ad) return;
       if (ad.mode === 'conceal') {
         adMetric('concealRequested', true);
         post({ type: 'primeAdCover', active: true, seconds: ad.seconds });
@@ -821,12 +841,20 @@
     // An ad may be detected before the player starts. Wait for actual playback,
     // and remember the exact element paused by this mode.
     if (ad.mode === 'strict' && !ad.stopped && media && !media.paused) {
-      media.pause();
-      ad.stopped = true;
+      if (!window.crypto || typeof window.crypto.randomUUID !== 'function') return;
+      ad.stopID = window.crypto.randomUUID();
       ad.stoppedMedia = media;
       ad.stoppedPlayer = state.primePlayer;
       ad.stoppedSource = media.currentSrc;
-      post({ type: 'primeAdStop', active: true });
+      try { media.pause(); } catch (e) { if (state.primeBreak.ad === ad) primeRelease('pause-failed'); return; }
+      if (state.primeBreak.ad !== ad) return;
+      if (!media.paused || !media.isConnected || media.ended || media.currentSrc !== ad.stoppedSource ||
+          primePlayerFor(media) !== ad.stoppedPlayer || !primeStillAdvertising(ad.stoppedPlayer)) {
+        primeRelease('pause-invalidated');
+        return;
+      }
+      ad.stopped = true;
+      post({ type: 'primeAdStop', active: true, stopID: ad.stopID });
       primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
     }
     if (ad.mode === 'conceal') {
@@ -920,16 +948,21 @@
     });
     ad.saved = [];
   }
-  function primeEndAd(reason) {
-    var ad = state.primeAd;
-    if (!ad) return;
-    state.primeAd = null;
-    reportPrimeFrame(true);
-    primeRestoreAcceleration(ad, reason);
-    primeRestoreAudio(ad);
-    if (ad.mode === 'conceal') post({ type: 'primeAdCover', active: false });
-    if (ad.stopped) post({ type: 'primeAdStop', active: false });
-    primeLog({ event: 'handling-end', mode: ad.mode, reason: reason, outcome: 'not-removed' });
+  function primeEndAd(reason, event) {
+    var ad = state.primeBreak.ad;
+    var next = primeTransition(event || 'reset');
+    if (!ad) { state.primeBreak = next; return; }
+    var recovery = state.primeBreak = primeTransition('recover');
+    try {
+      reportPrimeFrame(true);
+      primeRestoreAcceleration(ad, reason);
+      primeRestoreAudio(ad);
+      if (ad.mode === 'conceal') post({ type: 'primeAdCover', active: false });
+      if (ad.stopped && !ad.resumeRequested) post({ type: 'primeAdStop', active: false, stopID: ad.stopID });
+      primeLog({ event: 'handling-end', mode: ad.mode, reason: reason, outcome: 'not-removed' });
+    } finally {
+      if (state.primeBreak === recovery) state.primeBreak = next;
+    }
   }
 
   function findSpotifyAdLabel(root) {
@@ -1164,7 +1197,6 @@
       // How long the ad was on screen, in whole seconds; no clock time or media position.
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
       if (isPrimeVideo) {
-        state.primeReleased = false;
         primeEndAd('ad-ended');
         state.primeSkipUnconfirmed = false;
         state.primeSkipAttempts = 0;
@@ -1192,6 +1224,10 @@
       return;
     }
 
+    if (isPrimeVideo) {
+      state.primeBreak = primeTransition('confirm');
+      if (state.primeBreak.phase === 'recovering') return;
+    }
     var skipSelector =
       '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, ' +
       '.ytp-ad-skip-button-slot button, button[class*="skip" i], ' +
@@ -1246,11 +1282,11 @@
       (find('video, audio', scope) || find('video, audio')));
     var startingPrimeAd = isPrimeVideo && !state.adStartedAt;
     var needsPrimeCountdown = startingPrimeAd && state.adDiagnostics ||
-      isPrimeVideo && state.primeAdMode === 'accelerate' && !state.primeReleased &&
-        !state.primeAccelerationQuarantined && !(state.primeAd && state.primeAd.accelerationRejected) ||
+      isPrimeVideo && state.primeAdMode === 'accelerate' && state.primeBreak.phase !== 'released' &&
+        !state.primeAccelerationQuarantined && !(state.primeBreak.ad && state.primeBreak.ad.accelerationRejected) ||
       isPrimeVideo && state.primeAdMode === 'conceal' &&
-      !state.primeReleased && (!state.primeAd ||
-        performance.now() - (state.primeAd.lastCoverHeartbeat || state.primeAd.startedAt) >= PRIME_COVER_HEARTBEAT_MS);
+      state.primeBreak.phase !== 'released' && (!state.primeBreak.ad ||
+        performance.now() - (state.primeBreak.ad.lastCoverHeartbeat || state.primeBreak.ad.startedAt) >= PRIME_COVER_HEARTBEAT_MS);
     var primeSeconds = needsPrimeCountdown ? primeCountdown(primeLabel, scope) : null;
     if (!state.adStartedAt) {
       state.adStartedAt = now;
@@ -1293,10 +1329,30 @@
       // Each control is pressed once; the ad check runs every half second while the ad is up.
       if (isPrimeVideo) state.primeSkipAttempts++;
       if (genericProvider) state.adMetricFlags.genericSkipAttempted = true;
-      skip.click();
-      state.lastSkipTarget = skip;
-      state.lastSkipAt = now;
-      state.awaitingRecovery = true;
+      if (isPrimeVideo) {
+        var owner = state.primeBreak;
+        var originalMedia = state.primeMedia;
+        state.lastSkipTarget = skip;
+        state.lastSkipAt = now;
+        state.awaitingRecovery = true;
+        skip.click();
+        // A provider can replace its player or end the break inside click().
+        if (state.primeBreak !== owner || state.primePageSuspended) return;
+        if (!originalMedia || !originalMedia.isConnected || originalMedia.ended ||
+            state.primeMedia !== originalMedia || primePlayerFor(originalMedia) !== player) {
+          primeEndAd('skip-replacement', 'gap');
+          return;
+        }
+        if (!primeStillAdvertising(player)) {
+          primeEndAd('skip-cleared');
+          return;
+        }
+      } else {
+        skip.click();
+        state.lastSkipTarget = skip;
+        state.lastSkipAt = now;
+        state.awaitingRecovery = true;
+      }
     }
 
     // Strict Ad-Free Mode: an ad with nothing to press is reported to the app, which offers a way out for as
@@ -1388,7 +1444,7 @@
     var genericScope = generic ? genericPlayerScope(playingMedia()) : null;
     if (!(generic ? genericScope : mightBePlayingAd())) {
       if (generic && state.playedMedia && (!state.playedMedia.isConnected || state.playedMedia.ended)) state.playedMedia = null;
-      primeEndAd('media-missing');
+      if (PRIME_HOST.test(location.hostname)) primeEndAd('media-missing', 'gap');
       if (PRIME_HOST.test(location.hostname)) {
         state.primePlayer = null;
         state.primeMedia = null;
@@ -2011,13 +2067,12 @@
       if (mode !== 'conceal' && mode !== 'strict' && mode !== 'accelerate') mode = 'standard';
       if (mode === state.primeAdMode) return;
       primeEndAd('mode-changed');
-      state.primeReleased = false;
       state.primeAdMode = mode;
       if (typeof location !== 'undefined' && PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
     },
     // Explicit recovery: reveal the provider player for this break without altering playback.
     primeRevealPlayer: function () {
-      if (!PRIME_HOST.test(location.hostname) || !state.primeAd || state.primeAd.mode !== 'conceal') return;
+      if (!PRIME_HOST.test(location.hostname) || !state.primeBreak.ad || state.primeBreak.ad.mode !== 'conceal') return;
       primeRelease('user-reveal');
     },
     // Native settings are revisioned so a delayed frame command cannot override a newer choice.
@@ -2036,9 +2091,9 @@
       updateAdSkipping();
     },
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
-    primeResume: function () {
-      var ad = state.primeAd;
-      if (!ad || ad.mode !== 'strict' || !ad.stopped || ad.resumeRequested || state.primePageSuspended) return;
+    primeResume: function (stopID) {
+      var ad = state.primeBreak.ad;
+      if (!ad || ad.stopID !== stopID || ad.mode !== 'strict' || !ad.stopped || ad.resumeRequested || state.primePageSuspended) return;
       var media = ad.stoppedMedia;
       if (performance.now() - ad.startedAt >= STALE_AD_MS || !media || !media.isConnected ||
           media.ended || media !== state.primeMedia || primePlayerFor(media) !== ad.stoppedPlayer ||
@@ -2049,13 +2104,17 @@
       // Consume before play(), which can synchronously reenter the bridge.
       ad.resumeRequested = true;
       reportPrimeFrame(true);
-      if (media && media.isConnected && !media.ended && media.paused) {
-        media.play().then(function () { primeLog({ event: 'strict-resume', result: 'played' }); },
-          function (e) { primeLog({ event: 'strict-resume', result: 'failed', error: (e && e.name) || 'unknown' }); });
-      } else {
-        primeLog({ event: 'strict-resume', result: media ? 'already-playing' : 'no-media' });
+      post({ type: 'primeAdStop', active: false, stopID: stopID });
+      if (state.primeBreak.ad !== ad || !media.paused) return;
+      try {
+        Promise.resolve(media.play()).then(function () {
+          if (state.primeBreak.ad === ad) primeLog({ event: 'strict-resume', result: 'played' });
+        }, function () {
+          if (state.primeBreak.ad === ad) primeLog({ event: 'strict-resume', result: 'failed' });
+        });
+      } catch (e) {
+        if (state.primeBreak.ad === ad) primeLog({ event: 'strict-resume', result: 'failed' });
       }
-      post({ type: 'primeAdStop', active: false });
     },
     setStrictAdFree: function (on) {
       if (state.strictAdFree === !!on) return;
@@ -2094,7 +2153,6 @@
           if (state.strictReported) post({ type: 'adNotice', active: false });
           state.strictReported = false;
         }
-        state.primeReleased = false;
         primeEndAd('leave');
         if (window !== window.top && state.primeFrameID && PRIME_HOST.test(location.hostname)) post({ type: 'primeFrameGone', frameID: state.primeFrameID });
         if (/(^|\.)spotify\.com$/.test(location.hostname)) restoreMedia();

@@ -483,7 +483,7 @@ test('Prime Strict: an ad without Skip is paused once; resuming never pauses it 
   await tick(1300);
   assert.equal(page.pauses(), 1);
   assert.deepEqual(page.msgs('primeAdStop').map(m => m.active), [true]);
-  page.window.__stillfeed.primeResume();
+  page.window.__stillfeed.primeResume(currentStop(page));
   page.media.paused = false;
   await tick(2300);
   assert.equal(page.pauses(), 1, 'no pause loop');
@@ -1256,7 +1256,7 @@ test('Prime safety: strict resume cannot play a replacement', async () => {
     next.play = async () => { plays++; };
     page.media.replaceWith(next);
     await tick(1250);
-    page.window.__stillfeed.primeResume();
+    page.window.__stillfeed.primeResume(currentStop(page));
     assert.equal(plays, 0);
   } finally { page.close(); }
 });
@@ -1267,8 +1267,8 @@ test('Prime safety: strict resume is single use even while play is pending', asy
     await tick(1250);
     let plays = 0;
     page.media.play = () => { plays++; return new Promise(() => {}); };
-    page.window.__stillfeed.primeResume();
-    page.window.__stillfeed.primeResume();
+    page.window.__stillfeed.primeResume(currentStop(page));
+    page.window.__stillfeed.primeResume(currentStop(page));
     assert.equal(plays, 1);
   } finally { page.close(); }
 });
@@ -1295,7 +1295,7 @@ test('Prime safety: strict resume rechecks the ad before the next observer tick'
     let plays = 0;
     page.media.play = async () => { plays++; };
     endAd(page);
-    page.window.__stillfeed.primeResume();
+    page.window.__stillfeed.primeResume(currentStop(page));
     assert.equal(plays, 0);
     assert.equal(page.msgs('primeAdStop').at(-1).active, false);
   } finally { page.close(); }
@@ -1378,3 +1378,86 @@ for (const failure of ['request', 'restore', 'mute']) {
     } finally { page.close(); }
   });
 }
+
+function currentStop(page) {
+  return page.msgs('primeAdStop').filter(m => m.active).at(-1)?.stopID;
+}
+
+test('Prime coordinator: delayed Watch ad cannot resume a later break on the same video', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    const first = currentStop(page);
+    const label = page.root.getElementById('label');
+    const parent = label.parentElement;
+    label.remove();
+    page.media.paused = false;
+    await tick(1250);
+    parent.append(label);
+    await tick(1250);
+    assert.equal(page.pauses(), 2);
+    let plays = 0;
+    page.media.play = async () => { plays++; };
+    const api = page.window.__stillfeed;
+    api.primeResume(first);
+    api.primeResume();
+    assert.equal(plays, 0);
+    const second = currentStop(page);
+    assert.equal(typeof second, 'string');
+    assert.notEqual(first, second);
+    api.primeResume(second);
+    api.primeResume(second);
+    assert.equal(plays, 1);
+  } finally { page.close(); }
+});
+
+test('Prime coordinator: reentrant mode change during pause cancels the pending stop', async () => {
+  const page = modePlayer('strict');
+  try {
+    let pauses = 0;
+    page.media.pause = () => {
+      pauses++;
+      page.media.paused = true;
+      page.window.__stillfeed.setPrimeAdMode('standard');
+    };
+    await tick(1250);
+    assert.equal(pauses, 1);
+    assert.ok(!page.msgs('primeAdStop').some(m => m.active));
+  } finally { page.close(); }
+});
+
+test('Prime coordinator: Skip ending a concealed break clears the cover in the click turn', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    assert.equal(page.media.muted, true);
+    const button = page.document.createElement('button');
+    button.textContent = 'Skip Ad';
+    button.onclick = () => { endAd(page); button.remove(); };
+    page.media.parentElement.append(button);
+    let observed;
+    const click = button.click.bind(button);
+    button.click = () => {
+      click();
+      page.window.queueMicrotask(() => { observed = page.media.muted; });
+    };
+    await tick(1250);
+    assert.equal(observed, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime coordinator: resume closes its own stop before a synchronous player teardown', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    const id = currentStop(page);
+    assert.equal(typeof id, 'string');
+    page.media.play = () => {
+      page.window.__stillfeed.setPrimeAdMode('standard');
+      throw new Error('synthetic player teardown');
+    };
+    page.window.__stillfeed.primeResume(id);
+    assert.deepEqual(page.msgs('primeAdStop').map(m => [m.active, m.stopID]), [[true, id], [false, id]]);
+  } finally { page.close(); }
+});

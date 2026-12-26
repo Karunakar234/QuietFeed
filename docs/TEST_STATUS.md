@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.03 Prime break coordination (2026-12-25)
+
+Baseline 51775a8. Three new coordinator cases failed on the baseline. Node 24 with jsdom passed 90 Prime cases in disjoint groups. A fourth regression exposed synchronous teardown during resume. After adjusting cleanup, reran all nine coordinator and Strict cases including that regression. In total 91 distinct Prime cases and two phase-selector tests passed, zero skipped or failed in the final checks. Syntax check passed. No native build, full cross-provider run or signed-in device testing.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 Baseline 1fa69d1, Node 24 and jsdom. All three new quarantine cases failed before the change. Afterward, 87 Prime fixture tests passed in disjoint name groups and both phase selector tests passed. Zero failed or skipped. FilterEngine.js passed node --check. No Xcode build, full cross-provider run or signed-in device verification.

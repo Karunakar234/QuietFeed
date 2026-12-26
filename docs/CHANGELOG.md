@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.03 Prime break coordination (2026-12-25)
+
+Prime break ownership now follows one transition function. A Skip that immediately clears the ad releases concealment in the same turn. An old Strict resume cannot start a later break on the same video.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 Added the 18-phase V6 implementation prompt and selector. Prime Video stops retrying experimental acceleration after failed settings writes or restoration, while leaving official Skip available.

@@ -1,5 +1,9 @@
 # Ad Handling
 
+## V6.03 Prime break coordination (2026-12-25)
+
+FilterEngine.js tracks idle, suspected (media gap), confirmed, intervening, recovering and released break states. Recovery detaches the old transaction before restoring properties. A temporary gap preserves a user release. Recheck media after synchronous Skip and pause callbacks. A Strict stop issues an ephemeral stopID through primeAdStop and child frame state. Any caller must capture it when presenting Watch ad and return that same value to primeResume(stopID). Never look up a newer token at delivery. Untagged, repeated or stale commands are ignored. Current WebModel selects Standard or experimental acceleration only. Historical Strict UI notes below do not establish current availability.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 See the [V6 register](../prompts/QUIETFEED_V6.md). A failed acceleration request, silent mute rejection or failed restore disables experimental acceleration for the current document only. Original controls remain available. A failed browser setter may leave the player changed until the user or provider resets it. Normal pauses, user changes and player replacement alone do not quarantine a capability.

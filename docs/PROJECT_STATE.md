@@ -1,5 +1,9 @@
 # Project State
 
+## V6.03 Prime break coordination (2026-12-25)
+
+V6.03 page-level break transitions are in FilterEngine.js. The active WebModel selects Standard or opt-in experimental acceleration. Strict and Conceal are script paths tested in fixtures. This change does not expose new controls on iOS. Next is V6.04 action validation.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 [V6 architecture and implementation prompt](prompts/QUIETFEED_V6.md) tracks implementation and validation separately. Prime experimental acceleration now stops for the current document after rejected rate or mute writes or a failed restoration. Official Skip remains eligible. The full V6 rollout is outstanding.

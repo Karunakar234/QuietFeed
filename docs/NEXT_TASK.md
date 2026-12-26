@@ -1,8 +1,8 @@
 # Next Task
 
-## Prime Video V6 plan and acceleration isolation (2026-12-25)
+## V6.03 Prime break coordination (2026-12-25)
 
-For Prime playback, continue [V6 architecture and implementation prompt](prompts/QUIETFEED_V6.md) at V6.03. Start with a regression for a stale command arriving during a later break, then consolidate transition ownership in the existing coordinator. Keep the device checks below open.
+Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.04. Reproduce conflicting Prime players and duplicate eligible Skip controls. Revalidate identity and evidence immediately before each action. Keep native device work separate.
 
 ## Prime Video playback safeguards (2026-12-25)
 
