@@ -8,6 +8,12 @@ struct SapphireHeroQualityTests {
     @MainActor @Test func providerModelsHaveDepthAndIndependentNodes() throws {
         for id in ["netflix", "amazon_prime", "disney_plus", "hulu", "hbo_max", "paramount_plus", "peacock", "tubi"] {
             let scene = try #require(SapphireExhibit(id))
+            let stage = SCNScene()
+            scene.illuminate(stage)
+            #expect(stage.background.contents != nil)
+            #expect(stage.lightingEnvironment.contents != nil)
+            let rim = stage.rootNode.childNode(withName: "providerRim", recursively: false)
+            #expect(rim?.light != nil)
             let model = scene.model()
             #expect(!model.childNodes.isEmpty)
             let bounds = model.boundingBox

@@ -24,6 +24,95 @@ enum SapphireExhibit: String {
         }
     }
 
+    /// One texture per mounted scene, shared by the backdrop and reflective materials.
+    /// The colours are authored in sRGB to keep the lighting stable across appearances.
+    private var skyColors: (UInt32, UInt32, UInt32) {
+        switch self {
+        case .citadel: (0x787CBC, 0xFFD2A0, 0xDC899F)
+        case .skybound: (0x769BEC, 0xF4DBFF, 0xA7C3FC)
+        case .ocean: (0x8AE8FF, 0x167FBE, 0x09245B)
+        case .islands: (0x73C2FA, 0xFFE4C4, 0x35BBC5)
+        case .eclipse: (0x100F3A, 0x7050AF, 0xE3A7F7)
+        case .summit: (0x6791E2, 0xFFD8EC, 0xD7E7FF)
+        case .stadium: (0x18174C, 0x6975D7, 0x27296F)
+        case .dunes: (0x8679CD, 0xFFCAA5, 0xBC626E)
+        }
+    }
+
+    var usesClouds: Bool {
+        switch self {
+        case .ocean, .stadium, .eclipse, .dunes: false
+        default: true
+        }
+    }
+
+    func illuminate(_ scene: SCNScene) {
+        func color(_ rgb: UInt32) -> UIColor {
+            UIColor(red: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+                    blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        }
+        let (zenith, horizon, floor) = skyColors
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let sky = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: format).image { target in
+            let cg = target.cgContext
+            let stops = [color(zenith), color(horizon), color(floor)].map { $0.cgColor } as CFArray
+            if let ramp = CGGradient(colorsSpace: nil, colors: stops, locations: [0, 0.61, 1]) {
+                cg.drawLinearGradient(ramp, start: .zero, end: CGPoint(x: 0, y: 512), options: [])
+            }
+            func flare(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ tint: UIColor) {
+                let point = CGPoint(x: x, y: y)
+                let colors = [tint.cgColor, tint.withAlphaComponent(0).cgColor] as CFArray
+                if let fade = CGGradient(colorsSpace: nil, colors: colors, locations: [0, 1]) {
+                    cg.drawRadialGradient(fade, startCenter: point, startRadius: 0,
+                                          endCenter: point, endRadius: size, options: [])
+                }
+            }
+            switch self {
+            case .ocean:
+                flare(172, 0, 215, .white)
+                for i in 0..<12 {
+                    let x = CGFloat(i * 38)
+                    cg.beginPath()
+                    cg.move(to: CGPoint(x: x, y: 0))
+                    cg.addLine(to: CGPoint(x: x + 6, y: 0))
+                    cg.addLine(to: CGPoint(x: 1.9*x - 130, y: 450))
+                    cg.addLine(to: CGPoint(x: 1.9*x - 181, y: 450))
+                    cg.closePath()
+                    cg.saveGState()
+                    cg.clip()
+                    flare(x, 0, 430, UIColor.white.withAlphaComponent(0.22))
+                    cg.restoreGState()
+                }
+            case .eclipse:
+                flare(248, 227, 160, color(0xFFA4D5))
+                for i in 0..<105 {
+                    flare(CGFloat(i * 293 % 512), CGFloat((i*i * 17 + i*71) % 422), i % 9 == 0 ? 3 : 1.3, .white)
+                }
+            case .stadium:
+                for x: CGFloat in [48, 464] {
+                    flare(x, 108, 148, color(0xCBE3FF))
+                    for i in 0..<7 { flare(x + CGFloat(i-3)*12, 108, 9, .white) }
+                }
+            default:
+                flare(87, 242, 178, color(0xFFECC7))
+                flare(87, 242, 32, .white)
+            }
+        }
+        scene.background.contents = sky
+        scene.lightingEnvironment.contents = sky
+        scene.lightingEnvironment.intensity = 0.42
+        let rim = SCNNode()
+        rim.name = "providerRim"
+        rim.light = SCNLight()
+        rim.light?.type = .omni
+        rim.light?.color = color(horizon)
+        rim.light?.intensity = 480
+        rim.position = SCNVector3(-2.6, 2.3, -2.4)
+        scene.rootNode.addChildNode(rim)
+    }
+
     func model() -> SCNNode {
         let group = SCNNode()
         group.name = rawValue
@@ -68,6 +157,9 @@ enum SapphireExhibit: String {
                 let satellite = SapphireHeroBuilder.makeIsland(seed: 3, waterfall: false)
                 satellite.position = SCNVector3(side * 1.18, side * 0.38, -0.35)
                 satellite.scale = SCNVector3(0.23, 0.23, 0.23)
+                let drift = SCNAction.moveBy(x: 0, y: CGFloat(side) * 0.11, z: 0, duration: side > 0 ? 3.4 : 4.6)
+                drift.timingMode = .easeInEaseOut
+                satellite.runAction(.repeatForever(.sequence([drift, drift.reversed()])))
                 group.addChildNode(satellite)
             }
         case .citadel:
@@ -76,6 +168,15 @@ enum SapphireExhibit: String {
                 for depth: Float in [-1, 1] {
                     piece(SCNCylinder(radius: 0.24, height: 1.35), gold, side, -0.14, depth * 0.44)
                     piece(SCNCone(topRadius: 0, bottomRadius: 0.3, height: 0.52), coral, side, 0.79, depth * 0.44)
+                }
+            }
+            for side: Float in [-1, 1] {
+                for i in -3...3 {
+                    piece(SCNBox(width: 0.13, height: 0.18, length: 0.13, chamferRadius: 0.015),
+                          gold, Float(i) * 0.22, -0.14, side * 0.48)
+                }
+                for x: Float in [-0.24, 0, 0.24] {
+                    piece(SCNCapsule(capRadius: 0.055, height: 0.24), .systemIndigo, x, 0.32, side * 0.4)
                 }
             }
             piece(SCNBox(width: 0.85, height: 1, length: 0.8, chamferRadius: 0.05), .white, 0, 0.19, 0)
@@ -89,7 +190,12 @@ enum SapphireExhibit: String {
                 ring.eulerAngles = SCNVector3(0.13, 0, -0.27)
                 ring.geometry?.firstMaterial?.emission.intensity = 0.72
             }
-            piece(SCNSphere(radius: 0.18), ice, 1.04, 0.91, -0.3)
+            let orbit = SCNNode()
+            let moon = piece(SCNSphere(radius: 0.18), ice, 1.04, 0.91, -0.3)
+            moon.removeFromParentNode()
+            orbit.addChildNode(moon)
+            orbit.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 26)))
+            group.addChildNode(orbit)
         case .summit:
             ridge(-0.84, -0.25, 1.42, 0.68, .systemBlue)
             ridge(0.88, -0.32, 1.66, 0.67, .systemIndigo)
@@ -105,21 +211,47 @@ enum SapphireExhibit: String {
                 leaf.eulerAngles.y = -angle
             }
             _ = oval(coral, at: SCNVector3(0.62,-0.5,0.35), scale: SCNVector3(0.45,0.12,0.15))
-            piece(SCNCone(topRadius: 0, bottomRadius: 0.36, height: 0.92), .white, 0.62, 0.02, 0.35).scale.z = 0.11
+            piece(SCNCylinder(radius: 0.016, height: 1.02), gold, 0.64, 0.02, 0.35)
+            for sign: CGFloat in [-1, 1] {
+                let sail = UIBezierPath()
+                sail.move(to: CGPoint(x: sign * 0.025, y: -0.36))
+                sail.addLine(to: CGPoint(x: sign * 0.025, y: sign < 0 ? 0.49 : 0.24))
+                sail.addQuadCurve(to: CGPoint(x: sign * 0.34, y: -0.36),
+                                  controlPoint: CGPoint(x: sign * 0.15, y: -0.12))
+                sail.close()
+                piece(SCNShape(path: sail, extrusionDepth: 0.018), sign < 0 ? .white : ice, 0.64, 0, 0.35)
+            }
         case .dunes:
             piece(SCNSphere(radius: 0.57), gold, 0.52, 0.46, -0.58)
+            // Cross-sections with a steep lee face and a winding crest.
             for i in 0..<4 {
-                let sign: Float = i.isMultiple(of: 2) ? 1 : -1
-                let dune = oval(i.isMultiple(of: 2) ? gold : coral,
-                                at: SCNVector3(sign * 0.26, -0.24 - Float(i)*0.17, Float(i)*0.39 - 0.59),
-                                scale: SCNVector3(1.39,0.38,0.46))
-                dune.eulerAngles.z = sign * 0.23
+                let path = UIBezierPath()
+                let slope: CGFloat = i.isMultiple(of: 2) ? 1 : -1
+                path.move(to: CGPoint(x: -1.44, y: -0.22))
+                path.addCurve(to: CGPoint(x: slope * 0.43, y: 0.43),
+                              controlPoint1: CGPoint(x: -1.1, y: 0.36),
+                              controlPoint2: CGPoint(x: -0.5, y: 0.06))
+                path.addQuadCurve(to: CGPoint(x: 1.44, y: -0.22), controlPoint: CGPoint(x: 1.13, y: 0.12))
+                path.close()
+                let ridge = SCNShape(path: path, extrusionDepth: 0.52)
+                ridge.chamferRadius = 0.055
+                let dune = piece(ridge, i.isMultiple(of: 2) ? gold : coral, 0, -0.24 - Float(i)*0.17, Float(i)*0.42 - 0.63)
+                dune.eulerAngles.y = Float(slope) * 0.15
             }
         case .stadium:
             for i in 0..<4 {
                 let rim = piece(SCNTorus(ringRadius: 1 + CGFloat(i)*0.11, pipeRadius: 0.075),
                                 i.isMultiple(of: 2) ? ice : .systemIndigo, 0, -0.83 + Float(i)*0.13, 0)
                 rim.scale.z = 0.72
+            }
+            let field = piece(SCNCylinder(radius: 0.97, height: 0.05), .systemTeal, 0, -0.82, 0)
+            field.scale.z = 0.72
+            for side: Float in [-1, 1] {
+                piece(SCNCylinder(radius: 0.023, height: 1.34), ice, side * 1.09, 0.22, -0.48)
+                let lamps = piece(SCNBox(width: 0.49, height: 0.15, length: 0.08, chamferRadius: 0.03),
+                                  .white, side * 1.09, 0.94, -0.48)
+                lamps.geometry?.firstMaterial?.emission.intensity = 0.8
+                lamps.eulerAngles.y = -side * 0.34
             }
             let ball = oval(UIColor(red: 0.54,green: 0.19,blue: 0.09,alpha: 1), at: SCNVector3(0,0.39,0), scale: SCNVector3(0.88,0.49,0.49))
             ball.eulerAngles.z = 0.36
@@ -136,6 +268,9 @@ enum SapphireExhibit: String {
                     whale.removeAllActions()
                     whale.scale = SCNVector3(size, size, size)
                     whale.position = index == 0 ? SCNVector3(0.22, -0.24, 0) : SCNVector3(0.54, -0.85, 0.46)
+                    let swim = SCNAction.moveBy(x: -0.11, y: 0.085, z: 0.06, duration: index == 0 ? 3.9 : 2.8)
+                    swim.timingMode = .easeInEaseOut
+                    whale.runAction(.repeatForever(.sequence([swim, swim.reversed()])))
                     group.addChildNode(whale)
                 }
             }
@@ -197,6 +332,7 @@ struct SapphirePreviewSheet: View {
     @State private var pitch = -0.35
     @State private var start: CGPoint?
     @State private var paused = false
+    @State private var resetRevision = 0
     @State private var cover: UIImage?
     @State private var showingModel = true
 
@@ -221,6 +357,7 @@ struct SapphirePreviewSheet: View {
                                           sceneModel: useModel ? preview.exhibit : nil, artwork: cover ?? UIImage(named: preview.artwork),
                                           yaw: angle, pitch: pitch, spin: allowSpin && !paused && phase == .active)
                                 .id(useModel)
+                                .id(resetRevision)
                         }
                         .background(RadialGradient(colors: [Color.indigo, Color(red: 0.04, green: 0.06, blue: 0.22)],
                                                    center: .center, startRadius: 4, endRadius: 280))
@@ -248,7 +385,12 @@ struct SapphirePreviewSheet: View {
                         Button("Rotate right", systemImage: "rotate.right") { paused = true; angle += .pi / 6 }
                     }
                     .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
-                    Button("Reset view") { angle = 0; pitch = -0.35; paused = true }
+                    Button("Reset view") {
+                        angle = 0
+                        pitch = -0.35
+                        paused = true
+                        resetRevision += 1
+                    }
                     if !useModel && cover == nil {
                         Text("Showing QuietFeed artwork").font(.caption)
                     }
@@ -313,10 +455,18 @@ private struct SapphireStage: UIViewRepresentable {
         exhibit.name = "exhibit"
         mount.addChildNode(exhibit)
         if let sceneModel {
+            sceneModel.illuminate(scene)
             exhibit.addChildNode(sceneModel.model())
         } else if headphones {
+            scene.background.contents = SapphireHeroArt.sky
             exhibit.addChildNode(SapphireHeroBuilder.makeHeadphones())
-        } else if !whale || !addWhale(to: exhibit) {
+        } else if whale, let crystal = SapphireHeroBuilder.makeWhale() {
+            scene.background.contents = SapphireHeroArt.sky
+            crystal.removeAllActions()
+            crystal.scale = SCNVector3(0.93, 0.93, 0.93)
+            crystal.position = SCNVector3(0.18, -0.69, 0)
+            exhibit.addChildNode(crystal)
+        } else {
             let slab = SCNBox(width: 3.36, height: 2.1, length: 0.18, chamferRadius: 0.08)
             let surface = SCNMaterial()
             surface.name = "cover"
@@ -350,12 +500,12 @@ private struct SapphireStage: UIViewRepresentable {
             node.eulerAngles.x = 0.13
             scene.rootNode.addChildNode(node)
         }
-        for (color, x, y, z) in [(UIColor.cyan, -3, 3, 3), (UIColor.systemPink, 3, 2, -2), (UIColor.white, 1, -2, 3)] {
+        for (color, x, y, z) in [(UIColor.white, -3, 3, 3), (UIColor.systemPink, 3, 2, -2), (UIColor.cyan, 1, -2, 3)] {
             let lamp = SCNNode()
             lamp.light = SCNLight()
             lamp.light?.type = .omni
             lamp.light?.color = color
-            lamp.light?.intensity = 720
+            lamp.light?.intensity = y == 3 ? 920 : 380
             lamp.position = SCNVector3(Float(x), Float(y), Float(z))
             scene.rootNode.addChildNode(lamp)
         }
@@ -379,11 +529,10 @@ private struct SapphireStage: UIViewRepresentable {
             lift.timingMode = .easeInEaseOut
             let bob = SCNAction.sequence([lift, lift.reversed()])
             exhibit.runAction(.repeatForever(.group([arc, .repeat(bob, count: 3)])), forKey: "float")
-        } else if !spin {
-            exhibit.removeAction(forKey: "float")
-            exhibit.position = SCNVector3Zero
-            exhibit.eulerAngles = SCNVector3Zero
+
         }
+        // Pausing preserves the exhibit's presentation transform. Dragging
+        // rotates the independent mount. Only Reset rebuilds the stage.
         view.isPlaying = spin
         view.setNeedsDisplay()
     }
@@ -391,51 +540,6 @@ private struct SapphireStage: UIViewRepresentable {
     static func dismantleUIView(_ view: SCNView, coordinator: ()) {
         view.isPlaying = false
         view.scene = nil
-    }
-
-    private struct Part: Decodable {
-        let name: String
-        let vertices: [Float]
-        let normals: [Float]
-        let indices: [Int32]
-    }
-
-    private func addWhale(to parent: SCNNode) -> Bool {
-        guard let data = NSDataAsset(name: "SapphireWhale")?.data,
-              let parts = try? JSONDecoder().decode([Part].self, from: data), !parts.isEmpty else { return false }
-        func vectors(_ a: [Float]) -> [SCNVector3] {
-            stride(from: 0, to: a.count, by: 3).map { SCNVector3(a[$0], a[$0+1], a[$0+2]) }
-        }
-        for part in parts {
-            let sources = [SCNGeometrySource(vertices: vectors(part.vertices)),
-                           SCNGeometrySource(normals: vectors(part.normals))]
-            let triangles = SCNGeometryElement(indices: part.indices, primitiveType: .triangles)
-            let mesh = SCNGeometry(sources: sources, elements: [triangles])
-            let finish = SCNMaterial()
-            finish.lightingModel = .blinn
-            finish.isDoubleSided = true
-            finish.diffuse.contents = part.name == "eye" ? UIColor.black : UIColor.systemBlue
-            finish.specular.contents = UIColor.white
-            finish.emission.contents = part.name == "eye" ? UIColor.black : UIColor(red: 0.03, green: 0.13, blue: 0.38, alpha: 1)
-            mesh.materials = [finish]
-            let body = SCNNode(geometry: mesh)
-            parent.addChildNode(body)
-            if part.name != "eye", let lattice = mesh.copy() as? SCNGeometry {
-                let lines = SCNMaterial()
-                lines.fillMode = .lines
-                lines.isDoubleSided = true
-                lines.lightingModel = .constant
-                lines.diffuse.contents = UIColor.cyan
-                lines.transparency = 0.28
-                lines.writesToDepthBuffer = false
-                lattice.materials = [lines]
-                let wire = SCNNode(geometry: lattice)
-                wire.position.z = 0.004
-                wire.renderingOrder = 1
-                parent.addChildNode(wire)
-            }
-        }
-        return true
     }
 }
 #endif

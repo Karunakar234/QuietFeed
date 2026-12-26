@@ -58,7 +58,9 @@ test('iPhone exposes separate 3D preview actions without a second provider playe
   assert.equal(home.match(/SapphirePreviewButton\(preview:/g)?.length,2);
   assert.match(home,/preview3D = SapphirePreview\(title: item\?\.title/);
   assert.match(home,/sheet\(item: \$preview3D\)/);
-  assert.match(stage,/SCNGeometryElement\(indices: part.indices/);
+  assert.match(stage,/SapphireHeroBuilder\.makeWhale\(\)/);
+  assert.match(read('Screens/SapphireHeroScene.swift'), /SCNGeometryElement\(indices: part.indices/);
+  assert.doesNotMatch(stage,/fillMode = \.lines/);
   assert.match(stage,/SCNBox\(/);
   assert.match(stage,/DragGesture/);
   assert.match(stage,/!reduceMotion && !voiceOver && !reducedEffects/);
@@ -318,4 +320,17 @@ test('Watch and preview routes use registered provider scenes with an alternate 
   assert.match(home, /contextMenu \{[\s\S]*?Button\("3D Preview"/);
   assert.match(stage, /sceneModel: useModel \? preview.exhibit : nil/);
   assert.match(stage, /view.scene\?\.isPaused = !spin/);
+});
+
+test('Provider lighting is shared and water spray is limited to the breaching whale', () => {
+  const hero = read('Screens/SapphireHeroScene.swift');
+  const preview = read('Screens/SapphirePreview.swift');
+  assert.match(hero, /exhibit.illuminate\(scene\)/);
+  assert.match(preview, /sceneModel.illuminate\(scene\)/);
+  assert.match(preview, /scene.lightingEnvironment.contents = sky/);
+  assert.match(hero, /let breach = exhibit == nil && !headphones/);
+  assert.match(hero, /if breach \{[\s\S]*?splash.birthRate/);
+  assert.match(hero, /guard showBubbles else/);
+  assert.match(preview, /\.id\(resetRevision\)/);
+  assert.doesNotMatch(preview, /removeAction\(forKey: "float"\)/);
 });

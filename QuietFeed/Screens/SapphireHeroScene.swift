@@ -226,7 +226,11 @@ enum SapphireHeroBuilder {
     static func makeScene(particles: Float, headphones: Bool = false, exhibit: SapphireExhibit? = nil) -> SCNScene {
         let scene = SCNScene()
         // The sky is drawn inside the scene so translucent clouds and glass composite against it correctly.
-        scene.background.contents = SapphireHeroArt.sky
+        if let exhibit {
+            exhibit.illuminate(scene)
+        } else {
+            scene.background.contents = SapphireHeroArt.sky
+        }
         let root = scene.rootNode
 
         let rig = SCNNode()
@@ -245,9 +249,10 @@ enum SapphireHeroBuilder {
         rig.addChildNode(camera)
 
         addLights(to: root)
-        addClouds(to: root)
-        addIslands(to: root)
-        addPlatform(to: root, particles: particles)
+        if exhibit?.usesClouds != false { addClouds(to: root) }
+        if exhibit == nil { addIslands(to: root) }
+        let breach = exhibit == nil && !headphones
+        addPlatform(to: root, particles: particles, breach: breach, bubbles: breach || exhibit == .ocean)
         if let exhibit {
             let model = exhibit.model()
             model.scale = SCNVector3(1.42, 1.42, 1.42)
@@ -269,7 +274,9 @@ enum SapphireHeroBuilder {
         } else if let whale = makeWhale() {
             root.addChildNode(whale)
         }
-        addOrbit(to: root, particles: particles)
+        if exhibit != .eclipse && exhibit != .ocean {
+            addOrbit(to: root, particles: particles)
+        }
         addSparkles(to: root, particles: particles)
         return scene
     }
@@ -521,7 +528,7 @@ enum SapphireHeroBuilder {
     _surface.emission.rgb += spectral * fres * 0.3;
     """
 
-    private static func addPlatform(to root: SCNNode, particles: Float) {
+    private static func addPlatform(to root: SCNNode, particles: Float, breach: Bool, bubbles showBubbles: Bool) {
         let platform = SCNNode()
         platform.name = "platform"
         platform.position = platformCenter
@@ -590,30 +597,32 @@ enum SapphireHeroBuilder {
         water.renderingOrder = 8
         platform.addChildNode(water)
 
-        // Splash where the whale breaks the surface: droplets arc up and fall under gravity.
-        let splash = SCNParticleSystem()
-        splash.particleImage = SapphireHeroArt.droplet
-        splash.birthRate = CGFloat(90 * particles)
-        splash.particleLifeSpan = 1.3
-        splash.particleLifeSpanVariation = 0.4
-        splash.emitterShape = SCNTorus(ringRadius: 0.55, pipeRadius: 0.12)
-        splash.birthLocation = .surface
-        splash.emittingDirection = SCNVector3(0, 1, 0)
-        splash.spreadingAngle = 28
-        splash.particleVelocity = 2.1
-        splash.particleVelocityVariation = 0.9
-        splash.acceleration = SCNVector3(0, -3.8, 0)
-        splash.particleSize = 0.045
-        splash.particleSizeVariation = 0.035
-        splash.particleColor = UIColor(red: 0.85, green: 0.95, blue: 1, alpha: 0.9)
-        splash.blendMode = .screen
-        splash.isAffectedByGravity = false
-        splash.particleColorVariation = SCNVector4(0.05, 0, 0.1, 0.1)
-        let splashNode = SCNNode()
-        splashNode.position = SCNVector3(-0.15, 0.05, 0.1)
-        splashNode.addParticleSystem(splash)
-        platform.addChildNode(splashNode)
-
+        if breach {
+            // Splash where the whale breaks the surface: droplets arc up and fall under gravity.
+            let splash = SCNParticleSystem()
+            splash.particleImage = SapphireHeroArt.droplet
+            splash.birthRate = CGFloat(90 * particles)
+            splash.particleLifeSpan = 1.3
+            splash.particleLifeSpanVariation = 0.4
+            splash.emitterShape = SCNTorus(ringRadius: 0.55, pipeRadius: 0.12)
+            splash.birthLocation = .surface
+            splash.emittingDirection = SCNVector3(0, 1, 0)
+            splash.spreadingAngle = 28
+            splash.particleVelocity = 2.1
+            splash.particleVelocityVariation = 0.9
+            splash.acceleration = SCNVector3(0, -3.8, 0)
+            splash.particleSize = 0.045
+            splash.particleSizeVariation = 0.035
+            splash.particleColor = UIColor(red: 0.85, green: 0.95, blue: 1, alpha: 0.9)
+            splash.blendMode = .screen
+            splash.isAffectedByGravity = false
+            splash.particleColorVariation = SCNVector4(0.05, 0, 0.1, 0.1)
+            let splashNode = SCNNode()
+            splashNode.position = SCNVector3(-0.15, 0.05, 0.1)
+            splashNode.addParticleSystem(splash)
+            platform.addChildNode(splashNode)
+        }
+        guard showBubbles else { return }
         // Bubbles drifting up around the whale.
         let bubbles = SCNParticleSystem()
         bubbles.particleImage = SapphireHeroArt.bubble
