@@ -24,7 +24,7 @@ enum SapphireExhibit: String {
         }
     }
 
-    /// One texture per mounted scene, shared by the backdrop and reflective materials.
+    /// Generate the backdrop and a matching panoramic reflection map once per scene.
     /// The colours are authored in sRGB to keep the lighting stable across appearances.
     private var skyColors: (UInt32, UInt32, UInt32) {
         switch self {
@@ -101,7 +101,7 @@ enum SapphireExhibit: String {
             }
         }
         scene.background.contents = sky
-        scene.lightingEnvironment.contents = sky
+        scene.lightingEnvironment.contents = SapphireHeroArt.panorama(sky)
         scene.lightingEnvironment.intensity = 0.42
         let rim = SCNNode()
         rim.name = "providerRim"
@@ -458,10 +458,10 @@ private struct SapphireStage: UIViewRepresentable {
             sceneModel.illuminate(scene)
             exhibit.addChildNode(sceneModel.model())
         } else if headphones {
-            scene.background.contents = SapphireHeroArt.sky
+            SapphireHeroArt.lightSky(scene)
             exhibit.addChildNode(SapphireHeroBuilder.makeHeadphones())
         } else if whale, let crystal = SapphireHeroBuilder.makeWhale() {
-            scene.background.contents = SapphireHeroArt.sky
+            SapphireHeroArt.lightSky(scene)
             crystal.removeAllActions()
             crystal.scale = SCNVector3(0.93, 0.93, 0.93)
             crystal.position = SCNVector3(0.18, -0.69, 0)

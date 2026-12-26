@@ -204,13 +204,18 @@ final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
     }
 
     nonisolated func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
-        let state = ripples.withLock { state -> Ripple in
+        // At 2.4 units/sec even an edge tap has crossed the 4.46-unit pool
+        // by 2.5 seconds. Clear once, then avoid material writes while idle.
+        let sample = ripples.withLock { state -> Ripple? in
+            guard state.strength > 0 else { return nil }
             if state.pending { state.start = time; state.pending = false }
+            if time - state.start >= 2.5 { state.strength = 0 }
             return state
         }
+        guard let state = sample else { return }
         guard let water = renderer.scene?.rootNode.childNode(withName: "water", recursively: true)?.geometry?.firstMaterial
         else { return }
-        water.setValue(NSNumber(value: Float(time - state.start)), forKey: "rippleAge")
+        water.setValue(NSNumber(value: Float(max(0, time - state.start))), forKey: "rippleAge")
         water.setValue(NSValue(cgPoint: CGPoint(x: CGFloat(state.center.x), y: CGFloat(state.center.y))), forKey: "rippleCenter")
         water.setValue(NSNumber(value: state.strength), forKey: "rippleStrength")
     }
@@ -229,7 +234,7 @@ enum SapphireHeroBuilder {
         if let exhibit {
             exhibit.illuminate(scene)
         } else {
-            scene.background.contents = SapphireHeroArt.sky
+            SapphireHeroArt.lightSky(scene)
         }
         let root = scene.rootNode
 
@@ -374,18 +379,28 @@ enum SapphireHeroBuilder {
     #pragma arguments
     float glint;
     #pragma body
-    float ndv = saturate(dot(_surface.normal, _surface.view));
+    float3 crystalN = normalize(_surface.normal);
+    float3 crystalV = normalize(_surface.view);
+    float ndv = saturate(dot(crystalN, crystalV));
     float fres = pow(1.0 - ndv, 2.6);
     float phase = _surface.normal.y * 3.0 + _surface.normal.x * 2.0 + scn_frame.time * 0.35;
     float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + phase * 0.25));
     spectral = mix(spectral, float3(0.75, 0.95, 1.0), 0.45);
     _surface.emission.rgb += fres * spectral * 0.6;
     _surface.emission.rgb += float3(0.02, 0.10, 0.34) * (1.0 - fres) * 0.6;
-    float3 reflected = reflect(-normalize(_surface.view), normalize(_surface.normal));
+    float3 reflected = reflect(-crystalV, crystalN);
+    // Sample three refracted directions against a narrow virtual light band.
+    // This supplies spectral highlights without reading the scene framebuffer.
+    float3 redRay = refract(-crystalV, crystalN, 0.681);
+    float3 greenRay = refract(-crystalV, crystalN, 0.669);
+    float3 blueRay = refract(-crystalV, crystalN, 0.656);
+    float3 band = float3(redRay.y, greenRay.y, blueRay.y) + 0.23;
+    float3 dispersion = exp(-band * band * 620.0);
+    _surface.emission.rgb += dispersion * float3(0.16, 0.20, 0.26) * (0.3 + fres);
     float horizon = 1.0 - smoothstep(0.0, 0.085, abs(reflected.y - 0.24));
     float sun = pow(saturate(dot(reflected, normalize(float3(-0.48, 0.72, 0.48)))), 48.0);
     _surface.emission.rgb += spectral * horizon * 0.19 + float3(1.0, 0.86, 0.74) * sun * 0.48;
-    float3 p = _surface.normal * 7.0;
+    float3 p = crystalN * 7.0 + float3(_surface.diffuseTexcoord * 12.0, 0.0);
     float caustic = sin(p.x + scn_frame.time * 0.55 + sin(p.y * 1.4 + scn_frame.time * 0.4)) * sin(p.z * 1.3 - scn_frame.time * 0.45);
     _surface.emission.rgb += pow(saturate(caustic), 8.0) * float3(0.7, 0.92, 1.0) * glint;
     """
@@ -489,32 +504,47 @@ enum SapphireHeroBuilder {
     float r = length(p);
     float t = scn_frame.time;
     float edge = 1.0 - smoothstep(1.6, 2.1, r);
-    float h = 0.035 * sin(r * 6.0 - t * 1.8) * edge;
-    h += 0.02 * sin(atan2(p.y, p.x) * 3.0 + r * 4.0 - t * 1.2) * edge;
+    // Physical slope of the same height field used for displacement.
+    // Fade the spiral into the centre to avoid a pinched vertex at r = 0.
+    float2 dir = p / max(r, 0.0001);
+    float taper = saturate((r - 1.6) * 2.0);
+    float edgeSlope = -12.0 * taper * (1.0 - taper);
+    float radialPhase = r * 6.0 - t * 1.8;
+    float angle = atan2(p.y, r > 0.0001 ? p.x : 0.0001);
+    float spiralPhase = angle * 3.0 + r * 4.0 - t * 1.2;
+    float core = saturate(r / 0.4);
+    float spiralWeight = core * core * (3.0 - 2.0 * core);
+    float spiralSlope = 15.0 * core * (1.0 - core);
     float d = length(p - rippleCenter);
-    float front = rippleAge * 2.4;
-    float delta = (d - front) * 3.0;
-    float ring = exp(-delta * delta) * exp(-rippleAge * 1.6) * rippleStrength;
-    h += 0.11 * ring * sin(d * 14.0 - rippleAge * 18.0) * edge;
-    h += 0.16 * exp(-r * r * 3.0);
-    _geometry.position.y += h;
-    float slope = 0.035 * 6.0 * cos(r * 6.0 - t * 1.8) * edge;
-    float2 localDir = (p - rippleCenter) / max(d, 0.001);
-    float rippleSlope = 0.11 * ring * edge * (14.0 * cos(d * 14.0 - rippleAge * 18.0) - 6.0 * delta * sin(d * 14.0 - rippleAge * 18.0));
-    float2 dir = r > 0.001 ? p / r : float2(0.0);
-    float2 gradient = dir * slope + localDir * rippleSlope;
+    float delta = (d - rippleAge * 2.4) * 3.0;
+    float ring = exp(-delta * delta - rippleAge * 1.6) * rippleStrength;
+    float wavePhase = d * 14.0 - rippleAge * 18.0;
+    float waves = 0.035 * sin(radialPhase) + 0.02 * spiralWeight * sin(spiralPhase) + 0.11 * ring * sin(wavePhase);
+    float mound = 0.16 * exp(-r * r * 3.0);
+    _geometry.position.y += waves * edge + mound;
+    float slope = 0.21 * cos(radialPhase) + 0.02 * spiralSlope * sin(spiralPhase) + 0.08 * spiralWeight * cos(spiralPhase);
+    float2 gradient = dir * (slope * edge + waves * edgeSlope - 6.0 * r * mound);
+    gradient += float2(-dir.y, dir.x) * (0.06 * spiralWeight * cos(spiralPhase) * edge / max(r, 0.0001));
+    float2 localDir = (p - rippleCenter) / max(d, 0.0001);
+    gradient += localDir * (0.11 * ring * edge * (14.0 * cos(wavePhase) - 6.0 * delta * sin(wavePhase)));
     _geometry.normal = normalize(float3(-gradient.x, 1.0, -gradient.y));
     """
 
     /// Sapphire water with sky reflection, Fresnel brightening and moving white caustics.
     static let waterSurface = """
     #pragma body
-    float2 uv = _surface.diffuseTexcoord * 10.0;
+    float3 waterN = normalize(_surface.normal);
+    float3 waterV = normalize(_surface.view);
+    float3 ray = reflect(-waterV, waterN);
+    float3 through = refract(-waterV, waterN, 0.7502);
+    float2 uv = _surface.diffuseTexcoord * 17.0 + through.xy * 1.3;
     float t = scn_frame.time;
-    float c = sin(uv.x + t * 0.6 + sin(uv.y * 1.3 + t * 0.4)) * sin(uv.y * 1.1 - t * 0.5 + sin(uv.x * 0.8 + t * 0.3));
-    _surface.emission.rgb += pow(saturate(c), 5.0) * float3(0.75, 0.95, 1.0) * 0.8;
-    float fres = pow(1.0 - saturate(dot(_surface.normal, _surface.view)), 3.0);
-    _surface.emission.rgb += fres * float3(0.85, 0.85, 1.0) * 0.45;
+    float field = sin(uv.x + t * 0.6 + sin(uv.y * 1.3 + t * 0.4)) + sin(uv.y * 1.1 - t * 0.5 + sin(uv.x * 0.8 + t * 0.3));
+    float lace = 1.0 - smoothstep(0.0, 0.17, abs(field));
+    float fres = 0.0204 + 0.9796 * pow(1.0 - saturate(dot(waterN, waterV)), 5.0);
+    float sun = pow(saturate(dot(ray, normalize(float3(-0.35, 0.51, -0.79)))), 86.0);
+    _surface.emission.rgb += float3(0.34, 0.77, 1.0) * lace * 0.33 * (1.0 - fres);
+    _surface.emission.rgb += float3(1.0, 0.84, 0.69) * sun * 0.84 + float3(0.51, 0.68, 1.0) * fres * 0.31;
     """
 
     /// Glass rim: clear body with a spectral Fresnel edge.
@@ -525,7 +555,9 @@ enum SapphireHeroBuilder {
     float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + _surface.normal.x * 0.8 + _surface.normal.z * 0.5));
     spectral = mix(spectral, float3(1.0), 0.35);
     _surface.diffuse = float4(mix(float3(0.78, 0.84, 1.0), spectral, fres), 0.1 + fres * 0.45);
-    _surface.emission.rgb += spectral * fres * 0.3;
+    float3 inward = refract(-normalize(_surface.view), normalize(_surface.normal), 0.665);
+    float facet = 1.0 - smoothstep(0.0, 0.052, abs(inward.y + 0.32));
+    _surface.emission.rgb += spectral * (fres * 0.30 + facet * 0.28);
     """
 
     private static func addPlatform(to root: SCNNode, particles: Float, breach: Bool, bubbles showBubbles: Bool) {
@@ -556,6 +588,16 @@ enum SapphireHeroBuilder {
         floorNode.position.y = -0.3
         floorNode.renderingOrder = 9
         platform.addChildNode(floorNode)
+
+        let bevel = SCNTorus(ringRadius: platformRadius - 0.025, pipeRadius: 0.028)
+        bevel.ringSegmentCount = 96
+        bevel.pipeSegmentCount = 8
+        bevel.materials = [glass]
+        let bottomRim = SCNNode(geometry: bevel)
+        bottomRim.name = "lowerBevel"
+        bottomRim.position.y = -0.294
+        bottomRim.renderingOrder = 11
+        platform.addChildNode(bottomRim)
 
         // Concentric crystal rings: a bright outer rim (pulses on Play) and finer inner rings.
         for (index, (radius, pipe)) in [(platformRadius, 0.06), (platformRadius - 0.22, 0.022), (platformRadius - 0.5, 0.014)].enumerated() {
@@ -891,6 +933,29 @@ private struct SplitMix {
 
 /// Small procedurally drawn sprites; nothing is cropped from the reference boards.
 enum SapphireHeroArt {
+    // SceneKit's image-based lighting expects a panoramic map. Mirror the
+    // sky at the seam rather than stretching the square screen backdrop.
+    static func panorama(_ image: UIImage) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.opaque = true
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 1024, height: 512), format: format).image { context in
+            let face = CGRect(x: 0, y: 0, width: 512, height: 512)
+            image.draw(in: face)
+            context.cgContext.translateBy(x: 1024, y: 0)
+            context.cgContext.scaleBy(x: -1, y: 1)
+            image.draw(in: face)
+        }
+    }
+
+    private static let skyPanorama = panorama(sky)
+
+    static func lightSky(_ scene: SCNScene) {
+        scene.background.contents = sky
+        scene.lightingEnvironment.contents = skyPanorama
+        scene.lightingEnvironment.intensity = 0.32
+    }
+
     static let droplet = radial(size: 32, colors: [.white, UIColor(red: 0.7, green: 0.9, blue: 1, alpha: 0.6), .clear])
     static let sparkle = radial(size: 32, colors: [.white, UIColor(red: 1, green: 0.85, blue: 1, alpha: 0.4), .clear])
 

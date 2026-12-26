@@ -2,9 +2,24 @@
 import Foundation
 import Testing
 import SceneKit
+import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func reflectionMapAndPoolGeometry() throws {
+        let scene = SapphireHeroBuilder.makeScene(particles: 0)
+        let sky = try #require(scene.lightingEnvironment.contents as? UIImage)
+        #expect(sky.size.width == 2 * sky.size.height)
+        let pool = try #require(scene.rootNode.childNode(withName: "platform", recursively: true))
+        let lower = try #require(pool.childNode(withName: "lowerBevel", recursively: false))
+        #expect(lower.geometry is SCNTorus)
+        #expect(lower.position.y < 0)
+        let water = try #require(pool.childNode(withName: "water", recursively: false))
+        let material = try #require(water.geometry?.firstMaterial)
+        #expect(material.shaderModifiers?[.geometry] == SapphireHeroBuilder.waterGeometry)
+        #expect(material.shaderModifiers?[.surface] == SapphireHeroBuilder.waterSurface)
+    }
+
     @MainActor @Test func providerModelsHaveDepthAndIndependentNodes() throws {
         for id in ["netflix", "amazon_prime", "disney_plus", "hulu", "hbo_max", "paramount_plus", "peacock", "tubi"] {
             let scene = try #require(SapphireExhibit(id))

@@ -327,10 +327,24 @@ test('Provider lighting is shared and water spray is limited to the breaching wh
   const preview = read('Screens/SapphirePreview.swift');
   assert.match(hero, /exhibit.illuminate\(scene\)/);
   assert.match(preview, /sceneModel.illuminate\(scene\)/);
-  assert.match(preview, /scene.lightingEnvironment.contents = sky/);
+  assert.match(preview, /scene.lightingEnvironment.contents = SapphireHeroArt\.panorama\(sky\)/);
   assert.match(hero, /let breach = exhibit == nil && !headphones/);
   assert.match(hero, /if breach \{[\s\S]*?splash.birthRate/);
   assert.match(hero, /guard showBubbles else/);
   assert.match(preview, /\.id\(resetRevision\)/);
   assert.doesNotMatch(preview, /removeAction\(forKey: "float"\)/);
+});
+
+test('Sapphire sky lighting, refraction and platform optics are wired into the live scene', () => {
+  const hero = read('Screens/SapphireHeroScene.swift');
+  const preview = read('Screens/SapphirePreview.swift');
+  assert.match(hero, /static let skyPanorama = panorama\(sky\)/);
+  assert.match(hero, /scene\.lightingEnvironment\.contents = skyPanorama/);
+  assert.equal(preview.match(/SapphireHeroArt\.lightSky\(scene\)/g)?.length, 2);
+  assert.equal(hero.match(/refract\(-crystalV, crystalN,/g)?.length, 3);
+  assert.match(hero, /refract\(-waterV, waterN,/);
+  assert.match(hero, /bottomRim\.name = "lowerBevel"/);
+  assert.match(hero, /guard state\.strength > 0 else \{ return nil \}/);
+  assert.match(hero, /time - state\.start >= 2\.5/);
+  assert.match(hero, /float2\(-dir\.y, dir\.x\)/);
 });
