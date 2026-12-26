@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire logo (2026-12-26)
+
+Home and the iOS and Mac app icons now use the cinematic Sapphire artwork. Device appearance remains unverified.
+
 ## Sapphire simulator validation pass (2026-12-26)
 
 With the owner's approval, the Sapphire screens were walked in the iPhone 18 Pro simulator (iOS 27.2, signed out). Defects found and fixed:

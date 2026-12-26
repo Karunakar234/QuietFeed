@@ -667,15 +667,11 @@ struct ObsidianHomeHeader: View {
 
     private var topRow: some View {
         HStack(spacing: Space.s8) {
-            Image(systemName: "play.fill")
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(LinearGradient(colors: [.cyan, ObsidianGlass.electricBlue, ObsidianGlass.purple],
-                                                startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.32))
-                }
+            Image("BrandMark")
+                .renderingMode(.original)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 38, height: 38)
                 .shadow(color: ObsidianGlass.restrainedShadow, radius: 4, y: 3)
                 .accessibilityHidden(true)
             if !titleOnOwnRow { title.padding(.leading, 2) }

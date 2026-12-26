@@ -1,5 +1,9 @@
 # Next Task
 
+## Sapphire logo (2026-12-26)
+
+Check the new app icon and Home header at normal and accessibility text sizes during the next simulator pass.
+
 ## Fix the iPhone "More" tab for Library and Settings (QF-UI-025) — owner decision first (2026-12-26)
 
 On iPhone, Library and Settings open inside UIKit's More navigation because `MainTabs` has six tabs. Ask the owner to choose:

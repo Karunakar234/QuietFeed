@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire logo (2026-12-26)
+
+Replaced the layered Home play symbol and shared iOS and Mac app icons with the cinematic Sapphire mark.
+
 ## Sapphire simulator validation pass (2026-12-26)
 
 Fixed simulator-found defects on Home, Filters, Stats, Search, Focus and Automation. Logged the iPhone "More" tab issue (QF-UI-025) for an owner decision.

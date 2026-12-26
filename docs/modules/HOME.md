@@ -1,5 +1,9 @@
 # Home
 
+## Sapphire logo (2026-12-26)
+
+The Home header uses the transparent `BrandMark` asset at 38 pt beside the title. Keep its original colors and let the title provide the accessibility label.
+
 ## Sapphire sheets (2026-12-26)
 
 - Focus quick start reuses `SapphireShieldHero`, with the same progress values as Blocking.
