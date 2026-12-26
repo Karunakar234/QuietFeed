@@ -1,5 +1,12 @@
 # Home
 
+## Sapphire sheets (2026-12-26)
+
+- Focus quick start reuses `SapphireShieldHero`, with the same progress values as Blocking.
+- Notifications and Profile use `ThemedSection` glass rows. Notification rows put provider marks on crystal tiles; Profile rows use `CrystalSymbol`.
+- `GlassEmptyState` replaces the system unavailable view when no notification page is available.
+- New DEBUG previews: "Sapphire profile sheet" and "Sapphire notifications sheet".
+
 ## Sapphire All Platforms and Edit Home (2026-12-26)
 
 All Platforms (shown with "All apps"):

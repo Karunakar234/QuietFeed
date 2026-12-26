@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire sheets (2026-12-26)
+
+Restyled Focus quick start, Notifications, Profile, Facebook More and Automation & Shortcuts with crystal symbols, glass rows and Sapphire selected states.
+
 ## Sapphire Onboarding and Browser tabs (2026-12-26)
 
 Added the Sapphire hero artwork to the welcome screen, crystal provider tiles to the platform picker, and glass tab cards with a selected state to the Tabs sheet.

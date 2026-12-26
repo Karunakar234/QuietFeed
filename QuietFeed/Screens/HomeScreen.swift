@@ -1396,11 +1396,13 @@ private struct FocusQuickStartSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: Space.s20) {
+                // The same shield hero as Blocking, driven by the real session state.
+                SapphireShieldHero(progress: focus.isActive ? 1 : (focus.isEnabled ? 0.35 : 0), active: focus.isActive)
                 if focus.isActive {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(Duration.seconds(focus.remaining(at: context.date)), format: .time(pattern: .minuteSecond))
                             .font(TypeRole.stat)
-                            .foregroundStyle(Neon.glow)
+                            .foregroundStyle(ObsidianGlass.cyan)
                             .accessibilityLabel("Focus time remaining")
                             .accessibilityAddTraits(.updatesFrequently)
                     }

@@ -17,12 +17,12 @@ struct AutomationCenterScreen: View {
                 AutomationIntegrationCard(
                     title: "Action Button", symbol: "button.programmable",
                     detail: "In Settings, choose Action Button → Shortcut, then select a QuietFeed action.",
-                    status: "Setup required", tint: .orange
+                    status: "Setup required", tint: ObsidianGlass.warning
                 )
                 AutomationIntegrationCard(
                     title: "Back Tap", symbol: "hand.tap",
                     detail: "Create a QuietFeed shortcut, then assign it in Accessibility → Touch → Back Tap.",
-                    status: "Setup required", tint: .orange
+                    status: "Setup required", tint: ObsidianGlass.warning
                 )
                 ObsidianGlassCard {
                     VStack(alignment: .leading, spacing: Space.s12) {
@@ -75,10 +75,7 @@ private struct AutomationHeader: View {
     var body: some View {
         ObsidianGlassCard {
             HStack(spacing: Space.s12) {
-                Image(systemName: "apple.intelligence")
-                    .font(.title2).foregroundStyle(ObsidianGlass.cyan)
-                    .frame(width: 44, height: 44)
-                    .background(ObsidianGlass.cyan.opacity(0.10), in: Circle())
+                CrystalSymbol(symbol: "apple.intelligence", size: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Native iOS Integrations").font(.headline).foregroundStyle(ObsidianGlass.primaryText)
                     Text("Private, local actions powered by Apple system frameworks.")
@@ -100,7 +97,7 @@ private struct AutomationIntegrationCard: View {
     var body: some View {
         ObsidianGlassCard {
             HStack(alignment: .top, spacing: Space.s12) {
-                Image(systemName: symbol).font(.title3).foregroundStyle(tint).frame(width: 30)
+                CrystalSymbol(symbol: symbol, tint: tint, size: 36)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(title).font(.headline).foregroundStyle(ObsidianGlass.primaryText)
                     Text(detail).font(.subheadline).foregroundStyle(ObsidianGlass.secondaryText)

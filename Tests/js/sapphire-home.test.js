@@ -208,3 +208,23 @@ test('Onboarding and the tab switcher use Sapphire crystal tiles and glass cards
   // No page snapshots exist, so the switcher must not show invented previews.
   assert.doesNotMatch(sheet,/AsyncImage|takeSnapshot|crystalEdge/);
 });
+
+test('Home sheets, Facebook More and Automation use crystal symbols and glass without changing actions', () => {
+  const cards = read('Screens/HomeCards.swift');
+  const more = read('Screens/FacebookMoreSheet.swift');
+  const automation = read('Screens/AutomationCenterScreen.swift');
+  const focusSheet = home.slice(home.indexOf('private struct FocusQuickStartSheet'), home.indexOf('#Preview("Home: platforms by category")'));
+  assert.match(focusSheet,/SapphireShieldHero\(progress: focus\.isActive \? 1 : \(focus\.isEnabled \? 0\.35 : 0\), active: focus\.isActive\)/);
+  assert.match(focusSheet,/await focus\.start\(minutes: 25\)/);
+  const notes = cards.slice(cards.indexOf('struct HomeNotificationsSheet'), cards.indexOf('struct HomeProfileSheet'));
+  assert.match(notes,/GlassEmptyState\(symbol: "bell\.slash"/);
+  assert.match(notes,/open\(entry\)\s+dismiss\(\)/);
+  const profile = cards.slice(cards.indexOf('struct HomeProfileSheet'), cards.indexOf('enum HomeFavoriteOrder'));
+  assert.equal(profile.match(/ThemedSection\(/g)?.length, 2);
+  assert.match(profile,/CrystalSymbol\(symbol: symbol, size: 30\)/);
+  assert.match(more,/\.obsidianGlassSurface\(cornerRadius: 20, isSelected: selected\)/);
+  assert.match(more,/\.accessibilityAddTraits\(selected \? \.isSelected : \[\]\)/);
+  assert.match(more,/dismiss\(\)\s+onOpen\(id\)/);
+  assert.match(automation,/CrystalSymbol\(symbol: symbol, tint: tint, size: 36\)/);
+  assert.doesNotMatch(automation,/\.orange/);
+});

@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire sheets (2026-12-26)
+
+App build succeeded. HomeDashboard: 9 of 9 Swift tests passed. JS: 1,868 of 1,868 passed across 41 of 42 files, including the new sheets check. `prime-video-ads.test.js` (unchanged) was not run because it exceeds the tool's time limit. The new "Sapphire profile sheet" and "Sapphire notifications sheet" Xcode previews rendered on the iPhone 18 Pro simulator. Not verified: Focus quick start, Facebook More, Automation & Shortcuts, VoiceOver, large text and device.
+
 ## Sapphire Onboarding and Browser tabs (2026-12-26)
 
 App build succeeded. BrowserSessionEngine: 9 of 9 Swift tests passed. JS: 1,867 of 1,867 passed across 41 of 42 files, including the new Onboarding/Tabs check. That check failed once, on its own too-short regex window, and passed after the fix. `prime-video-ads.test.js` (unchanged) was not run because it exceeds the tool's time limit. The Welcome and Pick Platforms Xcode previews rendered on the iPhone 18 Pro simulator. Not verified: the Tabs sheet (no preview), the tab error panel, VoiceOver, large text and device.

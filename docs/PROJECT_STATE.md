@@ -1,5 +1,17 @@
 # Project State
 
+## Sapphire sheets (2026-12-26)
+
+Home's sheets, Facebook More and Automation now share the Sapphire look:
+
+- **Focus quick start:** shows the Blocking shield hero, driven by the real session state, and a sapphire countdown.
+- **Notifications:** provider marks on crystal tiles in a glass section, and a glass empty state.
+- **Profile:** crystal symbols on glass rows.
+- **Facebook More:** destination tiles use crystal symbols on drawn glass, and the open destination is the selected card. "No results" uses a glass empty state.
+- **Automation & Shortcuts:** crystal symbols, with "Setup required" in the palette's warning colour instead of system orange.
+
+Focus timing, notification routes, Facebook destinations and pins, and automation settings are unchanged. Checked in Xcode previews (Profile and Notifications) only.
+
 ## Sapphire Onboarding and Browser tabs (2026-12-26)
 
 - **Welcome:** the screen shows the static Sapphire hero artwork above the welcome card.

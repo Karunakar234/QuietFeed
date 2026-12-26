@@ -1320,20 +1320,23 @@ struct HomeNotificationsSheet: View {
         NavigationStack {
             List {
                 if entries.isEmpty {
-                    ContentUnavailableView(
-                        "No Notification Pages",
-                        systemImage: "bell.slash",
-                        description: Text("Turn on Facebook, X, Reddit, Threads or LinkedIn to check their notifications here.")
-                    )
+                    GlassEmptyState(symbol: "bell.slash", title: "No Notification Pages",
+                                    message: "Turn on Facebook, X, Reddit, Threads or LinkedIn to check their notifications here.")
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                 } else {
-                    Section {
+                    ThemedSection("Notification pages",
+                                  footer: "Opens each app's own notifications in its signed-in session.") {
                         ForEach(entries) { entry in
                             Button {
                                 open(entry)
                                 dismiss()
                             } label: {
                                 HStack(spacing: Space.s12) {
-                                    PlatformBrandIcon(platformID: entry.platform.id, size: 32)
+                                    PlatformBrandIcon(platformID: entry.platform.id, size: 26)
+                                        .frame(width: 40, height: 40)
+                                        .crystalTile(tint: PlatformAccentProvider.color(for: entry.platform.id), cornerRadius: 12)
+                                        .accessibilityHidden(true)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(entry.platform.name).font(.body.weight(.semibold))
                                         Text(entry.title).font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
@@ -1347,8 +1350,6 @@ struct HomeNotificationsSheet: View {
                             }
                             .accessibilityLabel("\(entry.platform.name) \(entry.title)")
                         }
-                    } footer: {
-                        Text("Opens each app's own notifications in its signed-in session.")
                     }
                 }
             }
@@ -1386,6 +1387,8 @@ struct HomeProfileSheet: View {
                 Section {
                     HStack(spacing: Space.s12) {
                         Image("BrandMark").resizable().scaledToFit().frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .shadow(color: ObsidianGlass.cyan.opacity(0.3), radius: 8, y: 3)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading) {
                             Text("QuietFeed").font(.headline)
@@ -1393,11 +1396,12 @@ struct HomeProfileSheet: View {
                         }
                     }
                 }
-                Section("Home") {
+                .listRowBackground(ObsidianGlass.panel.opacity(0.82))
+                ThemedSection("Home") {
                     row("Edit Home", "rectangle.3.group", .editHome)
                     row("Saved Library", "books.vertical", .library)
                 }
-                Section("Manage") {
+                ThemedSection("Manage") {
                     row("Accounts & Appearance", "person.crop.circle", .tab(.settings))
                     row("Filters", "slider.horizontal.3", .tab(.filters))
                     row("Blocking & Focus", "shield.lefthalf.filled", .tab(.blocking))
@@ -1406,6 +1410,7 @@ struct HomeProfileSheet: View {
                 Section {
                     LabeledContent("Version", value: version)
                 }
+                .listRowBackground(ObsidianGlass.panel.opacity(0.82))
             }
             .scrollContentBackground(.hidden)
             .background(ObsidianGlassBackground())
@@ -1421,7 +1426,11 @@ struct HomeProfileSheet: View {
             choice = destination
             dismiss()
         } label: {
-            Label(title, systemImage: symbol).foregroundStyle(ObsidianGlass.primaryText)
+            Label {
+                Text(title).foregroundStyle(ObsidianGlass.primaryText)
+            } icon: {
+                CrystalSymbol(symbol: symbol, size: 30)
+            }
         }
     }
 }
@@ -1483,5 +1492,17 @@ struct SapphireOrbit: View {
     .obsidianGlassSurface(cornerRadius: Radius.lg)
     .padding()
     .background(ObsidianGlassBackground())
+}
+#endif
+
+#if DEBUG
+#Preview("Sapphire profile sheet") {
+    @Previewable @State var choice: HomeProfileSheet.Destination?
+    HomeProfileSheet(choice: $choice).previewEnvironment()
+}
+
+#Preview("Sapphire notifications sheet") {
+    HomeNotificationsSheet(entries: HomeNotificationsSheet.entries(for: PreviewSupport.rules.platforms)) { _ in }
+        .previewEnvironment()
 }
 #endif

@@ -70,9 +70,7 @@ struct FacebookMoreSheet: View {
                                     FacebookTabEditor(storedTabs: $storedTabs)
                                 } label: {
                                     HStack(spacing: Space.s12) {
-                                        Image(systemName: "slider.horizontal.3")
-                                            .foregroundStyle(ObsidianGlass.cyan)
-                                            .frame(width: 28)
+                                        CrystalSymbol(symbol: "slider.horizontal.3", size: 32)
                                         Text("Customize Tabs").font(.body.weight(.medium))
                                         Spacer()
                                         Image(systemName: "chevron.right").font(.caption)
@@ -83,7 +81,7 @@ struct FacebookMoreSheet: View {
                             }
                         }
                         .foregroundStyle(ObsidianGlass.primaryText)
-                        .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 20))
+                        .obsidianGlassSurface(cornerRadius: 20)
                     }
                     if !matches.isEmpty {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
@@ -92,7 +90,8 @@ struct FacebookMoreSheet: View {
                             }
                         }
                     } else if !showMenu && !showEditor {
-                        ContentUnavailableView.search(text: term)
+                        GlassEmptyState(symbol: "magnifyingglass", title: "No Results",
+                                        message: "No Facebook destination matches “\(term)”.")
                     }
                 }
                 .padding(16)
@@ -121,11 +120,7 @@ struct FacebookMoreSheet: View {
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 5) {
-                    Image(systemName: destination.symbol)
-                        .font(.system(size: 20, weight: .medium))
-                        .foregroundStyle(ObsidianGlass.cyan)
-                        .frame(width: 36, height: 36)
-                        .background(ObsidianGlass.cyan.opacity(0.12), in: Circle())
+                    CrystalSymbol(symbol: destination.symbol, size: 36)
                     Spacer(minLength: 2)
                     if let badge { FacebookBadge(text: badge) }
                     if selected {
@@ -150,8 +145,8 @@ struct FacebookMoreSheet: View {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
             .padding(14)
-            .background(ObsidianGlass.glassSurface, in: shape)
-            .overlay { shape.strokeBorder(ObsidianGlass.cyan.opacity(selected ? 0.65 : 0.12), lineWidth: 1) }
+            // The open destination is the selected Sapphire glass card.
+            .obsidianGlassSurface(cornerRadius: 20, isSelected: selected)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -186,11 +181,7 @@ struct FacebookMoreSheet: View {
             onOpen(id)
         } label: {
             HStack(spacing: Space.s12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(ObsidianGlass.cyan)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
+                CrystalSymbol(symbol: symbol, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.body.weight(.medium))
                     if let detail = Self.detail(for: id) {

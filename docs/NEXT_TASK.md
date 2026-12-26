@@ -1,15 +1,12 @@
 # Next Task
 
-## Sapphire sheets (2026-12-26)
+## Sapphire simulator validation pass (2026-12-26) — needs owner approval
 
-Apply the Sapphire design to Home's sheets: Focus controls (`showFocusControls` in `HomeScreen.swift`), the Profile notifications sheet, `FacebookMoreSheet` and `AutomationCenterScreen`:
+The Sapphire screens are complete in source and checked only in Xcode previews. With the owner's approval for a simulator UI run (iPhone 18 Pro, iOS 27.2), walk the screens and record real results in `TEST_STATUS.md`. Fix only defects found. Default appearance first, then Reduce Motion, Reduce Transparency, Increase Contrast, AX large text and VoiceOver spot checks.
 
-- glass sections (`ThemedSection` or `obsidianGlassSurface`);
-- crystal symbols for headers and empty states;
-- sapphire controls.
+Screens to walk: Home, All apps, Edit Home, Library, Search, Blocking and Focus, Stats, Settings, Filters, Profile, Notifications, Facebook More, Automation & Shortcuts, Onboarding and the browser Tabs sheet. Specific checks owed:
 
-Do not change Focus timing, notification routes, Facebook destinations or automations. Simulator checks still owed:
-
+- Focus quick start, Facebook More and Automation & Shortcuts (no previews);
 - Onboarding (fresh install) and the browser Tabs sheet with two or more tabs;
 - All Platforms with "All apps" open, and Edit Home reordering;
 - Search results with real thumbnails and Library shelf rows;
