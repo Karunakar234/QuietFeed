@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire live Home hero (2026-12-26)
+
+App build succeeded with no warnings in the new file. 3 Swift `SapphireHeroQualityTests` passed. Full JS suite: 2,012 of 2,012 passed, including a new Sapphire Home check. Xcode previews rendered the scene alone and on Home (iPhone 18 Pro simulator). Not verified: device rendering, frame rate, thermal behaviour, motion parallax, tap ripples on touch, VoiceOver and screenshot comparison.
+
 ## Sapphire 3D preview (2026-12-26)
 
 64 targeted Node checks passed across the Sapphire Home, Sapphire glass, rounded content and YouTube adapter suites. Five Home checks passed after the final viewport sizing change. Standalone canvas mesh test covered rendering, drag, left rotation, reset and animation controls. No iPhone build or SceneKit device rendering verified.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire live Home hero (2026-12-26)
+
+Replaced the static Home hero image with a live, paused-when-hidden 3D whale scene that has a water platform, orbit, islands and clouds. The static image remains the fallback.
+
 ## Sapphire 3D preview (2026-12-26)
 
 Added the Sapphire whale model, touch rotation, accessible rotation buttons and a preview sheet for media artwork.

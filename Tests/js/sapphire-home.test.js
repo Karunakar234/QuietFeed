@@ -64,3 +64,24 @@ test('iPhone exposes separate 3D preview actions without a second provider playe
   assert.match(stage,/view.scene = nil/);
   assert.doesNotMatch(stage,/WKWebView|AVPlayer|PlayerSession/);
 });
+
+test('Home renders the live Sapphire scene with a static fallback and pauses when hidden', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  assert.match(home,/SapphireHeroScene\(active: session.platform == nil, pulse: heroPulse\)/);
+  assert.match(home,/#else\s+Image\("SapphireHero"\)/);
+  assert.match(home,/heroPulse \+= 1/);
+  // Real geometry and depth-aware layers, not a flat image.
+  for (const part of ['NSDataAsset(name: "SapphireWhale")','waterDisc(','SCNTube(','SCNTorus(','SCNParticleSystem()','SCNBillboardConstraint()','makeIsland(']) {
+    assert.ok(scene.includes(part), part);
+  }
+  assert.match(scene,/writesToDepthBuffer = false   \/\/ reads depth/);
+  // Quality and lifecycle: still artwork for reduced effects, single frame for Reduce Motion, paused offscreen.
+  assert.match(scene,/if reducedEffects \|\| thermal == \.critical \{ return \.still \}/);
+  assert.match(scene,/if reduceMotion \|\| lowPower \|\| thermal == \.serious \{ return \.frozen \}/);
+  assert.match(scene,/running: active && visible && phase == \.active/);
+  assert.match(scene,/onScrollVisibilityChange/);
+  assert.match(scene,/view\.isPlaying = animate/);
+  assert.match(scene,/motion\.stopDeviceMotionUpdates\(\)/);
+  assert.match(scene,/\.accessibilityHidden\(true\)/);
+  assert.doesNotMatch(scene,/WKWebView|AVPlayer|PlayerSession|requestAuthorization/);
+});

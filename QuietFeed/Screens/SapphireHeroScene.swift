@@ -1,0 +1,928 @@
+#if os(iOS)
+import CoreMotion
+import SceneKit
+import SwiftUI
+import UIKit
+import os
+
+/// Rendering tier for the live Home hero. `still` uses the static artwork; the other tiers render the real scene.
+enum SapphireHeroQuality: Equatable {
+    case full, balanced, frozen, still
+
+    /// Chooses a tier from the person's effect preferences and the device's current power and thermal state.
+    static func current(reducedEffects: Bool, reduceMotion: Bool, lowPower: Bool,
+                        thermal: ProcessInfo.ThermalState) -> SapphireHeroQuality {
+        if reducedEffects || thermal == .critical { return .still }
+        // Reduce Motion and Low Power keep the dimensional geometry but render a single stable frame.
+        if reduceMotion || lowPower || thermal == .serious { return .frozen }
+        return thermal == .fair ? .balanced : .full
+    }
+
+    var animates: Bool { self == .full || self == .balanced }
+}
+
+/// The live Sapphire whale scene behind the Home hero controls. Decorative: hidden from VoiceOver,
+/// non-interactive except for a tap ripple, and paused while offscreen, backgrounded or covered by a provider.
+struct SapphireHeroScene: View {
+    var active: Bool
+    /// Increment to send a light pulse around the platform (Play press).
+    var pulse: Int = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var thermal = ProcessInfo.processInfo.thermalState
+    @State private var visible = true
+    @State private var taps = 0
+    @State private var tapPoint = CGPoint(x: 0.5, y: 0.75)
+
+    private var quality: SapphireHeroQuality {
+        .current(reducedEffects: reducedEffects, reduceMotion: reduceMotion, lowPower: lowPower, thermal: thermal)
+    }
+
+    var body: some View {
+        Group {
+            if quality == .still {
+                Image("SapphireHero").resizable().scaledToFill()
+            } else {
+                SapphireHeroStage(quality: quality, running: active && visible && phase == .active,
+                                  pulse: pulse, taps: taps, tapPoint: tapPoint)
+                    .contentShape(Rectangle())
+                    .gesture(SpatialTapGesture().onEnded { value in
+                        tapPoint = value.location
+                        taps += 1
+                    }, including: quality.animates ? .all : .subviews)
+                    .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: taps)
+            }
+        }
+        .onScrollVisibilityChange(threshold: 0.05) { visible = $0 }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            thermal = ProcessInfo.processInfo.thermalState
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - SceneKit stage
+
+private struct SapphireHeroStage: UIViewRepresentable {
+    let quality: SapphireHeroQuality
+    let running: Bool
+    let pulse: Int
+    let taps: Int
+    let tapPoint: CGPoint
+
+    func makeCoordinator() -> SapphireHeroCoordinator { SapphireHeroCoordinator() }
+
+    func makeUIView(context: Context) -> SCNView {
+        let view = SCNView(frame: .zero)
+        view.backgroundColor = .clear
+        view.isOpaque = true
+        view.isUserInteractionEnabled = false
+        view.antialiasingMode = .multisampling4X
+        view.rendersContinuously = false
+        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5)
+        view.pointOfView = view.scene?.rootNode.childNode(withName: "camera", recursively: true)
+        view.delegate = context.coordinator
+        context.coordinator.view = view
+        return view
+    }
+
+    func updateUIView(_ view: SCNView, context: Context) {
+        let coordinator = context.coordinator
+        let animate = running && quality.animates
+        view.preferredFramesPerSecond = quality == .full ? 60 : 30
+        view.scene?.isPaused = !animate
+        view.isPlaying = animate
+        coordinator.setMotion(enabled: animate)
+        if pulse != coordinator.lastPulse {
+            coordinator.lastPulse = pulse
+            coordinator.ripple(at: nil, strong: true)
+        }
+        if taps != coordinator.lastTap {
+            coordinator.lastTap = taps
+            // Start the ripple where the tap meets the water; elsewhere it starts at the centre.
+            let hit = view.hitTest(tapPoint, options: [.searchMode: SCNHitTestSearchMode.all.rawValue])
+                .first { $0.node.name == "water" }
+            coordinator.ripple(at: hit?.localCoordinates, strong: false)
+            coordinator.lean(toward: tapPoint, in: view.bounds.size)
+        }
+        if !animate { view.setNeedsDisplay() }
+    }
+
+    static func dismantleUIView(_ view: SCNView, coordinator: SapphireHeroCoordinator) {
+        coordinator.setMotion(enabled: false)
+        view.isPlaying = false
+        view.delegate = nil
+        view.scene = nil
+    }
+}
+
+/// Owns device-motion parallax and per-frame water uniforms. Render callbacks run off the main thread,
+/// so the shared ripple state is lock-protected.
+final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
+    weak var view: SCNView?
+    var lastPulse = 0
+    var lastTap = 0
+    private let motion = CMMotionManager()
+    private var tilt = SIMD2<Double>(0, 0)
+    private var touchLean = SIMD2<Double>(0, 0)
+
+    private struct Ripple { var center = SIMD2<Float>(0, 0); var start: TimeInterval = -100; var pending = false; var strength: Float = 0 }
+    private let ripples = OSAllocatedUnfairLock(initialState: Ripple())
+
+    func ripple(at local: SCNVector3?, strong: Bool) {
+        ripples.withLock {
+            $0.center = local.map { SIMD2(Float($0.x), Float($0.z)) } ?? SIMD2(0, 0)
+            $0.pending = true
+            $0.strength = strong ? 1 : 0.6
+        }
+        if strong, let rim = view?.scene?.rootNode.childNode(withName: "rimGlow", recursively: true) {
+            // A short light pulse around the platform's outer rim.
+            let up = SCNAction.customAction(duration: 0.35) { node, elapsed in
+                node.geometry?.firstMaterial?.emission.intensity = 0.35 + elapsed / 0.35 * 1.6
+            }
+            let down = SCNAction.customAction(duration: 0.9) { node, elapsed in
+                node.geometry?.firstMaterial?.emission.intensity = 1.95 - elapsed / 0.9 * 1.6
+            }
+            rim.runAction(.sequence([up, down]), forKey: "pulse")
+        }
+        view?.setNeedsDisplay()
+    }
+
+    /// Shifts the camera slightly toward a touch, then springs back.
+    func lean(toward point: CGPoint, in size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        touchLean = SIMD2((point.x / size.width - 0.5) * 2, (point.y / size.height - 0.5) * 2)
+        applyRig(duration: 0.35)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(650))
+            self?.touchLean = .zero
+            self?.applyRig(duration: 0.9)
+        }
+    }
+
+    func setMotion(enabled: Bool) {
+        if enabled, motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive {
+            motion.deviceMotionUpdateInterval = 1.0 / 30
+            motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+                guard let self, let gravity = data?.gravity else { return }
+                // Low-pass filter removes hand jitter.
+                let target = SIMD2(max(-1, min(1, gravity.x * 2.2)), max(-1, min(1, (gravity.z + 0.55) * 2.2)))
+                self.tilt += (target - self.tilt) * 0.08
+                self.applyRig(duration: 0)
+            }
+        } else if !enabled, motion.isDeviceMotionActive {
+            motion.stopDeviceMotionUpdates()
+            tilt = .zero
+            applyRig(duration: 0.6)
+        }
+    }
+
+    private func applyRig(duration: TimeInterval) {
+        guard let rig = view?.scene?.rootNode.childNode(withName: "rig", recursively: false) else { return }
+        let lean = tilt + touchLean * 0.6
+        // About ±4° horizontally and ±3° vertically; distant layers move less through real perspective.
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = duration
+        SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeOut)
+        rig.eulerAngles = SCNVector3(Float(-lean.y * 0.052), Float(-lean.x * 0.07), 0)
+        SCNTransaction.commit()
+    }
+
+    nonisolated func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        let state = ripples.withLock { state -> Ripple in
+            if state.pending { state.start = time; state.pending = false }
+            return state
+        }
+        guard let water = renderer.scene?.rootNode.childNode(withName: "water", recursively: true)?.geometry?.firstMaterial
+        else { return }
+        water.setValue(NSNumber(value: Float(time - state.start)), forKey: "rippleAge")
+        water.setValue(NSValue(cgPoint: CGPoint(x: CGFloat(state.center.x), y: CGFloat(state.center.y))), forKey: "rippleCenter")
+        water.setValue(NSNumber(value: state.strength), forKey: "rippleStrength")
+    }
+}
+
+// MARK: - Scene construction
+
+enum SapphireHeroBuilder {
+    /// World-space centre of the floating platform. The SwiftUI progress arc and Play control sit on its front rim.
+    static let platformCenter = SCNVector3(0.35, -1.55, 0)
+    static let platformRadius: CGFloat = 2.35
+
+    static func makeScene(particles: Float) -> SCNScene {
+        let scene = SCNScene()
+        // The sky is drawn inside the scene so translucent clouds and glass composite against it correctly.
+        scene.background.contents = SapphireHeroArt.sky
+        let root = scene.rootNode
+
+        let rig = SCNNode()
+        rig.name = "rig"
+        rig.position = SCNVector3(0.2, -0.2, 0)
+        root.addChildNode(rig)
+        let camera = SCNNode()
+        camera.name = "camera"
+        camera.camera = SCNCamera()
+        camera.camera?.fieldOfView = 40
+        camera.camera?.zNear = 0.1
+        camera.camera?.zFar = 60
+        // No HDR: tone mapping greys the pearl sky. Glow comes from emissive and additive materials instead.
+        camera.position = SCNVector3(0, 1.0, 8.6)
+        camera.eulerAngles.x = -0.12
+        rig.addChildNode(camera)
+
+        addLights(to: root)
+        addClouds(to: root)
+        addIslands(to: root)
+        addPlatform(to: root, particles: particles)
+        if let whale = makeWhale() { root.addChildNode(whale) }
+        addOrbit(to: root, particles: particles)
+        addSparkles(to: root, particles: particles)
+        return scene
+    }
+
+    // MARK: Lights
+
+    private static func addLights(to root: SCNNode) {
+        func light(_ type: SCNLight.LightType, _ color: UIColor, _ intensity: CGFloat, _ position: SCNVector3) {
+            let node = SCNNode()
+            node.light = SCNLight()
+            node.light?.type = type
+            node.light?.color = color
+            node.light?.intensity = intensity
+            node.position = position
+            if type == .directional { node.look(at: SCNVector3Zero) }
+            root.addChildNode(node)
+        }
+        light(.ambient, UIColor(red: 0.78, green: 0.78, blue: 1, alpha: 1), 260, SCNVector3Zero)
+        light(.directional, UIColor(red: 1, green: 0.96, blue: 0.9, alpha: 1), 950, SCNVector3(-2, 7, 4))     // warm key from the sun above
+        light(.omni, UIColor(red: 0.45, green: 0.9, blue: 1, alpha: 1), 520, SCNVector3(4, 0.5, 4))           // cool cyan fill
+        light(.omni, UIColor(red: 1, green: 0.62, blue: 0.9, alpha: 1), 700, SCNVector3(-1, 3, -4))          // pink rim from behind
+    }
+
+    // MARK: Whale
+
+    private struct Part: Decodable { let name: String; let vertices: [Float]; let normals: [Float]; let indices: [Int32] }
+
+    /// Bends the straight mesh into a breach: the head rises gently along a large radius and the tail sweeps up
+    /// along a tight one. Rotation-based, so the body is not stretched. A travelling wave drives the tail.
+    static let whaleBend = """
+    #pragma arguments
+    float swim;
+    #pragma body
+    float s = _geometry.position.x;
+    float y = _geometry.position.y;
+    float R = s < 0.0 ? 3.4 : 1.25;
+    float theta = s / R;
+    float tail = smoothstep(0.1, 1.7, s);
+    theta += tail * 0.16 * sin(scn_frame.time * swim - s * 2.2);
+    theta += (1.0 - tail) * 0.025 * sin(scn_frame.time * swim * 0.7 + s);
+    float r = R - y;
+    _geometry.position.x = r * sin(theta);
+    _geometry.position.y = R - r * cos(theta);
+    float3 n = _geometry.normal;
+    float c = cos(theta); float sn = sin(theta);
+    _geometry.normal = normalize(float3(n.x * c - n.y * sn, n.x * sn + n.y * c, n.z));
+    """
+
+    /// Sapphire crystal: deep cobalt body, cyan internal glow, iridescent Fresnel rim and a slow caustic shimmer.
+    static let crystalSurface = """
+    #pragma arguments
+    float glint;
+    #pragma body
+    float ndv = saturate(dot(_surface.normal, _surface.view));
+    float fres = pow(1.0 - ndv, 2.6);
+    float phase = _surface.normal.y * 3.0 + _surface.normal.x * 2.0 + scn_frame.time * 0.35;
+    float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + phase * 0.25));
+    spectral = mix(spectral, float3(0.75, 0.95, 1.0), 0.45);
+    _surface.emission.rgb += fres * spectral * 0.6;
+    _surface.emission.rgb += float3(0.02, 0.10, 0.34) * (1.0 - fres) * 0.6;
+    float3 p = _surface.normal * 7.0;
+    float caustic = sin(p.x + scn_frame.time * 0.55 + sin(p.y * 1.4 + scn_frame.time * 0.4)) * sin(p.z * 1.3 - scn_frame.time * 0.45);
+    _surface.emission.rgb += pow(saturate(caustic), 8.0) * float3(0.7, 0.92, 1.0) * glint;
+    """
+
+    /// Transparent outer shell: only the Fresnel edge is visible, giving the body a polished glass thickness.
+    static let shellSurface = """
+    #pragma transparent
+    #pragma body
+    float fres = pow(1.0 - saturate(dot(_surface.normal, _surface.view)), 3.2);
+    float3 tint = mix(float3(0.55, 0.92, 1.0), float3(1.0, 0.7, 0.95), saturate(_surface.normal.y * 0.5 + 0.5));
+    _surface.diffuse = float4(tint * fres, fres * 0.6);
+    _surface.emission = float4(tint * fres * 0.5, 1.0);
+    """
+
+    private static func makeWhale() -> SCNNode? {
+        guard let data = NSDataAsset(name: "SapphireWhale")?.data,
+              let parts = try? JSONDecoder().decode([Part].self, from: data), !parts.isEmpty else { return nil }
+        func vectors(_ a: [Float]) -> [SCNVector3] {
+            stride(from: 0, to: a.count, by: 3).map { SCNVector3(a[$0], a[$0 + 1], a[$0 + 2]) }
+        }
+        let whale = SCNNode()
+        whale.name = "whale"
+        let body = SCNNode()
+        whale.addChildNode(body)
+        for part in parts {
+            // Side projection UVs: u runs head to tail, v runs back to belly, for the ribbed humpback skin.
+            let uvs = stride(from: 0, to: part.vertices.count, by: 3).map {
+                CGPoint(x: CGFloat((part.vertices[$0] + 1.9) / 3.7), y: CGFloat((0.6 - part.vertices[$0 + 1]) / 1.2))
+            }
+            let geometry = SCNGeometry(sources: [SCNGeometrySource(vertices: vectors(part.vertices)),
+                                                 SCNGeometrySource(normals: vectors(part.normals)),
+                                                 SCNGeometrySource(textureCoordinates: uvs)],
+                                       elements: [SCNGeometryElement(indices: part.indices, primitiveType: .triangles)])
+            let material = SCNMaterial()
+            material.lightingModel = .physicallyBased
+            material.isDoubleSided = part.name != "mantle"
+            if part.name == "eye" {
+                material.diffuse.contents = UIColor(red: 0.02, green: 0.03, blue: 0.12, alpha: 1)
+                material.roughness.contents = 0.1
+                material.shaderModifiers = [.geometry: whaleBend]
+            } else {
+                let fin = part.name == "flipper" || part.name == "fluke"
+                material.diffuse.contents = fin ? UIColor(red: 0.30, green: 0.55, blue: 1, alpha: 1) : SapphireHeroArt.whaleSkin
+                material.metalness.contents = 0.12
+                material.roughness.contents = 0.16
+                material.shaderModifiers = [.geometry: whaleBend, .surface: crystalSurface]
+                material.setValue(NSNumber(value: fin ? 1.4 : 0.9), forKey: "glint")
+            }
+            material.setValue(NSNumber(value: 1.05), forKey: "swim")   // ≈6 s tail cycle
+            geometry.materials = [material]
+            let node = SCNNode(geometry: geometry)
+            node.name = part.name
+            if part.name == "flipper" {
+                // Hinge each pectoral fin where it meets the body and let it drift independently (~8 s).
+                let side: Float = part.vertices[2] < 0 ? -1 : 1
+                let hinge = SCNVector3(-0.5, -0.12, 0.34 * side)
+                node.pivot = SCNMatrix4MakeTranslation(hinge.x, hinge.y, hinge.z)
+                node.position = hinge
+                let flap = SCNAction.rotateBy(x: CGFloat(0.16 * side), y: 0, z: 0.05, duration: 4)
+                flap.timingMode = .easeInEaseOut
+                node.runAction(.repeatForever(.sequence([flap, flap.reversed()])))
+            }
+            body.addChildNode(node)
+            if part.name == "mantle", let shellGeometry = geometry.copy() as? SCNGeometry {
+                let shell = SCNMaterial()
+                shell.lightingModel = .constant
+                shell.blendMode = .add
+                shell.writesToDepthBuffer = false
+                shell.shaderModifiers = [.geometry: whaleBend, .surface: shellSurface]
+                shell.setValue(NSNumber(value: 1.05), forKey: "swim")
+                shellGeometry.materials = [shell]
+                let shellNode = SCNNode(geometry: shellGeometry)
+                shellNode.scale = SCNVector3(1.035, 1.06, 1.06)
+                shellNode.renderingOrder = 5
+                body.addChildNode(shellNode)
+            }
+        }
+        // Head toward the upper left, tail sweeping up on the right, near fin toward the viewer.
+        whale.scale = SCNVector3(1.85, 1.85, 1.85)
+        whale.eulerAngles = SCNVector3(-0.24, 0.3, -0.34)
+        whale.position = SCNVector3(platformCenter.x + 0.1, platformCenter.y + 0.1, 0.1)
+        let lift = SCNAction.moveBy(x: 0, y: 0.12, z: 0, duration: 3.6)
+        lift.timingMode = .easeInEaseOut
+        let sway = SCNAction.rotateBy(x: 0, y: 0.05, z: 0.03, duration: 4.4)
+        sway.timingMode = .easeInEaseOut
+        whale.runAction(.repeatForever(.sequence([lift, lift.reversed()])))
+        whale.runAction(.repeatForever(.sequence([sway, sway.reversed()])))
+        return whale
+    }
+
+    // MARK: Platform and water
+
+    /// Animated water: concentric swells, a swirl near the whale and a decaying ripple from taps or Play.
+    static let waterGeometry = """
+    #pragma arguments
+    float rippleAge;
+    float2 rippleCenter;
+    float rippleStrength;
+    #pragma body
+    float2 p = _geometry.position.xz;
+    float r = length(p);
+    float t = scn_frame.time;
+    float edge = 1.0 - smoothstep(1.6, 2.1, r);
+    float h = 0.035 * sin(r * 6.0 - t * 1.8) * edge;
+    h += 0.02 * sin(atan2(p.y, p.x) * 3.0 + r * 4.0 - t * 1.2) * edge;
+    float d = length(p - rippleCenter);
+    float front = rippleAge * 2.4;
+    float ring = exp(-pow((d - front) * 3.0, 2.0)) * exp(-rippleAge * 1.6) * rippleStrength;
+    h += 0.11 * ring * sin(d * 14.0 - rippleAge * 18.0) * edge;
+    h += 0.16 * exp(-r * r * 3.0);
+    _geometry.position.y += h;
+    float slope = 0.035 * 6.0 * cos(r * 6.0 - t * 1.8) * edge + ring * 0.9;
+    float2 dir = r > 0.001 ? p / r : float2(0.0);
+    _geometry.normal = normalize(float3(-dir.x * slope, 1.0, -dir.y * slope));
+    """
+
+    /// Sapphire water with sky reflection, Fresnel brightening and moving white caustics.
+    static let waterSurface = """
+    #pragma body
+    float2 uv = _surface.diffuseTexcoord * 10.0;
+    float t = scn_frame.time;
+    float c = sin(uv.x + t * 0.6 + sin(uv.y * 1.3 + t * 0.4)) * sin(uv.y * 1.1 - t * 0.5 + sin(uv.x * 0.8 + t * 0.3));
+    _surface.emission.rgb += pow(saturate(c), 5.0) * float3(0.75, 0.95, 1.0) * 0.8;
+    float fres = pow(1.0 - saturate(dot(_surface.normal, _surface.view)), 3.0);
+    _surface.emission.rgb += fres * float3(0.85, 0.85, 1.0) * 0.45;
+    """
+
+    /// Glass rim: clear body with a spectral Fresnel edge.
+    static let glassSurface = """
+    #pragma transparent
+    #pragma body
+    float fres = pow(1.0 - saturate(dot(_surface.normal, _surface.view)), 2.2);
+    float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + _surface.normal.x * 0.8 + _surface.normal.z * 0.5));
+    spectral = mix(spectral, float3(1.0), 0.35);
+    _surface.diffuse = float4(mix(float3(0.78, 0.84, 1.0), spectral, fres), 0.1 + fres * 0.45);
+    _surface.emission.rgb += spectral * fres * 0.3;
+    """
+
+    private static func addPlatform(to root: SCNNode, particles: Float) {
+        let platform = SCNNode()
+        platform.name = "platform"
+        platform.position = platformCenter
+        platform.eulerAngles.x = 0.05
+        root.addChildNode(platform)
+
+        // Thick transparent glass wall around a recessed pool, with a thin glass floor beneath it.
+        let disc = SCNTube(innerRadius: platformRadius - 0.14, outerRadius: platformRadius, height: 0.3)
+        disc.radialSegmentCount = 96
+        let glass = SCNMaterial()
+        glass.lightingModel = .physicallyBased
+        glass.roughness.contents = 0.04
+        glass.blendMode = .alpha
+        glass.writesToDepthBuffer = false
+        glass.shaderModifiers = [.surface: glassSurface]
+        disc.materials = [glass]
+        let discNode = SCNNode(geometry: disc)
+        discNode.position.y = -0.15
+        discNode.renderingOrder = 10
+        platform.addChildNode(discNode)
+        let floor = SCNCylinder(radius: platformRadius - 0.02, height: 0.06)
+        floor.radialSegmentCount = 96
+        floor.materials = [glass]
+        let floorNode = SCNNode(geometry: floor)
+        floorNode.position.y = -0.3
+        floorNode.renderingOrder = 9
+        platform.addChildNode(floorNode)
+
+        // Concentric crystal rings: a bright outer rim (pulses on Play) and finer inner rings.
+        for (index, (radius, pipe)) in [(platformRadius, 0.06), (platformRadius - 0.22, 0.022), (platformRadius - 0.5, 0.014)].enumerated() {
+            let torus = SCNTorus(ringRadius: radius, pipeRadius: pipe)
+            torus.ringSegmentCount = 120
+            let material = SCNMaterial()
+            material.lightingModel = .physicallyBased
+            material.diffuse.contents = UIColor(white: 1, alpha: 1)
+            material.roughness.contents = 0.05
+            material.emission.contents = [UIColor(red: 0.85, green: 0.9, blue: 1, alpha: 1),
+                                          UIColor(red: 0.6, green: 0.9, blue: 1, alpha: 1),
+                                          UIColor(red: 0.95, green: 0.75, blue: 1, alpha: 1)][index]
+            material.emission.intensity = index == 0 ? 0.35 : 0.25
+            material.shaderModifiers = [.surface: glassSurface]
+            material.writesToDepthBuffer = false
+            torus.materials = [material]
+            let node = SCNNode(geometry: torus)
+            node.name = index == 0 ? "rimGlow" : nil
+            node.position.y = index == 0 ? 0.0 : -0.01
+            node.renderingOrder = 12
+            platform.addChildNode(node)
+        }
+
+        // Recessed rippling water with real vertex rings so displacement is visible.
+        let water = SCNNode(geometry: waterDisc(radius: Float(platformRadius) - 0.12, rings: 36, segments: 96))
+        water.name = "water"
+        water.position.y = -0.02
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = waterTexture
+        material.metalness.contents = 0.05
+        material.roughness.contents = 0.08
+        material.transparency = 0.9
+        material.shaderModifiers = [.geometry: waterGeometry, .surface: waterSurface]
+        material.setValue(NSNumber(value: Float(100)), forKey: "rippleAge")
+        material.setValue(NSValue(cgPoint: .zero), forKey: "rippleCenter")
+        material.setValue(NSNumber(value: Float(0)), forKey: "rippleStrength")
+        water.geometry?.materials = [material]
+        water.renderingOrder = 8
+        platform.addChildNode(water)
+
+        // Splash where the whale breaks the surface: droplets arc up and fall under gravity.
+        let splash = SCNParticleSystem()
+        splash.particleImage = SapphireHeroArt.droplet
+        splash.birthRate = CGFloat(90 * particles)
+        splash.particleLifeSpan = 1.3
+        splash.particleLifeSpanVariation = 0.4
+        splash.emitterShape = SCNTorus(ringRadius: 0.55, pipeRadius: 0.12)
+        splash.birthLocation = .surface
+        splash.emittingDirection = SCNVector3(0, 1, 0)
+        splash.spreadingAngle = 28
+        splash.particleVelocity = 2.1
+        splash.particleVelocityVariation = 0.9
+        splash.acceleration = SCNVector3(0, -3.8, 0)
+        splash.particleSize = 0.045
+        splash.particleSizeVariation = 0.035
+        splash.particleColor = UIColor(red: 0.85, green: 0.95, blue: 1, alpha: 0.9)
+        splash.blendMode = .screen
+        splash.isAffectedByGravity = false
+        splash.particleColorVariation = SCNVector4(0.05, 0, 0.1, 0.1)
+        let splashNode = SCNNode()
+        splashNode.position = SCNVector3(-0.15, 0.05, 0.1)
+        splashNode.addParticleSystem(splash)
+        platform.addChildNode(splashNode)
+
+        // Bubbles drifting up around the whale.
+        let bubbles = SCNParticleSystem()
+        bubbles.particleImage = SapphireHeroArt.bubble
+        bubbles.birthRate = CGFloat(14 * particles)
+        bubbles.particleLifeSpan = 4
+        bubbles.emitterShape = SCNBox(width: 3.2, height: 0.6, length: 1.2, chamferRadius: 0)
+        bubbles.emittingDirection = SCNVector3(0.1, 1, 0)
+        bubbles.spreadingAngle = 20
+        bubbles.particleVelocity = 0.45
+        bubbles.particleSize = 0.05
+        bubbles.particleSizeVariation = 0.04
+        bubbles.blendMode = .screen
+        let bubbleNode = SCNNode()
+        bubbleNode.position = SCNVector3(-0.3, 0.6, 0.3)
+        bubbleNode.addParticleSystem(bubbles)
+        platform.addChildNode(bubbleNode)
+    }
+
+    /// A disc with concentric vertex rings and planar UVs.
+    private static func waterDisc(radius: Float, rings: Int, segments: Int) -> SCNGeometry {
+        var positions: [SCNVector3] = [SCNVector3(0, 0, 0)]
+        var normals: [SCNVector3] = [SCNVector3(0, 1, 0)]
+        var uvs: [CGPoint] = [CGPoint(x: 0.5, y: 0.5)]
+        var indices: [Int32] = []
+        for ring in 1...rings {
+            let r = radius * Float(ring) / Float(rings)
+            for segment in 0..<segments {
+                let a = Float(segment) / Float(segments) * 2 * .pi
+                positions.append(SCNVector3(r * cos(a), 0, r * sin(a)))
+                normals.append(SCNVector3(0, 1, 0))
+                uvs.append(CGPoint(x: CGFloat(0.5 + 0.5 * r / radius * cos(a)), y: CGFloat(0.5 + 0.5 * r / radius * sin(a))))
+            }
+        }
+        func index(_ ring: Int, _ segment: Int) -> Int32 { Int32(1 + (ring - 1) * segments + segment % segments) }
+        for segment in 0..<segments { indices += [0, index(1, segment + 1), index(1, segment)] }
+        for ring in 1..<rings {
+            for segment in 0..<segments {
+                let a = index(ring, segment), b = index(ring, segment + 1)
+                let c = index(ring + 1, segment), d = index(ring + 1, segment + 1)
+                indices += [a, b, c, b, d, c]
+            }
+        }
+        return SCNGeometry(sources: [SCNGeometrySource(vertices: positions), SCNGeometrySource(normals: normals),
+                                     SCNGeometrySource(textureCoordinates: uvs)],
+                           elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+    }
+
+    private static let waterTexture: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128)).image { context in
+        let colors = [UIColor(red: 0.55, green: 0.85, blue: 1, alpha: 1).cgColor,
+                      UIColor(red: 0.06, green: 0.24, blue: 0.82, alpha: 1).cgColor,
+                      UIColor(red: 0.42, green: 0.55, blue: 1, alpha: 1).cgColor] as CFArray
+        if let gradient = CGGradient(colorsSpace: nil, colors: colors, locations: [0, 0.6, 1]) {
+            context.cgContext.drawRadialGradient(gradient, startCenter: CGPoint(x: 64, y: 64), startRadius: 0,
+                                                 endCenter: CGPoint(x: 64, y: 64), endRadius: 64, options: .drawsAfterEndLocation)
+        }
+    }
+
+    // MARK: Orbit
+
+    /// Spectral colour that drifts along the ring; texture coordinate u runs around the torus.
+    static let orbitSurface = """
+    #pragma body
+    float u = _surface.diffuseTexcoord.x;
+    float t = scn_frame.time * 0.06;
+    float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.55, 0.75, 0.95) + u * 2.0 + t));
+    float pulse = pow(saturate(cos(6.2831 * (u - scn_frame.time / 18.0))), 40.0);
+    float3 base = mix(float3(1.0), spectral, 0.55);
+    _surface.diffuse = float4(base * (0.75 + pulse * 1.8), 1.0);
+    """
+
+    private static func addOrbit(to root: SCNNode, particles: Float) {
+        let pivot = SCNNode()
+        pivot.position = SCNVector3(platformCenter.x - 0.1, platformCenter.y + 1.65, 0)
+        // Gently tilted ellipse in perspective, crossing in front of and behind the whale.
+        pivot.eulerAngles = SCNVector3(0.32, 0, -0.26)
+        root.addChildNode(pivot)
+        let drift = SCNNode()
+        pivot.addChildNode(drift)
+        drift.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 22)))
+
+        for (pipe, alpha) in [(0.011, 0.9), (0.04, 0.12)] {
+            let torus = SCNTorus(ringRadius: 2.9, pipeRadius: pipe)
+            torus.ringSegmentCount = 160
+            let material = SCNMaterial()
+            material.lightingModel = .constant
+            material.diffuse.contents = UIColor.white
+            material.blendMode = .add
+            material.transparency = alpha
+            material.writesToDepthBuffer = false   // reads depth, so the whale occludes the far side
+            material.shaderModifiers = [.surface: orbitSurface]
+            torus.materials = [material]
+            let ring = SCNNode(geometry: torus)
+            ring.scale = SCNVector3(1, 1, 0.62)
+            ring.renderingOrder = 20
+            drift.addChildNode(ring)
+        }
+
+        // A travelling glint with a short particle trail.
+        let glint = SCNNode(geometry: SCNSphere(radius: 0.05))
+        glint.geometry?.firstMaterial?.lightingModel = .constant
+        glint.geometry?.firstMaterial?.diffuse.contents = UIColor.white
+        glint.geometry?.firstMaterial?.emission.contents = UIColor(red: 0.8, green: 0.95, blue: 1, alpha: 1)
+        glint.position = SCNVector3(2.9, 0, 0)
+        let trail = SCNParticleSystem()
+        trail.particleImage = SapphireHeroArt.droplet
+        trail.birthRate = CGFloat(60 * particles)
+        trail.particleLifeSpan = 0.8
+        trail.particleSize = 0.05
+        trail.particleColor = UIColor(red: 1, green: 0.85, blue: 0.95, alpha: 0.8)
+        trail.blendMode = .additive
+        trail.particleVelocity = 0
+        glint.addParticleSystem(trail)
+        let carrier = SCNNode()
+        carrier.scale = SCNVector3(1, 1, 0.62)
+        carrier.addChildNode(glint)
+        drift.addChildNode(carrier)
+        carrier.runAction(.repeatForever(.rotateBy(x: 0, y: -.pi * 2, z: 0, duration: 9)))
+    }
+
+    // MARK: Environment
+
+    private static func addIslands(to root: SCNNode) {
+        // Medium island far left, a small one behind the whale, a large one right and a distant one lower right.
+        let layout: [(SCNVector3, Float, Bool)] = [
+            (SCNVector3(-5.6, 1.2, -7), 0.6, true),
+            (SCNVector3(-3.0, 1.0, -12), 0.4, false),
+            (SCNVector3(5.8, 0.9, -7.5), 0.72, true),
+            (SCNVector3(4.2, -0.3, -13), 0.42, true)
+        ]
+        for (index, (position, scale, waterfall)) in layout.enumerated() {
+            let island = makeIsland(seed: index, waterfall: waterfall)
+            island.position = position
+            island.scale = SCNVector3(scale, scale, scale)
+            let bob = SCNAction.moveBy(x: 0, y: 0.15, z: 0, duration: 5 + Double(index) * 1.3)
+            bob.timingMode = .easeInEaseOut
+            island.runAction(.repeatForever(.sequence([bob, bob.reversed()])))
+            root.addChildNode(island)
+        }
+    }
+
+    private static func makeIsland(seed: Int, waterfall: Bool) -> SCNNode {
+        let island = SCNNode()
+        let rock = SCNCone(topRadius: 1.0, bottomRadius: 0.08, height: 1.3)
+        rock.radialSegmentCount = 9
+        let stone = SCNMaterial()
+        stone.lightingModel = .physicallyBased
+        stone.diffuse.contents = UIColor(red: 0.50, green: 0.48, blue: 0.60, alpha: 1)
+        stone.roughness.contents = 0.85
+        rock.materials = [stone]
+        let rockNode = SCNNode(geometry: rock)
+        rockNode.position.y = -0.65
+        island.addChildNode(rockNode)
+
+        let lawn = SCNCylinder(radius: 1.02, height: 0.1)
+        lawn.firstMaterial?.lightingModel = .physicallyBased
+        lawn.firstMaterial?.diffuse.contents = UIColor(red: 0.62, green: 0.82, blue: 0.62, alpha: 1)
+        island.addChildNode(SCNNode(geometry: lawn))
+
+        // White crystal towers.
+        let heights: [CGFloat] = [1.3, 0.9, 1.7, 0.7, 1.1, 0.55]
+        for (index, height) in heights.enumerated() {
+            let angle = Float(index + seed) * 1.7
+            let distance = Float(index % 3) * 0.25 + 0.1
+            let tower = SCNCapsule(capRadius: 0.07 + CGFloat(index % 2) * 0.04, height: height)
+            tower.firstMaterial?.lightingModel = .physicallyBased
+            tower.firstMaterial?.diffuse.contents = UIColor(red: 0.96, green: 0.97, blue: 1, alpha: 1)
+            tower.firstMaterial?.metalness.contents = 0.3
+            tower.firstMaterial?.roughness.contents = 0.15
+            tower.firstMaterial?.emission.contents = UIColor(red: 0.55, green: 0.7, blue: 1, alpha: 1)
+            tower.firstMaterial?.emission.intensity = 0.05
+            let node = SCNNode(geometry: tower)
+            node.position = SCNVector3(distance * cos(angle), Float(height) / 2, distance * sin(angle))
+            island.addChildNode(node)
+        }
+        // A halo ring of curved orbital architecture.
+        let halo = SCNTorus(ringRadius: 0.7, pipeRadius: 0.015)
+        halo.firstMaterial?.lightingModel = .constant
+        halo.firstMaterial?.diffuse.contents = UIColor(white: 1, alpha: 0.8)
+        let haloNode = SCNNode(geometry: halo)
+        haloNode.position.y = 1.0
+        haloNode.eulerAngles.x = 0.25
+        island.addChildNode(haloNode)
+
+        if waterfall {
+            let fall = SCNPlane(width: 0.22, height: 1.8)
+            let water = SCNMaterial()
+            water.lightingModel = .constant
+            water.diffuse.contents = SapphireHeroArt.waterfall
+            water.isDoubleSided = true
+            water.blendMode = .screen
+            water.writesToDepthBuffer = false
+            fall.materials = [water]
+            let node = SCNNode(geometry: fall)
+            node.position = SCNVector3(0.3, -0.9, 0.95)
+            island.addChildNode(node)
+        }
+        return island
+    }
+
+    private static func addClouds(to root: SCNNode) {
+        // Back layer near the horizon, mid layer around the platform and a foreground bank below it.
+        var generator = SplitMix(seed: 7)
+        let layers: [(z: ClosedRange<Float>, y: ClosedRange<Float>, x: ClosedRange<Float>, size: ClosedRange<Float>, count: Int, drift: Double)] = [
+            (-16 ... -11, -2.6 ... -1.2, -13 ... 13, 2.6 ... 4.2, 14, 90),
+            (-7 ... -3.5, -3.6 ... -2.6, -9 ... 9, 1.8 ... 2.8, 10, 70),
+            (2.2 ... 3.4, -4.4 ... -3.5, -5 ... 5, 1.2 ... 2.0, 7, 50)
+        ]
+        for layer in layers {
+            for _ in 0..<layer.count {
+                let size = CGFloat(generator.next(in: layer.size))
+                let plane = SCNPlane(width: size * 1.7, height: size)
+                let material = SCNMaterial()
+                material.lightingModel = .constant
+                material.diffuse.contents = SapphireHeroArt.cloud
+                material.isDoubleSided = true
+                material.writesToDepthBuffer = false
+                plane.materials = [material]
+                let cloud = SCNNode(geometry: plane)
+                cloud.position = SCNVector3(generator.next(in: layer.x), generator.next(in: layer.y), generator.next(in: layer.z))
+                cloud.constraints = [SCNBillboardConstraint()]
+                cloud.renderingOrder = layer.z.lowerBound > 0 ? 30 : -10
+                let drift = SCNAction.moveBy(x: CGFloat(generator.next(in: 0.4 ... 1.0)), y: 0, z: 0, duration: layer.drift)
+                drift.timingMode = .easeInEaseOut
+                cloud.runAction(.repeatForever(.sequence([drift, drift.reversed()])))
+                root.addChildNode(cloud)
+            }
+        }
+    }
+
+    private static func addSparkles(to root: SCNNode, particles: Float) {
+        let sparkles = SCNParticleSystem()
+        sparkles.particleImage = SapphireHeroArt.sparkle
+        sparkles.birthRate = CGFloat(6 * particles)
+        sparkles.particleLifeSpan = 5
+        sparkles.emitterShape = SCNBox(width: 12, height: 6, length: 6, chamferRadius: 0)
+        sparkles.particleVelocity = 0.08
+        sparkles.spreadingAngle = 180
+        sparkles.particleSize = 0.06
+        sparkles.particleSizeVariation = 0.05
+        sparkles.blendMode = .additive
+        sparkles.particleColor = UIColor(red: 1, green: 0.95, blue: 1, alpha: 1)
+        let animation = CAKeyframeAnimation()
+        animation.values = [0, 1, 0.4, 1, 0]
+        animation.keyTimes = [0, 0.2, 0.5, 0.7, 1]
+        sparkles.propertyControllers = [.opacity: SCNParticlePropertyController(animation: animation)]
+        let node = SCNNode()
+        node.position = SCNVector3(0, 0.5, -1)
+        node.addParticleSystem(sparkles)
+        root.addChildNode(node)
+    }
+}
+
+/// Deterministic random numbers so the cloud layout is stable between launches.
+private struct SplitMix {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next(in range: ClosedRange<Float>) -> Float {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        z ^= z >> 31
+        return range.lowerBound + Float(Double(z) / Double(UInt64.max)) * (range.upperBound - range.lowerBound)
+    }
+}
+
+/// Small procedurally drawn sprites; nothing is cropped from the reference boards.
+enum SapphireHeroArt {
+    static let droplet = radial(size: 32, colors: [.white, UIColor(red: 0.7, green: 0.9, blue: 1, alpha: 0.6), .clear])
+    static let sparkle = radial(size: 32, colors: [.white, UIColor(red: 1, green: 0.85, blue: 1, alpha: 0.4), .clear])
+
+    static let bubble: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 48)).image { context in
+        let rect = CGRect(x: 4, y: 4, width: 40, height: 40)
+        UIColor(red: 0.85, green: 0.95, blue: 1, alpha: 0.9).setStroke()
+        let ring = UIBezierPath(ovalIn: rect)
+        ring.lineWidth = 2
+        ring.stroke()
+        UIColor.white.setFill()
+        UIBezierPath(ovalIn: CGRect(x: 13, y: 11, width: 9, height: 6)).fill()
+        _ = context
+    }
+
+    static let waterfall: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 128)).image { context in
+        let colors = [UIColor(white: 1, alpha: 0.9).cgColor, UIColor(red: 0.7, green: 0.9, blue: 1, alpha: 0.5).cgColor,
+                      UIColor(white: 1, alpha: 0).cgColor] as CFArray
+        if let gradient = CGGradient(colorsSpace: nil, colors: colors, locations: [0, 0.5, 1]) {
+            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 128), options: [])
+        }
+    }
+
+    /// A soft cumulus sprite: overlapping white puffs with a lavender underside.
+    static let cloud: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 340, height: 200)).image { context in
+        let cg = context.cgContext
+        var generator = SplitMix(seed: 3)
+        for _ in 0..<26 {
+            let x = CGFloat(generator.next(in: 60 ... 280))
+            let height = 1 - abs(x - 170) / 170
+            let y = CGFloat(generator.next(in: 120 ... 140)) - height * CGFloat(generator.next(in: 20 ... 55))
+            let radius = CGFloat(generator.next(in: 30 ... 58)) * (0.6 + height * 0.5)
+            let colors = [UIColor(white: 1, alpha: 0.95).cgColor, UIColor(red: 0.98, green: 0.95, blue: 1, alpha: 0.75).cgColor,
+                          UIColor(red: 0.86, green: 0.84, blue: 1, alpha: 0).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: nil, colors: colors, locations: [0, 0.55, 1]) {
+                cg.drawRadialGradient(gradient, startCenter: CGPoint(x: x - radius * 0.15, y: y - radius * 0.25), startRadius: 0,
+                                      endCenter: CGPoint(x: x, y: y), endRadius: radius, options: [])
+            }
+        }
+    }
+
+    /// Pearl-lavender sky with high sunlight, a low warm sun and a pink horizon.
+    static let sky: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512)).image { context in
+        let cg = context.cgContext
+        let stops: [(UIColor, CGFloat)] = [
+            (UIColor(red: 0.93, green: 0.92, blue: 1.0, alpha: 1), 0),
+            (UIColor(red: 0.79, green: 0.86, blue: 1.0, alpha: 1), 0.32),
+            (UIColor(red: 0.86, green: 0.89, blue: 1.0, alpha: 1), 0.56),
+            (UIColor(red: 1.0, green: 0.90, blue: 0.95, alpha: 1), 0.72),
+            (UIColor(red: 0.95, green: 0.96, blue: 1.0, alpha: 1), 1)
+        ]
+        if let gradient = CGGradient(colorsSpace: nil, colors: stops.map(\.0.cgColor) as CFArray, locations: stops.map(\.1)) {
+            cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 512), options: [])
+        }
+        func glow(_ center: CGPoint, _ radius: CGFloat, _ color: UIColor) {
+            let colors = [color.cgColor, color.withAlphaComponent(0).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: nil, colors: colors, locations: [0, 1]) {
+                cg.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+            }
+        }
+        glow(CGPoint(x: 256, y: -20), 260, UIColor(white: 1, alpha: 0.95))
+        glow(CGPoint(x: 480, y: 70), 200, UIColor(red: 0.45, green: 0.9, blue: 1, alpha: 0.3))
+        glow(CGPoint(x: 70, y: 330), 120, UIColor(red: 1, green: 0.82, blue: 0.72, alpha: 0.9))
+        glow(CGPoint(x: 70, y: 330), 26, UIColor(red: 1, green: 0.97, blue: 0.85, alpha: 1))
+        // Soft sunbeams from above.
+        cg.saveGState()
+        for index in 0..<7 {
+            let angle = CGFloat(index - 3) * 0.16
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: 256, y: -10))
+            path.addLine(to: CGPoint(x: 256 + sin(angle - 0.03) * 520, y: cos(angle - 0.03) * 520))
+            path.addLine(to: CGPoint(x: 256 + sin(angle + 0.03) * 520, y: cos(angle + 0.03) * 520))
+            path.close()
+            UIColor(white: 1, alpha: 0.07).setFill()
+            path.fill()
+        }
+        cg.restoreGState()
+    }
+
+    /// Humpback skin: deep sapphire back fading to a pale lavender belly crossed by long throat pleats.
+    static let whaleSkin: UIImage = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 256)).image { context in
+        let cg = context.cgContext
+        let stops: [(UIColor, CGFloat)] = [
+            (UIColor(red: 0.05, green: 0.12, blue: 0.45, alpha: 1), 0),
+            (UIColor(red: 0.10, green: 0.30, blue: 0.85, alpha: 1), 0.42),
+            (UIColor(red: 0.45, green: 0.58, blue: 0.98, alpha: 1), 0.6),
+            (UIColor(red: 0.84, green: 0.84, blue: 1.0, alpha: 1), 0.85),
+            (UIColor(red: 0.74, green: 0.76, blue: 0.98, alpha: 1), 1)
+        ]
+        if let gradient = CGGradient(colorsSpace: nil, colors: stops.map(\.0.cgColor) as CFArray, locations: stops.map(\.1)) {
+            cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 256), options: [])
+        }
+        // Pleats run from the jaw back along the lower half.
+        cg.setLineWidth(1.6)
+        for index in 0..<16 {
+            let y = 150 + CGFloat(index) * 6.5
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: 0, y: y - 10))
+            path.addQuadCurve(to: CGPoint(x: 330 - CGFloat(index) * 6, y: y + 4), controlPoint: CGPoint(x: 160, y: y + 8))
+            UIColor(red: 0.35, green: 0.40, blue: 0.85, alpha: 0.55).setStroke()
+            path.stroke()
+        }
+        // Small speckles along the back.
+        var generator = SplitMix(seed: 11)
+        UIColor(red: 0.55, green: 0.85, blue: 1, alpha: 0.5).setFill()
+        for _ in 0..<70 {
+            let point = CGPoint(x: CGFloat(generator.next(in: 0 ... 512)), y: CGFloat(generator.next(in: 10 ... 120)))
+            UIBezierPath(ovalIn: CGRect(origin: point, size: CGSize(width: 2.5, height: 2.5))).fill()
+        }
+    }
+
+    private static func radial(size: CGFloat, colors: [UIColor]) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
+            let center = CGPoint(x: size / 2, y: size / 2)
+            if let gradient = CGGradient(colorsSpace: nil, colors: colors.map(\.cgColor) as CFArray, locations: [0, 0.35, 1]) {
+                context.cgContext.drawRadialGradient(gradient, startCenter: center, startRadius: 0,
+                                                     endCenter: center, endRadius: size / 2, options: [])
+            }
+        }
+    }
+}
+
+#Preview("Sapphire hero scene") {
+    SapphireHeroScene(active: true)
+        .aspectRatio(1.25, contentMode: .fit)
+}
+#endif

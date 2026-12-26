@@ -1,5 +1,28 @@
 # Home
 
+## Sapphire live Home hero (2026-12-26)
+
+`SapphireHeroScene` draws the hero on iOS. `SapphireHeroQuality` picks a tier:
+
+| Tier | When | Rendering |
+| --- | --- | --- |
+| `full` | No limits apply | 60 fps |
+| `balanced` | Fair thermal state | 30 fps, half the particles |
+| `frozen` | Reduce Motion, Low Power or serious heat | One still 3D frame |
+| `still` | Reduced effects or critical heat | `SapphireHero` image |
+
+The scene animates only while visible, active and not under a provider. Device motion uses `CMMotionManager` gravity, which needs no permission. It is low-pass filtered and limited to about ±4° and ±3°. A tap starts a water ripple and a light haptic. Play sends a rim pulse. The scene is decorative and hidden from VoiceOver. The progress arc, Play and bookmark remain the existing SwiftUI controls.
+
+Asset provenance: the mesh is the repository's `SapphireWhale` dataset. The sky, clouds, skin, water, droplet, bubble and sparkle sprites are drawn in code. No third-party models or textures were added.
+
+Known gaps against the reference:
+
+- The mesh is low-poly, so there is no fine surface detail.
+- There is no true refraction (SceneKit shader modifiers cannot sample the backdrop).
+- Islands are primitive shapes.
+- The near pectoral fin dips below the rim.
+- The whale does not extend behind the header.
+
 ## Sapphire 3D preview (2026-12-26)
 
 On iPhone, tap 3D Preview on the expanded Home artwork or 3D on a Continue or Explore card. Drag, rotate by button, pause, reset or choose Done. The whale is a local 2,336-triangle mesh. Artwork is a texture on a beveled panel. A missing thumbnail uses labeled local art. Provider playback and opening still use the original card actions. Automatic motion stops with VoiceOver, Reduce Motion or reduced effects.

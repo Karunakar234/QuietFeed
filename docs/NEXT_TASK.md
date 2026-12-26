@@ -1,5 +1,16 @@
 # Next Task
 
+## Sapphire live Home hero (2026-12-26)
+
+On an iPhone, run Home and check the live hero:
+
+- frame rate in Instruments, and the pause when scrolled offscreen, backgrounded, or under a provider;
+- Low Power, Reduce Motion and reduced effects;
+- tilt parallax, tap ripple and Play pulse;
+- rotation and memory.
+
+Then tune the composition against docs/prompts/sapphire/home.jpg: whale scale, fin placement and extending behind the header. Next design items: a holographic waveform in the mini-player, crystal app tiles and perspective Continue cards.
+
 ## Sapphire 3D preview (2026-12-26)
 
 Validate iPhone Home 3D Preview and Explore and Continue 3D badges on a device. Check rotation, a real thumbnail, offline fallback, VoiceOver, Reduce Motion, background, dismissal and normal playback. Continue the existing device checks below.

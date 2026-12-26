@@ -1,5 +1,15 @@
 # Project State
 
+## Sapphire live Home hero (2026-12-26)
+
+The Home hero on iOS is now a live SceneKit scene (`SapphireHeroScene.swift`). It replaces the static image and includes:
+
+- the local whale mesh, arched by a GPU deformer, with a swimming tail, hinged fins and a crystal Fresnel shell;
+- a glass ring platform with rippling water, tap and Play ripples, and a splash;
+- a depth-tested orbit, islands, cloud billboards, sparkles and tilt parallax.
+
+The static artwork is still used for reduced effects and critical heat. Reduce Motion, Low Power and serious heat show a still frame. The scene pauses offscreen, in the background or under a provider. The scene was checked only in Xcode previews; nothing has run on a device. Visual parity with the reference is partial.
+
 ## Sapphire 3D preview (2026-12-26)
 
 Home has separate iPhone 3D buttons on the whale, Explore and Continue. The viewer renders a local whale mesh or an artwork panel. It does not extract or play provider videos. Native rendering is pending device validation.

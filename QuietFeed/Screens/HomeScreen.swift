@@ -176,11 +176,22 @@ struct HomeScreen: View {
         }
     }
 
+    @State private var heroPulse = 0
+
+    /// Live 3D Sapphire scene on iPhone and iPad; static artwork elsewhere and as the scene's own fallback.
+    @ViewBuilder private var heroArtwork: some View {
+        #if os(iOS)
+        SapphireHeroScene(active: session.platform == nil, pulse: heroPulse)
+            .aspectRatio(1.3, contentMode: .fit)
+            .clipped()
+        #else
+        Image("SapphireHero").resizable().aspectRatio(1.5, contentMode: .fit)
+        #endif
+    }
+
     private func heroContent(_ item: PlaybackHistoryItem?) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
-            Image("SapphireHero")
-                .resizable()
-                .aspectRatio(1.5, contentMode: .fit)
+            heroArtwork
                 .mask {
                     LinearGradient(stops: [
                         .init(color: .clear, location: 0),
@@ -206,6 +217,7 @@ struct HomeScreen: View {
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Button {
+                        heroPulse += 1
                         if let item { openHistory(item) }
                         else if let first = channelApps.first { open(first) }
                         else { showPlatforms = true }
