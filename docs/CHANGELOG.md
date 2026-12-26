@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Switch Control controls (2026-12-26)
+
+Mini-player and Facebook Reels controls no longer auto-hide while Switch Control is on, as was already the case with VoiceOver.
+
 ## Home tap targets (2026-12-26)
 
 - The "All apps"/"Close" link and the whole "Show highlights" bar are now tappable at 44 pt.

@@ -1,5 +1,12 @@
 # Test Status
 
+## Switch Control controls (2026-12-26)
+
+- **Build:** succeeded.
+- **Swift:** PlatformSwitcher, PlatformTabs and PlatformCapabilities, 29 of 29 passed.
+- **JS:** 1,905 of 1,905 passed across 41 of 42 files. `prime-video-ads.test.js` was not run.
+- **Not run:** Switch Control was not tried on a simulator or device.
+
 ## Home tap targets (2026-12-26)
 
 - **Build:** succeeded. The first attempt failed on a `String` passed where `LocalizedStringKey` was expected; that is fixed.
