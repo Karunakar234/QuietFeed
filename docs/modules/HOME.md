@@ -1,5 +1,9 @@
 # Home
 
+## Cinematic Home (2026-12-26)
+
+Use Highlight options beside the title for 3D Preview, Live 3D whale and Collapse highlights. The compact wordmark stays inline. Category controls scroll if necessary. The launcher shows six shortcuts where space permits, with a 44 pt minimum width.
+
 ## Library entry points (2026-12-26)
 
 Library is no longer a tab (QF-UI-025). Home presents `SavedLibraryScreen` as a sheet with a Done button, from:

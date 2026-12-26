@@ -663,7 +663,6 @@ struct ObsidianHomeHeader: View {
     let toggleSearch: () -> Void
     var openNotifications: (() -> Void)? = nil
     let openProfile: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var topRow: some View {
         HStack(spacing: Space.s8) {
@@ -674,7 +673,7 @@ struct ObsidianHomeHeader: View {
                 .frame(width: 38, height: 38)
                 .shadow(color: ObsidianGlass.restrainedShadow, radius: 4, y: 3)
                 .accessibilityHidden(true)
-            if !titleOnOwnRow { title.padding(.leading, 2) }
+            title.layoutPriority(1)
             Spacer(minLength: 0)
             GlassEffectContainer(spacing: Space.s4) {
                 HStack(spacing: Space.s4) {
@@ -694,9 +693,6 @@ struct ObsidianHomeHeader: View {
         }
     }
 
-    /// Give large text a separate row.
-    private var titleOnOwnRow: Bool { dynamicTypeSize >= .xxLarge }
-
     /// A 38 pt glass disc inside a 44 pt touch target.
     private func circleButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -715,7 +711,7 @@ struct ObsidianHomeHeader: View {
     private var title: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("QuietFeed")
-                .font(.system(.title, design: .default, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(ObsidianGlass.primaryText)
 
         }
@@ -728,9 +724,6 @@ struct ObsidianHomeHeader: View {
     var body: some View {
         VStack(spacing: Space.s12) {
             topRow
-            if titleOnOwnRow {
-                title.frame(maxWidth: .infinity, alignment: .leading)
-            }
             if isSearching {
                 HStack(spacing: Space.s8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(ObsidianGlass.secondaryText)
@@ -748,7 +741,7 @@ struct ObsidianHomeHeader: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .padding(.top, Space.s8)
+        .padding(.top, 2)
         .background(alignment: .top) {
             Capsule()
                 .fill(ObsidianGlass.cyan.opacity(0.18))

@@ -157,13 +157,6 @@ struct HomeScreen: View {
                 .obsidianGlassSurface()
         } else {
             heroContent(entries.indices.contains(highlightIndex) ? entries[highlightIndex] : entries.first)
-                .overlay(alignment: .topTrailing) {
-                    Button { highlightsCollapsed = true } label: {
-                        Image(systemName: "chevron.up").frame(width: 44, height: 44)
-                            .background(.regularMaterial, in: Circle())
-                    }
-                    .accessibilityLabel("Collapse highlights").padding(.top, 4)
-                }
                 .onChange(of: channel) { _, _ in highlightIndex = 0 }
                 .task(id: shouldRotate ? entries.map(\.contentKey) : []) {
                     guard shouldRotate else { return }
@@ -178,14 +171,22 @@ struct HomeScreen: View {
 
     @State private var heroPulse = 0
 
-    /// Live 3D Sapphire scene on iPhone and iPad; static artwork elsewhere and as the scene's own fallback.
+    @AppStorage("sapphire.liveWhale") private var liveWhale = false
+    private var cinematicWhale: some View {
+        Image("SapphireHero").resizable().scaledToFit()
+    }
+
     @ViewBuilder private var heroArtwork: some View {
         #if os(iOS)
-        SapphireHeroScene(active: session.platform == nil, pulse: heroPulse)
-            .aspectRatio(1.3, contentMode: .fit)
-            .clipped()
+        if liveWhale {
+            SapphireHeroScene(active: session.platform == nil, pulse: heroPulse)
+                .aspectRatio(1.3, contentMode: .fit)
+                .clipped()
+        } else {
+            cinematicWhale
+        }
         #else
-        Image("SapphireHero").resizable().aspectRatio(1.5, contentMode: .fit)
+        cinematicWhale
         #endif
     }
 
@@ -195,24 +196,17 @@ struct HomeScreen: View {
                 .mask {
                     LinearGradient(stops: [
                         .init(color: .clear, location: 0),
-                        .init(color: .white, location: 0.09),
-                        .init(color: .white, location: 0.89),
+                        .init(color: .white, location: 0.065),
+                        .init(color: .white, location: 0.92),
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
                 .accessibilityHidden(true)
-                #if os(iOS)
-                .overlay(alignment: .topLeading) {
-                    SapphirePreviewButton(preview: SapphirePreview(title: item?.title ?? "Sapphire",
-                        artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true), selection: $preview3D)
-                        .padding(.leading, homePadding)
-                }
-                #endif
                 .overlay(alignment: .bottom) {
                     if let progress = item?.progress, progress.isFinite {
                         SapphireOrbit(progress: progress)
                             .padding(.horizontal, 60)
-                            .padding(.bottom, 22)
+                            .padding(.bottom, liveWhale ? 22 : 28)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
@@ -223,7 +217,7 @@ struct HomeScreen: View {
                         else { showPlatforms = true }
                     } label: {
                         Image(systemName: item == nil ? "arrow.up.right" : "play.fill")
-                            .font(.title2.bold()).foregroundStyle(.white)
+                            .font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 54, height: 54)
                             .background(ObsidianGlass.cyan.gradient, in: Circle())
                             .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
@@ -231,13 +225,16 @@ struct HomeScreen: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(item.map { "Resume " + $0.title } ?? ("Open " + (channelApps.first?.name ?? "app settings"))))
-                    .padding(.trailing, 36).padding(.bottom, 12)
+                    .padding(.trailing, 44).padding(.bottom, 16)
                 }
                 .padding(.horizontal, -homePadding)
-            HStack {
+                .padding(.top, liveWhale || isSearchPresented ? 0 : -14)
+            HStack(alignment: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item?.title ?? "Sapphire")
-                        .font(.title2.bold()).lineLimit(2)
+                        .font(.title2.weight(.heavy)).lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                        .accessibilityLabel(Text(item?.title ?? "Sapphire"))
                     if item == nil {
                         Text(channelApps.first.map { "Open " + $0.name } ?? "Manage platforms")
                             .font(.subheadline).foregroundStyle(ObsidianGlass.secondaryText)
@@ -250,30 +247,62 @@ struct HomeScreen: View {
                                     .accessibilityHint("Time remaining")
                             }
                         }
-                        .font(.subheadline)
+                        .font(.footnote)
+                        .lineLimit(1)
                     }
                 }
-                Spacer()
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                Spacer(minLength: 2)
                 if let item {
                     let saved = watchLaterItems.contains { $0.canonicalKey == item.contentKey }
                     Button {
                         if saved { shelf = .saved } else { addToWatchlist(item) }
                     } label: {
                         Image(systemName: saved ? "bookmark.fill" : "bookmark")
+                            .font(.system(size: 16, weight: .medium))
+                            .frame(width: 30, height: 30)
+                            .obsidianGlassSurface(cornerRadius: 10)
                             .frame(width: Layout.minTap, height: Layout.minTap)
-                            .obsidianGlassSurface(cornerRadius: 16)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel(saved ? "Open Watch Later" : "Add to Watch Later")
                 }
+                Menu {
+                    #if os(iOS)
+                    Button("3D Preview", systemImage: "cube.transparent") {
+                        preview3D = SapphirePreview(title: item?.title ?? "Sapphire",
+                            artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true)
+                    }
+                    Toggle("Live 3D whale", isOn: $liveWhale)
+                    #endif
+                    Button("Collapse highlights", systemImage: "chevron.up") { highlightsCollapsed = true }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 19))
+                        .frame(width: Layout.minTap, height: Layout.minTap)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Highlight options")
             }
             .foregroundStyle(ObsidianGlass.primaryText)
-            .padding(.horizontal, 4).padding(.top, -8)
+            .padding(.leading, 4).padding(.top, -10)
         }
     }
 
     private var channelPicker: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 1))
-        return layout {
+        ViewThatFits(in: .horizontal) {
+            channelButtons
+            ScrollView(.horizontal) {
+                channelButtons
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(4)
+        .obsidianGlassSurface(cornerRadius: 26)
+    }
+
+    private var channelButtons: some View {
+        HStack(spacing: 1) {
             ForEach(Channel.allCases, id: \.self) { entry in
                 let selected = entry == channel
                 Button {
@@ -281,21 +310,29 @@ struct HomeScreen: View {
                     showAllApps = false
                     launcherDestination = nil
                 } label: {
-                    ViewThatFits(in: .horizontal) {
-                        Label(LocalizedStringKey(entry.rawValue), systemImage: entry.icon).fixedSize()
+                    HStack(spacing: 5) {
+                        Image(systemName: entry.icon).accessibilityHidden(true)
                         Text(LocalizedStringKey(entry.rawValue))
                     }
-                    .font(.caption.bold())
+                    .font(.caption.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 7)
                     .frame(maxWidth: .infinity, minHeight: Layout.minTap)
                     .foregroundStyle(selected ? Color.white : ObsidianGlass.primaryText)
-                    .background(selected ? ObsidianGlass.cyan : Color.clear, in: Capsule())
+                    .background {
+                        if selected {
+                            Capsule().fill(ObsidianGlass.cyan.gradient)
+                                .overlay { Capsule().strokeBorder(.white.opacity(0.85)) }
+                                .shadow(color: .blue.opacity(0.25), radius: 4, y: 2)
+                        }
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4).obsidianGlassSurface(cornerRadius: 26)
     }
 
     private var statusStrip: some View {
@@ -327,15 +364,16 @@ struct HomeScreen: View {
     private var quickApps: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("My apps").font(.title3.bold()).foregroundStyle(ObsidianGlass.primaryText)
+                Text("My apps").font(.title3.weight(.heavy)).foregroundStyle(ObsidianGlass.primaryText)
                 Spacer()
                 Button(showAllApps ? "Close" : "All apps ↗") {
                     channel = .all
                     platformCategory = "all"
                     launcherDestination = .all
                     showAllApps.toggle()
-                }.frame(minHeight: Layout.minTap)
+                }.font(.subheadline.bold()).frame(minHeight: Layout.minTap)
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             if channelApps.isEmpty {
                 Button("Manage platforms") { showPlatforms = true }
             } else {
@@ -343,11 +381,13 @@ struct HomeScreen: View {
                     LazyHStack(spacing: 8) {
                         ForEach(channelApps, id: \.id) { app in
                             Button { open(app) } label: {
-                                PlatformBrandIcon(platformID: app.id, size: 36)
-                                    .frame(maxWidth: .infinity, minHeight: 56)
+                                PlatformBrandIcon(platformID: app.id, size: 32)
+                                    .frame(maxWidth: .infinity, minHeight: 52)
                                     .crystalTile(tint: PlatformAccentProvider.color(for: app.id))
                             }
-                            .containerRelativeFrame(.horizontal, count: dynamicTypeSize.isAccessibilitySize ? 4 : 6, span: 1, spacing: 8)
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                max(44, (width - 40) / 6)
+                            }
                             .buttonStyle(CrystalPressStyle()).accessibilityLabel(Text(app.name))
                             .contextMenu {
                                 Button("Manage favorites", systemImage: "star", action: { showFavoritePicker = true })
@@ -357,7 +397,7 @@ struct HomeScreen: View {
                         }
                     }
                     // Room for the tiles' thickness and ground reflection.
-                    .padding(.vertical, 6).padding(.bottom, 8)
+                    .padding(.vertical, 4)
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
@@ -550,7 +590,7 @@ struct HomeScreen: View {
             // scroll fully above both.
             .contentMargins(.bottom, Layout.floatingTabBarClearance + (session.isMinimized ? HomeScreen.miniPlayerClearance : 0),
                             for: .scrollContent)
-            .contentMargins(.top, Space.s4, for: .scrollContent)
+            .contentMargins(.top, 0, for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .background {
@@ -941,10 +981,9 @@ struct HomeScreen: View {
     /// Without history use real provider shortcuts, with no invented playback position.
     private var discoveryShelf: some View {
         let cards = Array(channelApps.prefix(2))
-        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         return VStack(alignment: .leading, spacing: 8) {
             Text("Explore").font(.title3.bold()).foregroundStyle(ObsidianGlass.primaryText)
-            layout {
+            HStack(spacing: 10) {
                 ForEach(cards, id: \.id) { app in
                     let first = app.id == cards.first?.id
                     let side: SpatialCardSide = first ? .leading : .trailing
@@ -981,11 +1020,12 @@ struct HomeScreen: View {
                             .padding(.trailing, 4)
                     }
                     #endif
-                    .spatialCard(dynamicTypeSize.isAccessibilitySize ? .leading : side,
+                    .spatialCard(side,
                                  tint: PlatformAccentProvider.color(for: app.id))
                 }
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     /// Real playback history only; the section is left out until something has been started.
@@ -997,6 +1037,7 @@ struct HomeScreen: View {
                 ObsidianSectionHeader(title: "Continue", symbol: "play.circle.fill", actionTitle: "See All") {
                     shelf = .resume
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 10) {
                         ForEach(Array(resumable.enumerated()), id: \.element.id) { index, item in
@@ -1031,7 +1072,8 @@ struct HomeScreen: View {
                             }
                             #endif
                             .spatialCard(SpatialCardSide(index: index), tint: PlatformAccentProvider.color(for: item.platformID))
-                            .containerRelativeFrame(.horizontal, count: dynamicTypeSize.isAccessibilitySize ? 1 : 2, span: 1, spacing: 10)
+                            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                            .containerRelativeFrame(.horizontal, count: 2, span: 1, spacing: 10)
                         }
                     }
                 }
