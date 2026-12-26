@@ -402,3 +402,20 @@ test('Each whale part is closed with outward winding and consistent surface norm
     assert.ok(volume > 0, name+' is inside out');
   }
 });
+
+test('Sapphire ring, pulse and trailing light share one elliptical path', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  const orbit = scene.slice(scene.indexOf('// MARK: Orbit'),scene.indexOf('// MARK: Environment'));
+  assert.match(orbit,/ellipse.addChildNode\(carrier\)/);
+  assert.match(orbit,/carrier.addChildNode\(ring\)/);
+  assert.match(orbit,/carrier.addChildNode\(glint\)/);
+  assert.match(orbit,/ellipse.scale = SCNVector3\(1, 1, 0.62\)/);
+  assert.match(orbit,/glint.position = SCNVector3\(orbitRadius, 0, 0\)/);
+  assert.doesNotMatch(orbit,/scn_frame.time/);
+  assert.match(orbit,/if quality.animates/);
+  assert.match(orbit,/material.readsFromDepthBuffer = true/);
+  assert.match(orbit,/motes.loops = false/);
+  assert.match(orbit,/guard quality == .full, let water/);
+  assert.match(orbit,/trailing: true/);
+  assert.match(scene,/guard animate else \{\s+coordinator.lastPulse = pulse\s+coordinator.lastTap = taps/);
+});

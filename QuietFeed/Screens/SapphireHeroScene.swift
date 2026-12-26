@@ -56,6 +56,7 @@ struct SapphireHeroScene: View {
                                   pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones, exhibit: exhibit)
                     .id(exhibit?.rawValue ?? (headphones ? "headphones" : "whale"))
                     .id(quality == .full)
+                    .id(quality.animates)
                     .contentShape(Rectangle())
                     .gesture(SpatialTapGesture().onEnded { value in
                         tapPoint = value.location
@@ -100,6 +101,8 @@ private struct SapphireHeroStage: UIViewRepresentable {
         view.pointOfView = view.scene?.rootNode.childNode(withName: "camera", recursively: true)
         view.delegate = context.coordinator
         context.coordinator.view = view
+        context.coordinator.lastPulse = pulse
+        context.coordinator.lastTap = taps
         return view
     }
 
@@ -110,19 +113,24 @@ private struct SapphireHeroStage: UIViewRepresentable {
         view.scene?.isPaused = !animate
         view.isPlaying = animate
         coordinator.setMotion(enabled: animate)
+        guard animate else {
+            coordinator.lastPulse = pulse
+            coordinator.lastTap = taps
+            view.setNeedsDisplay()
+            return
+        }
         if pulse != coordinator.lastPulse {
             coordinator.lastPulse = pulse
-            coordinator.ripple(at: nil, strong: true)
+            coordinator.ripple(at: nil, strong: true, quality: quality)
         }
         if taps != coordinator.lastTap {
             coordinator.lastTap = taps
             // Start the ripple where the tap meets the water; elsewhere it starts at the centre.
             let hit = view.hitTest(tapPoint, options: [.searchMode: SCNHitTestSearchMode.all.rawValue])
                 .first { $0.node.name == "water" }
-            coordinator.ripple(at: hit?.localCoordinates, strong: false)
+            coordinator.ripple(at: hit?.localCoordinates, strong: false, quality: quality)
             coordinator.lean(toward: tapPoint, in: view.bounds.size)
         }
-        if !animate { view.setNeedsDisplay() }
     }
 
     static func dismantleUIView(_ view: SCNView, coordinator: SapphireHeroCoordinator) {
@@ -146,7 +154,10 @@ final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
     private struct Ripple { var center = SIMD2<Float>(0, 0); var start: TimeInterval = -100; var pending = false; var strength: Float = 0 }
     private let ripples = OSAllocatedUnfairLock(initialState: Ripple())
 
-    func ripple(at local: SCNVector3?, strong: Bool) {
+    func ripple(at local: SCNVector3?, strong: Bool, quality: SapphireHeroQuality) {
+        if let root = view?.scene?.rootNode {
+            SapphireHeroBuilder.flash(in: root, at: local, strong: strong, quality: quality)
+        }
         ripples.withLock {
             $0.center = local.map { SIMD2(Float($0.x), Float($0.z)) } ?? SIMD2(0, 0)
             $0.pending = true
@@ -308,7 +319,7 @@ enum SapphireHeroBuilder {
             root.addChildNode(whale)
         }
         if exhibit != .eclipse && exhibit != .ocean {
-            addOrbit(to: root, particles: particles)
+            addOrbit(to: root, particles: particles, quality: quality)
         }
         addSparkles(to: root, particles: particles)
         return scene
@@ -888,64 +899,192 @@ enum SapphireHeroBuilder {
 
     // MARK: Orbit
 
-    /// Spectral colour that drifts along the ring; texture coordinate u runs around the torus.
+    static let orbitRadius: Float = 2.98
+    static let orbitPeriod: TimeInterval = 18
+
+    // The glint is at u = 0. Animate the mesh and glint together, then
+    // flatten their common parent so both travel along the same ellipse.
     static let orbitSurface = """
+    #pragma transparent
     #pragma body
-    float u = _surface.diffuseTexcoord.x;
-    float t = scn_frame.time * 0.06;
-    float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.55, 0.75, 0.95) + u * 2.0 + t));
-    float pulse = pow(saturate(cos(6.2831 * (u - scn_frame.time / 18.0))), 40.0);
-    float3 base = mix(float3(1.0), spectral, 0.55);
-    _surface.diffuse = float4(base * (0.75 + pulse * 1.8), 1.0);
+    float arc = _surface.diffuseTexcoord.x * 6.2831853;
+    float band = _surface.diffuseTexcoord.y * 6.2831853;
+    float facing = saturate(abs(dot(normalize(_surface.normal), normalize(_surface.view))));
+    float edge = (1.0 - facing) * (1.0 - facing);
+    float hue = 2.0 * arc + 0.56 * sin(band) + 0.34 * edge;
+    float3 prism = 0.5 + 0.5 * cos(float3(2.2, 0.1, -1.3) + hue);
+    float3 spectrum = mix(float3(0.24,0.38,0.92), float3(1.0,0.9,1.0), prism);
+    float peak = pow(saturate(cos(arc)), 84.0);
+    float echo = pow(saturate(-cos(arc)), 28.0);
+    float3 tint = mix(spectrum, float3(1.0,0.99,0.96), 0.20 + 0.45 * facing);
+    tint += peak * float3(0.72,0.65,0.52) + echo * float3(0.12,0.21,0.29);
+    _surface.diffuse = float4(tint, 0.72 + 0.28 * peak);
     """
 
-    private static func addOrbit(to root: SCNNode, particles: Float) {
-        let pivot = SCNNode()
-        pivot.position = SCNVector3(platformCenter.x - 0.1, platformCenter.y + 1.65, 0)
-        // Gently tilted ellipse in perspective, crossing in front of and behind the whale.
-        pivot.eulerAngles = SCNVector3(0.32, 0, -0.26)
-        root.addChildNode(pivot)
-        let drift = SCNNode()
-        pivot.addChildNode(drift)
-        drift.runAction(.repeatForever(.rotateBy(x: 0, y: .pi * 2, z: 0, duration: 22)))
+    /// The response arc occupies only the trailing 14% of the orbit.
+    /// A smooth opacity envelope leaves both open ends invisible.
+    static let flashSurface = """
+    #pragma transparent
+    #pragma body
+    float progress = _surface.diffuseTexcoord.x;
+    float envelope = smoothstep(0.0, 0.86, progress) * (1.0 - smoothstep(0.93, 1.0, progress));
+    float3 spectral = 0.5 + 0.5 * cos(6.2831853 * (progress + float3(0.0, 0.33, 0.67)));
+    _surface.diffuse = float4(mix(spectral, float3(1.0), 0.48), 0.91 * envelope);
+    """
 
-        for (pipe, alpha) in [(0.011, 0.9), (0.04, 0.12)] {
-            let torus = SCNTorus(ringRadius: 2.9, pipeRadius: pipe)
-            torus.ringSegmentCount = 160
+    /// Duplicate the full ring seam for continuous shading. For the short
+    /// arc, place the final vertex at the same angle as the leading light.
+    static func orbitTube(pipe: Float, segments: Int, trailing: Bool = false) -> SCNGeometry {
+        precondition(segments >= 3 && pipe > 0 && pipe < orbitRadius)
+        let sides = 8
+        var vertices: [SCNVector3] = []
+        var normals: [SCNVector3] = []
+        var uv: [CGPoint] = []
+        var indices: [Int32] = []
+        for i in 0...segments {
+            let turns = trailing ? 0.14 * (Float(i) / Float(segments) - 1) : Float(i % segments) / Float(segments)
+            let angle = 2 * Float.pi * turns
+            let x = cos(angle), z = -sin(angle)
+            for j in 0...sides {
+                let section = 2 * Float.pi * Float(j % sides) / Float(sides)
+                let radius = orbitRadius + pipe * cos(section)
+                vertices.append(SCNVector3(radius * x, pipe * sin(section), radius * z))
+                normals.append(SCNVector3(cos(section) * x, sin(section), cos(section) * z))
+                uv.append(CGPoint(x: CGFloat(i) / CGFloat(segments), y: CGFloat(j) / CGFloat(sides)))
+                if i < segments && j < sides {
+                    let a = Int32(i * (sides + 1) + j)
+                    let b = a + Int32(sides + 1)
+                    indices += [a, b, a+1, a+1, b, b+1]
+                }
+            }
+        }
+        return SCNGeometry(sources: [SCNGeometrySource(vertices: vertices),
+                                     SCNGeometrySource(normals: normals),
+                                     SCNGeometrySource(textureCoordinates: uv)],
+                           elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+    }
+
+    private static func addOrbit(to root: SCNNode, particles: Float, quality: SapphireHeroQuality) {
+        let ellipse = SCNNode()
+        ellipse.name = "spectralOrbit"
+        ellipse.position = SCNVector3(platformCenter.x - 0.1, platformCenter.y + 1.65, 0)
+        ellipse.eulerAngles = SCNVector3(0.30, 0, 0.24)
+        ellipse.scale = SCNVector3(1, 1, 0.62)
+        root.addChildNode(ellipse)
+        let carrier = SCNNode()
+        carrier.name = "orbitCarrier"
+        carrier.eulerAngles.y = -0.54
+        ellipse.addChildNode(carrier)
+        if quality.animates {
+            let revolution = SCNAction.rotateBy(x: 0, y: .pi * 2, z: 0, duration: orbitPeriod)
+            carrier.runAction(.repeatForever(revolution), forKey: "revolution")
+        }
+
+        let full = quality == .full
+        for layer in 0..<(full ? 2 : 1) {
+            let core = layer == 0
+            let tube = orbitTube(pipe: core ? 0.014 : 0.044, segments: full ? 160 : 96)
             let material = SCNMaterial()
             material.lightingModel = .constant
             material.diffuse.contents = UIColor.white
-            material.blendMode = .add
-            material.transparency = alpha
+            material.blendMode = core ? .alpha : .add
+            material.transparency = core ? 1 : 0.14
+            material.readsFromDepthBuffer = true
             material.writesToDepthBuffer = false   // reads depth, so the whale occludes the far side
             material.shaderModifiers = [.surface: orbitSurface]
-            torus.materials = [material]
-            let ring = SCNNode(geometry: torus)
-            ring.scale = SCNVector3(1, 1, 0.62)
-            ring.renderingOrder = 20
-            drift.addChildNode(ring)
+            tube.materials = [material]
+            let ring = SCNNode(geometry: tube)
+            ring.name = core ? "prismCore" : "prismHalo"
+            ring.castsShadow = false
+            ring.renderingOrder = core ? 20 : 21
+            carrier.addChildNode(ring)
         }
 
-        // A travelling glint with a short particle trail.
-        let glint = SCNNode(geometry: SCNSphere(radius: 0.05))
+        let glint = SCNNode(geometry: SCNSphere(radius: 0.045))
+        glint.name = "orbitGlint"
         glint.geometry?.firstMaterial?.lightingModel = .constant
         glint.geometry?.firstMaterial?.diffuse.contents = UIColor.white
         glint.geometry?.firstMaterial?.emission.contents = UIColor(red: 0.8, green: 0.95, blue: 1, alpha: 1)
-        glint.position = SCNVector3(2.9, 0, 0)
+        glint.position = SCNVector3(orbitRadius, 0, 0)
+        glint.castsShadow = false
+        carrier.addChildNode(glint)
+        guard quality.animates, particles > 0 else { return }
         let trail = SCNParticleSystem()
-        trail.particleImage = SapphireHeroArt.droplet
-        trail.birthRate = CGFloat(60 * particles)
-        trail.particleLifeSpan = 0.8
-        trail.particleSize = 0.05
-        trail.particleColor = UIColor(red: 1, green: 0.85, blue: 0.95, alpha: 0.8)
+        trail.particleImage = SapphireHeroArt.sparkle
+        trail.birthRate = CGFloat(34 * particles)
+        trail.particleLifeSpan = 0.64
+        trail.particleSize = 0.056
+        trail.particleSizeVariation = 0.025
+        trail.particleColor = UIColor(red: 1, green: 0.85, blue: 0.95, alpha: 0.78)
         trail.blendMode = .additive
         trail.particleVelocity = 0
+        trail.isLocal = false
         glint.addParticleSystem(trail)
-        let carrier = SCNNode()
-        carrier.scale = SCNVector3(1, 1, 0.62)
-        carrier.addChildNode(glint)
-        drift.addChildNode(carrier)
-        carrier.runAction(.repeatForever(.rotateBy(x: 0, y: -.pi * 2, z: 0, duration: 9)))
+    }
+
+    /// A single transient per surface. Repeated touches replace the previous
+    /// burst rather than accumulating nodes or changing playback timing.
+    static func flash(in root: SCNNode, at point: SCNVector3?, strong: Bool, quality: SapphireHeroQuality) {
+        guard quality.animates else { return }
+        if let orbit = root.childNode(withName: "spectralOrbit", recursively: false) {
+            orbit.childNode(withName: "orbitFlash", recursively: false)?.removeFromParentNode()
+            let pivot = SCNNode()
+            pivot.name = "orbitFlash"
+            let p = point ?? SCNVector3(1, 0, 0.5)
+            pivot.eulerAngles.y = -atan2(p.z / orbit.scale.z, p.x)
+            let light = SCNNode(geometry: SCNSphere(radius: strong ? 0.085 : 0.06))
+            light.position = SCNVector3(orbitRadius, 0, 0)
+            light.geometry?.firstMaterial?.lightingModel = .constant
+            light.geometry?.firstMaterial?.diffuse.contents = strong ? UIColor.white : UIColor.cyan
+            light.castsShadow = false
+            pivot.addChildNode(light)
+            if quality == .full {
+                let arc = orbitTube(pipe: 0.025, segments: 28, trailing: true)
+                let prism = SCNMaterial()
+                prism.lightingModel = .constant
+                prism.blendMode = .alpha
+                prism.writesToDepthBuffer = false
+                prism.readsFromDepthBuffer = true
+                prism.shaderModifiers = [.surface: flashSurface]
+                arc.materials = [prism]
+                let ribbon = SCNNode(geometry: arc)
+                ribbon.name = "responseRibbon"
+                ribbon.castsShadow = false
+                ribbon.renderingOrder = 22
+                pivot.addChildNode(ribbon)
+            }
+            orbit.addChildNode(pivot)
+            let duration = strong ? 1.6 : 1.25
+            let turn = SCNAction.rotateBy(x: 0, y: strong ? .pi * 2 : .pi, z: 0, duration: duration)
+            turn.timingMode = .easeOut
+            let fade = SCNAction.sequence([.wait(duration: duration * 0.5), .fadeOut(duration: duration * 0.5)])
+            pivot.runAction(.sequence([.group([turn, fade]), .removeFromParentNode()]))
+        }
+        guard quality == .full, let water = root.childNode(withName: "water", recursively: true) else { return }
+        water.childNode(withName: "tapSparkles", recursively: false)?.removeFromParentNode()
+        let burst = SCNNode()
+        burst.name = "tapSparkles"
+        burst.position = SCNVector3(point?.x ?? 0, 0.11, point?.z ?? 0)
+        let motes = SCNParticleSystem()
+        motes.particleImage = SapphireHeroArt.sparkle
+        motes.birthRate = strong ? 168 : 96
+        motes.emissionDuration = 0.12
+        motes.loops = false
+        motes.particleLifeSpan = 0.62
+        motes.particleLifeSpanVariation = 0.12
+        motes.particleSize = 0.085
+        motes.particleSizeVariation = 0.035
+        motes.particleVelocity = 1.3
+        motes.particleVelocityVariation = 0.42
+        motes.emittingDirection = SCNVector3(0, 1, 0)
+        motes.spreadingAngle = 58
+        motes.isAffectedByGravity = false
+        motes.acceleration = SCNVector3(0, -3, 0)
+        motes.particleColor = UIColor(red: 0.74, green: 0.94, blue: 1, alpha: 0.9)
+        motes.blendMode = .additive
+        burst.addParticleSystem(motes)
+        water.addChildNode(burst)
+        burst.runAction(.sequence([.wait(duration: 1), .removeFromParentNode()]))
     }
 
     // MARK: Environment

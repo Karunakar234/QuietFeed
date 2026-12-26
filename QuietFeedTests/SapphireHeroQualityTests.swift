@@ -6,6 +6,42 @@ import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func orbitUsesOneClockAndBoundedInteractionNodes() throws {
+        let scene = SapphireHeroBuilder.makeScene(particles: 1)
+        let root = scene.rootNode
+        let ellipse = try #require(root.childNode(withName: "spectralOrbit", recursively: false))
+        let carrier = try #require(ellipse.childNode(withName: "orbitCarrier", recursively: false))
+        let glint = try #require(carrier.childNode(withName: "orbitGlint", recursively: false))
+        let core = try #require(carrier.childNode(withName: "prismCore", recursively: false))
+        #expect(glint.position.x == SapphireHeroBuilder.orbitRadius)
+        #expect(carrier.action(forKey: "revolution") != nil)
+        #expect(core.geometry?.firstMaterial?.readsFromDepthBuffer == true)
+        #expect(core.geometry?.firstMaterial?.writesToDepthBuffer == false)
+        #expect(core.geometry?.elements.first?.primitiveCount == 160 * 8 * 2)
+        let point = SCNVector3(0.35, 0, -0.52)
+        for _ in 0..<10 {
+            SapphireHeroBuilder.flash(in: root, at: point, strong: false, quality: .full)
+        }
+        let flashes = ellipse.childNodes.filter { $0.name == "orbitFlash" }
+        #expect(flashes.count == 1)
+        #expect(flashes.first?.childNode(withName: "responseRibbon", recursively: false) != nil)
+        let bursts = root.childNodes { node, _ in node.name == "tapSparkles" }
+        #expect(bursts.count == 1)
+        #expect(bursts.first?.position.x == point.x)
+        #expect(bursts.first?.position.z == point.z)
+        #expect(bursts.first?.particleSystems?.first?.loops == false)
+    }
+
+    @MainActor @Test func frozenOrbitHasNoAnimationOrTapEffects() throws {
+        let root = SapphireHeroBuilder.makeScene(particles: 1, quality: .frozen).rootNode
+        SapphireHeroBuilder.flash(in: root, at: nil, strong: true, quality: .frozen)
+        let carrier = try #require(root.childNode(withName: "orbitCarrier", recursively: true))
+        #expect(carrier.action(forKey: "revolution") == nil)
+        for name in ["prismHalo", "orbitFlash", "tapSparkles"] {
+            #expect(root.childNode(withName: name, recursively: true) == nil)
+        }
+    }
+
     @MainActor @Test func splashAndMistFollowHeroQuality() throws {
         let full = SapphireHeroBuilder.makeScene(particles: 1)
         let spray = try #require(full.rootNode.childNode(withName: "breachSpray", recursively: true))
