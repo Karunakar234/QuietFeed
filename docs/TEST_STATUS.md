@@ -1,5 +1,14 @@
 # Test Status
 
+## V6.16 D01 on iPhone, run 5 (2026-12-25)
+
+Debug build at 0614f26, Standard mode, engine bytes=135165 (sha256 0cbc5a00…, matching the local file).
+- First open: `rule-click rule=stay_in_quietfeed t=0s`, then `playing t=160s`, so Prime resumed a saved position.
+- Started over: `rule-click` at t=0s, `playing t=0s`, then `ad-start … countdown=37s position=pre-roll` and `ad=yes media=untouched attempted=no`. Next came `stalled ad=yes t=9s ready=4 buffered=326s` (no `deadlock-suspect`, so no "Playback stuck" banner), then `ad-end lasted=37s content=playing`, and a user pause at t=52s.
+- No seek, skip or fast-forward by the engine.
+
+User report: "first ad came and stop at 10 seconds". That matches the `stalled` event at t=9s, but whether the picture froze and for how long is not yet confirmed. D01 stays open.
+
 ## Facebook feed dialogs clear card clipping (2026-12-25)
 
 The new native-dialog fixture failed on the baseline because the fixed card still reported clipped overflow. After the fix, `node --test Tests/js/rounded-content.test.js` passed 24/24 and `node --check QuietFeed/Web/Scripts/RoundedContent.js` passed. No iOS build or device test ran for this change.
