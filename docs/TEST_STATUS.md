@@ -1,5 +1,14 @@
 # Test Status
 
+## V6.16 D11 user pause on iPhone (2026-12-26)
+
+Debug build at 669aca8, `ad-mode mode=standard`, engine bytes=135295.
+- `ad-start countdown=105s position=pre-roll`, `media=untouched`.
+- User pause during the ad (`pause ad=yes t=18s`), then the user's play resumed at the same position (`playing ad=yes t=18s`). `ad-end lasted=161s`, about 56 s longer than the countdown, so playback stayed paused until the user pressed play.
+- User pause in content (`pause ad=no t=111s`) with no later `playing` event, and the user reported no automatic restart. No engine resume or press was logged apart from `stay_in_quietfeed` at t=0.
+
+**D11: pass** (Standard). The Strict "late Watch ad" part is not applicable, because no native caller selects Strict.
+
 ## V6.16 D01 acceleration, run 8 (2026-12-26)
 
 Debug build at 9188c15 with `-QFPrimeExperimentalAcceleration` (local scheme edit, reverted afterwards). Engine bytes=135295. The log shows `ad-mode mode=accelerate`.

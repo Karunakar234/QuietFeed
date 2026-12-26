@@ -1,6 +1,6 @@
 # Prime Video device validation (V6.16)
 
-Status: in progress. D01 passed on Karunakar's iPhone (see TEST_STATUS): Standard on 2026-12-25 (runs 1–5) and acceleration rollback on 2026-12-26 (run 8; Prime reset the rate, so acceleration does not shorten Prime ads). D02–D15 have not been run. Do not mark any row passed without observing it on a signed-in iPhone.
+Status: in progress. D01 passed on Karunakar's iPhone (see TEST_STATUS): Standard on 2026-12-25 (runs 1–5) and acceleration rollback on 2026-12-26 (run 8; Prime reset the rate, so acceleration does not shorten Prime ads). D11 (Standard) passed on 2026-12-26. D02–D10 and D12–D15 have not been run. Do not mark any row passed without observing it on a signed-in iPhone.
 
 ## Setup
 

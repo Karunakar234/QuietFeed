@@ -16,7 +16,7 @@ test('device plan covers every V6.16 acceptance scenario', () => {
 
 test('device plan claims only rows backed by a documented device run', () => {
   // D01 was observed on 2026-12-25/26; every other row must still read as not run.
-  assert.match(doc, /Status: in progress\. D01 passed .* D02–D15 have not been run/);
+  assert.match(doc, /Status: in progress\. D01 passed .* D02–D10 and D12–D15 have not been run/);
   const status = fs.readFileSync(path.join(__dirname, '../../docs/TEST_STATUS.md'), 'utf8');
   assert.match(status, /\*\*D01 \(Standard\): pass\.\*\*/);
   assert.match(status, /\*\*D01 \(acceleration\): pass as a rollback\.\*\*/);
