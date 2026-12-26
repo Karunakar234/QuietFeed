@@ -66,6 +66,13 @@ struct RootView: View {
                     // A full-screen platform covers the tabs; VoiceOver must not reach them through it.
                     // The mini-player leaves the tabs usable, so they stay accessible then.
                     MainTabs(isCovered: session.platform != nil && !session.isMinimized)
+                        #if DEBUG && os(iOS)
+                        .onAppear {
+                            if ProcessInfo.processInfo.arguments.contains("-QFTestFullscreen") {
+                                session.open(FullscreenFixture.platform)
+                            }
+                        }
+                        #endif
                         // The open platform sits above the tabs, full screen or as the mini-player.
                         // It lives here rather than in a cover so shrinking it keeps the same web view playing.
                         .overlay {
@@ -84,6 +91,10 @@ struct RootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ObsidianGlass.background)
+        #if os(iOS)
+        .statusBarHidden(session.isVideoFullscreen)
+        .persistentSystemOverlays(session.isVideoFullscreen ? .hidden : .automatic)
+        #endif
         .preferredColorScheme(.light)
         // With the lock on, the cover also hides the screen whenever the app isn't active,
         // so the app switcher's snapshot doesn't show the open feed.

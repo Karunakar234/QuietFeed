@@ -43,3 +43,29 @@ final class LaunchBenchmarks: XCTestCase {
         app.terminate()
     }
 }
+
+#if DEBUG && os(iOS)
+final class FullscreenGestureTests: XCTestCase {
+    @MainActor
+    func testDiagonalSeekDoesNotMovePlayer() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-didOnboard", "YES", "-QFTestFullscreen"]
+        app.launch()
+        defer { app.terminate() }
+        let enter = app.buttons["Enter fullscreen"]
+        XCTAssertTrue(enter.waitForExistence(timeout: 15))
+        enter.tap()
+        let exit = app.buttons["Exit fullscreen"]
+        XCTAssertTrue(exit.waitForExistence(timeout: 5))
+        let bar = app.sliders["Seek"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let end = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: -0.25))
+        start.press(forDuration: 0.15, thenDragTo: end)
+        XCTAssertTrue(app.staticTexts["Stable seek"].waitForExistence(timeout: 3))
+        XCTAssertTrue(exit.exists)
+        exit.tap()
+        XCTAssertTrue(enter.waitForExistence(timeout: 5))
+    }
+}
+#endif

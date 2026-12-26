@@ -1,0 +1,28 @@
+<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fullscreen scrub and restoration test</title>
+<style>
+body {margin:0; height:180vh}
+#player {background:#102137;color:white;display:grid;grid-template-rows:1fr auto auto; width:100%;height:65vh}
+#player:fullscreen {height:100%;width:100%}
+video {width:100%;height:100%;min-height:0;object-fit:contain}
+input {width:88%;margin:16px auto;height:44px}
+nav {display:flex;gap:12px;align-items:center;padding:12px}
+button {min-height:44px}
+</style>
+<section id="player">
+<video muted playsinline></video>
+<input aria-label="Seek" type="range" value="20">
+<nav><button id="toggle">Fullscreen</button><output>20</output><button id="choose">Choose local video</button></nav>
+</section>
+<input hidden type="file" accept="video/*">
+<script>
+const video=document.querySelector('video'), bar=document.querySelector('input'), file=document.querySelector('[type=file]');
+document.querySelector('#toggle').onclick=()=>document.fullscreenElement ? document.exitFullscreen() : document.querySelector('#player').requestFullscreen();
+document.querySelector('#choose').onclick=()=>file.click();
+file.onchange=()=>{if(file.files[0]) {URL.revokeObjectURL(video.src);video.src=URL.createObjectURL(file.files[0]);}};
+bar.oninput=()=>{
+  document.querySelector('output').value=bar.value;
+  if(Number.isFinite(video.duration)) video.currentTime=video.duration * bar.valueAsNumber / 100;
+};
+</script>
+<script src="../../QuietFeed/Web/Scripts/FullscreenPresentation.js"></script>

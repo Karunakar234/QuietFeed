@@ -434,6 +434,53 @@ final class WebModel: NSObject {
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false
+    @ObservationIgnored private var presentation = FullscreenPresentation()
+    private static let presentationWorld = WKContentWorld.world(name: "QuietFeed.Presentation")
+
+    private func resetFullscreen() {
+        presentation.reset()
+        isVideoFullscreen = false
+    }
+
+    private func reconcileFullscreen() {
+        guard !hasShutdown, !isParkedForAudioRecovery, !Self.isRunningOnMac else { return }
+        presentation.systemActive = webView.fullscreenState != .notInFullscreen
+        guard isVideoFullscreen != presentation.active else { return }
+        isVideoFullscreen = presentation.active
+        #if DEBUG
+        print("[QF-FULLSCREEN] provider=\(platform.id) active=\(isVideoFullscreen) mode=\(presentation.mode.rawValue)")
+        #endif
+    }
+
+    /// Notifications carry no authority. Read the live document, never apply
+    /// a queued message from the page that previously occupied this web view.
+    private func refreshFullscreen() {
+        guard !hasShutdown, !isParkedForAudioRecovery, !Self.isRunningOnMac,
+              !primeUnfilteredComparison, let view = webView,
+              let url = view.url, url.scheme == "https", let host = url.host,
+              navGuard.isTrustedMessageOrigin(host: host, isMainFrame: true) else { return }
+        let revision = presentation.beginRead()
+        view.evaluateJavaScript("window.__qfReadPresentation?.()", in: nil, in: Self.presentationWorld) {
+            [weak self, weak view] result in
+            guard let self, let view, view === self.webView, !self.hasShutdown,
+                  !self.isParkedForAudioRecovery else { return }
+            guard case let .success(value) = result, let state = value as? [String: Any],
+                  let raw = state["mode"] as? String, let mode = FullscreenPresentation.Mode(rawValue: raw),
+                  let seeking = state["seeking"] as? Bool else { return }
+            let wasSeeking = self.presentation.seeking
+            guard self.presentation.receive(mode, seeking: seeking, revision: revision) else {
+                #if DEBUG
+                print("[QF-FULLSCREEN-RECOVERY] stale document read ignored")
+                #endif
+                return
+            }
+            #if DEBUG
+            if wasSeeking != seeking { print("[QF-SEEK] active=\(seeking)") }
+            #endif
+            self.reconcileFullscreen()
+        }
+    }
+
     private(set) var isPictureInPictureActive = false
     /// True while the person is scrolling down through the page: the screen hides its own bar
     /// and margins so the site gets the whole screen, leaving just a Close button.
@@ -944,7 +991,16 @@ final class WebModel: NSObject {
         super.init()
 
         let config = WKWebViewConfiguration()
+        #if DEBUG && os(iOS)
+        if platform.id == FullscreenFixture.platform.id {
+            config.websiteDataStore = .nonPersistent()
+            config.preferences.isElementFullscreenEnabled = true
+        } else {
+            config.websiteDataStore = WKWebsiteDataStore(forIdentifier: dataStoreID)
+        }
+        #else
         config.websiteDataStore = WKWebsiteDataStore(forIdentifier: dataStoreID)
+        #endif
         // WKWebView disables the HTML element Fullscreen API by default. YouTube and
         // YouTube Music check this preference before enabling their full-screen control.
         // iPhone/iPad then use WebKit's native controller; Mac is customized below.
@@ -963,6 +1019,10 @@ final class WebModel: NSObject {
             config.applicationNameForUserAgent = "Version/17.0 Mobile/15E148 Safari/604.1"
         }
         config.userContentController.add(WeakMessageHandler(target: self), name: "stillfeed")
+        if !Self.isRunningOnMac && !primeUnfilteredComparison {
+            config.userContentController.add(WeakMessageHandler(target: self),
+                                             contentWorld: Self.presentationWorld, name: "qfPresentation")
+        }
         // Network ad blocking (restored): known ad-network requests are blocked before they download.
         // Debug-only A/B isolation: retain the provider player, account and Skip rule.
         var installNetworkRules = true
@@ -1048,6 +1108,14 @@ final class WebModel: NSObject {
             }
         })
         #endif
+        if !Self.isRunningOnMac {
+            obs.append(view.observe(\.fullscreenState, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated {
+                    self?.reconcileFullscreen()
+                    self?.refreshFullscreen()
+                }
+            })
+        }
         observations = obs
         #if canImport(UIKit)
         let center = NotificationCenter.default
@@ -1151,6 +1219,12 @@ final class WebModel: NSObject {
                 self.closeBackgroundTabs()
             }
         })
+        #endif
+        #if DEBUG && os(iOS)
+        if platform.id == FullscreenFixture.platform.id {
+            view.loadHTMLString(FullscreenFixture.html, baseURL: platform.baseUrl)
+            return
+        }
         #endif
         load(startURL ?? platform.baseUrl)
     }
@@ -1280,7 +1354,7 @@ final class WebModel: NSObject {
         endLoadInterval("shutdown")
         clearPrimeFrameState()
         closeAllTabs(recheck: false)
-        isVideoFullscreen = false
+        resetFullscreen()
         retryTask?.cancel()
         retryTask = nil
         recoveryGeneration.invalidate()
@@ -1301,6 +1375,8 @@ final class WebModel: NSObject {
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "stillfeed")
+        webView.configuration.userContentController.removeScriptMessageHandler(
+            forName: "qfPresentation", contentWorld: Self.presentationWorld)
         observations.forEach { $0.invalidate() }
         observations.removeAll()
         notificationObservers.forEach(NotificationCenter.default.removeObserver)
@@ -1431,7 +1507,7 @@ final class WebModel: NSObject {
         interruptedPageURL = nil
         wasPlayingBeforeAudioInterruption = false
         backgroundGeneration += 1
-        isVideoFullscreen = false
+        resetFullscreen()
         let parkGeneration = audioRecoveryGeneration
         webView.evaluateJavaScript("""
         (() => {
@@ -1467,6 +1543,8 @@ final class WebModel: NSObject {
         logPrimeLifecycle("unpark")
         isParkedForAudioRecovery = false
         isApplicationActive = true
+        reconcileFullscreen()
+        refreshFullscreen()
         backgroundGeneration += 1
         resetPictureInPicture()
         let generation = audioRecoveryGeneration
@@ -2007,6 +2085,8 @@ final class WebModel: NSObject {
         guard !hasShutdown else { return }
         logPrimeLifecycle("app-active")
         isApplicationActive = true
+        reconcileFullscreen()
+        refreshFullscreen()
         if platform.id == "amazon_prime" { syncKnownPrimeFrames() }
         // A lease that lapsed while suspended (PiP, background) is released at once on return.
         if primePlaybackStalled, !primeStallLease.isActive(at: .now) { setPrimeStall(false) }
@@ -2384,6 +2464,11 @@ final class WebModel: NSObject {
         if primeUnfilteredComparison {
             print("[QF-PRIME-CONFIG] comparison=unfiltered scripts=none")
             return
+        }
+        if !Self.isRunningOnMac {
+            controller.addUserScript(WKUserScript(
+                source: BundledScript.source("FullscreenPresentation"), injectionTime: .atDocumentStart,
+                forMainFrameOnly: true, in: Self.presentationWorld))
         }
         // Diagnostics are on only in DEBUG builds, so release builds never post [QF-AD] lines.
         // Diagnostics switch before boot, so the first check (which can click at once) is logged too.
@@ -2857,6 +2942,7 @@ final class WebModel: NSObject {
     private func scrolled(to y: CGFloat) {
         #if canImport(UIKit)
         let scrollView = webView.scrollView
+        guard !isVideoFullscreen else { lastScrollY = y; scrollRun = 0; return }
         let delta = y - lastScrollY
         lastScrollY = y
         guard scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating else {
@@ -2914,6 +3000,14 @@ final class WebModel: NSObject {
 
     fileprivate func handleMessage(_ message: WKScriptMessage) {
         guard !hasShutdown else { return }
+        if message.name == "qfPresentation" {
+            guard message.webView === webView, message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  navGuard.isTrustedMessageOrigin(host: message.frameInfo.securityOrigin.host, isMainFrame: true)
+            else { return }
+            refreshFullscreen()
+            return
+        }
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let host = message.frameInfo.securityOrigin.host
         // Narrow exception: only Prime ad UI state, never other bridge capabilities.
@@ -3032,12 +3126,13 @@ final class WebModel: NSObject {
             let active = (body["active"] as? Bool) ?? false
             setPrimeStall(active)
         case "pageScroll":
+            guard !isVideoFullscreen else { return }
             // An inner feed scroller's direction (FilterEngine.js reportInnerScroll); the web view's own
             // scroll view covers document scrolling. Main frame only; a boolean, nothing else.
             guard message.frameInfo.isMainFrame, let immersive = body["immersive"] as? Bool else { return }
             if immersive != isImmersive { isImmersive = immersive }
         case "videoFullscreen":
-            guard message.frameInfo.isMainFrame else { return }
+            guard Self.isRunningOnMac, message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false
             if active != isVideoFullscreen { isVideoFullscreen = active }
         case "navAnchor":
@@ -3241,7 +3336,8 @@ extension WebModel: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard !hasShutdown else { return }
         clearAirPlayVideoStatus()
-        isVideoFullscreen = false
+        resetFullscreen()
+        refreshFullscreen()
         resetPictureInPicture()
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
         clearPrimeFrameState()
@@ -3395,7 +3491,7 @@ extension WebModel: WKNavigationDelegate {
         if adNoticeActive { adNoticeActive = false }
         cancelLoadWatchdog()
         clearAirPlayVideoStatus()
-        isVideoFullscreen = false
+        resetFullscreen()
         resetPictureInPicture()
         diagnostics.record(.processTerminated)
         // Reload after a crash, but not forever: a page that keeps taking its process down

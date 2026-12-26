@@ -463,7 +463,7 @@ struct PlatformScreen: View {
     /// Facebook and Instagram are excluded: their own bars are already removed, and resizing the visible
     /// area makes Instagram re-show its header as if scrolled up (QF-SOCIAL-056).
     private var appliedOverlayInsets: EdgeInsets {
-        if platform.id == "youtube" && model?.isVideoFullscreen == true { return EdgeInsets() }
+        if model?.isVideoFullscreen == true { return EdgeInsets() }
         guard chromeHidden, !usesProviderAppStyle, webFrame.height > 0 else { return overlayInsets }
         return EdgeInsets(top: max(0, floatingHeaderTopInset - webFrame.minY), leading: 0, bottom: 0, trailing: 0)
     }
@@ -692,6 +692,7 @@ struct PlatformScreen: View {
                             colorScheme: colorScheme,
                             holdsVideoStill: PlatformTabs.holdsVideoStill(platformID: platform.id, url: model.currentURL),
                             locksSideways: PlatformTabs.locksSidewaysPanning(platformID: platform.id, url: model.currentURL),
+                            freezesPage: videoFullscreen && !minimized,
                             isInteractive: !docked
                         )
                             .frame(width: docked ? geo.size.width : nil, height: docked ? geo.size.height : nil)
@@ -703,15 +704,15 @@ struct PlatformScreen: View {
                             // ...and ends above the home indicator, so the app's own bottom bar (TikTok's) stays on screen.
                             // YouTube's watch page puts its player at the very top, so it stays below the clock
                             // and Dynamic Island; vertical reels, Shorts and TikTok run under the status bar.
-                            .padding(.top, isVideoPage && !minimized ? videoPageTopInset(for: model) : 0)
+                            .padding(.top, !videoFullscreen && isVideoPage && !minimized ? videoPageTopInset(for: model) : 0)
                             // Reels run to the screen's bottom edge. TikTok's feed ends above the home indicator,
                             // since its own tab bar would otherwise run off the screen.
-                            .padding(.bottom, isVideoPage && !minimized && platform.id == "tiktok" ? homeIndicatorHeight : 0)
+                            .padding(.bottom, !videoFullscreen && isVideoPage && !minimized && platform.id == "tiktok" ? homeIndicatorHeight : 0)
                             .ignoresSafeArea(.container, edges: usesFloatingChrome && !minimized ? .top : [])
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { webFrame = $0 }
                             .padding(.bottom, reserveTabs ? youtubeBarHeight + Space.s4 : 0)
-                            .animation(reduceMotion ? nil : Motion.gentle, value: reserveTabs)
-                        if !minimized { overlay(for: model) }
+                            .animation(reduceMotion || videoFullscreen ? nil : Motion.gentle, value: reserveTabs)
+                        if !minimized && !videoFullscreen { overlay(for: model) }
                     } else {
                         ProgressView().accessibilityLabel("Loading")
                     }
@@ -972,13 +973,13 @@ struct PlatformScreen: View {
                       : minimized
                       ? miniCenter(in: geo.size, window: window, dragging: miniDrag)
                       : CGPoint(x: geo.size.width / 2, y: geo.size.height / 2))
-            .gesture(miniDragGesture(in: geo.size, window: window), including: minimized && !docked ? .all : .subviews)
+            .gesture(miniDragGesture(in: geo.size, window: window), including: minimized && !videoFullscreen && !docked ? .all : .subviews)
         }
         // Every provider uses the same edge-to-edge browser viewport at the bottom.
         // The native top bar still keeps content clear of the status area. Facebook's app-style layout
         // also reaches the top edge (the page runs under the status bar; its floating header stays
         // inside the safe area), otherwise the screen frame clips the page below the status bar.
-        .ignoresSafeArea(.container, edges: session.isMinimized ? [] : (usesFloatingChrome ? .vertical : .bottom))
+        .ignoresSafeArea(.container, edges: model?.isVideoFullscreen == true ? .all : (session.isMinimized ? [] : (usesFloatingChrome ? .vertical : .bottom)))
         // The status bar height, read by a view that keeps the safe area: Facebook's floating header sits
         // below the clock even though the page runs under it.
         .background {
@@ -990,7 +991,7 @@ struct PlatformScreen: View {
         .background {
             if session.isMinimized {
                 EmptyView()
-            } else if usesSiteBarLayout || isEdgeToEdge {
+            } else if model?.isVideoFullscreen == true || usesSiteBarLayout || isEdgeToEdge {
                 Color.black.ignoresSafeArea()
             } else {
                 ObsidianGlassBackground()
@@ -1057,8 +1058,13 @@ struct PlatformScreen: View {
         .onChange(of: connectivity.isOnline) { _, online in
             model?.connectivityChanged(isOnline: online)
         }
-        .onChange(of: model?.isVideoFullscreen ?? false) { _, active in
+        .onChange(of: model?.isVideoFullscreen ?? false, initial: true) { _, active in
             session.setVideoFullscreen(active)
+            if active {
+                showSearch = false
+                if session.isMinimized { expand() }
+            }
+            applyOverlayInsets()
             if isFacebookAppStyle {
                 if active {
                     reelControlsHide?.cancel()
@@ -1069,13 +1075,10 @@ struct PlatformScreen: View {
                     applyOverlayInsets()
                 }
             }
-            if platform.id == "youtube" {
+            if platform.id == "youtube" && !active {
                 showSearch = false
-                if active && session.isMinimized { expand() }
-                if !active {
-                    model?.revealBrowserControls()
-                    applyOverlayInsets()
-                }
+                model?.revealBrowserControls()
+                applyOverlayInsets()
             }
         }
         .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
@@ -1761,7 +1764,7 @@ struct PlatformScreen: View {
     /// It's on the bar only, so it never competes with scrolling the page.
     private var swipeDownToMinimize: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { value in
-            if value.translation.height > 60 { minimize() }
+            if model?.isVideoFullscreen != true && value.translation.height > 60 { minimize() }
         }
     }
 
@@ -1971,6 +1974,12 @@ struct PlatformScreen: View {
 
     private func start() {
         guard model == nil else { return }
+        #if DEBUG && os(iOS)
+        if platform.id == FullscreenFixture.platform.id {
+            model = WebModel(platform: platform, dataStoreID: UUID(), rules: [], insights: insights)
+            return
+        }
+        #endif
         let account = activeAccount()
         accountLabel = account.label
         let rules = ruleStore.enabledRules(for: platform.id, toggles: toggles)
