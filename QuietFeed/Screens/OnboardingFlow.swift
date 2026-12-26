@@ -41,12 +41,21 @@ private struct WelcomeScreen: View {
                 VStack {
                     Spacer(minLength: Space.s16)
 
+                    // The static Sapphire hero artwork; the live scene stays on Home.
+                    Image("SapphireHero")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity, maxHeight: 240)
+                        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                        .accessibilityHidden(true)
+                        .padding(.bottom, Space.s16)
+
                     VStack(alignment: .leading, spacing: Space.s20) {
                         Image("BrandMark")
                             .resizable()
                             .frame(width: 72, height: 72)
                             .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-                            .shadow(color: Neon.teal.opacity(0.4), radius: 18)
+                            .shadow(color: ObsidianGlass.cyan.opacity(0.35), radius: 18)
                             .accessibilityHidden(true)
 
                         VStack(alignment: .leading, spacing: Space.s8) {
@@ -93,9 +102,9 @@ private struct PickPlatformsScreen: View {
                     HStack(spacing: Space.s12) {
                         Image(systemName: "checklist")
                             .font(.title2.weight(.semibold))
-                            .foregroundStyle(Neon.glow)
+                            .foregroundStyle(ObsidianGlass.cyan)
                             .frame(width: 52, height: 52)
-                            .glassEffect(.regular, in: .rect(cornerRadius: Radius.md))
+                            .crystalTile(tint: ObsidianGlass.cyan, cornerRadius: Radius.md)
                             .accessibilityHidden(true)
 
                         VStack(alignment: .leading, spacing: Space.s4) {
@@ -117,7 +126,7 @@ private struct PickPlatformsScreen: View {
                             ForEach(ruleStore.platforms) { platform in
                                 let setting = settings.first { $0.platformID == platform.id }
                                 PlatformTile(name: platform.name, symbol: platform.symbol, subtitle: platform.tagline,
-                                             isSelected: setting?.isEnabled ?? false) {
+                                             platformID: platform.id, isSelected: setting?.isEnabled ?? false) {
                                     setting?.isEnabled.toggle()
                                 }
                             }

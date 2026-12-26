@@ -89,8 +89,11 @@ enum TileState { case enabled, disabled, locked }
 
 struct PlatformTile: View {
     let name: String
-    let symbol: String          // generic SF Symbol, never a platform logo redrawn
+    let symbol: String          // generic SF Symbol, used when no platform mark is supplied
     var subtitle: String? = nil
+    /// When set, the provider's mark from `PlatformBrandIcon` (the app's single logo source) is shown on a
+    /// Sapphire crystal tile in its brand tint instead of the generic symbol.
+    var platformID: String? = nil
     var state: TileState = .enabled
     var isSelected = false      // onboarding picker mode
     var action: () -> Void
@@ -99,10 +102,17 @@ struct PlatformTile: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: Space.s8) {
                 HStack {
-                    Image(systemName: symbol)
-                        .font(.title2)
-                        .foregroundStyle(Theme.color.accent)
-                        .accessibilityHidden(true)
+                    if let platformID {
+                        PlatformBrandIcon(platformID: platformID, size: 30)
+                            .frame(width: 46, height: 46)
+                            .crystalTile(tint: PlatformAccentProvider.color(for: platformID), cornerRadius: 14)
+                            .accessibilityHidden(true)
+                    } else {
+                        Image(systemName: symbol)
+                            .font(.title2)
+                            .foregroundStyle(Theme.color.accent)
+                            .accessibilityHidden(true)
+                    }
                     Spacer()
                     if state == .locked { ProBadge() }
                     if isSelected {
@@ -127,6 +137,13 @@ struct PlatformTile: View {
             .padding(Space.s16)
             .frame(maxWidth: .infinity, minHeight: 120, alignment: .leading)
             .contentShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                        .strokeBorder(Theme.color.accent.opacity(0.55), lineWidth: 1.2)
+                        .allowsHitTesting(false)
+                }
+            }
             .glassEffect(
                 isSelected
                     ? .regular.tint(Theme.color.accent.opacity(0.26)).interactive()

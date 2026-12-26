@@ -1,14 +1,16 @@
 # Next Task
 
-## Sapphire Onboarding and Browser tabs (2026-12-26)
+## Sapphire sheets (2026-12-26)
 
-Apply the Sapphire design to the onboarding flow (`OnboardingFlow.swift`) and the browser tab switcher (`BrowserTabsScreen.swift`):
+Apply the Sapphire design to Home's sheets: Focus controls (`showFocusControls` in `HomeScreen.swift`), the Profile notifications sheet, `FacebookMoreSheet` and `AutomationCenterScreen`:
 
-- the static Sapphire hero artwork and crystal provider tiles in onboarding;
-- glass tab cards with `crystalEdge` previews and a sapphire selected state in the tab switcher.
+- glass sections (`ThemedSection` or `obsidianGlassSurface`);
+- crystal symbols for headers and empty states;
+- sapphire controls.
 
-Do not change onboarding steps, stored choices, sessions or tab behaviour. Simulator checks still owed:
+Do not change Focus timing, notification routes, Facebook destinations or automations. Simulator checks still owed:
 
+- Onboarding (fresh install) and the browser Tabs sheet with two or more tabs;
 - All Platforms with "All apps" open, and Edit Home reordering;
 - Search results with real thumbnails and Library shelf rows;
 - the Blocking shield during an active Focus session;

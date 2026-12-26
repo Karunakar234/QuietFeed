@@ -128,10 +128,7 @@ struct BrowserTabsScreen: View {
 
     private func errorPanel(_ message: String, tab: BrowserTab) -> some View {
         VStack(spacing: Space.s12) {
-            Image(systemName: "wifi.exclamationmark")
-                .font(.largeTitle)
-                .foregroundStyle(ObsidianGlass.cyan)
-                .accessibilityHidden(true)
+            CrystalSymbol(symbol: "wifi.exclamationmark", size: 56)
             Text(message)
                 .font(TypeRole.body)
                 .multilineTextAlignment(.center)
@@ -146,7 +143,9 @@ struct BrowserTabsScreen: View {
         .foregroundStyle(ObsidianGlass.primaryText)
         .padding(Space.s24)
         .frame(maxWidth: 420)
+        // Opaque under the glass so the message stays legible over the page.
         .background(ObsidianGlass.panel, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .obsidianGlassSurface(cornerRadius: Radius.lg)
         .padding(Space.s24)
     }
 }
@@ -195,19 +194,30 @@ private struct BrowserTabListSheet: View {
             dismiss()
         } label: {
             HStack(spacing: Space.s12) {
-                PlatformBrandIcon(platformID: platform.id, size: 28)
+                PlatformBrandIcon(platformID: platform.id, size: 26)
+                    .frame(width: 40, height: 40)
+                    .crystalTile(tint: PlatformAccentProvider.color(for: platform.id), cornerRadius: 12)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.body.weight(.medium)).lineLimit(1)
                     Text(subtitle).font(.caption).foregroundStyle(ObsidianGlass.secondaryText).lineLimit(1)
                 }
                 Spacer()
                 if isActive {
-                    Image(systemName: "checkmark").foregroundStyle(ObsidianGlass.cyan).accessibilityLabel("Showing")
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(ObsidianGlass.cyan).accessibilityLabel("Showing")
                 }
             }
+            .padding(.vertical, Space.s8)
+            .padding(.horizontal, Space.s12)
+            // The tab being shown is the selected Sapphire glass card.
+            .obsidianGlassSurface(cornerRadius: Radius.md, isSelected: isActive)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .foregroundStyle(ObsidianGlass.primaryText)
-        .listRowBackground(ObsidianGlass.glassSurface)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 
     private func kindLabel(_ kind: BrowserTabKind) -> String {

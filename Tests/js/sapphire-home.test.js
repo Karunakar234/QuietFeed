@@ -190,3 +190,21 @@ test('All Platforms and Edit Home use crystal tiles, glass groups and Sapphire c
   assert.match(edit,/\.onMove \{ source, destination in/);
   assert.match(edit,/draft\.apply\(to: settings\)/);
 });
+
+test('Onboarding and the tab switcher use Sapphire crystal tiles and glass cards without changing behaviour', () => {
+  const onboarding = read('Screens/OnboardingFlow.swift');
+  const tabs = read('Screens/BrowserTabsScreen.swift');
+  const primitives = read('Theme/Primitives.swift');
+  assert.match(onboarding,/Image\("SapphireHero"\)[\s\S]{0,500}?\.accessibilityHidden\(true\)/);
+  assert.match(onboarding,/platformID: platform\.id, isSelected: setting\?\.isEnabled \?\? false\) \{\s+setting\?\.isEnabled\.toggle\(\)/);
+  assert.match(onboarding,/\.disabled\(!anySelected\)/);
+  const tile = primitives.slice(primitives.indexOf('struct PlatformTile'), primitives.indexOf('struct ToggleRow'));
+  assert.match(tile,/if let platformID \{\s+PlatformBrandIcon\(platformID: platformID, size: 30\)/);
+  assert.match(tile,/accessibilityAddTraits\(isSelected \? \[\.isButton, \.isSelected\] : \.isButton\)/);
+  const sheet = tabs.slice(tabs.indexOf('private struct BrowserTabListSheet'), tabs.indexOf('struct LoginMethodSheet'));
+  assert.match(sheet,/\.obsidianGlassSurface\(cornerRadius: Radius\.md, isSelected: isActive\)/);
+  assert.match(sheet,/\.accessibilityAddTraits\(isActive \? \.isSelected : \[\]\)/);
+  assert.match(sheet,/swipeActions \{\s+Button\("Close", role: \.destructive\) \{ model\.closeTab\(tab\.id\) \}/);
+  // No page snapshots exist, so the switcher must not show invented previews.
+  assert.doesNotMatch(sheet,/AsyncImage|takeSnapshot|crystalEdge/);
+});

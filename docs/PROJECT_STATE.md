@@ -1,5 +1,13 @@
 # Project State
 
+## Sapphire Onboarding and Browser tabs (2026-12-26)
+
+- **Welcome:** the screen shows the static Sapphire hero artwork above the welcome card.
+- **Choose your platforms:** tiles show each provider's mark on a brand-tinted crystal tile, through a new optional `platformID` on the shared `PlatformTile`; selected tiles get a sapphire edge.
+- **Browser Tabs sheet:** rows are glass cards with a selected state for the shown tab.
+
+Onboarding steps, stored choices, sessions and tab behaviour are unchanged. Checked in Xcode previews only; the Tabs sheet has no preview.
+
 ## Sapphire All Platforms and Edit Home (2026-12-26)
 
 All Platforms grid tiles now sit on brand-tinted crystal tiles with the crystal press response, and each category is a glass group. Edit Home uses glass rows on the Sapphire background, with provider marks, a crystal-tile preview strip and a glass empty state. The stored layout, reordering, favourites and routing are unchanged. Checked in Xcode previews only.

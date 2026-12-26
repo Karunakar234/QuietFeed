@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire Onboarding and Browser tabs (2026-12-26)
+
+Added the Sapphire hero artwork to the welcome screen, crystal provider tiles to the platform picker, and glass tab cards with a selected state to the Tabs sheet.
+
 ## Sapphire All Platforms and Edit Home (2026-12-26)
 
 Added crystal provider tiles and glass category groups to All Platforms. Restyled Edit Home with glass rows, provider marks and crystal preview tiles.

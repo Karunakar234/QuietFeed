@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire Onboarding and Browser tabs (2026-12-26)
+
+App build succeeded. BrowserSessionEngine: 9 of 9 Swift tests passed. JS: 1,867 of 1,867 passed across 41 of 42 files, including the new Onboarding/Tabs check. That check failed once, on its own too-short regex window, and passed after the fix. `prime-video-ads.test.js` (unchanged) was not run because it exceeds the tool's time limit. The Welcome and Pick Platforms Xcode previews rendered on the iPhone 18 Pro simulator. Not verified: the Tabs sheet (no preview), the tab error panel, VoiceOver, large text and device.
+
 ## Sapphire All Platforms and Edit Home (2026-12-26)
 
 App build succeeded. HomeLayoutDraft and HomeDashboard: 13 of 13 Swift tests passed. JS: 1,866 of 1,866 passed across 41 of 42 files, including the new All Platforms/Edit Home check. `prime-video-ads.test.js` (unchanged) was not run because it exceeds the tool's time limit. The new "Sapphire Edit Home" and "Sapphire app tiles" Xcode previews rendered on the iPhone 18 Pro simulator. Not verified: All Platforms inside Home with "All apps" open, drag reordering, the detailed layout inside glass groups, VoiceOver, large text and device.
