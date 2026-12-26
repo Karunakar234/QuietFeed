@@ -2,9 +2,9 @@
 
 Independent fixture work: Reddit menu recovery is covered. Triage the six remaining failures in `rounded-content.test.js` on the Facebook width and clipping fixtures, the LinkedIn card radius, and the Facebook, Instagram and TikTok edge-to-edge video expectations. Check each expectation against documented design before changing behavior.
 
-## V6.11 Adaptive strategy (2026-12-25)
+## V6.12 Digital twin (2026-12-25)
 
-Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.11. Select only user-enabled actions, prefer an eligible Skip, reject ineffective acceleration and fall back to the original controls. Demonstrate an inert 16x readback with a real-time countdown, report no savings, and never retry a rejected capability during the break. Carried forward: run `PrimeUILeaseTests` on Xcode. On a device, verify the V6.06–V6.10 items and localized Prime pages.
+Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.12. Build a local, offline playback model from sanitized event fixtures. Compare candidate policies with observe-only and current behavior. The same seed must give identical decisions, shadow execution must emit no player commands, and candidates that add false actions are rejected. Carried forward: run `PrimeUILeaseTests` on Xcode, and the device checks for V6.06–V6.11.
 ## Prime Video playback safeguards (2026-12-25)
 
 On a signed-in iPhone, check a Prime break without Skip, a late Skip, player replacement after Show Player, and Strict resume after the ad clears. Confirm original audio and speed on return to content. Keep the pending YouTube Music investigation below separate.

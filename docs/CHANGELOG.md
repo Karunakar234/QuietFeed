@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.11 Prime adaptive strategy (2026-12-25)
+
+Prime Video no longer retries a speed-up that failed earlier in the same ad break after the player briefly reloads.
+
 ## V6.10 Prime ad classification (2026-12-25)
 
 Prime Video ads are recognized in more languages, and localized "Skip Intro" or "Skip Recap" controls are never pressed.

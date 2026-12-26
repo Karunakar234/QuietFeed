@@ -802,15 +802,19 @@
     switch (event) {
       case 'confirm':
         if (current.phase !== 'idle' && current.phase !== 'suspected') return current;
-        return { phase: 'confirmed', ad: null };
+        // V6.11: a capability rejected before a player gap stays rejected for the same break.
+        return { phase: 'confirmed', ad: null, rejected: current.phase === 'suspected' && !!current.rejected };
       case 'claim':
-        return current.phase === 'confirmed' ? { phase: 'intervening', ad: transaction } : current;
+        if (current.phase !== 'confirmed') return current;
+        if (current.rejected && transaction) transaction.accelerationRejected = true;
+        return { phase: 'intervening', ad: transaction, rejected: !!current.rejected };
       case 'recover': return { phase: 'recovering', ad: null };
       case 'release': return { phase: 'released', ad: null };
       case 'gap':
         // A missing element neither proves content resumed nor cancels Show Player.
         return current.phase === 'released' || current.phase === 'idle' ? current :
-          { phase: 'suspected', ad: null };
+          { phase: 'suspected', ad: null,
+            rejected: !!current.rejected || !!(current.ad && current.ad.accelerationRejected) };
       case 'reset': return { phase: 'idle', ad: null };
       default: return current;
     }

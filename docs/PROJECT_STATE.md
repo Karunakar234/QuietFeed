@@ -1,5 +1,9 @@
 # Project State
 
+## V6.11 Prime adaptive strategy (2026-12-25)
+
+V6.11 is fixture-checked. An acceleration rejected during a break now stays rejected across player gaps in that break. A new break may try once. Fixtures confirm that Skip takes precedence over the experiment, that nothing acts while ad handling is off, and that an inert 16x readback is rolled back without being counted as savings.
+
 ## V6.10 Prime ad classification (2026-12-25)
 
 V6.10 is fixture-checked. Prime ad labels and Skip Ad controls are recognized in 13 locales, but only inside a recognized Prime player. Localized Skip Intro, Recap, Credits and Next Episode controls are excluded on Prime only. "Ad N of M" segment changes stay within one break. YouTube, YouTube Music and other providers keep the English rules unchanged. The locale strings are not confirmed against live localized Prime pages.

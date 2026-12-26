@@ -1,5 +1,10 @@
 # Ad Handling
 
+## V6.11 Prime adaptive strategy (2026-12-25)
+
+- `primeTransition` carries `rejected` from a transaction (`accelerationRejected`) through `gap` (suspected) and `confirm` into the next `claim`. The new transaction for the same break starts rejected. `reset` and `release` clear it, so the next break may try once.
+- Strategy order (fixture-checked): rules disabled means no action; an eligible Skip comes before acceleration, Conceal or Strict; ineffective acceleration rolls back and is never retried in the break. Outcomes are logged as `not-removed`, and no `adMetric` counts acceleration or savings.
+
 ## V6.10 Prime ad classification (2026-12-25)
 
 - `PRIME_AD_LABEL` matches a whole label with an optional segment (`N of/de/von/sur/di/van/z/av/af// M`), a countdown and a "remaining" suffix. Supported words: ad, advertisement, anuncio, publicidad, werbung, publicité, annonce, pubblicità, annuncio, anúncio, publicidade, advertentie, reclame, reklama, annons, reklame, mainos, 広告, विज्ञापन, ప్రకటన and விளம்பரம். It applies only when `findPrimeAdLabel` receives a Prime owner. Generic providers keep the English pattern. "Anzeige" (German for display) is deliberately excluded.

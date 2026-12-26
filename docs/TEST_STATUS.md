@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.11 Prime adaptive strategy (2026-12-25)
+
+Four new "Prime strategy" fixtures were added. "Rejection survives a player gap" failed against 2086e57: two rate requests in one break. The inert-16x, Skip-preferred and handling-off fixtures passed on the baseline and are kept as guards. After the fix, prime-video-ads plus prime-settings-bridge passed 147/147.
+
 ## V6.10 Prime ad classification (2026-12-25)
 
 Eighteen new "Prime classify" fixtures were added. Twelve failed against a36877f before the change: ten localized labels, the localized Skip Ad and Skip Intro test, and the segment test. Six false-positive guards passed on the baseline and still pass. Afterwards the full `npm test` passed 1935 of 1941. The 6 failures are the known rounded-content baseline failures. No live localized Prime page was tested.

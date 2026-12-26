@@ -1990,3 +1990,92 @@ test('Prime classify: ad segments are counted inside one break', async () => {
     assert.equal(page.msgs('primeAdCover').filter(m => m.active).length, 1, 'one cover for the break');
   } finally { page.close(); }
 });
+
+// V6.11 adaptive strategy: user-enabled actions only, Skip first, no retry of a rejected capability.
+function countRateRequests(page) {
+  let rate = 1;
+  const counter = { requests: 0, reset() { rate = 1; } };
+  Object.defineProperties(page.media, {
+    readyState: { value: 4, configurable: true },
+    playbackRate: { configurable: true, get: () => rate, set(value) { if (value === 16) counter.requests++; rate = value; } }
+  });
+  return counter;
+}
+
+test('Prime strategy: a rejection survives a player gap inside the same break', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    const rate = countRateRequests(page);
+    await tick(1250);
+    assert.equal(rate.requests, 1);
+    rate.reset(); // the provider resets the speed: rejected for this break
+    await tick(1250);
+    assert.equal(page.media.muted, false);
+    const parent = page.media.parentElement;
+    page.media.remove();
+    await tick(1250);
+    parent.prepend(page.media);
+    await page.media.play();
+    await tick(1250);
+    assert.equal(rate.requests, 1, 'never request a rejected capability again during the break');
+    assert.equal(page.media.playbackRate, 1);
+    endAd(page);
+    await tick(1250);
+    const label = page.document.createElement('span');
+    label.id = 'label';
+    label.textContent = 'Ad 1 of 1 0:20';
+    parent.append(label);
+    await tick(1250);
+    assert.equal(rate.requests, 2, 'a new break may try once again');
+  } finally { page.close(); }
+});
+
+test('Prime strategy: an inert 16x readback with a real-time countdown reports no savings', async () => {
+  let now = 100;
+  const page = modePlayer('accelerate', { clock: () => now });
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16, 'readback says 16x');
+    for (const seconds of [13, 11]) {
+      now += 2000;
+      page.media.currentTime += 2; // real-time progress: the speed had no effect
+      page.root.getElementById('label').textContent = 'Ad 1 of 2 0:' + seconds;
+      await tick(1200);
+    }
+    assert.equal(page.media.playbackRate, 1);
+    endAd(page);
+    await tick(1250);
+    const lines = primeLines(page);
+    assert.ok(lines.some(l => l.includes('acceleration-reverted') && l.includes('reason=countdown-normal')));
+    assert.ok(lines.some(l => l.includes('handling-end') && l.includes('outcome=not-removed')));
+    const metrics = page.messages.filter(m => m.type === 'adMetric').map(m => m.event);
+    assert.ok(!metrics.some(e => /removed|saved|accelerat/i.test(e)), 'no savings or removal is counted');
+  } finally { page.close(); }
+});
+
+test('Prime strategy: an eligible Skip is preferred over acceleration', async () => {
+  const page = modePlayer('accelerate', { skip: true });
+  try {
+    const rate = countRateRequests(page);
+    await tick(1250);
+    assert.equal(page.presses(), 1);
+    assert.equal(rate.requests, 0, 'no experiment while the provider offers Skip');
+  } finally { page.close(); }
+});
+
+test('Prime strategy: with ad handling turned off nothing acts, in any mode', async () => {
+  for (const mode of ['conceal', 'strict', 'accelerate']) {
+    const page = modePlayer(mode, { skip: true });
+    try {
+      const rate = countRateRequests(page);
+      deliverSettings(page.window.__stillfeed, mode, false, 40);
+      const before = page.presses();
+      await tick(1250);
+      assert.equal(page.presses(), before, mode + ': no Skip press');
+      assert.equal(rate.requests, 0, mode);
+      assert.equal(page.media.muted, false, mode);
+      assert.equal(page.pauses(), 0, mode);
+    } finally { page.close(); }
+  }
+});
