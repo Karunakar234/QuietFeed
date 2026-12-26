@@ -659,9 +659,9 @@ final class WebModel: NSObject {
             'ytm-feed-filter-chip-bar-renderer, ytm-chip-cloud-renderer, .chip-bar-contents { background: var(--qf-bg) !important; }',
             'ytm-pivot-bar-renderer { display: none !important; }',
             '.ytChipShapeChip { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
-            '.ytChipShapeChip.ytChipShapeActive { background: var(--qf-feed-accent) !important; color: white !important; border-color: var(--qf-feed-accent) !important; box-shadow: none; }',
+            '.ytChipShapeChip.ytChipShapeActive { background: var(--qf-text) !important; color: var(--qf-bg) !important; border-color: var(--qf-text) !important; box-shadow: none; }',
             'ytm-chip-cloud-chip-renderer .chip-container { background: var(--qf-chip) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-border) !important; border-radius: var(--qf-radius-pill) !important; }',
-            'ytm-chip-cloud-chip-renderer .chip-container[aria-selected="true"], ytm-chip-cloud-chip-renderer[aria-selected="true"] .chip-container { background: var(--qf-feed-accent) !important; color: white !important; border-color: var(--qf-feed-accent) !important; }',
+            'ytm-chip-cloud-chip-renderer .chip-container[aria-selected="true"], ytm-chip-cloud-chip-renderer[aria-selected="true"] .chip-container { background: var(--qf-text) !important; color: var(--qf-bg) !important; border-color: var(--qf-text) !important; }',
             'ytm-search :is(ytm-video-with-context-renderer, ytm-compact-video-renderer, ytm-playlist-renderer) :is(ytm-thumbnail, .video-thumbnail-container, .compact-media-item-image) { border-radius: var(--qf-radius) !important; }',
             // Keep clipping on the preview only. Menus and captions retain provider behavior.
             ':is(ytm-rich-item-renderer,ytm-media-item) :is(.ytLockupMetadataViewModelHost,.media-item-info) { column-gap: 8px; }',
