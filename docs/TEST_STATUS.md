@@ -1,5 +1,16 @@
 # Test Status
 
+## Headphones model and platform rim (2026-12-26)
+
+- **Build:** succeeded.
+- **Swift:** SapphireHeroQuality and HomeDashboard, 35 of 35 passed.
+- **JS:** 1,902 of 1,902 passed across 41 of 42 files. `prime-video-ads.test.js` was not run.
+
+**Simulator** (owner-approved, iPhone 18 Pro, signed out):
+- **Headphones:** the headband is a smooth arc in the hero and while rotating in 3D Preview, and both cups are solid. The yokes soften the band-to-slider join, but a small step remains on the right.
+- **Platform rim:** still a thick, bright white band. Premultiplying the glass shader with a bluer tint and lower emission, then halving the wall thickness, made no visible difference. Both were reverted.
+- The whale 3D Preview and the hero animation are unchanged.
+
 ## Live hero rectangle (2026-12-26)
 
 - **Build:** succeeded.

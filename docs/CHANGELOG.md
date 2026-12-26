@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Headphones model (2026-12-26)
+
+The Listen hero's headphones now have a curved headband (finer path tessellation), rounded end yokes and filled ear cushions.
+
 ## Live hero rectangle (2026-12-26)
 
 - Full-quality sun shafts and volumetric clouds now write premultiplied colour, which removes the white rectangle from the live hero.

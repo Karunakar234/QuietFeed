@@ -4,13 +4,11 @@
 
 Run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md), starting with a diagonal scrub on the affected provider. Compare native, HTML and faux fullscreen before extending provider selectors.
 
-## Sapphire headphones and pedestal (2026-12-26)
+## Sapphire platform rim (2026-12-26)
 
-Fix QF-UI-029:
-- Give the Listen headphones a curved headband and solid ear cups, in both the hero and 3D Preview.
-- Tone down the bright, flat white pedestal under the Home portal.
+Finish QF-UI-029. Under the Home whale, the glass platform's rim reads as a thick, bright white band; the reference (docs/prompts/sapphire/home.jpg) shows a thin, clear iridescent rim. Shader and wall-thickness changes made no visible difference.
 
-Keep the frozen and still tiers and the existing SapphireHeroQuality tests passing, then confirm in the simulator.
+Find the white source first: render the scene offscreen, or in a DEBUG preview, with the wall, floor, lower bevel and the three rim rings hidden one at a time. Then fix only that part and confirm in the simulator.
 
 ## Sapphire accessibility follow-up (2026-12-26)
 

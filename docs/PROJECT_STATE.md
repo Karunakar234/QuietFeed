@@ -1,5 +1,9 @@
 # Project State
 
+## Headphones model fixed; platform rim open (2026-12-26)
+
+The Listen headphones now have a smooth headband and solid ear cups, confirmed in the simulator. The bright white platform rim under the whale is still open (QF-UI-029). Two tuning attempts made no visible change and were reverted.
+
 ## Live hero rectangle fixed (2026-12-26)
 
 QF-UI-028 is resolved: the live Home whale scene no longer shows a white rectangle, and the 3D Preview whale is no longer blown out. Both were confirmed in the simulator. Still open there: the angular headphones model and the bright portal pedestal (QF-UI-029).
