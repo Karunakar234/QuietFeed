@@ -344,11 +344,11 @@ struct HomeScreen: View {
                         ForEach(channelApps, id: \.id) { app in
                             Button { open(app) } label: {
                                 PlatformBrandIcon(platformID: app.id, size: 36)
-                                    .frame(maxWidth: .infinity, minHeight: 52)
-                                    .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformAccentProvider.color(for: app.id))
+                                    .frame(maxWidth: .infinity, minHeight: 56)
+                                    .crystalTile(tint: PlatformAccentProvider.color(for: app.id))
                             }
                             .containerRelativeFrame(.horizontal, count: dynamicTypeSize.isAccessibilitySize ? 4 : 6, span: 1, spacing: 8)
-                            .buttonStyle(.plain).accessibilityLabel(Text(app.name))
+                            .buttonStyle(CrystalPressStyle()).accessibilityLabel(Text(app.name))
                             .contextMenu {
                                 Button("Manage favorites", systemImage: "star", action: { showFavoritePicker = true })
                                 Button("Edit Home", systemImage: "slider.horizontal.3", action: { showEditHome = true })
@@ -356,8 +356,11 @@ struct HomeScreen: View {
                             .accessibilityFocused($accessibilityFocusedPlatformID, equals: showAllApps ? "shortcut." + app.id : app.id)
                         }
                     }
+                    // Room for the tiles' thickness and ground reflection.
+                    .padding(.vertical, 6).padding(.bottom, 8)
                 }
                 .scrollIndicators(.hidden)
+                .scrollClipDisabled()
                 .id(channel)
             }
         }
@@ -938,6 +941,7 @@ struct HomeScreen: View {
             layout {
                 ForEach(cards, id: \.id) { app in
                     let first = app.id == cards.first?.id
+                    let side: SpatialCardSide = first ? .leading : .trailing
                     Button { open(app) } label: {
                         Color.clear
                             .aspectRatio(1.55, contentMode: .fit)
@@ -971,6 +975,8 @@ struct HomeScreen: View {
                             .padding(.trailing, 4)
                     }
                     #endif
+                    .spatialCard(dynamicTypeSize.isAccessibilitySize ? .leading : side,
+                                 tint: PlatformAccentProvider.color(for: app.id))
                 }
             }
         }
@@ -987,7 +993,7 @@ struct HomeScreen: View {
                 }
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 10) {
-                        ForEach(resumable) { item in
+                        ForEach(Array(resumable.enumerated()), id: \.element.id) { index, item in
                             let isSaved = watchLaterItems.contains { $0.canonicalKey == item.contentKey }
                             ObsidianContinueWatchingCard(
                                 title: item.title,
@@ -1018,6 +1024,7 @@ struct HomeScreen: View {
                                     .padding(.leading, 4)
                             }
                             #endif
+                            .spatialCard(SpatialCardSide(index: index), tint: PlatformAccentProvider.color(for: item.platformID))
                             .containerRelativeFrame(.horizontal, count: dynamicTypeSize.isAccessibilitySize ? 1 : 2, span: 1, spacing: 10)
                         }
                     }

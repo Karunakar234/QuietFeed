@@ -1,5 +1,20 @@
 # Project State
 
+## Sapphire waveform, crystal tiles and spatial cards (2026-12-26)
+
+Music dock:
+
+- The dock shows a procedural `HolographicWaveform` that rises on play and settles on pause.
+- On docks at least 400 pt wide it sits inline. On narrower single-row docks it sits behind the track text, so all four controls keep their room.
+- It is not audio analysis, because WebKit exposes no audio samples.
+
+Home:
+
+- My apps uses drawn crystal tiles with a press response.
+- Continue and Explore cards float in an open-book perspective with spectral edges, a light sweep and ground reflections.
+
+Checked in Xcode previews only.
+
 ## Sapphire live Home hero (2026-12-26)
 
 The Home hero on iOS is now a live SceneKit scene (`SapphireHeroScene.swift`). It replaces the static image and includes:

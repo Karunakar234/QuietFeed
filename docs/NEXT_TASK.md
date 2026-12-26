@@ -1,5 +1,15 @@
 # Next Task
 
+## Sapphire provider headers (2026-12-26)
+
+Hero, dock and tile device checks still need an iPhone (see below). Meanwhile, start the provider phase from the reference boards in docs/prompts/sapphire with the native provider header in PlatformScreen:
+
+- provider mark on the leading edge, with Search, profile and Close in that order as circular crystal buttons;
+- a wide floating capsule for Netflix, Prime Video, Disney+, Facebook and Instagram;
+- a lighter integrated treatment for the other providers.
+
+Reuse `ObsidianGlass` and `SapphireDimensional`. Keep Page Actions, account switching and fullscreen collapse.
+
 ## Sapphire live Home hero (2026-12-26)
 
 On an iPhone, run Home and check the live hero:
@@ -9,7 +19,7 @@ On an iPhone, run Home and check the live hero:
 - tilt parallax, tap ripple and Play pulse;
 - rotation and memory.
 
-Then tune the composition against docs/prompts/sapphire/home.jpg: whale scale, fin placement and extending behind the header. Next design items: a holographic waveform in the mini-player, crystal app tiles and perspective Continue cards.
+Then tune the composition against docs/prompts/sapphire/home.jpg: whale scale, fin placement and extending behind the header. Also check the music dock waveform with live music and the tilted cards' tap areas.
 
 ## Sapphire 3D preview (2026-12-26)
 

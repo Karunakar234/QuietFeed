@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire waveform, crystal tiles and spatial cards (2026-12-26)
+
+App build succeeded. 38 Swift tests passed: SapphireHeroQuality, HomeDashboard, MediaPlaybackEngine (including dock layout) and PlayerSessionRecovery. Full JS suite: 2,014 of 2,014 passed, with two new Sapphire checks. Xcode previews rendered the waveform and Home (iPhone 18 Pro simulator). Not verified: the dock with live music, legibility of the waveform behind text, VoiceOver, scroll performance, and the tilted cards' hit areas on device.
+
 ## Sapphire live Home hero (2026-12-26)
 
 App build succeeded with no warnings in the new file. 3 Swift `SapphireHeroQualityTests` passed. Full JS suite: 2,012 of 2,012 passed, including a new Sapphire Home check. Xcode previews rendered the scene alone and on Home (iPhone 18 Pro simulator). Not verified: device rendering, frame rate, thermal behaviour, motion parallax, tap ripples on touch, VoiceOver and screenshot comparison.

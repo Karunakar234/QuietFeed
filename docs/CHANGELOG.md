@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire waveform, crystal tiles and spatial cards (2026-12-26)
+
+Added a holographic ribbon waveform to the music dock, crystal app tiles and open-book Continue and Explore cards on Home.
+
 ## Sapphire live Home hero (2026-12-26)
 
 Replaced the static Home hero image with a live, paused-when-hidden 3D whale scene that has a water platform, orbit, islands and clouds. The static image remains the fallback.

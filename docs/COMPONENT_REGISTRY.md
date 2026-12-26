@@ -25,6 +25,9 @@ Check this registry before adding a type.
 | `WatchLaterLinkValidator` | `QuietFeed/Models/WatchLater.swift` | Supported URL validation/canonical identity | Share/app save flows |
 | `LauncherSnapshot` | `QuietFeed/Models/LauncherSnapshot.swift` | Typed deep links and sanitized widget snapshot publication | App/widgets; mirrored DTOs in extension |
 | `ObsidianGlassSurface` | `QuietFeed/Theme/ObsidianGlass.swift` | Shared efficient glass treatment and provider accents | App UI |
+| `SapphireHeroScene`, `SapphireHeroQuality` | `QuietFeed/Screens/SapphireHeroScene.swift` | Live SceneKit Home hero with quality tiers and lifecycle pausing | Home hero on iOS; decorative; static `SapphireHero` fallback |
+| `HolographicWaveform` | `QuietFeed/Theme/HolographicWaveform.swift` | Procedural playback-responsive ribbon motif | `MusicDock`; not audio analysis |
+| `CrystalTile`, `CrystalPressStyle`, `SpatialCard` | `QuietFeed/Theme/SapphireDimensional.swift` | Drawn crystal app tiles, press response and open-book card perspective | Home My apps, Continue and Explore; no live blur
 | `PlatformBrandIcon` | `QuietFeed/Theme/ObsidianGlass.swift` | Central provider icon rendering | Home/control screens; some marks are drawn fallbacks |
 | `HomeScreen` | `QuietFeed/Screens/HomeScreen.swift` | Home sections, favorites, search, routing | Main tab |
 | `WebModel.startPictureInPicture` | `QuietFeed/Web/WebModel.swift` | Request-scoped system presentation, inline return and background close | Supported video services and eligible YouTube Music videos |

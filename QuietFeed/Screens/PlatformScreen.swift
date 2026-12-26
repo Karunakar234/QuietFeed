@@ -3260,6 +3260,9 @@ private struct MusicDock: View {
                 let layout = window.stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
                 layout {
                     trackButton
+                    if waveformInline {
+                        HolographicWaveform(playing: state.playing).frame(width: 96, height: 36)
+                    }
                     HStack(spacing: 0) {
                         control("backward.fill", "Previous track", .previous).disabled(!state.previous)
                         playButton
@@ -3301,6 +3304,11 @@ private struct MusicDock: View {
         .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }
     }
 
+    /// Single-row docks show the ribbon waveform: inline when wide, otherwise behind the track text so all
+    /// four controls keep their room. Compact and stacked docks keep the small badge on the artwork.
+    private var showsWaveform: Bool { !window.compact && !window.stacked }
+    private var waveformInline: Bool { showsWaveform && window.dock.width >= 400 }
+
     private var trackButton: some View {
         Button(action: expand) {
             HStack(spacing: 8) {
@@ -3314,7 +3322,7 @@ private struct MusicDock: View {
                 .clipShape(Circle())
                 .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
                 .overlay(alignment: .bottomTrailing) {
-                    if state.playing {
+                    if state.playing && !showsWaveform {
                         Image(systemName: "waveform").font(.caption2.bold())
                             .foregroundStyle(.white).padding(3)
                             .background(ObsidianGlass.cyan, in: Circle())
@@ -3327,6 +3335,12 @@ private struct MusicDock: View {
                 }.lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: Layout.minTap, alignment: .leading)
+            .background(alignment: .trailing) {
+                if showsWaveform && !waveformInline {
+                    HolographicWaveform(playing: state.playing)
+                        .frame(height: 30).padding(.leading, 46).opacity(0.7)
+                }
+            }
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Expand \(state.title), \(state.artist)")

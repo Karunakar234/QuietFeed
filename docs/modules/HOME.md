@@ -1,5 +1,16 @@
 # Home
 
+## Sapphire crystal tiles and spatial cards (2026-12-26)
+
+My apps tiles use `crystalTile(tint:)` and `CrystalPressStyle`. The tile has a pearl face, the provider's tint inside, visible lower thickness, cyan and pink edge reflections and a coloured ground reflection. Pressing scales it to 0.94 and tips it in perspective, with a light haptic.
+
+Continue and Explore cards use `spatialCard(_:)`, which alternates leading and trailing:
+
+- a 4.5° Y and 2.2° Z open-book tilt with the outer edge raised;
+- a spectral edge, a 14 s light sweep and a ground reflection.
+
+Accessibility sizes lay the cards out in one column with one tilt. Reduced effects and Reduce Transparency draw solid tiles and plain edges. Reduce Motion stops the sweep.
+
 ## Sapphire live Home hero (2026-12-26)
 
 `SapphireHeroScene` draws the hero on iOS. `SapphireHeroQuality` picks a tier:

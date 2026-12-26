@@ -85,3 +85,27 @@ test('Home renders the live Sapphire scene with a static fallback and pauses whe
   assert.match(scene,/\.accessibilityHidden\(true\)/);
   assert.doesNotMatch(scene,/WKWebView|AVPlayer|PlayerSession|requestAuthorization/);
 });
+
+test('Music dock shows a procedural holographic waveform without dropping controls', () => {
+  const platform = read('Screens/PlatformScreen.swift');
+  const wave = read('Theme/HolographicWaveform.swift');
+  const dock = platform.slice(platform.indexOf('private struct MusicDock'), platform.indexOf('private struct QuietFeedVideoRoutePicker'));
+  assert.match(dock,/HolographicWaveform\(playing: state.playing\)/);
+  for (const label of ['"Previous track"','"Next track"','Close music player','Expand \\(state.title)']) assert.ok(dock.includes(label), label);
+  assert.match(dock,/showsWaveform: Bool \{ !window.compact && !window.stacked \}/);
+  // Honest labelling: the motif is not audio analysis, is hidden from VoiceOver and rests when paused.
+  assert.match(wave,/not audio analysis/);
+  assert.match(wave,/\.accessibilityHidden\(true\)/);
+  assert.match(wave,/paused: reduceMotion \|\| \(settled && !playing\)/);
+});
+
+test('Home uses crystal tiles and open-book spatial cards with accessible fallbacks', () => {
+  const dim = read('Theme/SapphireDimensional.swift');
+  assert.match(home,/\.crystalTile\(tint: PlatformAccentProvider.color\(for: app.id\)\)/);
+  assert.match(home,/\.buttonStyle\(CrystalPressStyle\(\)\)/);
+  assert.match(home,/\.spatialCard\(SpatialCardSide\(index: index\)/);
+  assert.equal(home.match(/\.spatialCard\(/g)?.length, 2);
+  assert.match(dim,/let plain = reducedEffects \|\| reduceTransparency/);
+  assert.match(dim,/guard !reduceMotion, !plain else \{ return \}/);
+  assert.doesNotMatch(dim,/glassEffect|\.blur\(radius: [0-9]+\)\s*\n\s*\.background\(\.ultraThinMaterial/);
+});
