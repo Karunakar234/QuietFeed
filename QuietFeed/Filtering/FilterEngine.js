@@ -596,7 +596,7 @@
           own.length && own.length <= 24 && PRIME_PROBE_TEXT.test(own) ? 'text' : null;
         if (!via) continue;
         reported++;
-        var inside = !!state.primePlayer && primePlayerFor(el) === state.primePlayer;
+        var inside = !!state.primePlayer && primeOwnedBy(el, state.primePlayer);
         var fields = { event: 'label-probe', label: primeProbeText(via === 'aria' ? aria : own), via: via,
           player: !state.primePlayer ? 'none' : inside ? 'inside' : 'outside',
           visible: isVisible(el) ? 'yes' : 'no', chain: primeProbeChain(el, 4) };
@@ -830,9 +830,26 @@
     }
     return null;
   }
+  // Prime nests its player as #dv-web-player > .webPlayerSDKContainer > atvwebplayersdk-player*.
+  function primePlayerRank(el) {
+    return el.matches('#dv-web-player') ? 0 : el.matches('.webPlayerSDKContainer') ? 1 : 2;
+  }
+  // A control belongs to the player when the player is its ancestor (across open shadow roots). A nested
+  // selector match between them counts only as Prime's own overlay: strictly deeper in Prime's nesting order
+  // and holding no media. Live Prime (D01, 2026-12-25) put the "Ad" label and ad timer in such a container
+  // under #dv-web-player. A nested match holding media, or nested in the inverted order, is a separate player.
+  function primeOwnedBy(node, player) {
+    var rank = primePlayerRank(player);
+    for (var el = node; el && el !== document; el = el.parentElement || (el.getRootNode && el.getRootNode() !== document && el.getRootNode().host) || null) {
+      if (el === player) return true;
+      if (el.nodeType === 1 && el.matches(PRIME_PLAYER_SELECTOR) &&
+          (primePlayerRank(el) <= rank || queryDeep('video, audio', el))) return false;
+    }
+    return false;
+  }
   // Cross open shadow boundaries when validating the control and its ancestors.
   function primeVisibleWithin(node, player) {
-    if (!node || !node.isConnected || !isVisible(node) || primePlayerFor(node) !== player) return false;
+    if (!node || !node.isConnected || !isVisible(node) || !primeOwnedBy(node, player)) return false;
     for (var el = node; el; el = el.parentElement || el.getRootNode().host) {
       if (el.matches('[hidden], [inert], [aria-hidden="true"]')) return false;
       var style = getComputedStyle(el);

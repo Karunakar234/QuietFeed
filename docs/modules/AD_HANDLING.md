@@ -464,3 +464,7 @@ Filters > Prime Video ads. Prime only; other providers are unchanged. In every m
 ## Native validation (QF-PRIME-ADS-014, 2026-12-09)
 
 Prime reliability work (PR #4) is merged. Native build and unit tests pass on the simulator (235/236, 1 skipped by design); JS fixtures 174/174. Signed-in iPhone behavior is still UNVERIFIED — see NEXT_TASK.
+
+## Prime overlay ownership (V6.16 D01, 2026-12-25)
+
+On a signed-in iPhone, the media's player was `#dv-web-player`. Prime's "Ad" label and `atvwebplayersdk-ad-timer-remaining-time` sat inside it, under a nested player-matching overlay that holds no media. The old innermost-match check rejected them, so live ads were never detected. `primeOwnedBy` now accepts a control when the player is its ancestor and every nested match in between is strictly deeper in Prime's order (`#dv-web-player` > `.webPlayerSDKContainer` > `atvwebplayersdk-player*`) and holds no media. Labels in a nested match that holds media, or that nests in the inverted order, still never count. Ad Skip matching is unchanged, so a seek control or Skip Intro in the overlay is never pressed.

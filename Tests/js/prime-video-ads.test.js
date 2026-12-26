@@ -267,6 +267,74 @@ test('Prime trace: an enabled Skip is reported in the trace and pressed once', a
   page.close();
 });
 
+// D01 (iPhone, 2026-12-25): the media's player was #dv-web-player (a direct child of body). The "Ad" label
+// and atvwebplayersdk-ad-timer-remaining-time sat inside it, but under a nested player-matching overlay
+// container with no media. The overlay's class name was masked on device; "atvwebplayersdk-player-overlay"
+// stands in for any nested selector match. A "w Ad w" buy-box badge outside the player stayed visible.
+function liveOverlayPage({ nestedMedia = false, controls = '' } = {}) {
+  return load2(`<a class="buy-box"><span>Watch with Ads</span></a>
+    <div id="dv-web-player" class="dv-player-fullscreen">
+      <div class="renderer"><video id="media"></video></div>
+      <div class="atvwebplayersdk-player-overlay">${nestedMedia ? '<video id="preview"></video>' : ''}
+        <div><span>Ad</span><span class="atvwebplayersdk-ad-timer-remaining-time">0:15</span></div>${controls}</div>
+    </div>`);
+}
+
+// The live overlay also had a "skip w ## w" control (tokenised; likely a seek button). Only an ad Skip is pressed.
+test('Prime D01: overlay seek and Skip Intro controls are never pressed; an ad Skip is pressed once', async () => {
+  const page = liveOverlayPage({ controls:
+    '<button id="seek" class="fbtn-skip" aria-label="Skip forward 10 seconds"></button>' +
+    '<button id="intro" class="skipElement-button">Skip Intro</button>' +
+    '<button id="adskip" class="fbtn-skip">Skip</button>' });
+  try {
+    const media = page.window.document.getElementById('media');
+    at(media, 0);
+    await media.play();
+    await tick(2600);
+    assert.equal(page.presses('seek'), 0);
+    assert.equal(page.presses('intro'), 0);
+    assert.equal(page.presses('adskip'), 1);
+  } finally { page.close(); }
+});
+
+test('Prime D01: an ad label in a nested overlay container of the media player is detected', async () => {
+  const page = liveOverlayPage();
+  try {
+    const media = page.window.document.getElementById('media');
+    at(media, 0);
+    await media.play();
+    await tick(1300);
+    const start = primeLines(page).find(l => l.includes('event=ad-start'));
+    assert.ok(start, primeLines(page).join('\n'));
+    assert.match(start, /countdown=15s/);
+    assert.equal(media.muted, false);
+    assert.equal(media.playbackRate, 1);
+  } finally { page.close(); }
+});
+
+test('Prime D01: a nested container holding its own media is a separate player, not an overlay', async () => {
+  const page = liveOverlayPage({ nestedMedia: true });
+  try {
+    const media = page.window.document.getElementById('media');
+    at(media, 0);
+    await media.play();
+    await tick(1300);
+    assert.equal(primeLines(page).filter(l => l.includes('event=ad-start')).length, 0);
+  } finally { page.close(); }
+});
+
+test('Prime D01: an "Ad" badge outside the player stays ignored', async () => {
+  const page = load2(`<a class="buy-box"><span>Ad</span></a>
+    <div id="dv-web-player"><div class="renderer"><video id="media"></video></div></div>`);
+  try {
+    const media = page.window.document.getElementById('media');
+    at(media, 0);
+    await media.play();
+    await tick(1300);
+    assert.equal(primeLines(page).filter(l => l.includes('event=ad-start')).length, 0);
+  } finally { page.close(); }
+});
+
 test('Prime trace: no false positives from "Ad" text outside the player or with nothing playing', async () => {
   const page = load({
     url: URL, rules: defaultRules('amazon_prime'),
