@@ -127,6 +127,11 @@ struct HomeScreen: View {
     }
 
     @State private var channel: Channel = .all
+    @Namespace private var fixedSelection
+    @Namespace private var scrollingSelection
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var channelApps: [Platform] {
         shownPlatforms.filter { channel.includes($0.id) }
@@ -329,9 +334,9 @@ struct HomeScreen: View {
 
     private var channelPicker: some View {
         ViewThatFits(in: .horizontal) {
-            channelButtons
+            channelButtons(in: fixedSelection)
             ScrollView(.horizontal) {
-                channelButtons
+                channelButtons(in: scrollingSelection)
             }
             .scrollIndicators(.hidden)
         }
@@ -341,7 +346,11 @@ struct HomeScreen: View {
         .padding(.bottom, 6)
     }
 
-    private var channelButtons: some View {
+    private var simpleChannels: Bool {
+        reducedEffects || reduceTransparency || contrast == .increased
+    }
+
+    private func channelButtons(in channelSelection: Namespace.ID) -> some View {
         HStack(spacing: 1) {
             ForEach(Channel.allCases, id: \.self) { entry in
                 let selected = entry == channel
@@ -362,9 +371,22 @@ struct HomeScreen: View {
                     .foregroundStyle(selected ? Color.white : ObsidianGlass.primaryText)
                     .background {
                         if selected {
-                            Capsule().fill(ObsidianGlass.cyan.gradient)
-                                .overlay { Capsule().strokeBorder(.white.opacity(0.85)) }
-                                .shadow(color: .blue.opacity(0.25), radius: 4, y: 2)
+                            if simpleChannels {
+                                Capsule().fill(ObsidianGlass.cyan)
+                            } else {
+                                Capsule()
+                                    .fill(LinearGradient(colors: [ObsidianGlass.electricBlue, ObsidianGlass.cyan,
+                                                                ObsidianGlass.electricBlue],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .overlay {
+                                        Capsule().strokeBorder(SpatialCard.spectrum, lineWidth: 1.2)
+                                        Capsule().inset(by: 2).strokeBorder(
+                                            LinearGradient(colors: [.white.opacity(0.65), .clear, .cyan.opacity(0.5)],
+                                                           startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                                    }
+                                    .shadow(color: .blue.opacity(0.26), radius: 4, y: 2)
+                                    .matchedGeometryEffect(id: "channel", in: channelSelection)
+                            }
                         }
                     }
                     .contentShape(Rectangle())
@@ -373,6 +395,8 @@ struct HomeScreen: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .animation(reduceMotion || simpleChannels ? nil : .spring(response: 0.3, dampingFraction: 0.86),
+                   value: channel)
     }
 
     private var statusStrip: some View {

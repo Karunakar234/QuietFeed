@@ -660,6 +660,39 @@ enum QuietHaptics {
     }
 }
 
+/// Local profile artwork. Isolate the summit above the rail line without a second asset.
+struct SapphireProfileBadge: View {
+    let diameter: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+
+    var body: some View {
+        // SapphireRail is 840 × 473. The summit is at (550, 80).
+        let scale = diameter / 256
+        let plain = reducedEffects || reduceTransparency || contrast == .increased
+        Image("SapphireRail")
+            .resizable()
+            .frame(width: 840 * scale, height: 473 * scale)
+            .offset(x: -422 * scale)
+            .frame(width: diameter, height: diameter, alignment: .topLeading)
+            .environment(\.layoutDirection, .leftToRight)
+            .clipShape(Circle())
+            .overlay {
+                if plain {
+                    Circle().strokeBorder(ObsidianGlass.primaryText, lineWidth: 1.5)
+                } else {
+                    Circle().strokeBorder(SpatialCard.spectrum, lineWidth: 1.2)
+                    Circle().inset(by: 1.5).strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.82), .clear, .cyan.opacity(0.55)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                }
+            }
+            .shadow(color: plain ? .clear : ObsidianGlass.electricBlue.opacity(0.2), radius: 4, y: 3)
+            .accessibilityHidden(true)
+    }
+}
+
 struct ObsidianHomeHeader: View {
     let isSearching: Bool
     @Binding var search: String
@@ -679,20 +712,24 @@ struct ObsidianHomeHeader: View {
                 .accessibilityHidden(true)
             title.layoutPriority(1)
             Spacer(minLength: 0)
-            GlassEffectContainer(spacing: Space.s4) {
-                HStack(spacing: Space.s4) {
-                    circleButton(isSearching ? "xmark" : "magnifyingglass",
-                                 label: isSearching ? "Close search" : "Search QuietFeed", action: toggleSearch)
-                    circleButton("person.crop.circle", label: "Profile", action: openProfile)
-                        .contextMenu {
-                            Button("Profile", systemImage: "person.crop.circle", action: openProfile)
-                            if let openNotifications {
-                                Button("Notifications", systemImage: "bell", action: openNotifications)
-                            }
-                        }
-                        .accessibilityHint("Touch and hold for notifications")
-                        .accessibilityAction(named: "Notifications") { openNotifications?() }
+            HStack(spacing: Space.s4) {
+                circleButton(isSearching ? "xmark" : "magnifyingglass",
+                             label: isSearching ? "Close search" : "Search QuietFeed", action: toggleSearch)
+                Button(action: openProfile) {
+                    SapphireProfileBadge(diameter: 38)
+                        .frame(width: Layout.minTap, height: Layout.minTap)
+                        .contentShape(Circle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Profile")
+                .contextMenu {
+                    Button("Profile", systemImage: "person.crop.circle", action: openProfile)
+                    if let openNotifications {
+                        Button("Notifications", systemImage: "bell", action: openNotifications)
+                    }
+                }
+                .accessibilityHint("Touch and hold for notifications")
+                .accessibilityAction(named: "Notifications") { openNotifications?() }
             }
         }
     }
@@ -703,8 +740,7 @@ struct ObsidianHomeHeader: View {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(ObsidianGlass.primaryText)
-                .frame(width: 38, height: 38)
-                .glassEffect(.regular.tint(ObsidianGlass.panel.opacity(0.5)).interactive(), in: .circle)
+                .crystalCircle()
                 .frame(width: Layout.minTap, height: Layout.minTap)
                 .contentShape(Circle())
         }
