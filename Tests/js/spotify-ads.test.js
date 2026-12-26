@@ -177,3 +177,37 @@ test('Spotify: leaving the page restores detached audio mute state', async () =>
     assert.equal(audio.muted, false);
   } finally { page.close(); }
 });
+
+// V6.18 Spotify as audio: the person's own mute choice during an ad is never fought or overwritten.
+test('Spotify: unmuting during an ad is respected for the rest of the ad and after it', async () => {
+  const { page, audio } = boot();
+  song(page, 'Run', 'Snow Patrol');
+  await tick(300);
+  page.document.title = 'Advertisement';
+  await tick(700);
+  assert.equal(audio.muted, true);
+  audio.muted = false;
+  audio.dispatchEvent(new page.window.Event('volumechange'));
+  await tick(1300);
+  assert.equal(audio.muted, false, 'not muted again during this ad');
+  song(page, 'Chasing Cars', 'Snow Patrol');
+  await tick(700);
+  assert.equal(audio.muted, false);
+  page.close();
+});
+
+test('Spotify: muting again during an ad survives the end of the ad', async () => {
+  const { page, audio } = boot();
+  song(page, 'Run', 'Snow Patrol');
+  await tick(300);
+  page.document.title = 'Advertisement';
+  await tick(700);
+  audio.muted = false;
+  audio.dispatchEvent(new page.window.Event('volumechange'));
+  audio.muted = true;
+  audio.dispatchEvent(new page.window.Event('volumechange'));
+  song(page, 'Chasing Cars', 'Snow Patrol');
+  await tick(700);
+  assert.equal(audio.muted, true, 'the newer choice is kept');
+  page.close();
+});

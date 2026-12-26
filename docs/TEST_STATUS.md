@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
+
+Tests/js/provider-adapters.test.js passed 12/12 on illustrative markup, not captured provider pages. It was green before and after, as a guard. Two new Spotify fixtures failed against 995d83a (unmute re-muted, newer mute overwritten) and pass now. The full `npm test` passed 1973 of 1979. The 6 failures are the known rounded-content baseline. No Fire TV build (no Java runtime) and no provider device tests.
+
 ## V6.16 Prime device validation suite (2026-12-25)
 
 Tests/js/prime-device-plan.test.js passed 2/2. It checks that the checklist covers all twelve V6.16 acceptance scenarios, says "prepared, not run", and leaves V6.16 at `device`. No device test was executed.

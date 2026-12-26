@@ -1,5 +1,10 @@
 # Ad Handling
 
+## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
+
+- V6.17: no Fire TV change. The TV app (`QuietFeedFireTV/`, Kotlin) opens Prime in `com.amazon.avod` and loads `legacy-filter-assets`, so the V6 Prime contracts do not apply there. Changing the pinned assets needs the owner's decision.
+- V6.18 adapters: video providers use `RuleSet.withGlobalAdProtection` (press-only, `mediaUntouched`), one switch per provider, and are DRM-safe. Spotify's `fastForwardAdMedia` (Spotify branch only) watches `volumechange`. An unmute during the ad sets `userAudio`, which stops re-muting, and `restoreMedia` then leaves the mute alone. The YouTube path (`!saved.spotify`) is unchanged.
+
 ## V6.15 Prime testing laboratory (2026-12-25)
 
 - `skipPlaybackAd` calls `primeHandleAd` inside a try. On an exception it logs `handling-fault` and runs `primeRelease('engine-fault')`, which restores every owned property and posts the cover and stop as inactive. Checks continue.

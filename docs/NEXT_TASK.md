@@ -2,6 +2,13 @@
 
 Independent fixture work: Reddit menu recovery is covered. Triage the six remaining failures in `rounded-content.test.js` on the Facebook width and clipping fixtures, the LinkedIn card radius, and the Facebook, Instagram and TikTok edge-to-edge video expectations. Check each expectation against documented design before changing behavior.
 
+## V6 completion: final validation and owner decisions (2026-12-25)
+
+1. On a supported Xcode host: build, then run `PrimeUILeaseTests` and the existing Swift suites.
+2. V6.16 on a signed-in iPhone: `docs/modules/PRIME_DEVICE_VALIDATION.md` D01–D15.
+3. V6.17 needs an owner decision: the Fire TV app pins `legacy-filter-assets` and opens Prime in its own app, so no V6 contract runs there. Decide whether to unpin, and build with a JDK.
+4. V6.18 device evidence per provider (Hulu, Peacock, Disney+, Max, Paramount+, Netflix, Spotify): a real Skip Ad press, no programme skips, no media writes, and the Spotify mute choice kept.
+
 ## V6.16 Real device validation (2026-12-25)
 
 Needs a signed-in iPhone. Run `docs/modules/PRIME_DEVICE_VALIDATION.md` (D01–D15) and record results in TEST_STATUS. Also run `PrimeUILeaseTests` on Xcode. The V6 plan continues with V6.17 (Fire TV) and V6.18 (provider adapters) independently of this device task.

@@ -1197,7 +1197,9 @@
     if (saved.media) {
       try { if (!saved.spotify) saved.media.defaultPlaybackRate = saved.defaultRate; } catch (e) {}
       try { if (!saved.spotify) saved.media.playbackRate = saved.rate; } catch (e) {}
-      try { saved.media.muted = saved.muted; } catch (e) {}
+      if (saved.unwatch) saved.unwatch();
+      // V6.18 Spotify: a mute choice the person made during the ad is theirs to keep.
+      if (!saved.userAudio) { try { saved.media.muted = saved.muted; } catch (e) {} }
     }
   }
 
@@ -1632,13 +1634,21 @@
         muted: media.muted,
         spotify: isSpotify
       };
+      if (isSpotify) {
+        // Spotify only (YouTube's path is unchanged): an unmute during the ad is the person's choice.
+        var saved = state.adMedia;
+        saved.unwatch = primeWatch(media, 'volumechange', function () { return !media.muted; }, function () {
+          saved.userAudio = true;
+          if (saved.unwatch) saved.unwatch();
+        });
+      }
     }
     // Seeking removes most ads immediately. Fast, silent playback is the fallback for
     // streams that reject seeking until their skip threshold has elapsed.
     if (isFinite(media.duration) && media.duration > 0) {
       try { media.currentTime = Math.max(0, media.duration - 0.05); } catch (e) {}
     }
-    media.muted = true;
+    if (!(isSpotify && state.adMedia.userAudio)) media.muted = true;
     if (!isSpotify) {
       try { media.playbackRate = 16; } catch (e) { media.playbackRate = 2; }
     }

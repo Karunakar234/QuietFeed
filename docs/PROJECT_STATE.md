@@ -1,5 +1,11 @@
 # Project State
 
+## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
+
+V6.17 is blocked on an owner decision; no Fire TV code changed. `Karunakar234/QuietFeedFireTV` does not resolve on GitHub, and the Fire TV app lives in this repo under `QuietFeedFireTV/`. The TV build copies `legacy-filter-assets/FilterEngine.js` (pinned by the 2026-12-05 rollback at owner request), and Prime Video, Netflix and Spotify open their own Fire TV apps (`com.amazon.avod` for Prime). None of the V6 Prime contracts run on Fire TV, and porting the new engine would undo the requested pinning. This Mac also has no Java runtime, so the Kotlin project cannot be built here.
+
+V6.18 is fixture-checked and needs device evidence. Hulu, Peacock, Disney+, Max, Paramount+ and Netflix keep the isolated global press-only adapter, each with its own Filters switch. Fixtures now confirm, per provider, one explicit Skip Ad press, no programme skips and no media writes. Spotify (audio) now keeps the person's mute choice during and after an ad. YouTube and YouTube Music are unchanged.
+
 ## V6.16 Prime device validation suite (2026-12-25)
 
 V6.16 is prepared, not run. docs/modules/PRIME_DEVICE_VALIDATION.md lists D01–D15 with expected diagnostics and a sanitized results template. No physical device was available in this session, so no device results exist. Conceal, Strict, Show player and Watch ad have no native caller, so their rows are page-only and not applicable on a device. The V6.16 register row stays `device`.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
+
+Spotify no longer re-mutes an ad you unmuted, and keeps your mute choice after the ad. Hulu, Peacock, Disney+, Max, Paramount+ and Netflix are covered by per-provider safety tests.
+
 ## V6.16 Prime device validation suite (2026-12-25)
 
 Added the Prime Video iPhone validation checklist for the V6 playback safeguards. It has not been run yet.
