@@ -742,11 +742,10 @@ struct PlatformScreen: View {
                         .background(Theme.color.bg)
                     }
                 }
-                // QuietFeed is dark-only, so the clock is white. Over a light page (Facebook's white feed) a soft
-                // scrim keeps the clock, signal and battery readable, as apps do over bright content.
+                // Keep dark status icons readable over dark provider artwork.
                 .overlay(alignment: .top) {
-                    if usesFloatingChrome && !minimized && !videoFullscreen && (model?.pageTopIsLight ?? false) {
-                        LinearGradient(colors: [.black.opacity(0.55), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    if usesFloatingChrome && !minimized && !videoFullscreen && !(model?.pageTopIsLight ?? false) {
+                        LinearGradient(colors: [.white.opacity(0.86), .clear], startPoint: .top, endPoint: .bottom)
                             .frame(height: floatingHeaderTopInset + Space.s12)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
@@ -767,7 +766,7 @@ struct PlatformScreen: View {
                         .padding(.top, floatingHeaderTopInset)
                         .background {
                             if isFacebookAppStyle {
-                                LinearGradient(colors: [Color.black.opacity(0.94), .black.opacity(0.78), .black.opacity(0.58)],
+                                LinearGradient(colors: [ObsidianGlass.background, .white.opacity(0.78), .clear],
                                                startPoint: .top, endPoint: .bottom)
                                     .allowsHitTesting(false)
                             }
@@ -810,7 +809,7 @@ struct PlatformScreen: View {
                         .padding(.bottom, floatingFooterBottomInset)
                         .background {
                             if isFacebookAppStyle && !isFacebookReels && !isKeyboardVisible && !platformTabs.isEmpty {
-                                LinearGradient(colors: [Color.clear, .black.opacity(0.68), .black.opacity(0.9)],
+                                LinearGradient(colors: [Color.clear, .white.opacity(0.68), ObsidianGlass.background],
                                                startPoint: .top, endPoint: .bottom)
                                     .allowsHitTesting(false)
                             }
@@ -865,7 +864,7 @@ struct PlatformScreen: View {
                 // Facebook draws its pages light unless its own Dark mode is on; say where to change it, once.
                 .overlay(alignment: .bottom) {
                     if isFacebookAppStyle && !isFacebookReels && !facebookDarkTipDismissed && !minimized && !videoFullscreen
-                        && (model?.pageTopIsLight ?? false) && model?.facebookActiveDestinationID == "home" {
+                        && !(model?.pageTopIsLight ?? false) && model?.facebookActiveDestinationID == "home" {
                         FacebookDarkModeTip(
                             onShow: {
                                 facebookDarkTipDismissed = true
@@ -2361,9 +2360,9 @@ private struct FacebookHeader: View {
         .padding(.vertical, 5)
         // Nearly opaque so the page never shows through (reference: #18232F at 90%). Reels has no header.
         .background(FacebookGlass.surface, in: Capsule(style: .continuous))
-        .glassEffect(.clear.tint(.black.opacity(0.24)), in: Capsule(style: .continuous))
+        .glassEffect(.regular.tint(ObsidianGlass.glassSurface.opacity(0.8)), in: Capsule(style: .continuous))
         .overlay { Capsule(style: .continuous).strokeBorder(FacebookGlass.border, lineWidth: 1) }
-        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+        .shadow(color: ObsidianGlass.restrainedShadow, radius: 12, y: 4)
         .padding(.horizontal, Space.s12)
         .padding(.vertical, Space.s4)
     }
@@ -2422,11 +2421,11 @@ private struct FacebookHeader: View {
     }
 }
 
-/// The Facebook reference design's glass surface for the header and tab bar: #18232F at 92% with a white
+/// Pearl surface for the Facebook header and tab bar with a subtle
 /// hairline, so feed content never shows through.
 private enum FacebookGlass {
-    static let surface = Color(red: 0.094, green: 0.137, blue: 0.184).opacity(0.92)
-    static let border = Color.white.opacity(0.1)
+    static let surface = ObsidianGlass.glassSurface.opacity(0.96)
+    static let border = ObsidianGlass.hairline
 }
 
 /// The floating platform navigation: Obsidian Glass tinted with the platform's own colour, with a bright
@@ -2491,7 +2490,7 @@ private struct PlatformNavigationBar: View {
                             // Visible over bright pages too: a filled pill with a light edge.
                             if item.isActive {
                                 Capsule(style: .continuous)
-                                    .fill(.white.opacity(0.24))
+                                    .fill(ObsidianGlass.cyan.opacity(0.12))
                                     .overlay { Capsule(style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1) }
                             }
                         }
@@ -2547,9 +2546,9 @@ private struct PlatformNavigationBar: View {
         }
         .padding(5)
         .background(FacebookGlass.surface, in: Capsule(style: .continuous))
-        .glassEffect(.clear.tint(.black.opacity(0.24)), in: Capsule(style: .continuous))
+        .glassEffect(.regular.tint(ObsidianGlass.glassSurface.opacity(0.8)), in: Capsule(style: .continuous))
         .overlay { Capsule(style: .continuous).strokeBorder(FacebookGlass.border, lineWidth: 1) }
-        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+        .shadow(color: ObsidianGlass.restrainedShadow, radius: 12, y: 4)
         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.85), value: items.map(\.isActive))
         .sensoryFeedback(.selection, trigger: items.firstIndex { $0.isActive })
         .frame(maxWidth: isShort ? 520 : 640)
@@ -2562,7 +2561,7 @@ private struct PlatformNavigationBar: View {
         let symbol = Image(systemName: item.symbol)
             .font(.system(size: 19, weight: item.isActive ? .semibold : .regular))
             .symbolVariant(item.isActive ? .fill : .none)
-            .foregroundStyle(tint ?? (item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.78)))
+            .foregroundStyle(tint ?? (item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.78)))
         if let url = item.imageURL {
             AsyncImage(url: url) { image in
                 image.resizable().scaledToFill()
@@ -2592,7 +2591,7 @@ private struct PlatformNavigationBar: View {
                     layout {
                         Image(systemName: item.symbol)
                             .font(.system(size: isClassicSize ? 20 : 17, weight: .semibold))
-                            .foregroundStyle(isClassicSize && item.isActive ? accent : (item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.72)))
+                            .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.72))
                             .shadow(color: item.isActive && !isClassicSize ? .white.opacity(0.45) : .clear, radius: 6)
                         // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
                         if !dynamicTypeSize.isAccessibilitySize {
@@ -2601,7 +2600,7 @@ private struct PlatformNavigationBar: View {
                                 .lineLimit(1)
                         }
                     }
-                    .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText.opacity(0.72))
+                    .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.72))
                     .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : (isClassicSize ? 52 : Layout.minTap))
                     .contentShape(Rectangle())
                 }
@@ -3296,7 +3295,7 @@ private struct MusicDock: View {
         .foregroundStyle(ObsidianGlass.primaryText)
         .padding(.horizontal, window.compact ? 0 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(graphite ? Color(red: 0.11, green: 0.12, blue: 0.15) : ObsidianGlass.background)
+        .background(LinearGradient(colors: [ObsidianGlass.panel, ObsidianGlass.highlight, ObsidianGlass.raisedBackground], startPoint: .topLeading, endPoint: .bottomTrailing))
         .background(.ultraThinMaterial)
         .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
         .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }
@@ -3312,8 +3311,16 @@ private struct MusicDock: View {
                 }
                 .frame(width: 38, height: 38)
                 .background(ObsidianGlass.elevatedSurface)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.12), lineWidth: 1))
+                .clipShape(Circle())
+                .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
+                .overlay(alignment: .bottomTrailing) {
+                    if state.playing {
+                        Image(systemName: "waveform").font(.caption2.bold())
+                            .foregroundStyle(.white).padding(3)
+                            .background(ObsidianGlass.cyan, in: Circle())
+                            .accessibilityHidden(true)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.title).font(.subheadline.bold())
                     Text(state.artist).font(.caption).foregroundStyle(ObsidianGlass.secondaryText)
@@ -3327,6 +3334,8 @@ private struct MusicDock: View {
 
     private var playButton: some View {
         control(state.playing ? "pause.fill" : "play.fill", state.playing ? "Pause" : "Play", .toggle)
+            .foregroundStyle(.white)
+            .background(ObsidianGlass.cyan.gradient, in: Circle())
     }
 
     private var closeButton: some View {

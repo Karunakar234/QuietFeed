@@ -1,5 +1,9 @@
 # Next Task
 
+## Sapphire glass (2026-12-25)
+
+Validate [Sapphire](prompts/SAPPHIRE.md) with Xcode and signed-in devices, including Library, progress, keyboard, reduced effects, dialogs and fullscreen restoration. Continue the existing device plan below.
+
 ## V6 completion: final validation and owner decisions (2026-12-25)
 
 1. V6.16 on a signed-in iPhone: D01 (Standard) passed on 2026-12-25. Continue with D02–D15 in `docs/modules/PRIME_DEVICE_VALIDATION.md`. D11 (user pause), D05 (interruptions), D08 (PiP) and D15 (YouTube unchanged) need no special ad, so start there.

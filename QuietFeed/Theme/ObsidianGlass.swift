@@ -16,22 +16,22 @@ enum ObsidianGlassPalette {
         func css(alpha: Double) -> String { "rgba(\(red), \(green), \(blue), \(alpha))" }
     }
 
-    // Obsidian Liquid Glass palette (2026-12-18 Home redesign brief).
-    static let background = RGB(red: 3, green: 8, blue: 15)            // #03080F
-    static let raisedBackground = RGB(red: 7, green: 18, blue: 31)     // #07121F
-    static let panel = RGB(red: 16, green: 29, blue: 44)               // #101D2C
-    static let highlight = RGB(red: 38, green: 59, blue: 80)
-    static let cyan = RGB(red: 0, green: 223, blue: 255)               // #00DFFF
-    static let electricBlue = RGB(red: 22, green: 139, blue: 255)      // #168BFF
-    static let purple = RGB(red: 139, green: 92, blue: 246)            // #8B5CF6
-    static let primaryText = RGB(red: 245, green: 247, blue: 250)      // #F5F7FA
-    static let secondaryText = RGB(red: 167, green: 179, blue: 197)    // #A7B3C5
-    static let mutedText = RGB(red: 113, green: 128, blue: 150)        // #718096
-    static let glassSurface = RGB(red: 20, green: 35, blue: 51)
-    static let elevatedSurface = RGB(red: 28, green: 45, blue: 61)
-    static let destructive = RGB(red: 255, green: 69, blue: 58)        // #FF453A
-    static let success = RGB(red: 52, green: 211, blue: 153)           // #34D399
-    static let warning = RGB(red: 251, green: 191, blue: 36)           // #FBBF24
+    // Sapphire pearl palette. Keep the shared ObsidianGlass API for existing surfaces.
+    static let background = RGB(red: 239, green: 243, blue: 255)
+    static let raisedBackground = RGB(red: 249, green: 250, blue: 255)
+    static let panel = RGB(red: 255, green: 255, blue: 255)
+    static let highlight = RGB(red: 220, green: 231, blue: 255)
+    static let cyan = RGB(red: 24, green: 69, blue: 217)
+    static let electricBlue = RGB(red: 0, green: 92, blue: 226)
+    static let purple = RGB(red: 113, green: 64, blue: 206)
+    static let primaryText = RGB(red: 23, green: 20, blue: 76)
+    static let secondaryText = RGB(red: 65, green: 69, blue: 116)
+    static let mutedText = RGB(red: 82, green: 87, blue: 121)
+    static let glassSurface = RGB(red: 237, green: 242, blue: 255)
+    static let elevatedSurface = RGB(red: 249, green: 249, blue: 255)
+    static let destructive = RGB(red: 179, green: 27, blue: 57)
+    static let success = RGB(red: 0, green: 107, blue: 90)
+    static let warning = RGB(red: 139, green: 72, blue: 0)
 }
 
 enum ObsidianGlass {
@@ -44,7 +44,7 @@ enum ObsidianGlass {
     static let indigo = Color(red: 0.28, green: 0.25, blue: 0.62)
     static let primaryText = ObsidianGlassPalette.primaryText.color
     static let secondaryText = ObsidianGlassPalette.secondaryText.color
-    static let hairline = Color.white.opacity(0.16)
+    static let hairline = primaryText.opacity(0.16)
     /// Header-spec tokens (QF-NATIVE-HEADER-003): glass and elevated surfaces, a destructive colour.
     static let glassSurface = ObsidianGlassPalette.glassSurface.color
     static let elevatedSurface = ObsidianGlassPalette.elevatedSurface.color
@@ -54,7 +54,7 @@ enum ObsidianGlass {
     static let purple = ObsidianGlassPalette.purple.color
     static let mutedText = ObsidianGlassPalette.mutedText.color
     static let selectedHairline = cyan.opacity(0.72)
-    static let restrainedShadow = Color.black.opacity(0.28)
+    static let restrainedShadow = electricBlue.opacity(0.16)
 }
 
 /// Obsidian Glass as CSS custom properties for the provider skin (QF-PLATFORM-SKIN-002). The values
@@ -68,10 +68,10 @@ enum ObsidianGlassWeb {
             ? p.panel.css
             : "linear-gradient(135deg, \(p.highlight.css(alpha: 0.52)), \(p.panel.css(alpha: 0.82)) 50%, \(p.raisedBackground.css(alpha: 0.94)))"
         let tokens: [(String, String)] = [
-            ("feed-bg", "rgb(8,10,14)"),
-            ("feed-edge", increaseContrast ? "rgba(255,255,255,0.36)" : "rgba(255,255,255,0.09)"),
-            ("feed-card", reduceTransparency ? "rgb(28,32,39)" : "linear-gradient(145deg, rgba(40,44,51,0.93), rgba(25,28,34,0.96))"),
-            ("feed-accent", "rgb(255,0,51)"),
+            ("feed-bg", p.background.css),
+            ("feed-edge", p.primaryText.css(alpha: increaseContrast ? 0.6 : 0.18)),
+            ("feed-card", surface),
+            ("feed-accent", p.cyan.css),
             ("bg", p.background.css),
             ("raised", p.raisedBackground.css),
             ("panel", p.panel.css),
@@ -82,7 +82,7 @@ enum ObsidianGlassWeb {
             ("blue", p.electricBlue.css),
             ("text", p.primaryText.css),
             ("text2", p.secondaryText.css),
-            ("hairline", increaseContrast ? "rgba(255, 255, 255, 0.32)" : "rgba(255, 255, 255, 0.16)"),
+            ("hairline", p.primaryText.css(alpha: increaseContrast ? 0.6 : 0.18)),
             ("selected-hairline", p.cyan.css(alpha: 0.72)),
             // The cyan-tinted edge of `ObsidianGlassSurface` (0.22) and its selected glow.
             ("border", p.cyan.css(alpha: increaseContrast ? 0.45 : 0.22)),
@@ -90,7 +90,7 @@ enum ObsidianGlassWeb {
             ("selected-fill", p.cyan.css(alpha: 0.16)),
             ("pressed", p.cyan.css(alpha: 0.10)),
             ("chip", p.highlight.css(alpha: reduceTransparency ? 1 : 0.60)),
-            ("shadow", "rgba(0, 0, 0, 0.28)"),
+            ("shadow", p.electricBlue.css(alpha: 0.14)),
             ("surface", surface),
             ("bar", "linear-gradient(180deg, \(p.glassSurface.css(alpha: barAlpha)), \(p.raisedBackground.css(alpha: barAlpha)))"),
             ("sheet", "linear-gradient(180deg, \(p.elevatedSurface.css), \(p.glassSurface.css))"),
@@ -109,11 +109,10 @@ extension View {
     /// while the page behind stays lightly visible.
     func platformTintedGlass<S: InsettableShape>(_ shape: S, accent: Color) -> some View {
         self
-            // Apple's clear Liquid Glass: the page behind shows through, lightly refracted, with only a
-            // faint dimming so white icons stay readable.
-            .glassEffect(.clear.tint(.black.opacity(0.26)), in: shape)
+            // A pearl backing keeps ink legible over provider artwork.
+            .glassEffect(.regular.tint(ObsidianGlass.glassSurface.opacity(0.84)), in: shape)
             .overlay {
-                shape.strokeBorder(accent, lineWidth: 1.5)
+                shape.strokeBorder(LinearGradient(colors: [.white, accent.opacity(0.4), .white], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1).allowsHitTesting(false)
             }
             .shadow(color: accent.opacity(0.28), radius: 8, y: 3)
     }
@@ -239,7 +238,7 @@ struct ObsidianGlassSurface: ViewModifier {
                             startRadius: 0,
                             endRadius: 160
                         )
-                        LinearGradient(colors: [.white.opacity(0.07), .clear], startPoint: .top, endPoint: .center)
+                        LinearGradient(colors: [.white.opacity(0.75), .clear], startPoint: .top, endPoint: .center)
                     }
                 }
                 .clipShape(shape)
@@ -249,7 +248,7 @@ struct ObsidianGlassSurface: ViewModifier {
                     isSelected
                         ? AnyShapeStyle(ambientColor.opacity(0.6))
                         : AnyShapeStyle(LinearGradient(
-                            colors: [.white.opacity(contrast == .increased ? 0.4 : 0.18), .white.opacity(0.04)],
+                            colors: contrast == .increased ? [ObsidianGlass.secondaryText, ObsidianGlass.primaryText] : [.white, ObsidianGlass.electricBlue.opacity(0.25), ObsidianGlass.purple.opacity(0.22), .white],
                             startPoint: .top,
                             endPoint: .bottom
                         )),
@@ -725,9 +724,7 @@ struct ObsidianHomeHeader: View {
             Text("QuietFeed")
                 .font(.system(.title, design: .default, weight: .bold))
                 .foregroundStyle(ObsidianGlass.primaryText)
-            Text("Private • Focused • Connected")
-                .font(.caption)
-                .foregroundStyle(ObsidianGlass.secondaryText)
+
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -862,7 +859,7 @@ struct ObsidianContinueWatchingCard: View {
                     fallbackArtwork
                 }
             }
-            .frame(width: 232, height: 130)
+            .frame(width: 212, height: 130)
             .clipped()
             if let progress {
                 GeometryReader { proxy in
@@ -877,7 +874,7 @@ struct ObsidianContinueWatchingCard: View {
                     .font(.caption2.monospacedDigit().weight(.semibold))
                     .padding(.horizontal, 5)
                     .padding(.vertical, 3)
-                    .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 5))
+                    .foregroundStyle(.white).background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 5))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(6)
             }
@@ -930,7 +927,7 @@ struct ObsidianWatchLaterCard: View {
                         Text(Duration.seconds(duration), format: .time(pattern: .minuteSecond))
                             .font(.caption2.monospacedDigit().weight(.semibold))
                             .padding(4)
-                            .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 4))
+                            .foregroundStyle(.white).background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 4))
                             .padding(4)
                             // The badge sits on a fixed-size thumbnail; larger text would cover the artwork.
                             .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -1089,7 +1086,7 @@ struct GlassSegmentedControl: View {
                     .padding(.horizontal, Space.s12)
                     .frame(maxWidth: .infinity, minHeight: Layout.minTap)
                     .background(Capsule(style: .continuous)
-                        .fill(selected ? ObsidianGlass.cyan.opacity(0.2) : Color(red: 0.094, green: 0.137, blue: 0.184).opacity(0.92)))
+                        .fill(selected ? ObsidianGlass.cyan : ObsidianGlass.glassSurface))
                     .overlay {
                         Capsule(style: .continuous)
                             .strokeBorder(selected ? ObsidianGlass.cyan.opacity(0.85) : .white.opacity(0.1), lineWidth: selected ? 1.5 : 1)

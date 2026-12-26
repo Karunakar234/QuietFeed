@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Sapphire glass (2026-12-25)
+
+[Sapphire glass targets and per-provider interactions](../prompts/SAPPHIRE.md). ObsidianGlassPalette now supplies a light palette to SwiftUI and the YouTube skins. RoundedContent handles eligible social, music and streaming elements in place. Only a sampled light body receives the pearl canvas. Provider-owned catalogs, tabs and actions remain dependent on real markup.
+
 ## QF-159 — Discussion search and parked shortcut ownership (2026-12-19)
 
 WebsiteSearch traverses complementary landmarks and named asides as well as existing region/search landmarks; exact discussion labels (“Stream Chat”/“Chat” on Twitch, “Comments”/“Episode Comments” on Crunchyroll) make nested generic search local during discovery and after focus. SiteShortcut excludes non-heading actions wholly outside the horizontal viewport at discovery and selection. Vertically scrolled global navigation and headings remain available; player controls retain both-axis intersection checks. PageCheck excludes post-local controls using the same structural selector as the search bridge, without reading field values; its positive flags remain observations, not a guarantee of search handoff.

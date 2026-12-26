@@ -95,7 +95,7 @@ struct HomeScreen: View {
         var seen = Set<String>()
         var result: [PlaybackHistoryItem] = []
         for item in playbackHistory {
-            guard item.position.isFinite, item.position > 0,
+            guard channel.includes(item.platformID), item.position.isFinite, item.position > 0,
                   item.mediaType != .liveStream, item.url != nil,
                   (item.progress ?? 0) < 0.9,
                   seen.insert(item.contentKey).inserted else { continue }
@@ -105,10 +105,220 @@ struct HomeScreen: View {
         return result
     }
 
-    /// The History hero page only appears once there is something to pick up.
-    private var heroPages: [HomeHeroPage] {
-        HomeHeroPage.allCases.filter { $0 != .history || !resumableHistory.isEmpty }
+    private enum Channel: String, CaseIterable {
+        case all = "For you", watch = "Watch", listen = "Listen", social = "Social"
+
+        var icon: String {
+            switch self {
+            case .all: "sparkles"
+            case .watch: "play.rectangle"
+            case .listen: "headphones"
+            case .social: "person.2"
+            }
+        }
+
+        func includes(_ id: String) -> Bool {
+            switch id {
+            case "youtube_music", "spotify", "pandora", "amazon_music": self == .all || self == .listen
+            case "facebook", "instagram", "reddit", "threads", "linkedin", "x", "tiktok": self == .all || self == .social
+            default: self == .all || self == .watch
+            }
+        }
     }
+
+    @State private var channel: Channel = .all
+
+    private var channelApps: [Platform] {
+        shownPlatforms.filter { channel.includes($0.id) }
+    }
+
+    private var channelHistory: [PlaybackHistoryItem] {
+        let ids = Set(channelApps.map(\.id))
+        return resumableHistory.filter { ids.contains($0.platformID) }
+    }
+
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @AppStorage("homeHeroCollapsed") private var highlightsCollapsed = false
+    @AppStorage("homeHeroAutoRotate") private var rotateHighlights = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var highlightIndex = 0
+
+    @ViewBuilder private var sapphireHero: some View {
+        let entries = showHomeContinueWatching ? channelHistory : []
+        let shouldRotate = rotateHighlights && !voiceOverEnabled && !reduceMotion && !highlightsCollapsed
+            && scenePhase == .active && session.platform == nil && entries.count > 1
+        if highlightsCollapsed {
+            Button("Show highlights", systemImage: "chevron.down") { highlightsCollapsed = false }
+                .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                .obsidianGlassSurface()
+        } else {
+            heroContent(entries.indices.contains(highlightIndex) ? entries[highlightIndex] : entries.first)
+                .overlay(alignment: .topTrailing) {
+                    Button { highlightsCollapsed = true } label: {
+                        Image(systemName: "chevron.up").frame(width: 44, height: 44)
+                            .background(.regularMaterial, in: Circle())
+                    }
+                    .accessibilityLabel("Collapse highlights").padding(8)
+                }
+                .onChange(of: channel) { _, _ in highlightIndex = 0 }
+                .task(id: shouldRotate ? entries.map(\.contentKey) : []) {
+                    guard shouldRotate else { return }
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(7)) } catch { return }
+                        guard !Task.isCancelled else { return }
+                        highlightIndex = (highlightIndex + 1) % entries.count
+                    }
+                }
+        }
+    }
+
+    private func heroContent(_ item: PlaybackHistoryItem?) -> some View {
+        return VStack(alignment: .leading, spacing: 0) {
+            Image("SapphireHero")
+                .resizable().scaledToFit()
+                .accessibilityHidden(true)
+                .overlay(alignment: .bottom) {
+                    if let progress = item?.progress, progress.isFinite {
+                        SapphireOrbit(progress: progress)
+                            .padding(.horizontal, 60)
+                            .padding(.bottom, 14)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    Button {
+                        if let item { openHistory(item) }
+                        else if let first = channelApps.first { open(first) }
+                        else { showPlatforms = true }
+                    } label: {
+                        Image(systemName: item == nil ? "arrow.up.right" : "play.fill")
+                            .font(.title2.bold()).foregroundStyle(.white)
+                            .frame(width: 54, height: 54)
+                            .background(ObsidianGlass.cyan.gradient, in: Circle())
+                            .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+                            .shadow(color: ObsidianGlass.restrainedShadow, radius: 6)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(item.map { "Resume " + $0.title } ?? ("Open " + (channelApps.first?.name ?? "app settings"))))
+                    .padding(.trailing, 24).padding(.bottom, 8)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item?.title ?? channelApps.first?.name ?? "My apps")
+                        .font(.title2.bold()).lineLimit(2)
+                    if let item {
+                        HStack {
+                            Text(ruleStore.platform(id: item.platformID)?.name ?? item.platformID)
+                            if let seconds = item.remainingDuration, seconds.isFinite, seconds > 0 {
+                                Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
+                                    .accessibilityHint("Time remaining")
+                            }
+                        }
+                        .font(.subheadline)
+                    }
+                }
+                Spacer()
+                if let item {
+                    let saved = watchLaterItems.contains { $0.canonicalKey == item.contentKey }
+                    Button {
+                        if saved { shelf = .saved } else { addToWatchlist(item) }
+                    } label: {
+                        Image(systemName: saved ? "bookmark.fill" : "bookmark")
+                            .frame(width: Layout.minTap, height: Layout.minTap)
+                            .obsidianGlassSurface(cornerRadius: 16)
+                    }
+                    .accessibilityLabel(saved ? "Open Watch Later" : "Add to Watch Later")
+                }
+            }
+            .foregroundStyle(ObsidianGlass.primaryText)
+            .padding(.horizontal, 6).padding(.top, 6)
+        }
+    }
+
+    private var channelPicker: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 1))
+        return layout {
+            ForEach(Channel.allCases, id: \.self) { entry in
+                let selected = entry == channel
+                Button { channel = entry } label: {
+                    ViewThatFits(in: .horizontal) {
+                        Label(LocalizedStringKey(entry.rawValue), systemImage: entry.icon).fixedSize()
+                        Text(LocalizedStringKey(entry.rawValue))
+                    }
+                    .font(.caption.bold())
+                    .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                    .foregroundStyle(selected ? Color.white : ObsidianGlass.primaryText)
+                    .background(selected ? ObsidianGlass.cyan : Color.clear, in: Capsule())
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(4).obsidianGlassSurface(cornerRadius: 26)
+    }
+
+    private var statusStrip: some View {
+        HStack(spacing: 6) {
+            Button { selectAppTab(.filters) } label: {
+                Label(protectionSummary.title, systemImage: protectionSummary.symbol)
+            }
+            .accessibilityLabel(Text(protectionSummary.accessibilityDetail))
+            Spacer(minLength: 0)
+            Button { selectAppTab(.stats) } label: {
+                Label(String(insights.totalHidden), systemImage: "chart.bar.fill")
+            }
+            .accessibilityLabel("\(insights.totalHidden) feed items hidden in the last seven days")
+            Spacer(minLength: 0)
+            Button { showFocusControls = true } label: {
+                HStack(spacing: 4) {
+                    Label("Focus", systemImage: "moon.fill")
+                    Image(systemName: focus.isActive ? "checkmark.circle.fill" : "chevron.right")
+                }
+            }
+            .accessibilityValue(focus.isActive ? Text("On") : Text("Off"))
+        }
+        .font(.subheadline.weight(.semibold))
+        .buttonStyle(SapphireStatusButton())
+        .padding(.horizontal, 12)
+        .obsidianGlassSurface(cornerRadius: 24)
+    }
+
+    private var quickApps: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("My apps").font(.title3.bold())
+                Spacer()
+                Button(showAllApps ? "Close" : "All apps ↗") {
+                    channel = .all
+                    platformCategory = "all"
+                    launcherDestination = .all
+                    showAllApps.toggle()
+                }.frame(minHeight: Layout.minTap)
+            }
+            if channelApps.isEmpty {
+                Button("Manage platforms") { showPlatforms = true }
+            } else {
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 8) {
+                        ForEach(channelApps, id: \.id) { app in
+                            Button { open(app) } label: {
+                                PlatformBrandIcon(platformID: app.id, size: 36)
+                                    .frame(width: 50, height: 50)
+                                    .obsidianGlassSurface(cornerRadius: 16, ambientColor: PlatformAccentProvider.color(for: app.id))
+                            }
+                            .buttonStyle(.plain).accessibilityLabel(Text(app.name))
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden).scrollClipDisabled()
+                .id(channel)
+            }
+        }
+    }
+
+    @State private var showAllApps = false
 
     private var layout: HomeAppearance.PlatformLayout {
         HomeAppearance.PlatformLayout(rawValue: platformLayout) ?? .grid
@@ -163,15 +373,6 @@ struct HomeScreen: View {
         })
     }
 
-    private func openHero(_ page: HomeHeroPage) {
-        switch page {
-        case .explore: showPlatforms = true
-        case .focus: showFocusControls = true
-        case .protection: selectAppTab(.filters)
-        case .history: shelf = .smart(.recentlyPlayed)
-        }
-    }
-
     /// Picks for platforms that are switched on, narrowed by the search text.
     private var shownPicks: [Recommendation] {
         let enabledIDs = Set(enabled.map(\.id))
@@ -199,7 +400,7 @@ struct HomeScreen: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 14) {
                     ObsidianHomeHeader(
                         isSearching: isSearchPresented,
                         search: $search,
@@ -215,17 +416,25 @@ struct HomeScreen: View {
                         openProfile: { showProfile = true }
                     )
                     if search.isEmpty && !enabled.isEmpty {
-                        if showHomeHero { HomeHeroCarousel(pages: heroPages, action: openHero) }
+                        if showHomeHero { sapphireHero }
+                        channelPicker
+                        quickApps
+                        if showAllApps { allPlatformsSection }
+                        if showHomeContinueWatching { continueWatchingSection }
                         if showHomeDashboard {
-                            QuickStatusDashboard(
-                                protection: protectionSummary,
-                                savedCount: watchLaterItems.count,
-                                hiddenThisWeek: insights.totalHidden,
-                                openProtection: { selectAppTab(.filters) },
-                                openFocus: { showFocusControls = true },
-                                openSaved: { shelf = .saved },
-                                openStats: { selectAppTab(.stats) }
-                            )
+                            if dynamicTypeSize >= .xxLarge {
+                                QuickStatusDashboard(
+                                    protection: protectionSummary,
+                                    savedCount: watchLaterItems.count,
+                                    hiddenThisWeek: insights.totalHidden,
+                                    openProtection: { selectAppTab(.filters) },
+                                    openFocus: { showFocusControls = true },
+                                    openSaved: { shelf = .saved },
+                                    openStats: { selectAppTab(.stats) }
+                                )
+                            } else {
+                                statusStrip
+                            }
                         }
                     }
                     if showFocusModeCard && focus.isEnabled {
@@ -265,7 +474,6 @@ struct HomeScreen: View {
                             Button("Manage favorites") { launcherDestination = .all }
                                 .buttonStyle(.app(.secondary, .md))
                         }
-                        if showHomeContinueWatching { continueWatchingSection }
                         if showHomeFavorites { favoritesRow }
                         if showHomeSavedLibrary && !watchLaterItems.isEmpty { watchLaterSection }
                         if showHomeSavedLibrary { savedLibraryLink }
@@ -276,7 +484,7 @@ struct HomeScreen: View {
                             }
                         }
                         if showHomeRecents && !recents.isEmpty { recentRow }
-                        allPlatformsSection
+                        if !showAllApps { allPlatformsSection }
                         if showHomeRecommendations && !shownPicks.isEmpty { recommendations }
                         if showHomeInsights { InsightsCard() }
                     }
@@ -295,7 +503,6 @@ struct HomeScreen: View {
             .scrollIndicators(.hidden)
             .background {
                 ObsidianGlassBackground()
-                    .opacity(0.42)
                     .accessibilityHidden(true)
             }
             // A backdrop under the status bar so cards scroll beneath it instead of under the clock.
@@ -667,7 +874,7 @@ struct HomeScreen: View {
     /// Real playback history only; the section is left out until something has been started.
     @ViewBuilder
     private var continueWatchingSection: some View {
-        let resumable = resumableHistory
+        let resumable = channelHistory
         if !resumable.isEmpty {
             VStack(alignment: .leading, spacing: Space.s8) {
                 ObsidianSectionHeader(title: "Continue Watching", symbol: "play.circle.fill", actionTitle: "See All") {
@@ -778,7 +985,7 @@ struct HomeScreen: View {
                        actionTitle: "Add platforms", action: { showPlatforms = true })
         }
         .padding(Space.s16)
-        .background(ObsidianGlass.panel.opacity(0.42), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .background(ObsidianGlass.panel.opacity(1), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
                 .strokeBorder(ObsidianGlass.hairline)
@@ -831,12 +1038,14 @@ struct HomeScreen: View {
 
     private func takeLauncherDestination() {
         guard let destination = intentRouter.pendingLauncherDestination else { return }
+        channel = .all
         launcherDestination = destination
         intentRouter.pendingLauncherDestination = nil
     }
 
     private func takeDeepLinkDestination() {
         guard let route = intentRouter.pendingDeepLink else { return }
+        channel = .all
         switch route {
         case .home:
             launcherDestination = nil
@@ -1093,3 +1302,14 @@ private struct FocusQuickStartSheet: View {
 }
 
 #Preview("Home: platforms by category") { HomeScreen().previewEnvironment(enabledCount: 40) }
+
+
+private struct SapphireStatusButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(ObsidianGlass.primaryText)
+            .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}

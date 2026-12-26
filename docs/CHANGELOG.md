@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire glass (2026-12-25)
+
+Added Sapphire Home, shared pearl styling, provider surface rules, the Library tab, visual references and regression fixtures.
+
 ## Facebook feed dialogs clear card clipping (2026-12-25)
 
 Rounded Facebook cards release clipping while a native dialog inside the card is open and restore it when the dialog closes.

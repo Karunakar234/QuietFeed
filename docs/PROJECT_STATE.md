@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire glass (2026-12-25)
+
+Sapphire glass now uses a light native shell, whale hero with local resume data, filtered quick launch, Library tab and provider-specific surface styling. [Implementation brief and design boards](prompts/SAPPHIRE.md). Xcode and live provider parity are pending.
+
 ## Facebook feed dialogs clear card clipping (2026-12-25)
 
 An open native dialog without an explicit ARIA role kept both fixed-width and marked feed rows clipped. The rounded-content stylesheet now uses the same open-content selector for both layouts, including `dialog[open]`. The fixture verifies clipping before opening, while open, and after closing. Signed-in layout and VoiceOver validation are pending.

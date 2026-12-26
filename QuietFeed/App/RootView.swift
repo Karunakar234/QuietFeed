@@ -84,7 +84,7 @@ struct RootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(ObsidianGlass.background)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         // With the lock on, the cover also hides the screen whenever the app isn't active,
         // so the app switcher's snapshot doesn't show the open feed.
         .overlay {
@@ -494,7 +494,7 @@ private struct MacWindowControlBar: View {
 #endif
 
 enum AppTab: Hashable {
-    case home, filters, blocking, stats, settings
+    case home, filters, blocking, stats, library, settings
 }
 
 struct MainTabs: View {
@@ -532,13 +532,18 @@ struct MainTabs: View {
                     .toolbar(.hidden, for: .tabBar)
                     .accessibilityHidden(isCovered)
             }
+            Tab("Library", systemImage: "books.vertical.fill", value: .library) {
+                NavigationStack { SavedLibraryScreen() }
+                    .toolbar(.hidden, for: .tabBar)
+                    .accessibilityHidden(isCovered)
+            }
             Tab("Settings", systemImage: "gearshape.fill", value: .settings) {
                 SettingsScreen()
                     .toolbar(.hidden, for: .tabBar)
                     .accessibilityHidden(isCovered)
             }
         }
-        .tint(Theme.color.accent)
+        .tint(ObsidianGlass.cyan)
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -597,6 +602,7 @@ private struct ObsidianFloatingTabBar: View {
         (.filters, "Filters", "slider.horizontal.3"),
         (.blocking, "Blocking", "shield.lefthalf.filled"),
         (.stats, "Stats", "chart.bar.fill"),
+        (.library, "Library", "books.vertical.fill"),
         (.settings, "Settings", "gearshape.fill")
     ]
 
@@ -639,7 +645,7 @@ private struct ObsidianFloatingTabBar: View {
             }
         }
         .padding(5)
-        // Dark translucent glass, so scrolling content underneath stays muted, with a thin silver-blue edge.
+        // Pearl glass, so scrolling content underneath stays muted, with a thin silver-blue edge.
         .glassEffect(.regular.tint(ObsidianGlass.background.opacity(0.82)), in: Capsule(style: .continuous))
         .overlay {
             Capsule(style: .continuous)
@@ -648,7 +654,7 @@ private struct ObsidianFloatingTabBar: View {
                                              startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
                 .allowsHitTesting(false)
         }
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        .shadow(color: ObsidianGlass.restrainedShadow, radius: 14, y: 6)
         .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: selection)
     }
 }

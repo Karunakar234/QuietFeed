@@ -6,6 +6,10 @@ Run 6 (Standard): `ad-start countdown=135s position=pre-roll`, `media=untouched`
 
 Run 7: the MyApp scheme was edited locally to pass `-QFPrimeExperimentalAcceleration` (not committed). The log shows `ad-start countdown=40s`, then `ad-end lasted=40s content=playing`, with no acceleration events. The ad ran at real time and was untouched. The engine had no mode log, so it is unknown whether the argument reached the app. `event=ad-mode mode=<enum>` was then added; `npm test` passed 1990/1990. The D01 acceleration result is **not yet observed**.
 
+## Sapphire glass (2026-12-25)
+
+59 tests passed across the YouTube adapter and provider suites. The initial push exposed an active chip contrast contract failure, corrected by restoring the foreground and background roles. The Prime file exceeded the 360 second runner limit with over 409 seconds of explicit fixture waits. The runner limit is now 720 seconds without changing any assertions. Of the 59, 40 tests passed in the targeted rounded-content and sapphire-glass Node suites. Registry lifecycle fixtures cover 28 providers. Chromium was unavailable and the iOS build, signed-in WebKit and device screenshots remain unverified.
+
 ## V6.16 D01 on iPhone, run 5 (2026-12-25)
 
 Debug build at 0614f26, Standard mode, engine bytes=135165 (sha256 0cbc5a00…, matching the local file).
