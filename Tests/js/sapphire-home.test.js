@@ -498,3 +498,11 @@ test('Full-quality sun shafts and cloud volumes write premultiplied colour, and 
   assert.match(preview,/if heroModel \{ SapphireHeroBuilder\.addLights\(to: scene\.rootNode\) \}/);
   assert.match(preview,/\] where !heroModel \{/);
 });
+
+test('The Listen headphones use a finely tessellated headband, end yokes and filled ear cushions (QF-UI-029)', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  const phones = scene.slice(scene.indexOf('static func makeHeadphones'), scene.indexOf('// MARK: Lights'));
+  assert.match(phones,/path\.flatness = 0\.004\s+let arch = SCNShape\(path: path/);
+  assert.match(phones,/SCNBox\(width: 0\.18, height: 0\.24, length: 0\.36, chamferRadius: 0\.07\)/);
+  assert.match(phones,/let cloth = piece\(SCNSphere\(radius: 0\.36\)/);
+});

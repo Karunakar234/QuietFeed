@@ -382,15 +382,24 @@ enum SapphireHeroBuilder {
         path.addArc(withCenter: .zero, radius: 1.12, startAngle: 0, endAngle: .pi, clockwise: true)
         path.addArc(withCenter: .zero, radius: 0.96, startAngle: .pi, endAngle: 0, clockwise: false)
         path.close()
+        // SCNShape tessellates curves to the path's flatness; the 0.6 default drew the band as a sharp V (QF-UI-029).
+        path.flatness = 0.004
         let arch = SCNShape(path: path, extrusionDepth: 0.34)
         arch.chamferRadius = 0.045
         _ = piece(arch, violet, SCNVector3(0, 0.18, 0))
         for side: Float in [-1, 1] {
+            // A rounded yoke caps the band's flat end so it meets the slider without a step.
+            _ = piece(SCNBox(width: 0.18, height: 0.24, length: 0.36, chamferRadius: 0.07), violet,
+                      SCNVector3(side * 1.04, 0.13, 0))
             _ = piece(SCNCapsule(capRadius: 0.073, height: 0.64), ice, SCNVector3(side * 1.04, 0.05, 0))
             let cup = piece(SCNCylinder(radius: 0.58, height: 0.36), violet, SCNVector3(side * 1.04, -0.49, 0))
             cup.eulerAngles.z = .pi / 2
             let pad = piece(SCNTorus(ringRadius: 0.41, pipeRadius: 0.135), .systemIndigo, SCNVector3(side * 0.81, -0.49, 0))
             pad.eulerAngles.z = .pi / 2
+            // Speaker cloth fills the cushion so the inner side reads as a solid cup, not an open ring (QF-UI-029).
+            let cloth = piece(SCNSphere(radius: 0.36), UIColor(red: 0.3, green: 0.27, blue: 0.7, alpha: 1),
+                              SCNVector3(side * 0.84, -0.49, 0))
+            cloth.scale.x = 0.16
             let lens = piece(SCNSphere(radius: 0.47), .systemBlue, SCNVector3(side * 1.21, -0.49, 0))
             lens.scale.x = 0.23
             for radius: CGFloat in [0.48, 0.56] {
