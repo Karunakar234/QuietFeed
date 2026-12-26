@@ -572,7 +572,8 @@ struct WebTopBar: View {
     var providerMenuEntries: [OverflowEntry] = []
 
     private var accent: Color { PlatformAccentProvider.color(for: platformID) }
-    private var graphite: Bool { PlatformTabs.usesClassicYouTubeChrome(platformID) }
+    // Size and reserved web insets remain provider-specific. Sapphire is shared.
+    private var graphite: Bool { false }
     @State private var showsAccountPanel = false
     @State private var showsOverflow = false
     /// The integrated header's account presentation shows the page actions in place of the account panel.
@@ -972,6 +973,12 @@ private struct HeaderSurface: ViewModifier {
             content.providerBarSurface(graphite: graphite, accent: accent, header: true)
         } else {
             content.background {
+                if !reduceTransparency {
+                    RadialGradient(colors: [accent.opacity(0.17), .clear], center: .leading, startRadius: 0, endRadius: 180)
+                        .padding(.horizontal, -12).padding(.vertical, -12)
+                        .allowsHitTesting(false)
+                        .zIndex(1)
+                }
                 LinearGradient(colors: [ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.94),
                                         ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.7),
                                         ObsidianGlass.background.opacity(0)],

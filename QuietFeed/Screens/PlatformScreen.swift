@@ -951,7 +951,7 @@ struct PlatformScreen: View {
                    height: docked ? window.dock.height : (minimized ? miniSize.height : geo.size.height))
             .overlay {
                 if docked, let dockState {
-                    MusicDock(state: dockState, graphite: usesClassicYouTubeChrome, window: window, expand: expand, close: close, command: playerCommand)
+                    MusicDock(state: dockState, graphite: false, window: window, expand: expand, close: close, command: playerCommand)
                         .task(id: scenePhase) { await refreshDock() }
                 }
             }
@@ -2607,26 +2607,12 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(isClassicSize ? 6 : 4)
-        .modifier(LabeledBarSurface(classic: isClassicSize, accent: accent))
+        .sapphireDock()
         .sensoryFeedback(.selection, trigger: items.firstIndex { $0.isActive })
         .frame(maxWidth: isShort ? 520 : 640)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
-    }
-}
-
-/// YouTube's classic graphite bar keeps its surface; every other labeled bar is the Sapphire dock.
-private struct LabeledBarSurface: ViewModifier {
-    let classic: Bool
-    let accent: Color
-
-    func body(content: Content) -> some View {
-        if classic {
-            content.providerBarSurface(graphite: true, accent: accent)
-        } else {
-            content.sapphireDock()
-        }
     }
 }
 

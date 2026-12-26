@@ -66,13 +66,13 @@ test('iPhone exposes separate 3D preview actions without a second provider playe
   assert.doesNotMatch(stage,/WKWebView|AVPlayer|PlayerSession/);
 });
 
-test('Home defaults to cinematic art and pauses the optional live scene when hidden', () => {
+test('Home defaults to live geometry and pauses the scene when hidden', () => {
   const scene = read('Screens/SapphireHeroScene.swift');
   assert.match(home,/SapphireHeroScene\(active: session.platform == nil, pulse: heroPulse\)/);
-  assert.match(home,/private var liveWhale = false/);
+  assert.match(home,/private var liveWhale = true/);
   assert.match(home,/if liveWhale \{[\s\S]*?\} else \{\s+cinematicWhale/);
   assert.match(home,/Image\("SapphireHero"\)\.resizable\(\)\.scaledToFit\(\)/);
-  assert.match(home,/Toggle\("Live 3D whale", isOn: \$liveWhale\)/);
+  assert.match(home,/Toggle\(channel == \.listen \? "Live 3D headphones" : "Live 3D whale", isOn: \$liveWhale\)/);
   assert.match(home,/heroPulse \+= 1/);
   // Real geometry and depth-aware layers, not a flat image.
   for (const part of ['NSDataAsset(name: "SapphireWhale")','waterDisc(','SCNTube(','SCNTorus(','SCNParticleSystem()','SCNBillboardConstraint()','makeIsland(']) {
@@ -134,11 +134,12 @@ test('Provider headers use crystal circles and a wordmark without dropping contr
   assert.doesNotMatch(mark,/accountLabel/);
 });
 
-test('Provider docks use the Sapphire surface while keeping their items and classic YouTube', () => {
+test('Provider docks use the Sapphire surface while keeping their items and classic YouTube dimensions', () => {
   const platform = read('Screens/PlatformScreen.swift');
   const bar = platform.slice(platform.indexOf('private struct PlatformNavigationBar'), platform.indexOf('private struct PlatformSearchBar'));
   assert.match(bar,/\.sapphireDock\(\)/);
-  assert.match(bar,/if classic \{\s+content\.providerBarSurface\(graphite: true/);
+  assert.doesNotMatch(bar,/providerBarSurface\(graphite: true/);
+  assert.match(platform,/isClassicSize: usesClassicYouTubeChrome/);
   assert.match(bar,/\.symbolVariant\(item\.isActive && !isClassicSize \? \.fill : \.none\)/);
   // Selection stays announced; titles remain for VoiceOver even where icons stand alone.
   assert.equal(bar.match(/accessibilityAddTraits\(item\.isActive \? \.isSelected : \[\]\)/g)?.length, 3);
@@ -268,4 +269,24 @@ test('Sapphire keeps the wordmark inline and channels horizontal on narrow scree
   const picker = home.slice(home.indexOf('private var channelPicker'), home.indexOf('private var statusStrip'));
   assert.match(picker, /ViewThatFits[\s\S]*ScrollView\(\.horizontal\)/);
   assert.doesNotMatch(picker, /VStackLayout/);
+});
+
+test('Listen and music previews share crystal headphone geometry', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  assert.match(home, /liveWhale && channel == \.listen/);
+  assert.match(home, /headphones: Channel.listen.includes\(item.platformID\)/);
+  assert.match(scene, /SCNShape\(path: path/);
+  assert.match(scene, /let pad = piece\(SCNTorus/);
+  assert.match(read('Screens/SapphirePreview.swift'), /SapphireHeroBuilder.makeHeadphones\(\)/);
+});
+
+test('Resume selection is scoped to one item and honours existing routing checks', () => {
+  const cards = read('Screens/HomeCards.swift');
+  assert.match(cards, /accessibilityAdjustableAction/);
+  assert.match(cards, /abs\(drag.translation.width\) > abs\(drag.translation.height\)/);
+  assert.match(home, /pendingResume\?\.key == item.contentKey/);
+  assert.match(home, /let total = item.totalDuration, total.isFinite, total > 1/);
+  assert.match(home, /pendingResume == nil && rotateHighlights/);
+  assert.match(home, /openHistory\(item, start: selectedTime\(item\)\)/);
+  assert.match(home, /private func openHistory[\s\S]*?PlaybackHistoryItem.visible[\s\S]*?resumePosition: start \?\? item.position/);
 });

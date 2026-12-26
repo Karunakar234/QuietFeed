@@ -93,7 +93,7 @@ test('chips are glass pills with a white selected state; rows are glass cards', 
   const dom = open('https://music.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /ytmusic-chip-cloud-chip-renderer \.gradient-box \{ background: var\(--qf-chip\)/);
-  assert.match(sheet, /ytmusic-chip-cloud-chip-renderer\[is-selected\] \.gradient-box[^{]*\{ background: var\(--qf-text\)/);
+  assert.match(sheet, /ytmusic-chip-cloud-chip-renderer\[is-selected\] \.gradient-box[^{]*\{ background: linear-gradient\(165deg, #245eff, #1039df\)/);
   assert.match(sheet, /ytmusic-responsive-list-item-renderer[^{]*\{ background: var\(--qf-surface\)/);
   dom.window.close();
 });

@@ -149,7 +149,7 @@ struct HomeScreen: View {
 
     @ViewBuilder private var sapphireHero: some View {
         let entries = showHomeContinueWatching ? channelHistory : []
-        let shouldRotate = rotateHighlights && !voiceOverEnabled && !reduceMotion && !highlightsCollapsed
+        let shouldRotate = pendingResume == nil && rotateHighlights && !voiceOverEnabled && !reduceMotion && !highlightsCollapsed
             && scenePhase == .active && session.platform == nil && entries.count > 1
         if highlightsCollapsed {
             Button("Show highlights", systemImage: "chevron.down") { highlightsCollapsed = false }
@@ -157,7 +157,7 @@ struct HomeScreen: View {
                 .obsidianGlassSurface()
         } else {
             heroContent(entries.indices.contains(highlightIndex) ? entries[highlightIndex] : entries.first)
-                .onChange(of: channel) { _, _ in highlightIndex = 0 }
+                .onChange(of: channel) { _, _ in highlightIndex = 0; pendingResume = nil }
                 .task(id: shouldRotate ? entries.map(\.contentKey) : []) {
                     guard shouldRotate else { return }
                     while !Task.isCancelled {
@@ -170,15 +170,25 @@ struct HomeScreen: View {
     }
 
     @State private var heroPulse = 0
+    @State private var pendingResume: (key: String, seconds: Double)?
 
-    @AppStorage("sapphire.liveWhale") private var liveWhale = false
+    private func selectedTime(_ item: PlaybackHistoryItem) -> Double? {
+        guard pendingResume?.key == item.contentKey else { return nil }
+        return pendingResume?.seconds
+    }
+
+    @AppStorage("sapphire.liveWhale") private var liveWhale = true
     private var cinematicWhale: some View {
         Image("SapphireHero").resizable().scaledToFit()
     }
 
     @ViewBuilder private var heroArtwork: some View {
         #if os(iOS)
-        if liveWhale {
+        if liveWhale && channel == .listen {
+            SapphireHeroScene(active: session.platform == nil, pulse: heroPulse, headphones: true)
+                .aspectRatio(1.3, contentMode: .fit)
+                .clipped()
+        } else if liveWhale {
             SapphireHeroScene(active: session.platform == nil, pulse: heroPulse)
                 .aspectRatio(1.3, contentMode: .fit)
                 .clipped()
@@ -203,23 +213,37 @@ struct HomeScreen: View {
                 }
                 .accessibilityHidden(true)
                 .overlay(alignment: .bottom) {
-                    if let progress = item?.progress, progress.isFinite {
-                        SapphireOrbit(progress: progress)
-                            .padding(.horizontal, 60)
-                            .padding(.bottom, liveWhale ? 22 : 28)
+                    if let item, let progress = item.progress, progress.isFinite {
+                        Group {
+                            if let total = item.totalDuration, total.isFinite, total > 1,
+                               item.position >= 0, item.position <= total {
+                                SapphireScrubber(value: (selectedTime(item) ?? item.position) / total) { fraction in
+                                    pendingResume = (item.contentKey, min(total - 0.5, fraction * total))
+                                }
+                            } else {
+                                SapphireOrbit(progress: progress).frame(height: 44)
+                            }
+                        }
+                        .padding(.leading, 58).padding(.trailing, 104)
+                        .padding(.bottom, liveWhale ? 9 : 15)
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Button {
                         heroPulse += 1
-                        if let item { openHistory(item) }
+                        if let item {
+                            openHistory(item, start: selectedTime(item))
+                            pendingResume = nil
+                        }
                         else if let first = channelApps.first { open(first) }
                         else { showPlatforms = true }
                     } label: {
                         Image(systemName: item == nil ? "arrow.up.right" : "play.fill")
                             .font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 54, height: 54)
-                            .background(ObsidianGlass.cyan.gradient, in: Circle())
+                            .background(LinearGradient(colors: [Color.blue, Color(red: 0.04, green: 0.18, blue: 0.86), ObsidianGlass.cyan], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                            .background(.thinMaterial, in: Circle().inset(by: -5))
+                            .overlay { Circle().inset(by: -5).stroke(AngularGradient(colors: [.white, .cyan, .white, .pink.opacity(0.55), .white], center: .center), lineWidth: 1.5) }
                             .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
                             .shadow(color: ObsidianGlass.restrainedShadow, radius: 6)
                     }
@@ -228,7 +252,7 @@ struct HomeScreen: View {
                     .padding(.trailing, 44).padding(.bottom, 16)
                 }
                 .padding(.horizontal, -homePadding)
-                .padding(.top, liveWhale || isSearchPresented ? 0 : -14)
+                .padding(.top, isSearchPresented ? 0 : -14)
             HStack(alignment: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item?.title ?? "Sapphire")
@@ -242,7 +266,10 @@ struct HomeScreen: View {
                     if let item {
                         HStack {
                             Text(ruleStore.platform(id: item.platformID)?.name ?? item.platformID)
-                            if let seconds = item.remainingDuration, seconds.isFinite, seconds > 0 {
+                            if let start = selectedTime(item) {
+                                Text("Start at")
+                                Text(Duration.seconds(start), format: .time(pattern: .minuteSecond))
+                            } else if let seconds = item.remainingDuration, seconds.isFinite, seconds > 0 {
                                 Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
                                     .accessibilityHint("Time remaining")
                             }
@@ -271,9 +298,9 @@ struct HomeScreen: View {
                     #if os(iOS)
                     Button("3D Preview", systemImage: "cube.transparent") {
                         preview3D = SapphirePreview(title: item?.title ?? "Sapphire",
-                            artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true)
+                            artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true, headphones: channel == .listen)
                     }
-                    Toggle("Live 3D whale", isOn: $liveWhale)
+                    Toggle(channel == .listen ? "Live 3D headphones" : "Live 3D whale", isOn: $liveWhale)
                     #endif
                     Button("Collapse highlights", systemImage: "chevron.up") { highlightsCollapsed = true }
                 } label: {
@@ -299,6 +326,8 @@ struct HomeScreen: View {
         }
         .padding(4)
         .obsidianGlassSurface(cornerRadius: 26)
+        .contentShape(Rectangle())
+        .padding(.bottom, 6)
     }
 
     private var channelButtons: some View {
@@ -629,8 +658,12 @@ struct HomeScreen: View {
         .sheet(item: $preview3D) { preview in
             SapphirePreviewSheet(preview: preview)
         }
-        .onChange(of: accounts.map(\.id)) { _, _ in preview3D = nil }
+        .onChange(of: accounts.map(\.id)) { _, _ in
+            pendingResume = nil
+            preview3D = nil
+        }
         .onChange(of: channelHistory.map(\.contentKey)) { _, _ in
+            pendingResume = nil
             if preview3D?.thumbnail != nil { preview3D = nil }
         }
         #endif
@@ -1016,7 +1049,8 @@ struct HomeScreen: View {
                     #if os(iOS)
                     .overlay(alignment: .topTrailing) {
                         SapphirePreviewButton(preview: SapphirePreview(title: app.name,
-                            artwork: first ? "SapphireRail" : "SapphireOrbitArt"), selection: $preview3D)
+                            artwork: first ? "SapphireRail" : "SapphireOrbitArt",
+                            headphones: Channel.listen.includes(app.id)), selection: $preview3D)
                             .padding(.trailing, 4)
                     }
                     #endif
@@ -1067,7 +1101,7 @@ struct HomeScreen: View {
                             .overlay(alignment: .topLeading) {
                                 SapphirePreviewButton(preview: SapphirePreview(title: item.title,
                                     artwork: item.contentKey == resumable.first?.contentKey ? "SapphireRail" : "SapphireOrbitArt",
-                                    thumbnail: item.thumbnailURL), selection: $preview3D)
+                                    thumbnail: item.thumbnailURL, headphones: Channel.listen.includes(item.platformID)), selection: $preview3D)
                                     .padding(.leading, 4)
                             }
                             #endif
@@ -1096,7 +1130,7 @@ struct HomeScreen: View {
         context.saveLoggingFailure()
     }
 
-    private func openHistory(_ item: PlaybackHistoryItem) {
+    private func openHistory(_ item: PlaybackHistoryItem, start: Double? = nil) {
         guard connectivity.isOnline else { showOffline = true; return }
         guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
         guard !(focus.isActive && focus.blocksPlatforms) else { showBlockedMessage = true; return }
@@ -1104,7 +1138,7 @@ struct HomeScreen: View {
         guard !PlaybackHistoryItem.visible([item], accounts: accounts).isEmpty else { return }
         guard item.position.isFinite, item.position >= 0 else { return }
         setting(for: platform)?.lastOpenedAt = .now
-        session.open(platform, at: url, resumePosition: item.position, resumeShouldPlay: item.wasPlaying,
+        session.open(platform, at: url, resumePosition: start ?? item.position, resumeShouldPlay: start != nil || item.wasPlaying,
                      returnFocusToPlatformID: platform.id)
     }
 

@@ -49,6 +49,14 @@
   const feedRow = root + ':not([data-qf-short-video]) [data-type="vscroller"] > [data-qf-feed-row]' + safe;
   const fixedPost = root + ':not([data-qf-short-video]) ' + livePost + '[data-qf-fixed-post]' + safe;
   const expandedPostContent = ':has(dialog[open],[role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"])';
+  // Brand reflections are limited to frame edges and pearl surfaces. Never
+  // recolour provider text or place a tint over the playing video.
+  const reflection = ({
+    spotify: '48,215,178', facebook: '80,154,255', instagram: '247,127,204',
+    netflix: '255,126,143', amazon_prime: '70,181,248', disney_plus: '62,150,255',
+    hulu: '62,202,167', hbo_max: '158,120,255', paramount_plus: '86,150,255',
+    peacock: '237,153,211', tubi: '247,177,121'
+  })[id] || '151,152,255';
   const glass = 'inset 0 1px 0 rgba(255,255,255,.72), inset 0 0 0 1px rgba(94,128,235,.31), 0 4px 14px rgba(47,59,149,.13)';
   // Never change media aspect ratios, crop an infographic, clip a menu or resize a pager.
   style.textContent = `
@@ -57,8 +65,8 @@
       --qf-pearl-edge: rgba(73,101,222,.26);
       --qf-pearl-ink: #17144c;
       --qf-pearl-action: #1845d9;
-      --qf-pearl-fill: linear-gradient(128deg, #fff, #edf2ff 58%, #f4efff);
-      --qf-pearl-ring: inset 0 1px 0 #fff, inset 0 0 0 1px var(--qf-pearl-edge), 0 4px 12px rgba(43,63,161,.12);
+      --qf-pearl-fill: radial-gradient(ellipse at 12% 0%, rgba(${reflection},.22), transparent 58%), linear-gradient(128deg, #fff, #edf2ff 58%, #f4efff);
+      --qf-pearl-ring: inset 0 1px 0 #fff, inset 0 -2px 2px rgba(${reflection},.35), inset 0 0 0 1px var(--qf-pearl-edge), 0 5px 13px rgba(43,63,161,.14);
     }
     ${scope} [role="tablist"] [role="tab"][aria-selected="true"]${safe}:not(html[data-qf-short-video] *) {
       box-shadow: inset 0 -3px 0 var(--qf-pearl-action);
@@ -69,7 +77,7 @@
       box-shadow: var(--qf-pearl-ring);
     }
     ${root}:not([data-qf-short-video]) :is(a[href*="/stories/"],[aria-label="Stories"] [role="listitem"])${safe} {
-      box-shadow: 0 0 0 2px rgba(113,64,206,.32), 0 3px 10px rgba(24,69,217,.14);
+      box-shadow: 0 0 0 1px #fff, 0 0 0 3px rgba(${reflection},.63), 0 3px 10px rgba(24,69,217,.14);
     }
     ${root}[data-qf-short-video] :is([aria-label="Like"],[aria-label="Share"],[aria-label="Comment"],[aria-label="Save"]):is(button,[role="button"])${safe} {
       border-radius: 24px;
@@ -98,6 +106,15 @@
     ${scope} :is([data-testid="play-button"],[data-automation-id="play-button"],button[aria-label="Play"],button[aria-label="Resume"])${safe}:not([aria-disabled="true"],:disabled,[data-testid="player"] *) {
       border-radius: 999px !important;
       box-shadow: var(--qf-pearl-ring);
+    }
+    ` : ''}
+    ${streamingCatalogue || regionalCatalogue || internationalCatalogue ? `
+    @media (prefers-contrast: no-preference) and (forced-colors: none) {
+      ${scope} :is([data-testid="hero"],[data-testid="billboard"],[data-automation-id="hero"],.billboard-row,[data-testid="hero-carousel"]) :is(button[aria-label="Play"],button[aria-label="Resume"],button[data-testid="play-button"])${safe}:not(:disabled,[aria-disabled="true"],[data-testid="player"] *,html[data-qf-short-video] *) {
+        background: linear-gradient(165deg,#245eff,#1039df);
+        color: #fff;
+        box-shadow: inset 0 2px 2px rgba(255,255,255,.72), 0 3px 12px rgba(32,65,212,.28);
+      }
     }
     ` : ''}
     /* Never override a dark provider's foreground without a matching surface. */

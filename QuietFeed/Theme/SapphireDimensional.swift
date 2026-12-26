@@ -50,7 +50,9 @@ struct CrystalTile: ViewModifier {
                     shape.strokeBorder(contrast == .increased ? AnyShapeStyle(ObsidianGlass.primaryText)
                                                                 : AnyShapeStyle(Color.white), lineWidth: 1.4)
                     if !plain {
-                        shape.inset(by: 2.5).strokeBorder(
+                        shape.inset(by: 1.5).strokeBorder(SpatialCard.spectrum, lineWidth: 1.25)
+                            .opacity(contrast == .increased ? 0.35 : 0.86)
+                        shape.inset(by: 3.5).strokeBorder(
                             LinearGradient(colors: [.white.opacity(0.8), tint.opacity(0.25), ObsidianGlass.electricBlue.opacity(0.25)],
                                            startPoint: .top, endPoint: .bottom), lineWidth: 0.6)
                     }
@@ -111,6 +113,9 @@ struct SpatialCard: ViewModifier {
                         // Spectral crystal edge with a soft bloom.
                         shape.strokeBorder(Self.spectrum, lineWidth: 2.4).blur(radius: 3).opacity(0.7)
                         shape.strokeBorder(Self.spectrum, lineWidth: 1.2)
+                        shape.inset(by: 2.5).strokeBorder(
+                            LinearGradient(colors: [.white.opacity(0.85), .clear, tint.opacity(0.44), .white.opacity(0.75)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                     }
                     .clipShape(shape)
                     .allowsHitTesting(false)
@@ -127,11 +132,11 @@ struct SpatialCard: ViewModifier {
                               anchor: side == .leading ? .leading : .trailing, perspective: 0.45)
             .rotationEffect(.degrees(-2.2 * side.sign))
             .shadow(color: plain ? .clear : ObsidianGlass.purple.opacity(0.16), radius: 12, y: 8)
-            .onAppear {
+            .onChange(of: reduceMotion || plain, initial: true) { _, _ in
+                sweep = false
                 guard !reduceMotion, !plain else { return }
                 withAnimation(.linear(duration: 14).repeatForever(autoreverses: false)) { sweep = true }
             }
-            .onChange(of: reduceMotion) { _, reduced in if reduced { sweep = false } }
     }
 
     static let spectrum = AngularGradient(colors: [
@@ -257,7 +262,9 @@ struct SapphireDock: ViewModifier {
                                                                 : AnyShapeStyle(LinearGradient(colors: [.white, .white.opacity(0.4), ObsidianGlass.electricBlue.opacity(0.3)],
                                                                                                startPoint: .top, endPoint: .bottom)),
                                        lineWidth: 1)
-                    shape.inset(by: 1.5).strokeBorder(.white.opacity(0.5), lineWidth: 0.5)
+                    if !reduceTransparency && contrast != .increased {
+                        shape.inset(by: 1.5).strokeBorder(SpatialCard.spectrum, lineWidth: 1).opacity(0.72)
+                    }
                 }
                 .allowsHitTesting(false)
             }

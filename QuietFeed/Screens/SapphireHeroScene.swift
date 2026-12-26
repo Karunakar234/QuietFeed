@@ -27,6 +27,7 @@ struct SapphireHeroScene: View {
     var active: Bool
     /// Increment to send a light pulse around the platform (Play press).
     var pulse: Int = 0
+    var headphones = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
@@ -51,7 +52,8 @@ struct SapphireHeroScene: View {
                     .clipped()
             } else {
                 SapphireHeroStage(quality: quality, running: active && visible && phase == .active,
-                                  pulse: pulse, taps: taps, tapPoint: tapPoint)
+                                  pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones)
+                    .id(headphones)
                     .contentShape(Rectangle())
                     .gesture(SpatialTapGesture().onEnded { value in
                         tapPoint = value.location
@@ -79,6 +81,7 @@ private struct SapphireHeroStage: UIViewRepresentable {
     let pulse: Int
     let taps: Int
     let tapPoint: CGPoint
+    let headphones: Bool
 
     func makeCoordinator() -> SapphireHeroCoordinator { SapphireHeroCoordinator() }
 
@@ -89,7 +92,7 @@ private struct SapphireHeroStage: UIViewRepresentable {
         view.isUserInteractionEnabled = false
         view.antialiasingMode = .multisampling4X
         view.rendersContinuously = false
-        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5)
+        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5, headphones: headphones)
         view.pointOfView = view.scene?.rootNode.childNode(withName: "camera", recursively: true)
         view.delegate = context.coordinator
         context.coordinator.view = view
@@ -218,7 +221,7 @@ enum SapphireHeroBuilder {
     static let platformCenter = SCNVector3(0.35, -1.55, 0)
     static let platformRadius: CGFloat = 2.35
 
-    static func makeScene(particles: Float) -> SCNScene {
+    static func makeScene(particles: Float, headphones: Bool = false) -> SCNScene {
         let scene = SCNScene()
         // The sky is drawn inside the scene so translucent clouds and glass composite against it correctly.
         scene.background.contents = SapphireHeroArt.sky
@@ -243,10 +246,65 @@ enum SapphireHeroBuilder {
         addClouds(to: root)
         addIslands(to: root)
         addPlatform(to: root, particles: particles)
-        if let whale = makeWhale() { root.addChildNode(whale) }
+        if headphones {
+            let headset = makeHeadphones()
+            headset.scale = SCNVector3(1.48, 1.48, 1.48)
+            headset.eulerAngles = SCNVector3(-0.13, -0.46, -0.16)
+            headset.position = SCNVector3(0.2, 0.1, 0)
+            let floatUp = SCNAction.moveBy(x: 0, y: 0.14, z: 0, duration: 3.5)
+            floatUp.timingMode = .easeInEaseOut
+            headset.runAction(.repeatForever(.sequence([floatUp, floatUp.reversed()])))
+            root.addChildNode(headset)
+        } else if let whale = makeWhale() {
+            root.addChildNode(whale)
+        }
         addOrbit(to: root, particles: particles)
         addSparkles(to: root, particles: particles)
         return scene
+    }
+
+    // Tube along a half-circle, open below the cups. Separate optical rims
+    // and pads keep the silhouette readable from both sides in the viewer.
+    static func makeHeadphones() -> SCNNode {
+        let headset = SCNNode()
+        headset.name = "crystalHeadphones"
+        func piece(_ geometry: SCNGeometry, _ tint: UIColor, _ at: SCNVector3) -> SCNNode {
+            let material = SCNMaterial()
+            material.lightingModel = .physicallyBased
+            material.diffuse.contents = tint
+            material.roughness.contents = 0.16
+            material.metalness.contents = 0.28
+            material.shaderModifiers = [.surface: crystalSurface]
+            material.setValue(NSNumber(value: 1.25), forKey: "glint")
+            geometry.materials = [material]
+            let node = SCNNode(geometry: geometry)
+            node.position = at
+            headset.addChildNode(node)
+            return node
+        }
+        let violet = UIColor(red: 0.46, green: 0.37, blue: 0.96, alpha: 1)
+        let ice = UIColor(red: 0.55, green: 0.89, blue: 1, alpha: 1)
+        let path = UIBezierPath()
+        path.addArc(withCenter: .zero, radius: 1.12, startAngle: 0, endAngle: .pi, clockwise: true)
+        path.addArc(withCenter: .zero, radius: 0.96, startAngle: .pi, endAngle: 0, clockwise: false)
+        path.close()
+        let arch = SCNShape(path: path, extrusionDepth: 0.34)
+        arch.chamferRadius = 0.045
+        _ = piece(arch, violet, SCNVector3(0, 0.18, 0))
+        for side: Float in [-1, 1] {
+            _ = piece(SCNCapsule(capRadius: 0.073, height: 0.64), ice, SCNVector3(side * 1.04, 0.05, 0))
+            let cup = piece(SCNCylinder(radius: 0.58, height: 0.36), violet, SCNVector3(side * 1.04, -0.49, 0))
+            cup.eulerAngles.z = .pi / 2
+            let pad = piece(SCNTorus(ringRadius: 0.41, pipeRadius: 0.135), .systemIndigo, SCNVector3(side * 0.81, -0.49, 0))
+            pad.eulerAngles.z = .pi / 2
+            let lens = piece(SCNSphere(radius: 0.47), .systemBlue, SCNVector3(side * 1.21, -0.49, 0))
+            lens.scale.x = 0.23
+            for radius: CGFloat in [0.48, 0.56] {
+                let ring = piece(SCNTorus(ringRadius: radius, pipeRadius: 0.025), ice, SCNVector3(side * 1.22, -0.49, 0))
+                ring.eulerAngles.z = .pi / 2
+            }
+        }
+        return headset
     }
 
     // MARK: Lights
@@ -305,6 +363,10 @@ enum SapphireHeroBuilder {
     spectral = mix(spectral, float3(0.75, 0.95, 1.0), 0.45);
     _surface.emission.rgb += fres * spectral * 0.6;
     _surface.emission.rgb += float3(0.02, 0.10, 0.34) * (1.0 - fres) * 0.6;
+    float3 reflected = reflect(-normalize(_surface.view), normalize(_surface.normal));
+    float horizon = 1.0 - smoothstep(0.0, 0.085, abs(reflected.y - 0.24));
+    float sun = pow(saturate(dot(reflected, normalize(float3(-0.48, 0.72, 0.48)))), 48.0);
+    _surface.emission.rgb += spectral * horizon * 0.19 + float3(1.0, 0.86, 0.74) * sun * 0.48;
     float3 p = _surface.normal * 7.0;
     float caustic = sin(p.x + scn_frame.time * 0.55 + sin(p.y * 1.4 + scn_frame.time * 0.4)) * sin(p.z * 1.3 - scn_frame.time * 0.45);
     _surface.emission.rgb += pow(saturate(caustic), 8.0) * float3(0.7, 0.92, 1.0) * glint;
@@ -413,13 +475,17 @@ enum SapphireHeroBuilder {
     h += 0.02 * sin(atan2(p.y, p.x) * 3.0 + r * 4.0 - t * 1.2) * edge;
     float d = length(p - rippleCenter);
     float front = rippleAge * 2.4;
-    float ring = exp(-pow((d - front) * 3.0, 2.0)) * exp(-rippleAge * 1.6) * rippleStrength;
+    float delta = (d - front) * 3.0;
+    float ring = exp(-delta * delta) * exp(-rippleAge * 1.6) * rippleStrength;
     h += 0.11 * ring * sin(d * 14.0 - rippleAge * 18.0) * edge;
     h += 0.16 * exp(-r * r * 3.0);
     _geometry.position.y += h;
-    float slope = 0.035 * 6.0 * cos(r * 6.0 - t * 1.8) * edge + ring * 0.9;
+    float slope = 0.035 * 6.0 * cos(r * 6.0 - t * 1.8) * edge;
+    float2 localDir = (p - rippleCenter) / max(d, 0.001);
+    float rippleSlope = 0.11 * ring * edge * (14.0 * cos(d * 14.0 - rippleAge * 18.0) - 6.0 * delta * sin(d * 14.0 - rippleAge * 18.0));
     float2 dir = r > 0.001 ? p / r : float2(0.0);
-    _geometry.normal = normalize(float3(-dir.x * slope, 1.0, -dir.y * slope));
+    float2 gradient = dir * slope + localDir * rippleSlope;
+    _geometry.normal = normalize(float3(-gradient.x, 1.0, -gradient.y));
     """
 
     /// Sapphire water with sky reflection, Fresnel brightening and moving white caustics.

@@ -10,6 +10,7 @@ struct SapphirePreview: Identifiable {
     let artwork: String
     var thumbnail: URL? = nil
     var whale = false
+    var headphones = false
 }
 
 struct SapphirePreviewButton: View {
@@ -55,17 +56,17 @@ struct SapphirePreviewSheet: View {
             ScrollView {
                 VStack(spacing: 16) {
                     Text(preview.title).font(.title2.bold()).multilineTextAlignment(.center)
-                    if preview.whale && preview.thumbnail != nil {
+                    if (preview.whale || preview.headphones) && preview.thumbnail != nil {
                         Picker("Preview mode", selection: $showingModel) {
                             Text("Artwork").tag(false)
-                            Text("Whale").tag(true)
+                            Text(preview.headphones ? "Headphones" : "Whale").tag(true)
                         }.pickerStyle(.segmented)
                     }
-                    let whale = preview.whale && (preview.thumbnail == nil || showingModel)
+                    let whale = (preview.whale || preview.headphones) && (preview.thumbnail == nil || showingModel)
                     Color.clear
                         .aspectRatio(1.18, contentMode: .fit)
                         .overlay {
-                            SapphireStage(whale: whale, artwork: cover ?? UIImage(named: preview.artwork),
+                            SapphireStage(whale: whale, headphones: preview.headphones, artwork: cover ?? UIImage(named: preview.artwork),
                                           yaw: angle, pitch: pitch, spin: allowSpin && !paused && phase == .active)
                                 .id(whale)
                         }
@@ -83,7 +84,7 @@ struct SapphirePreviewSheet: View {
                             }
                             .onEnded { _ in start = nil })
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(whale ? "Three dimensional sapphire whale" : "Three dimensional artwork display")
+                        .accessibilityLabel(whale ? (preview.headphones ? "Three dimensional crystal headphones" : "Three dimensional sapphire whale") : "Three dimensional artwork display")
                     Text("Drag to rotate").font(.subheadline)
                     HStack(spacing: 20) {
                         Button("Rotate left", systemImage: "rotate.left") { paused = true; angle -= .pi / 6 }
@@ -131,6 +132,7 @@ struct SapphirePreviewSheet: View {
 
 private struct SapphireStage: UIViewRepresentable {
     let whale: Bool
+    let headphones: Bool
     let artwork: UIImage?
     let yaw: Double
     let pitch: Double
@@ -157,7 +159,9 @@ private struct SapphireStage: UIViewRepresentable {
         let exhibit = SCNNode()
         exhibit.name = "exhibit"
         mount.addChildNode(exhibit)
-        if !whale || !addWhale(to: exhibit) {
+        if whale && headphones {
+            exhibit.addChildNode(SapphireHeroBuilder.makeHeadphones())
+        } else if !whale || !addWhale(to: exhibit) {
             let slab = SCNBox(width: 3.36, height: 2.1, length: 0.18, chamferRadius: 0.08)
             let surface = SCNMaterial()
             surface.name = "cover"

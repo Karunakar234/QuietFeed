@@ -1457,6 +1457,36 @@ private struct SapphireOrbitTrack: Shape {
     }
 }
 
+/// Stage a resume point. Only the existing Play action may open the provider.
+struct SapphireScrubber: View {
+    let value: Double
+    let select: (Double) -> Void
+
+    var body: some View {
+        GeometryReader { bounds in
+            SapphireOrbit(progress: value)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { drag in
+                    guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
+                    select(min(1, max(0, Double(drag.location.x / max(1, bounds.size.width)))))
+                })
+        }
+        .frame(height: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Resume position")
+        .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
+        .accessibilityHint("Choose a position, then press Play to resume.")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: select(min(1, value + 0.05))
+            case .decrement: select(max(0, value - 0.05))
+            @unknown default: break
+            }
+        }
+    }
+}
+
 struct SapphireOrbit: View {
     let progress: Double
 
@@ -1465,7 +1495,7 @@ struct SapphireOrbit: View {
         ZStack {
             SapphireOrbitTrack().stroke(.white.opacity(0.84), lineWidth: 6)
             SapphireOrbitTrack().trim(from: 0, to: fraction)
-                .stroke(ObsidianGlass.cyan, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(LinearGradient(colors: [.blue, ObsidianGlass.cyan, .purple], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 4, lineCap: .round))
             GeometryReader { proxy in
                 Circle().fill(.white).frame(width: 12, height: 12)
                     .overlay { Circle().strokeBorder(ObsidianGlass.cyan) }

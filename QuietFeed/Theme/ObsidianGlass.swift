@@ -66,7 +66,7 @@ enum ObsidianGlassWeb {
         let barAlpha = reduceTransparency ? 1.0 : 0.96
         let surface = reduceTransparency
             ? p.panel.css
-            : "linear-gradient(135deg, \(p.highlight.css(alpha: 0.52)), \(p.panel.css(alpha: 0.82)) 50%, \(p.raisedBackground.css(alpha: 0.94)))"
+            : "radial-gradient(ellipse at 95% 0%, rgba(178,220,255,0.38), transparent 54%), linear-gradient(135deg, rgba(255,255,255,0.94), \(p.panel.css(alpha: 0.86)) 45%, rgba(234,226,255,0.90) 84%, \(p.raisedBackground.css(alpha: 0.96)))"
         let tokens: [(String, String)] = [
             ("feed-bg", p.background.css),
             ("feed-edge", p.primaryText.css(alpha: increaseContrast ? 0.6 : 0.18)),

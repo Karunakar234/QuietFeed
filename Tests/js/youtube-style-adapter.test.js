@@ -94,7 +94,7 @@ test('chips are glass pills and the selected chip uses the foreground color', ()
   const dom = open('https://m.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /\.ytChipShapeChip \{ background: var\(--qf-chip\)[^}]*border: 1px solid var\(--qf-border\)[^}]*border-radius: var\(--qf-radius-pill\)/);
-  assert.match(sheet, /\.ytChipShapeChip\.ytChipShapeActive \{ background: var\(--qf-text\) !important; color: var\(--qf-bg\)/);
+  assert.match(sheet, /\.ytChipShapeChip\.ytChipShapeActive \{ background: linear-gradient\(165deg, #245eff, #1039df\) !important; color: white/);
   dom.window.close();
 });
 
