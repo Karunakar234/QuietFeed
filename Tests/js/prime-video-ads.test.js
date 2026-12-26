@@ -2166,3 +2166,32 @@ test('Prime quarantine: a user unmute is an override, not a provider fault', asy
     assert.equal(fresh.media.muted, true, 'a fresh document starts clean');
   } finally { fresh.close(); }
 });
+
+// DEBUG evidence probe for live Prime markup: tokenised, never raw text, titles or URLs.
+test('Prime probe: reports ad labels as tokens with masked structure and no page text', async () => {
+  const page = load2(`<div class="atvwebplayersdk-player-container"><video id="media"></video>
+    <span class="atvwebplayersdk-ad-timer-text">Ad 1 of 2 0:15</span>
+    <span>The Secret Garden 0:15</span><a href="https://www.primevideo.com/detail/SECRET">Ad Astra</a></div>`);
+  try {
+    const media = page.window.document.getElementById('media');
+    Object.defineProperty(media, 'paused', { value: false, configurable: true });
+    await media.play();
+    await tick(3300);
+    const lines = primeLines(page).filter(l => l.includes('label-probe') || l.includes('probe-summary'));
+    assert.ok(lines.some(l => l.includes('event=probe-summary') && l.includes('playing=1') && l.includes('player=found')));
+    assert.ok(lines.some(l => l.includes('label=ad_#_of_#_#:##') && l.includes('player=inside') &&
+      l.includes('span.atvwebplayersdk-ad-timer-text')));
+    assert.ok(lines.some(l => l.includes('label=w_w_w_#:##')), 'other words become w');
+    const all = lines.join('\n');
+    assert.doesNotMatch(all, /Secret|Garden|Astra|https?:|primevideo/i);
+  } finally { page.close(); }
+});
+
+test('Prime probe: silent without diagnostics', async () => {
+  const page = load2(player(), { diagnostics: false });
+  try {
+    await page.window.document.getElementById('media').play();
+    await tick(3300);
+    assert.ok(!page.messages.some(m => /probe/.test(m.message || '') || m.event === 'label-probe'));
+  } finally { page.close(); }
+});

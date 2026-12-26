@@ -511,6 +511,84 @@
     return null;
   }
 
+  // DEBUG-only Prime evidence probe (diagnostics on, Prime hosts, every frame). Records how live ad
+  // labels, timers and the player boundary are marked up so detection can be fixed from evidence.
+  // Text is reduced to tokens: allowlisted words stay, digits become #, every other word becomes w.
+  // Class names are masked and truncated. Never logs titles, URLs, raw text or account data.
+  var PRIME_PROBE_MS = 3000;
+  var PRIME_PROBE_TEXT = /(^|\s)(ad|ads|advert\w*|sponsored|skip)(\s|$)|\d{1,2}:\d{2}/i;
+  var PRIME_PROBE_WORDS = /^(ad|ads|advertisement|advertisements|sponsored|skip|of|remaining|left|now|in)$/i;
+  var primeProbeAt = 0;
+  var primeProbeSeen = typeof Set === 'function' ? new Set() : null;
+  function primeProbeText(text) {
+    return String(text).trim().split(/\s+/).slice(0, 6).map(function (word) {
+      if (PRIME_PROBE_WORDS.test(word)) return word.toLowerCase();
+      if (/^[\d:·•|\-\/()]+$/.test(word)) return word.replace(/\d/g, '#');
+      return 'w';
+    }).join('_');
+  }
+  function primeProbeClass(node) {
+    if (!node || node.nodeType !== 1) return '-';
+    var cls = typeof node.className === 'string' ? node.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+    cls = cls.replace(/\d+/g, '#').slice(0, 48);
+    if (!/^[A-Za-z_#.\-]*$/.test(cls)) cls = ':c';
+    var id = node.getAttribute('data-testid');
+    return node.tagName.toLowerCase() + (cls ? '.' + cls : '') + (id ? '[t=' + probeAttr(id) + ']' : '');
+  }
+  function primeProbeChain(node, depth) {
+    var chain = [];
+    for (var n = node, k = 0; n && n !== document && k < depth; k++) {
+      chain.push(primeProbeClass(n));
+      n = n.parentElement || (n.getRootNode && n.getRootNode() !== document && n.getRootNode().host) || null;
+    }
+    return chain.join('<');
+  }
+  function primeProbeReport(fields) {
+    if (!primeProbeSeen) return;
+    var line = Object.keys(fields).map(function (key) { return key + '=' + fields[key]; }).join(' ');
+    if (primeProbeSeen.has(line) || primeProbeSeen.size >= 64) return;
+    primeProbeSeen.add(line);
+    if (window === window.top) post({ type: 'debug', message: '[QF-PRIME-ADS] ' + line });
+    else post({ type: 'primeFrameDiagnostic', event: fields.event, detail: line });
+  }
+  function primeLabelProbe() {
+    if (!state.adDiagnostics || typeof location === 'undefined' || !PRIME_HOST.test(location.hostname)) return;
+    var now = Date.now();
+    if (now - primeProbeAt < PRIME_PROBE_MS) return;
+    primeProbeAt = now;
+    var media = [];
+    (function collect(root, depth) {
+      var found = root.querySelectorAll('video, audio');
+      for (var i = 0; i < found.length; i++) media.push(found[i]);
+      if (depth < 4) childShadowRoots(root).forEach(function (shadow) { collect(shadow, depth + 1); });
+    })(document, 0);
+    var playing = media.filter(function (m) { return !m.paused && !m.ended; });
+    primeProbeReport({ event: 'probe-summary', frame: window === window.top ? 'top' : 'child',
+      media: media.length, playing: playing.length, player: state.primePlayer ? 'found' : 'none' });
+    // Player boundary evidence: the ancestors of playing media that no known selector matched.
+    playing.slice(0, 2).forEach(function (m) {
+      if (!primePlayerFor(m)) primeProbeReport({ event: 'probe-media', boundary: 'unmatched', chain: primeProbeChain(m, 6) });
+    });
+    if (!playing.length) return;
+    var reported = 0;
+    (function walk(root, depth) {
+      var nodes = root.querySelectorAll('span, div, p, button, [aria-label]');
+      for (var i = 0; i < nodes.length && i < 4000 && reported < 12; i++) {
+        var el = nodes[i];
+        var aria = (el.getAttribute('aria-label') || '').trim();
+        var own = el.children.length ? '' : (el.textContent || '').trim();
+        var via = aria.length <= 24 && PRIME_PROBE_TEXT.test(aria) ? 'aria' :
+          own.length && own.length <= 24 && PRIME_PROBE_TEXT.test(own) ? 'text' : null;
+        if (!via) continue;
+        reported++;
+        primeProbeReport({ event: 'label-probe', label: primeProbeText(via === 'aria' ? aria : own), via: via,
+          player: !state.primePlayer ? 'none' : primePlayerFor(el) === state.primePlayer ? 'inside' : 'outside',
+          visible: isVisible(el) ? 'yes' : 'no', chain: primeProbeChain(el, 4) });
+      }
+      if (depth < 4) childShadowRoots(root).forEach(function (shadow) { walk(shadow, depth + 1); });
+    })(document, 0);
+  }
+
   // Spotify plays from a media element it never adds to the page, and Prime Video's player keeps its
   // video inside shadow roots; document lookups miss both. Recording the element on play() lets the ad
   // check run at all (QF-PRIME-AD-002). The page's own play() is always called, unchanged.
@@ -1679,6 +1757,7 @@
     if (typeof document === 'undefined' || typeof location === 'undefined') return;
     lastAdCheck = Date.now();
     if (state.primePageSuspended) return;
+    primeLabelProbe();
     if (!hasSkipAdsRule()) {
       // Button mode uses the same media gate: no video or audio on the page means no ad to check.
       if (skipButtonRule() && mightBePlayingAd()) checkSkipButtonAd();

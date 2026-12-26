@@ -2931,6 +2931,13 @@ final class WebModel: NSObject {
                 if let event = body["event"] as? String, allowed.contains(event) {
                     print("[QF-PRIME-ADS] frame=child event=\(event)")
                 }
+                // DEBUG evidence probe: already tokenised by the page; printed only if it is plain, short
+                // and made of the probe's own alphabet, so page text can never reach the log.
+                if let event = body["event"] as? String, ["label-probe", "probe-summary", "probe-media"].contains(event),
+                   let detail = body["detail"] as? String, detail.count <= 400,
+                   detail.range(of: #"^[A-Za-z0-9_#:.<>=\[\]\- |·•/()]*$"#, options: .regularExpression) != nil {
+                    print("[QF-PRIME-ADS] frame=child \(detail)")
+                }
                 #endif
                 return
             }
