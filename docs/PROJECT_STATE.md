@@ -1,5 +1,9 @@
 # Project State
 
+## V6 validation and rounded-content triage (2026-12-25)
+
+The complete Swift suite and the full JS suite are green. The six long-standing `rounded-content.test.js` failures were stale fixtures, not product defects: QF-175 (flush short video), QF-185 (18px LinkedIn cards), and QF-218, which defers Facebook fitting while the document is hidden while jsdom reported a hidden document. What remains is device work and the Fire TV decision.
+
 ## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
 
 V6.17 is blocked on an owner decision; no Fire TV code changed. `Karunakar234/QuietFeedFireTV` does not resolve on GitHub, and the Fire TV app lives in this repo under `QuietFeedFireTV/`. The TV build copies `legacy-filter-assets/FilterEngine.js` (pinned by the 2026-12-05 rollback at owner request), and Prime Video, Netflix and Spotify open their own Fire TV apps (`com.amazon.avod` for Prime). None of the V6 Prime contracts run on Fire TV, and porting the new engine would undo the requested pinning. This Mac also has no Java runtime, so the Kotlin project cannot be built here.

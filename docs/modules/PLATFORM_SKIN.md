@@ -70,7 +70,7 @@ RoundedContent excludes marked Facebook mobile posts from shared margins. For ne
 
 ## Rounded provider content (2026-12-18)
 
-WebModel loads RoundedContent.js at document end for configured provider hosts and their mobile or www variants. CSS applies 22px post corners, 16px tiles and 14px media edges with highlights and shadows. Social feed cards receive 12px gutters outside short video routes. No media cropping, DOM wrapping or playback actions. Native and document fullscreen suspend the treatment. Sensitive routes are excluded. Existing provider-specific skins remain in place.
+WebModel loads RoundedContent.js at document end for configured provider hosts and their mobile or www variants. CSS applies 22px post corners (18px on LinkedIn feed and job cards, QF-185), 16px tiles and 14px media edges with highlights and shadows. Short-video players (Reels, Shorts, TikTok) stay flush with no rounding (QF-175). Social feed cards receive 12px gutters outside short video routes. No media cropping, DOM wrapping or playback actions. Native and document fullscreen suspend the treatment. Sensitive routes are excluded. Existing provider-specific skins remain in place.
 
 ## QF-133 — Conversation search and Messages shortcuts (2026-12-18)
 

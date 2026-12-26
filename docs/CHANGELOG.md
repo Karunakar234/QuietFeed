@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6 validation and rounded-content triage (2026-12-25)
+
+Test fixtures for rounded provider content now match the current design. No app behavior changed.
+
 ## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
 
 Spotify no longer re-mutes an ad you unmuted, and keeps your mute choice after the ad. Hulu, Peacock, Disney+, Max, Paramount+ and Netflix are covered by per-provider safety tests.

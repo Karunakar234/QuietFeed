@@ -1,5 +1,9 @@
 # Test Status
 
+## V6 validation and rounded-content triage (2026-12-25)
+
+Xcode RunAllTests (scheme MyApp) at e4b37ec: 356 tests, 355 passed, 0 failed, 1 skipped (YouTubeObsidianAppearanceProbe, a live-network probe). Bisecting RoundedContent.js history placed the stale fixtures at b87a000 (Reels and TikTok), 2e3ae2e (LinkedIn) and 39ad918 (Facebook fitting, with jsdom `document.hidden` true). The fixtures were updated and a QF-218 hidden-document regression test was added. `npm test` in Tests/js passed 1980/1980 with 0 skipped.
+
 ## V6 final native validation (2026-12-25)
 
 Xcode BuildProject (build for testing, scheme MyApp) succeeded at 1684b76. RunSomeTests passed 13/13: PrimeUILeaseTests 3/3 and PlaybackContinuityTests 10/10, with 0 failed and 0 skipped. The full Swift suite was not run in this session.
