@@ -4,13 +4,9 @@
 
 Run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md), starting with a diagonal scrub on the affected provider. Compare native, HTML and faux fullscreen before extending provider selectors.
 
-## Sapphire platform rim (2026-12-26)
-
-Finish QF-UI-029. Under the Home whale, the glass platform's rim reads as a thick, bright white band; the reference (docs/prompts/sapphire/home.jpg) shows a thin, clear iridescent rim. Shader and wall-thickness changes made no visible difference.
-
-Find the white source first: render the scene offscreen, or in a DEBUG preview, with the wall, floor, lower bevel and the three rim rings hidden one at a time. Then fix only that part and confirm in the simulator.
-
 ## Sapphire accessibility follow-up (2026-12-26)
+
+On the next simulator or device pass, also look at the clear platform rim (QF-UI-029) in the running app.
 
 The simulator pass is done. Still open:
 - real VoiceOver over Home, Library (QF-UI-027), Blocking and Stats; the simulator's VoiceOver row did not open, so use a device;

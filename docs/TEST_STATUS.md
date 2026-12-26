@@ -1,5 +1,24 @@
 # Test Status
 
+## Platform glass (2026-12-26)
+
+- **Build:** succeeded.
+- **Swift:** SapphireHeroQuality and HomeDashboard, 35 of 35 passed.
+- **JS:** 1,903 of 1,903 passed across 41 of 42 files. `prime-video-ads.test.js` was not run.
+
+**Offscreen SceneKit renders** (RunCodeSnippet, `SCNRenderer.snapshot`, full quality):
+- Hiding all platform glass removed the white band.
+- Hiding any single part (wall, floor, bevel or rings) did not.
+- These made no difference:
+  - roughness;
+  - removing emission;
+  - the shader alone;
+  - unlit lighting alone;
+  - lower opacity alone.
+- Unlit glass with the clear blue premultiplied tint gave a thin, clear rim, both in the whale scene and in the headphones scene.
+
+Not yet viewed in the running app on the simulator.
+
 ## Headphones model and platform rim (2026-12-26)
 
 - **Build:** succeeded.

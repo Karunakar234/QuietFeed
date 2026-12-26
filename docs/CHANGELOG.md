@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Platform glass (2026-12-26)
+
+The hero platform glass is unlit, mostly clear blue and premultiplied, so it reads as a thin iridescent rim like the reference.
+
 ## Headphones model (2026-12-26)
 
 The Listen hero's headphones now have a curved headband (finer path tessellation), rounded end yokes and filled ear cushions.

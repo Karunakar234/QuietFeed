@@ -1,5 +1,9 @@
 # Project State
 
+## Platform rim fixed (2026-12-26)
+
+QF-UI-029 is resolved in offscreen renders: the glass platform under the whale and the headphones is now a thin, clear rim instead of a white pedestal. Not yet seen in the simulator app.
+
 ## Headphones model fixed; platform rim open (2026-12-26)
 
 The Listen headphones now have a smooth headband and solid ear cups, confirmed in the simulator. The bright white platform rim under the whale is still open (QF-UI-029). Two tuning attempts made no visible change and were reverted.
