@@ -7,7 +7,7 @@ Debug build at 0614f26, Standard mode, engine bytes=135165 (sha256 0cbc5a00…, 
 - Started over: `rule-click` at t=0s, `playing t=0s`, then `ad-start … countdown=37s position=pre-roll` and `ad=yes media=untouched attempted=no`. Next came `stalled ad=yes t=9s ready=4 buffered=326s` (no `deadlock-suspect`, so no "Playback stuck" banner), then `ad-end lasted=37s content=playing`, and a user pause at t=52s.
 - No seek, skip or fast-forward by the engine.
 
-User report: "first ad came and stop at 10 seconds". That matches the `stalled` event at t=9s, but whether the picture froze and for how long is not yet confirmed. D01 stays open.
+User report: "first ad came and stop at 10 seconds". That matches the `stalled` event at t=9s, but whether the picture froze and for how long is not yet confirmed. Follow-up from the user: the entire ad was watched, and the show then played. **D01 (Standard): pass.** The ad was detected, nothing was pressed or written to the media, and content followed. Acceleration (`-QFPrimeExperimentalAcceleration`) was not run.
 
 ## Facebook feed dialogs clear card clipping (2026-12-25)
 

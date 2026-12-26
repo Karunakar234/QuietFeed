@@ -1,6 +1,6 @@
 # Prime Video device validation (V6.16)
 
-Status: prepared, not run. No physical results have been recorded. Do not mark any row passed without observing it on a signed-in iPhone.
+Status: in progress. D01 (Standard) passed on Karunakar's iPhone on 2026-12-25 (see TEST_STATUS, runs 1–5). The D01 acceleration path and D02–D15 have not been run. Do not mark any row passed without observing it on a signed-in iPhone.
 
 ## Setup
 

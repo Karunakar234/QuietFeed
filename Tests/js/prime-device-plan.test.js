@@ -14,7 +14,10 @@ test('device plan covers every V6.16 acceptance scenario', () => {
   }
 });
 
-test('device plan records no results until a device run is documented', () => {
-  assert.match(doc, /Status: prepared, not run/);
+test('device plan claims only rows backed by a documented device run', () => {
+  // D01 (Standard) was observed on 2026-12-25; every other row must still read as not run.
+  assert.match(doc, /Status: in progress\. D01 \(Standard\) passed .* D02–D15 have not been run/);
+  const status = fs.readFileSync(path.join(__dirname, '../../docs/TEST_STATUS.md'), 'utf8');
+  assert.match(status, /\*\*D01 \(Standard\): pass\.\*\*/);
   assert.match(plan, /\| V6\.16 \| device \|/, 'V6.16 stays device until physical evidence exists');
 });

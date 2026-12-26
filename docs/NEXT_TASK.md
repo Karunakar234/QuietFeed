@@ -2,7 +2,7 @@
 
 ## V6 completion: final validation and owner decisions (2026-12-25)
 
-1. V6.16 on a signed-in iPhone: `docs/modules/PRIME_DEVICE_VALIDATION.md` D01–D15.
+1. V6.16 on a signed-in iPhone: D01 (Standard) passed on 2026-12-25. Continue with D02–D15 in `docs/modules/PRIME_DEVICE_VALIDATION.md`. D11 (user pause), D05 (interruptions), D08 (PiP) and D15 (YouTube unchanged) need no special ad, so start there.
 2. V6.18 device evidence per provider (Hulu, Peacock, Disney+, Max, Paramount+, Netflix, Spotify): a real Skip Ad press, no programme skips, no media writes, and the Spotify mute choice kept.
 
 ## V6.16 Real device validation (2026-12-25)
