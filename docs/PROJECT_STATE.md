@@ -1,5 +1,11 @@
 # Project State
 
+## Live Sapphire Home (2026-12-26)
+
+On iOS the existing liveWhale preference now defaults to true. Explicit preferences and reduced-effects fallbacks still apply. Listen and music previews share a SceneKit headphone model. The separate preview pauses the Home renderer. Drag the Home arc to stage a resume point for the displayed title, then press Play. Highlight options can reset the selection. This uses the existing provider restore path, so the provider must accept seeking. The five-tab decision stands.
+
+Check on device with live and still preferences, VoiceOver, Reduce Motion, Low Power, a real history item including a restart at zero, and the Listen preview. Compare against the reference boards before claiming visual parity. The provider changes style existing controls and artwork. They do not supply custom cinematic scenes to every service.
+
 ## Sapphire accessibility pass (2026-12-26)
 
 Simulator pass (owner-approved, iPhone 18 Pro) at Increase Contrast + AX3, in dark mode and with Reduce Visual Effects. Fixes:

@@ -168,9 +168,20 @@ private struct SapphireStage: UIViewRepresentable {
             surface.lightingModel = .constant
             surface.diffuse.contents = artwork
             let edge = SCNMaterial()
+            edge.lightingModel = .physicallyBased
             edge.diffuse.contents = UIColor.systemIndigo
-            edge.emission.contents = UIColor.systemBlue.withAlphaComponent(0.4)
-            slab.materials = [surface, edge, surface, edge, edge, edge]
+            edge.roughness.contents = 0.15
+            edge.metalness.contents = 0.22
+            edge.shaderModifiers = [.surface: SapphireHeroBuilder.crystalSurface]
+            edge.setValue(NSNumber(value: 0.9), forKey: "glint")
+            // A separate beveled substrate catches light beyond the artwork
+            // without layering a transparent face over the cover.
+            let backing = SCNBox(width: 3.45, height: 2.19, length: 0.10, chamferRadius: 0.045)
+            backing.materials = [edge]
+            let rim = SCNNode(geometry: backing)
+            rim.position.z = -0.145
+            exhibit.addChildNode(rim)
+            slab.materials = [surface, edge, edge, edge, edge, edge]
             let node = SCNNode(geometry: slab)
             node.name = "media"
             exhibit.addChildNode(node)

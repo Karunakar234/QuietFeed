@@ -185,11 +185,11 @@ struct HomeScreen: View {
     @ViewBuilder private var heroArtwork: some View {
         #if os(iOS)
         if liveWhale && channel == .listen {
-            SapphireHeroScene(active: session.platform == nil, pulse: heroPulse, headphones: true)
+            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse, headphones: true)
                 .aspectRatio(1.3, contentMode: .fit)
                 .clipped()
         } else if liveWhale {
-            SapphireHeroScene(active: session.platform == nil, pulse: heroPulse)
+            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse)
                 .aspectRatio(1.3, contentMode: .fit)
                 .clipped()
         } else {
@@ -295,6 +295,11 @@ struct HomeScreen: View {
                     .accessibilityLabel(saved ? "Open Watch Later" : "Add to Watch Later")
                 }
                 Menu {
+                    if let item, selectedTime(item) != nil {
+                        Button("Reset resume position", systemImage: "arrow.counterclockwise") {
+                            pendingResume = nil
+                        }
+                    }
                     #if os(iOS)
                     Button("3D Preview", systemImage: "cube.transparent") {
                         preview3D = SapphirePreview(title: item?.title ?? "Sapphire",

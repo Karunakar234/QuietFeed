@@ -68,7 +68,7 @@ test('iPhone exposes separate 3D preview actions without a second provider playe
 
 test('Home defaults to live geometry and pauses the scene when hidden', () => {
   const scene = read('Screens/SapphireHeroScene.swift');
-  assert.match(home,/SapphireHeroScene\(active: session.platform == nil, pulse: heroPulse\)/);
+  assert.match(home,/SapphireHeroScene\(active: session.platform == nil && preview3D == nil, pulse: heroPulse\)/);
   assert.match(home,/private var liveWhale = true/);
   assert.match(home,/if liveWhale \{[\s\S]*?\} else \{\s+cinematicWhale/);
   assert.match(home,/Image\("SapphireHero"\)\.resizable\(\)\.scaledToFit\(\)/);
@@ -289,4 +289,16 @@ test('Resume selection is scoped to one item and honours existing routing checks
   assert.match(home, /pendingResume == nil && rotateHighlights/);
   assert.match(home, /openHistory\(item, start: selectedTime\(item\)\)/);
   assert.match(home, /private func openHistory[\s\S]*?PlaybackHistoryItem.visible[\s\S]*?resumePosition: start \?\? item.position/);
+});
+
+test('WebKit restores explicit zero for on-demand media only and leaves missing times alone', () => {
+  const model = read('Web/WebModel.swift');
+  const start = model.indexOf('(function () {', model.indexOf('if restorePlaybackAfterLoad {'));
+  const source = model.slice(start,model.indexOf('})();',start) + 5);
+  for (const [startAt,duration,expected] of [[0,100,0], [0,Infinity,32], [-1,100,32], [48,100,48]]) {
+    const media = {readyState: 1, currentTime: 32, duration, pause() {}};
+    const script = source.replaceAll('\\(position)', String(startAt)).replaceAll('\\(shouldPlay)', 'false');
+    new Function('document',script)({querySelector: () => media});
+    assert.equal(media.currentTime,expected);
+  }
 });

@@ -3323,7 +3323,8 @@ extension WebModel: WKNavigationDelegate {
         if primeUnfilteredComparison { restorePlaybackAfterLoad = false }
         if restorePlaybackAfterLoad {
             restorePlaybackAfterLoad = false
-            let position = playbackPosition ?? 0
+            // A deliberate seek to the start differs from an absent restore point.
+            let position = playbackPosition.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? -1
             let shouldPlay = playbackWasPlaying
             webView.evaluateJavaScript("""
             (function () {
@@ -3334,7 +3335,7 @@ extension WebModel: WKNavigationDelegate {
                   if (++attempts < 20) setTimeout(restore, 250);
                   return;
                 }
-                if (Number.isFinite(\(position)) && \(position) > 0) {
+                if (\(position) > 0 || (\(position) === 0 && Number.isFinite(media.duration) && media.duration > 0)) {
                   try { media.currentTime = \(position); } catch (e) {}
                 }
                 if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
