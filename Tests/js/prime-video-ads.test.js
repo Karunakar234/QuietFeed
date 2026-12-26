@@ -2079,3 +2079,90 @@ test('Prime strategy: with ad handling turned off nothing acts, in any mode', as
     } finally { page.close(); }
   }
 });
+
+// V6.13 independent capability quarantine: provider faults disable one capability for this document.
+function nextBreak(page) {
+  endAd(page);
+  return tick(1250).then(() => { restartAd(page); return tick(1250); });
+}
+function muteWrites(page, behaviour) {
+  let muted = false;
+  const counter = { writes: 0 };
+  Object.defineProperty(page.media, 'muted', { configurable: true, get: () => muted, set(value) {
+    if (value) counter.writes++;
+    if (value && behaviour === 'throw') throw new Error('rejected');
+    if (value && behaviour === 'ignore') return;
+    muted = value;
+  }});
+  return counter;
+}
+
+for (const behaviour of ['throw', 'ignore']) {
+  test('Prime quarantine: a Conceal mute that ' + behaviour + 's is not retried on later breaks', async () => {
+    const page = modePlayer('conceal');
+    try {
+      endAd(page);
+      await tick(1250);
+      const mute = muteWrites(page, behaviour);
+      restartAd(page);
+      await tick(1250);
+      assert.equal(mute.writes, 1);
+      assert.equal(page.msgs('primeAdCover').at(-1).active, true, 'the cover still works');
+      await nextBreak(page);
+      assert.equal(mute.writes, 1, 'the failed capability stays off in this document');
+      assert.equal(page.msgs('primeAdCover').at(-1).active, true, 'other capabilities are unaffected');
+      assert.ok(primeLines(page).some(l => l.includes('capability-quarantined') && l.includes('capability=mute')));
+    } finally { page.close(); }
+  });
+}
+
+test('Prime quarantine: a mute that freezes the ad is not repeated on the next break', { timeout: 30000 }, async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(8500); // no progress: past the 6 s mute stall limit
+    assert.equal(page.media.muted, false);
+    endAd(page);
+    await tick(1250);
+    page.media.currentTime += 5; // content plays again, so the next break is not frozen
+    page.media.dispatchEvent(new page.window.Event('timeupdate'));
+    restartAd(page);
+    await tick(1250);
+    assert.equal(page.media.muted, false, 'the next break is covered but not muted');
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+  } finally { page.close(); }
+});
+
+test('Prime quarantine: a failed Strict pause is not retried and Skip still works', async () => {
+  const page = modePlayer('strict');
+  try {
+    let attempts = 0;
+    page.media.pause = () => { attempts++; throw new Error('rejected'); };
+    await tick(1250);
+    assert.equal(attempts, 1);
+    await nextBreak(page);
+    assert.equal(attempts, 1, 'no second pause in this document');
+    const button = page.document.createElement('button');
+    button.textContent = 'Skip Ad';
+    let clicks = 0;
+    button.onclick = () => clicks++;
+    page.media.parentElement.append(button);
+    await tick(1250);
+    assert.equal(clicks, 1);
+  } finally { page.close(); }
+});
+
+test('Prime quarantine: a user unmute is an override, not a provider fault', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    userSets(page, page.media, { muted: false });
+    await nextBreak(page);
+    assert.equal(page.media.muted, true, 'the next break is muted again');
+    assert.ok(!primeLines(page).some(l => l.includes('capability-quarantined')));
+  } finally { page.close(); }
+  const fresh = modePlayer('conceal');
+  try {
+    await tick(1250);
+    assert.equal(fresh.media.muted, true, 'a fresh document starts clean');
+  } finally { fresh.close(); }
+});

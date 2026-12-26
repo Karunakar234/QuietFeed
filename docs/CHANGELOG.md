@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.13 Prime failure quarantine (2026-12-25)
+
+If Prime Video rejects muting or pausing during an ad, QuietFeed stops trying that action on later ads on the page, and Skip keeps working.
+
 ## V6.12 Prime digital twin (2026-12-25)
 
 Added a local, offline Prime Video playback simulator for comparing ad-handling policies before any change ships.

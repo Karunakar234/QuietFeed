@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.13 Prime failure quarantine (2026-12-25)
+
+Five new quarantine fixtures were added. Four failed against 499613f: mute throws, mute ignored, mute freeze and Strict pause throws. The user-override and fresh-document guard passed on the baseline. One new fixture first failed because the test itself was frozen (jsdom media never advanced); it was corrected to advance content between breaks. After the fix, prime-video-ads, prime-settings-bridge and prime-twin passed 158/158.
+
 ## V6.12 Prime digital twin (2026-12-25)
 
 Tests/js/prime-twin.test.js passed 6/6. It checks sanitized scenarios, identical traces for the same seed under all five policies, zero commands for observe-only, zero violations and zero false actions for every policy over seeds 1–12, and that shadow candidates are gated. A negative control, an engine patched to skip the Conceal mute restore, was caught as `muted-after-ad`. These are simulated results only.

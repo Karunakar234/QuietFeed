@@ -1,5 +1,10 @@
 # Ad Handling
 
+## V6.13 Prime failure quarantine (2026-12-25)
+
+- `state.primeQuarantine = { mute, pause }`, set via `primeQuarantine(capability, reason)`, which logs `capability-quarantined`. Mute is quarantined on a thrown write (`request-failed`), a write that reads back as not muted (`ignored`), or a mute stall (`no-progress`). Pause is quarantined on a throw or on being ignored by the same connected player with the same source; a replacement is not a fault. `primeAccelerationQuarantined` is unchanged. A user `volumechange` override never quarantines.
+- WebModel's DEBUG child-frame diagnostic allowlist adds `capability-quarantined` and `ad-segment`.
+
 ## V6.12 Prime digital twin (2026-12-25)
 
 - Twin (`Tests/js/twin/prime-twin.js`, test-only, never bundled): `scenario(seed)` generates one to three breaks with segments, Skip timing and disturbances: pause, unmute, rate reset, gap, hide, Watch ad, Show player and title change. `replay(script, policy)` uses virtual `setTimeout`, `setInterval`, `Date.now` and `performance.now`. It checks for play without Watch ad, a pressed non-ad Skip, muted or wrong-rate content 3 s after an ad, intervention while hidden, seeks, and pauses outside Strict. `shadow(trace, candidate)` only returns would-be commands. `accept` rejects a candidate that adds false actions or violations.

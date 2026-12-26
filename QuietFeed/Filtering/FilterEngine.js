@@ -48,6 +48,8 @@
     primeBreak: { phase: 'idle', ad: null },
     // Document-local. Never suppress official controls or persist failures across loads.
     primeAccelerationQuarantined: false,
+    // V6.13: provider faults disable one capability for this document only.
+    primeQuarantine: { mute: false, pause: false },
     primeFrameID: null,
     primeSettingsRevision: -1,
     primePendingSettings: null,
@@ -819,6 +821,11 @@
       default: return current;
     }
   }
+  function primeQuarantine(capability, reason) {
+    if (state.primeQuarantine[capability]) return;
+    state.primeQuarantine[capability] = true;
+    primeLog({ event: 'capability-quarantined', capability: capability, reason: reason });
+  }
   function primeRelease(reason) {
     primeEndAd(reason, 'release');
   }
@@ -993,14 +1000,20 @@
     }
     // An ad may be detected before the player starts. Wait for actual playback,
     // and remember the exact element paused by this mode.
-    if (ad.mode === 'strict' && !ad.stopped && media && !media.paused && !hidden) {
+    if (ad.mode === 'strict' && !ad.stopped && !state.primeQuarantine.pause && media && !media.paused && !hidden) {
       if (!window.crypto || typeof window.crypto.randomUUID !== 'function') return;
       ad.stopID = window.crypto.randomUUID();
       ad.stoppedMedia = media;
       ad.stoppedPlayer = state.primePlayer;
       ad.stoppedSource = media.currentSrc;
-      try { media.pause(); } catch (e) { if (state.primeBreak.ad === ad) primeRelease('pause-failed'); return; }
+      try { media.pause(); } catch (e) {
+        primeQuarantine('pause', 'request-failed');
+        if (state.primeBreak.ad === ad) primeRelease('pause-failed');
+        return;
+      }
       if (state.primeBreak.ad !== ad) return;
+      // Ignored by the same, still-connected player: a provider fault, not a replacement.
+      if (!media.paused && media.isConnected && media.currentSrc === ad.stoppedSource) primeQuarantine('pause', 'ignored');
       if (!media.paused || !media.isConnected || media.ended || media.currentSrc !== ad.stoppedSource ||
           !primeOwnsAction(media, ad.stoppedPlayer)) {
         primeRelease('pause-invalidated');
@@ -1031,12 +1044,20 @@
         return false;
       });
     }
-    if (ad.mode === 'conceal' && media && !ad.muteReverted) {
+    if (ad.mode === 'conceal' && media && !ad.muteReverted && !state.primeQuarantine.mute) {
       if (!ad.saved.some(function (x) { return x.media === media; })) {
         var entry = { media: media, muted: media.muted, userOwned: false };
         ad.saved.push(entry);
         try { media.muted = true; } catch (e) {
+          primeQuarantine('mute', 'request-failed');
           primeRestoreAudio(ad);
+          ad.muteReverted = true;
+        }
+        if (!ad.muteReverted && !media.muted) {
+          // Read back at once: a silently ignored write is a provider fault (a user change arrives later).
+          primeQuarantine('mute', 'ignored');
+          ad.saved.forEach(function (x) { primeForgetSaved(x, false); });
+          ad.saved = [];
           ad.muteReverted = true;
         }
         if (!ad.muteReverted) {
@@ -1058,6 +1079,7 @@
         primeRestoreAudio(ad);
         ad.muteReverted = true;
         primeLog({ event: 'mute-reverted', reason: 'no-progress' });
+        primeQuarantine('mute', 'no-progress');
       }
     }
     // A frozen ad must not stay hidden behind the cover until STALE_AD_MS: reveal the player for this break,
