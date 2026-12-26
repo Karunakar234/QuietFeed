@@ -1,5 +1,9 @@
 # Ad Handling
 
+## V6.05 Prime settings delivery (2026-12-25)
+
+WebModel reserves a revision via beginPrimeSettings before sending syncPrimeSettings. Main documents use the main target and may receive serialized rules. Children require their registered UUID and receive mode and activation only. The Swift task checks its revision, frame ownership and a two-second ContinuousClock deadline before dispatch. The receiving page independently allows two seconds from reservation using performance.now(). These are separate local bounds, not an end-to-end latency guarantee. One ticket and a revision high-water mark per document prevent replay. A newer reservation supersedes the previous one. pagehide cancels the reservation and retires the child ID. Foreground and cache restoration reconcile current settings. Tickets prevent stale delivery and do not authenticate page code.
+
 ## V6.04 Prime action validation (2026-12-25)
 
 The Prime engine resolves a single playing media element in known player boundaries, or a unique paused candidate if none plays. Conflicts suspend action and release owned effects. Controls and labels must belong to the same nearest recognized player. Enabled controls are counted across selectors and plain text, including discovered open shadow roots. Hidden ancestors and disabled shadow hosts disqualify controls. Before acting, recheck the transaction, player, media source, evidence and selected control. Keep testing provider markup changes and shadow-root cache timing on device.

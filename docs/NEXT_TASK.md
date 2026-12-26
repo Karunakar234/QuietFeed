@@ -2,9 +2,9 @@
 
 Independent fixture work: Reddit menu recovery is covered. Triage the six remaining failures in `rounded-content.test.js` on the Facebook width and clipping fixtures, the LinkedIn card radius, and the Facebook, Instagram and TikTok edge-to-edge video expectations. Check each expectation against documented design before changing behavior.
 
-## V6.04 Prime action validation (2026-12-25)
+## V6.05 Prime settings delivery (2026-12-25)
 
-Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.05. Inspect current WebModel and frame lifecycle support before extending the bridge. Test duplicate, late and out-of-order commands and hard deadlines. Preserve the current Standard and experimental mode selection.
+Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.06. Test a source change on a retained video, delayed UI actions, navigation and manual pause during interruption recovery. On a supported Apple host verify the V6.05 bridge with frame navigation, rule changes during backgrounding and a cached page restore.
 
 ## Prime Video playback safeguards (2026-12-25)
 

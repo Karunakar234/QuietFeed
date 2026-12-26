@@ -1,5 +1,9 @@
 # Project State
 
+## V6.05 Prime settings delivery (2026-12-25)
+
+V6.05 settings delivery is checked in JS fixtures. WebModel and the injected engine use two-step delivery with separate monotonic deadlines, one reservation per document and a 16-child registry. The active Standard and experimental modes are unchanged. Native compilation and physical WebKit delivery remain unverified.
+
 ## V6.04 Prime action validation (2026-12-25)
 
 Prime page actions now require one media owner, scoped ad evidence and an unambiguous eligible control for Skip. V6.04 is fixture-checked. Live Prime behavior, including CPU cost of repeated ownership checks, remains unverified. Native bridge ordering is next.

@@ -448,28 +448,56 @@ final class WebModel: NSObject {
     @ObservationIgnored private var primeKnownFrames: [UUID: WKFrameInfo] = [:]
     @ObservationIgnored private var primeSettingsRevision = 0
 
-    private func syncPrimeFrame(_ frame: WKFrameInfo, id: UUID) {
+    @ObservationIgnored private var primeMainRulesPending = false
+
+    // A single revision covers the main page and the bounded set of child frames.
+    // A queued task must still own its frame after each WebKit suspension.
+    private func syncPrimeFrame(_ frame: WKFrameInfo?, id: UUID?) {
         let revision = primeSettingsRevision
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         Task { @MainActor [weak self] in
-            guard let self, self.primeSettingsRevision == revision,
-                  self.primeKnownFrames[id] != nil else { return }
-            let mode = self.primeRequestedAdMode
-            let enabled = self.navGuard.rules.contains { $0.action == FilterRule.Action.skipAds }
+            guard let self, !self.hasShutdown, !self.primeUnfilteredComparison,
+                  self.primeSettingsRevision == revision, ContinuousClock.now < deadline,
+                  let host = self.webView.url?.host,
+                  self.navGuard.isTrustedMessageOrigin(host: host, isMainFrame: true) else { return }
+            if let id, self.primeKnownFrames[id] !== frame { return }
+            let target = id?.uuidString.lowercased() ?? "main"
             do {
-                _ = try await self.webView.callAsyncJavaScript(
-                    "window.__stillfeed && window.__stillfeed.syncPrimeSettings(mode, enabled, revision);",
-                    arguments: ["mode": mode, "enabled": enabled, "revision": revision],
+                let response = try await self.webView.callAsyncJavaScript(
+                    "return window.__stillfeed?.beginPrimeSettings(revision, frameID) ?? null;",
+                    arguments: ["revision": revision, "frameID": target],
                     in: frame, contentWorld: .page)
-            } catch {
-                if self.primeSettingsRevision == revision {
-                    self.primeKnownFrames.removeValue(forKey: id)
+                guard let ticket = response as? String, UUID(uuidString: ticket) != nil,
+                      !self.hasShutdown, self.primeSettingsRevision == revision,
+                      ContinuousClock.now < deadline, self.webView.url?.host == host else { return }
+                if let id, self.primeKnownFrames[id] !== frame { return }
+                let rules = self.navGuard.rules
+                var payload: [String: Any] = [
+                    "mode": self.primeRequestedAdMode,
+                    "enabled": rules.contains { $0.action == FilterRule.Action.skipAds },
+                    "revision": revision, "ticket": ticket, "rulesJSON": NSNull()
+                ]
+                if id == nil && self.primeMainRulesPending {
+                    payload["rulesJSON"] = Self.json(rules)
                 }
+                let result = try await self.webView.callAsyncJavaScript(
+                    "return window.__stillfeed?.syncPrimeSettings(mode, enabled, revision, ticket, rulesJSON) ?? false;",
+                    arguments: payload, in: frame, contentWorld: .page)
+                if id == nil, self.primeSettingsRevision == revision, result as? Bool == true {
+                    self.primeMainRulesPending = false
+                }
+            } catch {
+                // A transient failure cannot evict a live frame. Reconcile on foreground
+                // or the next settings change. Gone and navigation still clear ownership.
+                return
             }
         }
     }
 
     private func syncKnownPrimeFrames() {
+        guard platform.id == "amazon_prime", !primeUnfilteredComparison, !hasShutdown else { return }
         primeSettingsRevision += 1
+        syncPrimeFrame(nil, id: nil)
         for (id, frame) in primeKnownFrames { syncPrimeFrame(frame, id: id) }
     }
 
@@ -1128,7 +1156,6 @@ final class WebModel: NSObject {
     /// Keep official Skip as the default; allow an explicit DEBUG comparison.
     func configurePrimeSkipOnly() {
         guard platform.id == "amazon_prime", !primeUnfilteredComparison else { return }
-        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.setPrimeAdMode('\(primeRequestedAdMode)');")
         syncKnownPrimeFrames()
     }
 
@@ -1959,6 +1986,7 @@ final class WebModel: NSObject {
         guard !hasShutdown else { return }
         logPrimeLifecycle("app-active")
         isApplicationActive = true
+        if platform.id == "amazon_prime" { syncKnownPrimeFrames() }
         // Foregrounding must mirror SwiftUI's player state. This only toggles page styling;
         // it does not navigate, replace the media element, or disturb playback state.
         backgroundGeneration += 1
@@ -2129,6 +2157,7 @@ final class WebModel: NSObject {
     func updateRules(_ rules: [FilterRule]) {
         navGuard = NavigationGuard(platform: platform, rules: rules)
         if platform.id == "amazon_prime" {
+            primeMainRulesPending = true
             syncKnownPrimeFrames()
         }
         diagnostics.enabledFilterNames = rules.map(\.title)
@@ -2136,7 +2165,9 @@ final class WebModel: NSObject {
         controller.removeAllUserScripts()
         installScripts(rules, into: controller)
         guard !primeUnfilteredComparison else { return }
-        webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.update(\(Self.json(rules)));")
+        if platform.id != "amazon_prime" {
+            webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.update(\(Self.json(rules)));")
+        }
         if SiteBarSlot.forPlatform(platform.id) != nil {
             let enabled = anchorEnabled(rules)
             webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.setEnabled(\(enabled));")
@@ -2886,7 +2917,7 @@ final class WebModel: NSObject {
                 return
             }
             if type == "primeFrameReady" {
-                guard primeKnownFrames[id] != nil || primeKnownFrames.count < 16 else { return }
+                guard primeKnownFrames[id] == nil, primeKnownFrames.count < 16 else { return }
                 primeKnownFrames[id] = message.frameInfo
                 syncPrimeFrame(message.frameInfo, id: id)
                 return
@@ -2961,6 +2992,11 @@ final class WebModel: NSObject {
             guard message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false
             if active != adNoticeActive { adNoticeActive = active }
+        case "primeSettingsRefresh":
+            guard message.webView === webView, message.frameInfo.isMainFrame,
+                  platform.id == "amazon_prime", message.frameInfo.securityOrigin.protocol == "https" else { return }
+            primeMainRulesPending = true
+            syncKnownPrimeFrames()
         case "primeStall":
             guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
             let active = (body["active"] as? Bool) ?? false

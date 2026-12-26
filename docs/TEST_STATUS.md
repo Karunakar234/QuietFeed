@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.05 Prime settings delivery (2026-12-25)
+
+Based on 1a1163d0. Six bridge regressions failed on baseline. Node 24 and jsdom passed all eight prime-settings-bridge cases including the exact JavaScript bodies embedded in WebModel. The first parallel Prime fixture run passed 98 of 100. Two timing-sensitive concealment checks failed. Both affected groups passed unchanged at lower concurrency (7/7 and 14/14), yielding 100 distinct passing Prime fixtures. Both phase selector tests passed. FilterEngine passed node --check and tree-sitter-swift parsed WebModel without syntax errors. No Swift type check, Xcode build, full provider suite or live device run.
+
 ## V6.04 Prime action validation (2026-12-25)
 
 Baseline 04b63b29. Six new regressions failed against the baseline. The final Node 24 / jsdom run of Tests/js/prime-video-ads.test.js passed 100 cases in disjoint name groups, including nine new action-validation fixtures. Both v6-plan.test.js cases passed and the selector printed V6.05. Zero failed or skipped. FilterEngine.js passed node --check. No full cross-provider suite, Xcode build or signed-in device validation.

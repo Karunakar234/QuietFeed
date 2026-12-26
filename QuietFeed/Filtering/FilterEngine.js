@@ -50,6 +50,7 @@
     primeAccelerationQuarantined: false,
     primeFrameID: null,
     primeSettingsRevision: -1,
+    primePendingSettings: null,
     primeEnabledOverride: null,
     primePlayer: null,
     primeMedia: null,
@@ -2119,11 +2120,32 @@
       if (!PRIME_HOST.test(location.hostname) || !state.primeBreak.ad || state.primeBreak.ad.mode !== 'conceal') return;
       primeRelease('user-reveal');
     },
-    // Native settings are revisioned so a delayed frame command cannot override a newer choice.
-    syncPrimeSettings: function (mode, enabled, revision) {
-      if (!PRIME_HOST.test(location.hostname) || typeof enabled !== 'boolean' ||
-          !Number.isSafeInteger(revision) || revision <= state.primeSettingsRevision) return;
+    // Reserve one document-local command. Native and page clocks have independent
+    // deadlines. Neither a duplicate request nor a heartbeat extends this one.
+    beginPrimeSettings: function (revision, frameID) {
+      if (state.primePageSuspended || !PRIME_HOST.test(location.hostname) ||
+          !Number.isSafeInteger(revision) || revision <= state.primeSettingsRevision ||
+          !frameID || frameID !== (window === window.top ? 'main' : state.primeFrameID) ||
+          !window.crypto || typeof window.crypto.randomUUID !== 'function') return null;
+      var ticket = window.crypto.randomUUID();
       state.primeSettingsRevision = revision;
+      state.primePendingSettings = { ticket: ticket, expires: performance.now() + 2000 };
+      return ticket;
+    },
+    syncPrimeSettings: function (mode, enabled, revision, ticket, rulesJSON) {
+      var pending = state.primePendingSettings;
+      if (!pending || state.primePageSuspended || revision !== state.primeSettingsRevision ||
+          ticket !== pending.ticket) return false;
+      // Consume before parsing or dispatching. Invalid payloads cannot be replayed.
+      state.primePendingSettings = null;
+      if (performance.now() >= pending.expires || typeof enabled !== 'boolean' ||
+          ['standard', 'conceal', 'strict', 'accelerate'].indexOf(mode) < 0) return false;
+      var raw;
+      if (rulesJSON !== undefined && rulesJSON !== null) {
+        if (window !== window.top || typeof rulesJSON !== 'string') return false;
+        try { raw = JSON.parse(rulesJSON); } catch (e) { return false; }
+        if (!Array.isArray(raw)) return false;
+      }
       state.primeEnabledOverride = enabled;
       window.__stillfeed.setPrimeAdMode(mode);
       if (!enabled) {
@@ -2132,7 +2154,9 @@
         state.primeSkipUnconfirmed = false;
         state.lastSkipAt = 0;
       } else hookPlayedMedia();
-      updateAdSkipping();
+      if (raw) { unhideAll(); apply(raw); }
+      else updateAdSkipping();
+      return true;
     },
     // The person chose "Watch ad" after a Strict stop: play again; this ad is not paused a second time.
     primeResume: function (stopID) {
@@ -2171,7 +2195,11 @@
       apply(raw);
       primeFrameReady();
       window.addEventListener('pageshow', function () {
+        var restored = state.primePageSuspended;
         state.primePageSuspended = false;
+        if (restored && window === window.top && PRIME_HOST.test(location.hostname)) {
+          post({ type: 'primeSettingsRefresh' });
+        }
         state.primeFrameLastReport = 0;
         primeFrameReady();
         if (PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
@@ -2185,6 +2213,7 @@
       window.addEventListener('pagehide', function () {
         if (PRIME_HOST.test(location.hostname)) {
           state.primePageSuspended = true;
+          state.primePendingSettings = null;
           if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
           state.adCheckTimer = null;
           state.adStartedAt = 0;
@@ -2199,6 +2228,7 @@
         }
         primeEndAd('leave');
         if (window !== window.top && state.primeFrameID && PRIME_HOST.test(location.hostname)) post({ type: 'primeFrameGone', frameID: state.primeFrameID });
+        state.primeFrameID = null;
         if (/(^|\.)spotify\.com$/.test(location.hostname)) restoreMedia();
       });
       // Scroll does not bubble, so capture on document to see the nested scrollers used by
