@@ -48,6 +48,13 @@ MediaIdentityRepair updates recognizable legacy keys and collection membership i
 
 **Implementation:** SwiftData models and pure merge/search/smart logic live in `SavedLibrary.swift`; canonical URL/title logic in `WatchLater.swift`; versioned import/export in `LibraryArchive.swift`; UI in `UniversalLibraryScreen.swift` (legacy views remain in `SavedLibraryScreen.swift`). Memberships relate one item to many collections without duplicating media.
 
+**Sapphire look:**
+- Quick-access cards show their symbol on a `CrystalSymbol` tile.
+- Recently Added cards use `spatialCard` (open-book tilt, provider-tinted reflection), with scroll clipping disabled so the tilt isn't cut.
+- Shelf and Library Search rows sit on drawn glass with clear list backgrounds, and progress and favourites are sapphire.
+- Empty shelves use `GlassEmptyState`.
+- A DEBUG-only "Sapphire Library" preview seeds clearly labelled sample titles in an in-memory store.
+
 **Flow:** validated URL/media event → canonical key → upsert saved/history row → merge into `UniversalLibraryItem` → library/Home/widget views.
 
 **Dependencies/interfaces:** PlayerSession typed playback routes, RuleStore platform names, Share inbox, LauncherSnapshot.

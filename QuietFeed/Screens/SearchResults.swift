@@ -270,14 +270,13 @@ struct SearchResults: View {
                 }
             }
             if !hasLocalResults && destinations.isEmpty {
-                ContentUnavailableView(
-                    "No Local Results",
-                    systemImage: "magnifyingglass",
-                    description: !all ? Text("Try another search or choose All.") : query.count > 200
-                        ? Text("Use 200 characters or fewer to search a platform.")
-                        : Text("Try another search.")
+                GlassEmptyState(
+                    symbol: "magnifyingglass",
+                    title: "No Local Results",
+                    message: !all ? "Try another search or choose All." : query.count > 200
+                        ? "Use 200 characters or fewer to search a platform."
+                        : "Try another search."
                 )
-                .frame(maxWidth: .infinity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -435,12 +434,14 @@ private struct SearchResultSection<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s4) {
-            Label(title, systemImage: symbol)
-                .font(TypeRole.headline)
-                .accessibilityAddTraits(.isHeader)
+            Label { Text(title).foregroundStyle(ObsidianGlass.primaryText) } icon: {
+                Image(systemName: symbol).foregroundStyle(ObsidianGlass.cyan)
+            }
+            .font(TypeRole.headline)
+            .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) { content }
                 .padding(.horizontal, Space.s12)
-                .background(Theme.color.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                .obsidianGlassSurface(cornerRadius: Radius.lg)
         }
     }
 }
@@ -493,7 +494,7 @@ private struct SearchResultButton: View {
                         if let url = secureThumbnailURL {
                             SearchThumbnail(url: url, platformID: artworkPlatformID)
                             .frame(width: 56, height: 40)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .crystalEdge(cornerRadius: 8)
                         } else {
                             PlatformBrandIcon(platformID: artworkPlatformID, size: 40)
                         }

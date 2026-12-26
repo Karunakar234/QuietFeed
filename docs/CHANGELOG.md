@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire Search and Library (2026-12-26)
+
+Added glass search result groups with crystal-edged thumbnails, tilted Recently Added cards, crystal shortcut and empty-state symbols, and glass Library shelf rows.
+
 ## Sapphire app screens (2026-12-26)
 
 Retuned the legacy accent tokens to Sapphire. Added a dimensional shield hero to Blocking that follows the real Focus state, and a sapphire-to-violet daily chart with per-bar accessible values to Stats.

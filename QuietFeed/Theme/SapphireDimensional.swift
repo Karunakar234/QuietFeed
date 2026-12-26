@@ -134,10 +134,47 @@ struct SpatialCard: ViewModifier {
             .onChange(of: reduceMotion) { _, reduced in if reduced { sweep = false } }
     }
 
-    private static let spectrum = AngularGradient(colors: [
+    static let spectrum = AngularGradient(colors: [
         .white, Color(red: 0.44, green: 0.91, blue: 1), .white, Color(red: 0.67, green: 0.5, blue: 1),
         Color(red: 1, green: 0.67, blue: 0.9), .white, Color(red: 1, green: 0.9, blue: 0.7), .white
     ], center: .center)
+}
+
+/// The static spectral crystal edge of `SpatialCard`, without tilt, sweep or reflection, for artwork
+/// inside list rows where a perspective would break row alignment. Plain edge under reduced effects.
+struct CrystalEdge: ViewModifier {
+    var cornerRadius: CGFloat
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let plain = reducedEffects || reduceTransparency
+        content
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(plain ? AnyShapeStyle(ObsidianGlass.hairline) : AnyShapeStyle(SpatialCard.spectrum),
+                                   lineWidth: plain ? 1 : 1.2)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: plain ? .clear : ObsidianGlass.purple.opacity(0.14), radius: 4, y: 2)
+    }
+}
+
+/// A symbol on a small crystal tile, used by Library shortcuts and empty states.
+struct CrystalSymbol: View {
+    let symbol: String
+    var tint: Color = ObsidianGlass.cyan
+    var size: CGFloat = 40
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.45, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .crystalTile(tint: tint, cornerRadius: size * 0.3)
+            .accessibilityHidden(true)
+    }
 }
 
 /// A 38 pt crystal disc behind a header control's icon: pearl face, white rim, top highlight and a soft
@@ -327,6 +364,10 @@ extension View {
 
     func crystalTile(tint: Color, cornerRadius: CGFloat = 17) -> some View {
         modifier(CrystalTile(tint: tint, cornerRadius: cornerRadius))
+    }
+
+    func crystalEdge(cornerRadius: CGFloat = 8) -> some View {
+        modifier(CrystalEdge(cornerRadius: cornerRadius))
     }
 
     func spatialCard(_ side: SpatialCardSide, tint: Color = ObsidianGlass.electricBlue, cornerRadius: CGFloat = 20) -> some View {

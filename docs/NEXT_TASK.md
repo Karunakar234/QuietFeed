@@ -1,14 +1,18 @@
 # Next Task
 
-## Sapphire Search and Library (2026-12-26)
+## Sapphire All Apps and Edit Home (2026-12-26)
 
-Apply the Sapphire design to Search (Home search and results) and Library (Watch Later, History, Downloads):
+Apply the Sapphire design to the All apps sheet and Edit Home:
 
-- glass result rows and sapphire selected filters;
-- `spatialCard` artwork where the row shows a real thumbnail;
-- sapphire empty states.
+- crystal tiles for every provider (`crystalTile` with `PlatformAccentProvider` tint) and `CrystalPressStyle`;
+- glass category groups;
+- sapphire reorder and visibility controls.
 
-Reuse `SapphireDimensional`. Do not change stored items, search routing or playback. Also check the Blocking shield with an active Focus session and the Stats chart with recorded usage. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
+Do not change the stored layout, enabled platforms or routing. Simulator checks still owed:
+
+- Search results with real thumbnails and Library shelf rows;
+- the Blocking shield during an active Focus session;
+- the Stats chart with recorded usage. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
 
 ## Sapphire live Home hero (2026-12-26)
 

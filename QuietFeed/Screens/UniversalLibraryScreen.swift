@@ -147,7 +147,7 @@ private struct LibraryQuickCard: View {
 
     var body: some View {
         HStack(spacing: Space.s8) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(Theme.color.accent)
+            CrystalSymbol(symbol: symbol)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text("\(count) items").font(.caption).foregroundStyle(.secondary)
@@ -170,8 +170,8 @@ private struct LibraryRecentlyAddedSection: View {
             VStack(alignment: .leading, spacing: Space.s8) {
                 LibrarySectionHeader(title: "Recently Added", symbol: "sparkles")
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: Space.s8) {
-                        ForEach(items) { item in
+                    LazyHStack(spacing: Space.s12) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             ObsidianLibraryLandscapeCard(
                                 title: item.title,
                                 subtitle: platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID,
@@ -180,10 +180,16 @@ private struct LibraryRecentlyAddedSection: View {
                                 progress: item.progress,
                                 action: { open(item.canonicalKey) }
                             )
+                            .spatialCard(SpatialCardSide(index: index), tint: PlatformAccentProvider.color(for: item.platformID),
+                                         cornerRadius: Radius.md)
                         }
                     }
+                    // Room for the tilt, reflection and shadow inside the scroll bounds.
+                    .padding(.vertical, Space.s16)
+                    .padding(.horizontal, Space.s4)
                 }
                 .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
         }
     }
@@ -348,7 +354,7 @@ private struct ObsidianLibraryLandscapeCard: View {
                 .frame(width: 210, height: 118)
                 .clipped()
                 if let progress {
-                    ProgressView(value: progress).tint(Theme.color.accent)
+                    ProgressView(value: progress).tint(ObsidianGlass.cyan)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
@@ -394,9 +400,15 @@ private struct LibrarySearchScreen: View {
                         Text(item.creatorName ?? platforms.first(where: { $0.id == item.platformID })?.name ?? item.platformID)
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                    Spacer(minLength: 0)
                 }
+                .padding(Space.s8)
+                .obsidianGlassSurface(cornerRadius: Radius.md)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
         .searchable(text: $query, prompt: "Titles, creators, platforms, or tags")
         .scrollContentBackground(.hidden)
@@ -507,7 +519,7 @@ struct LibraryShelfScreen: View {
                         Text(item.title).font(.headline).lineLimit(2)
                         Text(rules.platform(id: item.platformID)?.name ?? item.platformID)
                             .font(.caption).foregroundStyle(.secondary)
-                        if let progress = item.progress { ProgressView(value: progress) }
+                        if let progress = item.progress { ProgressView(value: progress).tint(ObsidianGlass.cyan) }
                     }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 Button {
@@ -516,6 +528,7 @@ struct LibraryShelfScreen: View {
                     persist()
                 } label: {
                     Image(systemName: item.isFavorite ? "heart.fill" : "heart")
+                        .foregroundStyle(ObsidianGlass.cyan)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.borderless)
@@ -544,6 +557,11 @@ struct LibraryShelfScreen: View {
                 }
                 .accessibilityLabel("Playlists and collections")
             }
+            .padding(.vertical, Space.s4)
+            .padding(.horizontal, Space.s12)
+            .obsidianGlassSurface(cornerRadius: Radius.md)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
         .navigationTitle(scope.title)
         .searchable(text: $query, prompt: "Search titles, creators and tags")
@@ -552,8 +570,9 @@ struct LibraryShelfScreen: View {
         .overlay {
             if matches.isEmpty {
                 if query.isEmpty {
-                    ContentUnavailableView("No items yet", systemImage: "rectangle.stack",
-                        description: Text("Open History or Watch Later to favorite titles and make playlists."))
+                    GlassEmptyState(symbol: "rectangle.stack", title: "No items yet",
+                                    message: "Open History or Watch Later to favorite titles and make playlists.")
+                        .padding(Space.s16)
                 } else { ContentUnavailableView.search(text: query) }
             }
         }
@@ -608,3 +627,30 @@ struct LibraryShelfScreen: View {
         catch { issue = "Changes could not be saved. Try again." }
     }
 }
+
+#if DEBUG
+/// Preview-only sample titles so the Library's cards and shelves render; nothing here reaches the app's store.
+@MainActor private func libraryPreviewContainer() -> ModelContainer {
+    let container: ModelContainer
+    do {
+        container = try ModelContainer(
+            for: PlatformSetting.self, Account.self, PlaybackHistoryItem.self, WatchLaterItem.self,
+            SavedCollection.self, SavedCollectionMembership.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    } catch {
+        fatalError("Preview store failed: \(error)")
+    }
+    for (index, platform) in [("youtube", "Preview sample one"), ("netflix", "Preview sample two"), ("spotify", "Preview sample three")].enumerated() {
+        guard let url = URL(string: "https://example.com/preview/\(index)") else { continue }
+        container.mainContext.insert(WatchLaterItem(canonicalKey: "preview-\(index)", platformID: platform.0, url: url, title: platform.1))
+    }
+    container.mainContext.insert(SavedCollection(name: "Preview collection", sortOrder: 0))
+    return container
+}
+
+#Preview("Sapphire Library") {
+    NavigationStack { SavedLibraryScreen() }
+        .modelContainer(libraryPreviewContainer())
+        .previewEnvironment()
+}
+#endif

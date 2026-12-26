@@ -156,3 +156,21 @@ test('Blocking shows a Sapphire shield hero driven by the real Focus state and c
   assert.match(chart,/\.accessibilityLabel\(row\.date\.formatted/);
   assert.match(chart,/\.accessibilityValue\(Duration\.seconds\(row\.duration\)/);
 });
+
+test('Search and Library use Sapphire glass rows, crystal artwork edges and glass empty states', () => {
+  const search = read('Screens/SearchResults.swift');
+  const library = read('Screens/UniversalLibraryScreen.swift');
+  const glass = read('Theme/ObsidianGlass.swift');
+  const section = search.slice(search.indexOf('private struct SearchResultSection'), search.indexOf('private struct SearchResultButton'));
+  assert.match(section,/\.obsidianGlassSurface\(cornerRadius: Radius\.lg\)/);
+  // Only real, allow-listed thumbnails get the crystal edge; rows are not tilted.
+  assert.match(search,/SearchThumbnail\(url: url, platformID: artworkPlatformID\)\s+\.frame\(width: 56, height: 40\)\s+\.crystalEdge\(cornerRadius: 8\)/);
+  assert.doesNotMatch(search,/spatialCard/);
+  assert.match(search,/GlassEmptyState\(\s+symbol: "magnifyingglass",\s+title: "No Local Results"/);
+  assert.match(library,/\.spatialCard\(SpatialCardSide\(index: index\), tint: PlatformAccentProvider\.color\(for: item\.platformID\)/);
+  assert.match(library,/CrystalSymbol\(symbol: symbol\)/);
+  assert.equal(library.match(/\.listRowBackground\(Color\.clear\)/g)?.length, 2);
+  assert.match(glass,/struct GlassEmptyState[\s\S]*?CrystalSymbol\(symbol: symbol, size: 52\)/);
+  // Preview sample titles stay debug-only.
+  assert.ok(library.lastIndexOf('#if DEBUG') < library.indexOf('Preview sample one'));
+});

@@ -1,5 +1,21 @@
 # Project State
 
+## Sapphire Search and Library (2026-12-26)
+
+Search and Library now use the Sapphire look:
+
+- **Search:**
+  - Result groups sit on the drawn glass surface, with sapphire section icons.
+  - Real thumbnails (only from allow-listed provider image hosts, and only with online artwork enabled) get a static spectral crystal edge. Rows are not tilted, so they stay aligned.
+  - "No Local Results" uses the glass empty state.
+- **Library:**
+  - Quick-access cards show their symbol on a crystal tile.
+  - Recently Added cards float in the open-book tilt used by Home's Continue row.
+  - Shelf and Library Search rows are glass, with sapphire progress and favourites.
+- **Empty states:** every `GlassEmptyState` in the app now shows its symbol on a crystal tile.
+
+Stored items, search routing and playback are unchanged. Checked in Xcode previews only; Search results have no preview.
+
 ## Sapphire app screens (2026-12-26)
 
 Blocking, Stats, Settings and Filters now share the Sapphire look:

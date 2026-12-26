@@ -543,10 +543,7 @@ struct GlassEmptyState: View {
 
     var body: some View {
         VStack(spacing: Space.s12) {
-            Image(systemName: symbol)
-                .font(.title2)
-                .foregroundStyle(ObsidianGlass.cyan)
-                .accessibilityHidden(true)
+            CrystalSymbol(symbol: symbol, size: 52)
             Text(title)
                 .font(.headline)
                 .foregroundStyle(ObsidianGlass.primaryText)
