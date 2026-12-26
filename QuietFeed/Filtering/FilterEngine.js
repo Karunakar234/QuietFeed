@@ -543,6 +543,20 @@
     }
     return chain.join('<');
   }
+  function primeProbeUp(n) {
+    return n.parentElement || (n.getRootNode && n.getRootNode() !== document && n.getRootNode().host) || null;
+  }
+  // Where a label meets the player: how many levels above the player the shared ancestor sits,
+  // its masked class, and whether it matches a known player selector.
+  function primeProbeMeet(el, player) {
+    var ups = [];
+    for (var p = player; p && p !== document && ups.length < 12; p = primeProbeUp(p)) ups.push(p);
+    for (var n = el; n && n !== document; n = primeProbeUp(n)) {
+      var k = ups.indexOf(n);
+      if (k >= 0) return { up: k, meet: primeProbeClass(n), known: n.matches(PRIME_PLAYER_SELECTOR) ? 'yes' : 'no' };
+    }
+    return { up: 'none', meet: '-', known: 'no' };
+  }
   function primeProbeReport(fields) {
     if (!primeProbeSeen) return;
     var line = Object.keys(fields).map(function (key) { return key + '=' + fields[key]; }).join(' ');
@@ -569,6 +583,7 @@
     playing.slice(0, 2).forEach(function (m) {
       if (!primePlayerFor(m)) primeProbeReport({ event: 'probe-media', boundary: 'unmatched', chain: primeProbeChain(m, 6) });
     });
+    if (state.primePlayer) primeProbeReport({ event: 'probe-player', chain: primeProbeChain(state.primePlayer, 8) });
     if (!playing.length) return;
     var reported = 0;
     (function walk(root, depth) {
@@ -581,9 +596,15 @@
           own.length && own.length <= 24 && PRIME_PROBE_TEXT.test(own) ? 'text' : null;
         if (!via) continue;
         reported++;
-        primeProbeReport({ event: 'label-probe', label: primeProbeText(via === 'aria' ? aria : own), via: via,
-          player: !state.primePlayer ? 'none' : primePlayerFor(el) === state.primePlayer ? 'inside' : 'outside',
-          visible: isVisible(el) ? 'yes' : 'no', chain: primeProbeChain(el, 4) });
+        var inside = !!state.primePlayer && primePlayerFor(el) === state.primePlayer;
+        var fields = { event: 'label-probe', label: primeProbeText(via === 'aria' ? aria : own), via: via,
+          player: !state.primePlayer ? 'none' : inside ? 'inside' : 'outside',
+          visible: isVisible(el) ? 'yes' : 'no', chain: primeProbeChain(el, 4) };
+        if (state.primePlayer && !inside) {
+          var meet = primeProbeMeet(el, state.primePlayer);
+          fields.up = meet.up; fields.meet = meet.meet; fields.known = meet.known;
+        }
+        primeProbeReport(fields);
       }
       if (depth < 4) childShadowRoots(root).forEach(function (shadow) { walk(shadow, depth + 1); });
     })(document, 0);

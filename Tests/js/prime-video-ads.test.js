@@ -2187,6 +2187,22 @@ test('Prime probe: reports ad labels as tokens with masked structure and no page
   } finally { page.close(); }
 });
 
+// D01 (device): the live timer and "Ad" label were siblings of the matched player, not inside it.
+test('Prime probe: reports where an outside label meets the player', async () => {
+  const page = load2(`<div class="webPlayerSDKContainer"><div class="atvwebplayersdk-player-container"><video id="media"></video></div>
+    <div class="overlay"><span class="atvwebplayersdk-ad-timer-remaining-time">0:15</span></div></div>`);
+  try {
+    const media = page.window.document.getElementById('media');
+    Object.defineProperty(media, 'paused', { value: false, configurable: true });
+    await media.play();
+    await tick(3300);
+    const lines = primeLines(page);
+    assert.ok(lines.some(l => l.includes('event=probe-player') && l.includes('div.atvwebplayersdk-player-container<div.webPlayerSDKContainer')));
+    assert.ok(lines.some(l => l.includes('label=#:##') && l.includes('player=outside') &&
+      l.includes('up=1') && l.includes('meet=div.webPlayerSDKContainer') && l.includes('known=yes')), lines.join('\n'));
+  } finally { page.close(); }
+});
+
 test('Prime probe: silent without diagnostics', async () => {
   const page = load2(player(), { diagnostics: false });
   try {

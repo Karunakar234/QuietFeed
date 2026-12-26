@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.16 D01 on iPhone, run 2 with the probe (2026-12-25)
+
+Debug build at 7a7d444 on Karunakar's iPhone, Standard mode, ad diagnostics on, engine bytes=132567. D01: **fail (detection)**. A preroll played and was left untouched, as Standard mode should do, but the engine never reported an ad. The probe found the live markers visible and `player=outside`: a text label `ad` and `span.atvwebplayersdk-ad-timer-remaining-time` (`#:##`). The probe was then extended with `probe-player`, and with `up`, `meet` and `known` showing where a label meets the player. `prime-video-ads.test.js` and `bundled-scripts.test.js` passed 151/151. No detection fix yet.
+
 ## V6 validation and rounded-content triage (2026-12-25)
 
 Xcode RunAllTests (scheme MyApp) at e4b37ec: 356 tests, 355 passed, 0 failed, 1 skipped (YouTubeObsidianAppearanceProbe, a live-network probe). Bisecting RoundedContent.js history placed the stale fixtures at b87a000 (Reels and TikTok), 2e3ae2e (LinkedIn) and 39ad918 (Facebook fitting, with jsdom `document.hidden` true). The fixtures were updated and a QF-218 hidden-document regression test was added. `npm test` in Tests/js passed 1980/1980 with 0 skipped.
