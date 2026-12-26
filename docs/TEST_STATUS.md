@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.06 Prime session fencing and user intent (2026-12-25)
+
+Four new regressions in Tests/js/prime-video-ads.test.js ("Prime fence: …") failed against 7f411e3 before the fix: stale Show player, play-then-pause followed by a late Watch ad, title switch with a pending stop, and Show player carried to another title. After the fix, `node --check QuietFeed/Filtering/FilterEngine.js` passed, and prime-video-ads plus prime-settings-bridge passed 112/112 under Node with jsdom. The full `npm test` run in Tests/js passed 1904 of 1910. The 6 failures are all in rounded-content.test.js, and the same 6 fail on unmodified 7f411e3 in a separate worktree. No Xcode build or device run.
+
 ## V6.05 Prime settings delivery (2026-12-25)
 
 Based on 1a1163d0. Six bridge regressions failed on baseline. Node 24 and jsdom passed all eight prime-settings-bridge cases including the exact JavaScript bodies embedded in WebModel. The first parallel Prime fixture run passed 98 of 100. Two timing-sensitive concealment checks failed. Both affected groups passed unchanged at lower concurrency (7/7 and 14/14), yielding 100 distinct passing Prime fixtures. Both phase selector tests passed. FilterEngine passed node --check and tree-sitter-swift parsed WebModel without syntax errors. No Swift type check, Xcode build, full provider suite or live device run.

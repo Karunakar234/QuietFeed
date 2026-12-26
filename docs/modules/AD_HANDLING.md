@@ -1,5 +1,12 @@
 # Ad Handling
 
+## V6.06 Prime session fencing and user intent (2026-12-25)
+
+- Each concealed break issues an ephemeral `coverID` in `primeAdCover` and child `primeFrameAdState`. `primeRevealPlayer(coverID)` ignores untagged and older IDs. A concealed break does not start without `crypto.randomUUID`.
+- After a Strict stop, a `play` event on the stopped media (the person used the provider's own control) consumes the stop. It posts `primeAdStop` inactive and logs `strict-resume result=user`. A later `primeResume` with that stopID does nothing, so a manual pause is never overridden. `primeEndAd` removes the listener.
+- `checkLocation` calls `primeTitleChanged`. A Prime pathname change runs `primeEndAd('navigation')` (to idle, so Show player does not carry over) and resets Skip attempts. A query-only update keeps the break. A media gap still keeps a released break (V6.03).
+- Call and other interruptions: Prime is excluded from native automatic resume, and the page never calls `play()` except in an accepted `primeResume`.
+
 ## V6.05 Prime settings delivery (2026-12-25)
 
 WebModel reserves a revision via beginPrimeSettings before sending syncPrimeSettings. Main documents use the main target and may receive serialized rules. Children require their registered UUID and receive mode and activation only. The Swift task checks its revision, frame ownership and a two-second ContinuousClock deadline before dispatch. The receiving page independently allows two seconds from reservation using performance.now(). These are separate local bounds, not an end-to-end latency guarantee. One ticket and a revision high-water mark per document prevent replay. A newer reservation supersedes the previous one. pagehide cancels the reservation and retires the child ID. Foreground and cache restoration reconcile current settings. Tickets prevent stale delivery and do not authenticate page code.

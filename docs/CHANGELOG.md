@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.06 Prime session fencing and user intent (2026-12-25)
+
+Prime Video commands are now fenced per break and per title. A delayed Show player or Watch ad from an earlier break, an earlier title, or a stop the person already took over by playing never changes current playback.
+
 ## V6.05 Prime settings delivery (2026-12-25)
 
 Prime settings now use one revisioned delivery path for the main document and child frames. Delayed, replayed and superseded commands are rejected. Returning from the page cache requests current settings.

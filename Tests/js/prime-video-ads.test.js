@@ -728,7 +728,7 @@ test('Prime Conceal: Show player restores audio for this break only', async () =
   try {
     await tick(1300);
     assert.equal(page.media.muted, true);
-    page.window.__stillfeed.primeRevealPlayer();
+    page.window.__stillfeed.primeRevealPlayer(currentCover(page));
     assert.equal(page.media.muted, false);
     assert.equal(page.msgs('primeAdCover').at(-1).active, false);
     await tick(1300);
@@ -754,7 +754,7 @@ test('Prime Conceal: cover heartbeat stops after explicit reveal', async () => {
   try {
     await tick(3500);
     assert.ok(page.msgs('primeCoverHeartbeat').length >= 1);
-    page.window.__stillfeed.primeRevealPlayer();
+    page.window.__stillfeed.primeRevealPlayer(currentCover(page));
     const count = page.msgs('primeCoverHeartbeat').length;
     await tick(2600);
     assert.equal(page.msgs('primeCoverHeartbeat').length, count);
@@ -929,7 +929,7 @@ test('Prime Conceal: external unmute survives immediate reveal of originally mut
     await tick(1300);
     assert.equal(page.msgs('primeAdCover').at(-1).active, true);
     page.media.muted = false;
-    page.window.__stillfeed.primeRevealPlayer();
+    page.window.__stillfeed.primeRevealPlayer(currentCover(page));
     assert.equal(page.media.muted, false);
     assert.equal(page.msgs('primeAdCover').at(-1).active, false);
   } finally { page.close(); }
@@ -1232,7 +1232,7 @@ test('Prime safety: reveal survives a media gap until observed content', async (
   try {
     await tick(1250);
     assert.equal(page.media.muted, true);
-    page.window.__stillfeed.primeRevealPlayer();
+    page.window.__stillfeed.primeRevealPlayer(currentCover(page));
     const parent = page.media.parentElement;
     page.media.remove();
     await tick(1250);
@@ -1587,4 +1587,92 @@ test('Prime guard: a disabled shadow host does not compete with an enabled sibli
 test('Prime guard: a Skip wrapper and its actual button count as one action', () => {
   const page = load2(player({ extra: '<div class="skipelement-button"><button id="action">Skip Ad</button></div>' }));
   try { assert.equal(page.presses('action'), 1); } finally { page.close(); }
+});
+
+// V6.06 session fencing and user intent. Each test reproduced a defect before the fix.
+function currentCover(page) {
+  return page.msgs('primeAdCover').filter(m => m.active).at(-1)?.coverID;
+}
+function restartAd(page) {
+  const label = page.document.createElement('span');
+  label.id = 'label';
+  label.textContent = 'Ad 1 of 2 0:15';
+  page.root.querySelector('.atvwebplayersdk-player-container').append(label);
+}
+
+test('Prime fence: a delayed Show player from an earlier break cannot reveal a later break', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    const first = currentCover(page);
+    assert.equal(typeof first, 'string');
+    endAd(page);
+    await tick(1250);
+    assert.equal(page.media.muted, false);
+    restartAd(page);
+    await tick(1250);
+    const second = currentCover(page);
+    assert.equal(typeof second, 'string');
+    assert.notEqual(first, second);
+    const api = page.window.__stillfeed;
+    api.primeRevealPlayer(first);
+    api.primeRevealPlayer();
+    assert.equal(page.media.muted, true, 'a stale or untagged reveal is ignored');
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    api.primeRevealPlayer(second);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime fence: playing and then pausing after a Strict stop spends Watch ad', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    const id = currentStop(page);
+    assert.equal(typeof id, 'string');
+    let plays = 0;
+    page.media.play = async () => { plays++; };
+    // The person starts the provider's own player, then pauses it deliberately.
+    page.media.paused = false;
+    page.media.dispatchEvent(new page.window.Event('play'));
+    page.media.paused = true;
+    page.media.dispatchEvent(new page.window.Event('pause'));
+    page.window.__stillfeed.primeResume(id);
+    assert.equal(plays, 0, 'a late Watch ad never overrides a manual pause');
+    assert.deepEqual(page.msgs('primeAdStop').map(m => [m.active, m.stopID]), [[true, id], [false, id]]);
+    await tick(1250);
+    assert.equal(page.pauses(), 1, 'the break is not paused again');
+    assert.equal(plays, 0);
+  } finally { page.close(); }
+});
+
+test('Prime fence: switching title ends the break and invalidates its Strict stop', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    const id = currentStop(page);
+    let plays = 0;
+    page.media.play = async () => { plays++; };
+    page.window.history.pushState({}, '', '/detail/0XYZ/');
+    assert.deepEqual(page.msgs('primeAdStop').map(m => [m.active, m.stopID]), [[true, id], [false, id]]);
+    page.window.__stillfeed.primeResume(id);
+    assert.equal(plays, 0, 'a stop from the previous title never starts the next one');
+    // A query-only update on the same title keeps the break.
+    page.window.history.replaceState({}, '', '/detail/0XYZ/?autoplay=1');
+    assert.equal(page.msgs('primeAdStop').length, 2);
+  } finally { page.close(); }
+});
+
+test('Prime fence: Show player does not carry over to another title', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    page.window.__stillfeed.primeRevealPlayer(currentCover(page));
+    await tick(1250);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false, 'reveal holds within the title');
+    page.window.history.pushState({}, '', '/detail/0XYZ/');
+    await tick(1250);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true, 'the next title starts a fresh break');
+  } finally { page.close(); }
 });

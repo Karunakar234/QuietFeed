@@ -695,6 +695,7 @@
     var seconds = ad && ad.mode === 'conceal' && typeof ad.seconds === 'number' ? ad.seconds : 0;
     post({ type: 'primeFrameAdState', frameID: state.primeFrameID,
       covered: !!(ad && ad.mode === 'conceal'),
+      coverID: ad && ad.mode === 'conceal' ? ad.coverID : null,
       stopped: !!(ad && ad.stopped && !ad.resumeRequested),
       stopID: ad && ad.stopped && !ad.resumeRequested ? ad.stopID : null,
       seconds: seconds });
@@ -817,13 +818,16 @@
     }
     var media = state.primeMedia && state.primeMedia.isConnected && !state.primeMedia.ended ? state.primeMedia : null;
     if (!ad) {
+      // Show player must name the cover it reveals (V6.06), so a concealed break needs a token.
+      if (state.primeAdMode === 'conceal' && (!window.crypto || typeof window.crypto.randomUUID !== 'function')) return;
       ad = { startedAt: now, mode: state.primeAdMode, saved: [], stopped: false, muteReverted: false,
         seconds: countdown === null ? 0 : countdown };
+      if (ad.mode === 'conceal') ad.coverID = window.crypto.randomUUID();
       state.primeBreak = primeTransition('claim', ad);
       if (state.primeBreak.ad !== ad) return;
       if (ad.mode === 'conceal') {
         adMetric('concealRequested', true);
-        post({ type: 'primeAdCover', active: true, seconds: ad.seconds });
+        post({ type: 'primeAdCover', active: true, seconds: ad.seconds, coverID: ad.coverID });
         primeLog({ event: 'conceal-start', countdown: countdown === null ? 'none' : countdown + 's' });
       }
     } else if (ad.mode === 'conceal' && countdown !== null) {
@@ -893,6 +897,18 @@
         return;
       }
       ad.stopped = true;
+      // The person playing the provider's own player takes over this stop: Watch ad is spent, so a
+      // late Watch ad can never undo a pause they make afterwards (V6.06 user intent).
+      var userPlay = function () {
+        media.removeEventListener('play', userPlay);
+        if (state.primeBreak.ad !== ad || ad.resumeRequested) return;
+        ad.resumeRequested = true;
+        reportPrimeFrame(true);
+        post({ type: 'primeAdStop', active: false, stopID: ad.stopID });
+        primeLog({ event: 'strict-resume', result: 'user' });
+      };
+      ad.releaseListeners = function () { media.removeEventListener('play', userPlay); };
+      media.addEventListener('play', userPlay);
       post({ type: 'primeAdStop', active: true, stopID: ad.stopID });
       primeLog({ event: 'strict-stop', held: media.paused ? 'yes' : 'no' });
     }
@@ -993,6 +1009,7 @@
     if (!ad) { state.primeBreak = next; return; }
     var recovery = state.primeBreak = primeTransition('recover');
     try {
+      if (ad.releaseListeners) ad.releaseListeners();
       reportPrimeFrame(true);
       primeRestoreAcceleration(ad, reason);
       primeRestoreAudio(ad);
@@ -1702,10 +1719,26 @@
     }
   }
 
+  // A new Prime title (pathname) is a new session: end the break so its stop, cover and Show player
+  // never apply to the next title. Query-only updates (autoplay, timestamps) keep the break (V6.06).
+  function primeTitleChanged() {
+    if (typeof location === 'undefined' || !PRIME_HOST.test(location.hostname)) return;
+    var title = location.pathname;
+    var previous = state.primeTitlePath;
+    state.primeTitlePath = title;
+    if (previous === undefined || previous === title) return;
+    primeEndAd('navigation');
+    state.primeSkipAttempts = 0;
+    state.primeSkipUnconfirmed = false;
+    state.lastSkipTarget = null;
+    state.lastSkipAt = 0;
+  }
+
   function checkLocation() {
     var path = currentPath();
     if (state.lastPath !== path && state.rules.some(isShelfRule)) scheduleScan();
     state.lastPath = path;
+    primeTitleChanged();
     if (chrome.hidden) showChrome();
     chrome.lastMissAt = 0; // a new page may have its bars already
     var dest = destinationFor(path);
@@ -2116,8 +2149,11 @@
       if (typeof location !== 'undefined' && PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
     },
     // Explicit recovery: reveal the provider player for this break without altering playback.
-    primeRevealPlayer: function () {
-      if (!PRIME_HOST.test(location.hostname) || !state.primeBreak.ad || state.primeBreak.ad.mode !== 'conceal') return;
+    // The caller returns the coverID it was shown; an untagged or older reveal is ignored (V6.06).
+    primeRevealPlayer: function (coverID) {
+      var ad = state.primeBreak.ad;
+      if (!PRIME_HOST.test(location.hostname) || !ad || ad.mode !== 'conceal' ||
+          typeof coverID !== 'string' || ad.coverID !== coverID) return;
       primeRelease('user-reveal');
     },
     // Reserve one document-local command. Native and page clocks have independent

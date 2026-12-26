@@ -1,5 +1,9 @@
 # Project State
 
+## V6.06 Prime session fencing and user intent (2026-12-25)
+
+V6.06 is fixture-checked. Show player now names its break's coverID. Playing the provider's own player after a Strict stop spends that stop's Watch ad. A Prime pathname change ends the break and clears Show player, while query-only updates keep it. Prime still has no automatic interruption resume (`PlaybackContinuity.supportsInterruptionResume`). The live WebModel still selects only Standard or experimental acceleration. No native caller, Xcode build or device check for this phase.
+
 ## V6.05 Prime settings delivery (2026-12-25)
 
 V6.05 settings delivery is checked in JS fixtures. WebModel and the injected engine use two-step delivery with separate monotonic deadlines, one reservation per document and a 16-child registry. The active Standard and experimental modes are unchanged. Native compilation and physical WebKit delivery remain unverified.
@@ -51,18 +55,3 @@ Root cause of YouTube/YouTube Music staying stopped: `WebModel` treated every iO
 - New fixed-string diagnostics: resume requested, succeeded, failed or blocked, and stale interruption cleared.
 
 Not changed: one provider page plays at a time, so music still pauses while another provider is open and resumes when that provider closes. Concurrent playback across providers, a new global coordinator, remote-command changes and cold-launch autoplay were deliberately not added. Calls, other apps' audio, Bluetooth/CarPlay and background playback remain device-only checks (see the checklist in `docs/modules/PLAYBACK.md`).
-
-## Search reliability follow-up — 2026-12-22
-
-Following QF-246, the native Search action now submits independently of autocomplete, reuses the active provider WebView where available, and tracks search navigation for local history. Cancellation is request-scoped; the bridge rejects replaced fields and stale requests, retries transient unavailable/stale replies once, and uses text plus row identity to detect refreshed suggestions. Unchanged rows after a changed query are conservatively rejected. The YouTube skin recognizes current and legacy search-box markup, and recommendation shelf filtering protects /results as well as /search.
-
-Regression fixtures cover multilingual URL encoding, empty/unavailable suggestions, late cancellation, search-route protection, identical refreshed rows and replaced search fields. Implementation commits include 072453b, d46699e, 282fbea, 5934101, 5fc7669, 7563666 and dffc96f. Builds and test execution were deferred during this implementation sequence; these changes are not a release-readiness claim.
-
-### Verification gate
-
-- On signed-in iPhone and simulator, test English, Telugu, Hindi and punctuation queries on both providers; confirm suggestions, direct results even when suggestions are empty, filters and pagination.
-- Exercise rapid typing, retry, cancel, provider handoff, Back navigation, portrait/landscape, keyboard and VoiceOver.
-- Confirm account isolation, local history preferences, no persisted suggestion text, and no unexpected navigation or playback resets. Continuous playback across provider navigation is provider-dependent.
-- Run the existing JavaScript suite and Swift tests on a supported Xcode host; investigate failures before declaring search complete.
-- DOM identity is a heuristic, not proof of response-query association; identical reused rows may be rejected. Signed-in WKWebView behavior remains unverified.
-
