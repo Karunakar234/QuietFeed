@@ -1765,3 +1765,125 @@ test('Prime compensation: one throwing element does not block restoring the othe
     assert.equal(muted, true);
   } finally { page.close(); }
 });
+
+// V6.08 monitoring: twelve correlated signals; absent signals are unknown and never evidence.
+const SIGNALS = ['elapsed', 'position', 'countdown', 'frames', 'audio', 'buffer', 'player', 'navigation',
+  'intent', 'lifecycle', 'pressure', 'age'];
+function withFrames(page, start = 100) {
+  const counter = { frames: start };
+  page.media.getVideoPlaybackQuality = () => ({ totalVideoFrames: counter.frames });
+  return counter;
+}
+function setVisibility(page, value) {
+  Object.defineProperty(page.document, 'visibilityState', { get: () => value, configurable: true });
+}
+
+test('Prime monitor: twelve signals with unknown for missing APIs and throwing getters', async () => {
+  const page = modePlayer('conceal');
+  try {
+    Object.defineProperty(page.media, 'readyState', { get() { throw new Error('gone'); } });
+    await tick(1250);
+    const signals = JSON.parse(JSON.stringify(page.window.__stillfeed.primeSignals()));
+    assert.deepEqual(Object.keys(signals).sort(), SIGNALS.slice().sort());
+    assert.equal(signals.frames, 'unknown', 'no getVideoPlaybackQuality in this engine');
+    assert.equal(signals.buffer, 'unknown', 'a throwing getter is unknown, not an error');
+    assert.equal(signals.pressure, 'unknown');
+    assert.match(signals.countdown, /^(known|unknown)$/, 'Conceal reads the countdown only on its heartbeat');
+    assert.equal(signals.audio, 'muted');
+    assert.equal(signals.player, 'unique');
+    for (const value of Object.values(signals)) assert.match(value, /^[a-z<>=0-9-]+$/, 'enums only, no page data');
+  } finally { page.close(); }
+});
+
+test('Prime monitor: no intervention starts while the page is hidden', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    setVisibility(page, 'hidden');
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.window.__stillfeed.primeSignals().lifecycle, 'hidden');
+    setVisibility(page, 'visible');
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16);
+  } finally { page.close(); }
+  const strict = modePlayer('strict');
+  try {
+    setVisibility(strict, 'hidden');
+    await tick(1250);
+    assert.equal(strict.pauses(), 0, 'a hidden page is never paused');
+    setVisibility(strict, 'visible');
+    await tick(1250);
+    assert.equal(strict.pauses(), 1);
+  } finally { strict.close(); }
+});
+
+test('Prime monitor: advancing position with no presented frames releases acceleration', async () => {
+  let now = 1000;
+  const page = modePlayer('accelerate', { clock: () => now });
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    const counter = withFrames(page);
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16);
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16, 'fast checks on a frozen clock are not a stall');
+    for (let i = 0; i < 4; i++) {
+      now += 2000;
+      page.media.currentTime += 2;
+      counter.frames += 30;
+      await tick(1100);
+    }
+    assert.equal(page.media.playbackRate, 16, 'presented frames keep the experiment eligible');
+    for (let i = 0; i < 4; i++) {
+      now += 2000;
+      page.media.currentTime += 2;
+      await tick(1100);
+    }
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+    assert.ok(primeLines(page).some(l => l.includes('acceleration-reverted') && l.includes('reason=frames-stuck')));
+  } finally { page.close(); }
+});
+
+test('Prime monitor: a frozen picture behind the cover reveals the player', async () => {
+  let now = 1000;
+  const page = modePlayer('conceal', { clock: () => now });
+  try {
+    withFrames(page);
+    await tick(1250);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, true);
+    for (let i = 0; i < 4; i++) {
+      now += 2000;
+      page.media.currentTime += 2;
+      await tick(1100);
+    }
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+    assert.equal(page.media.muted, false);
+    assert.ok(primeLines(page).some(l => l.includes('handling-end') && l.includes('reason=frames-stuck')));
+  } finally { page.close(); }
+});
+
+test('Prime monitor: a background gap is unknown time, not a frozen picture', async () => {
+  let now = 1000;
+  const page = modePlayer('accelerate', { clock: () => now });
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    const counter = withFrames(page);
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16);
+    now += 20000; // timers suspended while the app was in the background
+    page.media.currentTime += 20;
+    await tick(1100);
+    assert.equal(page.window.__stillfeed.primeSignals().elapsed, 'gap');
+    assert.equal(page.window.__stillfeed.primeSignals().countdown, 'known');
+    for (let i = 0; i < 2; i++) {
+      now += 1000;
+      page.media.currentTime += 1;
+      counter.frames += 30;
+      await tick(1100);
+    }
+    assert.equal(page.media.playbackRate, 16);
+  } finally { page.close(); }
+});

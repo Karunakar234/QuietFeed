@@ -1,5 +1,9 @@
 # Project State
 
+## V6.08 Prime monitoring (2026-12-25)
+
+V6.08 is fixture-checked. The Prime engine samples twelve enum signals on each handled ad check. A hidden page starts no new intervention. A background gap restarts the acceleration countdown sample. A position that advances with no presented frames for 6 s releases Conceal or acceleration. Pressure and Low Power Mode are always `unknown` because WebKit exposes neither. No device check of `getVideoPlaybackQuality` on WKWebView.
+
 ## V6.07 Prime transactions and compensation (2026-12-25)
 
 V6.07 is fixture-checked. Prime Conceal and acceleration now give up ownership of a property when a media event shows a newer user or provider value. Cleanup restores only properties that are still owned and continues past setter failures. No Xcode build or device check for this phase.

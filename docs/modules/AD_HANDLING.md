@@ -1,5 +1,11 @@
 # Ad Handling
 
+## V6.08 Prime monitoring (2026-12-25)
+
+- `primeMonitor(media, countdown, now)` runs inside `primeHandleAd` (non-Standard modes only) and needs no new timers. It records elapsed (normal or gap at 5 s), position, countdown, frames (`getVideoPlaybackQuality().totalVideoFrames`), audio, buffer (readyState), player, navigation, intent, lifecycle (visibilityState), pressure (always unknown) and age. Every read goes through `primeRead`, so a missing API or a throwing getter becomes `unknown`.
+- Decisions use only measured evidence. `lifecycle=hidden` blocks a new break transaction, the Strict stop and the acceleration request. `frames=stuck` (visible, same media, position up 2 s or more, no new frame for 6 s) runs `primeRelease('frames-stuck')` for Conceal and an acceleration rollback with the same reason. `elapsed=gap` resets the countdown-effectiveness sample and the frame baseline.
+- `window.__stillfeed.primeSignals()` returns a copy of the last snapshot, enums only. The sample holds one media reference and is cleared on title change.
+
 ## V6.07 Prime transactions and compensation (2026-12-25)
 
 - `primeWatch` listens for `volumechange` and `ratechange` on each element this break writes. An event whose current value is not the written value (muted on, or rate 16) ends ownership of that property: Conceal entries become `userOwned`, and acceleration clears `rateOwned` or `muteOwned`. The break's own writes never release themselves.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.08 Prime monitoring (2026-12-25)
+
+Prime Video ad handling now pauses new actions while the app is in the background, and gives the screen back if the picture freezes during a handled ad.
+
 ## V6.07 Prime transactions and compensation (2026-12-25)
 
 If you change mute or speed during a Prime ad that QuietFeed is handling, your choice is kept when the ad ends, even if you change it back and forth between checks.

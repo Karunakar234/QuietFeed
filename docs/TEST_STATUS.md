@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.08 Prime monitoring (2026-12-25)
+
+Five new "Prime monitor" fixtures failed against 0a411af before the change: the twelve-signal snapshot with missing and throwing APIs, a hidden page, a frozen picture during acceleration, a frozen picture under Conceal, and a background gap. After the change, prime-video-ads plus prime-settings-bridge passed 122/122 and `node --check` passed. No device or WKWebView check of the frame counter.
+
 ## V6.07 Prime transactions and compensation (2026-12-25)
 
 Five new "Prime compensation" fixtures were added to Tests/js/prime-video-ads.test.js. Three failed against 0a91f0c before the fix: Conceal unmute then mute between checks, the same during acceleration, and a user rate change during acceleration. Two passed on the baseline and are kept as guards: a throwing rate restore still restores audio, and one throwing element does not block the other. After the fix, `node --check` passed and prime-video-ads plus prime-settings-bridge passed 117/117. No Xcode build or device run.

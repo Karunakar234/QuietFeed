@@ -815,12 +815,81 @@
     // Restore only the mute state still owned by this handler.
     if (restore && !x.userOwned) { try { if (x.media.muted) x.media.muted = x.muted; } catch (e) {} }
   }
+  // V6.08 monitoring. Twelve read-only signals, each a short enum. A missing API or a throwing getter is
+  // 'unknown', and unknown is never evidence for an action: only 'hidden' blocks a new intervention and
+  // only a measured frozen picture releases one. One bounded sample per document; no timers of its own.
+  var PRIME_GAP_MS = 5000;
+  var PRIME_FRAMES_STUCK_MS = 6000;
+  function primeRead(read) {
+    try { var value = read(); return value === undefined || value === null ? null : value; } catch (e) { return null; }
+  }
+  function primeMonitor(media, countdown, now) {
+    var last = state.primeMonitorSample;
+    var visibility = primeRead(function () { return document.visibilityState; });
+    var position = media ? primeRead(function () { return Number.isFinite(media.currentTime) ? media.currentTime : null; }) : null;
+    var frames = media ? primeRead(function () {
+      if (typeof media.getVideoPlaybackQuality !== 'function') return null;
+      var total = media.getVideoPlaybackQuality().totalVideoFrames;
+      return Number.isFinite(total) ? total : null;
+    }) : null;
+    var ready = media ? primeRead(function () { return media.readyState; }) : null;
+    var muted = media ? primeRead(function () { return media.muted; }) : null;
+    var paused = media ? primeRead(function () { return media.paused; }) : null;
+    var gap = !!last && now - last.at > PRIME_GAP_MS;
+    var sample = { at: now, media: media, position: position, frames: frames,
+      framesAt: now, framesPosition: position };
+    // Carry the frame baseline only across a continuous, visible, same-media interval.
+    if (last && !gap && last.media === media && visibility !== 'hidden' && frames !== null && last.frames === frames &&
+        last.framesPosition !== null && position !== null && position >= last.framesPosition) {
+      sample.framesAt = last.framesAt;
+      sample.framesPosition = last.framesPosition;
+    }
+    state.primeMonitorSample = sample;
+    var ad = state.primeBreak.ad;
+    var age = ad ? now - ad.startedAt : null;
+    var framesStuck = frames !== null && position !== null && visibility === 'visible' &&
+      now - sample.framesAt >= PRIME_FRAMES_STUCK_MS && position - sample.framesPosition >= 2;
+    state.primeSignals = {
+      elapsed: !last ? 'unknown' : gap ? 'gap' : 'normal',
+      position: position === null || !last || last.media !== media || last.position === null ? 'unknown' :
+        position > last.position ? 'advancing' : position < last.position ? 'rewound' : 'still',
+      countdown: countdown === null || countdown === undefined ? 'unknown' : 'known',
+      frames: frames === null ? 'unknown' : framesStuck ? 'stuck' :
+        last && last.media === media && last.frames !== null && frames > last.frames ? 'advancing' : 'still',
+      audio: muted === null ? 'unknown' : muted ? 'muted' : 'audible',
+      buffer: ready === null ? 'unknown' : ready >= 3 ? 'ready' : ready > 0 ? 'low' : 'empty',
+      player: !media ? 'missing' : state.primePlayer ? 'unique' : 'unknown',
+      navigation: state.primeTitlePath === undefined ? 'unknown' : 'same',
+      intent: paused === null ? 'unknown' : paused ? 'paused' : 'playing',
+      lifecycle: visibility === 'hidden' || visibility === 'visible' ? visibility : 'unknown',
+      // WebKit exposes no resource-pressure or Low Power Mode signal to pages.
+      pressure: 'unknown',
+      age: age === null ? 'none' : age < 30000 ? '<30s' : age < 120000 ? '<120s' : '>=120s'
+    };
+    return state.primeSignals;
+  }
+
   function primeHandleAd(skipVisible, countdown) {
     if (state.primeBreak.phase !== 'confirmed' && state.primeBreak.phase !== 'intervening') return;
     var now = performance.now();
     var ad = state.primeBreak.ad;
     if (ad && now - ad.startedAt >= STALE_AD_MS) { primeRelease('stale'); return; }
     if (state.primeAdMode === 'standard') return;
+    var signals = primeMonitor(state.primeMedia && state.primeMedia.isConnected ? state.primeMedia : null, countdown, now);
+    if (ad && signals.frames === 'stuck' && (ad.mode === 'conceal' || ad.acceleratedMedia)) {
+      // Position moves but no picture is presented: never keep a cover or experiment over a black screen.
+      if (ad.mode === 'conceal') { primeRelease('frames-stuck'); return; }
+      primeRestoreAcceleration(ad, 'frames-stuck');
+      ad.accelerationRejected = true;
+      primeLog({ event: 'acceleration-reverted', reason: 'frames-stuck' });
+    }
+    if (signals.elapsed === 'gap' && ad && ad.acceleratedMedia) {
+      // Unknown time: restart the countdown sample instead of judging across the gap.
+      ad.acceleratedMedia.lastSeconds = null;
+    }
+    // Hidden pages are not observable: start nothing new, keep watching what already exists.
+    var hidden = signals.lifecycle === 'hidden';
+    if (hidden && !ad) return;
     // Give an official Skip a short opportunity to succeed before starting a new cover.
     // Once covered, keep the cover until the ad signal clears (not merely a visible Skip).
     if (skipVisible && !state.primeBreak.ad && state.lastSkipAt &&
@@ -868,7 +937,7 @@
           primeLog({ event: 'acceleration-reverted', reason: rollback });
         }
       }
-      if (!ad.accelerationRejected && media && !media.paused && media.readyState > 0) {
+      if (!ad.accelerationRejected && !hidden && media && !media.paused && media.readyState > 0) {
         if (!ad.acceleratedMedia && (!skipVisible || state.primeSkipUnconfirmed)) {
           ad.acceleratedMedia = { media: media, rate: media.playbackRate, muted: media.muted, rateOwned: false, muteOwned: false,
             progressAt: now, position: media.currentTime, sampleAt: now,
@@ -903,7 +972,7 @@
     }
     // An ad may be detected before the player starts. Wait for actual playback,
     // and remember the exact element paused by this mode.
-    if (ad.mode === 'strict' && !ad.stopped && media && !media.paused) {
+    if (ad.mode === 'strict' && !ad.stopped && media && !media.paused && !hidden) {
       if (!window.crypto || typeof window.crypto.randomUUID !== 'function') return;
       ad.stopID = window.crypto.randomUUID();
       ad.stoppedMedia = media;
@@ -1754,6 +1823,7 @@
     state.primeTitlePath = title;
     if (previous === undefined || previous === title) return;
     primeEndAd('navigation');
+    state.primeMonitorSample = null;
     state.primeSkipAttempts = 0;
     state.primeSkipUnconfirmed = false;
     state.lastSkipTarget = null;
@@ -2175,6 +2245,12 @@
       if (typeof location !== 'undefined' && PRIME_HOST.test(location.hostname) && hasSkipAdsRule()) scheduleAdCheck();
     },
     // Explicit recovery: reveal the provider player for this break without altering playback.
+    // V6.08: the latest monitor snapshot, enums only (no URLs, titles, positions or page text).
+    primeSignals: function () {
+      var copy = {};
+      Object.keys(state.primeSignals || {}).forEach(function (key) { copy[key] = state.primeSignals[key]; });
+      return copy;
+    },
     // The caller returns the coverID it was shown; an untagged or older reveal is ignored (V6.06).
     primeRevealPlayer: function (coverID) {
       var ad = state.primeBreak.ad;
