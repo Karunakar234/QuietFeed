@@ -376,3 +376,29 @@ test('Cloud volumes and sun shafts are limited to full-quality sky scenes', () =
   assert.match(hero, /volumetric \? layer.count \/ 2 : layer.count/);
   assert.match(hero, /transmission \*= 1\.0 - opacity/);
 });
+
+test('Each whale part is closed with outward winding and consistent surface normals', () => {
+  const folder = 'Assets.xcassets/SapphireWhale.dataset/';
+  const parts = JSON.parse(read(folder + JSON.parse(read(folder+'Contents.json')).data[0].filename));
+  const dot = (a,b) => a.reduce((sum,x,i) => sum + x*b[i], 0);
+  for (const {name, vertices, indices, normals} of parts) {
+    const edges = new Set();
+    let volume = 0;
+    for (let i=0; i<indices.length; i+=3) {
+      const face = indices.slice(i,i+3);
+      for (let k=0; k<3; k++) {
+        const key = face[k] + ':' + face[(k+1)%3];
+        assert.ok(!edges.has(key), name + ' duplicate directed edge ' + key);
+        edges.add(key);
+      }
+      const [a,b,c] = face.map(j => vertices.slice(j*3,j*3+3));
+      const u = b.map((x,k)=>x-a[k]), v = c.map((x,k)=>x-a[k]);
+      const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+      volume += dot(a,n);
+      const avg = [0,1,2].map(k => face.reduce((t,j) => t + normals[3*j+k],0));
+      assert.ok(dot(n,avg)>0, name + ' face ' + i/3);
+    }
+    for (const edge of edges) assert.ok(edges.has(edge.split(':').reverse().join(':')), name+' open edge');
+    assert.ok(volume > 0, name+' is inside out');
+  }
+});

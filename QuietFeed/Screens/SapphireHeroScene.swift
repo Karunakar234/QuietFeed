@@ -389,17 +389,30 @@ enum SapphireHeroBuilder {
     #pragma body
     float s = _geometry.position.x;
     float y = _geometry.position.y;
-    float R = s < 0.0 ? 3.4 : 1.25;
-    float theta = s / R;
-    float tail = smoothstep(0.1, 1.7, s);
-    theta += tail * 0.16 * sin(scn_frame.time * swim - s * 2.2);
-    theta += (1.0 - tail) * 0.025 * sin(scn_frame.time * swim * 0.7 + s);
+    // Blend curvature through the torso so adjacent rings remain continuous.
+    float u = saturate((s + 0.45) / 0.9);
+    float R = mix(3.4, 1.25, u * u * (3.0 - 2.0 * u));
+    float dR = -2.15 * 6.0 * u * (1.0 - u) / 0.9;
+    float v = saturate((s - 0.1) / 1.6);
+    float tail = v * v * (3.0 - 2.0 * v);
+    float dtail = 6.0 * v * (1.0 - v) / 1.6;
+    float beat = scn_frame.time * swim;
+    float phase = beat - s * 2.2;
+    float headPhase = beat * 0.7 + s;
+    float stroke = 0.155 * sin(phase) + 0.015 * sin(phase * 2.0);
+    float head = 0.025 * sin(headPhase);
+    float theta = s / R + mix(head, stroke, tail);
+    float dTheta = (R - s * dR) / (R * R) + dtail * (stroke - head);
+    dTheta += mix(0.025 * cos(headPhase), -2.2 * (0.155 * cos(phase) + 0.03 * cos(phase * 2.0)), tail);
     float r = R - y;
-    _geometry.position.x = r * sin(theta);
-    _geometry.position.y = R - r * cos(theta);
-    float3 n = _geometry.normal;
     float c = cos(theta); float sn = sin(theta);
-    _geometry.normal = normalize(float3(n.x * c - n.y * sn, n.x * sn + n.y * c, n.z));
+    _geometry.position.x = r * sn;
+    _geometry.position.y = R - r * c;
+    // Inverse transpose of the local bend, including curvature and wave rate.
+    float dx = dR * sn + r * c * dTheta;
+    float dy = dR * (1.0 - c) + r * sn * dTheta;
+    float3 n = _geometry.normal;
+    _geometry.normal = normalize(float3(c*n.x - dy*n.y, sn*n.x + dx*n.y, (dx*c + dy*sn)*n.z));
     """
 
     /// Sapphire crystal: deep cobalt body, cyan internal glow, iridescent Fresnel rim and a slow caustic shimmer.
@@ -443,9 +456,17 @@ enum SapphireHeroBuilder {
     _surface.emission = float4(tint * fres * 0.5, 1.0);
     """
 
+    // Home, the viewer and both ocean whales share immutable decoded buffers.
+    private static let whaleParts: [Part] = {
+        guard let data = NSDataAsset(name: "SapphireWhale")?.data else { return [] }
+        return (try? JSONDecoder().decode([Part].self, from: data)) ?? []
+    }()
+
+    static let breachPeriod: TimeInterval = 7.2
+
     static func makeWhale() -> SCNNode? {
-        guard let data = NSDataAsset(name: "SapphireWhale")?.data,
-              let parts = try? JSONDecoder().decode([Part].self, from: data), !parts.isEmpty else { return nil }
+        let parts = whaleParts
+        guard !parts.isEmpty else { return nil }
         func vectors(_ a: [Float]) -> [SCNVector3] {
             stride(from: 0, to: a.count, by: 3).map { SCNVector3(a[$0], a[$0 + 1], a[$0 + 2]) }
         }
@@ -484,12 +505,19 @@ enum SapphireHeroBuilder {
             if part.name == "flipper" {
                 // Hinge each pectoral fin where it meets the body and let it drift independently (~8 s).
                 let side: Float = part.vertices[2] < 0 ? -1 : 1
-                let hinge = SCNVector3(-0.5, -0.12, 0.34 * side)
+                // The root ring is centred at (-0.79, 0.015, ±0.322)
+                // before the bend. Pivot near its deformed centre.
+                let hinge = SCNVector3(-0.78, 0.106, 0.322 * side)
                 node.pivot = SCNMatrix4MakeTranslation(hinge.x, hinge.y, hinge.z)
                 node.position = hinge
-                let flap = SCNAction.rotateBy(x: CGFloat(0.16 * side), y: 0, z: 0.05, duration: 4)
-                flap.timingMode = .easeInEaseOut
-                node.runAction(.repeatForever(.sequence([flap, flap.reversed()])))
+                let sweep = SCNAction.rotateBy(x: CGFloat(0.15 * side), y: CGFloat(-0.095 * side),
+                                               z: 0.04, duration: 3.25)
+                let recover = SCNAction.rotateBy(x: CGFloat(-0.15 * side), y: CGFloat(0.095 * side),
+                                                 z: -0.04, duration: 4.35)
+                sweep.timingMode = .easeInEaseOut
+                recover.timingMode = .easeInEaseOut
+                node.runAction(.sequence([.wait(duration: side > 0 ? 0 : 0.45),
+                                          .repeatForever(.sequence([sweep, recover]))]))
             }
             body.addChildNode(node)
             if part.name == "mantle", let shellGeometry = geometry.copy() as? SCNGeometry {
@@ -510,7 +538,7 @@ enum SapphireHeroBuilder {
         whale.scale = SCNVector3(1.85, 1.85, 1.85)
         whale.eulerAngles = SCNVector3(-0.24, 0.3, -0.34)
         whale.position = SCNVector3(platformCenter.x + 0.1, platformCenter.y + 0.1, 0.1)
-        let lift = SCNAction.moveBy(x: 0, y: 0.12, z: 0, duration: 3.6)
+        let lift = SCNAction.moveBy(x: 0, y: 0.12, z: 0, duration: breachPeriod / 2)
         lift.timingMode = .easeInEaseOut
         let sway = SCNAction.rotateBy(x: 0, y: 0.05, z: 0.03, duration: 4.4)
         sway.timingMode = .easeInEaseOut
@@ -764,8 +792,40 @@ enum SapphireHeroBuilder {
             splash.isAffectedByGravity = false
             splash.particleColorVariation = SCNVector4(0.05, 0, 0.1, 0.1)
             let splashNode = SCNNode()
-            splashNode.position = SCNVector3(-0.15, 0.05, 0.1)
+            splashNode.name = "breachSpray"
+            splashNode.position = SCNVector3(0.1, 0.05, 0.1)
             splashNode.addParticleSystem(splash)
+            // Highest spray near the rising waterline, quieter at the apex.
+            let period = breachPeriod
+            let rate = CGFloat(particles)
+            let pulse = SCNAction.customAction(duration: period) { emitter, elapsed in
+                let phase = 2 * CGFloat.pi * elapsed / CGFloat(period)
+                let impact = 0.5 + 0.5 * cos(phase - 0.45)
+                emitter.particleSystems?.first?.birthRate = rate * (24 + 96 * impact * impact)
+                emitter.position.y = 0.05 + 0.02 * Float(impact)
+            }
+            splashNode.runAction(.repeatForever(pulse), forKey: "breachCycle")
+            if particles >= 1 {
+                let mist = SCNParticleSystem()
+                mist.particleImage = SapphireHeroArt.droplet
+                mist.birthRate = 24
+                mist.particleSize = 0.019
+                mist.particleSizeVariation = 0.009
+                mist.particleLifeSpan = 0.82
+                mist.particleLifeSpanVariation = 0.19
+                mist.particleVelocity = 1.36
+                mist.particleVelocityVariation = 0.3
+                mist.emitterShape = SCNTorus(ringRadius: 0.74, pipeRadius: 0.08)
+                mist.emittingDirection = SCNVector3(0, 1, 0)
+                mist.spreadingAngle = 53
+                mist.acceleration = SCNVector3(0.18, -3.2, 0)
+                mist.isAffectedByGravity = false
+                mist.blendMode = .screen
+                let spray = SCNNode()
+                spray.name = "fineMist"
+                spray.addParticleSystem(mist)
+                splashNode.addChildNode(spray)
+            }
             platform.addChildNode(splashNode)
         }
         guard showBubbles else { return }
@@ -1280,6 +1340,21 @@ enum SapphireHeroArt {
             UIColor(red: 0.35, green: 0.40, blue: 0.85, alpha: 0.55).setStroke()
             path.stroke()
         }
+        // Curved jaw seam and its thin reflective lip follow the side UVs.
+        let jaw = UIBezierPath()
+        jaw.move(to: CGPoint(x: 5, y: 55))
+        jaw.addCurve(to: CGPoint(x: 108, y: 107),
+                     controlPoint1: CGPoint(x: 23, y: 72), controlPoint2: CGPoint(x: 82, y: 87))
+        jaw.lineCapStyle = .round
+        jaw.lineWidth = 2.2
+        UIColor(red: 0.02, green: 0.07, blue: 0.34, alpha: 0.75).setStroke()
+        jaw.stroke()
+        cg.saveGState()
+        cg.translateBy(x: 0, y: 1.6)
+        jaw.lineWidth = 0.85
+        UIColor(white: 1, alpha: 0.7).setStroke()
+        jaw.stroke()
+        cg.restoreGState()
         // Small speckles along the back.
         var generator = SplitMix(seed: 11)
         UIColor(red: 0.55, green: 0.85, blue: 1, alpha: 0.5).setFill()

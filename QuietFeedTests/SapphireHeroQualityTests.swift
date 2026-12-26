@@ -6,6 +6,17 @@ import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func splashAndMistFollowHeroQuality() throws {
+        let full = SapphireHeroBuilder.makeScene(particles: 1)
+        let spray = try #require(full.rootNode.childNode(withName: "breachSpray", recursively: true))
+        #expect(spray.action(forKey: "breachCycle") != nil)
+        #expect(spray.childNode(withName: "fineMist", recursively: false) != nil)
+        let balanced = SapphireHeroBuilder.makeScene(particles: 0.5, quality: .balanced)
+        #expect(balanced.rootNode.childNode(withName: "fineMist", recursively: true) == nil)
+        let music = SapphireHeroBuilder.makeScene(particles: 1, headphones: true)
+        #expect(music.rootNode.childNode(withName: "breachSpray", recursively: true) == nil)
+    }
+
     @MainActor @Test func atmosphereFollowsSceneAndQuality() throws {
         let scene = SapphireHeroBuilder.makeScene(particles: 0)
         let children = scene.rootNode.childNodes
