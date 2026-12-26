@@ -1,5 +1,15 @@
 # Test Status
 
+## V6.16 D01 acceleration, run 8 (2026-12-26)
+
+Debug build at 9188c15 with `-QFPrimeExperimentalAcceleration` (local scheme edit, reverted afterwards). Engine bytes=135295. The log shows `ad-mode mode=accelerate`.
+- Playback resumed at t=26s with no ad. The user then seeked to t=2513s.
+- `ad-start countdown=15s position=mid-roll`, then `acceleration-requested` once. Prime then reset the rate: `acceleration-restored reason=rate-reset rate=ok audio=ok` and `acceleration-reverted reason=rate-reset`.
+- `handling-end mode=accelerate reason=ad-ended outcome=not-removed`, then `ad-end lasted=16s content=playing`.
+- A second seek to t=3513s reached the episode end and Prime's next-episode page. No engine press or seek was logged.
+
+**D01 (acceleration): pass as a rollback.** One request, original audio and rate restored, no retry. Prime enforces real-time ads in the web player, so acceleration does not shorten them.
+
 ## V6.16 D01 acceleration attempt, runs 6–7 (2026-12-26)
 
 Run 6 (Standard): `ad-start countdown=135s position=pre-roll`, `media=untouched`, then `ad-end lasted=135s content=playing` and a user pause at t=147s. Same result as run 5.
