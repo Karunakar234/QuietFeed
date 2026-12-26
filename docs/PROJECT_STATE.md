@@ -1,5 +1,9 @@
 # Project State
 
+## V6.10 Prime ad classification (2026-12-25)
+
+V6.10 is fixture-checked. Prime ad labels and Skip Ad controls are recognized in 13 locales, but only inside a recognized Prime player. Localized Skip Intro, Recap, Credits and Next Episode controls are excluded on Prime only. "Ad N of M" segment changes stay within one break. YouTube, YouTube Music and other providers keep the English rules unchanged. The locale strings are not confirmed against live localized Prime pages.
+
 ## V6.09 Native watchdog (2026-12-25)
 
 V6.09: the JS side is fixture-checked. The native side is checked only by Xcode live diagnostics (no new issues); the Swift lease tests have not run. "Playback stuck" is now a 12-second native lease that the page renews every 5 s, and it is cleared when the media is removed, on pagehide and on a title change. `adNoticeActive` now resets on process termination, a navigation commit and shutdown. WebModel has no native Prime cover or Strict UI, so there is no cover lease to expire.

@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.10 Prime ad classification (2026-12-25)
+
+Eighteen new "Prime classify" fixtures were added. Twelve failed against a36877f before the change: ten localized labels, the localized Skip Ad and Skip Intro test, and the segment test. Six false-positive guards passed on the baseline and still pass. Afterwards the full `npm test` passed 1935 of 1941. The 6 failures are the known rounded-content baseline failures. No live localized Prime page was tested.
+
 ## V6.09 Native watchdog (2026-12-25)
 
 Three new "Prime watchdog" JS fixtures failed against 3d05792 before the fix: player closed while stuck, pagehide while stuck, and the stall-renewal lease. After the fix, prime-video-ads plus prime-settings-bridge passed 125/125. Three `PrimeUILeaseTests` were added to QuietFeedTests/PlaybackReliabilityTests.swift. They are not executed yet; Xcode live diagnostics showed no new issues in either Swift file.

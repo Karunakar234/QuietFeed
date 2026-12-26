@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.10 Prime ad classification (2026-12-25)
+
+Prime Video ads are recognized in more languages, and localized "Skip Intro" or "Skip Recap" controls are never pressed.
+
 ## V6.09 Native watchdog (2026-12-25)
 
 "Playback stuck" on Prime Video no longer stays on screen after the player closes, the page goes away, or the page stops reporting.

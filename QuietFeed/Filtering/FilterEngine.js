@@ -455,6 +455,21 @@
   }
   // Skip controls for programme content, not ads. Pressing one would jump the episode itself.
   var NON_AD_SKIP = /\b(intro|recap|credits|opening|preview|next episode)\b/i;
+  // V6.10: Prime only. Localized programme skips are excluded too; YouTube and other providers keep NON_AD_SKIP.
+  var PRIME_NON_AD_SKIP = /\b(intro|recap|credits|opening|preview|next episode)\b|introducci|introdu[cç][aã]o|r[ée]capitulatif|resumen|riassunto|r[üu]ckblick|zusammenfassung|abertura|vorspann|abspann|cr[ée]ditos|g[ée]n[ée]rique|crediti|avance|vorschau|n[äa]chste folge|siguiente episodio|[ée]pisode suivant|prossimo episodio|pr[óo]ximo epis[óo]dio|イントロ|あらすじ|オープニング|次のエピソード/iu;
+  // V6.10: Prime's player in supported locales. Anchored whole labels only: a word inside a title
+  // ("Publicidad engañosa") or a menu item ("Anzeige", German for Display) never counts.
+  var PRIME_AD_WORD = '(?:ad|advertisement|anuncio|publicidad|werbung|publicit[ée]|annonce|pubblicit[àa]|annuncio|an[úu]ncio|publicidade|advertentie|reclame|reklama|annons|reklame|mainos|広告|विज्ञापन|ప్రకటన|விளம்பரம்)';
+  var PRIME_SEGMENT = '(\\d+)\\s*(?:of|de|von|sur|di|van|z|av|af|/)\\s*(\\d+)';
+  var PRIME_AD_LABEL = new RegExp('^' + PRIME_AD_WORD + '(?:\\s*' + PRIME_SEGMENT + ')?' +
+    '(?:\\s*(?:[·•|\\-]\\s*)?\\d{1,2}:\\d{2})?(?:\\s+(?:remaining|left|restante|verbleibend|restant|rimanente))?$', 'iu');
+  var PRIME_LOCAL_AD_SKIP = /^(omitir anuncios?|saltar anuncios?|werbung überspringen|passer (la|les) publicités?|ignorer (l'annonce|les annonces)|salta (annuncio|annunci|pubblicità)|pular anúncios?|ignorar anúncios?|advertentie overslaan|reclame overslaan|pomiń reklam[ęy]|hoppa över annons(en)?|広告をスキップ|विज्ञापन छोड़ें)$/iu;
+  // "Ad 2 of 3" within a break; null when the label names no segment.
+  function primeSegment(node) {
+    if (!node) return null;
+    var match = PRIME_AD_LABEL.exec((node.getAttribute('aria-label') || node.textContent || '').trim());
+    return match && match[1] ? { index: Number(match[1]), total: Number(match[2]) } : null;
+  }
 
   function findVisibleControlByText(pattern, root) {
     root = root || document;
@@ -474,7 +489,9 @@
   function findPrimeAdLabel(root, owner) {
     root = root || document;
     var candidates = root.querySelectorAll('[aria-label], [data-testid], span, p');
-    var labelPattern = /^(ad|advertisement)(\s+\d+\s+of\s+\d+)?(?:\s*(?:[·•|\-]\s*)?\d{1,2}:\d{2})?(?:\s+(?:remaining|left))?$/i;
+    // Localized labels only inside a recognised Prime player; other providers keep the English rule.
+    var labelPattern = owner ? PRIME_AD_LABEL :
+      /^(ad|advertisement)(\s+\d+\s+of\s+\d+)?(?:\s*(?:[·•|\-]\s*)?\d{1,2}:\d{2})?(?:\s+(?:remaining|left))?$/i;
     for (var i = 0; i < candidates.length; i++) {
       var candidate = candidates[i];
       var testID = candidate.getAttribute('data-testid') || '';
@@ -762,7 +779,7 @@
   function primeSkipChoice(player, selector, matches) {
     var choice = null, disabled = null;
     var ambiguous = queryDeepVisible(selector + ', button, [role="button"]', player, function (node) {
-      if (!matches(node) || NON_AD_SKIP.test(node.textContent || '') || !primeVisibleWithin(node, player)) return false;
+      if (!matches(node) || PRIME_NON_AD_SKIP.test(node.textContent || '') || !primeVisibleWithin(node, player)) return false;
       // A styled container around a real button is not a second action.
       if (!node.matches('button, [role="button"]') && node.querySelector('button, [role="button"]')) return false;
       for (var el = node; el; el = el.parentElement || el.getRootNode().host) {
@@ -1365,6 +1382,7 @@
       if (state.adStartedAt) noAd.lasted = Math.round((Date.now() - state.adStartedAt) / 1000) + 's';
       if (isPrimeVideo) {
         primeEndAd('ad-ended');
+        state.primeSegment = null;
         state.primeSkipUnconfirmed = false;
         state.primeSkipAttempts = 0;
         state.lastSkipTarget = null;
@@ -1410,8 +1428,8 @@
     var explicitAdSkip = /^(skip ad|skip ads|skip advertisement|skip advertisements)(\s+now)?$/i;
     var isAdSkip = function (node) {
       var label = controlLabel(node);
-      return isVisible(node) && !NON_AD_SKIP.test(label) &&
-        (isPrimeVideo ? (explicitAdSkip.test(label) || /^skip$/i.test(label)) :
+      return isVisible(node) && !(isPrimeVideo ? PRIME_NON_AD_SKIP : NON_AD_SKIP).test(label) &&
+        (isPrimeVideo ? (explicitAdSkip.test(label) || /^skip$/i.test(label) || PRIME_LOCAL_AD_SKIP.test(label)) :
           (!pressOnly || explicitAdSkip.test(label)));
     };
     function enabledSkip(node) {
@@ -1465,6 +1483,14 @@
           position: media0 && media0.currentTime > 5 ? 'mid-roll' : 'pre-roll' };
         if (left === null) startFields.timeLeaves = primeCountdownClasses(scope);
         primeLog(startFields);
+      }
+    }
+    if (isPrimeVideo) {
+      // One break can hold several ads; a segment change is not a new break (V6.10).
+      var segment = primeSegment(primeLabel);
+      if (segment && (!state.primeSegment || state.primeSegment.index !== segment.index)) {
+        if (state.primeSegment) primeLog({ event: 'ad-segment', segment: segment.index, total: segment.total });
+        state.primeSegment = segment;
       }
     }
     // A pressed Skip that left the ad on screen past the suppression window did not work.

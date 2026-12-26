@@ -2,9 +2,9 @@
 
 Independent fixture work: Reddit menu recovery is covered. Triage the six remaining failures in `rounded-content.test.js` on the Facebook width and clipping fixtures, the LinkedIn card radius, and the Facebook, Instagram and TikTok edge-to-edge video expectations. Check each expectation against documented design before changing behavior.
 
-## V6.10 Ad classification (2026-12-25)
+## V6.11 Adaptive strategy (2026-12-25)
 
-Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.10. Normalize visible labels, timers and ad controls by player and locale, and distinguish a break from individual ad segments. Replay localized countdown resets, program transitions and contradictory controls, and reject false positives on normal content. Carried forward: run `PrimeUILeaseTests` on a supported Xcode host. On a device, verify title switching, play-then-pause after a Strict stop, user mute or speed changes during a handled ad, WKWebView frame counts, and the stuck banner clearing after closing the player.
+Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.11. Select only user-enabled actions, prefer an eligible Skip, reject ineffective acceleration and fall back to the original controls. Demonstrate an inert 16x readback with a real-time countdown, report no savings, and never retry a rejected capability during the break. Carried forward: run `PrimeUILeaseTests` on Xcode. On a device, verify the V6.06–V6.10 items and localized Prime pages.
 ## Prime Video playback safeguards (2026-12-25)
 
 On a signed-in iPhone, check a Prime break without Skip, a late Skip, player replacement after Show Player, and Strict resume after the ad clears. Confirm original audio and speed on return to content. Keep the pending YouTube Music investigation below separate.

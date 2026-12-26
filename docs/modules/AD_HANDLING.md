@@ -1,5 +1,11 @@
 # Ad Handling
 
+## V6.10 Prime ad classification (2026-12-25)
+
+- `PRIME_AD_LABEL` matches a whole label with an optional segment (`N of/de/von/sur/di/van/z/av/af// M`), a countdown and a "remaining" suffix. Supported words: ad, advertisement, anuncio, publicidad, werbung, publicité, annonce, pubblicità, annuncio, anúncio, publicidade, advertentie, reclame, reklama, annons, reklame, mainos, 広告, विज्ञापन, ప్రకటన and விளம்பரம். It applies only when `findPrimeAdLabel` receives a Prime owner. Generic providers keep the English pattern. "Anzeige" (German for display) is deliberately excluded.
+- `PRIME_LOCAL_AD_SKIP` is an exact list of localized Skip Ad labels. `PRIME_NON_AD_SKIP` adds localized intro, recap, credits, preview and next-episode terms, used only in Prime's `isAdSkip` and `primeSkipChoice`. `NON_AD_SKIP` is unchanged for YouTube and other providers.
+- `primeSegment` parses the segment, and `state.primeSegment` logs `ad-segment segment=N total=M` on a change within a break. The value resets when the ad ends. The break, its cover and its acceleration sample continue.
+
 ## V6.09 Native watchdog (2026-12-25)
 
 - `primeClearStall` posts `primeStall` inactive when the media is missing, on pagehide and on a title change. A measured stall re-posts as active every `PRIME_STALL_RENEW_MS` (5 s), main frame only.

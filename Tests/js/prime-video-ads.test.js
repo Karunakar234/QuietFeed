@@ -1929,3 +1929,64 @@ test('Prime watchdog: a continuing stall renews its report as a lease', { timeou
     assert.equal(page.media.currentTime, 30, 'never seeked');
   } finally { page.close(); }
 });
+
+// V6.10 classification: localized labels and controls inside Prime's player; segments within one break.
+function labelled(text, extra = '') {
+  return `<div class="atvwebplayersdk-player-container"><video id="media"></video>
+    <span id="label">${text}</span>${extra}</div>`;
+}
+const adEnded = page => page.messages.some(m => m.type === 'debug' && /\[QF-AD\].*ad=no/.test(m.message));
+const adSeen = page => adLines(page).some(l => l.includes('ad=yes'));
+
+for (const text of ['Anuncio 1 de 2 0:15', 'Werbung 0:15', 'Publicité · 0:20', 'Pubblicità 1 di 3 0:30',
+  'Anúncio 0:12', 'Advertentie 1 van 2 0:15', 'Reklama 0:10', 'Annons 1 av 2 0:15', '広告 1/2 0:15', 'विज्ञापन 0:15']) {
+  test('Prime classify: localized ad label is detected: ' + text, async () => {
+    const page = load2(labelled(text));
+    try {
+      await page.window.document.getElementById('media').play();
+      await tick(700);
+      assert.ok(adSeen(page), 'ad break detected');
+    } finally { page.close(); }
+  });
+}
+
+for (const text of ['Ad Astra', 'Anzeige', 'Werbung für Freiheit: Dokumentation', 'Publicidad engañosa',
+  'Advertisement-free with Prime', 'Reklama 2024 (film)']) {
+  test('Prime classify: programme text is not an ad: ' + text, async () => {
+    const page = load2(labelled(text));
+    try {
+      await page.window.document.getElementById('media').play();
+      await tick(700);
+      assert.ok(!adSeen(page), 'normal content is never classified as an ad');
+    } finally { page.close(); }
+  });
+}
+
+test('Prime classify: localized Skip Ad is pressed once; localized Skip Intro and Recap never', async () => {
+  const controls = '<button id="intro">Intro überspringen</button><button id="recap">Passer le récapitulatif</button>' +
+    '<button id="opening">Omitir introducción</button><button id="credits">イントロをスキップ</button>';
+  const ad = load2(labelled('Anuncio 0:15', '<button id="skip">Omitir anuncio</button>' + controls));
+  try {
+    await tick(1300);
+    assert.equal(ad.presses('skip'), 1);
+    for (const id of ['intro', 'recap', 'opening', 'credits']) assert.equal(ad.presses(id), 0, id);
+  } finally { ad.close(); }
+  const content = load2(`<div class="atvwebplayersdk-player-container"><video id="media"></video>${controls}</div>`);
+  try {
+    await tick(1300);
+    for (const id of ['intro', 'recap', 'opening', 'credits']) assert.equal(content.presses(id), 0, id);
+  } finally { content.close(); }
+});
+
+test('Prime classify: ad segments are counted inside one break', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    page.root.getElementById('label').textContent = 'Ad 2 of 2 0:30';
+    await tick(1250);
+    const lines = primeLines(page);
+    assert.equal(lines.filter(l => l.includes('event=ad-start')).length, 1, 'one break');
+    assert.ok(lines.some(l => l.includes('event=ad-segment') && l.includes('segment=2') && l.includes('total=2')));
+    assert.equal(page.msgs('primeAdCover').filter(m => m.active).length, 1, 'one cover for the break');
+  } finally { page.close(); }
+});
