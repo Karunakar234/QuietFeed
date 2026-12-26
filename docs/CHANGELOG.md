@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Facebook feed dialogs clear card clipping (2026-12-25)
+
+Rounded Facebook cards release clipping while a native dialog inside the card is open and restore it when the dialog closes.
+
 ## V6.16 D01 Prime live ad detection (2026-12-25)
 
 Live Prime ads were not detected: the ad label and timer sit in an overlay nested under `#dv-web-player`. Ownership now accepts Prime's own media-less overlay. Badges outside the player, nested players and inverted nesting stay rejected.
