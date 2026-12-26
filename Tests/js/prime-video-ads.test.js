@@ -375,11 +375,12 @@ test('Prime countdown: when none is read, only class names of time-like leaves a
 });
 
 // QF-PRIME-ADS-003: Standard, Conceal, Strict. In every mode the ad plays in full in Prime's player.
-function modePlayer(mode, { ad = true, skip = false, diagnostics = true } = {}) {
+function modePlayer(mode, { ad = true, skip = false, diagnostics = true, clock } = {}) {
   const pressed = { skip: 0 };
   const page = load({
     url: URL, html: '<div id="host"></div>', rules: defaultRules('amazon_prime'),
     beforeBoot: w => {
+      if (clock) w.performance.now = clock;
       const root = w.document.getElementById('host').attachShadow({ mode: 'open' });
       root.innerHTML = player({ ad, skip: skip ? '<button id="skip" class="atvwebplayersdk-skipelement-button">Skip</button>' : '' });
       const b = root.getElementById('skip');
@@ -1198,6 +1199,143 @@ test('Prime experimental diagnostics: restoration failure reports the failed pro
     await tick(1300);
     assert.ok(primeLines(page).some(l => l.includes('event=acceleration-restore-failed reason=ad-ended rate=failed audio=ok')));
     assert.ok(!primeLines(page).some(l => l.includes('private-fixture-marker')));
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+// Prime safety regressions. Advance the page's monotonic clock independently of the host test runner.
+test('Prime safety: acceleration rejects rewinds and oscillation without retrying', async () => {
+  let now = 100;
+  const page = modePlayer('accelerate', { clock: () => now });
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    page.media.currentTime = 12;
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16);
+    for (const position of [11, 12, 11.999]) {
+      now += 3100;
+      page.media.currentTime = position;
+      await tick(1150);
+    }
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime safety: reveal survives a media gap until observed content', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    assert.equal(page.media.muted, true);
+    page.window.__stillfeed.primeRevealPlayer();
+    const parent = page.media.parentElement;
+    page.media.remove();
+    await tick(1250);
+    parent.append(page.media);
+    await page.media.play();
+    await tick(1250);
+    assert.equal(page.media.muted, false);
+    assert.equal(page.msgs('primeAdCover').filter(m => m.active).length, 1);
+    const label = page.root.getElementById('label');
+    label.remove();
+    await tick(1250);
+    page.media.currentTime += 2;
+    parent.append(label);
+    await tick(1250);
+    assert.equal(page.media.muted, true);
+  } finally { page.close(); }
+});
+
+test('Prime safety: strict resume cannot play a replacement', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    assert.equal(page.pauses(), 1);
+    const next = page.document.createElement('video');
+    let plays = 0;
+    next.play = async () => { plays++; };
+    page.media.replaceWith(next);
+    await tick(1250);
+    page.window.__stillfeed.primeResume();
+    assert.equal(plays, 0);
+  } finally { page.close(); }
+});
+
+test('Prime safety: strict resume is single use even while play is pending', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    let plays = 0;
+    page.media.play = () => { plays++; return new Promise(() => {}); };
+    page.window.__stillfeed.primeResume();
+    page.window.__stillfeed.primeResume();
+    assert.equal(plays, 1);
+  } finally { page.close(); }
+});
+
+test('Prime safety: same settings revision cannot reverse a disable', async () => {
+  const page = modePlayer('conceal');
+  try {
+    const api = page.window.__stillfeed;
+    api.syncPrimeSettings('standard', false, 12);
+    api.syncPrimeSettings('conceal', true, 12);
+    await tick(1250);
+    assert.equal(page.media.muted, false);
+    api.syncPrimeSettings('conceal', true, 13);
+    await tick(1250);
+    assert.equal(page.media.muted, true);
+  } finally { page.close(); }
+});
+
+test('Prime safety: strict resume rechecks the ad before the next observer tick', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    assert.equal(page.pauses(), 1);
+    let plays = 0;
+    page.media.play = async () => { plays++; };
+    endAd(page);
+    page.window.__stillfeed.primeResume();
+    assert.equal(plays, 0);
+    assert.equal(page.msgs('primeAdStop').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+for (const [name, values, rate] of [
+  ['real-time countdown', [13, 11], 1],
+  ['fast countdown', [9, 3], 16],
+  ['new ad countdown', [13, 30], 16]
+]) {
+  test('Prime safety: verify acceleration against ' + name, async () => {
+    let now = 100;
+    const page = modePlayer('accelerate', { clock: () => now, diagnostics: false });
+    try {
+      Object.defineProperty(page.media, 'readyState', { value: 4 });
+      await tick(1250);
+      assert.equal(page.media.playbackRate, 16);
+      for (const seconds of values) {
+        now += 2000;
+        page.media.currentTime += 32;
+        page.root.getElementById('label').textContent = 'Ad 1 of 2 0:' + String(seconds).padStart(2, '0');
+        await tick(1200);
+      }
+      assert.equal(page.media.playbackRate, rate);
+      assert.equal(page.media.muted, rate === 16);
+    } finally { page.close(); }
+  });
+}
+
+test('Prime safety: absolute deadline releases a progressing experiment at the monotonic limit', async () => {
+  let now = 10;
+  const page = modePlayer('accelerate', { clock: () => now });
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16);
+    now += 300000;
+    page.media.currentTime += 1;
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 1);
     assert.equal(page.media.muted, false);
   } finally { page.close(); }
 });

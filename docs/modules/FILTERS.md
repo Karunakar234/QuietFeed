@@ -1,5 +1,11 @@
 # Filters
 
+## Prime Video playback safeguards (2026-12-25)
+
+Prime Video now checks net forward progress and the visible countdown during experimental acceleration. It restores owned settings when the countdown stays near real time. Show Player survives temporary media loss. Strict resume is single-use and requires the original connected player, media source and current ad evidence. Equal or older frame settings revisions are ignored. Signed-in WebKit behavior remains unverified.
+
+The Prime watchdog uses performance.now() and advances its high-water mark after 100 ms of net media progress. The acceleration check requires at least two countdown decreases over four seconds and reverts when the average drop is at most 1.25 seconds per second. A missing or increasing countdown resets the sample. These are conservative heuristics. The five-minute intervention deadline is checked during observation, not by a background timer. A missing player alone does not clear a release. A non-ad observation, navigation away or explicit mode change clears it.
+
 ## QF-095 — Phase 10 performance and battery (2026-12-14)
 
 Pending roots are deduplicated across observer deliveries. At scan time, discard detached roots and descendants already covered by an ancestor. Apply the 256-root full-scan fallback to independent roots only, with a 4,096-entry emergency limit before flush. Both limits exclude the dedicated YouTube path. Document-scoped rules retain their existing scope. The two-second history fallback uses every other tick of the player safety timer when enabled and a separate interval otherwise.

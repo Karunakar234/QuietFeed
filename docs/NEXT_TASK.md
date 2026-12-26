@@ -1,5 +1,9 @@
 # Next Task
 
+## Prime Video playback safeguards (2026-12-25)
+
+On a signed-in iPhone, check a Prime break without Skip, a late Skip, player replacement after Show Player, and Strict resume after the ad clears. Confirm original audio and speed on return to content. Keep the pending YouTube Music investigation below separate.
+
 ## QF-249 — YouTube Music track inspection on the live site (2026-12-25)
 
 On live music.youtube.com (signed out and signed in), `PlayerAction` `inspect` returns no track while a song plays. As a result, "Shrink to Mini Player" shows "Mini-player unavailable", and restored music opens the full page instead of the dock (QF-248). Capture the live `ytmusic-player-bar` markup on the iPhone layout: the play/pause control, title and byline, and whether more than one toggle or bar is mounted. Then fix the `youtube_music` spec in `PlayerAction.js` with fixtures from that markup. Afterwards, re-check the restored dock's controls and tab-bar taps in the simulator. The device-only steps of the QF-247 checklist (calls, FaceTime, Siri, alarm, other apps, AirPods, Bluetooth, CarPlay, Lock Screen) remain open for a physical iPhone.

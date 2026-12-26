@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Prime Video playback safeguards (2026-12-25)
+
+Prime Video respects Show Player during a player swap, rejects duplicate resume and settings commands, and backs out of ineffective acceleration when the visible countdown confirms normal speed.
+
 ## QF-250 — Keep episode section shortcuts available (2026-12-25)
 
 Keep the provider’s Episodes section reachable when duplicate player controls make the in-player action unavailable. Previously discovered controls still require the original target.

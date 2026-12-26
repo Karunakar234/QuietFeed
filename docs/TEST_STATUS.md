@@ -1,5 +1,9 @@
 # Test Status
 
+## Prime Video playback safeguards (2026-12-25)
+
+Based on 3c3f66cd, Node 24 / jsdom, Tests/js/prime-video-ads.test.js in disjoint groups: 74 existing and 10 new tests passed, zero failed or skipped in the final runs. The first five new cases reproduced failures on the original engine. Corrected the deadline fixture to install its clock before boot. Both changed JavaScript files passed node --check. No Xcode build, signed-in Prime playback, or full cross-provider suite run.
+
 ## QF-250 — Episode shortcuts with duplicate player controls (2026-12-25)
 
 The seven long-form provider fixtures failed on the baseline and passed with the fix. Each checks that a pending player action expires, a fresh action scrolls to the Episodes heading, and neither duplicate player control receives a click. The search and media bridge suite passed 865/865 on Node 24.24.0 using `node --test --test-force-exit --test-timeout=360000 Tests/js/search-media-bridge.test.js`. iOS builds and live provider checks were deferred.

@@ -1,5 +1,9 @@
 # Project State
 
+## Prime Video playback safeguards (2026-12-25)
+
+Prime Video now checks net forward progress and the visible countdown during experimental acceleration. It restores owned settings when the countdown stays near real time. Show Player survives temporary media loss. Strict resume is single-use and requires the original connected player, media source and current ad evidence. Equal or older frame settings revisions are ignored. Signed-in WebKit behavior remains unverified.
+
 ## QF-250 — Keep episode section shortcuts available (2026-12-25)
 
 Fixtures for Netflix, Prime Video, Disney+, Hulu, HBO Max, Paramount+ and Peacock reproduced duplicate Episodes controls suppressing a later catalog heading with the same label. Shortcut discovery now confines that ambiguity to player controls. A fresh shortcut can scroll to the catalog heading, and a pending shortcut tied to a player control expires if the target changes. Live provider layout, captions, mini-player and VoiceOver still need signed-in checks.
