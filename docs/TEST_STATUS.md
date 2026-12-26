@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.16 D01 on iPhone, run 3 and overlay fix (2026-12-25)
+
+Run 3 (f0587a0, engine bytes=133705): `probe-player` was `div.dv-player-fullscreen<body`. The ad label, the ad timer and the overlay controls met it at `up=0` (`known=yes`) but were nested under an inner match. The buy-box "w ad w" badges met at `body` (`known=no`). The fix (216d860) was reproduced first: the live-layout test failed before it and passes after. Four new D01 tests were added, and the first ownership attempt broke two existing guards, which pass with the ordered-nesting rule. `npm test` passed 1987/1987 with 0 skipped. The device re-check is pending.
+
 ## V6.16 D01 on iPhone, run 2 with the probe (2026-12-25)
 
 Debug build at 7a7d444 on Karunakar's iPhone, Standard mode, ad diagnostics on, engine bytes=132567. D01: **fail (detection)**. A preroll played and was left untouched, as Standard mode should do, but the engine never reported an ad. The probe found the live markers visible and `player=outside`: a text label `ad` and `span.atvwebplayersdk-ad-timer-remaining-time` (`#:##`). The probe was then extended with `probe-player`, and with `up`, `meet` and `known` showing where a label meets the player. `prime-video-ads.test.js` and `bundled-scripts.test.js` passed 151/151. No detection fix yet.

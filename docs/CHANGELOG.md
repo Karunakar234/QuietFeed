@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.16 D01 Prime live ad detection (2026-12-25)
+
+Live Prime ads were not detected: the ad label and timer sit in an overlay nested under `#dv-web-player`. Ownership now accepts Prime's own media-less overlay. Badges outside the player, nested players and inverted nesting stay rejected.
+
 ## V6 validation and rounded-content triage (2026-12-25)
 
 Test fixtures for rounded provider content now match the current design. No app behavior changed.
