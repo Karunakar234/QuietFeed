@@ -1,5 +1,9 @@
 # Test Status
 
+## V6 final native validation (2026-12-25)
+
+Xcode BuildProject (build for testing, scheme MyApp) succeeded at 1684b76. RunSomeTests passed 13/13: PrimeUILeaseTests 3/3 and PlaybackContinuityTests 10/10, with 0 failed and 0 skipped. The full Swift suite was not run in this session.
+
 ## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
 
 Tests/js/provider-adapters.test.js passed 12/12 on illustrative markup, not captured provider pages. It was green before and after, as a guard. Two new Spotify fixtures failed against 995d83a (unmute re-muted, newer mute overwritten) and pass now. The full `npm test` passed 1973 of 1979. The 6 failures are the known rounded-content baseline. No Fire TV build (no Java runtime) and no provider device tests.

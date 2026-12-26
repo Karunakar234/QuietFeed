@@ -4,7 +4,7 @@ Independent fixture work: Reddit menu recovery is covered. Triage the six remain
 
 ## V6 completion: final validation and owner decisions (2026-12-25)
 
-1. On a supported Xcode host: build, then run `PrimeUILeaseTests` and the existing Swift suites.
+1. Run the complete Swift suite on Xcode. The build and `PrimeUILeaseTests` passed at 1684b76.
 2. V6.16 on a signed-in iPhone: `docs/modules/PRIME_DEVICE_VALIDATION.md` D01–D15.
 3. V6.17 needs an owner decision: the Fire TV app pins `legacy-filter-assets` and opens Prime in its own app, so no V6 contract runs there. Decide whether to unpin, and build with a JDK.
 4. V6.18 device evidence per provider (Hulu, Peacock, Disney+, Max, Paramount+, Netflix, Spotify): a real Skip Ad press, no programme skips, no media writes, and the Spotify mute choice kept.
