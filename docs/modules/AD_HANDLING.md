@@ -1,5 +1,9 @@
 # Ad Handling
 
+## V6.04 Prime action validation (2026-12-25)
+
+The Prime engine resolves a single playing media element in known player boundaries, or a unique paused candidate if none plays. Conflicts suspend action and release owned effects. Controls and labels must belong to the same nearest recognized player. Enabled controls are counted across selectors and plain text, including discovered open shadow roots. Hidden ancestors and disabled shadow hosts disqualify controls. Before acting, recheck the transaction, player, media source, evidence and selected control. Keep testing provider markup changes and shadow-root cache timing on device.
+
 ## V6.03 Prime break coordination (2026-12-25)
 
 FilterEngine.js tracks idle, suspected (media gap), confirmed, intervening, recovering and released break states. Recovery detaches the old transaction before restoring properties. A temporary gap preserves a user release. Recheck media after synchronous Skip and pause callbacks. A Strict stop issues an ephemeral stopID through primeAdStop and child frame state. Any caller must capture it when presenting Watch ad and return that same value to primeResume(stopID). Never look up a newer token at delivery. Untagged, repeated or stale commands are ignored. Current WebModel selects Standard or experimental acceleration only. Historical Strict UI notes below do not establish current availability.

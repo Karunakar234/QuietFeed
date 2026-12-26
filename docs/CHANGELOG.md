@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.04 Prime action validation (2026-12-25)
+
+Prime Video defers ambiguous Skip actions, ignores unrelated ad labels and releases temporary effects when two players compete.
+
 ## Reddit menu recovery after comments close (2026-12-25)
 
 Restore the Reddit menu shortcut after a faded comments sheet stops accepting taps.

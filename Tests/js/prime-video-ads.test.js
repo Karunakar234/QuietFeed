@@ -1461,3 +1461,125 @@ test('Prime coordinator: resume closes its own stop before a synchronous player 
     assert.deepEqual(page.msgs('primeAdStop').map(m => [m.active, m.stopID]), [[true, id], [false, id]]);
   } finally { page.close(); }
 });
+
+test('Prime guard: duplicate Skip controls defer until one remains', async () => {
+  const page = load2(player({ extra: '<button id="a" aria-label="Skip Ad"></button><button id="b">Skip Ad</button>' }));
+  try {
+    assert.equal(page.presses('a') + page.presses('b'), 0);
+    page.document.getElementById('a').remove();
+    await tick(1250);
+    assert.equal(page.presses('b'), 1);
+  } finally { page.close(); }
+});
+
+test('Prime guard: program text, invisible ancestors and nested players cannot borrow ad evidence', () => {
+  for (const extra of [
+    '<button id="bad" aria-label="Skip Ad">Skip Recap</button>',
+    '<div style="opacity:0"><button id="bad">Skip Ad</button></div>',
+    '<div aria-hidden="true"><button id="bad">Skip Ad</button></div>',
+    '<div class="webPlayerSDKContainer"><button id="bad">Skip Ad</button></div>'
+  ]) {
+    const page = load2(player({ extra }));
+    try { assert.equal(page.presses('bad'), 0, extra); } finally { page.close(); }
+  }
+});
+
+test('Prime guard: nested ad label cannot authorize an outer player Skip', () => {
+  const page = load2(player({ ad: false, extra:
+    '<div class="webPlayerSDKContainer"><span>Ad 0:25</span></div><button id="bad">Skip Ad</button>' }));
+  try { assert.equal(page.presses('bad'), 0); } finally { page.close(); }
+});
+
+test('Prime guard: two active players block Skip until one is unambiguous', async () => {
+  let clicks = 0;
+  const page = load({
+    url: URL, rules: defaultRules('amazon_prime'),
+    html: player({ skip: '<button>Skip Ad</button>' }) + player({ ad: false }),
+    beforeBoot(w) {
+      for (const media of w.document.querySelectorAll('video')) {
+        Object.defineProperty(media, 'paused', { value: false, writable: true });
+      }
+      w.document.addEventListener('click', () => clicks++);
+    }
+  });
+  try {
+    assert.equal(clicks, 0);
+    page.document.querySelectorAll('video')[1].paused = true;
+    await tick(1250);
+    assert.equal(clicks, 1);
+  } finally { page.close(); }
+});
+
+test('Prime guard: competing playback releases existing concealment and leaves both videos audible', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    assert.equal(page.media.muted, true);
+    page.document.body.insertAdjacentHTML('beforeend', player({ ad: false }));
+    const other = page.document.querySelector('video');
+    Object.defineProperty(other, 'paused', { value: false });
+    await tick(1250);
+    assert.equal(page.media.muted, false);
+    assert.equal(other.muted, false);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+  } finally { page.close(); }
+});
+
+test('Prime guard: new competing playback invalidates Strict resume before observer delivery', async () => {
+  const page = modePlayer('strict');
+  try {
+    await tick(1250);
+    const id = currentStop(page);
+    assert.ok(id);
+    page.document.body.insertAdjacentHTML('beforeend', player({ ad: false }));
+    Object.defineProperty(page.document.querySelector('video'), 'paused', { value: false });
+    let plays = 0;
+    page.media.play = async () => { plays++; };
+    page.window.__stillfeed.primeResume(id);
+    assert.equal(plays, 0);
+  } finally { page.close(); }
+});
+
+test('Prime guard: a detached control cannot be clicked after ad detection', () => {
+  let clicks = 0, detached = false;
+  const page = load({
+    url: URL, rules: defaultRules('amazon_prime'), html: player({ skip: '<button id="skip">Skip Ad</button>' }),
+    beforeBoot(w) {
+      const button = w.document.getElementById('skip');
+      button.onclick = () => clicks++;
+      w.webkit.messageHandlers.stillfeed.postMessage = msg => {
+        if (msg.type === 'adMetric' && msg.event === 'detected') {
+          button.remove();
+          detached = true;
+        }
+      };
+    }
+  });
+  try {
+    assert.equal(detached, true);
+    assert.equal(clicks, 0);
+  } finally { page.close(); }
+});
+
+test('Prime guard: a disabled shadow host does not compete with an enabled sibling', () => {
+  let disabledClicks = 0, enabledClicks = 0;
+  const page = load({
+    url: URL, rules: defaultRules('amazon_prime'),
+    html: player({ extra: '<div id="inactive" aria-disabled="true"></div><button id="ok">Skip Ad</button>' }),
+    beforeBoot(w) {
+      const root = w.document.getElementById('inactive').attachShadow({ mode: 'open' });
+      root.innerHTML = '<button aria-label="Skip Ad">Skip Ad</button>';
+      root.querySelector('button').onclick = () => disabledClicks++;
+      w.document.getElementById('ok').onclick = () => enabledClicks++;
+    }
+  });
+  try {
+    assert.equal(disabledClicks, 0);
+    assert.equal(enabledClicks, 1);
+  } finally { page.close(); }
+});
+
+test('Prime guard: a Skip wrapper and its actual button count as one action', () => {
+  const page = load2(player({ extra: '<div class="skipelement-button"><button id="action">Skip Ad</button></div>' }));
+  try { assert.equal(page.presses('action'), 1); } finally { page.close(); }
+});

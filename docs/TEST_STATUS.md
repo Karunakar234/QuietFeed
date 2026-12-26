@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.04 Prime action validation (2026-12-25)
+
+Baseline 04b63b29. Six new regressions failed against the baseline. The final Node 24 / jsdom run of Tests/js/prime-video-ads.test.js passed 100 cases in disjoint name groups, including nine new action-validation fixtures. Both v6-plan.test.js cases passed and the selector printed V6.05. Zero failed or skipped. FilterEngine.js passed node --check. No full cross-provider suite, Xcode build or signed-in device validation.
+
 ## Reddit menu recovery after comments close (2026-12-25)
 
 Both fading-dialog regressions failed on the baseline. The final run of `node --test --test-force-exit Tests/js/reel-app-prompts.test.js` passed 43/43 on Node 24.24.0. The preceding run had one intermittent TikTok backdrop fixture failure that passed on rerun. The separate baseline run of `rounded-content.test.js` passed 16/22. Reddit script syntax passed `node --check`. iOS build, signed-in playback and VoiceOver checks remain pending.
