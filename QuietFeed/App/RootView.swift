@@ -493,8 +493,10 @@ private struct MacWindowControlBar: View {
 }
 #endif
 
+/// Five tabs: iPhone puts a sixth into UIKit's unstyled "More" list (QF-UI-025). Library opens from Home's
+/// Library links, Profile → Saved Library, and the library deep links, all as a sheet over Home.
 enum AppTab: Hashable {
-    case home, filters, blocking, stats, library, settings
+    case home, filters, blocking, stats, settings
 }
 
 struct MainTabs: View {
@@ -529,11 +531,6 @@ struct MainTabs: View {
             }
             Tab("Stats", systemImage: "chart.bar.fill", value: .stats) {
                 StatsScreen()
-                    .toolbar(.hidden, for: .tabBar)
-                    .accessibilityHidden(isCovered)
-            }
-            Tab("Library", systemImage: "books.vertical.fill", value: .library) {
-                NavigationStack { SavedLibraryScreen() }
                     .toolbar(.hidden, for: .tabBar)
                     .accessibilityHidden(isCovered)
             }
@@ -602,7 +599,6 @@ private struct ObsidianFloatingTabBar: View {
         (.filters, "Filters", "slider.horizontal.3"),
         (.blocking, "Blocking", "shield.lefthalf.filled"),
         (.stats, "Stats", "chart.bar.fill"),
-        (.library, "Library", "books.vertical.fill"),
         (.settings, "Settings", "gearshape.fill")
     ]
 

@@ -1,5 +1,16 @@
 # Test Status
 
+## Five-tab bar (2026-12-26)
+
+App build succeeded. HomeDashboard, SavedLibrary and NativeIntegration: 28 of 28 Swift tests passed. JS: 1,869 of 1,869 passed across 41 of 42 files, including the new five-tab check. `prime-video-ads.test.js` was not run because it exceeds the time limit.
+
+Simulator (owner-approved, iPhone 18 Pro, iOS 27.2):
+- the bar shows Home, Filters, Blocking, Stats and Settings;
+- each tab opens its own screen, and Settings shows directly with no More button;
+- Profile → Saved Library opens Library as a sheet, and its new Done returns to Home.
+
+Found: QF-UI-027 (suspected Selected trait on "Completed").
+
 ## Sapphire simulator validation pass (2026-12-26)
 
 Simulator UI run (owner-approved), iPhone 18 Pro simulator, iOS 27.2, signed out, by automated interaction.

@@ -228,3 +228,16 @@ test('Home sheets, Facebook More and Automation use crystal symbols and glass wi
   assert.match(automation,/CrystalSymbol\(symbol: symbol, tint: tint, size: 36\)/);
   assert.doesNotMatch(automation,/\.orange/);
 });
+
+test('The main tab bar has five tabs so iPhone never moves one into the system More list (QF-UI-025)', () => {
+  const root = read('App/RootView.swift');
+  const tabs = root.slice(root.indexOf('struct MainTabs'), root.indexOf('private struct ObsidianFloatingTabBar'));
+  assert.equal(tabs.match(/\bTab\("/g)?.length, 5);
+  assert.match(root,/enum AppTab: Hashable \{\s+case home, filters, blocking, stats, settings\s+\}/);
+  const bar = root.slice(root.indexOf('private struct ObsidianFloatingTabBar'));
+  assert.doesNotMatch(bar.slice(0, bar.indexOf('var body')),/\.library/);
+  // Library stays reachable as a sheet with its own Done.
+  const library = read('Screens/UniversalLibraryScreen.swift');
+  assert.match(library,/ToolbarItem\(placement: \.topBarLeading\) \{\s+Button\("Done"\) \{ dismiss\(\) \}/);
+  assert.match(home,/case \.library, \.librarySearch:\s+searchCollection = nil\s+showSavedLibrary = true/);
+});

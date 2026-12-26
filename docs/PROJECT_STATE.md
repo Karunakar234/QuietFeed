@@ -1,5 +1,9 @@
 # Project State
 
+## Five-tab bar: Library leaves the tab bar (2026-12-26)
+
+Owner decision for QF-UI-025: the main tab bar now has five tabs (Home, Filters, Blocking, Stats, Settings). On iPhone that ends the unstyled system "More" list that Library and Settings were inside. Library opens as a sheet over Home with its own Done, from Profile → Saved Library, Home's Library links, widgets and the library deep links (those already routed to the Home sheet). Verified in the simulator.
+
 ## Sapphire logo (2026-12-26)
 
 Home and the iOS and Mac app icons now use the cinematic Sapphire artwork. Device appearance remains unverified.

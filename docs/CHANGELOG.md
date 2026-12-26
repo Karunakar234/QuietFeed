@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Five-tab bar (2026-12-26)
+
+Removed Library from the main tab bar so iPhone no longer shows the system More list. Library is a sheet over Home with a Done button.
+
 ## Sapphire logo (2026-12-26)
 
 Replaced the layered Home play symbol and shared iOS and Mac app icons with the cinematic Sapphire mark.

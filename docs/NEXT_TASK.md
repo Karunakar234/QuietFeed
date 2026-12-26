@@ -4,22 +4,23 @@
 
 Check the new app icon and Home header at normal and accessibility text sizes during the next simulator pass.
 
-## Fix the iPhone "More" tab for Library and Settings (QF-UI-025) — owner decision first (2026-12-26)
+## Sapphire accessibility pass in the simulator (2026-12-26)
 
-On iPhone, Library and Settings open inside UIKit's More navigation because `MainTabs` has six tabs. Ask the owner to choose:
+The owner approved simulator UI runs for the Sapphire validation. On the iPhone 18 Pro simulator, check Home, Library, Blocking, Stats, Settings and Filters under:
 
-- (a) five tabs: move Library behind Home's Profile/Library entry points, which already exist;
-- (b) a custom tab container that keeps each tab's state without UIKit's More.
+- Reduce Motion: the hero is frozen, there is no card sweep, and the shield rings are still;
+- Reduce Transparency and QuietFeed's Reduce Visual Effects: plain surfaces, no glows;
+- Increase Contrast: strong edges;
+- AX3 text: no clipping, and the tab bar labels drop;
+- dark mode: Sapphire is the only appearance, so confirm the app stays legible;
+- VoiceOver spot checks, including QF-UI-027.
 
-Then implement, keeping routing (`selectAppTab`, intents), state and the floating bar. Verify in the simulator.
-
-Still owed after that:
-- accessibility settings (Reduce Motion, Reduce Transparency, Increase Contrast, AX sizes), dark mode and VoiceOver in the simulator;
+Also check:
 - onboarding on a fresh install;
-- the Tabs sheet with two or more tabs;
+- the browser Tabs sheet with two or more tabs;
 - QF-UI-026 by hand.
 
-Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
+Fix only the defects found. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
 
 ## Sapphire live Home hero (2026-12-26)
 

@@ -20,6 +20,8 @@ struct SavedLibraryScreen: View {
     @State private var showSearch = false
     @State private var showOffline = false
     @State private var showFocusBlocked = false
+    /// Library is presented as a sheet over Home (it left the tab bar, QF-UI-025), so it offers its own Done.
+    @Environment(\.dismiss) private var dismiss
 
     private var libraryItems: [UniversalLibraryItem] {
         UniversalLibraryLogic.merge(saved: savedItems, history: history)
@@ -56,6 +58,9 @@ struct SavedLibraryScreen: View {
         .background { ObsidianGlassBackground() }
         .navigationTitle("Library")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Done") { dismiss() }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Search Library", systemImage: "magnifyingglass") { showSearch = true }
                 Menu("Library options", systemImage: "ellipsis.circle") {

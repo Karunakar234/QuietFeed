@@ -1,5 +1,13 @@
 # Home
 
+## Library entry points (2026-12-26)
+
+Library is no longer a tab (QF-UI-025). Home presents `SavedLibraryScreen` as a sheet with a Done button, from:
+- Profile → Saved Library;
+- the Saved Library link under All apps;
+- collection search results;
+- the `library`, `librarySearch` and `collection` deep links (widgets, Control Center, App Intents).
+
 ## Sapphire logo (2026-12-26)
 
 The Home header uses the transparent `BrandMark` asset at 38 pt beside the title. Keep its original colors and let the title provide the accessibility label.
