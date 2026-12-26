@@ -55,7 +55,8 @@ test('Sapphire previews have real geometry and valid mesh references', () => {
 
 test('iPhone exposes separate 3D preview actions without a second provider player', () => {
   const stage = read('Screens/SapphirePreview.swift');
-  assert.equal(home.match(/SapphirePreviewButton\(preview:/g)?.length,3);
+  assert.equal(home.match(/SapphirePreviewButton\(preview:/g)?.length,2);
+  assert.match(home,/preview3D = SapphirePreview\(title: item\?\.title/);
   assert.match(home,/sheet\(item: \$preview3D\)/);
   assert.match(stage,/SCNGeometryElement\(indices: part.indices/);
   assert.match(stage,/SCNBox\(/);
@@ -65,10 +66,13 @@ test('iPhone exposes separate 3D preview actions without a second provider playe
   assert.doesNotMatch(stage,/WKWebView|AVPlayer|PlayerSession/);
 });
 
-test('Home renders the live Sapphire scene with a static fallback and pauses when hidden', () => {
+test('Home defaults to cinematic art and pauses the optional live scene when hidden', () => {
   const scene = read('Screens/SapphireHeroScene.swift');
   assert.match(home,/SapphireHeroScene\(active: session.platform == nil, pulse: heroPulse\)/);
-  assert.match(home,/#else\s+Image\("SapphireHero"\)/);
+  assert.match(home,/private var liveWhale = false/);
+  assert.match(home,/if liveWhale \{[\s\S]*?\} else \{\s+cinematicWhale/);
+  assert.match(home,/Image\("SapphireHero"\)\.resizable\(\)\.scaledToFit\(\)/);
+  assert.match(home,/Toggle\("Live 3D whale", isOn: \$liveWhale\)/);
   assert.match(home,/heroPulse \+= 1/);
   // Real geometry and depth-aware layers, not a flat image.
   for (const part of ['NSDataAsset(name: "SapphireWhale")','waterDisc(','SCNTube(','SCNTorus(','SCNParticleSystem()','SCNBillboardConstraint()','makeIsland(']) {
@@ -255,4 +259,13 @@ test('Accessibility sizes reflow Sapphire grids, rows and chart axes, and the st
   // The Reduce Visual Effects still artwork overlays a flexible view instead of reporting its fill size.
   const scene = read('Screens/SapphireHeroScene.swift');
   assert.match(scene,/if quality == \.still \{[\s\S]{0,400}?Color\.clear\s+\.overlay \{ Image\("SapphireHero"\)\.resizable\(\)\.scaledToFill\(\) \}\s+\.clipped\(\)/);
+});
+
+test('Sapphire keeps the wordmark inline and channels horizontal on narrow screens', () => {
+  const header = theme.slice(theme.indexOf('struct ObsidianHomeHeader'), theme.indexOf('struct ObsidianSectionHeader'));
+  assert.match(header, /Image\("BrandMark"\)[\s\S]*title\.layoutPriority/);
+  assert.doesNotMatch(header, /titleOnOwnRow/);
+  const picker = home.slice(home.indexOf('private var channelPicker'), home.indexOf('private var statusStrip'));
+  assert.match(picker, /ViewThatFits[\s\S]*ScrollView\(\.horizontal\)/);
+  assert.doesNotMatch(picker, /VStackLayout/);
 });

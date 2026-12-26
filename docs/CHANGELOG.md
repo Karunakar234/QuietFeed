@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Cinematic Home (2026-12-26)
+
+Switched Home to detailed whale artwork, tightened the header and media rows, and moved 3D controls into Highlight options.
+
 ## Five-tab bar (2026-12-26)
 
 Removed Library from the main tab bar so iPhone no longer shows the system More list. Library is a sheet over Home with a Done button.

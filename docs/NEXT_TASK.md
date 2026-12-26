@@ -1,5 +1,9 @@
 # Next Task
 
+## Cinematic Home (2026-12-26)
+
+Check Home on iPhone 18 Pro at default and AX3 sizes against the Sapphire reference. Verify channel scrolling, preview and live-mode switching, playback, bookmark and collapsed state.
+
 ## Sapphire logo (2026-12-26)
 
 Check the new app icon and Home header at normal and accessibility text sizes during the next simulator pass.

@@ -1,5 +1,9 @@
 # Test Status
 
+## Cinematic Home (2026-12-26)
+
+Six focused node:test checks in sapphire-home.test.js passed for Home defaults, layout, preview actions, scene lifecycle, crystal tiles and compact navigation. No simulator or Swift build in this run.
+
 ## Five-tab bar (2026-12-26)
 
 App build succeeded. HomeDashboard, SavedLibrary and NativeIntegration: 28 of 28 Swift tests passed. JS: 1,869 of 1,869 passed across 41 of 42 files, including the new five-tab check. `prime-video-ads.test.js` was not run because it exceeds the time limit.
