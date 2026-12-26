@@ -1,9 +1,24 @@
 #if os(iOS)
 import Foundation
 import Testing
+import SceneKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func providerModelsHaveDepthAndIndependentNodes() throws {
+        for id in ["netflix", "amazon_prime", "disney_plus", "hulu", "hbo_max", "paramount_plus", "peacock", "tubi"] {
+            let scene = try #require(SapphireExhibit(id))
+            let model = scene.model()
+            #expect(!model.childNodes.isEmpty)
+            let bounds = model.boundingBox
+            #expect(bounds.max.x > bounds.min.x)
+            #expect(bounds.max.y > bounds.min.y)
+            #expect(bounds.max.z > bounds.min.z)
+            #expect(scene.model() !== model)
+        }
+        #expect(SapphireExhibit("unknown") == nil)
+    }
+
     @Test func fullSceneOnlyWhenNothingAsksForLess() {
         #expect(SapphireHeroQuality.current(reducedEffects: false, reduceMotion: false, lowPower: false, thermal: .nominal) == .full)
         #expect(SapphireHeroQuality.current(reducedEffects: false, reduceMotion: false, lowPower: false, thermal: .fair) == .balanced)

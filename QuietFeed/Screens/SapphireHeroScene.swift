@@ -28,6 +28,7 @@ struct SapphireHeroScene: View {
     /// Increment to send a light pulse around the platform (Play press).
     var pulse: Int = 0
     var headphones = false
+    var exhibit: SapphireExhibit? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
@@ -52,8 +53,8 @@ struct SapphireHeroScene: View {
                     .clipped()
             } else {
                 SapphireHeroStage(quality: quality, running: active && visible && phase == .active,
-                                  pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones)
-                    .id(headphones)
+                                  pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones, exhibit: exhibit)
+                    .id(exhibit?.rawValue ?? (headphones ? "headphones" : "whale"))
                     .contentShape(Rectangle())
                     .gesture(SpatialTapGesture().onEnded { value in
                         tapPoint = value.location
@@ -82,6 +83,7 @@ private struct SapphireHeroStage: UIViewRepresentable {
     let taps: Int
     let tapPoint: CGPoint
     let headphones: Bool
+    let exhibit: SapphireExhibit?
 
     func makeCoordinator() -> SapphireHeroCoordinator { SapphireHeroCoordinator() }
 
@@ -92,7 +94,7 @@ private struct SapphireHeroStage: UIViewRepresentable {
         view.isUserInteractionEnabled = false
         view.antialiasingMode = .multisampling4X
         view.rendersContinuously = false
-        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5, headphones: headphones)
+        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5, headphones: headphones, exhibit: exhibit)
         view.pointOfView = view.scene?.rootNode.childNode(withName: "camera", recursively: true)
         view.delegate = context.coordinator
         context.coordinator.view = view
@@ -221,7 +223,7 @@ enum SapphireHeroBuilder {
     static let platformCenter = SCNVector3(0.35, -1.55, 0)
     static let platformRadius: CGFloat = 2.35
 
-    static func makeScene(particles: Float, headphones: Bool = false) -> SCNScene {
+    static func makeScene(particles: Float, headphones: Bool = false, exhibit: SapphireExhibit? = nil) -> SCNScene {
         let scene = SCNScene()
         // The sky is drawn inside the scene so translucent clouds and glass composite against it correctly.
         scene.background.contents = SapphireHeroArt.sky
@@ -246,7 +248,16 @@ enum SapphireHeroBuilder {
         addClouds(to: root)
         addIslands(to: root)
         addPlatform(to: root, particles: particles)
-        if headphones {
+        if let exhibit {
+            let model = exhibit.model()
+            model.scale = SCNVector3(1.42, 1.42, 1.42)
+            model.position = SCNVector3(0.2, 0.18, 0)
+            model.eulerAngles.y = -0.22
+            let turn = SCNAction.rotateBy(x: 0, y: 0.44, z: 0, duration: 5)
+            turn.timingMode = .easeInEaseOut
+            model.runAction(.repeatForever(.sequence([turn, turn.reversed()])))
+            root.addChildNode(model)
+        } else if headphones {
             let headset = makeHeadphones()
             headset.scale = SCNVector3(1.48, 1.48, 1.48)
             headset.eulerAngles = SCNVector3(-0.13, -0.46, -0.16)
@@ -382,7 +393,7 @@ enum SapphireHeroBuilder {
     _surface.emission = float4(tint * fres * 0.5, 1.0);
     """
 
-    private static func makeWhale() -> SCNNode? {
+    static func makeWhale() -> SCNNode? {
         guard let data = NSDataAsset(name: "SapphireWhale")?.data,
               let parts = try? JSONDecoder().decode([Part].self, from: data), !parts.isEmpty else { return nil }
         func vectors(_ a: [Float]) -> [SCNVector3] {
@@ -743,7 +754,7 @@ enum SapphireHeroBuilder {
         }
     }
 
-    private static func makeIsland(seed: Int, waterfall: Bool) -> SCNNode {
+    static func makeIsland(seed: Int, waterfall: Bool) -> SCNNode {
         let island = SCNNode()
         let rock = SCNCone(topRadius: 1.0, bottomRadius: 0.08, height: 1.3)
         rock.radialSegmentCount = 9

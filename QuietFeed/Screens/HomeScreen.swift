@@ -182,9 +182,14 @@ struct HomeScreen: View {
         Image("SapphireHero").resizable().scaledToFit()
     }
 
-    @ViewBuilder private var heroArtwork: some View {
+    @ViewBuilder private func heroArtwork(_ item: PlaybackHistoryItem?) -> some View {
         #if os(iOS)
-        if liveWhale && channel == .listen {
+        if liveWhale, channel == .watch,
+           let scene = SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") {
+            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse, exhibit: scene)
+                .aspectRatio(1.3, contentMode: .fit)
+                .clipped()
+        } else if liveWhale && channel == .listen {
             SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse, headphones: true)
                 .aspectRatio(1.3, contentMode: .fit)
                 .clipped()
@@ -202,7 +207,7 @@ struct HomeScreen: View {
 
     private func heroContent(_ item: PlaybackHistoryItem?) -> some View {
         return VStack(alignment: .leading, spacing: 0) {
-            heroArtwork
+            heroArtwork(item)
                 .mask {
                     LinearGradient(stops: [
                         .init(color: .clear, location: 0),
@@ -303,9 +308,10 @@ struct HomeScreen: View {
                     #if os(iOS)
                     Button("3D Preview", systemImage: "cube.transparent") {
                         preview3D = SapphirePreview(title: item?.title ?? "Sapphire",
-                            artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true, headphones: channel == .listen)
+                            artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true, headphones: channel == .listen,
+                            exhibit: channel == .watch ? SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") : nil)
                     }
-                    Toggle(channel == .listen ? "Live 3D headphones" : "Live 3D whale", isOn: $liveWhale)
+                    Toggle("Live 3D scenes", isOn: $liveWhale)
                     #endif
                     Button("Collapse highlights", systemImage: "chevron.up") { highlightsCollapsed = true }
                 } label: {
@@ -424,6 +430,15 @@ struct HomeScreen: View {
                             }
                             .buttonStyle(CrystalPressStyle()).accessibilityLabel(Text(app.name))
                             .contextMenu {
+                                #if os(iOS)
+                                if SapphireExhibit(app.id) != nil || Channel.listen.includes(app.id) || app.id == "youtube" {
+                                    Button("3D Preview", systemImage: "cube.transparent") {
+                                        preview3D = SapphirePreview(title: app.name, artwork: "SapphireHero",
+                                            whale: app.id == "youtube", headphones: Channel.listen.includes(app.id),
+                                            exhibit: SapphireExhibit(app.id))
+                                    }
+                                }
+                                #endif
                                 Button("Manage favorites", systemImage: "star", action: { showFavoritePicker = true })
                                 Button("Edit Home", systemImage: "slider.horizontal.3", action: { showEditHome = true })
                             }
@@ -1055,7 +1070,8 @@ struct HomeScreen: View {
                     .overlay(alignment: .topTrailing) {
                         SapphirePreviewButton(preview: SapphirePreview(title: app.name,
                             artwork: first ? "SapphireRail" : "SapphireOrbitArt",
-                            headphones: Channel.listen.includes(app.id)), selection: $preview3D)
+                            whale: app.id == "youtube", headphones: Channel.listen.includes(app.id),
+                            exhibit: SapphireExhibit(app.id)), selection: $preview3D)
                             .padding(.trailing, 4)
                     }
                     #endif
@@ -1106,7 +1122,8 @@ struct HomeScreen: View {
                             .overlay(alignment: .topLeading) {
                                 SapphirePreviewButton(preview: SapphirePreview(title: item.title,
                                     artwork: item.contentKey == resumable.first?.contentKey ? "SapphireRail" : "SapphireOrbitArt",
-                                    thumbnail: item.thumbnailURL, headphones: Channel.listen.includes(item.platformID)), selection: $preview3D)
+                                    thumbnail: item.thumbnailURL, headphones: Channel.listen.includes(item.platformID),
+                                    exhibit: SapphireExhibit(item.platformID)), selection: $preview3D)
                                     .padding(.leading, 4)
                             }
                             #endif

@@ -72,7 +72,7 @@ test('Home defaults to live geometry and pauses the scene when hidden', () => {
   assert.match(home,/private var liveWhale = true/);
   assert.match(home,/if liveWhale \{[\s\S]*?\} else \{\s+cinematicWhale/);
   assert.match(home,/Image\("SapphireHero"\)\.resizable\(\)\.scaledToFit\(\)/);
-  assert.match(home,/Toggle\(channel == \.listen \? "Live 3D headphones" : "Live 3D whale", isOn: \$liveWhale\)/);
+  assert.match(home,/Toggle\("Live 3D scenes", isOn: \$liveWhale\)/);
   assert.match(home,/heroPulse \+= 1/);
   // Real geometry and depth-aware layers, not a flat image.
   for (const part of ['NSDataAsset(name: "SapphireWhale")','waterDisc(','SCNTube(','SCNTorus(','SCNParticleSystem()','SCNBillboardConstraint()','makeIsland(']) {
@@ -301,4 +301,21 @@ test('WebKit restores explicit zero for on-demand media only and leaves missing 
     new Function('document',script)({querySelector: () => media});
     assert.equal(media.currentTime,expected);
   }
+});
+
+test('Watch and preview routes use registered provider scenes with an alternate artwork mode', () => {
+  const stage = read('Screens/SapphirePreview.swift');
+  const providers = require('../../QuietFeed/Filtering/rules.json').platforms.map(p => p.id);
+  const cases = [...stage.matchAll(/case "([a-z_]+)": self = \.(\w+)/g)];
+  assert.equal(cases.length, 8);
+  assert.equal(new Set(cases.map(m => m[2])).size, 8);
+  for (const [,id,model] of cases) {
+    assert.ok(providers.includes(id), id);
+    assert.ok(stage.includes('case .' + model + ':'), model);
+  }
+  assert.match(home, /liveWhale, channel == \.watch/);
+  assert.match(home, /exhibit: SapphireExhibit\(item.platformID\)/);
+  assert.match(home, /contextMenu \{[\s\S]*?Button\("3D Preview"/);
+  assert.match(stage, /sceneModel: useModel \? preview.exhibit : nil/);
+  assert.match(stage, /view.scene\?\.isPaused = !spin/);
 });

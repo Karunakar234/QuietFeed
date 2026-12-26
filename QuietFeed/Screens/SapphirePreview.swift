@@ -3,6 +3,150 @@ import SceneKit
 import SwiftUI
 import UIKit
 
+/// Local sculptures for the provider. These never replace a title's cover
+/// or initiate a network request. The same geometry fits both camera rigs.
+enum SapphireExhibit: String {
+    case citadel = "Citadel", skybound = "Skybound", ocean = "Ocean"
+    case islands = "Islands", eclipse = "Orbit", summit = "Summit"
+    case stadium = "Stadium", dunes = "Dunes"
+
+    init?(_ provider: String) {
+        switch provider {
+        case "netflix": self = .citadel
+        case "amazon_prime": self = .skybound
+        case "disney_plus": self = .ocean
+        case "hulu": self = .islands
+        case "hbo_max": self = .eclipse
+        case "paramount_plus": self = .summit
+        case "peacock": self = .stadium
+        case "tubi": self = .dunes
+        default: return nil
+        }
+    }
+
+    func model() -> SCNNode {
+        let group = SCNNode()
+        group.name = rawValue
+        let ice = UIColor(red: 0.59, green: 0.86, blue: 1, alpha: 1)
+        let gold = UIColor(red: 1, green: 0.64, blue: 0.28, alpha: 1)
+        let coral = UIColor(red: 1, green: 0.3, blue: 0.42, alpha: 1)
+        @discardableResult
+        func piece(_ geometry: SCNGeometry, _ color: UIColor, _ x: Float, _ y: Float, _ z: Float) -> SCNNode {
+            let material = SCNMaterial()
+            material.lightingModel = .physicallyBased
+            material.diffuse.contents = color
+            material.roughness.contents = 0.23
+            material.metalness.contents = 0.16
+            material.emission.contents = color
+            material.emission.intensity = 0.12
+            geometry.materials = [material]
+            let node = SCNNode(geometry: geometry)
+            node.position = SCNVector3(x, y, z)
+            group.addChildNode(node)
+            return node
+        }
+        func oval(_ color: UIColor, at position: SCNVector3, scale: SCNVector3) -> SCNNode {
+            let node = piece(SCNSphere(radius: 1), color, position.x, position.y, position.z)
+            node.scale = scale
+            return node
+        }
+        func ridge(_ x: Float, _ z: Float, _ height: CGFloat, _ radius: CGFloat, _ color: UIColor) {
+            let peak = SCNCone(topRadius: 0, bottomRadius: radius, height: height)
+            peak.radialSegmentCount = 7
+            let base = piece(peak, color, x, Float(height) / 2 - 0.81, z)
+            base.eulerAngles.y = x
+            let snow = SCNCone(topRadius: 0, bottomRadius: radius * 0.34, height: height * 0.33)
+            snow.radialSegmentCount = 7
+            piece(snow, .white, x, Float(height) * 0.835 - 0.809, z).eulerAngles.y = x
+        }
+        switch self {
+        case .skybound:
+            let city = SapphireHeroBuilder.makeIsland(seed: 1, waterfall: true)
+            city.scale = SCNVector3(0.81, 0.81, 0.81)
+            group.addChildNode(city)
+            for side: Float in [-1, 1] {
+                let satellite = SapphireHeroBuilder.makeIsland(seed: 3, waterfall: false)
+                satellite.position = SCNVector3(side * 1.18, side * 0.38, -0.35)
+                satellite.scale = SCNVector3(0.23, 0.23, 0.23)
+                group.addChildNode(satellite)
+            }
+        case .citadel:
+            piece(SCNBox(width: 2.4, height: 0.65, length: 1.1, chamferRadius: 0.08), gold, 0, -0.53, 0)
+            for side: Float in [-1, 1] {
+                for depth: Float in [-1, 1] {
+                    piece(SCNCylinder(radius: 0.24, height: 1.35), gold, side, -0.14, depth * 0.44)
+                    piece(SCNCone(topRadius: 0, bottomRadius: 0.3, height: 0.52), coral, side, 0.79, depth * 0.44)
+                }
+            }
+            piece(SCNBox(width: 0.85, height: 1, length: 0.8, chamferRadius: 0.05), .white, 0, 0.19, 0)
+            piece(SCNCone(topRadius: 0, bottomRadius: 0.66, height: 0.65), .systemRed, 0, 1, 0)
+            piece(SCNBox(width: 0.45, height: 0.58, length: 0.06, chamferRadius: 0.03), .systemIndigo, 0, -0.56, 0.56)
+        case .eclipse:
+            piece(SCNSphere(radius: 0.9), UIColor(red: 0.06, green: 0.04, blue: 0.24, alpha: 1), 0, 0, 0)
+            for i in 0..<4 {
+                let ring = piece(SCNTorus(ringRadius: 1.13 + CGFloat(i) * 0.13, pipeRadius: i == 0 ? 0.038 : 0.013),
+                                 [coral, ice, .systemPurple, gold][i], 0, 0, 0)
+                ring.eulerAngles = SCNVector3(0.13, 0, -0.27)
+                ring.geometry?.firstMaterial?.emission.intensity = 0.72
+            }
+            piece(SCNSphere(radius: 0.18), ice, 1.04, 0.91, -0.3)
+        case .summit:
+            ridge(-0.84, -0.25, 1.42, 0.68, .systemBlue)
+            ridge(0.88, -0.32, 1.66, 0.67, .systemIndigo)
+            ridge(0, 0, 2.12, 1.01, ice)
+            ridge(-0.55, 0.57, 1.12, 0.68, .systemIndigo)
+        case .islands:
+            _ = oval(.systemTeal, at: SCNVector3(0,-0.72,0), scale: SCNVector3(1.53,0.19,0.94))
+            _ = oval(.systemGreen, at: SCNVector3(-0.56,-0.38,-0.25), scale: SCNVector3(0.76,0.57,0.64))
+            piece(SCNCylinder(radius: 0.046, height: 1.12), gold, -0.58, 0.47, 0)
+            for i in 0..<7 {
+                let angle = Float(i) * 2 * .pi / 7
+                let leaf = oval(.systemMint, at: SCNVector3(-0.58 + cos(angle)*0.34,0.97,sin(angle)*0.34), scale: SCNVector3(0.47,0.08,0.13))
+                leaf.eulerAngles.y = -angle
+            }
+            _ = oval(coral, at: SCNVector3(0.62,-0.5,0.35), scale: SCNVector3(0.45,0.12,0.15))
+            piece(SCNCone(topRadius: 0, bottomRadius: 0.36, height: 0.92), .white, 0.62, 0.02, 0.35).scale.z = 0.11
+        case .dunes:
+            piece(SCNSphere(radius: 0.57), gold, 0.52, 0.46, -0.58)
+            for i in 0..<4 {
+                let sign: Float = i.isMultiple(of: 2) ? 1 : -1
+                let dune = oval(i.isMultiple(of: 2) ? gold : coral,
+                                at: SCNVector3(sign * 0.26, -0.24 - Float(i)*0.17, Float(i)*0.39 - 0.59),
+                                scale: SCNVector3(1.39,0.38,0.46))
+                dune.eulerAngles.z = sign * 0.23
+            }
+        case .stadium:
+            for i in 0..<4 {
+                let rim = piece(SCNTorus(ringRadius: 1 + CGFloat(i)*0.11, pipeRadius: 0.075),
+                                i.isMultiple(of: 2) ? ice : .systemIndigo, 0, -0.83 + Float(i)*0.13, 0)
+                rim.scale.z = 0.72
+            }
+            let ball = oval(UIColor(red: 0.54,green: 0.19,blue: 0.09,alpha: 1), at: SCNVector3(0,0.39,0), scale: SCNVector3(0.88,0.49,0.49))
+            ball.eulerAngles.z = 0.36
+            for i in -3...3 {
+                let lace = SCNNode(geometry: SCNCapsule(capRadius: 0.025, height: 0.34))
+                lace.geometry?.firstMaterial?.diffuse.contents = UIColor.white
+                let x = Float(i) * 0.1
+                lace.position = SCNVector3(x, 0, sqrt(1 - x*x))
+                ball.addChildNode(lace)
+            }
+        case .ocean:
+            for (index, size) in [Float(0.68), 0.33].enumerated() {
+                if let whale = SapphireHeroBuilder.makeWhale() {
+                    whale.removeAllActions()
+                    whale.scale = SCNVector3(size, size, size)
+                    whale.position = index == 0 ? SCNVector3(0.22, -0.24, 0) : SCNVector3(0.54, -0.85, 0.46)
+                    group.addChildNode(whale)
+                }
+            }
+            for i in 0..<9 {
+                piece(SCNSphere(radius: 0.025 + CGFloat(i%3)*0.012), ice, sin(Float(i)*2.5)*1.19, Float(i)*0.21-0.73, -0.43)
+            }
+        }
+        return group
+    }
+}
+
 /// One local, non-playing artwork viewer. No provider navigation or media commands.
 struct SapphirePreview: Identifiable {
     let id = UUID()
@@ -11,6 +155,13 @@ struct SapphirePreview: Identifiable {
     var thumbnail: URL? = nil
     var whale = false
     var headphones = false
+    var exhibit: SapphireExhibit? = nil
+
+    var modelName: String? {
+        if let exhibit { return exhibit.rawValue }
+        if headphones { return "Headphones" }
+        return whale ? "Whale" : nil
+    }
 }
 
 struct SapphirePreviewButton: View {
@@ -56,19 +207,20 @@ struct SapphirePreviewSheet: View {
             ScrollView {
                 VStack(spacing: 16) {
                     Text(preview.title).font(.title2.bold()).multilineTextAlignment(.center)
-                    if (preview.whale || preview.headphones) && preview.thumbnail != nil {
+                    if let name = preview.modelName, preview.thumbnail != nil {
                         Picker("Preview mode", selection: $showingModel) {
                             Text("Artwork").tag(false)
-                            Text(preview.headphones ? "Headphones" : "Whale").tag(true)
+                            Text(name).tag(true)
                         }.pickerStyle(.segmented)
                     }
-                    let whale = (preview.whale || preview.headphones) && (preview.thumbnail == nil || showingModel)
+                    let useModel = preview.modelName != nil && (preview.thumbnail == nil || showingModel)
                     Color.clear
                         .aspectRatio(1.18, contentMode: .fit)
                         .overlay {
-                            SapphireStage(whale: whale, headphones: preview.headphones, artwork: cover ?? UIImage(named: preview.artwork),
+                            SapphireStage(whale: useModel && preview.whale, headphones: useModel && preview.headphones,
+                                          sceneModel: useModel ? preview.exhibit : nil, artwork: cover ?? UIImage(named: preview.artwork),
                                           yaw: angle, pitch: pitch, spin: allowSpin && !paused && phase == .active)
-                                .id(whale)
+                                .id(useModel)
                         }
                         .background(RadialGradient(colors: [Color.indigo, Color(red: 0.04, green: 0.06, blue: 0.22)],
                                                    center: .center, startRadius: 4, endRadius: 280))
@@ -84,7 +236,7 @@ struct SapphirePreviewSheet: View {
                             }
                             .onEnded { _ in start = nil })
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(whale ? (preview.headphones ? "Three dimensional crystal headphones" : "Three dimensional sapphire whale") : "Three dimensional artwork display")
+                        .accessibilityLabel(Text(useModel ? "3D " + (preview.modelName ?? "") : "Three dimensional artwork display"))
                     Text("Drag to rotate").font(.subheadline)
                     HStack(spacing: 20) {
                         Button("Rotate left", systemImage: "rotate.left") { paused = true; angle -= .pi / 6 }
@@ -97,7 +249,7 @@ struct SapphirePreviewSheet: View {
                     }
                     .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
                     Button("Reset view") { angle = 0; pitch = -0.35; paused = true }
-                    if !whale && cover == nil {
+                    if !useModel && cover == nil {
                         Text("Showing QuietFeed artwork").font(.caption)
                     }
                 }
@@ -133,6 +285,7 @@ struct SapphirePreviewSheet: View {
 private struct SapphireStage: UIViewRepresentable {
     let whale: Bool
     let headphones: Bool
+    let sceneModel: SapphireExhibit?
     let artwork: UIImage?
     let yaw: Double
     let pitch: Double
@@ -159,7 +312,9 @@ private struct SapphireStage: UIViewRepresentable {
         let exhibit = SCNNode()
         exhibit.name = "exhibit"
         mount.addChildNode(exhibit)
-        if whale && headphones {
+        if let sceneModel {
+            exhibit.addChildNode(sceneModel.model())
+        } else if headphones {
             exhibit.addChildNode(SapphireHeroBuilder.makeHeadphones())
         } else if !whale || !addWhale(to: exhibit) {
             let slab = SCNBox(width: 3.36, height: 2.1, length: 0.18, chamferRadius: 0.08)
@@ -215,6 +370,7 @@ private struct SapphireStage: UIViewRepresentable {
            (material.diffuse.contents as? UIImage) !== artwork {
             material.diffuse.contents = artwork
         }
+        view.scene?.isPaused = !spin
         if spin && exhibit.action(forKey: "float") == nil {
             let turn = SCNAction.rotateBy(x: 0, y: whale ? 0.58 : 0.38, z: 0, duration: 2.4)
             turn.timingMode = .easeInEaseOut
