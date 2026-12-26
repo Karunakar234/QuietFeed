@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen seeking (2026-12-26)
+
+[Fullscreen architecture](../FULLSCREEN_ARCHITECTURE.md) covers presentation ownership, reversible scrolling restrictions and device checks.
+
 ## QF-248 — Restored music dock (2026-12-25)
 
 Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives already minimized, without `dockState`. `PlatformScreen.adoptRestoredMusicDock` fetches it (5 tries, about 600 ms apart). While it waits, the dock is invisible. If no track is reported, the page expands. The docked `WebViewContainer` keeps its full-page size, but `isInteractive: false` sets `isUserInteractionEnabled = false`, so it can't take taps outside the dock.

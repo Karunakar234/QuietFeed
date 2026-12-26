@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen seeking (2026-12-26)
+
+The iPhone player now freezes the outer browser during recognized fullscreen sessions. [Device acceptance](FULLSCREEN_TEST_PLAN.md) is pending.
+
 ## Live Sapphire Home (2026-12-26)
 
 On iOS the existing liveWhale preference now defaults to true. Explicit preferences and reduced-effects fallbacks still apply. Listen and music previews share a SceneKit headphone model. The separate preview pauses the Home renderer. Drag the Home arc to stage a resume point for the displayed title, then press Play. Highlight options can reset the selection. This uses the existing provider restore path, so the provider must accept seeking. The five-tab decision stands.

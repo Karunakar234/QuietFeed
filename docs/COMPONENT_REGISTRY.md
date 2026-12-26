@@ -10,6 +10,7 @@ Check this registry before adding a type.
 | `IntentRouter` | `QuietFeed/App/AppIntents.swift` | Main-actor pending typed navigation | Intents and RootView; app must consume pending state |
 | `PlayerSession` | `QuietFeed/Web/PlayerSession.swift` | Single active/cached WebModel owner, presentation, account/session cleanup | Root/Platform; do not create parallel session managers |
 | `WebModel` | `QuietFeed/Web/WebModel.swift` | WKWebView, delegates, bridge, recovery, media/PiP events | `PlatformScreen`; main actor, large integration surface |
+| `FullscreenPresentation`, `FullscreenScrollLock` | `Web/FullscreenPresentation.swift` and `Web/Scripts/FullscreenPresentation.js` | WebModel presentation signals and reversible outer scroll policy | WebViewContainer and PlatformScreen |
 | `WebViewContainer` | `QuietFeed/Web/WebViewContainer.swift` | UIKit/AppKit representable for existing WebView | Platform presentation only |
 | `BrowserSessionStateMachine` | `QuietFeed/Web/BrowserSessionEngine.swift` | Pure lifecycle generation checks and pool policy | PlayerSession/tests; no WebKit ownership |
 | `MusicDock` | `QuietFeed/Screens/PlatformScreen.swift` | Compact music transport and progress | YouTube Music, Spotify, Pandora and Amazon Music via `PlatformPlaybackCapabilities.musicDockIDs` |
