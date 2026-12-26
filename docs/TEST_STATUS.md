@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.07 Prime transactions and compensation (2026-12-25)
+
+Five new "Prime compensation" fixtures were added to Tests/js/prime-video-ads.test.js. Three failed against 0a91f0c before the fix: Conceal unmute then mute between checks, the same during acceleration, and a user rate change during acceleration. Two passed on the baseline and are kept as guards: a throwing rate restore still restores audio, and one throwing element does not block the other. After the fix, `node --check` passed and prime-video-ads plus prime-settings-bridge passed 117/117. No Xcode build or device run.
+
 ## V6.06 Prime session fencing and user intent (2026-12-25)
 
 Four new regressions in Tests/js/prime-video-ads.test.js ("Prime fence: …") failed against 7f411e3 before the fix: stale Show player, play-then-pause followed by a late Watch ad, title switch with a pending stop, and Show player carried to another title. After the fix, `node --check QuietFeed/Filtering/FilterEngine.js` passed, and prime-video-ads plus prime-settings-bridge passed 112/112 under Node with jsdom. The full `npm test` run in Tests/js passed 1904 of 1910. The 6 failures are all in rounded-content.test.js, and the same 6 fail on unmodified 7f411e3 in a separate worktree. No Xcode build or device run.

@@ -1,5 +1,11 @@
 # Ad Handling
 
+## V6.07 Prime transactions and compensation (2026-12-25)
+
+- `primeWatch` listens for `volumechange` and `ratechange` on each element this break writes. An event whose current value is not the written value (muted on, or rate 16) ends ownership of that property: Conceal entries become `userOwned`, and acceleration clears `rateOwned` or `muteOwned`. The break's own writes never release themselves.
+- `primeForgetSaved` and `primeRestoreAcceleration` remove the listeners before restoring. Every property is restored in its own try, so a throwing or ignored setter quarantines acceleration (V6.13) without skipping the next property or element.
+- Conceal stops re-muting after any user-owned change in the break, which is logged as `mute-reverted reason=audio-reset`.
+
 ## V6.06 Prime session fencing and user intent (2026-12-25)
 
 - Each concealed break issues an ephemeral `coverID` in `primeAdCover` and child `primeFrameAdState`. `primeRevealPlayer(coverID)` ignores untagged and older IDs. A concealed break does not start without `crypto.randomUUID`.

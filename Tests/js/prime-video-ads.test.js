@@ -1676,3 +1676,92 @@ test('Prime fence: Show player does not carry over to another title', async () =
     assert.equal(page.msgs('primeAdCover').at(-1).active, true, 'the next title starts a fresh break');
   } finally { page.close(); }
 });
+
+// V6.07 transactions and compensation: restore only what this break still owns.
+function userSets(page, media, props) {
+  Object.assign(media, props);
+  if ('muted' in props) media.dispatchEvent(new page.window.Event('volumechange'));
+  if ('playbackRate' in props) media.dispatchEvent(new page.window.Event('ratechange'));
+}
+
+test('Prime compensation: a user unmute then mute between checks is never overwritten (Conceal)', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    assert.equal(page.media.muted, true);
+    userSets(page, page.media, { muted: false });
+    userSets(page, page.media, { muted: true });
+    await tick(1250);
+    endAd(page);
+    await tick(1250);
+    assert.equal(page.media.muted, true, 'the newer user mute survives the end of the break');
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false, 'the cover is still released');
+  } finally { page.close(); }
+});
+
+test('Prime compensation: a user mute choice during acceleration survives while the rate is restored', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16);
+    assert.equal(page.media.muted, true);
+    userSets(page, page.media, { muted: false });
+    userSets(page, page.media, { muted: true });
+    endAd(page);
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 1);
+    assert.equal(page.media.muted, true, 'the newer user mute is kept');
+  } finally { page.close(); }
+});
+
+test('Prime compensation: a user rate choice during acceleration is kept and audio is restored', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    Object.defineProperty(page.media, 'readyState', { value: 4 });
+    await tick(1250);
+    userSets(page, page.media, { playbackRate: 1.5 });
+    userSets(page, page.media, { playbackRate: 16 });
+    endAd(page);
+    await tick(1250);
+    assert.equal(page.media.playbackRate, 16, 'a rate the person chose after our write is not reverted');
+    assert.equal(page.media.muted, false);
+  } finally { page.close(); }
+});
+
+test('Prime compensation: a throwing rate setter on restore still restores audio and quarantines', async () => {
+  const page = modePlayer('accelerate');
+  try {
+    let rate = 1;
+    Object.defineProperties(page.media, {
+      readyState: { value: 4 },
+      playbackRate: { get: () => rate, set(value) { if (value !== 16) throw new Error('rejected'); rate = value; } }
+    });
+    await tick(1250);
+    assert.equal(rate, 16);
+    endAd(page);
+    await tick(1250);
+    assert.equal(page.media.muted, false, 'cleanup continues past the failed property');
+    assert.ok(primeLines(page).some(l => l.includes('acceleration-restore-failed') && l.includes('audio=ok')));
+  } finally { page.close(); }
+});
+
+test('Prime compensation: one throwing element does not block restoring the other (Conceal)', async () => {
+  const page = modePlayer('conceal');
+  try {
+    await tick(1250);
+    const next = page.document.createElement('video');
+    Object.defineProperty(next, 'paused', { value: false, writable: true, configurable: true });
+    page.root.querySelector('.atvwebplayersdk-player-container').append(next);
+    page.media.paused = true;
+    await tick(1250);
+    assert.equal(next.muted, true);
+    let muted = true;
+    Object.defineProperty(next, 'muted', { get: () => muted, set() { throw new Error('rejected'); } });
+    page.media.muted = true;
+    endAd(page);
+    await tick(1250);
+    assert.equal(page.msgs('primeAdCover').at(-1).active, false);
+    assert.equal(muted, true);
+  } finally { page.close(); }
+});

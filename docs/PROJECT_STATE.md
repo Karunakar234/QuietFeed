@@ -1,5 +1,9 @@
 # Project State
 
+## V6.07 Prime transactions and compensation (2026-12-25)
+
+V6.07 is fixture-checked. Prime Conceal and acceleration now give up ownership of a property when a media event shows a newer user or provider value. Cleanup restores only properties that are still owned and continues past setter failures. No Xcode build or device check for this phase.
+
 ## V6.06 Prime session fencing and user intent (2026-12-25)
 
 V6.06 is fixture-checked. Show player now names its break's coverID. Playing the provider's own player after a Strict stop spends that stop's Watch ad. A Prime pathname change ends the break and clears Show player, while query-only updates keep it. Prime still has no automatic interruption resume (`PlaybackContinuity.supportsInterruptionResume`). The live WebModel still selects only Standard or experimental acceleration. No native caller, Xcode build or device check for this phase.

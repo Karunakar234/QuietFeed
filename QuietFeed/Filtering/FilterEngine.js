@@ -801,6 +801,20 @@
   function primeRelease(reason) {
     primeEndAd(reason, 'release');
   }
+  // V6.07: a media event showing a value other than the one this break wrote means a newer user or
+  // provider choice. Ownership of that property ends, so cleanup never overwrites it. Events report
+  // the current value, so this break's own write (mute on, rate 16) never releases itself.
+  function primeWatch(media, type, changed, release) {
+    var listener = function () { if (changed()) release(); };
+    try { media.addEventListener(type, listener); } catch (e) { return function () {}; }
+    return function () { try { media.removeEventListener(type, listener); } catch (e) {} };
+  }
+  function primeForgetSaved(x, restore) {
+    if (x.unwatch) x.unwatch();
+    x.unwatch = null;
+    // Restore only the mute state still owned by this handler.
+    if (restore && !x.userOwned) { try { if (x.media.muted) x.media.muted = x.muted; } catch (e) {} }
+  }
   function primeHandleAd(skipVisible, countdown) {
     if (state.primeBreak.phase !== 'confirmed' && state.primeBreak.phase !== 'intervening') return;
     var now = performance.now();
@@ -870,6 +884,12 @@
               ad.acceleratedMedia.muteOwned = media.muted;
               if (!ad.acceleratedMedia.muteOwned) throw new Error('mute unavailable');
             }
+            var owned = ad.acceleratedMedia;
+            var unwatchRate = primeWatch(media, 'ratechange', function () { return media.playbackRate !== 16; },
+              function () { owned.rateOwned = false; owned.userRate = true; });
+            var unwatchAudio = primeWatch(media, 'volumechange', function () { return !media.muted; },
+              function () { owned.muteOwned = false; owned.userAudio = true; });
+            owned.unwatch = function () { unwatchRate(); unwatchAudio(); };
             primeLog({ event: 'acceleration-requested' });
           } catch (e) {
             state.primeAccelerationQuarantined = true;
@@ -917,19 +937,27 @@
       // Do not overwrite an external unmute that occurred before replacement.
       ad.saved = ad.saved.filter(function (x) {
         if (x.media === media) return true;
-        try { if (x.media.muted) x.media.muted = x.muted; } catch (e) {}
+        primeForgetSaved(x, true);
         return false;
       });
     }
     if (ad.mode === 'conceal' && media && !ad.muteReverted) {
       if (!ad.saved.some(function (x) { return x.media === media; })) {
-        ad.saved.push({ media: media, muted: media.muted });
+        var entry = { media: media, muted: media.muted, userOwned: false };
+        ad.saved.push(entry);
         try { media.muted = true; } catch (e) {
           primeRestoreAudio(ad);
           ad.muteReverted = true;
         }
-      } else if (!media.muted) {
+        if (!ad.muteReverted) {
+          entry.unwatch = primeWatch(media, 'volumechange', function () { return !media.muted; }, function () {
+            entry.userOwned = true;
+            primeForgetSaved(entry, false);
+          });
+        }
+      } else if (!media.muted || ad.saved.some(function (x) { return x.media === media && x.userOwned; })) {
         // Respect a player or user audio reset rather than repeatedly fighting it.
+        ad.saved.forEach(function (x) { primeForgetSaved(x, false); });
         ad.saved = [];
         ad.muteReverted = true;
         primeLog({ event: 'mute-reverted', reason: 'audio-reset' });
@@ -979,6 +1007,7 @@
     var saved = ad.acceleratedMedia;
     if (!saved) return;
     ad.acceleratedMedia = null;
+    if (saved.unwatch) saved.unwatch();
     var rateOK = true, audioOK = true;
     try {
       if (saved.rateOwned && saved.media.playbackRate === 16) {
@@ -997,10 +1026,7 @@
       reason: reason, rate: rateOK ? 'ok' : 'failed', audio: audioOK ? 'ok' : 'failed' });
   }
   function primeRestoreAudio(ad) {
-    (ad.saved || []).forEach(function (x) {
-      // Restore only the mute state still owned by this handler.
-      try { if (x.media.muted) x.media.muted = x.muted; } catch (e) {}
-    });
+    (ad.saved || []).forEach(function (x) { primeForgetSaved(x, true); });
     ad.saved = [];
   }
   function primeEndAd(reason, event) {

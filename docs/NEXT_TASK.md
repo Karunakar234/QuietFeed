@@ -2,9 +2,9 @@
 
 Independent fixture work: Reddit menu recovery is covered. Triage the six remaining failures in `rounded-content.test.js` on the Facebook width and clipping fixtures, the LinkedIn card radius, and the Facebook, Instagram and TikTok edge-to-edge video expectations. Check each expectation against documented design before changing behavior.
 
-## V6.07 Prime transactions and compensation (2026-12-25)
+## V6.08 Prime 12-dimensional monitoring (2026-12-25)
 
-Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.07. Inject a failed setter and a user change between writes for Conceal mute and acceleration rate and mute. Cleanup must continue on the remaining properties and never overwrite a newer choice. Carried forward from V6.05 and V6.06: on a supported Apple host, verify the settings bridge with frame navigation, rule changes during backgrounding and a cached page. On a device, verify title switching and the play-then-pause case after a Strict stop.
+Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.08. Correlate elapsed time, media position, countdown, presented frames, audio, buffer, player, navigation, intent, lifecycle, resource pressure and transaction age. Treat absent signals as unknown. Carried forward: on a supported Apple host, verify the settings bridge with frame navigation, rule changes during backgrounding and a cached page. On a device, verify title switching, play-then-pause after a Strict stop, and user mute or speed changes during a handled ad.
 ## Prime Video playback safeguards (2026-12-25)
 
 On a signed-in iPhone, check a Prime break without Skip, a late Skip, player replacement after Show Player, and Strict resume after the ad clears. Confirm original audio and speed on return to content. Keep the pending YouTube Music investigation below separate.
