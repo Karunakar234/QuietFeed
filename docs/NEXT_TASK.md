@@ -3,8 +3,7 @@
 ## V6 completion: final validation and owner decisions (2026-12-25)
 
 1. V6.16 on a signed-in iPhone: `docs/modules/PRIME_DEVICE_VALIDATION.md` D01–D15.
-2. V6.17 needs an owner decision: the Fire TV app pins `legacy-filter-assets` and opens Prime in its own app, so no V6 contract runs there. Decide whether to unpin, and build with a JDK.
-3. V6.18 device evidence per provider (Hulu, Peacock, Disney+, Max, Paramount+, Netflix, Spotify): a real Skip Ad press, no programme skips, no media writes, and the Spotify mute choice kept.
+2. V6.18 device evidence per provider (Hulu, Peacock, Disney+, Max, Paramount+, Netflix, Spotify): a real Skip Ad press, no programme skips, no media writes, and the Spotify mute choice kept.
 
 ## V6.16 Real device validation (2026-12-25)
 

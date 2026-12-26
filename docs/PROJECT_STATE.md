@@ -1,5 +1,9 @@
 # Project State
 
+## V6.17 closed by owner decision (2026-12-25)
+
+V6.17 is closed as not applicable by owner decision. The Fire TV app keeps its pinned legacy filter assets and opens Prime in Amazon's own app.
+
 ## V6 validation and rounded-content triage (2026-12-25)
 
 The complete Swift suite and the full JS suite are green. The six long-standing `rounded-content.test.js` failures were stale fixtures, not product defects: QF-175 (flush short video), QF-185 (18px LinkedIn cards), and QF-218, which defers Facebook fitting while the document is hidden while jsdom reported a hidden document. What remains is device work and the Fire TV decision.
