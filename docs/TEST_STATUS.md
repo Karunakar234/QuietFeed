@@ -1,5 +1,11 @@
 # Test Status
 
+## V6.16 D01 acceleration attempt, runs 6–7 (2026-12-26)
+
+Run 6 (Standard): `ad-start countdown=135s position=pre-roll`, `media=untouched`, then `ad-end lasted=135s content=playing` and a user pause at t=147s. Same result as run 5.
+
+Run 7: the MyApp scheme was edited locally to pass `-QFPrimeExperimentalAcceleration` (not committed). The log shows `ad-start countdown=40s`, then `ad-end lasted=40s content=playing`, with no acceleration events. The ad ran at real time and was untouched. The engine had no mode log, so it is unknown whether the argument reached the app. `event=ad-mode mode=<enum>` was then added; `npm test` passed 1990/1990. The D01 acceleration result is **not yet observed**.
+
 ## V6.16 D01 on iPhone, run 5 (2026-12-25)
 
 Debug build at 0614f26, Standard mode, engine bytes=135165 (sha256 0cbc5a00…, matching the local file).

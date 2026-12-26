@@ -2451,6 +2451,8 @@
     },
     setPrimeAdMode: function (mode) {
       if (mode !== 'conceal' && mode !== 'strict' && mode !== 'accelerate') mode = 'standard';
+      // V6.16: device runs must show which mode the app requested (enum only).
+      primeLog({ event: 'ad-mode', mode: mode });
       if (mode === state.primeAdMode) return;
       primeEndAd('mode-changed');
       state.primeAdMode = mode;

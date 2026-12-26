@@ -2282,6 +2282,17 @@ test('Prime D01: a "Play inside QuietFeed" press is logged by rule key only', as
   } finally { page.close(); }
 });
 
+test('Prime D01: the requested ad mode is logged as an enum', () => {
+  const page = load2(player({ ad: false }));
+  try {
+    page.window.__stillfeed.setPrimeAdMode('accelerate');
+    page.window.__stillfeed.setPrimeAdMode('bogus');
+    const modes = primeLines(page).filter(l => l.includes('event=ad-mode'));
+    assert.ok(modes.some(l => l.endsWith('mode=accelerate')));
+    assert.ok(modes.some(l => l.endsWith('mode=standard')), 'unknown modes fall back to standard');
+  } finally { page.close(); }
+});
+
 test('Prime probe: silent without diagnostics', async () => {
   const page = load2(player(), { diagnostics: false });
   try {
