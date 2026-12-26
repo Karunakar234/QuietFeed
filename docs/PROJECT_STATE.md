@@ -1,5 +1,9 @@
 # Project State
 
+## Home tap targets (2026-12-26)
+
+Home's "All apps"/"Close" link and the collapsed "Show highlights" bar now have 44 pt hit areas. The Watch Later empty state no longer points to itself. The current build is installed on the owner's iPhone, and the device checklist results are pending.
+
 ## Platform rim fixed (2026-12-26)
 
 QF-UI-029 is resolved in offscreen renders: the glass platform under the whale and the headphones is now a thin, clear rim instead of a white pedestal. Not yet seen in the simulator app.

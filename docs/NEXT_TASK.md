@@ -1,5 +1,17 @@
 # Next Task
 
+## Owner iPhone checklist results (2026-12-26)
+
+The build (751fff0 plus the Home tap-target fix) is installed on Karunakar's iPhone. When the owner reports results, record exactly what they say and fix the defects found. The checklist:
+- fullscreen scrub (below);
+- the live hero and the clear platform rim (QF-UI-029);
+- Reduce Motion;
+- VoiceOver, including QF-UI-027;
+- QF-UI-026 and the new 44 pt "All apps" link;
+- the Listen headphones.
+
+Reinstall first if the owner wants the tap-target fix on the device.
+
 ## Fullscreen seeking (2026-12-26)
 
 Run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md), starting with a diagonal scrub on the affected provider. Compare native, HTML and faux fullscreen before extending provider selectors.

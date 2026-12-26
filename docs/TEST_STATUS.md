@@ -1,5 +1,13 @@
 # Test Status
 
+## Home tap targets (2026-12-26)
+
+- **Build:** succeeded. The first attempt failed on a `String` passed where `LocalizedStringKey` was expected; that is fixed.
+- **Swift:** HomeDashboard and SavedLibrary, 22 of 22 passed.
+- **JS:** 1,904 of 1,904 passed across 41 of 42 files. `prime-video-ads.test.js` was not run.
+- **Not run:** a simulator or device check of the new tap areas.
+- **Browser Back and Close:** the 8×15 and 14×14 pt sizes in the simulator hierarchy are the glyph images. Both helpers already give the buttons a 44 pt frame and content shape, so they were left unchanged.
+
 ## Platform glass (2026-12-26)
 
 - **Build:** succeeded.

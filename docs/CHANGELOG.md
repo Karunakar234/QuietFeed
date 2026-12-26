@@ -1,5 +1,10 @@
 # Development Changelog
 
+## Home tap targets (2026-12-26)
+
+- The "All apps"/"Close" link and the whole "Show highlights" bar are now tappable at 44 pt.
+- Library shelves use scope-specific empty messages.
+
 ## Platform glass (2026-12-26)
 
 The hero platform glass is unlit, mostly clear blue and premultiplied, so it reads as a thin iridescent rim like the reference.
