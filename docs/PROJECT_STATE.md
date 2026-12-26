@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire provider docks (2026-12-26)
+
+Provider bottom bars now use the floating Sapphire dock, with a filled sapphire selected icon. Instagram's bar stays icon-only. Destinations and behaviour are unchanged. Five web-token tests that still expected the dark Obsidian palette now follow the current Sapphire palette. Checked in Xcode previews only.
+
 ## Sapphire provider headers (2026-12-26)
 
 Provider headers now follow the reference boards:

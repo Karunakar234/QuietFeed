@@ -107,7 +107,9 @@ test('Home uses crystal tiles and open-book spatial cards with accessible fallba
   assert.equal(home.match(/\.spatialCard\(/g)?.length, 2);
   assert.match(dim,/let plain = reducedEffects \|\| reduceTransparency/);
   assert.match(dim,/guard !reduceMotion, !plain else \{ return \}/);
-  assert.doesNotMatch(dim,/glassEffect|\.blur\(radius: [0-9]+\)\s*\n\s*\.background\(\.ultraThinMaterial/);
+  // Tiles and cards repeat in scrolling rows, so they stay drawn rather than live glass.
+  const repeated = dim.slice(dim.indexOf('struct CrystalTile'), dim.indexOf('struct CrystalCircle'));
+  assert.doesNotMatch(repeated,/glassEffect|ultraThinMaterial/);
 });
 
 test('Provider headers use crystal circles and a wordmark without dropping controls', () => {
@@ -126,4 +128,15 @@ test('Provider headers use crystal circles and a wordmark without dropping contr
   const mark = bar.slice(bar.indexOf('} else if showsWordmark {'), bar.indexOf('.padding(.horizontal, Space.s4)', bar.indexOf('} else if showsWordmark {')));
   assert.match(mark,/Text\(title\)/);
   assert.doesNotMatch(mark,/accountLabel/);
+});
+
+test('Provider docks use the Sapphire surface while keeping their items and classic YouTube', () => {
+  const platform = read('Screens/PlatformScreen.swift');
+  const bar = platform.slice(platform.indexOf('private struct PlatformNavigationBar'), platform.indexOf('private struct PlatformSearchBar'));
+  assert.match(bar,/\.sapphireDock\(\)/);
+  assert.match(bar,/if classic \{\s+content\.providerBarSurface\(graphite: true/);
+  assert.match(bar,/\.symbolVariant\(item\.isActive && !isClassicSize \? \.fill : \.none\)/);
+  // Selection stays announced; titles remain for VoiceOver even where icons stand alone.
+  assert.equal(bar.match(/accessibilityAddTraits\(item\.isActive \? \.isSelected : \[\]\)/g)?.length, 3);
+  assert.match(platform,/PlatformNavigationBar\(items: platformTabs,/);
 });

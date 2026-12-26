@@ -2487,15 +2487,7 @@ private struct PlatformNavigationBar: View {
                                 FacebookBadge(text: text).offset(x: 10, y: -8)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: Layout.minTap)
-                        .background {
-                            // Visible over bright pages too: a filled pill with a light edge.
-                            if item.isActive {
-                                Capsule(style: .continuous)
-                                    .fill(ObsidianGlass.cyan.opacity(0.12))
-                                    .overlay { Capsule(style: .continuous).strokeBorder(.white.opacity(0.55), lineWidth: 1) }
-                            }
-                        }
+                        .frame(maxWidth: .infinity, minHeight: isShort ? Layout.minTap : 52)
                         .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -2504,7 +2496,8 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(4)
-        .platformTintedGlass(Capsule(style: .continuous), accent: accent)
+        .sapphireDock()
+        .sensoryFeedback(.selection, trigger: items.firstIndex { $0.isActive })
         .frame(maxWidth: isShort ? 520 : 640)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.s12)
@@ -2561,7 +2554,7 @@ private struct PlatformNavigationBar: View {
 
     @ViewBuilder private func capsuleIcon(_ item: Item, tint: Color? = nil) -> some View {
         let symbol = Image(systemName: item.symbol)
-            .font(.system(size: 19, weight: item.isActive ? .semibold : .regular))
+            .font(.system(size: style == .capsule ? 22 : 19, weight: item.isActive ? .semibold : .regular))
             .symbolVariant(item.isActive ? .fill : .none)
             .foregroundStyle(tint ?? (item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.78)))
         if let url = item.imageURL {
@@ -2592,18 +2585,20 @@ private struct PlatformNavigationBar: View {
                     let layout = isShort ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: isClassicSize ? 3 : 1))
                     layout {
                         Image(systemName: item.symbol)
-                            .font(.system(size: isClassicSize ? 20 : 17, weight: .semibold))
-                            .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.72))
-                            .shadow(color: item.isActive && !isClassicSize ? .white.opacity(0.45) : .clear, radius: 6)
+                            .font(.system(size: isClassicSize ? 20 : 19, weight: isClassicSize || item.isActive ? .semibold : .regular))
+                            .symbolVariant(item.isActive && !isClassicSize ? .fill : .none)
+                            .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(isClassicSize ? 0.72 : 0.82))
+                            .shadow(color: item.isActive && !isClassicSize ? ObsidianGlass.cyan.opacity(0.3) : .clear, radius: 6)
                         // Icon-only at accessibility sizes, as the tab bar does; the label stays for VoiceOver.
                         if !dynamicTypeSize.isAccessibilitySize {
                             Text(item.title)
-                                .font(.caption2.weight(.medium))
+                                .font(.caption2.weight(item.isActive && !isClassicSize ? .semibold : .medium))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.8)
                         }
                     }
                     .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText.opacity(0.72))
-                    .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : (isClassicSize ? 52 : Layout.minTap))
+                    .frame(maxWidth: .infinity, minHeight: isShort || dynamicTypeSize.isAccessibilitySize ? Layout.minTap : (isClassicSize ? 52 : 54))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -2612,11 +2607,26 @@ private struct PlatformNavigationBar: View {
             }
         }
         .padding(isClassicSize ? 6 : 4)
-        .providerBarSurface(graphite: isClassicSize, accent: accent)
+        .modifier(LabeledBarSurface(classic: isClassicSize, accent: accent))
+        .sensoryFeedback(.selection, trigger: items.firstIndex { $0.isActive })
         .frame(maxWidth: isShort ? 520 : 640)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, Space.s12)
         .padding(.bottom, Space.s4)
+    }
+}
+
+/// YouTube's classic graphite bar keeps its surface; every other labeled bar is the Sapphire dock.
+private struct LabeledBarSurface: ViewModifier {
+    let classic: Bool
+    let accent: Color
+
+    func body(content: Content) -> some View {
+        if classic {
+            content.providerBarSurface(graphite: true, accent: accent)
+        } else {
+            content.sapphireDock()
+        }
     }
 }
 
@@ -3383,3 +3393,25 @@ private struct QuietFeedVideoRoutePicker: UIViewRepresentable {
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
 }
 #endif
+
+#Preview("Sapphire provider docks") {
+    VStack(spacing: 40) {
+        Spacer()
+        PlatformNavigationBar(items: [
+            .init(id: "home", title: "Home", symbol: "house", isActive: true) {},
+            .init(id: "tv", title: "TV", symbol: "tv") {},
+            .init(id: "movies", title: "Movies", symbol: "square.stack.3d.up") {},
+            .init(id: "downloads", title: "Downloads", symbol: "arrow.down.to.line") {},
+            .init(id: "account", title: "My Hulu", symbol: "person") {}
+        ], style: .labeled, accent: PlatformAccentProvider.color(for: "hulu"))
+        PlatformNavigationBar(items: [
+            .init(id: "home", title: "Home", symbol: "house") {},
+            .init(id: "search", title: "Search", symbol: "magnifyingglass") {},
+            .init(id: "create", title: "Create", symbol: "plus.square") {},
+            .init(id: "reels", title: "Reels", symbol: "play.rectangle", isActive: true) {},
+            .init(id: "profile", title: "Profile", symbol: "person.crop.circle") {}
+        ], style: .capsule, accent: PlatformAccentProvider.color(for: "instagram"))
+    }
+    .padding(.bottom, 20)
+    .background(ObsidianGlassBackground())
+}

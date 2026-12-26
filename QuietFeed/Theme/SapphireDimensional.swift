@@ -194,7 +194,45 @@ enum ProviderWordmark {
     }
 }
 
+/// The floating Sapphire navigation dock: pearl Liquid Glass with large rounded corners, a white upper
+/// edge, a faint sapphire lower reflection and a soft lavender shadow. Live glass is fine here: there is
+/// one dock per screen, not one per cell.
+struct SapphireDock: ViewModifier {
+    var cornerRadius: CGFloat = 28
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background {
+                if reduceTransparency {
+                    shape.fill(ObsidianGlass.panel)
+                } else {
+                    shape.fill(LinearGradient(colors: [.white.opacity(0.55), ObsidianGlass.highlight.opacity(0.35)],
+                                              startPoint: .top, endPoint: .bottom))
+                }
+            }
+            .glassEffect(.regular.tint(ObsidianGlass.glassSurface.opacity(0.72)), in: shape)
+            .overlay {
+                ZStack {
+                    shape.strokeBorder(contrast == .increased ? AnyShapeStyle(ObsidianGlass.primaryText)
+                                                                : AnyShapeStyle(LinearGradient(colors: [.white, .white.opacity(0.4), ObsidianGlass.electricBlue.opacity(0.3)],
+                                                                                               startPoint: .top, endPoint: .bottom)),
+                                       lineWidth: 1)
+                    shape.inset(by: 1.5).strokeBorder(.white.opacity(0.5), lineWidth: 0.5)
+                }
+                .allowsHitTesting(false)
+            }
+            .shadow(color: ObsidianGlass.purple.opacity(0.14), radius: 14, y: 6)
+    }
+}
+
 extension View {
+    func sapphireDock(cornerRadius: CGFloat = 28) -> some View {
+        modifier(SapphireDock(cornerRadius: cornerRadius))
+    }
+
     func crystalCircle(enabled: Bool = true) -> some View {
         modifier(CrystalCircle(enabled: enabled))
     }

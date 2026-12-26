@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire provider docks (2026-12-26)
+
+App build succeeded. PlatformTabs and ObsidianGlassWebToken: 27 of 27 Swift tests passed. Five palette expectations that had been stale since 59f4814 were updated to the Sapphire palette: the border token, the base tokens, Reduce Transparency, Increase Contrast and the SwiftUI colours. Full JS suite: 2,016 of 2,016 passed. An Xcode preview rendered the Hulu labeled dock and the Instagram icon-only dock. Not verified: live provider pages, landscape, large text and VoiceOver.
+
 ## Sapphire provider headers (2026-12-26)
 
 App build succeeded. PlatformTabs, CandidateSearchRoute, PlatformHeaderMenuRules and PlatformOverflowRules: 32 of 33 Swift tests passed, including the new `sapphireHeaderTreatmentsFollowTheReferenceBoards`. The failure is `borderTokenIsTheGlassSurfaceEdge`, which predates this change: it still expects the old cyan border token `rgba(0, 223, 255, …)`, while the Sapphire palette from 59f4814 produces `rgba(24, 69, 217, …)`. Full JS suite: 2,015 of 2,015 passed. An Xcode preview rendered the Netflix, Hulu and YouTube headers. Not verified: live provider pages, scrolled content under the integrated fade, landscape, large text and VoiceOver.

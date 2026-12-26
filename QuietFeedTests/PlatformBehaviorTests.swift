@@ -402,37 +402,38 @@ import UIKit
     }
 }
 
-/// QF-PLATFORM-SKIN-002: the provider skin's tokens come from the same palette as the SwiftUI theme.
+/// QF-PLATFORM-SKIN-002: the provider skin's tokens come from the same palette as the SwiftUI theme
+/// (the light Sapphire palette since 59f4814).
 @Suite struct ObsidianGlassWebTokenTests {
     @Test func tokensUseThePaletteValues() {
         let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false)
         #expect(css.hasPrefix(":root{"))
-        #expect(css.contains("--qf-bg: rgb(3, 8, 15);"))
-        #expect(css.contains("--qf-cyan: rgb(0, 223, 255);"))
-        #expect(css.contains("--qf-text: rgb(245, 247, 250);"))
-        #expect(css.contains("--qf-hairline: rgba(255, 255, 255, 0.16);"))
+        #expect(css.contains("--qf-bg: rgb(239, 243, 255);"))
+        #expect(css.contains("--qf-cyan: rgb(24, 69, 217);"))
+        #expect(css.contains("--qf-text: rgb(23, 20, 76);"))
+        #expect(css.contains("--qf-hairline: rgba(23, 20, 76, 0.18);"))
         #expect(css.contains("--qf-radius: 16px;"))
         #expect(!css.contains("backdrop-filter"), "glass is a light gradient, never a blur")
     }
 
     @Test func reduceTransparencyMakesSurfacesOpaque() {
         let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: true, increaseContrast: false)
-        #expect(css.contains("--qf-bar: linear-gradient(180deg, rgba(20, 35, 51, 1.0), rgba(7, 18, 31, 1.0));"))
-        #expect(css.contains("--qf-surface: rgb(16, 29, 44);"))
+        #expect(css.contains("--qf-bar: linear-gradient(180deg, rgba(237, 242, 255, 1.0), rgba(249, 250, 255, 1.0));"))
+        #expect(css.contains("--qf-surface: rgb(255, 255, 255);"))
     }
 
     @Test func increaseContrastStrengthensTheHairline() {
         let css = ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true)
-        #expect(css.contains("--qf-hairline: rgba(255, 255, 255, 0.32);"))
+        #expect(css.contains("--qf-hairline: rgba(23, 20, 76, 0.6);"))
     }
 
     @Test func swiftUIColoursMatchThePalette() {
-        #expect(ObsidianGlassPalette.background == .init(red: 3, green: 8, blue: 15))
-        #expect(ObsidianGlassPalette.cyan == .init(red: 0, green: 223, blue: 255))
+        #expect(ObsidianGlassPalette.background == .init(red: 239, green: 243, blue: 255))
+        #expect(ObsidianGlassPalette.cyan == .init(red: 24, green: 69, blue: 217))
         #if canImport(UIKit)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(ObsidianGlass.cyan).getRed(&r, green: &g, blue: &b, alpha: &a)
-        #expect(abs(r * 255 - 0) < 0.5 && abs(g * 255 - 223) < 0.5 && abs(b * 255 - 255) < 0.5)
+        #expect(abs(r * 255 - 24) < 0.5 && abs(g * 255 - 69) < 0.5 && abs(b * 255 - 217) < 0.5)
         #endif
     }
 }
@@ -803,9 +804,10 @@ import UIKit
         #expect(ProviderHeaderControl.search.menuItem(platformName: "Reddit").title == "Search Reddit")
     }
 
+    /// The web border token follows the shared palette's accent (Sapphire blue since 59f4814).
     @Test func borderTokenIsTheGlassSurfaceEdge() {
-        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false).contains("--qf-border: rgba(0, 223, 255, 0.22);"))
-        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(0, 223, 255, 0.45);"))
+        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: false).contains("--qf-border: rgba(24, 69, 217, 0.22);"))
+        #expect(ObsidianGlassWeb.tokenCSS(reduceTransparency: false, increaseContrast: true).contains("--qf-border: rgba(24, 69, 217, 0.45);"))
     }
 }
 

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire provider docks (2026-12-26)
+
+Restyled provider bottom navigation as the Sapphire glass dock. Five stale palette tests were updated to the Sapphire palette.
+
 ## Sapphire provider headers (2026-12-26)
 
 Added floating and integrated Sapphire header treatments, provider wordmarks and crystal circle buttons to the shared provider header.

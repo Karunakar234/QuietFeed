@@ -1,5 +1,21 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Sapphire provider docks (2026-12-26)
+
+The provider bottom bars (`PlatformNavigationBar`) now share `sapphireDock()`, a pearl Liquid Glass dock with 28 pt corners, a white upper edge and a lavender shadow:
+
+| Bar | Used for | Change |
+| --- | --- | --- |
+| `labeled` | Most providers | Icon over label; the selected tab gets a filled sapphire icon and a semibold label |
+| `capsule` | Instagram | Icon-only with 22 pt icons; the selected icon is filled sapphire; the old tinted pill is removed |
+
+Unchanged:
+
+- Facebook's `glassLabeled` bar and YouTube's classic graphite bar.
+- Destinations, actions, badges, the selected accessibility trait, keyboard and video-page hiding.
+
+A selection haptic now fires whenever the selected tab changes, as Facebook's bar already did.
+
 ## Sapphire provider headers (2026-12-26)
 
 `PlatformHeaderStyle.treatment` decides how `WebTopBar` looks:

@@ -1,14 +1,15 @@
 # Next Task
 
-## Sapphire provider bottom navigation (2026-12-26)
+## Sapphire app screens (2026-12-26)
 
-Decide what to do about the stale `borderTokenIsTheGlassSurfaceEdge` expectation: does the web border token follow the Sapphire palette (`ObsidianGlassWeb`)? Then restyle the provider footer tabs in `PlatformScreen` as the floating glass dock from the reference boards:
+Apply the Sapphire design to Filters, Blocking, Stats and Settings:
 
-- per-provider destinations, from `PlatformTabs`;
-- the selected item in sapphire, with icon above label;
-- icon-only tabs for Instagram.
+- glass groups with `ObsidianGlassSurface`;
+- sapphire switches and selected chips;
+- a shield hero on Blocking that shows the real protection state;
+- sapphire and violet charts on Stats, with accessible labels, using only recorded data.
 
-Keep only verified destinations, and keep fullscreen and keyboard hiding. On a device, check headers on live pages: the integrated fade over scrolled content, landscape and VoiceOver.
+Reuse `SapphireDimensional`. Do not change stored settings or behaviour. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).
 
 ## Sapphire live Home hero (2026-12-26)
 
