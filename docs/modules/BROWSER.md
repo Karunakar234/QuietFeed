@@ -1,5 +1,7 @@
 # Browser
 
+Facebook's rounded-feed styling suspends both clip-path on marked rows and overflow clipping on fixed-width cards while a descendant native dialog is open. Closing the dialog restores the usual clipping.
+
 Reddit's header menu uses the shared dialog check in addition to the header script's layout checks. A transparent comments sheet that still receives taps blocks the menu. Once the sheet or its wrapper is transparent and stops receiving taps, the menu becomes available again.
 
 ## QF-250 — Episode shortcuts with duplicate player controls (2026-12-25)

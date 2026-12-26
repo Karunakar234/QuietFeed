@@ -1,5 +1,9 @@
 # Project State
 
+## Facebook feed dialogs clear card clipping (2026-12-25)
+
+An open native dialog without an explicit ARIA role kept both fixed-width and marked feed rows clipped. The rounded-content stylesheet now uses the same open-content selector for both layouts, including `dialog[open]`. The fixture verifies clipping before opening, while open, and after closing. Signed-in layout and VoiceOver validation are pending.
+
 ## V6.17 closed by owner decision (2026-12-25)
 
 V6.17 is closed as not applicable by owner decision. The Fire TV app keeps its pinned legacy filter assets and opens Prime in Amazon's own app.

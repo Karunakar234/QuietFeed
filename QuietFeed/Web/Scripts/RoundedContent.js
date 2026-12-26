@@ -48,6 +48,7 @@
   const livePost = '[data-type="vscroller"] > :is([data-tracking-duration-id],[data-qf-feed-row])';
   const feedRow = root + ':not([data-qf-short-video]) [data-type="vscroller"] > [data-qf-feed-row]' + safe;
   const fixedPost = root + ':not([data-qf-short-video]) ' + livePost + '[data-qf-fixed-post]' + safe;
+  const expandedPostContent = ':has(dialog[open],[role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"])';
   const glass = 'inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 0 1px rgba(126,165,185,.21), 0 3px 10px rgba(5,16,30,.12)';
   // Never change media aspect ratios, crop an infographic, clip a menu or resize a pager.
   style.textContent = `
@@ -244,7 +245,7 @@
       outline: 1px solid rgba(127,166,192,.2);
       outline-offset: -1px;
     }
-    ${feedRow}:not(:has([role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"])) {
+    ${feedRow}:not(${expandedPostContent}) {
       clip-path: inset(0 round 22px);
     }
     ${feedRow}:not([data-qf-fixed-post]) {
@@ -261,7 +262,7 @@
     ${fixedPost}:not([data-qf-feed-row]) {
       overflow: clip !important;
     }
-    ${fixedPost}:not([data-qf-feed-row]):has([role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"]) {
+    ${fixedPost}:not([data-qf-feed-row])${expandedPostContent} {
       overflow: visible !important;
     }
     ` : ''}

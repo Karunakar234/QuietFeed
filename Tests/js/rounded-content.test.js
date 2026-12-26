@@ -152,6 +152,23 @@ test('fixed Facebook cards release clipping for open menus and leave Reels untou
   assert.notEqual(css('#post').marginInline,'12px');
 });
 
+test('Facebook cards release clipping for an open native dialog', async t => {
+  const {w, $, css} = page(t, 'facebook', '<div data-type="vscroller">' +
+    '<div id="fixed" data-tracking-duration-id="p" style="width:390px"><dialog></dialog></div>' +
+    '<div id="row" data-qf-feed-row><dialog></dialog></div></div>');
+  Object.defineProperty(w, 'innerWidth', {value:390});
+  w.dispatchEvent(new w.Event('resize'));
+  await new Promise(resolve => setTimeout(resolve, 45));
+  assert.equal(css('#fixed').overflow, 'clip');
+  assert.equal(css('#row').clipPath, 'inset(0 round 22px)');
+  for (const dialog of w.document.querySelectorAll('dialog')) dialog.open = true;
+  assert.equal(css('#fixed').overflow, 'visible');
+  assert.notEqual(css('#row').clipPath, 'inset(0 round 22px)');
+  for (const dialog of w.document.querySelectorAll('dialog')) dialog.open = false;
+  assert.equal(css('#fixed').overflow, 'clip');
+  assert.equal(css('#row').clipPath, 'inset(0 round 22px)');
+});
+
 // QF-218: no width fitting while the document is hidden; fitting resumes when it becomes visible.
 test('hidden Facebook documents defer width fitting until visible', async t => {
   const {w, $} = page(t, 'facebook', '<div data-type="vscroller" id="list"></div>', '/', { hidden: true });

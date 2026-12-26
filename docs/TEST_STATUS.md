@@ -1,5 +1,9 @@
 # Test Status
 
+## Facebook feed dialogs clear card clipping (2026-12-25)
+
+The new native-dialog fixture failed on the baseline because the fixed card still reported clipped overflow. After the fix, `node --test Tests/js/rounded-content.test.js` passed 24/24 and `node --check QuietFeed/Web/Scripts/RoundedContent.js` passed. No iOS build or device test ran for this change.
+
 ## V6.16 D01 on iPhone, run 4 after the overlay fix (2026-12-25)
 
 Debug build at 0839878 on Karunakar's iPhone, Standard mode, engine bytes=134819 (sha256 e499d3fc…, matching the local file). Detection: **pass**. The log shows `ad-start signal=player skip=none countdown=90s t=1016s position=mid-roll` and `[QF-AD] ad=yes kind=provider-enforced media=untouched attempted=no`. The ad label, the ad timer and the overlay's `skip_w_##_w` control were all reported `player=inside`, and the control was not pressed. The buy-box badges stayed `player=outside`. End of break: **not observed**. The console has no `ad-end` and no playback events after `ad-start`, so restoring audio, speed and content after the ad is unverified. D01 stays open.
