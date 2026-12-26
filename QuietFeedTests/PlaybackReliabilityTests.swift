@@ -561,3 +561,32 @@ import UIKit
         }
     }
 }
+
+/// V6.09: the native "Playback stuck" banner is a lease; the JS side renews it (prime-video-ads.test.js).
+@Suite struct PrimeUILeaseTests {
+    @Test func aReportExpiresWithoutRenewal() {
+        let start = ContinuousClock.now
+        var lease = PrimeUILease()
+        #expect(!lease.isActive(at: start))
+        lease.renew(at: start)
+        #expect(lease.isActive(at: start.advanced(by: .seconds(11))))
+        #expect(!lease.isActive(at: start.advanced(by: PrimeUILease.duration)))
+    }
+
+    @Test func renewalExtendsAndClearReleasesAtOnce() {
+        let start = ContinuousClock.now
+        var lease = PrimeUILease()
+        lease.renew(at: start)
+        lease.renew(at: start.advanced(by: .seconds(5)))
+        #expect(lease.isActive(at: start.advanced(by: .seconds(16))))
+        lease.clear()
+        #expect(!lease.isActive(at: start.advanced(by: .seconds(1))))
+    }
+
+    @Test func theLeaseIsShorterThanTwoMissedRenewalsPlusMargin() {
+        // The page renews every 5 s; one missed renewal must not drop a real stall.
+        #expect(PrimeUILease.duration > .seconds(10))
+        #expect(PrimeUILease.duration <= .seconds(15))
+    }
+}
+

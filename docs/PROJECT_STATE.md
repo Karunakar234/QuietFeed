@@ -1,5 +1,9 @@
 # Project State
 
+## V6.09 Native watchdog (2026-12-25)
+
+V6.09: the JS side is fixture-checked. The native side is checked only by Xcode live diagnostics (no new issues); the Swift lease tests have not run. "Playback stuck" is now a 12-second native lease that the page renews every 5 s, and it is cleared when the media is removed, on pagehide and on a title change. `adNoticeActive` now resets on process termination, a navigation commit and shutdown. WebModel has no native Prime cover or Strict UI, so there is no cover lease to expire.
+
 ## V6.08 Prime monitoring (2026-12-25)
 
 V6.08 is fixture-checked. The Prime engine samples twelve enum signals on each handled ad check. A hidden page starts no new intervention. A background gap restarts the acceleration countdown sample. A position that advances with no presented frames for 6 s releases Conceal or acceleration. Pressure and Low Power Mode are always `unknown` because WebKit exposes neither. No device check of `getVideoPlaybackQuality` on WKWebView.

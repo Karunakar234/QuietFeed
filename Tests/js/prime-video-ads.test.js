@@ -1887,3 +1887,45 @@ test('Prime monitor: a background gap is unknown time, not a frozen picture', as
     assert.equal(page.media.playbackRate, 16);
   } finally { page.close(); }
 });
+
+// V6.09 watchdog: the page clears or renews every native stall report; nothing reloads or plays.
+function stalledPage() {
+  const page = shadowPlayer({ ad: false, skip: false });
+  at(page.media, 30);
+  page.media.play();
+  page.media.dispatchEvent(new page.window.Event('stalled'));
+  page.stalls = () => page.messages.filter(m => m.type === 'primeStall').map(m => m.active);
+  return page;
+}
+
+test('Prime watchdog: closing the player while stuck clears the native stall report', { timeout: 30000 }, async () => {
+  const page = stalledPage();
+  try {
+    await tick(11500);
+    assert.equal(page.stalls()[0], true);
+    page.media.remove();
+    await tick(1300);
+    assert.equal(page.stalls().at(-1), false, 'no media, no stuck banner');
+  } finally { page.close(); }
+});
+
+test('Prime watchdog: leaving the page while stuck clears the native stall report', { timeout: 30000 }, async () => {
+  const page = stalledPage();
+  try {
+    await tick(11500);
+    page.window.dispatchEvent(new page.window.Event('pagehide'));
+    assert.equal(page.stalls().at(-1), false);
+  } finally { page.close(); }
+});
+
+test('Prime watchdog: a continuing stall renews its report as a lease', { timeout: 30000 }, async () => {
+  const page = stalledPage();
+  try {
+    await tick(11500);
+    const first = page.stalls().length;
+    await tick(5600);
+    assert.ok(page.stalls().length > first, 'renewed while still stuck');
+    assert.ok(page.stalls().every(Boolean));
+    assert.equal(page.media.currentTime, 30, 'never seeked');
+  } finally { page.close(); }
+});

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.09 Native watchdog (2026-12-25)
+
+"Playback stuck" on Prime Video no longer stays on screen after the player closes, the page goes away, or the page stops reporting.
+
 ## V6.08 Prime monitoring (2026-12-25)
 
 Prime Video ad handling now pauses new actions while the app is in the background, and gives the screen back if the picture freezes during a handled ad.

@@ -1,5 +1,11 @@
 # Ad Handling
 
+## V6.09 Native watchdog (2026-12-25)
+
+- `primeClearStall` posts `primeStall` inactive when the media is missing, on pagehide and on a title change. A measured stall re-posts as active every `PRIME_STALL_RENEW_MS` (5 s), main frame only.
+- `WebModel.setPrimeStall` keeps a `PrimeUILease` of 12 s on the monotonic clock, with one cancellable expiry task. `applicationBecameActive` releases a lapsed lease at once, for example after PiP or background. Shutdown, load start and process termination clear it. `adNoticeActive` is also cleared on termination, didCommit and shutdown. Nothing reloads, seeks or plays.
+- Audit result: native code does not handle `primeAdCover`, `primeCoverHeartbeat`, `primeAdStop` or `primeFrameAdState`. The child-frame registry stays bounded at 16 and is cleared on commit, termination and shutdown.
+
 ## V6.08 Prime monitoring (2026-12-25)
 
 - `primeMonitor(media, countdown, now)` runs inside `primeHandleAd` (non-Standard modes only) and needs no new timers. It records elapsed (normal or gap at 5 s), position, countdown, frames (`getVideoPlaybackQuality().totalVideoFrames`), audio, buffer (readyState), player, navigation, intent, lifecycle (visibilityState), pressure (always unknown) and age. Every read goes through `primeRead`, so a missing API or a throwing getter becomes `unknown`.

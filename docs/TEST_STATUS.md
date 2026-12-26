@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.09 Native watchdog (2026-12-25)
+
+Three new "Prime watchdog" JS fixtures failed against 3d05792 before the fix: player closed while stuck, pagehide while stuck, and the stall-renewal lease. After the fix, prime-video-ads plus prime-settings-bridge passed 125/125. Three `PrimeUILeaseTests` were added to QuietFeedTests/PlaybackReliabilityTests.swift. They are not executed yet; Xcode live diagnostics showed no new issues in either Swift file.
+
 ## V6.08 Prime monitoring (2026-12-25)
 
 Five new "Prime monitor" fixtures failed against 0a411af before the change: the twelve-signal snapshot with missing and throwing APIs, a hidden page, a frozen picture during acceleration, a frozen picture under Conceal, and a background gap. After the change, prime-video-ads plus prime-settings-bridge passed 122/122 and `node --check` passed. No device or WKWebView check of the frame counter.

@@ -1279,6 +1279,15 @@
     return null;
   }
 
+  // V6.09: native shows "Playback stuck" only while the page renews it. Clear it whenever the
+  // measured media is gone or the page leaves, so closed players never leave a stale banner.
+  var PRIME_STALL_RENEW_MS = 5000;
+  function primeClearStall() {
+    if (!state.primeStuckReported) return;
+    state.primeStuckReported = false;
+    state.primeStuckReportedAt = 0;
+    if (window === window.top) post({ type: 'primeStall', active: false });
+  }
   function primeTimerControl(scope) {
     return scope && queryDeepVisible('[class*="adtimeindicator" i], [class*="ad-time-indicator" i], [class*="ad-timer" i], [class*="AdTimer"], [data-testid*="ad-timer" i]', scope, function (node) {
       return primeVisibleWithin(node, scope) && !!(node.textContent || node.getAttribute('aria-label') || '').trim();
@@ -1320,8 +1329,15 @@
     if (!isAd && primeLabel) { isAd = true; signal = 'label'; }
     if (isPrimeVideo) {
       var stuck = state.primeWaiting ? state.primeWaiting() : 0;
+      if (stuck >= 10 && state.primeStuckReported && window === window.top &&
+          Date.now() - state.primeStuckReportedAt >= PRIME_STALL_RENEW_MS) {
+        // V6.09: the native banner is a lease; renew it while the stall is still measured.
+        state.primeStuckReportedAt = Date.now();
+        post({ type: 'primeStall', active: true });
+      }
       if (stuck >= 10 && !state.primeStuckReported) {
         state.primeStuckReported = true;
+        state.primeStuckReportedAt = Date.now();
         primeLog(primeBufferSnapshot(state.primeMedia, { event: 'deadlock-suspect', ad: isAd ? 'yes' : 'no', still: stuck + 's' }));
         // A stall without a 'waiting' event never reaches the native buffering state; report it so the
         // app can offer its user-controlled recovery. Nothing here reloads, seeks or resumes playback.
@@ -1607,6 +1623,7 @@
         state.primeMedia = null;
         state.playedMedia = null;
         state.primeWaiting = null;
+        primeClearStall();
         state.primeSkipAttempts = 0;
         state.primeSkipUnconfirmed = false;
         state.lastSkipAt = 0;
@@ -1824,6 +1841,7 @@
     if (previous === undefined || previous === title) return;
     primeEndAd('navigation');
     state.primeMonitorSample = null;
+    primeClearStall();
     state.primeSkipAttempts = 0;
     state.primeSkipUnconfirmed = false;
     state.lastSkipTarget = null;
@@ -2352,6 +2370,7 @@
         if (PRIME_HOST.test(location.hostname)) {
           state.primePageSuspended = true;
           state.primePendingSettings = null;
+          primeClearStall();
           if (state.adCheckTimer !== null) clearTimeout(state.adCheckTimer);
           state.adCheckTimer = null;
           state.adStartedAt = 0;

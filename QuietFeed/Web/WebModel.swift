@@ -445,6 +445,9 @@ final class WebModel: NSObject {
     /// Prime media reported as playing but not advancing (the engine's deadlock check). Only offers
     /// user-controlled recovery; nothing reloads or resumes automatically.
     private(set) var primePlaybackStalled = false
+    /// V6.09: the stall banner is a lease the page renews every 5 s while it still measures a stall.
+    @ObservationIgnored private var primeStallLease = PrimeUILease()
+    @ObservationIgnored private var primeStallExpiry: Task<Void, Never>?
     @ObservationIgnored private var primeKnownFrames: [UUID: WKFrameInfo] = [:]
     @ObservationIgnored private var primeSettingsRevision = 0
 
@@ -499,6 +502,24 @@ final class WebModel: NSObject {
         primeSettingsRevision += 1
         syncPrimeFrame(nil, id: nil)
         for (id, frame) in primeKnownFrames { syncPrimeFrame(frame, id: id) }
+    }
+
+    /// Shows or clears "Playback stuck". An active report expires on its own, so lost JavaScript,
+    /// a closed tab or a suspended page never leaves the banner up. Nothing reloads or plays.
+    private func setPrimeStall(_ active: Bool) {
+        primeStallExpiry?.cancel()
+        primeStallExpiry = nil
+        if active {
+            primeStallLease.renew(at: .now)
+            primeStallExpiry = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: PrimeUILease.duration)
+                guard !Task.isCancelled, let self, !self.primeStallLease.isActive(at: .now) else { return }
+                self.setPrimeStall(false)
+            }
+        } else {
+            primeStallLease.clear()
+        }
+        if primePlaybackStalled != active { primePlaybackStalled = active }
     }
 
     private func clearPrimeFrameState() {
@@ -1255,7 +1276,8 @@ final class WebModel: NSObject {
         clearAirPlayVideoStatus()
         logPrimeLifecycle("shutdown")
         cancelAuthCheck()
-        primePlaybackStalled = false
+        setPrimeStall(false)
+        if adNoticeActive { adNoticeActive = false }
         endLoadInterval("shutdown")
         clearPrimeFrameState()
         closeAllTabs(recheck: false)
@@ -1987,6 +2009,8 @@ final class WebModel: NSObject {
         logPrimeLifecycle("app-active")
         isApplicationActive = true
         if platform.id == "amazon_prime" { syncKnownPrimeFrames() }
+        // A lease that lapsed while suspended (PiP, background) is released at once on return.
+        if primePlaybackStalled, !primeStallLease.isActive(at: .now) { setPrimeStall(false) }
         // Foregrounding must mirror SwiftUI's player state. This only toggles page styling;
         // it does not navigate, replace the media element, or disturb playback state.
         backgroundGeneration += 1
@@ -3000,7 +3024,7 @@ final class WebModel: NSObject {
         case "primeStall":
             guard message.frameInfo.isMainFrame, platform.id == "amazon_prime" else { return }
             let active = (body["active"] as? Bool) ?? false
-            if active != primePlaybackStalled { primePlaybackStalled = active }
+            setPrimeStall(active)
         case "pageScroll":
             // An inner feed scroller's direction (FilterEngine.js reportInnerScroll); the web view's own
             // scroll view covers document scrolling. Main frame only; a boolean, nothing else.
@@ -3215,6 +3239,7 @@ extension WebModel: WKNavigationDelegate {
         resetPictureInPicture()
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
         clearPrimeFrameState()
+        if adNoticeActive { adNoticeActive = false }
         siteNavAnchor = .missing
         revealTopBelowHeader()
         if platform.id == "instagram" { instagramNavigationIDs = []; instagramHeaderIDs = nil; instagramOnProfile = false }
@@ -3252,7 +3277,7 @@ extension WebModel: WKNavigationDelegate {
         state = .loading(progress: webView.estimatedProgress)
         // A new page, account, or session starts unknown until its own check reports.
         cancelAuthCheck()
-        primePlaybackStalled = false
+        setPrimeStall(false)
         authStatus = .unknown
         nowPlayingAlbum = nil
         armLoadWatchdog()
@@ -3358,7 +3383,9 @@ extension WebModel: WKNavigationDelegate {
         guard !hasShutdown else { return }
         clearPrimeFrameState()
         cancelAuthCheck()
-        primePlaybackStalled = false
+        setPrimeStall(false)
+        // The page that reported the notice is gone; never keep its UI.
+        if adNoticeActive { adNoticeActive = false }
         cancelLoadWatchdog()
         clearAirPlayVideoStatus()
         isVideoFullscreen = false
@@ -3669,4 +3696,15 @@ enum SiteNavAnchor: Equatable {
             self = .missing
         }
     }
+}
+
+/// V6.09: native UI owned by a page report that must be renewed. Without a renewal before
+/// `duration` elapses the UI is released. Uses the monotonic clock only.
+struct PrimeUILease: Equatable {
+    static let duration: Duration = .seconds(12)
+    private(set) var expiresAt: ContinuousClock.Instant?
+
+    mutating func renew(at now: ContinuousClock.Instant) { expiresAt = now.advanced(by: Self.duration) }
+    mutating func clear() { expiresAt = nil }
+    func isActive(at now: ContinuousClock.Instant) -> Bool { expiresAt.map { now < $0 } ?? false }
 }
