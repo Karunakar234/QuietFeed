@@ -87,6 +87,10 @@ enum ObsidianGlassWeb {
             // The cyan-tinted edge of `ObsidianGlassSurface` (0.22) and its selected glow.
             ("border", p.cyan.css(alpha: increaseContrast ? 0.45 : 0.22)),
             ("glow", p.cyan.css(alpha: 0.35)),
+            ("selected-chip", increaseContrast ? "#1039df" : "linear-gradient(165deg, #245eff, #1039df)"),
+            ("selected-chip-text", "#ffffff"),
+            ("selected-chip-edge", "#b5ceff"),
+            ("crystal-glint", reduceTransparency || increaseContrast ? "transparent" : "rgba(255,255,255,0.69)"),
             ("selected-fill", p.cyan.css(alpha: 0.16)),
             ("pressed", p.cyan.css(alpha: 0.10)),
             ("chip", p.highlight.css(alpha: reduceTransparency ? 1 : 0.60)),

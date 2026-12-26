@@ -90,11 +90,11 @@ test('QuietFeed\'s capsule and bottom bar replace the provider\'s bars, with no 
   dom.window.close();
 });
 
-test('chips are glass pills and the selected chip uses the foreground color', () => {
+test('chips are glass pills and the selected chip uses the Sapphire gradient', () => {
   const dom = open('https://m.youtube.com/');
   const sheet = css(dom);
   assert.match(sheet, /\.ytChipShapeChip \{ background: var\(--qf-chip\)[^}]*border: 1px solid var\(--qf-border\)[^}]*border-radius: var\(--qf-radius-pill\)/);
-  assert.match(sheet, /\.ytChipShapeChip\.ytChipShapeActive \{ background: linear-gradient\(165deg, #245eff, #1039df\) !important; color: white/);
+  assert.match(sheet, /\.ytChipShapeChip\.ytChipShapeActive \{ background: var\(--qf-selected-chip\) !important; color: var\(--qf-selected-chip-text\)/);
   dom.window.close();
 });
 
