@@ -30,6 +30,8 @@ struct PlatformScreen: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    /// Switch Control users step through controls slowly, so temporary controls stay up for them too (QF-UI-020).
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
     @Query private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
     @Query private var watchLaterItems: [WatchLaterItem]
@@ -655,7 +657,7 @@ struct PlatformScreen: View {
             // Reserve the actual tab height outside WKWebView. Scroll insets alone only protect the last row.
             let reserveTabs = usesClassicYouTubeChrome && usesFloatingChrome && !minimized && !videoFullscreen
                 && !isVideoPage && !isKeyboardVisible && !platformTabs.isEmpty && !chromeHidden
-            let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled)
+            let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled || switchControlEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
             let window = MiniPlayerLayout.Window(bounds: geo.size, keyboard: isKeyboardVisible,
@@ -1865,7 +1867,7 @@ struct PlatformScreen: View {
     private func revealMiniControls() {
         miniControlsHideTask?.cancel()
         withAnimation(reduceMotion ? nil : Motion.gentle) { miniControlsShown = true }
-        guard !voiceOverEnabled else { return }
+        guard !voiceOverEnabled, !switchControlEnabled else { return }
         miniControlsHideTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled else { return }

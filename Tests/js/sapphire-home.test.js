@@ -523,3 +523,10 @@ test('Home "All apps" and "Show highlights" put their 44 pt hit area inside the 
   const library = read('Screens/UniversalLibraryScreen.swift');
   assert.match(library,/case \.saved: "Use Add to Watch Later on a title to save it here\."/);
 });
+
+test('Temporary mini-player and Reels controls stay visible for VoiceOver and Switch Control (QF-UI-020)', () => {
+  const platform = read('Screens/PlatformScreen.swift');
+  assert.match(platform,/@Environment\(\\\.accessibilitySwitchControlEnabled\) private var switchControlEnabled/);
+  assert.match(platform,/isFacebookReels && \(reelControlsShown \|\| voiceOverEnabled \|\| switchControlEnabled\)/);
+  assert.match(platform,/guard !voiceOverEnabled, !switchControlEnabled else \{ return \}\s+miniControlsHideTask/);
+});
