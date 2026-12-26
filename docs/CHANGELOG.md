@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire 3D preview (2026-12-26)
+
+Added the Sapphire whale model, touch rotation, accessible rotation buttons and a preview sheet for media artwork.
+
 ## Sapphire Home composition (2026-12-26)
 
 Restored Sapphire artwork and status independently of previous Home widgets. Moved duplicate app lists into All apps, added Explore artwork and compact Continue cards.

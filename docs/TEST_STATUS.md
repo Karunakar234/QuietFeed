@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire 3D preview (2026-12-26)
+
+64 targeted Node checks passed across the Sapphire Home, Sapphire glass, rounded content and YouTube adapter suites. Five Home checks passed after the final viewport sizing change. Standalone canvas mesh test covered rendering, drag, left rotation, reset and animation controls. No iPhone build or SceneKit device rendering verified.
+
 ## Sapphire Home composition (2026-12-26)
 
 62 targeted Node checks passed for sapphire-home, sapphire-glass, rounded-content and youtube-style-adapter. The three Home checks verify source structure, preference wiring and JPEG resources. Xcode, screenshot comparison and VoiceOver remain pending.

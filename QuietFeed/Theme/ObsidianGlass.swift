@@ -825,9 +825,11 @@ struct ObsidianContinueWatchingCard: View {
                 .overlay {
                     LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom)
                 }
+                #if !os(iOS)
                 .overlay(alignment: .topLeading) {
                     PlatformBrandIcon(platformID: platformID, size: 24).padding(9)
                 }
+                #endif
                 .overlay(alignment: .topTrailing) {
                     if let seconds = remainingDuration, seconds.isFinite, seconds > 0, !dynamicTypeSize.isAccessibilitySize {
                         Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
@@ -838,8 +840,13 @@ struct ObsidianContinueWatchingCard: View {
                 }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(title).font(.subheadline.bold()).foregroundStyle(.white)
-                            .lineLimit(2).minimumScaleFactor(0.8)
+                        HStack(spacing: 5) {
+                            #if os(iOS)
+                            PlatformBrandIcon(platformID: platformID, size: 18)
+                            #endif
+                            Text(title).font(.subheadline.bold()).foregroundStyle(.white)
+                                .lineLimit(2).minimumScaleFactor(0.8)
+                        }
                         if let progress, progress.isFinite {
                             ProgressView(value: min(1, max(0, progress))).tint(.white)
                         }

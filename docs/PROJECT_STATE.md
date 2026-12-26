@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire 3D preview (2026-12-26)
+
+Home has separate iPhone 3D buttons on the whale, Explore and Continue. The viewer renders a local whale mesh or an artwork panel. It does not extract or play provider videos. Native rendering is pending device validation.
+
 ## Sapphire Home composition (2026-12-26)
 
 Fixed the Home composition seen with hidden legacy highlights and status cards. Sapphire has independent defaults. The grid opens only on request. Two landscape tiles cover the empty-history state. Device confirmation pending.

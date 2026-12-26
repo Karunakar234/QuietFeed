@@ -143,6 +143,9 @@ struct HomeScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var highlightIndex = 0
+    #if os(iOS)
+    @State private var preview3D: SapphirePreview?
+    #endif
 
     @ViewBuilder private var sapphireHero: some View {
         let entries = showHomeContinueWatching ? channelHistory : []
@@ -187,6 +190,13 @@ struct HomeScreen: View {
                     ], startPoint: .top, endPoint: .bottom)
                 }
                 .accessibilityHidden(true)
+                #if os(iOS)
+                .overlay(alignment: .topLeading) {
+                    SapphirePreviewButton(preview: SapphirePreview(title: item?.title ?? "Sapphire",
+                        artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true), selection: $preview3D)
+                        .padding(.leading, homePadding)
+                }
+                #endif
                 .overlay(alignment: .bottom) {
                     if let progress = item?.progress, progress.isFinite {
                         SapphireOrbit(progress: progress)
@@ -560,6 +570,15 @@ struct HomeScreen: View {
                 accessibilityFocusedPlatformID = platformID
             }
         }
+        #if os(iOS)
+        .sheet(item: $preview3D) { preview in
+            SapphirePreviewSheet(preview: preview)
+        }
+        .onChange(of: accounts.map(\.id)) { _, _ in preview3D = nil }
+        .onChange(of: channelHistory.map(\.contentKey)) { _, _ in
+            if preview3D?.thumbnail != nil { preview3D = nil }
+        }
+        #endif
         .sheet(isPresented: $showFocusControls) {
             FocusQuickStartSheet()
         }
@@ -933,6 +952,13 @@ struct HomeScreen: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Open " + app.name))
+                    #if os(iOS)
+                    .overlay(alignment: .topTrailing) {
+                        SapphirePreviewButton(preview: SapphirePreview(title: app.name,
+                            artwork: first ? "SapphireRail" : "SapphireOrbitArt"), selection: $preview3D)
+                            .padding(.trailing, 4)
+                    }
+                    #endif
                 }
             }
         }
@@ -972,6 +998,14 @@ struct HomeScreen: View {
                                 addToWatchlist: isSaved ? nil : { addToWatchlist(item) },
                                 fallbackImage: item.contentKey == resumable.first?.contentKey ? "SapphireRail" : "SapphireOrbitArt"
                             )
+                            #if os(iOS)
+                            .overlay(alignment: .topLeading) {
+                                SapphirePreviewButton(preview: SapphirePreview(title: item.title,
+                                    artwork: item.contentKey == resumable.first?.contentKey ? "SapphireRail" : "SapphireOrbitArt",
+                                    thumbnail: item.thumbnailURL), selection: $preview3D)
+                                    .padding(.leading, 4)
+                            }
+                            #endif
                             .containerRelativeFrame(.horizontal, count: dynamicTypeSize.isAccessibilitySize ? 1 : 2, span: 1, spacing: 10)
                         }
                     }

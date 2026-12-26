@@ -36,3 +36,31 @@ test('all three Sapphire images resolve to real JPEGs in the asset catalog', () 
     assert.equal(bytes.readUInt16BE(bytes.length - 2),0xffd9);
   }
 });
+
+test('Sapphire previews have real geometry and valid mesh references', () => {
+  const folder = 'Assets.xcassets/SapphireWhale.dataset/';
+  const meta = JSON.parse(read(folder+'Contents.json'));
+  const parts = JSON.parse(read(folder+meta.data[0].filename));
+  for (const name of ['flipper','fluke','eye']) assert.equal(parts.filter(p=>p.name===name).length,2);
+  for (const part of parts) {
+    assert.equal(part.vertices.length % 3,0);
+    assert.equal(part.indices.length % 3,0);
+    assert.equal(part.normals.length,part.vertices.length);
+    assert.ok(part.vertices.every(Number.isFinite) && part.normals.every(Number.isFinite));
+    assert.ok(part.indices.every(i=>Number.isInteger(i) && i>=0 && i<part.vertices.length/3));
+    const depth = part.vertices.filter((_,i)=>i%3===2);
+    assert.ok(Math.max(...depth) > Math.min(...depth));
+  }
+});
+
+test('iPhone exposes separate 3D preview actions without a second provider player', () => {
+  const stage = read('Screens/SapphirePreview.swift');
+  assert.equal(home.match(/SapphirePreviewButton\(preview:/g)?.length,3);
+  assert.match(home,/sheet\(item: \$preview3D\)/);
+  assert.match(stage,/SCNGeometryElement\(indices: part.indices/);
+  assert.match(stage,/SCNBox\(/);
+  assert.match(stage,/DragGesture/);
+  assert.match(stage,/!reduceMotion && !voiceOver && !reducedEffects/);
+  assert.match(stage,/view.scene = nil/);
+  assert.doesNotMatch(stage,/WKWebView|AVPlayer|PlayerSession/);
+});

@@ -1,5 +1,9 @@
 # Home
 
+## Sapphire 3D preview (2026-12-26)
+
+On iPhone, tap 3D Preview on the expanded Home artwork or 3D on a Continue or Explore card. Drag, rotate by button, pause, reset or choose Done. The whale is a local 2,336-triangle mesh. Artwork is a texture on a beveled panel. A missing thumbnail uses labeled local art. Provider playback and opening still use the original card actions. Automatic motion stops with VoiceOver, Reduce Motion or reduced effects.
+
 ## Sapphire Home composition (2026-12-26)
 
 Sapphire uses separate artwork, collapse and status preferences. The initial order is header, whale, channels, six-wide apps, Continue or Explore, then status. All apps expands favorites and the category grid. Long-press Profile for notifications. Explore opens enabled providers with local illustrations and has no fictional history.

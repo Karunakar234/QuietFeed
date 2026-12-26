@@ -1,5 +1,9 @@
 # Next Task
 
+## Sapphire 3D preview (2026-12-26)
+
+Validate iPhone Home 3D Preview and Explore and Continue 3D badges on a device. Check rotation, a real thumbnail, offline fallback, VoiceOver, Reduce Motion, background, dismissal and normal playback. Continue the existing device checks below.
+
 ## Sapphire Home composition (2026-12-26)
 
 Compare updated Home against docs/prompts/sapphire/home.jpg on iPhone with old highlights hidden and with empty and populated history. Check All apps, VoiceOver focus return, Profile notifications, collapsed artwork, rotation and minimized playback. Continue the existing validation below.
