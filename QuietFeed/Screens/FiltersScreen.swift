@@ -184,6 +184,7 @@ struct FilterPlatformCard: View {
     let setting: PlatformSetting
     @Environment(RuleStore.self) private var ruleStore
     @State private var isExpanded = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var platformName: String { ruleStore.platform(id: setting.platformID)?.name ?? setting.platformID }
     private var toggles: [RuleToggle] { ruleStore.toggles(for: setting.platformID) }
     private var enabledCount: Int { toggles.count { setting.ruleToggles[$0.key] ?? $0.defaultOn } }
@@ -206,14 +207,21 @@ struct FilterPlatformCard: View {
                         Text(platformName).font(.headline)
                         Text("\(enabledCount) of \(toggles.count) enabled")
                             .font(.footnote).foregroundStyle(ObsidianGlass.secondaryText)
+                        // At accessibility sizes the status moves under the name, so names don't break
+                        // mid-word ("Thread/s", "Linked/In" at AX3 in the simulator pass).
+                        if dynamicTypeSize.isAccessibilitySize { status }
                     }
-                    Spacer()
-                    Text(enabledCount > 0 ? "Active" : "Disabled")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(enabledCount > 0 ? ObsidianGlass.cyan : ObsidianGlass.secondaryText)
+                    Spacer(minLength: 0)
+                    if !dynamicTypeSize.isAccessibilitySize { status }
                 }
             }.tint(ObsidianGlass.cyan)
         }
+    }
+
+    private var status: some View {
+        Text(enabledCount > 0 ? "Active" : "Disabled")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(enabledCount > 0 ? ObsidianGlass.cyan : ObsidianGlass.secondaryText)
     }
 }
 

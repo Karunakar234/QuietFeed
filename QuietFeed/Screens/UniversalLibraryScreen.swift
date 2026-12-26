@@ -206,10 +206,17 @@ private struct LibraryCollectionsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
-            HStack {
-                LibrarySectionHeader(title: "Collections and Playlists", symbol: "rectangle.stack.fill")
-                Spacer()
-                NavigationLink("Manage", destination: LegacySavedLibraryScreen()).font(.subheadline)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    LibrarySectionHeader(title: "Collections and Playlists", symbol: "rectangle.stack.fill")
+                    Spacer()
+                    NavigationLink("Manage", destination: LegacySavedLibraryScreen()).font(.subheadline)
+                }
+                // Large text: Manage moves below instead of squeezing the title into hyphenation.
+                VStack(alignment: .leading, spacing: Space.s4) {
+                    LibrarySectionHeader(title: "Collections and Playlists", symbol: "rectangle.stack.fill")
+                    NavigationLink("Manage", destination: LegacySavedLibraryScreen()).font(.subheadline)
+                }
             }
             if collections.isEmpty {
                 GlassEmptyState(symbol: "rectangle.stack.badge.plus", title: "No Collections", message: "Create a collection to organize saved media.")
@@ -241,16 +248,24 @@ private struct LibraryCollectionsSection: View {
 
 private struct LibrarySmartCollectionsSection: View {
     let items: [UniversalLibraryItem]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
             LibrarySectionHeader(title: "Smart Collections", symbol: "wand.and.stars")
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: Space.s8)], spacing: Space.s8) {
+            // One column at accessibility sizes: two columns broke titles mid-word at AX3 (simulator pass).
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 300 : 145), spacing: Space.s8)],
+                      spacing: Space.s8) {
                 ForEach(SmartCollectionKind.allCases, id: \.rawValue) { kind in
                     let count = UniversalLibraryLogic.items(items, in: kind).count
                     NavigationLink(destination: LibraryShelfScreen(scope: .smart(kind))) {
                         HStack {
+                            // Decorative: the title names the collection. Exposed, "Completed"'s checkmark symbol was
+                            // reported with the Selected trait (QF-UI-027).
                             Image(systemName: kind.symbol).foregroundStyle(Theme.color.accent)
+                                // A fixed column so titles line up whatever the symbol's width.
+                                .frame(minWidth: 28)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading) {
                                 Text(kind.title).font(.subheadline.weight(.semibold))
                                 Text("\(count) items").font(.caption).foregroundStyle(.secondary)

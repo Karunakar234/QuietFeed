@@ -135,6 +135,7 @@ struct StatsScreen: View {
     @Environment(RuleStore.self) private var ruleStore
     @Query private var savedItems: [WatchLaterItem]
     @State private var range: Range = .week
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var startDate: Date {
         let calendar = Calendar.current
@@ -197,7 +198,9 @@ struct StatsScreen: View {
             .pickerStyle(.segmented)
             .accessibilityLabel("Statistics time range")
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: Space.s12)], spacing: Space.s12) {
+            // One column at accessibility sizes: two columns hyphenated the tile titles at AX3 (simulator pass).
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 300 : 145), spacing: Space.s12)],
+                      spacing: Space.s12) {
                 ObsidianMetricCard(title: "Usage", value: Duration.seconds(total).formatted(.time(pattern: .hourMinute)), symbol: "hourglass")
                 ObsidianMetricCard(title: "Sessions", value: records.count.formatted(), symbol: "rectangle.stack")
                 ObsidianMetricCard(title: "Saved", value: savedItems.count.formatted(), symbol: "bookmark.fill")
@@ -215,13 +218,19 @@ struct StatsScreen: View {
                             .accessibilityLabel(row.date.formatted(.dateTime.weekday(.wide).month().day()))
                             .accessibilityValue(Duration.seconds(row.duration).formatted(.time(pattern: .hourMinute)))
                     }
+                    // Fewer labels at accessibility sizes, where the default count overlapped (AX3 simulator pass).
                     .chartXAxis {
-                        AxisMarks { _ in
-                            AxisValueLabel().foregroundStyle(ObsidianGlass.secondaryText)
+                        AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 3 : 6)) { _ in
+                            // Day numbers only at accessibility sizes; "Dec 20" labels still ran together at AX3.
+                            if dynamicTypeSize.isAccessibilitySize {
+                                AxisValueLabel(format: .dateTime.day()).foregroundStyle(ObsidianGlass.secondaryText)
+                            } else {
+                                AxisValueLabel().foregroundStyle(ObsidianGlass.secondaryText)
+                            }
                         }
                     }
                     .chartYAxis {
-                        AxisMarks { _ in
+                        AxisMarks(values: .automatic(desiredCount: dynamicTypeSize.isAccessibilitySize ? 3 : 5)) { _ in
                             AxisGridLine().foregroundStyle(ObsidianGlass.hairline)
                             AxisValueLabel().foregroundStyle(ObsidianGlass.secondaryText)
                         }

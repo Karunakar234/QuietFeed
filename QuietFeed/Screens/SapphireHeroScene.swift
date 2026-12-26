@@ -43,7 +43,12 @@ struct SapphireHeroScene: View {
     var body: some View {
         Group {
             if quality == .still {
-                Image("SapphireHero").resizable().scaledToFill()
+                // A bare scaledToFill image reports its overflowing fill size, which widened the
+                // whole Home scroll view under Reduce Visual Effects. Overlaying it on a flexible
+                // clear view keeps the still artwork exactly the size the parent proposes.
+                Color.clear
+                    .overlay { Image("SapphireHero").resizable().scaledToFill() }
+                    .clipped()
             } else {
                 SapphireHeroStage(quality: quality, running: active && visible && phase == .active,
                                   pulse: pulse, taps: taps, tapPoint: tapPoint)

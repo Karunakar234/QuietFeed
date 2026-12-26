@@ -241,3 +241,18 @@ test('The main tab bar has five tabs so iPhone never moves one into the system M
   assert.match(library,/ToolbarItem\(placement: \.topBarLeading\) \{\s+Button\("Done"\) \{ dismiss\(\) \}/);
   assert.match(home,/case \.library, \.librarySearch:\s+searchCollection = nil\s+showSavedLibrary = true/);
 });
+
+test('Accessibility sizes reflow Sapphire grids, rows and chart axes, and the still hero never widens Home', () => {
+  const library = read('Screens/UniversalLibraryScreen.swift');
+  const filters = read('Screens/FiltersScreen.swift');
+  const stats = read('Screens/ControlCenterScreens.swift');
+  for (const source of [library, stats]) {
+    assert.match(source,/dynamicTypeSize\.isAccessibilitySize \? 300 : 145/);
+  }
+  assert.match(library,/ViewThatFits/);
+  assert.match(filters,/struct FilterPlatformCard[\s\S]{0,2000}?@Environment\(\\\.dynamicTypeSize\)/);
+  assert.match(stats,/AxisMarks\(values: \.automatic\(desiredCount: [^)]*isAccessibilitySize \? 3 : 6/);
+  // The Reduce Visual Effects still artwork overlays a flexible view instead of reporting its fill size.
+  const scene = read('Screens/SapphireHeroScene.swift');
+  assert.match(scene,/if quality == \.still \{[\s\S]{0,400}?Color\.clear\s+\.overlay \{ Image\("SapphireHero"\)\.resizable\(\)\.scaledToFill\(\) \}\s+\.clipped\(\)/);
+});
