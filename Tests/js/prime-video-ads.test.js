@@ -2271,6 +2271,17 @@ test('Prime probe: reports where an outside label meets the player', async () =>
   } finally { page.close(); }
 });
 
+test('Prime D01: a "Play inside QuietFeed" press is logged by rule key only', async () => {
+  const page = load2('<button id="here">Watch in browser</button><div id="dv-web-player"><video id="media"></video></div>');
+  try {
+    await tick(1300);
+    assert.equal(page.presses('here'), 1);
+    const line = primeLines(page).find(l => l.includes('event=rule-click'));
+    assert.match(line, /rule=stay_in_quietfeed/);
+    assert.doesNotMatch(line, /browser|Watch/);
+  } finally { page.close(); }
+});
+
 test('Prime probe: silent without diagnostics', async () => {
   const page = load2(player(), { diagnostics: false });
   try {

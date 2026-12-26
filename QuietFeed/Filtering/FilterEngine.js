@@ -312,6 +312,10 @@
           if (!firstMatch(r.text, (button.textContent || '').trim())) continue;
           if (!isExpectedDecline(button, r)) continue;
           button.setAttribute(CLICKED, String(now));
+          // D01 (2026-12-25): every engine press on Prime must be visible in diagnostics (rule key only).
+          var host = state.primeMedia;
+          primeLog({ event: 'rule-click', rule: String(r.key || 'unknown').replace(/[^a-z_]/g, ''),
+            t: host && isFinite(host.currentTime) ? Math.round(host.currentTime) + 's' : 'none' });
           button.click();
         }
         return;
