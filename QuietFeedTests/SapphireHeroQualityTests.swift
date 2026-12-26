@@ -6,6 +6,31 @@ import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func atmosphereFollowsSceneAndQuality() throws {
+        let scene = SapphireHeroBuilder.makeScene(particles: 0)
+        let children = scene.rootNode.childNodes
+        let banks = children.filter { $0.name == "cloudVolume" }
+        #expect(banks.count == 6)
+        #expect(Set(banks.map { $0.position.z }).count == 6)
+        #expect(children.filter { $0.name == "skyCity" }.count == 4)
+        #expect(children.contains { $0.name == "sunShafts" })
+        #expect(scene.fogEndDistance > scene.fogStartDistance)
+        for bank in banks {
+            let material = try #require(bank.geometry?.firstMaterial)
+            #expect(!material.writesToDepthBuffer)
+            #expect(material.shaderModifiers?[.surface] == SapphireHeroBuilder.cloudVolumeSurface)
+        }
+        for tier: SapphireHeroQuality in [.balanced, .frozen] {
+            let reduced = SapphireHeroBuilder.makeScene(particles: 0, quality: tier)
+            let nodes = reduced.rootNode.childNodes
+            #expect(nodes.contains { $0.name == "cloudBillboard" })
+            #expect(!nodes.contains { $0.name == "sunShafts" || $0.name == "cloudVolume" })
+        }
+        let ocean = SapphireHeroBuilder.makeScene(particles: 0, exhibit: .ocean)
+        let names = Set(ocean.rootNode.childNodes.compactMap { $0.name })
+        #expect(names.isDisjoint(with: ["cloudVolume", "skyCity", "sunShafts", "cloudBillboard"]))
+    }
+
     @MainActor @Test func mirrorUsesSourceTransformsOnlyInFullWhaleScene() throws {
         let scene = SapphireHeroBuilder.makeScene(particles: 0)
         let root = scene.rootNode

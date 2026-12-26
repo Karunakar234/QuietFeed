@@ -366,3 +366,13 @@ test('The full whale mirrors through the same tilted plane as the water mesh', (
   assert.ok(shader.includes('\\(poolRadius)') && shader.includes('\\(waterLevel)'));
   assert.ok(!shader.includes('\\\\('), 'Metal should receive interpolated constants');
 });
+
+test('Cloud volumes and sun shafts are limited to full-quality sky scenes', () => {
+  const hero = read('Screens/SapphireHeroScene.swift');
+  assert.match(hero, /if exhibit\?\.usesClouds != false \{[\s\S]*?let volumetric = quality == \.full/);
+  assert.match(hero, /if volumetric \{\s+addCloudVolumes\(to: root\)\s+if exhibit == nil \{ addSunlight/);
+  assert.match(hero, /mist\.writesToDepthBuffer = false/);
+  assert.match(hero, /mist\.shaderModifiers = \[\.surface: cloudVolumeSurface\]/);
+  assert.match(hero, /volumetric \? layer.count \/ 2 : layer.count/);
+  assert.match(hero, /transmission \*= 1\.0 - opacity/);
+});

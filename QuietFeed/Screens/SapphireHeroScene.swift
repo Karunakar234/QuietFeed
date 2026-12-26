@@ -267,7 +267,19 @@ enum SapphireHeroBuilder {
         rig.addChildNode(camera)
 
         addLights(to: root)
-        if exhibit?.usesClouds != false { addClouds(to: root) }
+        if exhibit?.usesClouds != false {
+            // Haze starts beyond the hero and the outer edge of the glass.
+            scene.fogStartDistance = 12
+            scene.fogEndDistance = 31
+            scene.fogDensityExponent = 1.45
+            scene.fogColor = UIColor(red: 0.85, green: 0.86, blue: 1, alpha: 1)
+            let volumetric = quality == .full
+            addClouds(to: root, volumetric: volumetric)
+            if volumetric {
+                addCloudVolumes(to: root)
+                if exhibit == nil { addSunlight(to: root) }
+            }
+        }
         if exhibit == nil { addIslands(to: root) }
         let breach = exhibit == nil && !headphones
         let reflectWhale = breach && quality == .full
@@ -888,6 +900,7 @@ enum SapphireHeroBuilder {
         ]
         for (index, (position, scale, waterfall)) in layout.enumerated() {
             let island = makeIsland(seed: index, waterfall: waterfall)
+            island.name = "skyCity"
             island.position = position
             island.scale = SCNVector3(scale, scale, scale)
             let bob = SCNAction.moveBy(x: 0, y: 0.15, z: 0, duration: 5 + Double(index) * 1.3)
@@ -909,6 +922,18 @@ enum SapphireHeroBuilder {
         let rockNode = SCNNode(geometry: rock)
         rockNode.position.y = -0.65
         island.addChildNode(rockNode)
+
+        // Uneven rock spires give the underside a silhouette at oblique angles.
+        for i in 0..<5 {
+            let angle = Float(i) * 1.256637 + Float(seed)
+            let depth = CGFloat(0.38 + 0.14 * Double((i + seed) % 3))
+            let spire = SCNCone(topRadius: 0.23, bottomRadius: 0.01, height: depth)
+            spire.radialSegmentCount = 5
+            spire.materials = [stone]
+            let tip = SCNNode(geometry: spire)
+            tip.position = SCNVector3(cos(angle) * 0.71, -Float(depth) / 2, sin(angle) * 0.71)
+            island.addChildNode(tip)
+        }
 
         let lawn = SCNCylinder(radius: 1.02, height: 0.1)
         lawn.firstMaterial?.lightingModel = .physicallyBased
@@ -945,6 +970,14 @@ enum SapphireHeroBuilder {
             let water = SCNMaterial()
             water.lightingModel = .constant
             water.diffuse.contents = SapphireHeroArt.waterfall
+            water.shaderModifiers = [.surface: """
+            #pragma transparent
+            #pragma body
+            float2 fallUV = _surface.diffuseTexcoord;
+            float stream = sin(fallUV.x * 41.0 + sin(fallUV.y * 13.0 - scn_frame.time * 2.0));
+            float flow = sin(fallUV.y * 38.0 - scn_frame.time * 5.0 + stream);
+            _surface.diffuse.rgb *= 0.86 + 0.11 * stream + 0.09 * flow;
+            """]
             water.isDoubleSided = true
             water.blendMode = .screen
             water.writesToDepthBuffer = false
@@ -956,7 +989,104 @@ enum SapphireHeroBuilder {
         return island
     }
 
-    private static func addClouds(to root: SCNNode) {
+    // Integrate the density of overlapping lobes inside a unit box. Scaling the
+    // node stretches the volume, while the local ray follows the moving camera.
+    static let cloudVolumeSurface = """
+    #pragma arguments
+    float4 bankCenterSize;
+    #pragma transparent
+    #pragma body
+    float3 invScale = float3(1.0, 1.0 / 0.42, 1.0 / 0.55) / bankCenterSize.w;
+    float3 world = (scn_frame.inverseViewTransform * float4(_surface.position.xyz, 1.0)).xyz;
+    float3 entry = (world - bankCenterSize.xyz) * invScale;
+    float3 ray = normalize((world - scn_frame.inverseViewTransform[3].xyz) * invScale);
+    float3 span = (1.0 - sign(ray) * entry) / max(abs(ray), float3(0.0001));
+    float stepSize = max(0.0, min(span.x, min(span.y, span.z))) / 8.0;
+    float3 samplePoint = entry + ray * (0.5 * stepSize);
+    float transmission = 1.0;
+    float3 radiance = float3(0.0);
+    float drift = 0.045 * sin(scn_frame.time * 0.26 + bankCenterSize.x);
+    samplePoint.x += 0.03 * sin(scn_frame.time * 0.12 + bankCenterSize.z);
+    for (int i = 0; i < 8; ++i) {
+        float3 a = (samplePoint - float3(-0.4, -0.13, 0.12)) * float3(1.85, 1.65, 1.45);
+        float3 b = (samplePoint - float3(0.03 + drift, 0.12, -0.15)) * float3(1.95, 1.26, 1.26);
+        float3 c = (samplePoint - float3(0.48, -0.18, 0.08)) * float3(2.1, 1.72, 1.52);
+        float density = saturate(1.0 - min(dot(a,a), min(dot(b,b), dot(c,c))));
+        float light = smoothstep(-0.55, 0.69, samplePoint.y - 0.2 * samplePoint.x);
+        float3 tint = mix(float3(0.48, 0.51, 0.85), float3(1.0, 0.97, 0.99), light);
+        tint += float3(0.12, 0.055, 0.02) * light * (1.0 - density);
+        float opacity = 1.0 - exp(-3.2 * stepSize * density * density);
+        radiance += transmission * opacity * tint;
+        transmission *= 1.0 - opacity;
+        samplePoint += ray * stepSize;
+    }
+    float coverage = 1.0 - transmission;
+    _surface.diffuse = float4(radiance / max(coverage, 0.001), coverage * 0.87);
+    """
+
+    private static func addCloudVolumes(to root: SCNNode) {
+        // Back to front, leaving the centre of the platform unobscured.
+        let banks: [(SCNVector3, Float)] = [
+            (SCNVector3(-4.4, -1.65, -10), 3.3),
+            (SCNVector3(4.2, -1.85, -9), 3.05),
+            (SCNVector3(-4.5, -1.55, -5), 2.35),
+            (SCNVector3(4.7, -1.65, -4.6), 2.15),
+            (SCNVector3(-2.9, -2.35, 1.25), 1.42),
+            (SCNVector3(3.25, -2.4, 1.45), 1.32)
+        ]
+        for (index, bank) in banks.enumerated() {
+            let (position, size) = bank
+            let box = SCNBox(width: 2, height: 2, length: 2, chamferRadius: 0)
+            let mist = SCNMaterial()
+            mist.lightingModel = .constant
+            mist.blendMode = .alpha
+            mist.writesToDepthBuffer = false
+            mist.shaderModifiers = [.surface: cloudVolumeSurface]
+            let bounds = SCNVector4(position.x, position.y, position.z, size)
+            mist.setValue(NSValue(scnVector4: bounds), forKey: "bankCenterSize")
+            box.materials = [mist]
+            let node = SCNNode(geometry: box)
+            node.name = "cloudVolume"
+            node.position = position
+            node.scale = SCNVector3(size, size * 0.42, size * 0.55)
+            node.castsShadow = false
+            node.renderingOrder = index < 4 ? -8 + index : 21 + index
+            root.addChildNode(node)
+        }
+    }
+
+    // One soft fan at sky depth. The islands and whale occlude the light.
+    static let sunlightSurface = """
+    #pragma transparent
+    #pragma body
+    float2 uv = _surface.diffuseTexcoord;
+    float2 deltaSun = uv - float2(0.48, -0.055);
+    float angleSun = atan2(deltaSun.x, deltaSun.y);
+    float sweep = sin(scn_frame.time * 0.14) * 0.025;
+    float beam = pow(saturate(cos(22.0 * (angleSun + sweep))), 5.0);
+    beam += 0.42 * pow(saturate(cos(47.0 * angleSun - sweep * 6.0)), 9.0);
+    float edge = smoothstep(0.0, 0.12, min(uv.x, 1.0 - uv.x)) * smoothstep(0.0, 0.05, uv.y);
+    float fade = 1.0 - smoothstep(0.08, 0.93, length(deltaSun));
+    _surface.diffuse = float4(1.0, 0.91, 0.82, edge * fade * (0.08 + 0.21 * beam));
+    """
+
+    private static func addSunlight(to root: SCNNode) {
+        let plane = SCNPlane(width: 20, height: 14)
+        let light = SCNMaterial()
+        light.lightingModel = .constant
+        light.blendMode = .alpha
+        light.writesToDepthBuffer = false
+        light.shaderModifiers = [.surface: sunlightSurface]
+        plane.materials = [light]
+        let shafts = SCNNode(geometry: plane)
+        shafts.name = "sunShafts"
+        shafts.position = SCNVector3(0, -1.15, -15.5)
+        shafts.renderingOrder = -20
+        shafts.castsShadow = false
+        root.addChildNode(shafts)
+    }
+
+    private static func addClouds(to root: SCNNode, volumetric: Bool) {
         // Back layer near the horizon, mid layer around the platform and a foreground bank below it.
         var generator = SplitMix(seed: 7)
         let layers: [(z: ClosedRange<Float>, y: ClosedRange<Float>, x: ClosedRange<Float>, size: ClosedRange<Float>, count: Int, drift: Double)] = [
@@ -965,7 +1095,7 @@ enum SapphireHeroBuilder {
             (2.2 ... 3.4, -4.4 ... -3.5, -5 ... 5, 1.2 ... 2.0, 7, 50)
         ]
         for layer in layers {
-            for _ in 0..<layer.count {
+            for _ in 0..<(volumetric ? layer.count / 2 : layer.count) {
                 let size = CGFloat(generator.next(in: layer.size))
                 let plane = SCNPlane(width: size * 1.7, height: size)
                 let material = SCNMaterial()
@@ -975,6 +1105,7 @@ enum SapphireHeroBuilder {
                 material.writesToDepthBuffer = false
                 plane.materials = [material]
                 let cloud = SCNNode(geometry: plane)
+                cloud.name = "cloudBillboard"
                 cloud.position = SCNVector3(generator.next(in: layer.x), generator.next(in: layer.y), generator.next(in: layer.z))
                 cloud.constraints = [SCNBillboardConstraint()]
                 cloud.renderingOrder = layer.z.lowerBound > 0 ? 30 : -10
