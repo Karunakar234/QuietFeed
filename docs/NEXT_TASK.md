@@ -4,7 +4,7 @@ Independent fixture work: Reddit menu recovery is covered. Triage the six remain
 
 ## V6.16 Real device validation (2026-12-25)
 
-Continue the [V6 plan](prompts/QUIETFEED_V6.md) at V6.16. This needs a signed-in iPhone. Follow `docs/modules/PRIME_DEVICE_VALIDATION.md` and record the device, OS, source revision and sanitized outcomes. Never record results that were not observed.
+Needs a signed-in iPhone. Run `docs/modules/PRIME_DEVICE_VALIDATION.md` (D01–D15) and record results in TEST_STATUS. Also run `PrimeUILeaseTests` on Xcode. The V6 plan continues with V6.17 (Fire TV) and V6.18 (provider adapters) independently of this device task.
 ## Prime Video playback safeguards (2026-12-25)
 
 On a signed-in iPhone, check a Prime break without Skip, a late Skip, player replacement after Show Player, and Strict resume after the ad clears. Confirm original audio and speed on return to content. Keep the pending YouTube Music investigation below separate.

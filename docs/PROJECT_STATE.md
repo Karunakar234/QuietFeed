@@ -1,5 +1,9 @@
 # Project State
 
+## V6.16 Prime device validation suite (2026-12-25)
+
+V6.16 is prepared, not run. docs/modules/PRIME_DEVICE_VALIDATION.md lists D01–D15 with expected diagnostics and a sanitized results template. No physical device was available in this session, so no device results exist. Conceal, Strict, Show player and Watch ad have no native caller, so their rows are page-only and not applicable on a device. The V6.16 register row stays `device`.
+
 ## V6.15 Prime testing laboratory (2026-12-25)
 
 V6.15 is fixture-checked. The twin now injects seven seeded provider faults. A delta-debugging minimizer and a git-ref differential runner were added. Fault injection found an engine defect, now fixed: a throwing provider getter escaped `primeHandleAd` on every check. Swift coverage for V6 is `PrimeUILeaseTests` (V6.09), which has not run yet; it is scheduled for the final Xcode run.

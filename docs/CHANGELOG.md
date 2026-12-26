@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.16 Prime device validation suite (2026-12-25)
+
+Added the Prime Video iPhone validation checklist for the V6 playback safeguards. It has not been run yet.
+
 ## V6.15 Prime testing laboratory (2026-12-25)
 
 Prime Video ad handling now recovers cleanly if the player reports an error mid-ad, instead of leaving the break half-handled.

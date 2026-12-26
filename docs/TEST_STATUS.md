@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.16 Prime device validation suite (2026-12-25)
+
+Tests/js/prime-device-plan.test.js passed 2/2. It checks that the checklist covers all twelve V6.16 acceptance scenarios, says "prepared, not run", and leaves V6.16 at `device`. No device test was executed.
+
 ## V6.15 Prime testing laboratory (2026-12-25)
 
 `node --test Tests/js/prime-lab.test.js` passed 4/4 with 0 skipped. It covers 7 faults × 5 policies × seeds 1–12, all with zero violations and zero false actions. A reconstructed uncontained engine reproduced `uncaught-exception` under `ready-throw`. The minimizer is deterministic, and the differential accepts an identical candidate and flags a regressing one. `node Tests/js/twin/prime-lab.js a73e773 12`: total 480, pass 480, fail 0, skip 0. The full `npm test` passed 1957 of 1963. The 6 failures are the known rounded-content baseline.
