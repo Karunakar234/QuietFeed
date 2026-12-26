@@ -456,3 +456,19 @@ test('Home gives the scrolling and fixed channel pickers independent selection a
   assert.match(picker, /reduceMotion \|\| simpleChannels \? nil/);
   assert.match(picker, /selected \? \.isSelected : \[\]/);
 });
+
+test('Sapphire dock opens Library over the current tab and yields to playback', () => {
+  const root = read('App/RootView.swift');
+  const tabs = root.slice(root.indexOf('struct MainTabs'), root.indexOf('private struct ObsidianFloatingTabBar'));
+  const bar = root.slice(root.indexOf('private struct ObsidianFloatingTabBar'));
+  assert.match(tabs, /\.sheet\(isPresented: \$showDockLibrary\) \{\s*NavigationStack \{ SavedLibraryScreen\(\) \}/);
+  assert.match(tabs, /\.onChange\(of: isCovered\)[\s\S]*if covered \{ showDockLibrary = false \}/);
+  assert.match(tabs, /if !isKeyboardVisible && !isCovered \{\s*ObsidianFloatingTabBar\(selection: \$selection, openLibrary: \{ showDockLibrary = true \}\)/);
+  assert.deepEqual([...bar.matchAll(/(?:tab\(\.\w+, |label\()"(\w+)"/g)].map(m => m[1]),
+                   ['Home', 'Filters', 'Blocking', 'Stats', 'Library', 'Settings']);
+  assert.match(bar, /Button\(action: openLibrary\)/);
+  assert.match(bar, /controls\.sapphireDock/);
+  assert.match(bar, /reduceMotion \|\| plain \? nil/);
+  assert.match(bar, /minWidth: Layout.minTap/);
+  assert.match(bar, /\.accessibilityAddTraits\(active \? \.isSelected : \[\]\)/);
+});

@@ -493,8 +493,8 @@ private struct MacWindowControlBar: View {
 }
 #endif
 
-/// Five tabs: iPhone puts a sixth into UIKit's unstyled "More" list (QF-UI-025). Library opens from Home's
-/// Library links, Profile → Saved Library, and the library deep links, all as a sheet over Home.
+/// Five tabs: iPhone puts a sixth into UIKit's unstyled "More" list (QF-UI-025). The dock opens Library
+/// as a sheet over the current tab, alongside the existing Home and deep-link entry points.
 enum AppTab: Hashable {
     case home, filters, blocking, stats, settings
 }
@@ -505,6 +505,7 @@ struct MainTabs: View {
     /// UIKit-hosted pages (seen in the simulator hierarchy), so each page and the floating bar are hidden directly.
     var isCovered = false
     @State private var selection: AppTab = .home
+    @State private var showDockLibrary = false
     /// The floating bar is a bottom inset, so it would ride up on the keyboard and cover search results
     /// (seen on iPad in landscape). It steps aside while the software keyboard is shown.
     @State private var isKeyboardVisible = false
@@ -543,11 +544,18 @@ struct MainTabs: View {
         .tint(ObsidianGlass.cyan)
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)
+        .sheet(isPresented: $showDockLibrary) {
+            NavigationStack { SavedLibraryScreen() }
+        }
+        .onChange(of: isCovered) { _, covered in
+            // A provider opened from Library must be visible above the originating tab.
+            if covered { showDockLibrary = false }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Not built at all under a full-screen platform page: hidden-but-present buttons stayed tappable
             // and reachable by VoiceOver over the provider's own bottom bar (seen in the simulator hierarchy).
             if !isKeyboardVisible && !isCovered {
-                ObsidianFloatingTabBar(selection: $selection)
+                ObsidianFloatingTabBar(selection: $selection, openLibrary: { showDockLibrary = true })
                     .frame(maxWidth: Layout.floatingTabBarMaxWidth)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, Space.s12)
@@ -589,69 +597,92 @@ struct MainTabs: View {
 #if os(iOS)
 private struct ObsidianFloatingTabBar: View {
     @Binding var selection: AppTab
+    let openLibrary: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
     @Namespace private var selectedPill
 
-    private let items: [(AppTab, String, String)] = [
-        (.home, "Home", "house.fill"),
-        (.filters, "Filters", "slider.horizontal.3"),
-        (.blocking, "Blocking", "shield.lefthalf.filled"),
-        (.stats, "Stats", "chart.bar.fill"),
-        (.settings, "Settings", "gearshape.fill")
-    ]
-
-    /// The Obsidian Liquid Glass dock: icon over a short label, cyan when selected over a soft glass pill.
-    /// Labels drop at accessibility sizes and in short landscape rows; they stay as VoiceOver labels.
+    private var plain: Bool { reducedEffects || reduceTransparency || contrast == .increased }
     private var showsLabels: Bool { !dynamicTypeSize.isAccessibilitySize && verticalSizeClass != .compact }
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(items, id: \.0) { tab, title, symbol in
-                let isActive = selection == tab
-                Button {
-                    selection = tab
-                } label: {
-                    VStack(spacing: 2) {
-                        Image(systemName: symbol)
-                            .font(.system(size: 18, weight: isActive ? .semibold : .regular))
-                        if showsLabels {
-                            Text(title)
-                                .font(.caption2.weight(isActive ? .semibold : .medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
+        Group {
+            if plain {
+                controls
+                    .background(ObsidianGlass.panel, in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(ObsidianGlass.primaryText, lineWidth: 1)
+                            .allowsHitTesting(false)
                     }
-                    .foregroundStyle(isActive ? ObsidianGlass.cyan : ObsidianGlass.secondaryText)
-                    .frame(maxWidth: .infinity, minHeight: showsLabels ? 54 : Layout.minTap)
-                    .background {
-                        if isActive {
-                            // Soft selected capsule: a faint cyan fill, no outline or glow.
-                            Capsule(style: .continuous)
-                                .fill(ObsidianGlass.cyan.opacity(0.13))
-                                .matchedGeometryEffect(id: "selected", in: selectedPill)
-                        }
-                    }
-                    .contentShape(Capsule(style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-                .accessibilityAddTraits(isActive ? .isSelected : [])
+            } else {
+                controls.sapphireDock(cornerRadius: showsLabels ? 32 : 27)
             }
         }
-        .padding(5)
-        // Pearl glass, so scrolling content underneath stays muted, with a thin silver-blue edge.
-        .glassEffect(.regular.tint(ObsidianGlass.background.opacity(0.82)), in: Capsule(style: .continuous))
-        .overlay {
-            Capsule(style: .continuous)
-                .strokeBorder(LinearGradient(colors: [Color(red: 0.75, green: 0.82, blue: 0.92).opacity(0.32),
-                                                      Color(red: 0.55, green: 0.65, blue: 0.80).opacity(0.10)],
-                                             startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
-                .allowsHitTesting(false)
+        .animation(reduceMotion || plain ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: selection)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 1) {
+            tab(.home, "Home", "house")
+            tab(.filters, "Filters", "slider.horizontal.3")
+            tab(.blocking, "Blocking", "checkmark.shield")
+            tab(.stats, "Stats", "chart.bar")
+            Button(action: openLibrary) {
+                label("Library", "play.rectangle.on.rectangle", active: false)
+            }
+            .accessibilityLabel("Library")
+            .accessibilityHint("Opens your saved library")
+            tab(.settings, "Settings", "gearshape")
         }
-        .shadow(color: ObsidianGlass.restrainedShadow, radius: 14, y: 6)
-        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: selection)
+        .buttonStyle(.plain)
+        .padding(5)
+    }
+
+    private func tab(_ tab: AppTab, _ title: LocalizedStringKey, _ symbol: String) -> some View {
+        let active = selection == tab
+        return Button {
+            selection = tab
+        } label: {
+            label(title, symbol, active: active)
+        }
+        .accessibilityLabel(Text(title))
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func label(_ title: LocalizedStringKey, _ symbol: String, active: Bool) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol)
+                .symbolVariant(active ? .fill : .none)
+                .font(.system(size: 19, weight: active ? .semibold : .regular))
+                .accessibilityHidden(true)
+            if showsLabels {
+                Text(title)
+                    .font(.caption2.weight(active ? .bold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .foregroundStyle(active ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
+        .frame(minWidth: Layout.minTap, maxWidth: .infinity, minHeight: showsLabels ? 54 : Layout.minTap)
+        .background {
+            if active {
+                if plain {
+                    Capsule().strokeBorder(ObsidianGlass.cyan, lineWidth: 2)
+                } else {
+                    Capsule()
+                        .fill(LinearGradient(colors: [.white.opacity(0.88), ObsidianGlass.electricBlue.opacity(0.12),
+                                                      .white.opacity(0.64)], startPoint: .top, endPoint: .bottom))
+                        .overlay { Capsule().strokeBorder(SpatialCard.spectrum, lineWidth: 1) }
+                        .shadow(color: ObsidianGlass.electricBlue.opacity(0.15), radius: 4, y: 2)
+                        .matchedGeometryEffect(id: "selected", in: selectedPill)
+                }
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 #endif
