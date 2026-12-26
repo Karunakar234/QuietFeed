@@ -348,3 +348,21 @@ test('Sapphire sky lighting, refraction and platform optics are wired into the l
   assert.match(hero, /time - state\.start >= 2\.5/);
   assert.match(hero, /float2\(-dir\.y, dir\.x\)/);
 });
+
+test('The full whale mirrors through the same tilted plane as the water mesh', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  assert.match(scene, /let reflectWhale = breach && quality == \.full/);
+  assert.match(scene, /if reflectWhale \{ attachMirror\(to: whale\) \}/);
+  assert.match(scene, /static let mirrorGeometry = whaleBend/);
+  assert.match(scene, /mirrored = worldPoint - 2\.0 \* elevation \* poolN/);
+  assert.match(scene, /waterDisc\(radius: poolRadius/);
+  assert.match(scene, /platform\.eulerAngles\.x = platformTilt/);
+  assert.match(scene, /water\.position\.y = waterLevel/);
+  assert.match(scene, /for name in \["water", "poolReflection"\]/);
+  assert.match(scene, /mirror\.renderingOrder = 7/);
+  assert.match(scene, /water\.renderingOrder = 8/);
+  assert.match(scene, /part\.addChildNode\(mirror\)/);
+  const shader = scene.slice(scene.indexOf('private static let mirrorPlane'), scene.indexOf('private static func attachMirror'));
+  assert.ok(shader.includes('\\(poolRadius)') && shader.includes('\\(waterLevel)'));
+  assert.ok(!shader.includes('\\\\('), 'Metal should receive interpolated constants');
+});

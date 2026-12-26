@@ -55,6 +55,7 @@ struct SapphireHeroScene: View {
                 SapphireHeroStage(quality: quality, running: active && visible && phase == .active,
                                   pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones, exhibit: exhibit)
                     .id(exhibit?.rawValue ?? (headphones ? "headphones" : "whale"))
+                    .id(quality == .full)
                     .contentShape(Rectangle())
                     .gesture(SpatialTapGesture().onEnded { value in
                         tapPoint = value.location
@@ -94,7 +95,8 @@ private struct SapphireHeroStage: UIViewRepresentable {
         view.isUserInteractionEnabled = false
         view.antialiasingMode = .multisampling4X
         view.rendersContinuously = false
-        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5, headphones: headphones, exhibit: exhibit)
+        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5, headphones: headphones,
+                                                    exhibit: exhibit, quality: quality)
         view.pointOfView = view.scene?.rootNode.childNode(withName: "camera", recursively: true)
         view.delegate = context.coordinator
         context.coordinator.view = view
@@ -213,11 +215,17 @@ final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
             return state
         }
         guard let state = sample else { return }
-        guard let water = renderer.scene?.rootNode.childNode(withName: "water", recursively: true)?.geometry?.firstMaterial
-        else { return }
-        water.setValue(NSNumber(value: Float(max(0, time - state.start))), forKey: "rippleAge")
-        water.setValue(NSValue(cgPoint: CGPoint(x: CGFloat(state.center.x), y: CGFloat(state.center.y))), forKey: "rippleCenter")
-        water.setValue(NSNumber(value: state.strength), forKey: "rippleStrength")
+        guard let root = renderer.scene?.rootNode else { return }
+        let age = NSNumber(value: Float(max(0, time - state.start)))
+        let center = NSValue(cgPoint: CGPoint(x: CGFloat(state.center.x), y: CGFloat(state.center.y)))
+        let strength = NSNumber(value: state.strength)
+        // The reflected parts all use the same material, so only write it once.
+        for name in ["water", "poolReflection"] {
+            guard let material = root.childNode(withName: name, recursively: true)?.geometry?.firstMaterial else { continue }
+            material.setValue(age, forKey: "rippleAge")
+            material.setValue(center, forKey: "rippleCenter")
+            material.setValue(strength, forKey: "rippleStrength")
+        }
     }
 }
 
@@ -227,8 +235,13 @@ enum SapphireHeroBuilder {
     /// World-space centre of the floating platform. The SwiftUI progress arc and Play control sit on its front rim.
     static let platformCenter = SCNVector3(0.35, -1.55, 0)
     static let platformRadius: CGFloat = 2.35
+    static let poolRadius = Float(platformRadius) - 0.12
+    static let platformTilt: Float = 0.05
+    static let waterLevel: Float = -0.02
+    private static let swimRate: Float = 1.05
 
-    static func makeScene(particles: Float, headphones: Bool = false, exhibit: SapphireExhibit? = nil) -> SCNScene {
+    static func makeScene(particles: Float, headphones: Bool = false, exhibit: SapphireExhibit? = nil,
+                          quality: SapphireHeroQuality = .full) -> SCNScene {
         let scene = SCNScene()
         // The sky is drawn inside the scene so translucent clouds and glass composite against it correctly.
         if let exhibit {
@@ -257,7 +270,9 @@ enum SapphireHeroBuilder {
         if exhibit?.usesClouds != false { addClouds(to: root) }
         if exhibit == nil { addIslands(to: root) }
         let breach = exhibit == nil && !headphones
-        addPlatform(to: root, particles: particles, breach: breach, bubbles: breach || exhibit == .ocean)
+        let reflectWhale = breach && quality == .full
+        addPlatform(to: root, particles: particles, breach: breach, bubbles: breach || exhibit == .ocean,
+                    mirror: reflectWhale)
         if let exhibit {
             let model = exhibit.model()
             model.scale = SCNVector3(1.42, 1.42, 1.42)
@@ -277,6 +292,7 @@ enum SapphireHeroBuilder {
             headset.runAction(.repeatForever(.sequence([floatUp, floatUp.reversed()])))
             root.addChildNode(headset)
         } else if let whale = makeWhale() {
+            if reflectWhale { attachMirror(to: whale) }
             root.addChildNode(whale)
         }
         if exhibit != .eclipse && exhibit != .ocean {
@@ -449,7 +465,7 @@ enum SapphireHeroBuilder {
                 material.shaderModifiers = [.geometry: whaleBend, .surface: crystalSurface]
                 material.setValue(NSNumber(value: fin ? 1.4 : 0.9), forKey: "glint")
             }
-            material.setValue(NSNumber(value: 1.05), forKey: "swim")   // ≈6 s tail cycle
+            material.setValue(NSNumber(value: swimRate), forKey: "swim")   // ≈6 s tail cycle
             geometry.materials = [material]
             let node = SCNNode(geometry: geometry)
             node.name = part.name
@@ -470,7 +486,7 @@ enum SapphireHeroBuilder {
                 shell.blendMode = .add
                 shell.writesToDepthBuffer = false
                 shell.shaderModifiers = [.geometry: whaleBend, .surface: shellSurface]
-                shell.setValue(NSNumber(value: 1.05), forKey: "swim")
+                shell.setValue(NSNumber(value: swimRate), forKey: "swim")
                 shellGeometry.materials = [shell]
                 let shellNode = SCNNode(geometry: shellGeometry)
                 shellNode.scale = SCNVector3(1.035, 1.06, 1.06)
@@ -489,6 +505,84 @@ enum SapphireHeroBuilder {
         whale.runAction(.repeatForever(.sequence([lift, lift.reversed()])))
         whale.runAction(.repeatForever(.sequence([sway, sway.reversed()])))
         return whale
+    }
+
+    // Mirror each deformed part through the plane at the water's local Y,
+    // including the platform's tilt. Both shader stages share this definition.
+    private static let mirrorPlane = """
+    float3 poolN = float3(0.0, \(cos(platformTilt)), \(sin(platformTilt)));
+    float3 poolOrigin = float3(\(platformCenter.x), \(platformCenter.y), \(platformCenter.z)) + poolN * \(waterLevel);
+    """
+
+    static let mirrorGeometry = whaleBend + "\n" + mirrorPlane + "\n" + """
+    float3 worldPoint = (scn_node.modelTransform * float4(_geometry.position.xyz, 1.0)).xyz;
+    float elevation = dot(worldPoint - poolOrigin, poolN);
+    float3 mirrored = worldPoint - 2.0 * elevation * poolN;
+    // Small cross-wave displacement breaks up the reflected silhouette.
+    float shimmer = sin(worldPoint.z * 14.0 + scn_frame.time * 1.7)
+                  + sin(worldPoint.y * 21.0 - scn_frame.time * 1.2);
+    mirrored.x += 0.025 * shimmer * saturate(elevation);
+    _geometry.position.xyz = (scn_node.inverseModelTransform * float4(mirrored, 1.0)).xyz;
+    """
+
+    // Only rays that intersect the pool between the camera and virtual
+    // geometry are visible. The rim fades out before the physical bevel.
+    static let mirrorSurface = """
+    #pragma arguments
+    float rippleAge;
+    float2 rippleCenter;
+    float rippleStrength;
+    #pragma transparent
+    #pragma body
+    \(mirrorPlane)
+    float3 eyeWorld = scn_frame.inverseViewTransform[3].xyz;
+    float3 virtualPoint = (scn_frame.inverseViewTransform * float4(_surface.position.xyz, 1.0)).xyz;
+    float3 sight = virtualPoint - eyeWorld;
+    float depthBelow = dot(poolOrigin - virtualPoint, poolN);
+    float travel = dot(eyeWorld - poolOrigin, poolN) / max(0.001, -dot(sight, poolN));
+    float3 offset = eyeWorld + sight * travel - poolOrigin;
+    float2 poolUV = float2(offset.x, dot(offset, float3(0.0, -poolN.z, poolN.y)));
+    float radius = length(poolUV);
+    float mask = smoothstep(0.0, 0.09, depthBelow) * (1.0 - smoothstep(\(poolRadius - 0.19), \(poolRadius), radius));
+    float phase = 6.0 * radius - 1.8 * scn_frame.time;
+    float rippleDistance = length(poolUV - rippleCenter);
+    float delta = (rippleDistance - rippleAge * 2.4) * 3.0;
+    float pulse = rippleStrength * exp(-delta * delta - rippleAge * 1.6);
+    float wave = 0.5 + 0.5 * sin(phase + 0.32 * sin(poolUV.x * 19.0) + pulse * 5.0);
+    float3 blue = _surface.diffuse.rgb * float3(0.32, 0.60, 0.95);
+    float3 tint = mix(blue, float3(0.36, 0.83, 1.0), 0.2 * wave + 0.28 * pulse);
+    _surface.diffuse = float4(tint, mask * (0.54 + 0.35 * wave) * (1.0 - 0.45 * pulse));
+    """
+
+    /// The mirror shares the part's transform, mesh buffers and swim clock.
+    /// No second scene, cloned action timeline or render-to-texture pass.
+    private static func attachMirror(to whale: SCNNode) {
+        let finish = SCNMaterial()
+        finish.lightingModel = .constant
+        finish.diffuse.contents = SapphireHeroArt.whaleSkin
+        finish.blendMode = .alpha
+        finish.cullMode = .front // reflection reverses triangle winding
+        finish.writesToDepthBuffer = false
+        finish.shaderModifiers = [.geometry: mirrorGeometry, .surface: mirrorSurface]
+        finish.setValue(NSNumber(value: swimRate), forKey: "swim")
+        seedRipples(finish)
+        let parts = whale.childNodes.flatMap { $0.childNodes }
+        for part in parts {
+            guard let name = part.name, ["mantle", "fluke", "flipper", "dorsal"].contains(name),
+                  let copy = part.geometry?.copy() as? SCNGeometry else { continue }
+            copy.materials = [finish]
+            let mirror = SCNNode(geometry: copy)
+            mirror.name = "poolReflection"
+            mirror.castsShadow = false
+            mirror.renderingOrder = 7
+            part.addChildNode(mirror)
+        }
+    }
+
+    private static func seedRipples(_ material: SCNMaterial) {
+        material.setValue(NSNumber(value: Float(100)), forKey: "rippleAge")
+        material.setValue(NSValue(cgPoint: .zero), forKey: "rippleCenter")
+        material.setValue(NSNumber(value: Float(0)), forKey: "rippleStrength")
     }
 
     // MARK: Platform and water
@@ -560,11 +654,11 @@ enum SapphireHeroBuilder {
     _surface.emission.rgb += spectral * (fres * 0.30 + facet * 0.28);
     """
 
-    private static func addPlatform(to root: SCNNode, particles: Float, breach: Bool, bubbles showBubbles: Bool) {
+    private static func addPlatform(to root: SCNNode, particles: Float, breach: Bool, bubbles showBubbles: Bool, mirror: Bool) {
         let platform = SCNNode()
         platform.name = "platform"
         platform.position = platformCenter
-        platform.eulerAngles.x = 0.05
+        platform.eulerAngles.x = platformTilt
         root.addChildNode(platform)
 
         // Thick transparent glass wall around a recessed pool, with a thin glass floor beneath it.
@@ -586,7 +680,7 @@ enum SapphireHeroBuilder {
         floor.materials = [glass]
         let floorNode = SCNNode(geometry: floor)
         floorNode.position.y = -0.3
-        floorNode.renderingOrder = 9
+        floorNode.renderingOrder = mirror ? 6 : 9
         platform.addChildNode(floorNode)
 
         let bevel = SCNTorus(ringRadius: platformRadius - 0.025, pipeRadius: 0.028)
@@ -622,19 +716,17 @@ enum SapphireHeroBuilder {
         }
 
         // Recessed rippling water with real vertex rings so displacement is visible.
-        let water = SCNNode(geometry: waterDisc(radius: Float(platformRadius) - 0.12, rings: 36, segments: 96))
+        let water = SCNNode(geometry: waterDisc(radius: poolRadius, rings: 36, segments: 96))
         water.name = "water"
-        water.position.y = -0.02
+        water.position.y = waterLevel
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
         material.diffuse.contents = waterTexture
         material.metalness.contents = 0.05
         material.roughness.contents = 0.08
-        material.transparency = 0.9
+        material.transparency = mirror ? 0.72 : 0.9
         material.shaderModifiers = [.geometry: waterGeometry, .surface: waterSurface]
-        material.setValue(NSNumber(value: Float(100)), forKey: "rippleAge")
-        material.setValue(NSValue(cgPoint: .zero), forKey: "rippleCenter")
-        material.setValue(NSNumber(value: Float(0)), forKey: "rippleStrength")
+        seedRipples(material)
         water.geometry?.materials = [material]
         water.renderingOrder = 8
         platform.addChildNode(water)

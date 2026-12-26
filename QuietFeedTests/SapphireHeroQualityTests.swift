@@ -6,6 +6,32 @@ import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func mirrorUsesSourceTransformsOnlyInFullWhaleScene() throws {
+        let scene = SapphireHeroBuilder.makeScene(particles: 0)
+        let root = scene.rootNode
+        let reflections = root.childNodes { node, _ in node.name == "poolReflection" }
+        #expect(reflections.count == 6)
+        let shared = try #require(reflections.first?.geometry?.firstMaterial)
+        #expect(shared.writesToDepthBuffer == false)
+        #expect(shared.shaderModifiers?[.geometry] == SapphireHeroBuilder.mirrorGeometry)
+        #expect(shared.shaderModifiers?[.surface] == SapphireHeroBuilder.mirrorSurface)
+        for reflection in reflections {
+            let source = try #require(reflection.parent?.geometry)
+            #expect(source !== reflection.geometry)
+            #expect(source.firstMaterial !== shared)
+            #expect(reflection.geometry?.firstMaterial === shared)
+            #expect(reflection.renderingOrder < 8)
+        }
+        for tier: SapphireHeroQuality in [.balanced, .frozen] {
+            let reduced = SapphireHeroBuilder.makeScene(particles: 0, quality: tier)
+            #expect(reduced.rootNode.childNode(withName: "poolReflection", recursively: true) == nil)
+        }
+        let music = SapphireHeroBuilder.makeScene(particles: 0, headphones: true)
+        #expect(music.rootNode.childNode(withName: "poolReflection", recursively: true) == nil)
+        let ocean = SapphireHeroBuilder.makeScene(particles: 0, exhibit: .ocean)
+        #expect(ocean.rootNode.childNode(withName: "poolReflection", recursively: true) == nil)
+    }
+
     @MainActor @Test func reflectionMapAndPoolGeometry() throws {
         let scene = SapphireHeroBuilder.makeScene(particles: 0)
         let sky = try #require(scene.lightingEnvironment.contents as? UIImage)
