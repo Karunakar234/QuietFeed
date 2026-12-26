@@ -506,3 +506,12 @@ test('The Listen headphones use a finely tessellated headband, end yokes and fil
   assert.match(phones,/SCNBox\(width: 0\.18, height: 0\.24, length: 0\.36, chamferRadius: 0\.07\)/);
   assert.match(phones,/let cloth = piece\(SCNSphere\(radius: 0\.36\)/);
 });
+
+test('The platform glass is unlit, mostly clear blue and premultiplied so it no longer reads as a white pedestal (QF-UI-029)', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  const glass = scene.slice(scene.indexOf('static let glassSurface'), scene.indexOf('private static func addPlatform'));
+  assert.match(glass,/float glassA = 0\.05 \+ fres \* 0\.2;\s+_surface\.diffuse = float4\(mix\(float3\(0\.5, 0\.62, 1\.0\), spectral, fres\) \* glassA, glassA\);/);
+  const platform = scene.slice(scene.indexOf('private static func addPlatform'), scene.indexOf('// Recessed rippling water'));
+  assert.equal(platform.match(/lightingModel = \.constant/g)?.length, 2);
+  assert.doesNotMatch(platform,/physicallyBased/);
+});

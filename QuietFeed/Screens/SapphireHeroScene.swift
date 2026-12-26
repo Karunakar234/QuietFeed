@@ -741,10 +741,13 @@ enum SapphireHeroBuilder {
     float fres = pow(1.0 - saturate(dot(_surface.normal, _surface.view)), 2.2);
     float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + _surface.normal.x * 0.8 + _surface.normal.z * 0.5));
     spectral = mix(spectral, float3(1.0), 0.35);
-    _surface.diffuse = float4(mix(float3(0.78, 0.84, 1.0), spectral, fres), 0.1 + fres * 0.45);
+    // Clear, premultiplied blue glass. The platform is seen at a grazing angle, so the old near-white
+    // tint and physically based sky reflection stacked into a solid white pedestal (QF-UI-029).
+    float glassA = 0.05 + fres * 0.2;
+    _surface.diffuse = float4(mix(float3(0.5, 0.62, 1.0), spectral, fres) * glassA, glassA);
     float3 inward = refract(-normalize(_surface.view), normalize(_surface.normal), 0.665);
     float facet = 1.0 - smoothstep(0.0, 0.052, abs(inward.y + 0.32));
-    _surface.emission.rgb += spectral * (fres * 0.30 + facet * 0.28);
+    _surface.emission.rgb += spectral * (fres * 0.12 + facet * 0.12);
     """
 
     private static func addPlatform(to root: SCNNode, particles: Float, breach: Bool, bubbles showBubbles: Bool, mirror: Bool) {
@@ -758,8 +761,8 @@ enum SapphireHeroBuilder {
         let disc = SCNTube(innerRadius: platformRadius - 0.14, outerRadius: platformRadius, height: 0.3)
         disc.radialSegmentCount = 96
         let glass = SCNMaterial()
-        glass.lightingModel = .physicallyBased
-        glass.roughness.contents = 0.04
+        // Unlit: the shader draws the edge highlights; lit glass reflected the bright sky as white.
+        glass.lightingModel = .constant
         glass.blendMode = .alpha
         glass.writesToDepthBuffer = false
         glass.shaderModifiers = [.surface: glassSurface]
@@ -791,9 +794,8 @@ enum SapphireHeroBuilder {
             let torus = SCNTorus(ringRadius: radius, pipeRadius: pipe)
             torus.ringSegmentCount = 120
             let material = SCNMaterial()
-            material.lightingModel = .physicallyBased
+            material.lightingModel = .constant
             material.diffuse.contents = UIColor(white: 1, alpha: 1)
-            material.roughness.contents = 0.05
             material.emission.contents = [UIColor(red: 0.85, green: 0.9, blue: 1, alpha: 1),
                                           UIColor(red: 0.6, green: 0.9, blue: 1, alpha: 1),
                                           UIColor(red: 0.95, green: 0.75, blue: 1, alpha: 1)][index]
