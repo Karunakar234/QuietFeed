@@ -419,3 +419,17 @@ test('Sapphire ring, pulse and trailing light share one elliptical path', () => 
   assert.match(orbit,/trailing: true/);
   assert.match(scene,/guard animate else \{\s+coordinator.lastPulse = pulse\s+coordinator.lastTap = taps/);
 });
+
+test('Crystal touch feedback stays local and lets buttons, menus and scrolling handle input', () => {
+  const dim = read('Theme/SapphireDimensional.swift');
+  const observer = dim.slice(dim.indexOf('private final class CrystalObserver'), dim.indexOf('private struct CrystalResponse'));
+  for (const flag of ['cancelsTouchesInView', 'delaysTouchesBegan', 'delaysTouchesEnded'])
+    assert.ok(observer.includes('observer.' + flag + ' = false'));
+  assert.match(observer, /canPrevent.*\{ false \}/);
+  assert.match(observer, /converter\.localLocation/);
+  assert.match(observer, /CrystalContact\.isSwipe/);
+  assert.doesNotMatch(observer, /\.state = \.(began|changed|recognized)|addGestureRecognizer/);
+  assert.equal(dim.match(/\.modifier\(CrystalResponse\(/g)?.length, 2);
+  assert.match(dim, /!plain && !reduceMotion && !voiceOver && contrast == \.standard && phase == \.active/);
+  assert.match(dim, /\.onDisappear \{ contact = nil \}/);
+});

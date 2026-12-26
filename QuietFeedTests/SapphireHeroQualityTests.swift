@@ -6,6 +6,19 @@ import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @MainActor @Test func contactTracksFaceAndYieldsAtTenPoints() throws {
+        let size = CGSize(width: 180, height: 100)
+        let center = try #require(CrystalContact(point: CGPoint(x: 90, y: 50), size: size))
+        #expect(center.horizontal == 0 && center.vertical == 0)
+        let corner = try #require(CrystalContact(point: CGPoint(x: -4, y: 105), size: size))
+        #expect(corner.horizontal == -1 && corner.vertical == 1)
+        #expect(CrystalContact(point: .zero, size: .zero) == nil)
+        #expect(CrystalContact(point: CGPoint(x: CGFloat.nan, y: 0), size: size) == nil)
+        #expect(!CrystalContact.isSwipe(CGSize(width: 6, height: 7)))
+        #expect(CrystalContact.isSwipe(CGSize(width: -6, height: 8)))
+        #expect(CrystalContact.isSwipe(CGSize(width: 0, height: -10)))
+    }
+
     @MainActor @Test func orbitUsesOneClockAndBoundedInteractionNodes() throws {
         let scene = SapphireHeroBuilder.makeScene(particles: 1)
         let root = scene.rootNode
