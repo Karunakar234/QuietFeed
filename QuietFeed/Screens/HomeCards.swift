@@ -1221,13 +1221,10 @@ struct PlatformAppTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                PlatformBrandIcon(platformID: platform.id, size: 58)
-                    .overlay {
-                        // Icon-level reflection only: a hairline highlight on the icon's own edge.
-                        RoundedRectangle(cornerRadius: 58 * 0.24, style: .continuous)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.02)],
-                                                         startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
-                    }
+                // The provider's mark on a Sapphire crystal tile tinted with its brand colour.
+                PlatformBrandIcon(platformID: platform.id, size: 40)
+                    .frame(width: 60, height: 60)
+                    .crystalTile(tint: PlatformAccentProvider.color(for: platform.id))
                     .overlay(alignment: .topTrailing) {
                         if isFavorite {
                             Image(systemName: "star.fill")
@@ -1239,7 +1236,7 @@ struct PlatformAppTile: View {
                                 .accessibilityHidden(true)
                         }
                     }
-                    .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+                    .padding(.bottom, 4)
                 Text(platform.name)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(ObsidianGlass.primaryText.opacity(0.92))
@@ -1250,7 +1247,7 @@ struct PlatformAppTile: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CrystalPressStyle())
         .contextMenu {
             Button(action: toggleFavorite) {
                 Label(isFavorite ? "Remove from Favorites" : "Add to Favorites",
@@ -1474,3 +1471,17 @@ struct SapphireOrbit: View {
         .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
     }
 }
+
+#if DEBUG
+#Preview("Sapphire app tiles") {
+    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.s16), count: 4), spacing: Space.s16) {
+        ForEach(Array(PreviewSupport.rules.platforms.prefix(8))) { platform in
+            PlatformAppTile(platform: platform, isFavorite: platform.id == "youtube", action: {})
+        }
+    }
+    .padding(Space.s12)
+    .obsidianGlassSurface(cornerRadius: Radius.lg)
+    .padding()
+    .background(ObsidianGlassBackground())
+}
+#endif

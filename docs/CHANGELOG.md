@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire All Platforms and Edit Home (2026-12-26)
+
+Added crystal provider tiles and glass category groups to All Platforms. Restyled Edit Home with glass rows, provider marks and crystal preview tiles.
+
 ## Sapphire Search and Library (2026-12-26)
 
 Added glass search result groups with crystal-edged thumbnails, tilted Recently Added cards, crystal shortcut and empty-state symbols, and glass Library shelf rows.

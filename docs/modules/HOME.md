@@ -1,5 +1,18 @@
 # Home
 
+## Sapphire All Platforms and Edit Home (2026-12-26)
+
+All Platforms (shown with "All apps"):
+- Grid tiles put each provider's 40 pt mark on a 60 pt `crystalTile` in its brand tint, with `CrystalPressStyle`. The favourite star, context menu and VoiceOver actions are unchanged.
+- Each category is one drawn glass group with a sapphire category icon.
+
+Edit Home:
+- Uses `ThemedSection` glass rows on the Sapphire background, with provider marks instead of SF Symbols.
+- Its preview strip uses small crystal tiles, and "No Favorites" uses `GlassEmptyState`.
+- Reorder (`onMove`, Move Up/Down) and the save path (`draft.apply`) are unchanged.
+
+New DEBUG previews: "Sapphire Edit Home" and "Sapphire app tiles".
+
 ## Sapphire crystal tiles and spatial cards (2026-12-26)
 
 My apps tiles use `crystalTile(tint:)` and `CrystalPressStyle`. The tile has a pearl face, the provider's tint inside, visible lower thickness, cyan and pink edge reflections and a coloured ground reflection. Pressing scales it to 0.94 and tips it in perspective, with a light haptic.

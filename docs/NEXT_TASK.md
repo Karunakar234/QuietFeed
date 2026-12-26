@@ -1,15 +1,15 @@
 # Next Task
 
-## Sapphire All Apps and Edit Home (2026-12-26)
+## Sapphire Onboarding and Browser tabs (2026-12-26)
 
-Apply the Sapphire design to the All apps sheet and Edit Home:
+Apply the Sapphire design to the onboarding flow (`OnboardingFlow.swift`) and the browser tab switcher (`BrowserTabsScreen.swift`):
 
-- crystal tiles for every provider (`crystalTile` with `PlatformAccentProvider` tint) and `CrystalPressStyle`;
-- glass category groups;
-- sapphire reorder and visibility controls.
+- the static Sapphire hero artwork and crystal provider tiles in onboarding;
+- glass tab cards with `crystalEdge` previews and a sapphire selected state in the tab switcher.
 
-Do not change the stored layout, enabled platforms or routing. Simulator checks still owed:
+Do not change onboarding steps, stored choices, sessions or tab behaviour. Simulator checks still owed:
 
+- All Platforms with "All apps" open, and Edit Home reordering;
 - Search results with real thumbnails and Library shelf rows;
 - the Blocking shield during an active Focus session;
 - the Stats chart with recorded usage. Device checks for the hero, dock, waveform, headers and provider docks remain open (see below).

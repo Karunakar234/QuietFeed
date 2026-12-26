@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire All Platforms and Edit Home (2026-12-26)
+
+All Platforms grid tiles now sit on brand-tinted crystal tiles with the crystal press response, and each category is a glass group. Edit Home uses glass rows on the Sapphire background, with provider marks, a crystal-tile preview strip and a glass empty state. The stored layout, reordering, favourites and routing are unchanged. Checked in Xcode previews only.
+
 ## Sapphire Search and Library (2026-12-26)
 
 Search and Library now use the Sapphire look:

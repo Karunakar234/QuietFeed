@@ -800,10 +800,13 @@ struct HomeScreen: View {
             VStack(alignment: .leading, spacing: Space.s16) {
                 ForEach(PlatformCategory.grouped(gridPlatforms, platformID: \.id), id: \.category) { group in
                     VStack(alignment: .leading, spacing: Space.s8) {
-                        Label(group.category.title, systemImage: group.category.symbol)
-                            .font(TypeRole.footnote.weight(.semibold))
-                            .foregroundStyle(Theme.color.textMuted)
-                            .accessibilityAddTraits(.isHeader)
+                        Label {
+                            Text(group.category.title).foregroundStyle(ObsidianGlass.secondaryText)
+                        } icon: {
+                            Image(systemName: group.category.symbol).foregroundStyle(ObsidianGlass.cyan)
+                        }
+                        .font(TypeRole.footnote.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
                         switch layout {
                         case .grid:
                             LazyVGrid(columns: appColumns, spacing: Space.s16) {
@@ -837,6 +840,9 @@ struct HomeScreen: View {
                             }
                         }
                     }
+                    // Each category is one Sapphire glass group.
+                    .padding(Space.s12)
+                    .obsidianGlassSurface(cornerRadius: Radius.lg)
                 }
             }
         }

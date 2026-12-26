@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire All Platforms and Edit Home (2026-12-26)
+
+App build succeeded. HomeLayoutDraft and HomeDashboard: 13 of 13 Swift tests passed. JS: 1,866 of 1,866 passed across 41 of 42 files, including the new All Platforms/Edit Home check. `prime-video-ads.test.js` (unchanged) was not run because it exceeds the tool's time limit. The new "Sapphire Edit Home" and "Sapphire app tiles" Xcode previews rendered on the iPhone 18 Pro simulator. Not verified: All Platforms inside Home with "All apps" open, drag reordering, the detailed layout inside glass groups, VoiceOver, large text and device.
+
 ## Sapphire Search and Library (2026-12-26)
 
 App build succeeded. SavedLibrary, MusicLibraryCounts and WatchLaterLink: 19 of 19 Swift tests passed. JS: 1,865 of 1,865 passed across 41 of 42 files, including the new Search/Library check. `prime-video-ads.test.js` (unchanged) again ran longer than the tool's time limit and was not completed. The new "Sapphire Library" Xcode preview, with sample data, rendered crystal shortcut tiles and tilted Recently Added cards on the iPhone 18 Pro simulator. Not verified: Search results (no preview), real thumbnails, shelf rows, VoiceOver, large text and device.

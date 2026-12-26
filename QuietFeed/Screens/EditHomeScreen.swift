@@ -51,7 +51,7 @@ struct EditHomeScreen: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Preview") {
+                ThemedSection("Preview") {
                     HomeLayoutPreview(
                         platforms: draft.visiblePlatforms,
                         showsRecents: draft.showsRecents,
@@ -59,13 +59,11 @@ struct EditHomeScreen: View {
                     )
                 }
 
-                Section {
+                ThemedSection("Favorite Order",
+                              footer: "Drag the handles or use Move Up and Move Down. Home and Favorite Apps use this order.") {
                     if draft.favorites.isEmpty {
-                        ContentUnavailableView(
-                            "No Favorites",
-                            systemImage: "star",
-                            description: Text("Use the star buttons below to add favorite platforms.")
-                        )
+                        GlassEmptyState(symbol: "star", title: "No Favorites",
+                                        message: "Use the star buttons below to add favorite platforms.")
                     } else {
                         ForEach(draft.favorites) { platform in
                             FavoriteOrderRow(
@@ -80,19 +78,15 @@ struct EditHomeScreen: View {
                             draft.moveFavorites(from: source, to: destination)
                         }
                     }
-                } header: {
-                    Text("Favorite Order")
-                } footer: {
-                    Text("Drag the handles or use Move Up and Move Down. Home and Favorite Apps use this order.")
                 }
 
-                Section("Platform Tiles") {
+                ThemedSection("Platform Tiles") {
                     ForEach($draft.platforms) { $platform in
                         PlatformVisibilityRow(platform: $platform)
                     }
                 }
 
-                Section("Home Sections") {
+                ThemedSection("Home Sections") {
                     Toggle("Continue Watching", isOn: $draft.showsContinueWatching)
                     Toggle("Favorites", isOn: $draft.showsFavorites)
                     Toggle("Saved Library", isOn: $draft.showsSavedLibrary)
@@ -100,6 +94,9 @@ struct EditHomeScreen: View {
                     Toggle("Usage Insights", isOn: $draft.showsInsights)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background { ObsidianGlassBackground() }
+            .tint(ObsidianGlass.cyan)
             .navigationTitle("Edit Home")
             .environment(\.editMode, .constant(.active))
             .toolbar {
@@ -150,21 +147,21 @@ private struct HomeLayoutPreview: View {
                 HStack(spacing: Space.s8) {
                     ForEach(platforms.prefix(6)) { platform in
                         VStack(spacing: Space.s4) {
-                            Image(systemName: platform.symbol)
-                                .font(.title3)
-                                .foregroundStyle(Theme.color.accent)
+                            PlatformBrandIcon(platformID: platform.id, size: 28)
+                                .frame(width: 44, height: 44)
+                                .crystalTile(tint: PlatformAccentProvider.color(for: platform.id), cornerRadius: 13)
                                 .accessibilityHidden(true)
                             Text(platform.name)
                                 .font(TypeRole.caption)
                                 .lineLimit(1)
                         }
                         .frame(width: 72)
-                        .frame(minHeight: 58)
-                        .background(Theme.color.surface, in: RoundedRectangle(cornerRadius: Radius.sm))
+                        .frame(minHeight: 72)
                     }
                 }
             }
             .scrollIndicators(.hidden)
+            .scrollClipDisabled()
 
             HStack(spacing: Space.s8) {
                 if showsRecents { Label("Recents", systemImage: "clock") }
@@ -187,7 +184,11 @@ private struct FavoriteOrderRow: View {
     let moveDown: () -> Void
 
     var body: some View {
-        Label(platform.name, systemImage: platform.symbol)
+        Label {
+            Text(platform.name)
+        } icon: {
+            PlatformBrandIcon(platformID: platform.id, size: 26).accessibilityHidden(true)
+        }
             .frame(minHeight: Layout.minTap)
             .contextMenu {
                 Button("Move Up", systemImage: "arrow.up", action: moveUp).disabled(!canMoveUp)
@@ -204,13 +205,17 @@ private struct PlatformVisibilityRow: View {
     var body: some View {
         HStack(spacing: Space.s12) {
             Toggle(isOn: $platform.isEnabled) {
-                Label(platform.name, systemImage: platform.symbol)
+                Label {
+                    Text(platform.name)
+                } icon: {
+                    PlatformBrandIcon(platformID: platform.id, size: 26).accessibilityHidden(true)
+                }
             }
             Button {
                 platform.isFavorite.toggle()
             } label: {
                 Image(systemName: platform.isFavorite ? "star.fill" : "star")
-                    .foregroundStyle(platform.isFavorite ? .yellow : Theme.color.textMuted)
+                    .foregroundStyle(platform.isFavorite ? ObsidianGlass.warning : Theme.color.textMuted)
                     .frame(width: Layout.minTap, height: Layout.minTap)
             }
             .buttonStyle(.plain)
@@ -219,3 +224,16 @@ private struct PlatformVisibilityRow: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Sapphire Edit Home") {
+    let platforms = Array(PreviewSupport.rules.platforms.prefix(6))
+    let settings = platforms.enumerated().map { index, platform in
+        PlatformSetting(platformID: platform.id, isEnabled: index < 5, sortOrder: index)
+    }
+    settings.first?.isFavorite = true
+    return EditHomeScreen(settings: settings, platforms: platforms, showsContinueWatching: true, showsFavorites: true,
+                          showsSavedLibrary: true, showsRecents: true, showsInsights: false)
+        .previewEnvironment()
+}
+#endif

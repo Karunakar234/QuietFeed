@@ -174,3 +174,19 @@ test('Search and Library use Sapphire glass rows, crystal artwork edges and glas
   // Preview sample titles stay debug-only.
   assert.ok(library.lastIndexOf('#if DEBUG') < library.indexOf('Preview sample one'));
 });
+
+test('All Platforms and Edit Home use crystal tiles, glass groups and Sapphire controls', () => {
+  const cards = read('Screens/HomeCards.swift');
+  const edit = read('Screens/EditHomeScreen.swift');
+  const tile = cards.slice(cards.indexOf('struct PlatformAppTile'), cards.indexOf('struct FavoriteBrandCard'));
+  assert.match(tile,/\.crystalTile\(tint: PlatformAccentProvider\.color\(for: platform\.id\)\)/);
+  assert.match(tile,/\.buttonStyle\(CrystalPressStyle\(\)\)/);
+  // Favourite actions and VoiceOver stay on the tile.
+  assert.match(tile,/accessibilityAction\(named: isFavorite \? "Remove from Favorites" : "Add to Favorites", toggleFavorite\)/);
+  const grid = home.slice(home.indexOf('private var platformGrid'), home.indexOf('private var recentRow'));
+  assert.match(grid,/\.obsidianGlassSurface\(cornerRadius: Radius\.lg\)/);
+  assert.equal(edit.match(/ThemedSection\(/g)?.length, 4);
+  assert.match(edit,/\.scrollContentBackground\(\.hidden\)\s+\.background \{ ObsidianGlassBackground\(\) \}/);
+  assert.match(edit,/\.onMove \{ source, destination in/);
+  assert.match(edit,/draft\.apply\(to: settings\)/);
+});
