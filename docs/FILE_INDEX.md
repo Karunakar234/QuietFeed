@@ -1,5 +1,9 @@
 # File Index
 
+## Prime Video V6 plan and acceleration isolation (2026-12-25)
+
+[V6 architecture and implementation prompt](prompts/QUIETFEED_V6.md) covers all 18 phases. Run `node Tests/js/v6-plan.js` to print the full prompt with the first unfinished phase selected.
+
 CarPlay audio: [CARPLAY](modules/CARPLAY.md), `QuietFeed/App/CarPlayIntegration.swift`, `Configuration/QuietFeedCarPlayAudio.entitlements`.
 
 ## App and navigation

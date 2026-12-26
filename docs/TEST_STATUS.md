@@ -1,5 +1,9 @@
 # Test Status
 
+## Prime Video V6 plan and acceleration isolation (2026-12-25)
+
+Baseline 1fa69d1, Node 24 and jsdom. All three new quarantine cases failed before the change. Afterward, 87 Prime fixture tests passed in disjoint name groups and both phase selector tests passed. Zero failed or skipped. FilterEngine.js passed node --check. No Xcode build, full cross-provider run or signed-in device verification.
+
 ## Prime Video playback safeguards (2026-12-25)
 
 Based on 3c3f66cd, Node 24 / jsdom, Tests/js/prime-video-ads.test.js in disjoint groups: 74 existing and 10 new tests passed, zero failed or skipped in the final runs. The first five new cases reproduced failures on the original engine. Corrected the deadline fixture to install its clock before boot. Both changed JavaScript files passed node --check. No Xcode build, signed-in Prime playback, or full cross-provider suite run.

@@ -1,5 +1,9 @@
 # Project State
 
+## Prime Video V6 plan and acceleration isolation (2026-12-25)
+
+[V6 architecture and implementation prompt](prompts/QUIETFEED_V6.md) tracks implementation and validation separately. Prime experimental acceleration now stops for the current document after rejected rate or mute writes or a failed restoration. Official Skip remains eligible. The full V6 rollout is outstanding.
+
 ## Prime Video playback safeguards (2026-12-25)
 
 Prime Video now checks net forward progress and the visible countdown during experimental acceleration. It restores owned settings when the countdown stays near real time. Show Player survives temporary media loss. Strict resume is single-use and requires the original connected player, media source and current ad evidence. Equal or older frame settings revisions are ignored. Signed-in WebKit behavior remains unverified.

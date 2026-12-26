@@ -1339,3 +1339,42 @@ test('Prime safety: absolute deadline releases a progressing experiment at the m
     assert.equal(page.media.muted, false);
   } finally { page.close(); }
 });
+
+// V6.13. A failed public media operation disables only acceleration in this document.
+for (const failure of ['request', 'restore', 'mute']) {
+  test('Prime quarantine: ' + failure + ' failure leaves future breaks alone but preserves Skip', async () => {
+    const page = modePlayer('accelerate');
+    try {
+      let rate = 1, requests = 0;
+      Object.defineProperties(page.media, {
+        readyState: { value: 4 },
+        playbackRate: { get: () => rate, set(value) {
+          if (value === 16) requests++;
+          if (failure === 'request' && value === 16) return;
+          if (failure === 'restore' && value === 1) return;
+          rate = value;
+        }}
+      });
+      if (failure === 'mute') Object.defineProperty(page.media, 'muted', { get: () => false, set() {} });
+      await tick(1250);
+      assert.equal(requests, 1);
+      if (failure === 'mute') assert.equal(rate, 1, 'mute refusal must immediately roll back the rate');
+      const label = page.root.getElementById('label');
+      const parent = label.parentElement;
+      label.remove();
+      await tick(1250);
+      assert.equal(page.media.muted, false);
+      rate = 1; // Provider recovers independently.
+      parent.append(label);
+      await tick(1250);
+      assert.equal(requests, 1, 'do not repeat a failed experiment');
+      const button = page.document.createElement('button');
+      button.textContent = 'Skip Ad';
+      let clicks = 0;
+      button.onclick = () => clicks++;
+      parent.append(button);
+      await tick(1250);
+      assert.equal(clicks, 1);
+    } finally { page.close(); }
+  });
+}

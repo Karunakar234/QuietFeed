@@ -1,5 +1,9 @@
 # Next Task
 
+## Prime Video V6 plan and acceleration isolation (2026-12-25)
+
+For Prime playback, continue [V6 architecture and implementation prompt](prompts/QUIETFEED_V6.md) at V6.03. Start with a regression for a stale command arriving during a later break, then consolidate transition ownership in the existing coordinator. Keep the device checks below open.
+
 ## Prime Video playback safeguards (2026-12-25)
 
 On a signed-in iPhone, check a Prime break without Skip, a late Skip, player replacement after Show Player, and Strict resume after the ad clears. Confirm original audio and speed on return to content. Keep the pending YouTube Music investigation below separate.

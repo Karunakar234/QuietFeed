@@ -47,6 +47,8 @@
     primeAdMode: 'standard',
     primeAd: null,
     primeReleased: false,
+    // Document-local. Never suppress official controls or persist failures across loads.
+    primeAccelerationQuarantined: false,
     primeFrameID: null,
     primeSettingsRevision: -1,
     primeEnabledOverride: null,
@@ -769,6 +771,7 @@
       ad.seconds = countdown;
     }
     if (ad.mode === 'accelerate') {
+      if (state.primeAccelerationQuarantined) return;
       // Experimental desktop-extension parity: a single public media-rate request,
       // never a seek, stream modification or retry against a provider reset.
       if (ad.acceleratedMedia && ad.acceleratedMedia.media !== media) {
@@ -802,9 +805,11 @@
             if (!media.muted) {
               media.muted = true;
               ad.acceleratedMedia.muteOwned = media.muted;
+              if (!ad.acceleratedMedia.muteOwned) throw new Error('mute unavailable');
             }
             primeLog({ event: 'acceleration-requested' });
           } catch (e) {
+            state.primeAccelerationQuarantined = true;
             primeRestoreAcceleration(ad, 'request-failed');
             ad.accelerationRejected = true;
             primeLog({ event: 'acceleration-rejected', reason: 'request-failed' });
@@ -904,6 +909,7 @@
         audioOK = saved.media.muted === saved.muted;
       }
     } catch (e) { audioOK = false; }
+    if (!rateOK || !audioOK) state.primeAccelerationQuarantined = true;
     primeLog({ event: rateOK && audioOK ? 'acceleration-restored' : 'acceleration-restore-failed',
       reason: reason, rate: rateOK ? 'ok' : 'failed', audio: audioOK ? 'ok' : 'failed' });
   }
@@ -1241,7 +1247,7 @@
     var startingPrimeAd = isPrimeVideo && !state.adStartedAt;
     var needsPrimeCountdown = startingPrimeAd && state.adDiagnostics ||
       isPrimeVideo && state.primeAdMode === 'accelerate' && !state.primeReleased &&
-        !(state.primeAd && state.primeAd.accelerationRejected) ||
+        !state.primeAccelerationQuarantined && !(state.primeAd && state.primeAd.accelerationRejected) ||
       isPrimeVideo && state.primeAdMode === 'conceal' &&
       !state.primeReleased && (!state.primeAd ||
         performance.now() - (state.primeAd.lastCoverHeartbeat || state.primeAd.startedAt) >= PRIME_COVER_HEARTBEAT_MS);

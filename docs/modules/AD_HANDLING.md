@@ -1,5 +1,9 @@
 # Ad Handling
 
+## Prime Video V6 plan and acceleration isolation (2026-12-25)
+
+See the [V6 register](../prompts/QUIETFEED_V6.md). A failed acceleration request, silent mute rejection or failed restore disables experimental acceleration for the current document only. Original controls remain available. A failed browser setter may leave the player changed until the user or provider resets it. Normal pauses, user changes and player replacement alone do not quarantine a capability.
+
 ## QF-SOCIAL-007 — Facebook like the real app: ads only (2026-12-11)
 
 Owner request: Facebook must not hide videos or Reels; handle ads only. Removed Facebook Hide Reels, Hide Watch, One reel at a time and Hide suggested posts (all from QF-SOCIAL-006). Facebook keeps the global ad protection, `hide_sponsored` (now **on by default** by owner choice; exact "Sponsored" label only, still experimental and unverified on a live feed), the edge-to-edge layout and Stay in QuietFeed. TikTok's One video at a time is unchanged. Also from the non-YouTube audit: on social feeds a bare "Ad"/"Sponsored" tag next to a playing video is no longer treated as a playback ad break (it inflated detected-break metrics and could raise Strict notices); provider ad-break signals and Skip Ad presses still apply. New fixtures in `global-ad-protection.test.js`; tests updated. JS 231/231; native 260/261 (1 skipped live YouTube probe). Not confirmed: that the new social ad-break fixture fails without the fix (verification command blocked by a hook timeout).
