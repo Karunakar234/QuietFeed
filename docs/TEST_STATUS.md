@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.14 Prime bounded model check (2026-12-25)
+
+Model check results: depth 3 was clean in `node --test Tests/js/prime-model.test.js` (3/3, including 8 retained sequences). Depth 4 was clean (Strict 6,561 and Conceal 4,096 sequences) and depth 5 was clean (Strict 59,049 and Conceal 32,768), both via the CLI. Before the fix, Strict depth 3 produced 4 counterexamples (`ad → resume → gap`, `ad → user-play → gap`, `ad → gap → user-play` and `ad → resume-twice → gap`: pauses 2 ≠ 1). All four were reproduced on an e82a490 worktree. The first two driver runs also flagged "stale" commands, which were a driver error (the current token used as stale) and were corrected. After the fix, the Prime suites, twin and model passed 161/161.
+
 ## V6.13 Prime failure quarantine (2026-12-25)
 
 Five new quarantine fixtures were added. Four failed against 499613f: mute throws, mute ignored, mute freeze and Strict pause throws. The user-override and fresh-document guard passed on the baseline. One new fixture first failed because the test itself was frozen (jsdom media never advanced); it was corrected to advance content between breaks. After the fix, prime-video-ads, prime-settings-bridge and prime-twin passed 158/158.

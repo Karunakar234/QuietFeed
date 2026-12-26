@@ -805,18 +805,22 @@
       case 'confirm':
         if (current.phase !== 'idle' && current.phase !== 'suspected') return current;
         // V6.11: a capability rejected before a player gap stays rejected for the same break.
-        return { phase: 'confirmed', ad: null, rejected: current.phase === 'suspected' && !!current.rejected };
+        // V6.14: likewise a Strict break that already paused once never pauses again after a gap.
+        return { phase: 'confirmed', ad: null, rejected: current.phase === 'suspected' && !!current.rejected,
+          stopped: current.phase === 'suspected' && !!current.stopped };
       case 'claim':
         if (current.phase !== 'confirmed') return current;
         if (current.rejected && transaction) transaction.accelerationRejected = true;
-        return { phase: 'intervening', ad: transaction, rejected: !!current.rejected };
+        if (current.stopped && transaction) transaction.stopSpent = true;
+        return { phase: 'intervening', ad: transaction, rejected: !!current.rejected, stopped: !!current.stopped };
       case 'recover': return { phase: 'recovering', ad: null };
       case 'release': return { phase: 'released', ad: null };
       case 'gap':
         // A missing element neither proves content resumed nor cancels Show Player.
         return current.phase === 'released' || current.phase === 'idle' ? current :
           { phase: 'suspected', ad: null,
-            rejected: !!current.rejected || !!(current.ad && current.ad.accelerationRejected) };
+            rejected: !!current.rejected || !!(current.ad && current.ad.accelerationRejected),
+            stopped: !!current.stopped || !!(current.ad && (current.ad.stopped || current.ad.stopSpent)) };
       case 'reset': return { phase: 'idle', ad: null };
       default: return current;
     }
@@ -1000,7 +1004,7 @@
     }
     // An ad may be detected before the player starts. Wait for actual playback,
     // and remember the exact element paused by this mode.
-    if (ad.mode === 'strict' && !ad.stopped && !state.primeQuarantine.pause && media && !media.paused && !hidden) {
+    if (ad.mode === 'strict' && !ad.stopped && !ad.stopSpent && !state.primeQuarantine.pause && media && !media.paused && !hidden) {
       if (!window.crypto || typeof window.crypto.randomUUID !== 'function') return;
       ad.stopID = window.crypto.randomUUID();
       ad.stoppedMedia = media;

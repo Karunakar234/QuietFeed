@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.14 Prime bounded model check (2026-12-25)
+
+In Prime Video's Strict mode, an ad break is never paused a second time after you resume it, even if the player reloads.
+
 ## V6.13 Prime failure quarantine (2026-12-25)
 
 If Prime Video rejects muting or pausing during an ad, QuietFeed stops trying that action on later ads on the page, and Skip keeps working.

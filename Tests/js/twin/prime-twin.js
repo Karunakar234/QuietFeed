@@ -285,7 +285,7 @@ async function compare(seeds) {
   return rows;
 }
 
-module.exports = { rng, scenario, replay, shadow, accept, compare, POLICIES };
+module.exports = { rng, scenario, replay, shadow, accept, compare, virtualWindow, ENGINE, POLICIES };
 
 if (require.main === module) {
   const count = Number(process.argv[2] || 12);

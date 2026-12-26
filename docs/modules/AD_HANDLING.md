@@ -1,5 +1,10 @@
 # Ad Handling
 
+## V6.14 Prime bounded model check (2026-12-25)
+
+- `primeTransition` also carries `stopped` (the transaction stopped, or had `stopSpent`) through `gap` and `confirm` into `claim`, which sets `transaction.stopSpent`. A Strict break pauses at most once, across player gaps. A gap still withdraws Watch ad: the stop is posted inactive, because the player may never return.
+- Model (`Tests/js/twin/prime-model.js`): Strict alphabet ad, end, gap, resume, resume-stale, resume-twice, user-play, user-pause and title. Conceal alphabet ad, end, gap, reveal, reveal-stale, reveal-twice, user-unmute and title. Observables: engine pauses and plays, the active stop, the cover, and mute outside an ad. Bounds: one player element, no concurrent frames, events settle within one 1.1 s check, and timers (stale, stall) are out of scope. Retained counterexamples are in Tests/js/prime-model.test.js.
+
 ## V6.13 Prime failure quarantine (2026-12-25)
 
 - `state.primeQuarantine = { mute, pause }`, set via `primeQuarantine(capability, reason)`, which logs `capability-quarantined`. Mute is quarantined on a thrown write (`request-failed`), a write that reads back as not muted (`ignored`), or a mute stall (`no-progress`). Pause is quarantined on a throw or on being ignored by the same connected player with the same source; a replacement is not a fault. `primeAccelerationQuarantined` is unchanged. A user `volumechange` override never quarantines.

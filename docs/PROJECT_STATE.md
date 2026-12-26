@@ -1,5 +1,9 @@
 # Project State
 
+## V6.14 Prime bounded model check (2026-12-25)
+
+V6.14 is checked within stated bounds. Tests/js/twin/prime-model.js enumerates every Strict and Conceal event sequence up to a given depth through the shipped engine and compares each step with a reference model. It found one engine defect, now fixed: after Watch ad or a user takeover, a player gap let the same break pause a second time. Depth 5 is clean (32,768 Conceal and 59,049 Strict sequences). This is bounded testing, not a proof.
+
 ## V6.13 Prime failure quarantine (2026-12-25)
 
 V6.13 is fixture-checked. Conceal mute and the Strict pause now have their own per-document quarantine, alongside acceleration. A provider fault (a thrown or ignored write, or a mute that freezes the ad) disables only that capability. Skip and the cover keep working. User overrides are not faults, and a fresh document starts clean.
