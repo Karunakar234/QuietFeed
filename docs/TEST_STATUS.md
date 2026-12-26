@@ -1,5 +1,9 @@
 # Test Status
 
+## Prime Video ads JS file (2026-12-26)
+
+`node --test Tests/js/prime-video-ads.test.js` ran on its own with a 10-minute timeout, at fa04c8d. It passed 153 of 153 in 9 min 8 s. CPU use was about 1%, so nearly all the time goes on real timers rather than computation. With the other 41 files (1,905 tests at the same commit), the whole JS suite now passes: 2,058 tests.
+
 ## Switch Control controls (2026-12-26)
 
 - **Build:** succeeded.

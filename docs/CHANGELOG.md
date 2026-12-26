@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Full JS suite run (2026-12-26)
+
+Ran `prime-video-ads.test.js` to completion for the first time in this series: 153 of 153 passed in about 9 minutes, almost all of it real timer waits.
+
 ## Switch Control controls (2026-12-26)
 
 Mini-player and Facebook Reels controls no longer auto-hide while Switch Control is on, as was already the case with VoiceOver.
