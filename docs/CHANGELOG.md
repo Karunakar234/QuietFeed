@@ -1,5 +1,9 @@
 # Development Changelog
 
+## V6.12 Prime digital twin (2026-12-25)
+
+Added a local, offline Prime Video playback simulator for comparing ad-handling policies before any change ships.
+
 ## V6.11 Prime adaptive strategy (2026-12-25)
 
 Prime Video no longer retries a speed-up that failed earlier in the same ad break after the player briefly reloads.

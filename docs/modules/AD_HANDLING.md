@@ -1,5 +1,18 @@
 # Ad Handling
 
+## V6.12 Prime digital twin (2026-12-25)
+
+- Twin (`Tests/js/twin/prime-twin.js`, test-only, never bundled): `scenario(seed)` generates one to three breaks with segments, Skip timing and disturbances: pause, unmute, rate reset, gap, hide, Watch ad, Show player and title change. `replay(script, policy)` uses virtual `setTimeout`, `setInterval`, `Date.now` and `performance.now`. It checks for play without Watch ad, a pressed non-ad Skip, muted or wrong-rate content 3 s after an ad, intervention while hidden, seeks, and pauses outside Strict. `shadow(trace, candidate)` only returns would-be commands. `accept` rejects a candidate that adds false actions or violations.
+- 12-seed comparison (`node Tests/js/twin/prime-twin.js 12`), simulated only:
+
+| policy | runs | violations | false actions | skips | audible ad steps | commands |
+| --- | --- | --- | --- | --- | --- | --- |
+| observe | 12 | 0 | 0 | 0 | 1460 | 0 |
+| standard | 12 | 0 | 0 | 12 | 737 | 12 |
+| conceal | 12 | 0 | 0 | 12 | 227 | 46 |
+| strict | 12 | 0 | 0 | 7 | 198 | 24 |
+| accelerate | 12 | 0 | 0 | 10 | 214 | 74 |
+
 ## V6.11 Prime adaptive strategy (2026-12-25)
 
 - `primeTransition` carries `rejected` from a transaction (`accelerationRejected`) through `gap` (suspected) and `confirm` into the next `claim`. The new transaction for the same break starts rejected. `reset` and `release` clear it, so the next break may try once.

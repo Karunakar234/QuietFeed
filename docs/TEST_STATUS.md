@@ -1,5 +1,9 @@
 # Test Status
 
+## V6.12 Prime digital twin (2026-12-25)
+
+Tests/js/prime-twin.test.js passed 6/6. It checks sanitized scenarios, identical traces for the same seed under all five policies, zero commands for observe-only, zero violations and zero false actions for every policy over seeds 1–12, and that shadow candidates are gated. A negative control, an engine patched to skip the Conceal mute restore, was caught as `muted-after-ad`. These are simulated results only.
+
 ## V6.11 Prime adaptive strategy (2026-12-25)
 
 Four new "Prime strategy" fixtures were added. "Rejection survives a player gap" failed against 2086e57: two rate requests in one break. The inert-16x, Skip-preferred and handling-off fixtures passed on the baseline and are kept as guards. After the fix, prime-video-ads plus prime-settings-bridge passed 147/147.

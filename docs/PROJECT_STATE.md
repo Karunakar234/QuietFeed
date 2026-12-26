@@ -1,5 +1,9 @@
 # Project State
 
+## V6.12 Prime digital twin (2026-12-25)
+
+V6.12 is checked as an offline tool. Tests/js/twin/prime-twin.js replays the shipped FilterEngine.js against a simulated Prime player on a virtual clock. Scripts are seeded and sanitized. Results include each policy's commands and violations of the zero-tolerance invariants. No predictive policy is enabled in the app. The twin is a simulation; it does not replace device evidence.
+
 ## V6.11 Prime adaptive strategy (2026-12-25)
 
 V6.11 is fixture-checked. An acceleration rejected during a break now stays rejected across player gaps in that break. A new break may try once. Fixtures confirm that Skip takes precedence over the experiment, that nothing acts while ad handling is off, and that an inert 16x readback is rolled back without being counted as savings.
