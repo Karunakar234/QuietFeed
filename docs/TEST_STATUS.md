@@ -4,6 +4,10 @@
 
 Both fading-dialog regressions failed on the baseline. The final run of `node --test --test-force-exit Tests/js/reel-app-prompts.test.js` passed 43/43 on Node 24.24.0. The preceding run had one intermittent TikTok backdrop fixture failure that passed on rerun. The separate baseline run of `rounded-content.test.js` passed 16/22. Reddit script syntax passed `node --check`. iOS build, signed-in playback and VoiceOver checks remain pending.
 
+## V6.03 Prime break coordination (2026-12-25)
+
+Baseline 51775a8. Three new coordinator cases failed on the baseline. Node 24 with jsdom passed 90 Prime cases in disjoint groups. A fourth regression exposed synchronous teardown during resume. After adjusting cleanup, reran all nine coordinator and Strict cases including that regression. In total 91 distinct Prime cases and two phase-selector tests passed, zero skipped or failed in the final checks. Syntax check passed. No native build, full cross-provider run or signed-in device testing.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 Baseline 1fa69d1, Node 24 and jsdom. All three new quarantine cases failed before the change. Afterward, 87 Prime fixture tests passed in disjoint name groups and both phase selector tests passed. Zero failed or skipped. FilterEngine.js passed node --check. No Xcode build, full cross-provider run or signed-in device verification.

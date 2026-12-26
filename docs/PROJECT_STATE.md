@@ -4,6 +4,10 @@
 
 The Reddit header used a local dialog check that kept a fully transparent, noninteractive comments sheet blocking the menu. The shortcut now uses the shared dialog check while retaining its existing layout checks. The jsdom fixtures cover both a fading sheet and its wrapper. Signed-in iPhone and VoiceOver checks remain open.
 
+## V6.03 Prime break coordination (2026-12-25)
+
+V6.03 page-level break transitions are in FilterEngine.js. The active WebModel selects Standard or opt-in experimental acceleration. Strict and Conceal are script paths tested in fixtures. This change does not expose new controls on iOS. Next is V6.04 action validation.
+
 ## Prime Video V6 plan and acceleration isolation (2026-12-25)
 
 [V6 architecture and implementation prompt](prompts/QUIETFEED_V6.md) tracks implementation and validation separately. Prime experimental acceleration now stops for the current document after rejected rate or mute writes or a failed restoration. Official Skip remains eligible. The full V6 rollout is outstanding.
