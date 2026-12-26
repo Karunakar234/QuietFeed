@@ -894,14 +894,14 @@ private struct GraphiteCapsule: ViewModifier {
         content
             .background {
                 if opaque {
-                    Capsule().fill(Color(red: 0.11, green: 0.12, blue: 0.15))
+                    Capsule().fill(ObsidianGlass.panel)
                 } else {
-                    Capsule().fill(.regularMaterial).environment(\.colorScheme, .dark)
-                        .overlay { Capsule().fill(Color.black.opacity(0.22)) }
+                    Capsule().fill(.regularMaterial).environment(\.colorScheme, .light)
+                        .overlay { Capsule().fill(ObsidianGlass.glassSurface.opacity(0.84)) }
                 }
             }
             .overlay {
-                Capsule().strokeBorder(Color.white.opacity(contrast == .increased ? 0.40 : 0.10), lineWidth: 1)
+                Capsule().strokeBorder(ObsidianGlass.cyan.opacity(contrast == .increased ? 0.65 : 0.21), lineWidth: 1)
                     .allowsHitTesting(false)
             }
     }
@@ -926,15 +926,7 @@ extension View {
     /// in-app tab browser's bars, so every platform header looks the same.
     func platformCapsuleGlass(accent: Color, underlineWidth: CGFloat = 118) -> some View {
         self
-            // Clear Liquid Glass: the page behind stays lightly visible.
-            .glassEffect(.clear.tint(.black.opacity(0.26)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    // Clear glass, border in the platform's own colour (YouTube red, Facebook blue, ...).
-                    .strokeBorder(accent, lineWidth: 1.5)
-            }
-            // `underlineWidth` is kept for callers; the coloured border replaces the old underline.
-            .shadow(color: accent.opacity(0.28), radius: 10, y: 4)
+            .platformTintedGlass(RoundedRectangle(cornerRadius: 24, style: .continuous), accent: accent)
     }
 }
 

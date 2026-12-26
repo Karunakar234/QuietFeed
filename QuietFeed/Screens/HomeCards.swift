@@ -34,7 +34,7 @@ extension Color {
 
 // MARK: - Background
 
-/// A restrained black backdrop with two low-cost atmospheric highlights.
+/// A pearlescent backdrop with two low-cost atmospheric highlights.
 /// The static shapes avoid continuous animation and keep scrolling GPU work bounded.
 struct ObsidianAmbientBackground: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -49,9 +49,9 @@ struct ObsidianAmbientBackground: View {
         )
         .overlay {
             ZStack {
-                glow(ObsidianGlass.cyan, opacity: 0.17 * glowScale, width: 480, height: 160, x: 120, y: -330)
+                glow(ObsidianGlass.cyan, opacity: 0.10 * glowScale, width: 480, height: 160, x: 120, y: -330)
                 glow(ObsidianGlass.electricBlue, opacity: 0.10 * glowScale, width: 360, height: 700, x: -230, y: 20)
-                glow(ObsidianGlass.electricBlue, opacity: 0.07 * glowScale, width: 300, height: 620, x: 260, y: 260)
+                glow(ObsidianGlass.purple, opacity: 0.11 * glowScale, width: 300, height: 620, x: 260, y: 260)
                 AmbientLightWave()
                     .stroke(
                         LinearGradient(colors: [.clear, ObsidianGlass.cyan.opacity(0.65 * glowScale), .clear], startPoint: .leading, endPoint: .trailing),
@@ -1438,5 +1438,39 @@ enum HomeFavoriteOrder {
         result.remove(at: from)
         result.insert(moving, at: to)
         return result
+    }
+}
+
+/// Read-only history progress. Seeking remains with the provider player.
+private struct SapphireOrbitTrack: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
+                          control: CGPoint(x: rect.midX, y: rect.maxY * 2))
+        return path
+    }
+}
+
+struct SapphireOrbit: View {
+    let progress: Double
+
+    var body: some View {
+        let fraction = CGFloat(min(1, max(0, progress)))
+        ZStack {
+            SapphireOrbitTrack().stroke(.white.opacity(0.84), lineWidth: 6)
+            SapphireOrbitTrack().trim(from: 0, to: fraction)
+                .stroke(ObsidianGlass.cyan, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            GeometryReader { proxy in
+                Circle().fill(.white).frame(width: 12, height: 12)
+                    .overlay { Circle().strokeBorder(ObsidianGlass.cyan) }
+                    .position(x: proxy.size.width * fraction, y: 4 * proxy.size.height * fraction * (1 - fraction))
+            }
+        }
+        .frame(height: 18)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Playback progress")
+        .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
     }
 }

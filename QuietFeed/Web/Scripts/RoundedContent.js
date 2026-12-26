@@ -33,7 +33,7 @@
   const fallback = id === 'youtube' || id === 'youtube_music'
     ? ':not(:has(style#qf-youtube-style,style#qf-youtube-music-style))' : '';
   const root = 'html[data-qf-rounded-page]:not(:has(input[type="password"],input[autocomplete="one-time-code"]))' + fallback;
-  const musicCatalogue = ['spotify','amazon_music'].includes(id);
+  const musicCatalogue = ['spotify','amazon_music','pandora'].includes(id);
   const internationalCatalogue = ['apple_tv','crunchyroll','tubi','pluto_tv','twitch'].includes(id);
   const regionalCatalogue = ['aha','etv_win','sun_nxt','zee5'].includes(id);
   const streamingCatalogue = ['netflix','amazon_prime','disney_plus','hulu','hbo_max','paramount_plus','peacock'].includes(id);
@@ -49,9 +49,71 @@
   const feedRow = root + ':not([data-qf-short-video]) [data-type="vscroller"] > [data-qf-feed-row]' + safe;
   const fixedPost = root + ':not([data-qf-short-video]) ' + livePost + '[data-qf-fixed-post]' + safe;
   const expandedPostContent = ':has(dialog[open],[role="menu"],[role="dialog"],[aria-expanded="true"],[contenteditable="true"])';
-  const glass = 'inset 0 1px 0 rgba(255,255,255,.15), inset 0 0 0 1px rgba(126,165,185,.21), 0 3px 10px rgba(5,16,30,.12)';
+  const glass = 'inset 0 1px 0 rgba(255,255,255,.72), inset 0 0 0 1px rgba(94,128,235,.31), 0 4px 14px rgba(47,59,149,.13)';
   // Never change media aspect ratios, crop an infographic, clip a menu or resize a pager.
   style.textContent = `
+    /* Keep original DOM, hit targets, media, menus and provider routing. */
+    ${root}:not([data-qf-short-video]) {
+      --qf-pearl-edge: rgba(73,101,222,.26);
+      --qf-pearl-ink: #17144c;
+      --qf-pearl-action: #1845d9;
+      --qf-pearl-fill: linear-gradient(128deg, #fff, #edf2ff 58%, #f4efff);
+      --qf-pearl-ring: inset 0 1px 0 #fff, inset 0 0 0 1px var(--qf-pearl-edge), 0 4px 12px rgba(43,63,161,.12);
+    }
+    ${scope} [role="tablist"] [role="tab"][aria-selected="true"]${safe}:not(html[data-qf-short-video] *) {
+      box-shadow: inset 0 -3px 0 var(--qf-pearl-action);
+    }
+    ${social ? `
+    ${root}:not([data-qf-short-video]) :is([aria-label="Stories"],[data-pagelet="Stories"],[data-testid="story-tray"],[aria-label="Create a post"])${safe} {
+      border-radius: 24px !important;
+      box-shadow: var(--qf-pearl-ring);
+    }
+    ${root}:not([data-qf-short-video]) :is(a[href*="/stories/"],[aria-label="Stories"] [role="listitem"])${safe} {
+      box-shadow: 0 0 0 2px rgba(113,64,206,.32), 0 3px 10px rgba(24,69,217,.14);
+    }
+    ${root}[data-qf-short-video] :is([aria-label="Like"],[aria-label="Share"],[aria-label="Comment"],[aria-label="Save"]):is(button,[role="button"])${safe} {
+      border-radius: 24px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.52), 0 2px 10px rgba(21,31,86,.25);
+    }
+    ` : ''}
+    ${musicCatalogue ? `
+    ${scope} :is([data-testid="tracklist-row"],[data-testid="card-container"],[data-testid="playlist-card"],[data-testid="station-card"])${safe} {
+      border-radius: 18px !important;
+      box-shadow: var(--qf-pearl-ring);
+    }
+    ${root} :is([data-testid="now-playing-bar"],[data-testid="now-playing-widget"],[data-testid="player-bar"])${safe} {
+      border-radius: 24px;
+      box-shadow: var(--qf-pearl-ring);
+    }
+    ` : ''}
+    ${streamingCatalogue || regionalCatalogue || internationalCatalogue ? `
+    ${scope} :is([data-testid="hero"],[data-testid="billboard"],[data-automation-id="hero"],.billboard-row,[data-testid="hero-carousel"])${safe} {
+      border-radius: 28px;
+      box-shadow: var(--qf-pearl-ring);
+    }
+    ${scope} :is([role="progressbar"],progress)${safe} {
+      accent-color: var(--qf-pearl-action);
+      border-radius: 999px;
+    }
+    ${scope} :is([data-testid="play-button"],[data-automation-id="play-button"],button[aria-label="Play"],button[aria-label="Resume"])${safe}:not([aria-disabled="true"],:disabled,[data-testid="player"] *) {
+      border-radius: 999px !important;
+      box-shadow: var(--qf-pearl-ring);
+    }
+    ` : ''}
+    /* Never override a dark provider's foreground without a matching surface. */
+    ${root}:not([data-qf-short-video])[data-qf-pearl-light] body {
+      background-color: #eff3ff;
+    }
+    ${root}[data-qf-pearl-light]:not([data-qf-short-video]) :is([role="tablist"],[data-testid="story-tray"],[aria-label="Stories"])${safe} {
+      background-image: var(--qf-pearl-fill);
+      border-radius: 24px;
+    }
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+      ${root}:not([data-qf-short-video]) {
+        --qf-pearl-ring: inset 0 0 0 1px currentColor;
+        --qf-pearl-fill: none;
+      }
+    }
     ${card} {
       border-radius: 22px !important;
       box-shadow: ${glass};
@@ -376,6 +438,11 @@
     const blocked = /(?:^|\/)(?:login|log-in|signin|sign-in|signup|sign-up|auth|oauth2?|authorize|password|checkout|payment|register|callback|accounts?|billing|purchase|wallet|security|reset-password|messages|direct|chat|settings)(?:[/?#]|$)/i.test(path);
     document.documentElement.toggleAttribute('data-qf-short-video',
       /^\/(?:reels?|shorts)(?:\/|$)/i.test(location.pathname) || (id === 'tiktok' && /^\/(?:foryou|following|video|@[^/]+\/video)(?:\/|$)/i.test(location.pathname)) || (id === 'tiktok' && location.pathname === '/'));
+    // Sample once per navigation. A transparent or unrecognised canvas keeps provider colours.
+    const canvas = document.body && window.getComputedStyle?.(document.body).backgroundColor;
+    const rgb = canvas && /^rgb[(](\d+),\s*(\d+),\s*(\d+)[)]$/.exec(canvas);
+    document.documentElement.toggleAttribute('data-qf-pearl-light',
+      !!rgb && rgb.slice(1).every(value => Number(value) > 215));
     const internationalPlayback = internationalCatalogue && /(?:^|\/)(?:watch|play|playback|player|live-tv|videos|clip)(?:\/|$)/i.test(location.pathname);
     const playbackRoute = (streamingCatalogue || regionalCatalogue) && /(?:^|\/)(?:watch|play|playback|player)(?:\/|$)/i.test(location.pathname);
     document.documentElement.toggleAttribute('data-qf-rounded-page',

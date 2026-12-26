@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire glass (2026-12-25)
+
+40 tests passed in the targeted rounded-content and sapphire-glass Node suites. Registry lifecycle fixtures cover 28 providers. Chromium was unavailable and the iOS build, signed-in WebKit and device screenshots remain unverified.
+
 ## V6.16 D01 on iPhone, run 5 (2026-12-25)
 
 Debug build at 0614f26, Standard mode, engine bytes=135165 (sha256 0cbc5a00…, matching the local file).
