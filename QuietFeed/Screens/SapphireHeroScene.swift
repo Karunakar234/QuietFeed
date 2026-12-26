@@ -403,7 +403,8 @@ enum SapphireHeroBuilder {
 
     // MARK: Lights
 
-    private static func addLights(to root: SCNNode) {
+    /// The hero's sun-key rig. Also lights the whale and headphones in 3D Preview, whose materials are tuned for it.
+    static func addLights(to root: SCNNode) {
         func light(_ type: SCNLight.LightType, _ color: UIColor, _ intensity: CGFloat, _ position: SCNVector3) {
             let node = SCNNode()
             node.light = SCNLight()
@@ -1252,7 +1253,8 @@ enum SapphireHeroBuilder {
         samplePoint += ray * stepSize;
     }
     float coverage = 1.0 - transmission;
-    _surface.diffuse = float4(radiance / max(coverage, 0.001), coverage * 0.87);
+    // SceneKit's alpha blend expects premultiplied colour; radiance is already premultiplied (QF-UI-028).
+    _surface.diffuse = float4(radiance, coverage) * 0.87;
     """
 
     private static func addCloudVolumes(to root: SCNNode) {
@@ -1298,7 +1300,9 @@ enum SapphireHeroBuilder {
     beam += 0.42 * pow(saturate(cos(47.0 * angleSun - sweep * 6.0)), 9.0);
     float edge = smoothstep(0.0, 0.12, min(uv.x, 1.0 - uv.x)) * smoothstep(0.0, 0.05, uv.y);
     float fade = 1.0 - smoothstep(0.08, 0.93, length(deltaSun));
-    _surface.diffuse = float4(1.0, 0.91, 0.82, edge * fade * (0.08 + 0.21 * beam));
+    // Premultiplied: an unpremultiplied near-white colour drew the whole plane as a white rectangle (QF-UI-028).
+    float shaftAlpha = edge * fade * (0.08 + 0.21 * beam);
+    _surface.diffuse = float4(float3(1.0, 0.91, 0.82) * shaftAlpha, shaftAlpha);
     """
 
     private static func addSunlight(to root: SCNNode) {

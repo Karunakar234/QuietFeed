@@ -485,3 +485,16 @@ test('Reduce Motion freezes the live hero as one fixed render, and Home shelf sh
   assert.match(library,/@ScaledMetric\(relativeTo: \.subheadline\) private var iconWidth/);
   assert.match(library,/\.frame\(width: iconWidth\)/);
 });
+
+test('Full-quality sun shafts and cloud volumes write premultiplied colour, and preview models use the hero lights (QF-UI-028)', () => {
+  const scene = read('Screens/SapphireHeroScene.swift');
+  const sun = scene.slice(scene.indexOf('static let sunlightSurface'), scene.indexOf('private static func addSunlight'));
+  assert.match(sun,/_surface\.diffuse = float4\(float3\(1\.0, 0\.91, 0\.82\) \* shaftAlpha, shaftAlpha\)/);
+  const cloud = scene.slice(scene.indexOf('static let cloudVolumeSurface'), scene.indexOf('private static func addCloudVolumes'));
+  assert.match(cloud,/_surface\.diffuse = float4\(radiance, coverage\) \* 0\.87/);
+  assert.doesNotMatch(cloud,/radiance \/ max\(coverage/);
+  assert.match(scene,/\n    static func addLights\(to root: SCNNode\)/);
+  const preview = read('Screens/SapphirePreview.swift');
+  assert.match(preview,/if heroModel \{ SapphireHeroBuilder\.addLights\(to: scene\.rootNode\) \}/);
+  assert.match(preview,/\] where !heroModel \{/);
+});

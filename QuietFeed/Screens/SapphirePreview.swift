@@ -454,14 +454,18 @@ private struct SapphireStage: UIViewRepresentable {
         let exhibit = SCNNode()
         exhibit.name = "exhibit"
         mount.addChildNode(exhibit)
+        // The hero's whale and headphones use the hero's lights; the close slab lamps blew them out (QF-UI-028).
+        var heroModel = false
         if let sceneModel {
             sceneModel.illuminate(scene)
             exhibit.addChildNode(sceneModel.model())
         } else if headphones {
             SapphireHeroArt.lightSky(scene)
+            heroModel = true
             exhibit.addChildNode(SapphireHeroBuilder.makeHeadphones())
         } else if whale, let crystal = SapphireHeroBuilder.makeWhale() {
             SapphireHeroArt.lightSky(scene)
+            heroModel = true
             crystal.removeAllActions()
             crystal.scale = SCNVector3(0.93, 0.93, 0.93)
             crystal.position = SCNVector3(0.18, -0.69, 0)
@@ -500,7 +504,8 @@ private struct SapphireStage: UIViewRepresentable {
             node.eulerAngles.x = 0.13
             scene.rootNode.addChildNode(node)
         }
-        for (color, x, y, z) in [(UIColor.white, -3, 3, 3), (UIColor.systemPink, 3, 2, -2), (UIColor.cyan, 1, -2, 3)] {
+        if heroModel { SapphireHeroBuilder.addLights(to: scene.rootNode) }
+        for (color, x, y, z) in [(UIColor.white, -3, 3, 3), (UIColor.systemPink, 3, 2, -2), (UIColor.cyan, 1, -2, 3)] where !heroModel {
             let lamp = SCNNode()
             lamp.light = SCNLight()
             lamp.light?.type = .omni
