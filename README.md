@@ -18,6 +18,6 @@ The iPhone app uses one Obsidian Glass appearance and preserves provider authent
 - `QuietFeedWidgetsExtension`: WidgetKit, App Intent, Lock Screen, Live Activity, and supported Control Center surfaces.
 - `QuietFeedShare`: Save supported shared links to the local Watch Later inbox.
 - `QuietFeedTests` / `QuietFeedUITests`: unit, integration, performance-smoke, and UI tests.
-- `QuietFeedTV` and `QuietFeedFireTV`: separate television clients; not covered by every iPhone phase.
+- `QuietFeedTV`, `QuietFeedFireTV` and `QuietFeedSamsungTizen`: separate television clients (Apple TV, Fire TV, Samsung TV); not covered by every iPhone phase.
 
 No credentials or website session data should be committed to this repository.

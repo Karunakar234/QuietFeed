@@ -1,4 +1,4 @@
-# QuietFeed for Samsung TV
+# QuietFeed for Samsung TV (Tizen)
 
 Two parts, because Samsung doesn't let one app change what another shows:
 

@@ -6,7 +6,7 @@ Three issues fixed (LRA-001 to LRA-003 in `docs/LAYOUT_REGRESSION_AUDIT.md`): a 
 
 ## Samsung TV app (2026-12-27)
 
-New `QuietFeedTizen/`: a Sapphire launcher for Tizen 4+ and a TizenBrew module that runs the Fire TV YouTube filters. Not yet run on a Samsung TV; app ids, launching and the module's injection need a device check.
+New `QuietFeedSamsungTizen/`: a Sapphire launcher for Tizen 4+ and a TizenBrew module that runs the Fire TV YouTube filters. Not yet run on a Samsung TV; app ids, launching and the module's injection need a device check.
 
 ## Fire TV Sapphire app (2026-12-27)
 

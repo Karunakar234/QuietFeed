@@ -6,7 +6,7 @@ The integrated provider header's area (status bar plus toolbar) is now painted b
 
 ## Samsung TV app (2026-12-27)
 
-Added `QuietFeedTizen/` and its YouTube module. `History.js` (shared with Fire TV) now waits for the player to switch before crediting a new video with a position.
+Added `QuietFeedSamsungTizen/` and its YouTube module. `History.js` (shared with Fire TV) now waits for the player to switch before crediting a new video with a position.
 
 ## Fire TV Sapphire app (2026-12-27)
 
