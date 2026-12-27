@@ -657,7 +657,7 @@ struct InsightsCard: View {
                  symbol: symbol, tagline: nil, isPro: false)
     }
     VStack(alignment: .leading, spacing: Space.s16) {
-        WebTopBar(title: "YouTube", accountLabel: "Main", showsBack: true, onClose: {}, onMinimize: {})
+        WebTopBar(title: "YouTube", accountLabel: "Main", onClose: {}, onMinimize: {})
         HStack(spacing: Space.s8) {
             ForEach(platforms.prefix(2)) { RecentChip(platform: $0) {} }
         }

@@ -646,3 +646,6 @@ Facebook defaults to a compact QuietFeed header with Back, page actions and Clos
 - **Screens:** `PlatformScreen` draws `FacebookHeader` and the tab bar (`PlatformNavigationBar.Item.badge`). `Screens/FacebookMoreSheet.swift` holds the Menu sheet and the tab editor.
 - **Composer:** the `data-quietfeed-facebook-composer` marker is no longer set; it is only removed, so Facebook's composer row stays in the feed.
 
+## Back control removed (2026-12-27)
+
+Owner request: QuietFeed draws no Back control anywhere (header capsule, `FacebookHeader`, `FloatingControls`, video and Reels overlays). Earlier entries that mention Back describe the history. Back navigation is the web view's edge swipe; floating controls are Close only (long-press Close for page actions still works).

@@ -1,5 +1,10 @@
 # Development Changelog
 
+
+## No Back button in provider pages (2026-12-27)
+
+Owner request: QuietFeed no longer draws a Back control in any provider page. The shared header capsule (`WebTopBar`), `FacebookHeader`, the floating controls (`FloatingControls`, now Close only) and the chevron over video pages and Facebook Reels are gone. Going back uses the web view's edge-swipe gesture (`allowsBackForwardNavigationGestures`). Forward and every other control are unchanged.
+
 ## YouTube Music row buttons and sign-in prompt (2026-12-27)
 
 The YouTube Music skin (version 16) colours song-row ⋮ buttons, the row save button and the signed-out "We'll create an experience just for you" line with QuietFeed's secondary text colour. Before, they used YouTube Music's hard-coded `#aaa` and were faint on the pearl rows. The white ⋮ buttons over card artwork are unchanged.

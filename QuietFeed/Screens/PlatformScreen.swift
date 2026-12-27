@@ -148,12 +148,12 @@ struct PlatformScreen: View {
     }
 
     /// With its header hidden, a platform looks like its own app: the page runs edge to edge on
-    /// black, and QuietFeed's Back and Close sit in the site's own top bar, where its logo was,
+    /// black, and QuietFeed's Close sits in the site's own top bar, where its logo was,
     /// instead of a strip of their own.
     private var usesSiteBarLayout: Bool { hidesHeader && SiteBarSlot.forPlatform(platform.id) != nil }
 
     /// Social providers that offer the immersive layout (QF-SOCIAL-004): no capsule, the page starts right under
-    /// the status bar on black, and small movable Back and Close float over it. Since QF-SOCIAL-010 the shared
+    /// the status bar on black, and a small movable Close floats over it. Since QF-SOCIAL-010 the shared
     /// capsule is the default for every provider; immersive is a per-provider choice from page actions, and
     /// Hide header keeps its original meaning (the site's own top bar follows scrolling).
     static let edgeToEdgePlatformIDs: Set<String> = ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"]
@@ -170,13 +170,13 @@ struct PlatformScreen: View {
     @State private var prefersImmersive = false
     /// Instagram's Reels tab was tapped while the Hide Reels filter is on.
     @State private var showReelsHidden = false
-    /// Facebook's app-style layout: its own one-line header, capsule footer and floating Back.
+    /// Facebook's app-style layout: its own one-line header, capsule footer.
     private var isFacebookAppStyle: Bool { platform.id == "facebook" && isEdgeToEdge }
     /// Instagram keeps the unified replacement header while its live footer follows scrolling.
     private var isInstagramAppStyle: Bool { platform.id == "instagram" && isEdgeToEdge }
     private var usesProviderAppStyle: Bool { isFacebookAppStyle || isInstagramAppStyle }
     /// Every app's page fills the entire screen and its header and footer float over it (QF-SOCIAL-033).
-    /// Only the opt-in immersive layout of other providers keeps its own floating Back/Close instead.
+    /// Only the opt-in immersive layout of other providers keeps its own floating Close instead.
     private var usesFloatingChrome: Bool { !isEdgeToEdge || usesProviderAppStyle }
     @State private var webFrame: CGRect = .zero
     @State private var statusBarHeight: CGFloat = 0
@@ -210,7 +210,7 @@ struct PlatformScreen: View {
     /// the entire screen; they return when the scroll settles or reverses. VoiceOver and an open search
     /// field keep them.
     /// Reels and TikTok play like the apps: the video runs from the top edge (under the clock) to the home
-    /// indicator, with no header or footer and only a floating Back button. YouTube and YouTube Music are never
+    /// indicator, with no header or footer and no QuietFeed Back control. YouTube and YouTube Music are never
     /// video pages here (`PlatformTabs.holdsVideoStill` / `hasActiveVideo` exclude them).
     private var isVideoPage: Bool {
         usesFloatingChrome && (
@@ -222,7 +222,7 @@ struct PlatformScreen: View {
     /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
     private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || (showSearch && !isFacebookReels) }
     /// Facebook Reels (QF-FB-REELS-002): a dedicated full-screen player. No QuietFeed header, no Facebook title
-    /// and no bottom navigation, even after a tap; only the floating Back button. The bars return when the
+    /// and no bottom navigation, even after a tap; no QuietFeed Back control. The bars return when the
     /// person leaves Reels. (Showing and hiding bars on tap resized the page, which re-snapped reels mid-item.)
     private var isFacebookReels: Bool {
         isFacebookAppStyle && isVideoPage && FacebookReels.isReelPage(model?.currentURL)
@@ -310,14 +310,7 @@ struct PlatformScreen: View {
                 onAlerts: { openFacebookDestination("notifications") },
                 onProfile: { openFacebookDestination("profile") },
                 onClose: { close() },
-                pageActions: AnyView(edgePageActions),
-                // Home is the root, as in Facebook's app: no Back there unless it is a shared item.
-                showsBack: (model?.isSingleItem ?? false)
-                    || ((model?.canGoBack ?? false) && facebookActive != "home"),
-                backReturnsToChat: model?.isSingleItem ?? false,
-                onBack: {
-                    if (model?.isSingleItem ?? false) || (model?.canGoBack ?? false) { model?.goBack() } else { model?.loadHome() }
-                }
+                pageActions: AnyView(edgePageActions)
             )
             // Groups: the reference design's Feed, Your groups and Discover chips, each a real
             // Facebook view pressed through Facebook's own control when the page shows one.
@@ -333,7 +326,7 @@ struct PlatformScreen: View {
             }
         }
     }
-    /// The draggable floating Back and Close pair for edge-to-edge sites (kept out of `body` so it type-checks quickly).
+    /// The draggable floating Close control for edge-to-edge sites (kept out of `body` so it type-checks quickly).
     private var edgeControls: some View {
         GeometryReader { area in
             let scrolledAway = model?.isImmersive == true
@@ -341,10 +334,6 @@ struct PlatformScreen: View {
             FloatingControls(
                 platformName: platform.name,
                 accent: PlatformAccentProvider.color(for: platform.id),
-                showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
-                backReturnsToChat: model?.isSingleItem ?? false,
-                keepsBackSlot: true,
-                onBack: { model?.goBack() },
                 onClose: { close() },
                 closeMenu: AnyView(edgePageActions)
             )
@@ -353,7 +342,7 @@ struct PlatformScreen: View {
             .allowsHitTesting(!scrolledAway)
             .accessibilityHidden(scrolledAway)
             .animation(reduceMotion ? nil : Motion.gentle, value: scrolledAway)
-            // Drag to any corner; a tap still reaches Back and Close.
+            // Drag to any corner; a tap still reaches Close.
             .highPriorityGesture(
                 DragGesture(minimumDistance: 10)
                     .onChanged { edgeDrag = $0.translation }
@@ -405,46 +394,6 @@ struct PlatformScreen: View {
         .buttonStyle(.plain)
         .padding(.top, floatingHeaderTopInset + Space.s4)
         .padding(.trailing, Space.s8)
-    }
-    /// The floating Back button over a full-screen video page (kept out of `body` so it type-checks quickly).
-    @ViewBuilder private var videoBackButton: some View {
-        let canGoBack = (model?.isSingleItem ?? false) || (model?.canGoBack ?? false)
-        Button {
-            if isFacebookReels && !(model?.isSingleItem ?? false) {
-                model?.leaveFacebookReels()
-            } else if canGoBack {
-                model?.goBack()
-            } else {
-                model?.loadHome()
-            }
-        } label: {
-            if isFacebookReels {
-                // Reels' only control: a white chevron on a small dark glass disc. No blur over
-                // the moving video beyond this 40 pt disc.
-                Image(systemName: "chevron.backward")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .frame(width: 40, height: 40)
-                    .glassEffect(.clear.tint(.black.opacity(0.45)), in: .circle)
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-                    .contentShape(Circle())
-            } else {
-                // A plain white chevron, as in the apps' own video viewers; the shadow keeps it
-                // readable over bright frames.
-                Image(systemName: "chevron.backward")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Color.white)
-                    .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-                    .contentShape(Rectangle())
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(isFacebookReels ? "Back" : (canGoBack ? "Back" : "Back to \(platform.name) Home"))
-        .accessibilityHint(isFacebookReels ? "Leaves Reels" : "")
-        // Below the Dynamic Island; 16 pt from the edge on Reels (the 44 pt target starts 14 pt in).
-        .padding(.top, floatingHeaderTopInset + Space.s4)
-        .padding(.leading, isFacebookReels ? 14 : Space.s8)
     }
     private var chromeHidden: Bool {
         usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
@@ -710,7 +659,7 @@ struct PlatformScreen: View {
             // Only true fullscreen video hides app chrome.
             let barHidden = !minimized && videoFullscreen
             VStack(spacing: 0) {
-                // With QuietFeed's header hidden, Back and Close sit centred in a slim strip of their
+                // With QuietFeed's header hidden, Close sits centred in a slim strip of their
                 // own above the page, so they never cover the site's controls. Sites get them inside
                 // their own bar instead, and the strip only if that bar still can't be found once the
                 // page has loaded; while it loads they float over the blank page, so nothing jumps.
@@ -719,12 +668,6 @@ struct PlatformScreen: View {
                     FloatingControls(
                         platformName: platform.name,
                         accent: PlatformAccentProvider.color(for: platform.id),
-                        showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
-                        backReturnsToChat: model?.isSingleItem ?? false,
-                        // Always there, dimmed when unavailable, so it never disappears or
-                        // slides in under a tap.
-                        keepsBackSlot: true,
-                        onBack: { model?.goBack() },
                         onClose: { close() }
                     )
                     .frame(maxWidth: .infinity)
@@ -966,19 +909,11 @@ struct PlatformScreen: View {
                 .onChange(of: model?.facebookReelsLikes ?? 0) { _, _ in if isFacebookReels { showReelLikeBurst() } }
                 .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { toggleReelControls() } }
                 .onChange(of: isFacebookReels, initial: true) { _, _ in
-                    // Entering or leaving Reels starts clean: only the video and Back; the bars return on leaving.
+                    // Entering or leaving Reels starts clean: only the video; the bars return on leaving.
                     reelControlsHide?.cancel()
                     reelControlsShown = false
                 }
-                // Back floats over the video's top-left corner. With no
-                // history (a reel opened directly) it goes to the platform's own feed, where the bars return.
-                .overlay(alignment: .topLeading) {
-                    if isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
-                        videoBackButton
-                            .transition(.opacity)
-                    }
-                }
-                // Back and Close take the slot of the site's logo, which the page keeps free and
+                // Close takes the slot of the site's logo, which the page keeps free and
                 // reports frame by frame, so they line up with the site's icons and slide away
                 // with its bar rather than over the content.
                 .overlay(alignment: .topLeading) {
@@ -987,10 +922,6 @@ struct PlatformScreen: View {
                         FloatingControls(
                             platformName: platform.name,
                             accent: PlatformAccentProvider.color(for: platform.id),
-                            showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
-                            backReturnsToChat: model?.isSingleItem ?? false,
-                            keepsBackSlot: true,
-                            onBack: { model?.goBack() },
                             onClose: { close() }
                         )
                         .frame(width: max(slot.width, SiteNavAnchor.slotWidth), height: slot.height, alignment: .leading)
@@ -1005,17 +936,13 @@ struct PlatformScreen: View {
                         FloatingControls(
                             platformName: platform.name,
                             accent: PlatformAccentProvider.color(for: platform.id),
-                            showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
-                            backReturnsToChat: model?.isSingleItem ?? false,
-                            keepsBackSlot: true,
-                            onBack: { model?.goBack() },
                             onClose: { close() }
                         )
                         .gesture(swipeDownToMinimize)
                     }
                 }
                 .overlay {
-                    // Facebook's and Instagram's header capsules carry Back and Close, so they get no floating pair.
+                    // Facebook's and Instagram's header capsules carry Close, so they get no floating pair.
                     if isEdgeToEdge && !minimized && !videoFullscreen && !usesProviderAppStyle {
                         edgeControls
                     }
@@ -1332,9 +1259,7 @@ struct PlatformScreen: View {
             showsTitle: !style.logoOnly,
             showsAccountAvatar: style.showsLocalAvatar,
             hasProviderSignInRoute: ProviderSignInRoute.url(for: platform.id) != nil,
-            showsBack: (model?.isSingleItem ?? false) || (model?.canGoBack ?? false),
             showsForward: model?.canGoForward ?? false,
-            backReturnsToChat: model?.isSingleItem ?? false,
             onClose: { close() },
             onPost: { showQuickPost = true },
             onMinimize: { minimize() },
@@ -1343,7 +1268,6 @@ struct PlatformScreen: View {
             onSave: { saveCurrentPage() },
             onSessions: { showSessions = true },
             onDiagnostics: { showDiagnostics = true },
-            onBack: { model?.goBack() },
             onForward: { model?.goForward() },
             onExpand: { model?.revealBrowserControls() },
             onAccount: { showAccounts = true },
@@ -1383,7 +1307,7 @@ struct PlatformScreen: View {
 
     /// Long-press on the floating Close in edge-to-edge layout: the page actions the capsule would offer.
     @ViewBuilder private var edgePageActions: some View {
-        // Facebook's Back and Close live in its header capsule, so there are no floating controls to move.
+        // Facebook's Close lives in its header capsule, so there are no floating controls to move.
         if platform.id != "facebook" {
             Button("Move Controls to Next Corner", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
                 moveEdgeControls(to: edgeCorner.next)
@@ -1795,7 +1719,7 @@ struct PlatformScreen: View {
         var entries: [OverflowEntry] = []
         if Self.edgeToEdgePlatformIDs.contains(platform.id) {
             entries.append(OverflowEntry(id: "layout-immersive", title: "Immersive Layout",
-                                         subtitle: "Full screen with movable Back and Close", symbol: "rectangle.expand.vertical") {
+                                         subtitle: "Full screen with a movable Close button", symbol: "rectangle.expand.vertical") {
                 setImmersive(true)
             })
         }
@@ -2395,16 +2319,9 @@ private struct FacebookHeader: View {
     let onProfile: () -> Void
     let onClose: () -> Void
     let pageActions: AnyView
-    /// Back sits first in the capsule when there is history (or the page is a single shared item).
-    var showsBack = false
-    var backReturnsToChat = false
-    var onBack: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 0) {
-            if showsBack {
-                headerButton("chevron.backward", label: backReturnsToChat ? "Back to chat" : "Back", action: onBack)
-            }
             Group {
                 if showsWordmark {
                     ViewThatFits(in: .horizontal) {
@@ -2424,7 +2341,7 @@ private struct FacebookHeader: View {
             .foregroundStyle(ObsidianGlass.primaryText)
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .padding(.leading, showsBack ? 0 : Space.s8)
+            .padding(.leading, Space.s8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
             headerButton("magnifyingglass", label: "Search Facebook", action: onSearch)
@@ -3218,12 +3135,6 @@ private struct FloatingControls: View {
     let platformName: String
     /// The platform's own colour, tinted into the glass so each app's controls carry it.
     var accent: Color? = nil
-    let showsBack: Bool
-    let backReturnsToChat: Bool
-    /// Keeps Back in place, dimmed, when there's nowhere to go back to, so the pair always fits
-    /// the fixed slot YouTube Music's bar keeps for it.
-    var keepsBackSlot = false
-    let onBack: () -> Void
     let onClose: () -> Void
     /// Offered as a long-press on Close when QuietFeed's capsule (and its page actions) is not shown.
     var closeMenu: AnyView? = nil
@@ -3231,18 +3142,12 @@ private struct FloatingControls: View {
     var body: some View {
         GlassEffectContainer(spacing: Space.s4) {
             HStack(spacing: 0) {
-                if showsBack || keepsBackSlot {
-                    button("chevron.backward", label: backReturnsToChat ? "Back to chat" : "Back",
-                           isEnabled: showsBack, action: onBack)
-                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                }
                 button("xmark", label: "Close \(platformName)", action: onClose)
                     .contextMenu { if let closeMenu { closeMenu } }
                     .accessibilityHint(closeMenu == nil ? "" : "Touch and hold for page actions")
             }
         }
         .padding(.vertical, Space.s4)
-        .animation(Motion.gentle, value: showsBack)
         .transition(.opacity.combined(with: .scale(scale: 0.8)))
     }
 
@@ -3305,7 +3210,7 @@ enum EdgeControlsPlacement {
         }
     }
 
-    /// Back and Close are 44 pt each with 4 pt above and below.
+    /// Close is 44 pt with 4 pt above and below.
     static let size = CGSize(width: 88, height: 52)
     static let margin: CGFloat = 8
     /// A bottom pill stays above the site's own tab bar.

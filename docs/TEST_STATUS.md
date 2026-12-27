@@ -1,5 +1,12 @@
 # Test Status
 
+
+## Back button removal (2026-12-27)
+
+- **Build:** app and test targets built.
+- **Swift:** `PlatformTabsTests` and `PlatformOverflowRulesTests` passed 28/28; the console log shows a real run ("Test run with 28 tests in 2 suites passed").
+- **Not run:** simulator, VoiceOver, JS suite (no scripts changed).
+
 ## YouTube Music skin v16 (2026-12-27)
 
 - **JS:** `youtube-music-style-adapter` and `bundled-scripts` passed 18/18.

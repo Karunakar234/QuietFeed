@@ -525,10 +525,7 @@ struct WebTopBar: View {
     var showsAccountAvatar = true
     /// The provider has a verified sign-in route (`ProviderSignInRoute`); see `offersSignInWhileUnknown`.
     var hasProviderSignInRoute = false
-    var showsBack = false
     var showsForward = false
-    /// The page is a single item someone sent, so Back returns to the chat it came from.
-    var backReturnsToChat = false
     var onClose: (() -> Void)? = nil
     var onPost: (() -> Void)? = nil
     var onMinimize: (() -> Void)? = nil
@@ -537,7 +534,6 @@ struct WebTopBar: View {
     var onSave: (() -> Void)? = nil
     var onSessions: (() -> Void)? = nil
     var onDiagnostics: (() -> Void)? = nil
-    var onBack: () -> Void = {}
     var onForward: () -> Void = {}
     var onExpand: () -> Void = {}
     var onAccount: () -> Void = {}
@@ -695,14 +691,6 @@ struct WebTopBar: View {
 
     private var expandedBar: some View {
         HStack(spacing: 2) {
-            if showsBack {
-                Button(action: onBack) {
-                    Label(backReturnsToChat ? "Back to chat" : "Back", systemImage: "chevron.backward")
-                        .labelStyle(.iconOnly)
-                }
-                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-            }
-
             Menu {
                 if let onSwitchPlatform {
                     Button("Switch Platform", systemImage: "square.grid.2x2", action: onSwitchPlatform)
@@ -1273,8 +1261,7 @@ struct DesignGallery: View {
                     Banner(kind: .error, text: "Purchase failed")
                 }
                 section("Web chrome & states") {
-                    WebTopBar(title: "Instagram", accountLabel: "personal", showsBack: true,
-                              backReturnsToChat: true, onClose: {}, onMinimize: {})
+                    WebTopBar(title: "Instagram", accountLabel: "personal", onClose: {}, onMinimize: {})
                     EmptyState(symbol: "wifi.slash", title: "You're offline", message: "Reconnect and try again.", actionTitle: "Try again")
                 }
             }

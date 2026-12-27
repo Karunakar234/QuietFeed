@@ -8,12 +8,13 @@
 
    Also: when scrolling hides the header on the home feed, page content runs under the status bar. Check status-bar readability there, and check that the hidden header's Close leaves the accessibility tree. The header did not hide on the full player.
 2. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
-3. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
+3. Back button removal (2026-12-27): in the simulator, check that edge swipe goes back on a feed, a video page and Facebook Reels, and that Close-only floating controls look right.
+4. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
 
 ## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 
 First free enough system-volume space for Xcode to write simulator interaction logs; do not delete user data without approval. Then:
-- Re-capture YouTube, YouTube Music, Spotify, Netflix and Prime Video to verify the pearl header correction and absent disabled Back slot.
+- Re-capture YouTube, YouTube Music, Spotify, Netflix and Prime Video to verify the pearl header correction and that no Back control appears (removed 2026-12-27; Close-only floating controls should still sit well in their slots).
 - Continue the signed-out pass through Facebook, Disney+, Hulu, HBO Max, Paramount+, Peacock and Tubi.
 - Treat Prime's duplicate header and Spotify's provider-owned black footer as open evidence. Hide provider chrome only after every exposed action has a verified native replacement.
 - Exercise the native music dock with real active YouTube Music or Spotify playback. Check artwork, tint, waveform, keyboard, compact width, large text, VoiceOver, Reduce Transparency and Close/expand/seek.
