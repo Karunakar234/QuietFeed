@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Sapphire provider header runtime audit (2026-12-26)
+
+A signed-out simulator pass found that provider page colour could overwhelm native material: YouTube, YouTube Music and Spotify appeared dark, while Netflix and Prime Video appeared saturated blue. The native surface now supplies its own pearl gradient under Liquid Glass, keeps provider colour at the edge, and does not reserve a disabled Back slot. Instagram already matched the pale treatment. Prime still shows its original header beneath the native capsule on the signed-out page, and Spotify keeps provider-owned bottom chrome; neither is hidden until QuietFeed has a verified equivalent for every exposed action. Post-fix screenshots remain pending because the simulator log volume filled.
+
 ## Sapphire provider docks (2026-12-26)
 
 The provider bottom bars (`PlatformNavigationBar`) now share `sapphireDock()`, a pearl Liquid Glass dock with 28 pt corners, a white upper edge and a lavender shadow:

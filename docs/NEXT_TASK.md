@@ -1,12 +1,13 @@
 # Next Task
 
-## Sapphire 2045 redesign: provider chrome verification (2026-12-26)
+## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 
-The shared provider header, dock and music mini-player are styled. Next:
-- In the simulator, compare the native header and bottom dock for YouTube, YouTube Music, Spotify, Facebook, Instagram, Netflix, Prime Video, Disney+, Hulu, HBO Max, Paramount+, Peacock and Tubi against the six repository boards.
-- Exercise the music dock with real YouTube Music and Spotify playback. Check rounded artwork, provider tint, waveform resting/playing state, keyboard, compact width, large text, VoiceOver, Reduce Transparency and Close/expand/seek controls.
-- Record exact mismatches before changing code. Never mock provider pages or metadata.
-- Plex is reference-only until it is supported; do not add a broken launcher.
+First free enough system-volume space for Xcode to write simulator interaction logs; do not delete user data without approval. Then:
+- Re-capture YouTube, YouTube Music, Spotify, Netflix and Prime Video to verify the pearl header correction and absent disabled Back slot.
+- Continue the signed-out pass through Facebook, Disney+, Hulu, HBO Max, Paramount+, Peacock and Tubi.
+- Treat Prime's duplicate header and Spotify's provider-owned black footer as open evidence. Hide provider chrome only after every exposed action has a verified native replacement.
+- Exercise the native music dock with real active YouTube Music or Spotify playback. Check artwork, tint, waveform, keyboard, compact width, large text, VoiceOver, Reduce Transparency and Close/expand/seek.
+- Plex remains reference-only until supported; do not add a broken launcher.
 
 ## Owner iPhone checklist results (2026-12-26)
 

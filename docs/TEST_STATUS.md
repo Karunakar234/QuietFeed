@@ -1,5 +1,14 @@
 # Test Status
 
+## Sapphire provider header simulator audit (2026-12-26)
+
+- **Before fix:** signed-out screenshots captured YouTube, YouTube Music, Spotify, Netflix, Prime Video and Instagram. Instagram's header and dock were clean; the other discrepancies are recorded in PROJECT_STATE.
+- **Build:** succeeded after the shared pearl-header correction.
+- **Swift:** three `PlatformTabsTests` header configuration tests passed.
+- **Diagnostics:** `Primitives.swift` and `ObsidianGlass.swift` reported no issues.
+- **Post-fix simulator:** blocked. The rebuilt app launched, but the system volume ran out of space while Xcode wrote the next interaction log, so no corrected provider screenshot exists.
+- **Music dock:** unverified; signed-out YouTube Music never reached active playback and correctly reported “Mini-player unavailable.”
+
 ## Sapphire provider music dock (2026-12-26)
 
 - **Build:** succeeded in Xcode after extracting the optical shell into a dedicated view modifier.

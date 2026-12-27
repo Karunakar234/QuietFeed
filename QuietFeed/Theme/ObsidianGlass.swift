@@ -113,12 +113,21 @@ extension View {
     /// while the page behind stays lightly visible.
     func platformTintedGlass<S: InsettableShape>(_ shape: S, accent: Color) -> some View {
         self
-            // A pearl backing keeps ink legible over provider artwork.
-            .glassEffect(.regular.tint(ObsidianGlass.glassSurface.opacity(0.84)), in: shape)
-            .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white, accent.opacity(0.4), .white], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1).allowsHitTesting(false)
+            // Keep the provider page from tinting the entire capsule. Brand colour belongs at the edge.
+            .background {
+                shape.fill(
+                    LinearGradient(
+                        colors: [ObsidianGlass.panel.opacity(0.96), ObsidianGlass.glassSurface.opacity(0.92)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
             }
-            .shadow(color: accent.opacity(0.28), radius: 8, y: 3)
+            .glassEffect(.regular.tint(ObsidianGlass.glassSurface.opacity(0.30)), in: shape)
+            .overlay {
+                shape.strokeBorder(LinearGradient(colors: [.white, accent.opacity(0.32), .white], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1).allowsHitTesting(false)
+            }
+            .shadow(color: ObsidianGlass.restrainedShadow, radius: 8, y: 3)
     }
 }
 

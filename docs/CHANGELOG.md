@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire provider header contrast (2026-12-26)
+
+Provider headers now keep a stable pearl backing over dark or saturated web content, restrict brand colour to restrained edge reflections, and omit the Back control when browser history has no destination. Search, account, Close and active Back behavior are unchanged.
+
 ## Sapphire provider music dock (2026-12-26)
 
 The production music dock now has provider-tinted progress and reflections, a floating crystal capsule, and rounded-square cover artwork matching the music reference board. Existing WebKit playback ownership and controls are unchanged.

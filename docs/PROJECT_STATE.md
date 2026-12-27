@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire provider header simulator audit (2026-12-26)
+
+Signed-out simulator evidence covered YouTube, YouTube Music, Spotify, Netflix, Prime Video and Instagram. It found dark integrated headers, over-tinted floating capsules, a visible disabled Back slot, duplicate Prime search chrome and Spotify's provider-owned black footer. The shared native header now has a stable pearl backing, restrained provider edge colour and no disabled Back slot. Build and three header-policy tests pass; post-fix provider screenshots are pending because the simulator could not write another interaction log when the system volume filled. Prime duplication and Spotify's provider footer remain open and must not be hidden without verified working replacements.
+
 ## Sapphire provider music dock (2026-12-26)
 
 The shared music dock now uses the active provider's accent for progress and optical reflections, a floating crystal capsule, and rounded-square cover art. Playback commands, tokens, seeking and provider metadata are unchanged. The app build and four mini-player geometry tests pass. Runtime comparison against YouTube Music, Spotify, Pandora and Amazon Music remains pending.

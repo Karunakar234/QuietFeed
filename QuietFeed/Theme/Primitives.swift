@@ -695,13 +695,13 @@ struct WebTopBar: View {
 
     private var expandedBar: some View {
         HStack(spacing: 2) {
-            Button(action: onBack) {
-                Label(backReturnsToChat ? "Back to chat" : "Back", systemImage: "chevron.backward")
-                    .labelStyle(.iconOnly)
+            if showsBack {
+                Button(action: onBack) {
+                    Label(backReturnsToChat ? "Back to chat" : "Back", systemImage: "chevron.backward")
+                        .labelStyle(.iconOnly)
+                }
+                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             }
-            .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-            .disabled(!showsBack)
-            .opacity(showsBack ? 1 : 0.35)
 
             Menu {
                 if let onSwitchPlatform {
@@ -979,9 +979,9 @@ private struct HeaderSurface: ViewModifier {
                         .allowsHitTesting(false)
                         .zIndex(1)
                 }
-                LinearGradient(colors: [ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.94),
-                                        ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.7),
-                                        ObsidianGlass.background.opacity(0)],
+                LinearGradient(colors: [ObsidianGlass.panel.opacity(reduceTransparency ? 1 : 0.98),
+                                        ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.94),
+                                        ObsidianGlass.glassSurface.opacity(reduceTransparency ? 1 : 0.82)],
                                startPoint: .top, endPoint: .bottom)
                     .padding(.horizontal, -12).padding(.top, -60).padding(.bottom, -14)
                     .allowsHitTesting(false)
