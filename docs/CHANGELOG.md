@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Provider search panel and status strip (2026-12-27)
+
+Provider search opens in a pearl rounded panel, and full-width provider headers (and any header while search is open) now have a pearl backdrop up through the status bar, replacing the black band from the web view's under-page colour.
+
 ## Provider header button targets (2026-12-27)
 
 The provider header's Search, account and Close crystal buttons now carry their circle and 44 pt frame inside the button, so VoiceOver frames and tap areas match what is drawn instead of the 14 pt glyph.

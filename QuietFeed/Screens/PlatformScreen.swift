@@ -837,6 +837,13 @@ struct PlatformScreen: View {
                                 LinearGradient(colors: [ObsidianGlass.background, .white.opacity(0.78), .clear],
                                                startPoint: .top, endPoint: .bottom)
                                     .allowsHitTesting(false)
+                            } else if showSearch || headerStyle.treatment == .integrated {
+                                // The page starts below the header, so the strip above it (status bar) and the
+                                // space an open search panel adds showed the web view's black under-page colour
+                                // (YouTube, YouTube Music, HBO Max; simulator). Floating pills keep floating.
+                                ObsidianGlass.background
+                                    .ignoresSafeArea(edges: .top)
+                                    .allowsHitTesting(false)
                             }
                         }
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -2786,6 +2793,17 @@ private struct PlatformSearchBar: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }
+        // Opening search lowers the page's top inset, and video providers' web views are black under the
+        // page, so a transparent panel showed a solid black band (YouTube, simulator). The panel brings its
+        // own pearl backing.
+        .padding(Space.s8)
+        .background(ObsidianGlass.background.opacity(0.97), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(.white.opacity(0.85), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: ObsidianGlass.electricBlue.opacity(0.12), radius: 10, y: 4)
         .frame(maxWidth: 640)
         .padding(.horizontal, 12)
         .padding(.bottom, Space.s8)

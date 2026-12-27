@@ -1,5 +1,10 @@
 # Test Status
 
+## Provider search panel and status strip (2026-12-27)
+
+- **Swift tests:** still blocked; Xcode was not restarted (same stale `testmanagerd` path).
+- **Simulator (iPhone 18 Pro, `--obsidian-demo`, signed out):** YouTube search now opens a pearl panel with no black band, typing "ocean" shows YouTube suggestions in a readable scrolling panel, and Cancel restores the page. The status-bar strip is pearl on YouTube, YouTube Music and HBO Max. Netflix's floating pill is unchanged. Header slide-away while scrolling was not observed on the pages tried (it did not hide before either in this pass), so it remains unverified.
+
 ## Provider header simulator pass (2026-12-27)
 
 - **Swift tests:** still not runnable. Xcode's `RunSomeTests` uses a stale `testmanagerd` socket path, and command-line `xcodebuild test` fails with "Pseudo Terminal Setup Error… Operation not permitted". Needs an Xcode or Mac restart.

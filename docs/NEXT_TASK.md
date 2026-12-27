@@ -3,10 +3,9 @@
 ## Restore the test runner, then provider page fixes (2026-12-27)
 
 1. Restart Xcode (or the Mac), then run ⌘U, or at least `SapphireHeroQualityTests` (including the two rim tests) and `PlatformTabsTests`. Check the console log for "Failed to establish communication" before recording results.
-2. Fix the solid black band behind YouTube's search suggestions panel (the native search field below the header).
-3. Investigate the dark status-bar band (YouTube, YouTube Music, HBO Max) and the grey artist names on YouTube Music cards.
-4. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
-5. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
+2. Investigate the grey artist names on YouTube Music cards (provider text over a lightened page).
+3. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
+4. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
 
 ## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 
