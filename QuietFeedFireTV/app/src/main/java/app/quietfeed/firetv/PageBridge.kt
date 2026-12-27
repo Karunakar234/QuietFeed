@@ -6,9 +6,13 @@ import org.json.JSONObject
 /**
  * Receives FilterEngine.js's messages. On iOS they arrive through
  * window.webkit.messageHandlers.stillfeed; on Android a small shim forwards them here.
- * Only the "hidden" count is acted on, as in the iOS app.
+ * The "hidden" count is acted on, as in the iOS app, and History.js's "playback" and "idle".
  */
-class PageBridge(private val prefs: Prefs) {
+class PageBridge(private val prefs: Prefs, private val platformId: String, private val library: LibraryStore) {
+    /** The video on screen now, for the menu's Save to Watch Later. */
+    @Volatile var current: Video? = null
+        private set
+
     /** Older WebViews: called through addJavascriptInterface. */
     @JavascriptInterface
     fun postMessage(json: String) = handle(json)
@@ -16,9 +20,27 @@ class PageBridge(private val prefs: Prefs) {
     /** Newer WebViews deliver through a web message listener, which has already checked the origin. */
     fun handle(json: String) {
         val message = try { JSONObject(json) } catch (e: Exception) { return }
-        if (message.optString("type") == "hidden") {
-            prefs.recordHidden(message.optInt("count", 0))
+        when (message.optString("type")) {
+            "hidden" -> prefs.recordHidden(message.optInt("count", 0))
+            "playback" -> recordPlayback(message)
+            "idle" -> current = null
         }
+    }
+
+    private fun recordPlayback(message: JSONObject) {
+        val id = message.optString("v")
+        if (!Video.isId(id)) return
+        val known = current?.takeIf { it.id == id }
+        val video = Video(
+            platformId, id,
+            title = message.optString("title").take(200).ifEmpty { known?.title.orEmpty() },
+            creator = message.optString("author").take(100).ifEmpty { known?.creator.orEmpty() },
+            position = message.optDouble("t", 0.0).coerceAtLeast(0.0),
+            duration = message.optDouble("d", 0.0).coerceAtLeast(0.0),
+            at = System.currentTimeMillis(),
+        )
+        current = video
+        library.record(video)
     }
 
     companion object {

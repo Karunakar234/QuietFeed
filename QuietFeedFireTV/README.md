@@ -2,11 +2,28 @@
 
 The Fire TV version of QuietFeed, built to work like TV apps: everything is driven by the remote, and there is no pointer anywhere.
 
+It wears the same Sapphire glass as the iPhone app: pearl background, crystal app tiles, the whale hero, and the six-tab dock (Home, Filters, Blocking, Stats, Library, Settings).
+
 | Platform | On Fire TV |
 |---|---|
 | YouTube, YouTube Music | **YouTube's own TV interface** (youtube.com/tv): the interface YouTube's TV apps use, so it looks and drives like the YouTube app, with sign-in by code on your phone. QuietFeed skips ads and removes Shorts. On Fire TV, YouTube Music lives inside it, as in the official app |
-| Instagram | Filtered in QuietFeed. Arrows move a highlight between posts and buttons; videos play full screen with native controls |
-| Netflix, Prime Video, Spotify | Opens their Fire TV app (their websites' DRM players won't run inside an app on Android), as the Apple TV version does |
+| Instagram, Facebook, X, Reddit, Threads, TikTok, LinkedIn | Filtered in QuietFeed. Arrows move a highlight between posts and buttons; videos play full screen with native controls |
+| Every streaming and music service (Netflix, Prime Video, Spotify, Disney+, Hulu, aha, Sun NXT, …) | Opens their Fire TV app, or the Appstore if it isn't installed (their websites' DRM players won't run inside an app on Android), as the Apple TV version does |
+
+## The six tabs
+
+| Tab | What it does |
+|---|---|
+| Home | Hero, channels (For you, Watch, Listen, Social), My apps, Continue or Explore, Watch Later, status. Hold OK on an app to star it |
+| Filters | Overview, the three presets, and each platform's switches |
+| Blocking | 15, 25 or 50 minute Focus sessions that stop platforms opening from QuietFeed |
+| Stats | Time per day and per platform. Only time inside QuietFeed is measured |
+| Library | Continue Watching and Watch Later for YouTube videos. Hold OK to remove one |
+| Settings | Glass strength, Reduce Visual Effects, platforms, Home sections, your data |
+
+`History.js` (YouTube only) reads which video is playing, its title and position, so Home can offer Continue. Nothing leaves the Fire TV.
+
+Platforms added on iPhone since the December 5 snapshot are in `app/src/main/assets/platforms-extra.json`, so the pinned `legacy-filter-assets` stay byte-for-byte as they were. Rules the pinned engine can't fully read (the experimental `hide_sponsored`) are left out: it would ignore their label check and hide ordinary posts.
 
 How the filtering works on each:
 
@@ -18,11 +35,11 @@ How the filtering works on each:
 
 - **YouTube / YouTube Music**: exactly as the YouTube app. **Back** goes back; on YouTube's home it asks to exit.
 - **Instagram**: arrows move between posts, tabs and buttons, **OK** selects, **Back** goes to the previous page, then home. In a full-screen video, **OK** plays/pauses, **left/right** skip 10 seconds.
-- **Menu (≡)**, everywhere: QuietFeed's menu with Home, Reload, **Size** (Standard, Larger or Smaller, saved per platform), this platform's Filters (they apply immediately) and Close.
+- **Menu (≡)**, everywhere: QuietFeed's menu with Home, Save to Watch Later (while a video is open), Reload, **Size** (Standard, Larger or Smaller, saved per platform), Sleep timer, this platform's Filters (they apply immediately) and Close.
 
 YouTube's TV interface is designed for a 1920-wide screen, but Fire TV's web view reports half the real width to pages, which drew everything at double size. `Viewport.js` pins its layout width to 1920 (or the Size setting's width) and the web view fits that to the screen.
 
-Not ported: multiple accounts per platform (Android's web view shares one cookie store), background audio, the mini-player, widgets, and the Blocking and Stats tabs.
+Not ported: multiple accounts per platform (Android's web view shares one cookie store), background audio, the mini-player, widgets, Home search, collections, and the live 3D whale (the still artwork is used).
 
 ## Install without a computer
 

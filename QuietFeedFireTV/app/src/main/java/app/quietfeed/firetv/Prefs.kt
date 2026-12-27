@@ -31,6 +31,30 @@ class Prefs(context: Context) {
         prefs.edit().putInt("size.$platformId", size.coerceIn(-1, 1)).apply()
     }
 
+    // MARK: Appearance and Home, the same choices as Settings on iPhone
+
+    var reducedEffects: Boolean
+        get() = prefs.getBoolean("reducedVisualEffects", false)
+        set(value) = prefs.edit().putBoolean("reducedVisualEffects", value).apply()
+
+    var glass: Sapphire.Glass
+        get() = Sapphire.Glass.entries.getOrElse(prefs.getInt("glassIntensity", 1)) { Sapphire.Glass.MODERATE }
+        set(value) = prefs.edit().putInt("glassIntensity", value.ordinal).apply()
+
+    /** Home sections that can be turned off: "highlights", "continue", "watchLater", "status". */
+    fun showsHome(section: String): Boolean = prefs.getBoolean("home.$section", true)
+
+    fun setShowsHome(section: String, on: Boolean) {
+        prefs.edit().putBoolean("home.$section", on).apply()
+    }
+
+    /** Starred platforms come first in My apps. */
+    fun isFavorite(platformId: String): Boolean = prefs.getBoolean("favorite.$platformId", false)
+
+    fun setFavorite(platformId: String, on: Boolean) {
+        prefs.edit().putBoolean("favorite.$platformId", on).apply()
+    }
+
     fun isEnabled(platformId: String): Boolean = prefs.getBoolean("enabled.$platformId", false)
 
     fun setEnabled(platformId: String, enabled: Boolean) {
@@ -46,6 +70,14 @@ class Prefs(context: Context) {
     fun setToggle(platformId: String, key: String, on: Boolean) {
         val next = toggles(platformId) + (key to on)
         prefs.edit().putString("toggles.$platformId", JSONObject(next).toString()).apply()
+    }
+
+    fun setToggles(platformId: String, values: Map<String, Boolean>) {
+        prefs.edit().putString("toggles.$platformId", JSONObject(values).toString()).apply()
+    }
+
+    fun restoreDefaults(platformId: String) {
+        prefs.edit().remove("toggles.$platformId").apply()
     }
 
     // MARK: Weekly insights (Monday-start week, as the iOS app's ISO calendar)

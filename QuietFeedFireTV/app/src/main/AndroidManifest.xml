@@ -3,11 +3,16 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- The Fire TV apps QuietFeed opens for Netflix, Prime Video and Spotify (Android 11+ needs these listed). -->
+    <!-- Finding the platforms' own Fire TV apps to open (Android 11+ needs this declared). -->
     <queries>
-        <package android:name="com.netflix.ninja" />
-        <package android:name="com.amazon.avod" />
-        <package android:name="com.spotify.tv.android" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <!-- A TV app: no touchscreen, works with the remote. -->

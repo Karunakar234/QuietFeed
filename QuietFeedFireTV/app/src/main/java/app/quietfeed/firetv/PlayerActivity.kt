@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -27,7 +28,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.webkit.ScriptHandler
@@ -53,6 +53,10 @@ class PlayerActivity : Activity() {
 
     companion object {
         const val EXTRA_PLATFORM = "platform"
+        /** Reopen this YouTube video, at [EXTRA_POSITION] seconds. */
+        const val EXTRA_VIDEO = "video"
+        const val EXTRA_POSITION = "position"
+        private val SLEEP_MINUTES = listOf(0, 15, 30, 45, 60, 90)
         private const val SEEK_SECONDS = 10
         private const val MOVE_INTERVAL_MS = 90L
     }
@@ -62,6 +66,8 @@ class PlayerActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var store: RuleStore
     private lateinit var bridge: PageBridge
+    private lateinit var library: LibraryStore
+    private lateinit var usage: UsageStore
     private lateinit var guard: NavigationGuard
     private lateinit var engineSource: String
     private lateinit var navSource: String
@@ -76,7 +82,7 @@ class PlayerActivity : Activity() {
     private var errorView: View? = null
     private lateinit var osd: LinearLayout
     private lateinit var osdTitle: TextView
-    private lateinit var osdState: TextView
+    private lateinit var osdState: SymbolView
     private lateinit var osdTime: TextView
     private lateinit var osdBar: ProgressBar
 
@@ -87,6 +93,10 @@ class PlayerActivity : Activity() {
     private var firstLoadDone = false
     private var lastMoveAt = 0L
     private var touchDownTime = 0L
+    private var openedAt = 0L
+    private var splashBar: ProgressBar? = null
+    private var sleepMinutes = 0
+    private val sleep = Runnable { finish() }
 
     private val hideOsd = Runnable { osd.animate().alpha(0f).setDuration(300).withEndAction { osd.visibility = View.GONE }.start() }
     private val pollOsd = object : Runnable {
@@ -103,9 +113,12 @@ class PlayerActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = RuleStore.get(this)
         prefs = Prefs(this)
-        bridge = PageBridge(prefs)
+        Sapphire.apply(prefs)
+        library = LibraryStore(this)
+        usage = UsageStore(this)
         platform = intent.getStringExtra(EXTRA_PLATFORM)?.let { store.platform(it) } ?: run { finish(); return }
         experience = Experience.of(platform.id) as? Experience.InApp ?: run { finish(); return }
+        bridge = PageBridge(prefs, platform.id, library)
         val rules = currentRules()
         guard = NavigationGuard(platform, rules)
         engineSource = asset("FilterEngine.js")
@@ -113,11 +126,11 @@ class PlayerActivity : Activity() {
         viewportSource = asset("Viewport.js")
         pageScript = buildPageScript(rules)
 
-        root = FrameLayout(this).apply { setBackgroundColor(Ui.BG) }
+        root = FrameLayout(this).apply { setBackgroundColor(Sapphire.BACKGROUND) }
         webView = WebView(this)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            progressTintList = ColorStateList.valueOf(Ui.ACCENT)
+            progressTintList = ColorStateList.valueOf(Sapphire.accent(platform.id))
             visibility = View.GONE
         }
         root.addView(webView, FrameLayout.LayoutParams(match(), match()))
@@ -128,7 +141,19 @@ class PlayerActivity : Activity() {
 
         configure(webView)
         webView.requestFocus()
-        webView.loadUrl(home)
+        webView.loadUrl(requestedVideo?.let { "$home#/watch?v=$it" } ?: home)
+    }
+
+    /** The video this screen was opened for, if any. Only YouTube's TV interface can open one. */
+    private val requestedVideo: String?
+        get() = intent.getStringExtra(EXTRA_VIDEO)?.takeIf { experience.tvInterface && Video.isId(it) }
+
+    /** History.js, and where to start the requested video. The token stops a reload from seeking again. */
+    private fun historyScript(): String {
+        val video = requestedVideo ?: return asset("History.js")
+        val start = intent.getDoubleExtra(EXTRA_POSITION, 0.0).toInt()
+        val token = intent.getStringExtra("token") ?: System.currentTimeMillis().toString().also { intent.putExtra("token", it) }
+        return "window.__qfResume = { v: '$video', t: $start, token: '$token' };\n" + asset("History.js")
     }
 
     private val home: String get() = experience.startUrl ?: platform.baseUrl
@@ -150,7 +175,7 @@ class PlayerActivity : Activity() {
         val base = size + PageBridge.SHIM + "\n" + engineSource + "\n" + bootScript(RuleStore.toEngineJson(rules)) + "\n"
         return if (experience.tvInterface) {
             val stripAds = rules.any { it.action == "skip_ads" }
-            base + "window.__qfYtTvOptions = { hideShorts: ${hideShorts()}, stripAds: $stripAds };\n" + navSource
+            base + "window.__qfYtTvOptions = { hideShorts: ${hideShorts()}, stripAds: $stripAds };\n" + navSource + "\n" + historyScript()
         } else {
             base + navSource + "\nwindow.__qfTv && window.__qfTv.configure({ autoFullscreen: false });"
         }
@@ -405,27 +430,31 @@ class PlayerActivity : Activity() {
         }
     }
 
+    /** Controls over a full-screen video: light on a dark fade, since a pearl panel would glare. */
     private fun buildOsd() {
-        osdTitle = text("", 22f, bold = true).apply { maxLines = 1 }
-        osdState = text("▶", 26f, Ui.ACCENT, bold = true)
-        osdTime = text("", 18f, Ui.TEXT_MUTED)
+        osdTitle = text("", 22f, Color.WHITE, bold = true).apply { maxLines = 1 }
+        osdState = SymbolView(this, Symbol.PLAY, Color.WHITE, 24)
+        osdTime = text("", 18f, 0xD9FFFFFF.toInt())
         osdBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
-            progressTintList = ColorStateList.valueOf(Ui.ACCENT)
-            progressBackgroundTintList = ColorStateList.valueOf(Ui.BORDER)
+            progressTintList = ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = ColorStateList.valueOf(0x66FFFFFF)
         }
-        osd = vertical(12) {
+        osd = vertical(14) {
             visibility = View.GONE
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xF0000000.toInt(), 0x00000000))
-            setPadding(dp(56), dp(48), dp(56), dp(36))
+            setPadding(dp(56), dp(56), dp(56), dp(34))
             add(osdTitle)
-            add(horizontal(20) {
+            add(horizontal(18) {
                 gravity = Gravity.CENTER_VERTICAL
-                add(osdState, wrap())
+                add(FrameLayout(context).apply {
+                    background = SapphireFillDrawable(context, 999f)
+                    addView(osdState, FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER))
+                }, dp(46), dp(46))
                 add(osdBar, 0, dp(6), 1f)
                 add(osdTime, wrap())
             })
-            add(text("OK  play / pause    ◀ ▶  10 seconds    Back  leave full screen", 15f, Ui.TEXT_MUTED))
+            add(text("OK  play / pause    ◀ ▶  10 seconds    Back  leave full screen", 14f, 0xB3FFFFFF.toInt()))
         }
     }
 
@@ -433,15 +462,10 @@ class PlayerActivity : Activity() {
         val t = status.optDouble("t", 0.0)
         val d = status.optDouble("d", 0.0)
         osdTitle.text = status.optString("title")
-        osdState.text = if (status.optBoolean("paused")) "❚❚" else "▶"
+        // What OK does next, as on the iPhone player's button.
+        osdState.set(if (status.optBoolean("paused")) Symbol.PLAY else Symbol.PAUSE)
         osdTime.text = if (d > 0) "${clock(t)} / ${clock(d)}" else clock(t)
         osdBar.progress = if (d > 0) ((t / d) * 1000).toInt() else 0
-    }
-
-    private fun clock(seconds: Double): String {
-        val s = seconds.toLong()
-        return if (s >= 3600) String.format(java.util.Locale.US, "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-        else String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60)
     }
 
     private fun showOsd() {
@@ -476,18 +500,27 @@ class PlayerActivity : Activity() {
 
     // MARK: Loading screen
 
+    /** PlatformLoadingView: the platform's mark, "Opening …" and real load progress on glass. */
     private fun showSplash() {
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = ColorStateList.valueOf(Sapphire.accent(platform.id))
+            progressBackgroundTintList = ColorStateList.valueOf(Sapphire.TEXT_SECONDARY)
+        }
+        splashBar = bar
         val view = FrameLayout(this).apply {
-            setBackgroundColor(Ui.BG)
+            background = BackgroundDrawable(context)
             isClickable = true
-            addView(vertical(14) {
+            addView(vertical(16) {
                 gravity = Gravity.CENTER_HORIZONTAL
-                add(text(Ui.glyph(platform.id), 72f, Ui.tint(platform.id), bold = true).apply { gravity = Gravity.CENTER }, wrap())
-                add(text(platform.name, 36f, bold = true).apply { gravity = Gravity.CENTER }, wrap())
-                add(ProgressBar(context).apply {
-                    isIndeterminate = true
-                    indeterminateTintList = ColorStateList.valueOf(Ui.ACCENT)
-                }, dp(40), dp(40))
+                background = GlassDrawable(context, 28f, Sapphire.accent(platform.id))
+                pad(48, 34)
+                add(FrameLayout(context).apply {
+                    background = CrystalDrawable(context, 26f, Sapphire.accent(platform.id))
+                    addView(BrandIconView(context, platform.id, 66), FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER))
+                }, dp(112), dp(108))
+                add(text("Opening ${platform.name}", 24f, heavy = true), wrap())
+                add(bar, dp(220), dp(6))
             }, FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER))
         }
         splash = view
@@ -499,6 +532,7 @@ class PlayerActivity : Activity() {
     private fun hideSplash() {
         val view = splash ?: return
         splash = null
+        splashBar = null
         firstLoadDone = true
         view.animate().alpha(0f).setDuration(250).withEndAction { root.removeView(view) }.start()
         // Start with something selected, as a TV app does.
@@ -510,9 +544,10 @@ class PlayerActivity : Activity() {
     }
 
     private fun showTip(message: String) {
-        val tip = text(message, 18f).apply {
-            setPadding(dp(24), dp(12), dp(24), dp(12))
-            background = rounded(0xE6151C1D.toInt(), 999, Ui.BORDER, 1)
+        val tip = text(message, 17f, bold = true).apply {
+            pad(24, 13)
+            // Solid, because it can sit over any page or video.
+            background = GradientDrawable().apply { setColor(Sapphire.RAISED); cornerRadius = dp(40).toFloat(); setStroke(dp(1), Color.WHITE) }
         }
         root.addView(tip, FrameLayout.LayoutParams(wrap(), wrap(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(32)
@@ -524,41 +559,43 @@ class PlayerActivity : Activity() {
 
     private fun openMenu() {
         if (menu != null) return
-        val list = vertical(10) {
-            setPadding(dp(32), dp(36), dp(32), dp(36))
+        val list = vertical(8) {
+            setPadding(dp(26), dp(28), dp(26), dp(28))
             add(horizontal(14) {
                 gravity = Gravity.CENTER_VERTICAL
-                add(text(Ui.glyph(platform.id), 30f, Ui.tint(platform.id), bold = true), wrap())
-                add(text(platform.name, 28f, bold = true), wrap())
+                add(BrandIconView(context, platform.id, 44), wrap())
+                add(vertical(4) {
+                    add(text(platform.name, 24f, heavy = true).lines(1))
+                    add(note("QuietFeed menu"))
+                }, 0, wrap(), 1f)
             })
-            add(View(context), match(), dp(8))
-            add(menuRow("Home") { closeMenu(); webView.loadUrl(home) })
-            add(menuRow("Reload") { closeMenu(); reload() })
+            add(View(context), match(), dp(6))
+            add(menuRow("Home", Symbol.HOME) { closeMenu(); webView.loadUrl(home) })
+            bridge.current?.let { add(saveRow(it)) }
+            add(menuRow("Reload", Symbol.RELOAD) { closeMenu(); reload() })
             add(sizeRow())
+            add(sleepRow())
             val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
             if (toggles.isNotEmpty()) {
-                add(text("Filters", 18f, Ui.TEXT_MUTED, bold = true).apply { setPadding(0, dp(16), 0, 0) })
+                add(sectionTitle("Filters", Symbol.SLIDERS).apply { setPadding(0, dp(14), 0, dp(2)) })
                 toggles.forEach { toggle ->
-                    add(switchRow(toggle.title, toggle.detail, { prefs.toggles(platform.id)[toggle.key] ?: toggle.defaultOn }) { on ->
+                    add(switchRow(toggle.title, toggle.detail, isOn = { prefs.toggles(platform.id)[toggle.key] ?: toggle.defaultOn }) { on ->
                         prefs.setToggle(platform.id, toggle.key, on)
                         applyRules()
                     })
                 }
             }
-            add(View(context), match(), dp(8))
-            add(menuRow("Close ${platform.name}") { finish() })
+            add(View(context), match(), dp(6))
+            add(menuRow("Close ${platform.name}", Symbol.CLOSE) { finish() })
         }
-        val panel = ScrollView(this).apply {
-            isFocusable = false
-            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            isFillViewport = true
-            background = GradientDrawable().apply { setColor(Ui.SURFACE) }
+        val panel = PageScroll(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Sapphire.RAISED, Sapphire.BACKGROUND, Color.rgb(236, 230, 255)))
             addView(list)
         }
         val scrim = FrameLayout(this).apply {
-            setBackgroundColor(0x99000000.toInt())
+            setBackgroundColor(Sapphire.alpha(Sapphire.TEXT, 0.45f))
             isClickable = true
-            addView(panel, FrameLayout.LayoutParams(dp(440), match(), Gravity.START))
+            addView(panel, FrameLayout.LayoutParams(dp(430), match(), Gravity.START))
         }
         menu = scrim
         webView.isFocusable = false
@@ -573,31 +610,56 @@ class PlayerActivity : Activity() {
         list.post { if (menu === scrim) actions.firstOrNull()?.requestFocus() }
     }
 
-    private fun sizeLabel() = "Size: " + when (prefs.pageSize(platform.id)) { -1 -> "Smaller"; 1 -> "Larger"; else -> "Standard" }
+    private fun sizeName() = when (prefs.pageSize(platform.id)) { -1 -> "Smaller"; 1 -> "Larger"; else -> "Standard" }
 
     /** Cycles Standard → Larger → Smaller, and reloads the page at the new size. */
-    private fun sizeRow(): View {
-        val row = text(sizeLabel(), 20f, bold = true)
-        row.setPadding(dp(24), dp(16), dp(24), dp(16))
-        row.background = focusBackground(16)
-        row.makeFocusable(1.02f) {
-            val next = when (prefs.pageSize(platform.id)) { 0 -> 1; 1 -> -1; else -> 0 }
-            prefs.setPageSize(platform.id, next)
-            row.text = sizeLabel()
-            applyViewportSettings(webView)
-            pageScript = buildPageScript(currentRules())
-            installScript(webView)
-            webView.reload()
+    private fun sizeRow(): View = valueRow("Size", Symbol.SIZE, { sizeName() }) {
+        val next = when (prefs.pageSize(platform.id)) { 0 -> 1; 1 -> -1; else -> 0 }
+        prefs.setPageSize(platform.id, next)
+        applyViewportSettings(webView)
+        pageScript = buildPageScript(currentRules())
+        installScript(webView)
+        webView.reload()
+    }
+
+    /** Closes the platform when the time runs out, so nothing keeps playing overnight. */
+    private fun sleepRow(): View = valueRow("Sleep timer", Symbol.MOON, { if (sleepMinutes == 0) "Off" else "$sleepMinutes min" }) {
+        sleepMinutes = SLEEP_MINUTES[(SLEEP_MINUTES.indexOf(sleepMinutes) + 1) % SLEEP_MINUTES.size]
+        root.removeCallbacks(sleep)
+        if (sleepMinutes > 0) root.postDelayed(sleep, sleepMinutes * 60_000L)
+    }
+
+    private fun saveRow(video: Video): View {
+        val icon = symbol(Symbol.BOOKMARK)
+        val row = row("", null, icon) {}
+        val label = (row.getChildAt(1) as ViewGroup).getChildAt(0) as TextView
+        fun render() {
+            val saved = library.isSaved(video.id)
+            label.text = if (saved) "Saved to Watch Later" else "Save to Watch Later"
+            row.contentDescription = label.text
+            icon.set(if (saved) Symbol.BOOKMARK_FILL else Symbol.BOOKMARK)
+        }
+        row.makeFocusable(1.01f) {
+            if (library.isSaved(video.id)) library.unsave(video.id) else library.save(video)
+            render()
+        }
+        render()
+        return row
+    }
+
+    private fun valueRow(title: String, icon: Symbol, value: () -> String, onClick: () -> Unit): View {
+        val label = valueLabel(value())
+        val row = row(title, null, symbol(icon), label) {}
+        row.contentDescription = "$title, ${value()}"
+        row.makeFocusable(1.01f) {
+            onClick()
+            label.text = value()
+            row.contentDescription = "$title, ${value()}"
         }
         return row
     }
 
-    private fun menuRow(label: String, onClick: () -> Unit): View =
-        text(label, 20f, bold = true).apply {
-            setPadding(dp(24), dp(16), dp(24), dp(16))
-            background = focusBackground(16)
-            makeFocusable(1.02f, onClick)
-        }
+    private fun menuRow(label: String, icon: Symbol, onClick: () -> Unit): View = row(label, null, symbol(icon), null, onClick)
 
     private fun closeMenu() {
         menu?.let { root.removeView(it) }
@@ -626,24 +688,26 @@ class PlayerActivity : Activity() {
     private fun showError(offline: Boolean) {
         if (errorView != null) return
         splash?.let { root.removeView(it); splash = null; firstLoadDone = true }
+        val retry = button("Try again", Symbol.RELOAD, ButtonKind.PRIMARY) { reload() }
         val panel = vertical(16) {
-            background = rounded(Ui.SURFACE, 24, Ui.BORDER, 1)
-            setPadding(dp(40), dp(32), dp(40), dp(32))
+            background = GlassDrawable(context, 28f, Sapphire.accent(platform.id))
+            pad(44, 34)
             gravity = Gravity.CENTER_HORIZONTAL
-            add(text(if (offline) "You're offline" else "${platform.name} didn't load", 30f, bold = true), wrap())
-            add(text("Check your connection and try again.", 18f, Ui.TEXT_MUTED), wrap())
-            add(horizontal(16) {
-                add(pillButton("Try again", primary = true) { reload() }, wrap())
-                add(pillButton("Close") { finish() }, wrap())
+            add(BrandIconView(context, platform.id, 56), wrap())
+            add(text(if (offline) "You're offline" else "${platform.name} didn't load", 28f, heavy = true), wrap())
+            add(note("Check your connection and try again. Your filters stay on.", 17f), wrap())
+            add(horizontal(14) {
+                add(retry, wrap())
+                add(button("Close") { finish() }, wrap())
             }, wrap())
         }
         val overlay = FrameLayout(this).apply {
-            setBackgroundColor(0xF00C1112.toInt())
+            background = BackgroundDrawable(context)
             addView(panel, FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER))
         }
         errorView = overlay
         root.addView(overlay, FrameLayout.LayoutParams(match(), match()))
-        panel.post { ((panel.getChildAt(2) as ViewGroup).getChildAt(0)).requestFocus() }
+        panel.post { retry.requestFocus() }
     }
 
     private fun hideError() {
@@ -657,6 +721,7 @@ class PlayerActivity : Activity() {
     private inner class Chrome : WebChromeClient() {
         override fun onProgressChanged(view: WebView, newProgress: Int) {
             progress.progress = newProgress
+            splashBar?.progress = newProgress
             progress.visibility = if (firstLoadDone && newProgress < 100) View.VISIBLE else View.GONE
         }
 
@@ -727,17 +792,21 @@ class PlayerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        openedAt = System.currentTimeMillis()
         if (::webView.isInitialized) webView.onResume()
     }
 
     override fun onPause() {
         if (::webView.isInitialized) webView.onPause()
         CookieManager.getInstance().flush()
+        if (::experience.isInitialized && openedAt > 0) usage.add(platform.id, openedAt)
+        openedAt = 0
         super.onPause()
     }
 
     override fun onDestroy() {
         if (::webView.isInitialized) {
+            root.removeCallbacks(sleep)
             root.removeView(webView)
             webView.destroy()
         }
