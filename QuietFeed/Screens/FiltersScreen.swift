@@ -71,6 +71,7 @@ struct FiltersScreen: View {
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
+            .inactiveTabAccessibilityGate()
             // A hard top edge: with the soft edge, preset rows showed through the pinned search field and
             // overlapped its placeholder (simulator pass, iPhone 18 Pro).
             .scrollEdgeEffectStyle(.hard, for: .top)

@@ -201,6 +201,16 @@ struct HomeScreen: View {
         #endif
     }
 
+    private func featuredTitle(_ title: String, _ style: Font.TextStyle, lines: Int) -> some View {
+        Text(verbatim: title)
+            .font(.system(style, design: .default, weight: .black))
+            .textCase(.uppercase).kerning(0.6)
+            .lineLimit(lines)
+            .minimumScaleFactor(lines > 1 ? 0.8 : 1)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     @ViewBuilder private func heroArtwork(_ item: PlaybackHistoryItem?) -> some View {
         #if os(iOS)
         if liveWhale, channel == .watch,
@@ -281,12 +291,16 @@ struct HomeScreen: View {
                 .padding(.top, isSearchPresented ? 0 : -14)
             HStack(alignment: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    // Featured title in the reference's heavy uppercase display style.
-                    Text(item?.title ?? "Sapphire")
-                        .font(.system(.largeTitle, design: .default, weight: .black))
-                        .textCase(.uppercase).kerning(0.6).lineLimit(1)
-                        .minimumScaleFactor(0.55)
-                        .accessibilityLabel(Text(item?.title ?? "Sapphire"))
+                    // Featured title in the reference's heavy uppercase display style. Long titles did not fit
+                    // one line even at the old 0.55 scale ("A SHORT VIDEO TO CONT…", simulator), so the size
+                    // steps down and the last resort wraps to two lines.
+                    let title = item?.title ?? String(localized: "Sapphire")
+                    ViewThatFits(in: .horizontal) {
+                        featuredTitle(title, .largeTitle, lines: 1)
+                        featuredTitle(title, .title, lines: 1)
+                        featuredTitle(title, .title2, lines: 1)
+                        featuredTitle(title, .title2, lines: 2)
+                    }
                     if item == nil {
                         Text(channelApps.first.map { "Open " + $0.name } ?? "Manage platforms")
                             .font(.subheadline).foregroundStyle(ObsidianGlass.secondaryText)
@@ -682,6 +696,7 @@ struct HomeScreen: View {
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
+            .inactiveTabAccessibilityGate()
             // The floating dock overlays the tab's page (UIKit hosts it outside this page's safe area), so the
             // scroll content reserves its height, plus the mini-player's when one is showing, so the last row can
             // scroll fully above both.

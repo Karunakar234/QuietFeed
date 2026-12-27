@@ -1,5 +1,9 @@
 # Project State
 
+## Simulator pass: six tabs, hero, hidden-tab accessibility (2026-12-27)
+
+The six-tab dock, Library tab and sheet, scroll preservation, cloud-city islands and the rim progress track were checked in the simulator with demo data. Two defects were found and fixed: hidden tabs leaked into the accessibility tree, and long hero titles truncated. The Swift test runner cannot connect on this Mac (`testmanagerd` socket missing), so recent "passed" results are unconfirmed; see TEST_STATUS. Disk space was freed (about 33 GB) by removing outdated iOS DeviceSupport symbols, with owner approval.
+
 ## Cloud-city islands (2026-12-26)
 
 The hero islands now read as green cloud cities in offscreen renders (layered stone, grass, trees, spired towers, waterfalls). The stone keeps a lavender haze cast. The progress track now follows the platform rim (offscreen composite). Still open on Home: the whale is stylized, and device-tilt parallax can shift the scene a few points off the static track. Simulator check pending.

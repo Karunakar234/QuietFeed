@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Hidden tabs and long hero titles (2026-12-27)
+
+Tabs kept alive behind the active one no longer reach VoiceOver: each tab's navigation stack is hidden and vends no accessibility children while inactive. Long featured titles on Home step down in size and wrap to two lines instead of truncating.
+
 ## Hero progress on the platform rim (2026-12-26)
 
 With the live hero, the Home progress track and pearl scrubber now run along the glass platform's front rim, projected from the scene's camera, and only a 44 pt band along it takes drags. The still artwork keeps the shallow curve.

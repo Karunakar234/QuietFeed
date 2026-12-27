@@ -127,6 +127,7 @@ struct GlassScreen<Content: View>: View {
                 .frame(maxWidth: 720)
                 .frame(maxWidth: .infinity)
             }
+            .inactiveTabAccessibilityGate()
             .background { ObsidianGlassBackground() }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.large)
@@ -682,6 +683,81 @@ extension EnvironmentValues {
     /// (kept-alive pages get no `onDisappear`). Set by `MainTabs`.
     @Entry var isActiveAppTab = true
 }
+
+extension View {
+    /// Apply to the root content inside a main tab's `NavigationStack`. Kept-alive tabs sit behind the active
+    /// one, and `.accessibilityHidden` outside the stack does not reach its UIKit-hosted content or bar
+    /// (simulator hierarchy, 2026-12-26), so this hides the whole navigation controller from VoiceOver.
+    func inactiveTabAccessibilityGate() -> some View {
+        modifier(InactiveTabAccessibilityGate())
+    }
+}
+
+private struct InactiveTabAccessibilityGate: ViewModifier {
+    @Environment(\.isActiveAppTab) private var isActive
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        // Inside the stack, SwiftUI's own flag reaches the content's hosting controller.
+        content.accessibilityHidden(!isActive).background {
+            NavigationAccessibilityGate(hidden: !isActive)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+#if os(iOS)
+private struct NavigationAccessibilityGate: UIViewRepresentable {
+    let hidden: Bool
+
+    func makeUIView(context: Context) -> GateView { GateView() }
+
+    func updateUIView(_ view: GateView, context: Context) {
+        view.hidesNavigation = hidden
+    }
+
+    final class GateView: UIView {
+        var hidesNavigation = false { didSet { if hidesNavigation != oldValue { apply() } } }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+
+        /// The nearest navigation controller up the responder chain owns both the content and the bar.
+        /// `accessibilityElementsHidden` alone was ignored: SwiftUI's host still listed the stack's elements
+        /// (simulator hierarchy), so the stack's view is also hidden. The page is already at zero opacity.
+        private func apply() {
+            var responder: UIResponder? = self
+            while let current = responder {
+                if let navigation = current as? UINavigationController {
+                    navigation.view.isHidden = hidesNavigation
+                    // SwiftUI's accessibility tree ignored the hidden flags on the hosted stack (simulator
+                    // hierarchy listed its bar and Form rows), so the containers also vend no children.
+                    let children: [Any]? = hidesNavigation ? [] : nil
+                    for view in [navigation.view, navigation.view.superview, navigation.navigationBar] {
+                        view?.accessibilityElementsHidden = hidesNavigation
+                        view?.accessibilityElements = children
+                    }
+                    return
+                }
+                responder = current.next
+            }
+        }
+    }
+}
+#endif
 
 /// Filter protection across switched-on platforms, from the person's own filter switches. Text carries the
 /// state, so it never depends on colour alone.

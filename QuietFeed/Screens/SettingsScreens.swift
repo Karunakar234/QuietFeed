@@ -869,6 +869,7 @@ struct SettingsScreen: View {
                         .foregroundStyle(Theme.color.textMuted)
                 }
             }
+            .inactiveTabAccessibilityGate()
             .scrollContentBackground(.hidden)
             .contentMargins(.bottom, Layout.floatingTabBarClearance, for: .scrollContent)
             .background { ObsidianGlassBackground() }

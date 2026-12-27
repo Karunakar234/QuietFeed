@@ -1,5 +1,15 @@
 # Test Status
 
+## Sapphire simulator pass and test-runner correction (2026-12-26/27)
+
+- **Correction:** from 22:48 on 2026-12-26, every `RunSomeTests` run failed to reach the test runner (`testmanagerd` socket missing on the Mac), and Xcode reported earlier results as "Passed". Treat the "13 `SapphireHeroQualityTests` passed" entries below as unconfirmed. The two rim tests have never run. Restart Xcode (or the Mac) and run ⌘U.
+- **Simulator (iPhone 18 Pro, `--obsidian-demo`, owner-approved):**
+  - Six-tab dock: all six tabs open their own screens, with no UIKit "More" list. Library as a tab has no Done button; from Profile → Saved Library it opens as a sheet with Done. Filters keeps its scroll position across tab switches. Pass.
+  - Hidden tabs leaked into the accessibility hierarchy (other tabs' bars, Form rows and Home's Resume button). Fixed with `inactiveTabAccessibilityGate()`; after the fix, Stats, Settings and Home each expose only their own content and the dock, and Settings rows still work. Pass.
+  - Live hero: the cloud-city islands show, and the progress track and pearl run along the platform rim, with Play at the rim's right end. Pass.
+  - Long featured titles were truncated ("A SHORT VIDEO TO CONT…"). They now step down in size and wrap to two lines, with one accessibility element. Pass.
+- **Not checked:** real VoiceOver, waterfalls (not seen at phone size), the dock pill's 1–2 s highlight lag (seen once), and the provider headers.
+
 ## Hero progress on the platform rim (2026-12-26)
 
 - **Build:** app and test targets succeeded.

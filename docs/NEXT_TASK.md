@@ -1,8 +1,10 @@
 # Next Task
 
-## Verify the six-tab dock (2026-12-26)
+## Restore the test runner, then provider headers (2026-12-27)
 
-In the simulator: switch through all six tabs, confirm no "More" list, that each tab keeps its scroll position, that the Home whale pauses on other tabs and resumes on Home, that opening a provider from the Library tab shows it over Home, and that Library from Profile and deep links still shows Done. Check VoiceOver only reaches the visible tab. Also look at the new cloud-city islands and the rim progress track in the live hero with a real history item (drag the pearl, then Play); both were checked only offscreen. Run the two new `SapphireHeroQualityTests` rim tests, which did not run this session. The system volume has about 2 GB free; ask the owner to free more space if Xcode cannot write simulator logs.
+1. Quit and reopen Xcode (or restart the Mac) so `testmanagerd` comes back, then run ⌘U, or at least `SapphireHeroQualityTests` including the two rim tests. Record real results in TEST_STATUS.
+2. Check whether the dock's highlight pill lags 1–2 s behind a tab tap on first visit; if it does, look at first-visit page build cost.
+3. Continue with the provider chrome verification below.
 
 ## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 

@@ -527,7 +527,7 @@ struct MainTabs: View {
         case .filters: FiltersScreen()
         case .blocking: BlockingScreen()
         case .stats: StatsScreen()
-        case .library: NavigationStack { SavedLibraryScreen() }
+        case .library: NavigationStack { SavedLibraryScreen().inactiveTabAccessibilityGate() }
         case .settings: SettingsScreen()
         }
     }
