@@ -25,7 +25,7 @@ You need a computer on the same network as the TV, a free Samsung account, and T
 3. In **Certificate Manager** create a **Samsung** certificate (type TV). It reads the connected TV's ID.
 4. **File → Import → Tizen → Tizen Project**, choose this folder, then **Run As → Tizen Web Application**.
 
-A certificate only works for the TVs it was made for, so there is no ready-to-install file to download.
+A certificate only works for the TVs it was made for. `releases/QuietFeed-SamsungTV.wgt` is therefore unsigned: Apps2Samsung (https://github.com/Apps2Samsung/Apps2Samsung/releases) can sign and install it for your TV without Tizen Studio.
 
 ## Install the YouTube module
 
@@ -36,6 +36,8 @@ A certificate only works for the TVs it was made for, so there is no ready-to-in
 The remote's **green** button opens QuietFeed's menu (press the 123/colour button first on remotes without colour keys).
 
 After changing `src/`, the shared filter engine or `History.js`, run `node build.js`.
+
+After changing the app, rebuild the package from this folder: `zip -rX releases/QuietFeed-SamsungTV.wgt config.xml index.html icon.png css js images`.
 
 ## How it finds apps
 
