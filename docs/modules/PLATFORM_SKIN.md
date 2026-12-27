@@ -649,3 +649,7 @@ Facebook defaults to a compact QuietFeed header with Back, page actions and Clos
 ## Back control removed (2026-12-27)
 
 Owner request: QuietFeed draws no Back control anywhere (header capsule, `FacebookHeader`, `FloatingControls`, video and Reels overlays). Earlier entries that mention Back describe the history. Back navigation is the web view's edge swipe; floating controls are Close only (long-press Close for page actions still works).
+
+## One footer style (2026-12-27)
+
+Owner request: `PlatformNavigationBar` has a single style that copies the Home dock (`ObsidianFloatingTabBar`), and `floatingFooterBottomInset` puts it where the Home dock sits on every app (14 pt above the screen's bottom edge). The earlier `labeled`, `capsule` and `glassLabeled` styles and the YouTube classic footer position are gone; YouTube still reserves the footer's height below the page. Apps without verified tabs show `PlatformTabs.FooterAction` (Home, Search, Save, Filters), which use only QuietFeed actions, never provider routes.

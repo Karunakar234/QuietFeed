@@ -998,6 +998,37 @@ enum PlatformTabs {
         allTabs(for: platformID).filter { includeCandidates || $0.isVerified }
     }
 
+    /// QuietFeed's own footer actions, for providers without verified tabs (owner choice, 2026-12-27).
+    /// Each works on any site without a provider route: the start page, QuietFeed's search panel,
+    /// Save to the Saved Library, and Filters.
+    enum FooterAction: String, CaseIterable, Identifiable {
+        case home, search, save, filters
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .home: "Home"
+            case .search: "Search"
+            case .save: "Save"
+            case .filters: "Filters"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .home: "house"
+            case .search: "magnifyingglass"
+            case .save: "bookmark"
+            case .filters: "slider.horizontal.3"
+            }
+        }
+    }
+
+    /// Whether `url` is the provider's start page (`base`), ignoring a trailing slash and the query.
+    static func isStartPage(_ url: URL?, base: URL) -> Bool {
+        guard let url, url.host()?.lowercased() == base.host()?.lowercased() else { return false }
+        func trimmed(_ path: String) -> String { path.hasSuffix("/") ? String(path.dropLast()) : path }
+        return trimmed(url.path()) == trimmed(base.path())
+    }
+
     /// Social providers navigate inside the current page, keeping its account, session and Back history.
     /// YouTube and YouTube Music keep their existing behavior (a fresh page through the session).
     static func navigatesInPlace(_ platformID: String) -> Bool {

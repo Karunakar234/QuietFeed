@@ -9,7 +9,8 @@
    Also: when scrolling hides the header on the home feed, page content runs under the status bar. Check status-bar readability there, and check that the hidden header's Close leaves the accessibility tree. The header did not hide on the full player.
 2. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
 3. Back button removal (2026-12-27): in the simulator, check that edge swipe goes back on a feed, a video page and Facebook Reels, and that Close-only floating controls look right.
-4. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
+4. Unified footer (2026-12-27): in the simulator, compare each provider footer with the Home dock (same height, width, position). Check that the generic footer (Home, Search, Save, Filters) does not cover provider bottom bars on TikTok, Spotify and streaming sites, and that YouTube pages still end above it.
+5. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
 
 ## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 

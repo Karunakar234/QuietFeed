@@ -1,6 +1,10 @@
 # Development Changelog
 
 
+## Every app's footer matches the Home dock (2026-12-27)
+
+Owner request: `PlatformNavigationBar` now has one style, the Home dock's (`ObsidianFloatingTabBar`): Sapphire capsule (radius 32, 27 without labels), icon over label, gradient selected pill, plain panel under Reduce Transparency, Increase Contrast or reduced effects, 640 pt max width. It also sits at the same height on every app, 14 pt above the screen's bottom edge, including YouTube and YouTube Music. The Facebook glass and Instagram icon-only styles are gone. Apps without verified provider tabs (X, Reddit, Threads, LinkedIn, TikTok, Spotify and the streaming services) now get QuietFeed's own footer: Home (start page), Search (QuietFeed's search panel), Save and Filters (`PlatformTabs.FooterAction`). The footer still hides on video pages, while typing, and in the opt-in immersive layout.
+
 ## No Back button in provider pages (2026-12-27)
 
 Owner request: QuietFeed no longer draws a Back control in any provider page. The shared header capsule (`WebTopBar`), `FacebookHeader`, the floating controls (`FloatingControls`, now Close only) and the chevron over video pages and Facebook Reels are gone. Going back uses the web view's edge-swipe gesture (`allowsBackForwardNavigationGestures`). Forward and every other control are unchanged.

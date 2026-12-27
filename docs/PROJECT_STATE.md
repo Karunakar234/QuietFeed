@@ -1,6 +1,10 @@
 # Project State
 
 
+## One footer for every app (2026-12-27)
+
+Every provider footer is now the Home dock's capsule, at the same position. Apps without verified tabs get Home, Search, Save and Filters. Builds and tests pass; the look on each provider (especially pages with their own bottom bar, such as TikTok and Spotify, now under a QuietFeed footer) is unchecked in the simulator.
+
 ## Back button removed (2026-12-27)
 
 Owner request: no provider page shows a QuietFeed Back button; edge swipe is the only way back. Consequences to watch: Facebook Reels had Back as its only control (leave by swipe or the footer), and a single shared item no longer has "Back to chat". The floating controls are Close only, inside slots sized for two buttons; their look is unchecked in the simulator.

@@ -462,6 +462,20 @@ import UIKit
         #expect(PlatformTabs.activeTabID(for: "youtube", url: nil) == nil)
     }
 
+    /// Owner choice (2026-12-27): apps without verified tabs get QuietFeed's own footer actions.
+    @Test func appsWithoutProviderTabsGetQuietFeedFooterActions() {
+        #expect(PlatformTabs.FooterAction.allCases.map(\.id) == ["home", "search", "save", "filters"])
+        #expect(Set(PlatformTabs.FooterAction.allCases.map(\.title)).count == 4)
+        let base = URL(string: "https://www.reddit.com/")!
+        #expect(PlatformTabs.isStartPage(URL(string: "https://www.reddit.com"), base: base))
+        #expect(PlatformTabs.isStartPage(URL(string: "https://WWW.reddit.com/?feed=home"), base: base))
+        #expect(!PlatformTabs.isStartPage(URL(string: "https://www.reddit.com/r/popular/"), base: base))
+        #expect(!PlatformTabs.isStartPage(URL(string: "https://old.reddit.com/"), base: base))
+        #expect(!PlatformTabs.isStartPage(nil, base: base))
+        let feed = URL(string: "https://www.linkedin.com/feed/")!
+        #expect(PlatformTabs.isStartPage(URL(string: "https://www.linkedin.com/feed"), base: feed))
+    }
+
     /// QF-SOCIAL-010: other providers' tabs are candidates until checked signed in, so no unverified bar ships.
     @Test func candidateFootersStayHiddenUntilVerified() {
         for id in ["facebook", "x", "reddit", "threads", "linkedin"] {

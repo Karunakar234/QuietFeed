@@ -1,6 +1,12 @@
 # Test Status
 
 
+## Unified footer (2026-12-27)
+
+- **Build:** app and test targets built.
+- **Swift:** `PlatformTabsTests` and `PlatformOverflowRulesTests` passed 29/29, including the new `appsWithoutProviderTabsGetQuietFeedFooterActions`; the console log shows a real run.
+- **Not run:** simulator, VoiceOver, JS suite (no scripts changed).
+
 ## Back button removal (2026-12-27)
 
 - **Build:** app and test targets built.
