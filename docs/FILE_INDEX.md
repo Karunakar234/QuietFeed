@@ -20,7 +20,8 @@ CarPlay audio: [CARPLAY](modules/CARPLAY.md), `QuietFeed/App/CarPlayIntegration.
 - `Screens/UniversalLibraryScreen.swift`, `SavedLibraryScreen.swift` — current and legacy library views.
 - `Screens/FiltersScreen.swift`, `ControlCenterScreens.swift`, `SettingsScreens.swift` — Filters, Blocking, Stats, Settings/accounts.
 - `Screens/BrowserSessionScreens.swift`, `AutomationCenterScreen.swift`, `OnboardingFlow.swift` — session, native integration, onboarding.
-- `Theme/ObsidianGlass.swift`, `Theme.swift`, `Primitives.swift` — design tokens and components.
+- `Theme/ObsidianGlass.swift`, `Theme.swift`, `Primitives.swift` — design tokens and general components.
+- `Theme/UnifiedFooter.swift`, `UnifiedFooterItem.swift`, `UnifiedFooterMetrics.swift`, `UnifiedFooterStyle.swift` — the only footer renderer, item model, geometry and Sapphire placement/style shared by native tabs and providers.
 
 ## Browser, playback, filters
 

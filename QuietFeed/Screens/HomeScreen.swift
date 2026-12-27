@@ -700,7 +700,7 @@ struct HomeScreen: View {
             // The floating dock overlays the tab's page (UIKit hosts it outside this page's safe area), so the
             // scroll content reserves its height, plus the mini-player's when one is showing, so the last row can
             // scroll fully above both.
-            .contentMargins(.bottom, Layout.floatingTabBarClearance + (session.isMinimized ? HomeScreen.miniPlayerClearance : 0),
+            .contentMargins(.bottom, UnifiedFooterMetrics.scrollContentClearance + (session.isMinimized ? HomeScreen.miniPlayerClearance : 0),
                             for: .scrollContent)
             .contentMargins(.top, 0, for: .scrollContent)
             .scrollDismissesKeyboard(.interactively)

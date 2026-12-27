@@ -235,21 +235,28 @@ struct MiniPlayerLayout: Equatable, Sendable {
         let compact: Bool
         let showsTimes: Bool
 
-        init(bounds: CGSize, keyboard: Bool, largeText: Bool) {
+        init(bounds: CGSize, keyboard: Bool, largeText: Bool,
+             footerShowsLabels: Bool = true, safeAreaBottom: CGFloat = 0) {
             let width = bounds.width.isFinite ? max(0, bounds.width) : 0
             let height = bounds.height.isFinite ? max(0, bounds.height) : 0
             let margin = min(12, width / 12)
             let available = max(0, width - 2 * margin)
             // Keep navigation clear whenever space permits. Release top clearance
             // first when a keyboard or a short multitasking window reduces height.
-            let bottom = min(keyboard ? 8 : 84, max(0, height - 96))
+            let footerClearance = UnifiedFooterMetrics.contentClearance(
+                showsLabels: footerShowsLabels,
+                safeAreaBottom: safeAreaBottom,
+                hasMiniPlayer: true
+            )
+            let bottom = min(keyboard ? UnifiedFooterMetrics.miniPlayerGap : footerClearance,
+                             max(0, height - 96))
             let top = min(110, max(0, height - bottom - 120))
             insets = Insets(top: top, leading: margin, bottom: bottom, trailing: margin)
             let preferred = min(240, max(184, width * 0.30))
             let room = max(0, height - top - bottom)
             video = MiniPlayerLayout.size(preferredWidth: preferred,
                                           availableWidth: min(available, room * MiniPlayerLayout.aspectRatio))
-            let dockWidth = min(540, available)
+            let dockWidth = min(UnifiedFooterMetrics.maximumWidth, available)
             let wantsStack = largeText || dockWidth < 360
             let dockRoom = max(0, height - bottom)
             let dockHeight: CGFloat = wantsStack ? (largeText ? 184 : 144) : 96

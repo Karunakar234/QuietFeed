@@ -188,13 +188,43 @@ import Testing
         let tablet = CGSize(width: 1024, height: 768)
         let wide = MiniPlayerLayout.Window(bounds: tablet, keyboard: false, largeText: false)
         #expect(wide.video.width == 240)
-        #expect(wide.dock.width == 540)
+        #expect(wide.dock.width == UnifiedFooterMetrics.maximumWidth)
         #expect(!wide.stacked && !wide.compact)
         #expect(MiniPlayerLayout.Window(bounds: tablet, keyboard: false, largeText: true).stacked)
         let narrow = MiniPlayerLayout.Window(bounds: CGSize(width: 320, height: 640), keyboard: false, largeText: false)
         #expect(narrow.stacked && narrow.showsTimes)
         let short = MiniPlayerLayout.Window(bounds: CGSize(width: 320, height: 120), keyboard: true, largeText: true)
         #expect(short.compact && !short.showsTimes)
+    }
+
+    @Test func dockClearanceTracksUnifiedFooterAndKeyboardVisibility() {
+        let bounds = CGSize(width: 393, height: 852)
+        let labeled = MiniPlayerLayout.Window(
+            bounds: bounds,
+            keyboard: false,
+            largeText: false,
+            footerShowsLabels: true,
+            safeAreaBottom: 34
+        )
+        #expect(labeled.insets.bottom == 86)
+
+        let compact = MiniPlayerLayout.Window(
+            bounds: bounds,
+            keyboard: false,
+            largeText: true,
+            footerShowsLabels: false,
+            safeAreaBottom: 34
+        )
+        #expect(compact.insets.bottom == 76)
+
+        let keyboard = MiniPlayerLayout.Window(
+            bounds: bounds,
+            keyboard: true,
+            largeText: false,
+            footerShowsLabels: true,
+            safeAreaBottom: 34
+        )
+        #expect(keyboard.insets.bottom == UnifiedFooterMetrics.miniPlayerGap)
     }
 
     @Test func miniPlayerSizingAndClampingStayInsideSafeBounds() {

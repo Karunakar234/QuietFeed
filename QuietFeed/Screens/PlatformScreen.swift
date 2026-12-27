@@ -183,15 +183,17 @@ struct PlatformScreen: View {
     /// The home-indicator area. The page runs under it, but the floating footer stops just above the
     /// indicator, at the same 14 pt from the screen edge as Home's tab bar.
     @State private var homeIndicatorHeight: CGFloat = 0
-    private var floatingFooterBottomInset: CGFloat {
+    private var footerSafeAreaBottom: CGFloat {
         #if canImport(UIKit)
-        let bottom = max(homeIndicatorHeight, model?.webView.window?.safeAreaInsets.bottom ?? 0)
+        max(homeIndicatorHeight, model?.webView.window?.safeAreaInsets.bottom ?? 0)
         #else
-        let bottom = homeIndicatorHeight
+        homeIndicatorHeight
         #endif
+    }
+    private var floatingFooterBottomInset: CGFloat {
         // Every app's footer sits where the Home dock does: 14 pt above the screen's bottom edge, just
         // above the home indicator (Space.s4 on devices without one). See `RootView`'s tab bar inset.
-        return bottom > 0 ? min(14, bottom) : Space.s4
+        UnifiedFooterMetrics.bottomDistance(safeAreaBottom: footerSafeAreaBottom)
     }
     /// YouTube and YouTube Music keep the header, footer and scrolling behaviour they had before the
     /// QF-SOCIAL-073…077 chrome changes (reverted at the person's request).
@@ -651,8 +653,14 @@ struct PlatformScreen: View {
             let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled || switchControlEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
-            let window = MiniPlayerLayout.Window(bounds: geo.size, keyboard: isKeyboardVisible,
-                                                 largeText: dynamicTypeSize.isAccessibilitySize)
+            let footerShowsLabels = !dynamicTypeSize.isAccessibilitySize && geo.size.height >= geo.size.width
+            let window = MiniPlayerLayout.Window(
+                bounds: geo.size,
+                keyboard: isKeyboardVisible,
+                largeText: dynamicTypeSize.isAccessibilitySize,
+                footerShowsLabels: footerShowsLabels,
+                safeAreaBottom: footerSafeAreaBottom
+            )
             let miniSize = window.video
             // Keep QuietFeed's native browser controls available during normal browsing.
             // Only true fullscreen video hides app chrome.
@@ -808,7 +816,8 @@ struct PlatformScreen: View {
                             // Hidden while typing so it does not cover a comment composer.
                             // No tab bar over any video page, Facebook Reels included; Back is the way out.
                             if !platformTabs.isEmpty && !isKeyboardVisible && !isVideoPage {
-                                PlatformNavigationBar(items: platformTabs)
+                                UnifiedFooter(items: platformTabs)
+                                    .unifiedFooterPlacement(safeAreaBottom: footerSafeAreaBottom)
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
                                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
                                         if !chromeHidden { overlayFooterTop = $0 }
@@ -820,7 +829,6 @@ struct PlatformScreen: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, floatingFooterBottomInset)
                         .background {
                             if isFacebookAppStyle && !isFacebookReels && !isKeyboardVisible && !platformTabs.isEmpty {
                                 LinearGradient(colors: [Color.clear, .white.opacity(0.68), ObsidianGlass.background],
@@ -1136,7 +1144,7 @@ struct PlatformScreen: View {
 
     /// The provider destinations in QuietFeed's bottom navigation: verified tabs, plus candidates in DEBUG with
     /// `-QFCandidateFooters` (QF-SOCIAL-010).
-    private var platformTabs: [PlatformNavigationBar.Item] {
+    private var platformTabs: [UnifiedFooterItem] {
         if isInstagramAppStyle {
             // Instagram's app tab bar. Tabs press Instagram's own links (Hide Explore sends Search to Instagram's
             // search page). Reels is always offered; while Hide Reels is on it explains the filter instead of
@@ -1147,7 +1155,7 @@ struct PlatformScreen: View {
                 ? "profile" : PlatformTabs.activeInstagramDestinationID(for: model?.currentURL)
             return PlatformTabs.instagramDestinations.compactMap { destination in
                 if destination.paths.isEmpty && !found.contains(destination.id) { return nil }
-                return PlatformNavigationBar.Item(id: destination.id, title: destination.title, symbol: destination.symbol,
+                return UnifiedFooterItem(id: destination.id, title: destination.title, symbol: destination.symbol,
                                                   isActive: destination.id == active,
                                                   imageURL: destination.id == "profile" ? model?.instagramAvatarURL : nil) {
                     if destination.id == "reels" && reelsBlocked {
@@ -1164,9 +1172,9 @@ struct PlatformScreen: View {
             let active = PlatformTabs.facebookFooterSelection(for: model?.facebookActiveDestinationID)
             let pinned = PlatformTabs.facebookFooterIDs(stored: facebookFooterStored)
             let badges = model?.facebookBadges ?? [:]
-            var items: [PlatformNavigationBar.Item] = pinned.compactMap { id in
+            var items: [UnifiedFooterItem] = pinned.compactMap { id in
                 guard let destination = PlatformTabs.facebookDestinations.first(where: { $0.id == id }) else { return nil }
-                return PlatformNavigationBar.Item(
+                return UnifiedFooterItem(
                     id: destination.id,
                     title: destination.footerTitle,
                     symbol: destination.symbol,
@@ -1179,7 +1187,7 @@ struct PlatformScreen: View {
             }
             // The header's bell always shows Notifications, so More never counts it a second time.
             let menuBadge = badges.filter { !pinned.contains($0.key) && $0.key != "notifications" }.values.reduce(0, +)
-            items.append(PlatformNavigationBar.Item(
+            items.append(UnifiedFooterItem(
                 id: "menu", title: "More", symbol: "line.3.horizontal",
                 // Like iOS's More tab: selected on any recognized page that has no tab of its own.
                 isActive: active.map { !pinned.contains($0) } ?? false,
@@ -1200,7 +1208,7 @@ struct PlatformScreen: View {
                 case .search: showSearch
                 case .save, .filters: false
                 }
-                return PlatformNavigationBar.Item(id: action.id, title: action.title, symbol: action.symbol,
+                return UnifiedFooterItem(id: action.id, title: action.title, symbol: action.symbol,
                                                   isActive: isActive) {
                     switch action {
                     case .home:
@@ -1216,7 +1224,7 @@ struct PlatformScreen: View {
         let active = PlatformTabs.activeTabID(for: platform.id, url: model?.currentURL, includeCandidates: candidates)
         let inPlace = PlatformTabs.navigatesInPlace(platform.id)
         return providerTabs.map { tab in
-            PlatformNavigationBar.Item(id: tab.id, title: tab.title, symbol: tab.symbol, isActive: tab.id == active) {
+            UnifiedFooterItem(id: tab.id, title: tab.title, symbol: tab.symbol, isActive: tab.id == active) {
                 if inPlace {
                     // Same page, account and Back history: Back from a tab returns where the person was.
                     model?.open(tab.url)
@@ -2460,131 +2468,6 @@ private enum FacebookGlass {
     static let border = ObsidianGlass.hairline
 }
 
-/// The floating platform navigation. Every app's footer is the Home screen's dock (`ObsidianFloatingTabBar`):
-/// the same Sapphire capsule, icon-over-label tabs, selected pill, width and position. Items are supplied
-/// by the platform screen, so the bar never decides destinations.
-private struct PlatformNavigationBar: View {
-    struct Item: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        var isActive = false
-        /// A profile picture shown in place of the symbol (Instagram's account tab); the symbol stays as placeholder.
-        var imageURL: URL? = nil
-        /// The provider's own unread count (Facebook's tabs); nil or zero shows none.
-        var badge: Int? = nil
-        let action: () -> Void
-
-        var accessibilityTitle: String {
-            guard let text = PlatformTabs.facebookBadgeText(badge ?? 0) else { return title }
-            return "\(title), \(text) new"
-        }
-    }
-
-    let items: [Item]
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
-    @Namespace private var selectedPill
-
-    // Same rules as the Home dock.
-    private var plain: Bool { reducedEffects || reduceTransparency || contrast == .increased }
-    private var showsLabels: Bool { !dynamicTypeSize.isAccessibilitySize && verticalSizeClass != .compact }
-
-    var body: some View {
-        Group {
-            if plain {
-                controls
-                    .background(ObsidianGlass.panel, in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(ObsidianGlass.primaryText, lineWidth: 1)
-                            .allowsHitTesting(false)
-                    }
-            } else {
-                controls.sapphireDock(cornerRadius: showsLabels ? 32 : 27)
-            }
-        }
-        .animation(reduceMotion || plain ? nil : .spring(response: 0.28, dampingFraction: 0.85),
-                   value: items.map(\.isActive))
-        .sensoryFeedback(.selection, trigger: items.firstIndex { $0.isActive })
-        .frame(maxWidth: Layout.floatingTabBarMaxWidth)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, Space.s12)
-        .padding(.top, Space.s4)
-    }
-
-    private var controls: some View {
-        HStack(spacing: 1) {
-            ForEach(items) { item in
-                Button(action: item.action) { label(item) }
-                    .accessibilityLabel(item.accessibilityTitle)
-                    .accessibilityAddTraits(item.isActive ? .isSelected : [])
-            }
-        }
-        .buttonStyle(.plain)
-        .padding(5)
-    }
-
-    private func label(_ item: Item) -> some View {
-        VStack(spacing: 2) {
-            icon(item)
-                .overlay(alignment: .topTrailing) {
-                    if let text = PlatformTabs.facebookBadgeText(item.badge ?? 0) {
-                        FacebookBadge(text: text).offset(x: 12, y: -7)
-                    }
-                }
-                .accessibilityHidden(true)
-            if showsLabels {
-                Text(item.title)
-                    .font(.caption2.weight(item.isActive ? .bold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .foregroundStyle(item.isActive ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
-        .frame(minWidth: Layout.minTap, maxWidth: .infinity, minHeight: showsLabels ? 54 : Layout.minTap)
-        .background {
-            if item.isActive {
-                if plain {
-                    Capsule().strokeBorder(ObsidianGlass.cyan, lineWidth: 2)
-                } else {
-                    Capsule()
-                        .fill(LinearGradient(colors: [.white.opacity(0.88), ObsidianGlass.electricBlue.opacity(0.12),
-                                                      .white.opacity(0.64)], startPoint: .top, endPoint: .bottom))
-                        .overlay { Capsule().strokeBorder(SpatialCard.spectrum, lineWidth: 1) }
-                        .shadow(color: ObsidianGlass.electricBlue.opacity(0.15), radius: 4, y: 2)
-                        .matchedGeometryEffect(id: "selected", in: selectedPill)
-                }
-            }
-        }
-        .contentShape(Rectangle())
-    }
-
-    @ViewBuilder private func icon(_ item: Item) -> some View {
-        let symbol = Image(systemName: item.symbol)
-            .symbolVariant(item.isActive ? .fill : .none)
-            .font(.system(size: 19, weight: item.isActive ? .semibold : .regular))
-        if let url = item.imageURL {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                symbol
-            }
-            .frame(width: 24, height: 24)
-            .clipShape(Circle())
-            // Selected: a cyan ring, matching the selected tab's colour.
-            .overlay {
-                if item.isActive { Circle().strokeBorder(ObsidianGlass.cyan, lineWidth: 2) }
-            }
-        } else {
-            symbol
-        }
-    }
-}
-
 /// Platform search as a glass bar beneath the header: one field, this platform's recent searches, and
 /// navigation through PlatformSearchRoute. Additional routes are opt-in and labeled.
 private struct PlatformSearchBar: View {
@@ -3402,14 +3285,14 @@ private struct QuietFeedVideoRoutePicker: UIViewRepresentable {
 #Preview("Sapphire provider docks") {
     VStack(spacing: 40) {
         Spacer()
-        PlatformNavigationBar(items: [
+        UnifiedFooter(items: [
             .init(id: "home", title: "Home", symbol: "house", isActive: true) {},
             .init(id: "tv", title: "TV", symbol: "tv") {},
             .init(id: "movies", title: "Movies", symbol: "square.stack.3d.up") {},
             .init(id: "downloads", title: "Downloads", symbol: "arrow.down.to.line") {},
             .init(id: "account", title: "My Hulu", symbol: "person") {}
         ])
-        PlatformNavigationBar(items: [
+        UnifiedFooter(items: [
             .init(id: "home", title: "Home", symbol: "house") {},
             .init(id: "search", title: "Search", symbol: "magnifyingglass") {},
             .init(id: "create", title: "Create", symbol: "plus.square") {},

@@ -567,6 +567,35 @@ struct MainTabs: View {
     /// like the platform footer, instead of floating a full inset higher.
     @State private var bottomSafeArea: CGFloat = 0
 
+    private var footerItems: [UnifiedFooterItem] {
+        [
+            footerItem(.home, title: "Home", symbol: "house"),
+            footerItem(.filters, title: "Filters", symbol: "slider.horizontal.3"),
+            footerItem(.blocking, title: "Blocking", symbol: "checkmark.shield"),
+            footerItem(.stats, title: "Stats", symbol: "chart.bar"),
+            footerItem(.library, title: "Library", symbol: "play.rectangle.on.rectangle"),
+            footerItem(.settings, title: "Settings", symbol: "gearshape")
+        ]
+    }
+
+    private func footerItem(_ tab: AppTab, title: String, symbol: String) -> UnifiedFooterItem {
+        UnifiedFooterItem(id: title.lowercased(), title: title, localizedTitle: localizedFooterTitle(tab),
+                          symbol: symbol, isActive: selection == tab) {
+            selection = tab
+        }
+    }
+
+    private func localizedFooterTitle(_ tab: AppTab) -> LocalizedStringResource {
+        switch tab {
+        case .home: "Home"
+        case .filters: "Filters"
+        case .blocking: "Blocking"
+        case .stats: "Stats"
+        case .library: "Library"
+        case .settings: "Settings"
+        }
+    }
+
     var body: some View {
         pages
         .tint(ObsidianGlass.cyan)
@@ -575,13 +604,8 @@ struct MainTabs: View {
             // Not built at all under a full-screen platform page: hidden-but-present buttons stayed tappable
             // and reachable by VoiceOver over the provider's own bottom bar (seen in the simulator hierarchy).
             if !isKeyboardVisible && !isCovered {
-                ObsidianFloatingTabBar(selection: $selection)
-                    .frame(maxWidth: Layout.floatingTabBarMaxWidth)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, Space.s12)
-                    .padding(.top, Space.s4)
-                    // Down into the home-indicator area, keeping a small gap above the indicator.
-                    .padding(.bottom, bottomSafeArea > 0 ? -max(0, bottomSafeArea - 14) : Space.s4)
+                UnifiedFooter(items: footerItems)
+                    .unifiedFooterPlacement(safeAreaBottom: bottomSafeArea, hostIsSafeAreaInset: true)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
@@ -596,7 +620,6 @@ struct MainTabs: View {
             }
         }
         #endif
-        .sensoryFeedback(.selection, trigger: selection)
         .environment(\.selectAppTab, SelectAppTabAction { selection = $0 })
         .onChange(of: intentRouter.pendingLauncherDestination) { _, destination in
             if destination != nil { selection = .home }
@@ -613,91 +636,3 @@ struct MainTabs: View {
         }
     }
 }
-
-#if os(iOS)
-private struct ObsidianFloatingTabBar: View {
-    @Binding var selection: AppTab
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
-    @Namespace private var selectedPill
-
-    private var plain: Bool { reducedEffects || reduceTransparency || contrast == .increased }
-    private var showsLabels: Bool { !dynamicTypeSize.isAccessibilitySize && verticalSizeClass != .compact }
-
-    var body: some View {
-        Group {
-            if plain {
-                controls
-                    .background(ObsidianGlass.panel, in: Capsule())
-                    .overlay {
-                        Capsule().strokeBorder(ObsidianGlass.primaryText, lineWidth: 1)
-                            .allowsHitTesting(false)
-                    }
-            } else {
-                controls.sapphireDock(cornerRadius: showsLabels ? 32 : 27)
-            }
-        }
-        .animation(reduceMotion || plain ? nil : .spring(response: 0.28, dampingFraction: 0.85), value: selection)
-    }
-
-    private var controls: some View {
-        HStack(spacing: 1) {
-            tab(.home, "Home", "house")
-            tab(.filters, "Filters", "slider.horizontal.3")
-            tab(.blocking, "Blocking", "checkmark.shield")
-            tab(.stats, "Stats", "chart.bar")
-            tab(.library, "Library", "play.rectangle.on.rectangle")
-            tab(.settings, "Settings", "gearshape")
-        }
-        .buttonStyle(.plain)
-        .padding(5)
-    }
-
-    private func tab(_ tab: AppTab, _ title: LocalizedStringKey, _ symbol: String) -> some View {
-        let active = selection == tab
-        return Button {
-            selection = tab
-        } label: {
-            label(title, symbol, active: active)
-        }
-        .accessibilityLabel(Text(title))
-        .accessibilityAddTraits(active ? .isSelected : [])
-    }
-
-    private func label(_ title: LocalizedStringKey, _ symbol: String, active: Bool) -> some View {
-        VStack(spacing: 2) {
-            Image(systemName: symbol)
-                .symbolVariant(active ? .fill : .none)
-                .font(.system(size: 19, weight: active ? .semibold : .regular))
-                .accessibilityHidden(true)
-            if showsLabels {
-                Text(title)
-                    .font(.caption2.weight(active ? .bold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .foregroundStyle(active ? ObsidianGlass.cyan : ObsidianGlass.primaryText)
-        .frame(minWidth: Layout.minTap, maxWidth: .infinity, minHeight: showsLabels ? 54 : Layout.minTap)
-        .background {
-            if active {
-                if plain {
-                    Capsule().strokeBorder(ObsidianGlass.cyan, lineWidth: 2)
-                } else {
-                    Capsule()
-                        .fill(LinearGradient(colors: [.white.opacity(0.88), ObsidianGlass.electricBlue.opacity(0.12),
-                                                      .white.opacity(0.64)], startPoint: .top, endPoint: .bottom))
-                        .overlay { Capsule().strokeBorder(SpatialCard.spectrum, lineWidth: 1) }
-                        .shadow(color: ObsidianGlass.electricBlue.opacity(0.15), radius: 4, y: 2)
-                        .matchedGeometryEffect(id: "selected", in: selectedPill)
-                }
-            }
-        }
-        .contentShape(Rectangle())
-    }
-}
-#endif

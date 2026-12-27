@@ -317,6 +317,8 @@ Prime does not support app-initiated PiP. Its presentation-stop callback now lea
 
 **Implementation:** `PlayerSession.swift` owns the active session; `MediaPlaybackEngine.swift` defines generation-checked `PlaybackStateMachine`, presentations, capabilities, persistence policy, and mini-player geometry. `WebModel` emits validated media events; `PlaybackHistoryItem` persists optional metadata/progress; `PlaybackDiagnostics.swift` stores sanitized outcomes.
 
+`MiniPlayerLayout.Window` derives its bottom clearance and maximum dock width from `UnifiedFooterMetrics`. The music dock remains horizontally aligned with the footer and sits 8 pt above it; showing or dismissing the mini-player does not move the footer.
+
 **Flow:** bridge event → generation validation → playback snapshot → throttled persistence → Home/library/widget snapshot. Presentation changes reuse the same WebView.
 
 **Dependencies/interfaces:** `PlatformPlaybackCapabilities`, `PlatformCapabilities`, `PlatformScreen`, library models, app lifecycle.

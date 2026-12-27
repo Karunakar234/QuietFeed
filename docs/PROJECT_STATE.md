@@ -1,5 +1,9 @@
 # Project State
 
+## Single reusable footer implementation (2026-12-27)
+
+Home, all six native tabs and every registered provider now render `UnifiedFooter`; the duplicated `ObsidianFloatingTabBar` and `PlatformNavigationBar` implementations are removed. One metrics type owns all footer geometry and mini-player clearance. Static Xcode diagnostics pass for the new footer and edited core files; manual builds, test execution, simulator and device checks were intentionally skipped per owner instruction.
+
 ## One integrated header for every app (2026-12-27)
 
 Every provider now uses the same integrated header treatment as YouTube and YouTube Music. The floating capsule exception for Netflix, Prime Video, Disney+, Facebook and Instagram is removed; provider-specific controls and header hiding rules are unchanged. Runtime appearance is pending simulator verification.

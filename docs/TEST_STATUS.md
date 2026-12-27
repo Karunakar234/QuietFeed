@@ -1,5 +1,12 @@
 # Test Status
 
+## Unified footer architecture (2026-12-27)
+
+- **Static diagnostics:** no issues in the four new footer files, `RootView.swift` or `MediaPlaybackEngine.swift`. `PlatformScreen.swift` retains two pre-existing provider-suggestion Sendable warnings.
+- **Regression coverage added:** exact heights/radii, widths, safe-area bottom distances, 3–6 item geometry and mini-player clearance in `UnifiedFooterTests`.
+- **Structural check:** no Swift references remain to `ObsidianFloatingTabBar`, `PlatformNavigationBar`, `floatingTabBarMaxWidth` or `floatingTabBarClearance`.
+- **Not run by owner instruction:** builds, Swift tests, JS tests, simulator, device, VoiceOver and CI monitoring.
+
 ## Unified integrated provider header (2026-12-27)
 
 - **Build:** Xcode project build passed.

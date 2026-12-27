@@ -871,7 +871,7 @@ struct SettingsScreen: View {
             }
             .inactiveTabAccessibilityGate()
             .scrollContentBackground(.hidden)
-            .contentMargins(.bottom, Layout.floatingTabBarClearance, for: .scrollContent)
+            .contentMargins(.bottom, UnifiedFooterMetrics.scrollContentClearance, for: .scrollContent)
             .background { ObsidianGlassBackground() }
             .navigationTitle("Settings")
         }

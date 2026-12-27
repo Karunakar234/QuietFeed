@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Single reusable footer implementation (2026-12-27)
+
+Replaced the separate Home and provider footer renderers with `UnifiedFooter`, backed by one item model, metrics policy and Sapphire style. All registered providers retain their routes, badges and profile artwork; future providers inherit the fallback actions. Mini-player width and its 8 pt footer gap now use the same metrics.
+
 ## One integrated header for every app (2026-12-27)
 
 Every provider header now uses the integrated YouTube/YouTube Music treatment. The floating capsule exception for Netflix, Prime Video, Disney+, Facebook and Instagram is removed while their provider controls remain unchanged.

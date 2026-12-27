@@ -4,9 +4,15 @@
 
 A signed-out simulator pass found that provider page colour could overwhelm native material: YouTube, YouTube Music and Spotify appeared dark, while Netflix and Prime Video appeared saturated blue. The native surface now supplies its own pearl gradient under Liquid Glass, keeps provider colour at the edge, and does not reserve a disabled Back slot. Instagram already matched the pale treatment. Prime still shows its original header beneath the native capsule on the signed-out page, and Spotify keeps provider-owned bottom chrome; neither is hidden until QuietFeed has a verified equivalent for every exposed action. Post-fix screenshots remain pending because the simulator log volume filled.
 
+## Unified footer (2026-12-27)
+
+`UnifiedFooter` is the only QuietFeed footer implementation. Home, Filters, Blocking, Stats, Library, Settings and every registered provider supply `UnifiedFooterItem` values to it. `UnifiedFooterMetrics` owns height, width, margins, bottom distance, radii, padding, icon spacing, touch targets and the mini-player gap; `UnifiedFooterStyle` owns the shared Sapphire surface, selection capsule and placement. Providers keep their existing routes, selected states, profile artwork and badges. Providers without verified destinations automatically use Home, Search, Save and Filters. Plex remains unregistered/reference-only, so no non-working launcher was introduced; a future registered provider inherits the fallback footer automatically.
+
+The music dock uses the same width ceiling and sits 8 pt above the footer clearance. Keyboard, fullscreen, video-page and immersive visibility rules are unchanged, and hidden footer views are not built or exposed to accessibility.
+
 ## Sapphire provider docks (2026-12-26)
 
-The provider bottom bars (`PlatformNavigationBar`) now share `sapphireDock()`, a pearl Liquid Glass dock with 28 pt corners, a white upper edge and a lavender shadow:
+The provider bottom bars now use `UnifiedFooter`, a pearl Liquid Glass dock with a white upper edge and a lavender shadow:
 
 | Bar | Used for | Change |
 | --- | --- | --- |
@@ -651,4 +657,4 @@ Owner request: QuietFeed draws no Back control anywhere (header capsule, `Facebo
 
 ## One footer style (2026-12-27)
 
-Owner request: `PlatformNavigationBar` has a single style that copies the Home dock (`ObsidianFloatingTabBar`), and `floatingFooterBottomInset` puts it where the Home dock sits on every app (14 pt above the screen's bottom edge). The earlier `labeled`, `capsule` and `glassLabeled` styles and the YouTube classic footer position are gone; YouTube still reserves the footer's height below the page. Apps without verified tabs show `PlatformTabs.FooterAction` (Home, Search, Save, Filters), which use only QuietFeed actions, never provider routes.
+Superseded by `UnifiedFooter`: the earlier duplicated `PlatformNavigationBar` and `ObsidianFloatingTabBar` renderers are removed. Apps without verified tabs still show `PlatformTabs.FooterAction` (Home, Search, Save, Filters), which use only QuietFeed actions, never provider routes.
