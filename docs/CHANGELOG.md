@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Facebook header capsule removed (2026-12-27)
+
+Routed Facebook through the shared integrated provider header and retained its verified create, photo, notification, profile and Groups actions. Extended shared provider-header buttons to render optional badges and profile artwork without a Facebook-specific visible header.
+
 ## Playback and navigation recovery (2026-12-27)
 
 Kept edge-to-edge Close available, separated toolbar measurement from search results, cleared minimized insets, corrected double YouTube bottom clearance and replaced blocking media errors with a dismissible notice.

@@ -907,6 +907,8 @@ struct ProviderHeaderButton: Identifiable {
     let id: ProviderHeaderControl
     let label: String
     let symbol: String
+    var badge: String? = nil
+    var avatar: URL? = nil
     let action: () -> Void
 }
 
@@ -916,10 +918,32 @@ private struct ProviderHeaderButtons: View {
 
     var body: some View {
         ForEach(buttons) { button in
-            Button(button.label, systemImage: button.symbol, action: button.action)
-                .labelStyle(.iconOnly)
+            Button(action: button.action) {
+                Group {
+                    if let avatar = button.avatar {
+                        AsyncImage(url: avatar) { image in image.resizable().scaledToFill() }
+                            placeholder: { Image(systemName: button.symbol) }
+                            .frame(width: 28, height: 28)
+                            .clipShape(Circle())
+                    } else {
+                        Image(systemName: button.symbol)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if let badge = button.badge {
+                        Text(badge)
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 16, minHeight: 16)
+                            .background(ObsidianGlass.cyan, in: Capsule())
+                            .offset(x: 8, y: -7)
+                    }
+                }
                 .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
                 .contentShape(Rectangle())
+            }
+            .accessibilityLabel(button.label)
         }
     }
 }

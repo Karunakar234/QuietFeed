@@ -286,24 +286,11 @@ struct PlatformScreen: View {
             reelControlsShown = false
         }
     }
-    /// Facebook's floating header and the Groups filter chips (kept out of `body` so it type-checks quickly).
-    @ViewBuilder private var facebookHeaderStack: some View {
+    /// Facebook's Groups filter chips beneath the same integrated header every provider uses.
+    @ViewBuilder private func facebookHeaderStack(availableHeight: CGFloat) -> some View {
         let facebookActive = model?.facebookActiveDestinationID
         VStack(spacing: Space.s8) {
-            FacebookHeader(
-                title: model?.facebookHeaderTitle,
-                showsWordmark: facebookActive == "home",
-                avatar: model?.facebookAvatarURL,
-                alertsBadge: model?.facebookBadges["notifications"] ?? 0,
-                alertsActive: facebookActive == "notifications",
-                composer: facebookActive == "home" ? model?.facebookComposer : nil,
-                onCompose: { openFacebookDestination($0 ? "photo" : "compose") },
-                onSearch: { openFacebookDestination("search") },
-                onAlerts: { openFacebookDestination("notifications") },
-                onProfile: { openFacebookDestination("profile") },
-                onClose: { close() },
-                pageActions: AnyView(edgePageActions)
-            )
+            browserTopBar(availableHeight: availableHeight)
             // Groups: the reference design's Feed, Your groups and Discover chips, each a real
             // Facebook view pressed through Facebook's own control when the page shows one.
             if let filters = PlatformTabs.facebookGroupsFilters(for: facebookActive) {
@@ -713,8 +700,7 @@ struct PlatformScreen: View {
                     if usesFloatingChrome && !minimized && !videoFullscreen {
                         Group {
                             if isFacebookAppStyle {
-                                facebookHeaderStack
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { toolbarHeight = $0 }
+                                facebookHeaderStack(availableHeight: geo.size.height)
                             } else {
                                 browserTopBar(availableHeight: geo.size.height)
                                     .accessibilityFocused($accessibilityFocus, equals: .browserControls)
@@ -722,11 +708,7 @@ struct PlatformScreen: View {
                         }
                         .padding(.top, floatingHeaderTopInset)
                         .background {
-                            if isFacebookAppStyle {
-                                LinearGradient(colors: [ObsidianGlass.background, .white.opacity(0.78), .clear],
-                                               startPoint: .top, endPoint: .bottom)
-                                    .allowsHitTesting(false)
-                            } else if showSearch || headerStyle.treatment == .integrated {
+                            if showSearch || headerStyle.treatment == .integrated {
                                 // The page starts below the header, so the strip above it (status bar) and the
                                 // space an open search panel adds showed the web view's black under-page colour
                                 // (YouTube, YouTube Music, HBO Max; simulator). Floating pills keep floating.
@@ -1235,8 +1217,8 @@ struct PlatformScreen: View {
             showsInlineSearch: style.showsSearch,
             onProviderProfile: style.showsProviderProfile ? { model?.pressProviderHeaderControl(.profile) } : nil,
             // Instagram: only the controls its page actually has (the account chevron needs several accounts);
-            // Create and Activity are assumed while the page loads so the capsule doesn't jump.
-            providerHeaderButtons: style.inlineControls.filter { control in
+            // Create and Activity are assumed while the page loads so the shared header doesn't jump.
+            providerHeaderButtons: facebookHeaderButtons + style.inlineControls.filter { control in
                 guard platform.id == "instagram" else { return true }
                 return (model?.instagramHeaderIDs ?? ["create", "activity"]).contains(control.rawValue)
             }.map { control in
@@ -1255,9 +1237,33 @@ struct PlatformScreen: View {
         )
     }
 
-    /// Long-press on the floating Close in edge-to-edge layout: the page actions the capsule would offer.
+    private var facebookHeaderButtons: [ProviderHeaderButton] {
+        guard platform.id == "facebook" else { return [] }
+        let badge = model?.facebookBadges["notifications"] ?? 0
+        var buttons = [
+            ProviderHeaderButton(id: .create, label: "Create post", symbol: "plus") {
+                openFacebookDestination("compose")
+            },
+            ProviderHeaderButton(id: .activity, label: "Facebook notifications", symbol: "bell",
+                                 badge: PlatformTabs.facebookBadgeText(badge)) {
+                openFacebookDestination("notifications")
+            },
+            ProviderHeaderButton(id: .profile, label: "Your Facebook profile", symbol: "person.crop.circle",
+                                 avatar: model?.facebookAvatarURL) {
+                openFacebookDestination("profile")
+            }
+        ]
+        if model?.facebookComposer?.hasPhotos == true {
+            buttons.append(ProviderHeaderButton(id: .moreMenu, label: "Add photos", symbol: "photo.on.rectangle") {
+                openFacebookDestination("photo")
+            })
+        }
+        return buttons
+    }
+
+    /// Long-press on the floating Close in edge-to-edge layout: the available page actions.
     @ViewBuilder private var edgePageActions: some View {
-        // Facebook's Close lives in its header capsule, so there are no floating controls to move.
+        // Facebook's Close lives in its shared header, so there are no floating controls to move.
         if platform.id != "facebook" {
             Button("Move Controls to Next Corner", systemImage: "arrow.up.and.down.and.arrow.left.and.right") {
                 moveEdgeControls(to: edgeCorner.next)

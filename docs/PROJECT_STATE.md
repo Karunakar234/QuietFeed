@@ -1,5 +1,9 @@
 # Project State
 
+## Facebook integrated header correction (2026-12-27)
+
+Facebook now renders the shared integrated `WebTopBar` used by YouTube and YouTube Music instead of its legacy capsule. Create, photo, notifications badge, profile artwork, Search, Close and Groups filters remain connected. The provider-wide policy has no remaining floating-header assignment; simulator/device appearance remains pending.
+
 ## Playback and navigation recovery (2026-12-27)
 
 Media errors now leave provider navigation interactive. Search suggestions no longer resize the inline video viewport. Device reproduction and Swift tests remain pending.

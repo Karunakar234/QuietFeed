@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Facebook shared header correction (2026-12-27)
+
+Facebook's app-style layout now composes `browserTopBar`/`WebTopBar`, exactly like the other providers, with its Groups filter control below. The shared provider-button model carries Facebook's notification badge and profile artwork; create and photo actions keep their existing destinations. No runtime path mounts the legacy capsule header.
+
 ## Playback and navigation recovery (2026-12-27)
 
 `PlatformScreen` measures the toolbar alone. Inline video reserves its height as padding and documents use scroll insets. Search overlays both. `UnifiedFooter` placement is already included in the measured YouTube clearance. Edge-to-edge Close remains tappable while scrolling. Media failures leave page controls accessible and do not replace navigation errors.

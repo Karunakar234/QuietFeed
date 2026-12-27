@@ -6,7 +6,7 @@
 
 0. Unified footer device verification: compare Home and provider footer global frames within one physical pixel in portrait, landscape and iPad Split View; cover 3–6 items, Dynamic Type, VoiceOver, Reduce Transparency, keyboard, fullscreen, provider switching, badges/profile artwork and music dock appearance/dismissal. Confirm the dock keeps an 8 pt gap and never moves the footer.
 0. Compare Prime Video title pages with YouTube. Scroll, search, start inline playback and check that Close stays visible. Enter and exit fullscreen, then close the provider. Check landscape keyboard fit, Reels and mini-player transitions.
-0. Unified integrated header (2026-12-27): compare Facebook, Instagram, Netflix, Prime Video and Disney+ against YouTube/YouTube Music and confirm no capsule remains, wordmarks and controls fit, and provider-specific controls still work.
+0. Unified integrated header (2026-12-27): compare Facebook, Instagram, Netflix, Prime Video and Disney+ against YouTube/YouTube Music. Confirm Facebook's corrected shared header has no capsule; wordmarks and controls fit; create, photo, notifications, profile, Search, Close and Groups filters work.
 1. YouTube Music full player and Up next text. Both were seen in the simulator on 2026-12-27 and need their live selectors found first (YouTube Music loads them from a lazy stylesheet):
    - the artist name under the title is light grey on grey;
    - the Up next sheet's tab label, "Playing from" and Autoplay text are dark blue on near-black.

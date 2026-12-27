@@ -1,5 +1,13 @@
 # Test Status
 
+## Facebook shared header correction (2026-12-27)
+
+- **App build:** passed in Xcode.
+- **Static diagnostics:** `Primitives.swift` has no issues; `PlatformScreen.swift` retains only its two pre-existing provider-suggestion Sendable warnings.
+- **Structural audit:** no provider assigns the floating header treatment and Facebook's runtime header path uses `browserTopBar`.
+- **Build for testing:** blocked by pre-existing missing `CoreFoundation` imports in `UnifiedFooterTests.swift`; no test result is claimed.
+- **Not run:** simulator, physical device, VoiceOver and provider sign-in flows.
+
 ## Unified footer architecture (2026-12-27)
 
 - **Static diagnostics:** no issues in the four new footer files, `RootView.swift` or `MediaPlaybackEngine.swift`. `PlatformScreen.swift` retains two pre-existing provider-suggestion Sendable warnings.
