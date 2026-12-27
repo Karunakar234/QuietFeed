@@ -602,14 +602,14 @@ struct WebTopBar: View {
         // inside the capsule. Larger text still reaches the page and the native sheets.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         // Keep the taller YouTube capsule when vertical space permits.
-        .frame(height: PlatformTabs.usesClassicYouTubeChrome(platformID) && !isShort ? 52 : Layout.minTap)
+        .frame(height: ProviderChromeLayout.toolbarHeight(platformID: platformID, isShort: isShort))
         .foregroundStyle(ObsidianGlass.primaryText)
         .buttonStyle(.plain)
         .modifier(HeaderSurface(graphite: graphite, integrated: integrated && !isCompact, accent: accent))
-        .frame(maxWidth: isShort ? 560 : 720)
+        .frame(maxWidth: isShort ? ProviderChromeLayout.shortMaximumWidth : ProviderChromeLayout.maximumWidth)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, isCompact ? 72 : 12)
-        .padding(.top, 4)
+        .padding(.horizontal, isCompact ? ProviderChromeLayout.compactHorizontalMargin : ProviderChromeLayout.horizontalMargin)
+        .padding(.top, ProviderChromeLayout.toolbarTopPadding)
         .animation(Motion.gentle, value: isCompact)
         .accessibilityElement(children: .contain)
     }
@@ -982,33 +982,46 @@ extension View {
     }
 }
 
-/// The header's backing: the classic graphite capsule, Sapphire's lighter integrated fade, or the floating
-/// capsule glass. The integrated fade keeps the wordmark legible over scrolled page content.
+/// The header's backing: the classic graphite capsule or the floating capsule glass. The integrated
+/// treatment draws nothing here: its fade belongs to `IntegratedHeaderBackdrop`, which the screen places
+/// once behind the whole header region (status bar included), so no layer reaches outside its own frame.
 private struct HeaderSurface: ViewModifier {
     let graphite: Bool
     let integrated: Bool
     let accent: Color
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
         if graphite || !integrated {
             content.providerBarSurface(graphite: graphite, accent: accent, header: true)
         } else {
-            content.background {
-                if !reduceTransparency {
-                    RadialGradient(colors: [accent.opacity(0.17), .clear], center: .leading, startRadius: 0, endRadius: 180)
-                        .padding(.horizontal, -12).padding(.top, -12)
-                        .allowsHitTesting(false)
-                        .zIndex(1)
-                }
-                LinearGradient(colors: [ObsidianGlass.panel.opacity(reduceTransparency ? 1 : 0.98),
-                                        ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.94),
-                                        ObsidianGlass.glassSurface.opacity(reduceTransparency ? 1 : 0.82)],
-                               startPoint: .top, endPoint: .bottom)
-                    .padding(.horizontal, -12).padding(.top, -60)
-                    .allowsHitTesting(false)
+            content
+        }
+    }
+}
+
+/// The single owner of the paint behind an integrated header: from the screen's top edge (through the
+/// status bar and Dynamic Island) to the header's bottom edge, across the full width. It is opaque, so page
+/// content scrolling under the header never shows through, and its fade and accent glow stay inside the
+/// frame it is given (no fixed upward or sideways extensions). Replaces the earlier -60 pt / -12 pt
+/// extensions in `HeaderSurface`, which were narrower than the screen on iPad and landscape.
+struct IntegratedHeaderBackdrop: View {
+    let accent: Color
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        ZStack {
+            ObsidianGlass.background
+            LinearGradient(colors: [ObsidianGlass.panel.opacity(reduceTransparency ? 1 : 0.98),
+                                    ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.94),
+                                    ObsidianGlass.glassSurface.opacity(reduceTransparency ? 1 : 0.82)],
+                           startPoint: .top, endPoint: .bottom)
+            if !reduceTransparency {
+                RadialGradient(colors: [accent.opacity(0.17), .clear], center: UnitPoint(x: 0, y: 0.8),
+                               startRadius: 0, endRadius: 180)
             }
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 

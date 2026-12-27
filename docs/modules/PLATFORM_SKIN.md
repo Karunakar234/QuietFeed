@@ -674,3 +674,7 @@ Owner request: QuietFeed draws no Back control anywhere (header capsule, `Facebo
 ## One footer style (2026-12-27)
 
 Superseded by `UnifiedFooter`: the earlier duplicated `PlatformNavigationBar` and `ObsidianFloatingTabBar` renderers are removed. Apps without verified tabs still show `PlatformTabs.FooterAction` (Home, Search, Save, Filters), which use only QuietFeed actions, never provider routes.
+
+## Header backdrop ownership (2026-12-27)
+
+`ProviderChromeLayout` (`Theme/ProviderChromeLayout.swift`) holds the header metrics and decides who paints the region above the header. Integrated headers get one full-width `IntegratedHeaderBackdrop`, sized to the status bar plus the measured toolbar; `HeaderSurface` paints nothing for them. The white status-bar scrim is used only for a floating header, and never together with a backdrop. See `docs/LAYOUT_REGRESSION_AUDIT.md`.

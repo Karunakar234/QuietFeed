@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Header backdrop ownership and shared header metrics (2026-12-27)
+
+The integrated provider header's area (status bar plus toolbar) is now painted by one full-width view, `IntegratedHeaderBackdrop`, instead of three overlapping layers with fixed −60 pt and −12 pt extensions, which were narrower than the screen on iPad and in landscape. Header geometry moved into `ProviderChromeLayout`, the counterpart of `UnifiedFooterMetrics`. The test target compiles again (`UnifiedFooterTests` was missing an import). See `docs/LAYOUT_REGRESSION_AUDIT.md`.
+
 ## Facebook header capsule removed (2026-12-27)
 
 Routed Facebook through the shared integrated provider header and retained its verified create, photo, notification, profile and Groups actions. Extended shared provider-header buttons to render optional badges and profile artwork without a Facebook-specific visible header.

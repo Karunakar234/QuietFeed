@@ -1,5 +1,13 @@
 # Test Status
 
+## Layout audit, first pass (2026-12-27)
+
+- **Build:** the app and test targets built after the `UnifiedFooterTests` import fix (before the fix the test target had 174 errors).
+- **Swift (full suite, `RunAllTests`):** 394 tests: 393 passed, 0 failed, 1 skipped (the live YouTube probe). The console log has no "Failed to establish communication" and reports "Test run with 367 tests in 62 suites passed".
+- **New:** `ProviderChromeLayoutTests`, 6 tests, all passed.
+- **JS:** `bundled-scripts.test.js` passed 4/4. The full `npm test` run did not finish within 5 minutes in this session; it is deferred, and no scripts changed.
+- **Not run:** simulator, device, VoiceOver, iPad.
+
 ## Facebook shared header correction (2026-12-27)
 
 - **App build:** passed in Xcode.

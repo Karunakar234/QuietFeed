@@ -1,5 +1,9 @@
 # Project State
 
+## Layout regression audit, first pass (2026-12-27)
+
+Three issues fixed (LRA-001 to LRA-003 in `docs/LAYOUT_REGRESSION_AUDIT.md`): a single owner for the header backdrop, shared header metrics, and a test target that compiles again. The full Swift suite passes. Three findings remain open, including a possible double WebView inset (LRA-101). Fullscreen, gestures, playback, search and authentication were not re-audited. No visual verification yet.
+
 ## Facebook integrated header correction (2026-12-27)
 
 Facebook now renders the shared integrated `WebTopBar` used by YouTube and YouTube Music instead of its legacy capsule. Create, photo, notifications badge, profile artwork, Search, Close and Groups filters remain connected. The provider-wide policy has no remaining floating-header assignment; simulator/device appearance remains pending.

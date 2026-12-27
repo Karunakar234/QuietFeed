@@ -1,5 +1,13 @@
 # Next Task
 
+
+## Layout regression audit, continued (2026-12-27)
+
+1. In the simulator (with approval), check LRA-001 on an iPhone in portrait and landscape and on an iPad: the header fade reaches both screen edges, with no seam at the status bar or below the header.
+2. Measure LRA-101 (possible double WebView inset) on YouTube, Netflix and Reddit before changing `WebModel.setOverlayInsets`.
+3. Continue the audit through fullscreen and rotation, gestures, mini-player position, search and Close, recording findings in `docs/LAYOUT_REGRESSION_AUDIT.md`.
+4. Let the full `npm test` run finish (it takes longer than 5 minutes).
+
 ## Provider page fixes (2026-12-27)
 
 - Verify media error dismissal without reload, toolbar search scrolling during playback, edge-to-edge Close, YouTube bottom clearance and fullscreen to mini-player to expanded transitions on iPhone. Run PlatformTabsTests.

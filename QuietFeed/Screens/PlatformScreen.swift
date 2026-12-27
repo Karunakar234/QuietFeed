@@ -201,9 +201,10 @@ struct PlatformScreen: View {
     /// measured safe area reads zero because the screen extends under the status bar.
     private var floatingHeaderTopInset: CGFloat {
         #if canImport(UIKit)
-        max(statusBarHeight, model?.webView.window?.safeAreaInsets.top ?? 0)
+        ProviderChromeLayout.headerTopInset(measuredSafeAreaTop: statusBarHeight,
+                                            windowSafeAreaTop: model?.webView.window?.safeAreaInsets.top)
         #else
-        statusBarHeight
+        ProviderChromeLayout.headerTopInset(measuredSafeAreaTop: statusBarHeight, windowSafeAreaTop: nil)
         #endif
     }
     /// Inline video changes the page layout and footer, never the shared header.
@@ -234,9 +235,11 @@ struct PlatformScreen: View {
         PlatformPlaybackCapabilities.streamingVideoIDs.contains(platform.id)
     }
     /// Only the fixed toolbar reserves space. Suggestions overlay the page without resizing video.
-    @State private var toolbarHeight: CGFloat = Layout.minTap + Space.s4
+    @State private var toolbarHeight: CGFloat = ProviderChromeLayout.standardToolbarHeight + ProviderChromeLayout.toolbarTopPadding
     private var pinnedHeaderHeight: CGFloat {
-        usesFloatingChrome ? floatingHeaderTopInset + toolbarHeight : 0
+        usesFloatingChrome
+            ? ProviderChromeLayout.pinnedHeight(topInset: floatingHeaderTopInset, measuredToolbarHeight: toolbarHeight)
+            : 0
     }
 
     static func suggestionHeight(available: CGFloat, header: CGFloat) -> CGFloat {
@@ -687,7 +690,10 @@ struct PlatformScreen: View {
                 }
                 // Keep dark status icons readable over dark provider artwork.
                 .overlay(alignment: .top) {
-                    if usesFloatingChrome && !minimized && !videoFullscreen && !showSearch && headerStyle.treatment != .integrated && !(model?.pageTopIsLight ?? false) {
+                    if ProviderChromeLayout.showsStatusBarScrim(
+                        chromeVisible: usesFloatingChrome && !minimized && !videoFullscreen,
+                        integrated: headerStyle.treatment == .integrated, searching: showSearch,
+                        pageTopIsLight: model?.pageTopIsLight ?? false) {
                         LinearGradient(colors: [.white.opacity(0.86), .clear], startPoint: .top, endPoint: .bottom)
                             .frame(height: floatingHeaderTopInset)
                             .allowsHitTesting(false)
@@ -707,14 +713,23 @@ struct PlatformScreen: View {
                             }
                         }
                         .padding(.top, floatingHeaderTopInset)
-                        .background {
-                            if showSearch || headerStyle.treatment == .integrated {
-                                // The page starts below the header, so the strip above it (status bar) and the
-                                // space an open search panel adds showed the web view's black under-page colour
-                                // (YouTube, YouTube Music, HBO Max; simulator). Floating pills keep floating.
-                                ObsidianGlass.background
-                                    .ignoresSafeArea(edges: .top)
-                                    .allowsHitTesting(false)
+                        .background(alignment: .top) {
+                            if let backdrop = ProviderChromeLayout.headerBackdrop(
+                                integrated: headerStyle.treatment == .integrated, searching: showSearch) {
+                                // The single owner of the paint from the screen's top edge to the header's
+                                // bottom (status bar included): the page starts below the header, so without
+                                // it the web view's black under-page colour showed there (YouTube, YouTube
+                                // Music, HBO Max; simulator). The fade covers exactly the measured status bar
+                                // plus toolbar; an open search panel or Facebook's filters sit on the plain base.
+                                ZStack(alignment: .top) {
+                                    ObsidianGlass.background.ignoresSafeArea(edges: .top)
+                                    if backdrop == .integratedFade {
+                                        IntegratedHeaderBackdrop(accent: PlatformAccentProvider.color(for: platform.id))
+                                            .frame(height: pinnedHeaderHeight)
+                                    }
+                                }
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
                             }
                         }
                         .transition(.move(edge: .top).combined(with: .opacity))
