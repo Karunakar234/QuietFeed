@@ -305,7 +305,7 @@ struct SapphirePreviewButton: View {
 
     var body: some View {
         Button { selection = preview } label: {
-            Label(preview.whale ? "3D Preview" : "3D", systemImage: "cube.transparent.fill")
+            Label("3D", systemImage: "cube.transparent.fill")
                 .font(.caption.bold())
                 .foregroundStyle(.white)
                 .padding(.horizontal, 10).padding(.vertical, 7)

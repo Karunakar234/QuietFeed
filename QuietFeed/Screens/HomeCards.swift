@@ -176,11 +176,11 @@ struct FocusModeHero: View {
                 VStack(alignment: .leading, spacing: Space.s8) {
                     Label("Focus Mode", systemImage: "leaf.fill")
                         .font(TypeRole.title3)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ObsidianGlass.primaryText)
 
                     Text("Distraction-free watching and listening")
                         .font(TypeRole.footnote)
-                        .foregroundStyle(.white.opacity(0.78))
+                        .foregroundStyle(ObsidianGlass.secondaryText)
                         .multilineTextAlignment(.leading)
                 }
 
@@ -236,28 +236,30 @@ private struct FocusAuroraArtwork: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
+                // Pale sapphire sky to match the Home theme (a dark navy block clashed on device).
                 LinearGradient(
-                    colors: [Neon.navy, Color(red: 0.02, green: 0.16, blue: 0.28), Neon.deepViolet],
+                    colors: [Color(red: 0.93, green: 0.95, blue: 1.0), Color(red: 0.86, green: 0.91, blue: 1.0),
+                             Color(red: 0.92, green: 0.88, blue: 1.0)],
                     startPoint: .leading,
                     endPoint: .trailing
                 )
 
                 Ellipse()
-                    .fill(Neon.teal.opacity(0.55))
+                    .fill(Neon.teal.opacity(0.28))
                     .frame(width: proxy.size.width * 0.7, height: 80)
                     .blur(radius: 32)
                     .rotationEffect(.degrees(-10))
                     .offset(x: proxy.size.width * 0.2, y: -36)
 
                 Ellipse()
-                    .fill(Neon.violet.opacity(0.65))
+                    .fill(Neon.violet.opacity(0.26))
                     .frame(width: proxy.size.width * 0.55, height: 72)
                     .blur(radius: 30)
                     .rotationEffect(.degrees(12))
                     .offset(x: -proxy.size.width * 0.25, y: -42)
 
                 MountainSilhouette()
-                    .fill(.black.opacity(0.48))
+                    .fill(ObsidianGlass.electricBlue.opacity(0.14))
                     .frame(height: proxy.size.height * 0.58)
                     .frame(maxHeight: .infinity, alignment: .bottom)
             }

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire Home reference pass (2026-12-26)
+
+Compared Home in the simulator against the 2045 master reference. The featured title now uses the reference's heavy uppercase style. The Explore cards keep 12 pt screen margins and no longer overlap. A single Explore card (Watch, Social) stays half width instead of running off screen. All 3D badges read "3D". The Focus Mode card is pale sapphire glass instead of a dark navy block.
+
 ## iPhone YouTube fullscreen stays in the app (2026-12-26)
 
 The fullscreen scrub movement on iPhone was AVKit's swipe-to-dismiss, which YouTube's native video fullscreen opened. YouTube on iPhone now uses in-window fullscreen instead. Its controls fill the screen, the action row that covered the seek bar is hidden, and YouTube's own button exits. The screen turns to landscape, with a rotate button in YouTube's top row. Checked by the owner on device.

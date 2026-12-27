@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire 2045 redesign, Home pass 1 (2026-12-26)
+
+Simulator audit against the master reference. Fixed: the title style, Explore card clipping and overlap, matching 3D badges, and the dark Focus card. All were confirmed in the simulator. Deliberately not shown without real data: the curved progress track, Continue, and the waveform mini-player (they appear only with real playback). Still differs from the reference: the whale mesh is stylized, not photoreal, and the islands are crystal shards rather than green city islands. My apps shows only enabled providers. Provider screens and the other app screens are not started in this pass.
+
 ## iPhone YouTube fullscreen fixed (2026-12-26)
 
 The movement source was AVKit's swipe-to-dismiss, confirmed on the owner's iPhone. YouTube now plays fullscreen inside the web view on iPhone. Enter, scrub, rotate and exit were checked by the owner on device. Other providers and the 40 device cases are still pending.

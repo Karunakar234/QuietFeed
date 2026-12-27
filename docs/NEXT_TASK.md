@@ -1,5 +1,13 @@
 # Next Task
 
+## Sapphire 2045 redesign, Home pass 2 and beyond (2026-12-26)
+
+Pass 1 is done (see PROJECT_STATE). Next, in order:
+- Home: the open-book tilt for the Continue cards. Check the curved progress track, the bookmark and the waveform mini-player with real playback history in the simulator. Turn the Focus link into a switch only if it maps to a real toggle.
+- Provider chrome (WebTopBar and the mini-player) per provider reference. Restyle only the native chrome; never mock provider pages.
+- The other app screens (Filters, Blocking, Stats, Library, Settings) against the glass system.
+- The owner still needs to send the YouTube, YT Music, Spotify, Facebook and Instagram reference images, which were not attached.
+
 ## Owner iPhone checklist results (2026-12-26)
 
 The build (751fff0 plus the Home tap-target fix) is installed on Karunakar's iPhone. When the owner reports results, record exactly what they say and fix the defects found. The checklist:

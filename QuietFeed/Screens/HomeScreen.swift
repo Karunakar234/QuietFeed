@@ -269,9 +269,11 @@ struct HomeScreen: View {
                 .padding(.top, isSearchPresented ? 0 : -14)
             HStack(alignment: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
+                    // Featured title in the reference's heavy uppercase display style.
                     Text(item?.title ?? "Sapphire")
-                        .font(.title2.weight(.heavy)).lineLimit(1)
-                        .minimumScaleFactor(0.78)
+                        .font(.system(.largeTitle, design: .default, weight: .black))
+                        .textCase(.uppercase).kerning(0.6).lineLimit(1)
+                        .minimumScaleFactor(0.55)
                         .accessibilityLabel(Text(item?.title ?? "Sapphire"))
                     if item == nil {
                         Text(channelApps.first.map { "Open " + $0.name } ?? "Manage platforms")
@@ -1075,7 +1077,9 @@ struct HomeScreen: View {
         let cards = Array(channelApps.prefix(2))
         return VStack(alignment: .leading, spacing: 8) {
             Text("Explore").font(.title3.bold()).foregroundStyle(ObsidianGlass.primaryText)
-            HStack(spacing: 10) {
+            // The tilt projects past each card's frame, so keep the pair inside the screen margins
+            // and apart; a single card stays half-width instead of overflowing the screen.
+            HStack(spacing: 18) {
                 ForEach(cards, id: \.id) { app in
                     let first = app.id == cards.first?.id
                     let side: SpatialCardSide = first ? .leading : .trailing
@@ -1117,7 +1121,9 @@ struct HomeScreen: View {
                     .spatialCard(side,
                                  tint: PlatformAccentProvider.color(for: app.id))
                 }
+                if cards.count == 1 { Color.clear.aspectRatio(1.55, contentMode: .fit).accessibilityHidden(true) }
             }
+            .padding(.horizontal, 10)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
