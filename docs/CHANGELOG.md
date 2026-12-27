@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube Music row buttons and sign-in prompt (2026-12-27)
+
+The YouTube Music skin (version 16) colours song-row ⋮ buttons, the row save button and the signed-out "We'll create an experience just for you" line with QuietFeed's secondary text colour. Before, they used YouTube Music's hard-coded `#aaa` and were faint on the pearl rows. The white ⋮ buttons over card artwork are unchanged.
+
 ## YouTube Music card text (2026-12-27)
 
 The YouTube Music skin (version 14) colours card subtitles and song-row secondary text with QuietFeed's secondary text colour, replacing YouTube Music's light grey that was nearly unreadable on the light cards.

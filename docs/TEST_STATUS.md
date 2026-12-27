@@ -1,5 +1,16 @@
 # Test Status
 
+## YouTube Music skin v16 (2026-12-27)
+
+- **JS:** `youtube-music-style-adapter` and `bundled-scripts` passed 18/18.
+- **Build:** the Xcode build passed.
+- **Simulator:** iPhone 18 Pro, signed out, `--obsidian-demo`.
+  - The "We'll create an experience just for you" line reads slate-blue (fixed in v15).
+  - The song-row ⋮ "Action menu" buttons are dark slate-blue. In v15 they were still near-white.
+  - The ⋮ buttons over card artwork stay white.
+- **Not checked:** the hidden-header status bar and the Close accessibility check. The header never slid away on the full player, so neither could be tested.
+- **Not run:** signed-in pages, VoiceOver, landscape.
+
 ## Debounce tests poll instead of sleeping (2026-12-27)
 
 The two `ProviderSuggestionTests` debounce tests now wait up to 5 s for the loader to leave `.loading` instead of a fixed 700 ms sleep. `ProviderSuggestionTests` passed 8/8 alone. The full suite (`RunAllTests`) gave 377 passed, 0 failed, 1 skipped (378). The console log has no "Failed to establish communication".

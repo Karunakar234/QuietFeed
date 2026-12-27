@@ -2,7 +2,11 @@
 
 ## Provider page fixes (2026-12-27)
 
-1. YouTube Music polish: faint ⋮ row buttons, the light-grey onboarding line, and readable status-bar icons over album art while the header is hidden (check that the hidden header's Close leaves the accessibility tree).
+1. YouTube Music full player and Up next text. Both were seen in the simulator on 2026-12-27 and need their live selectors found first (YouTube Music loads them from a lazy stylesheet):
+   - the artist name under the title is light grey on grey;
+   - the Up next sheet's tab label, "Playing from" and Autoplay text are dark blue on near-black.
+
+   Also: when scrolling hides the header on the home feed, page content runs under the status bar. Check status-bar readability there, and check that the hidden header's Close leaves the accessibility tree. The header did not hide on the full player.
 2. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
 3. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
 
