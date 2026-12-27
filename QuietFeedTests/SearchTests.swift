@@ -406,6 +406,16 @@ import UIKit
         #expect(ProviderSuggestionResult.matches(of: "café", in: "Cafe live").count == 1)
     }
 
+    /// Waits for the debounce and fetch to finish. A fixed 700 ms sleep failed under full-suite load
+    /// (phase still `.loading`, 2026-12-27) while passing alone.
+    private func settle(_ loader: ProviderSuggestionLoader, timeout: Duration = .seconds(5)) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        while loader.phase == .loading, clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     @Test func loaderDebouncesAndKeepsOnlyTheLatestQuery() async throws {
         let asked = Recorder<String>()
         let loader = ProviderSuggestionLoader { query in
@@ -416,7 +426,7 @@ import UIKit
         loader.update("te", online: true)
         loader.update(" tel ", online: true)
         #expect(loader.phase == .loading)
-        try await Task.sleep(for: .milliseconds(700))
+        try await settle(loader)
         #expect(asked.values == ["tel"])
         #expect(loader.phase == .done("tel", .live([ProviderSearchSuggestion(text: "tel x", isAccountHistory: false)])))
     }
@@ -426,7 +436,7 @@ import UIKit
             let loader = ProviderSuggestionLoader { _ in result }
             let query = "తెలుగు పాటలు"
             loader.update(query, online: true)
-            try await Task.sleep(for: .milliseconds(700))
+            try await settle(loader)
             #expect(loader.phase == .done(query, result))
             for id in ["youtube", "youtube_music"] {
                 #expect(PlatformSearchRoute.url(for: id, query: query) != nil)

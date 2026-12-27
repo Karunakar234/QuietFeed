@@ -1,11 +1,10 @@
 # Next Task
 
-## Restore the test runner, then provider page fixes (2026-12-27)
+## Provider page fixes (2026-12-27)
 
-1. Make `ProviderSuggestionTests` debounce tests robust under full-suite load (they failed in `RunAllTests` and passed alone, 2026-12-27).
-2. YouTube Music polish: faint ⋮ row buttons, the light-grey onboarding line, and readable status-bar icons over album art while the header is hidden (check that the hidden header's Close leaves the accessibility tree).
-3. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
-4. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
+1. YouTube Music polish: faint ⋮ row buttons, the light-grey onboarding line, and readable status-bar icons over album art while the header is hidden (check that the hidden header's Close leaves the accessibility tree).
+2. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
+3. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
 
 ## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 

@@ -1,5 +1,9 @@
 # Test Status
 
+## Debounce tests poll instead of sleeping (2026-12-27)
+
+The two `ProviderSuggestionTests` debounce tests now wait up to 5 s for the loader to leave `.loading` instead of a fixed 700 ms sleep. `ProviderSuggestionTests` passed 8/8 alone. The full suite (`RunAllTests`) gave 377 passed, 0 failed, 1 skipped (378). The console log has no "Failed to establish communication".
+
 ## Full Swift suite after the Xcode restart (2026-12-27)
 
 - **Runner check:** the console log has no "Failed to establish communication", so these are real runs.
