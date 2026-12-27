@@ -1,5 +1,12 @@
 # Test Status
 
+## Unified integrated provider header (2026-12-27)
+
+- **Build:** Xcode project build passed.
+- **Swift:** `PlatformTabsTests/sapphireHeaderTreatmentsAreIntegrated()` passed 1/1.
+- **Diagnostics:** no issues in `PlatformCapabilities.swift` or `PlatformBehaviorTests.swift`.
+- **Not run:** simulator, VoiceOver, JS suite (no scripts changed).
+
 
 ## Unified footer (2026-12-27)
 

@@ -24,8 +24,7 @@ A selection haptic now fires whenever the selected tab changes, as Facebook's ba
 
 `PlatformHeaderStyle.treatment` decides how `WebTopBar` looks:
 
-- **Floating:** Netflix, Prime Video, Disney+, Facebook and Instagram use the existing floating capsule glass.
-- **Integrated:** every other provider, including ones added later, gets a lighter bar. It drops the capsule for a pearl fade that keeps the wordmark legible over scrolled pages.
+- **Integrated:** every provider, including Facebook, Instagram and ones added later, uses the lighter bar. It drops the capsule for a pearl fade that keeps the wordmark legible over scrolled pages.
 
 All headers:
 
@@ -38,7 +37,7 @@ Exceptions and unchanged behaviour:
 
 - YouTube's classic graphite chrome keeps its graphite capsule and plain icons.
 - There is still no local avatar (QF-GLOBAL-SKIN-004). Profile appears only where the provider's own control is verified (YouTube and YouTube Music).
-- Facebook and Instagram app-style pages keep their in-page header capsules.
+- Facebook and Instagram keep their verified provider controls in the shared integrated header.
 
 ## Sapphire glass (2026-12-25)
 

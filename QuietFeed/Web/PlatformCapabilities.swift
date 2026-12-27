@@ -1182,14 +1182,11 @@ struct PlatformHeaderStyle: Equatable {
     var logoOnly = true
     /// The provider's name beside its symbol, Sapphire style. Never an account name or status.
     var showsWordmark = true
-    /// Sapphire header treatment: a wide floating capsule (premium streaming and social, per the
-    /// reference boards) or a lighter integrated bar for everything else.
+    /// Sapphire header treatment. Provider pages use the integrated bar consistently.
     var treatment: Treatment = .integrated
 
     enum Treatment: Equatable { case floating, integrated }
 
-    /// Providers that use the wide floating capsule in docs/prompts/sapphire.
-    static let floatingCapsuleIDs: Set<String> = ["netflix", "amazon_prime", "disney_plus", "facebook", "instagram"]
     /// QuietFeed's local account avatar and status dot. Off everywhere: the account panel opens from page actions.
     var showsLocalAvatar = false
     /// A Search button in the capsule, before page actions.
@@ -1202,9 +1199,7 @@ struct PlatformHeaderStyle: Equatable {
     var providerMenus: [ProviderHeaderControl] = []
 
     static func forPlatform(_ id: String) -> PlatformHeaderStyle {
-        var style = baseStyle(id)
-        style.treatment = floatingCapsuleIDs.contains(id) ? .floating : .integrated
-        return style
+        baseStyle(id)
     }
 
     private static func baseStyle(_ id: String) -> PlatformHeaderStyle {

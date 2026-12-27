@@ -1,5 +1,9 @@
 # Development Changelog
 
+## One integrated header for every app (2026-12-27)
+
+Every provider header now uses the integrated YouTube/YouTube Music treatment. The floating capsule exception for Netflix, Prime Video, Disney+, Facebook and Instagram is removed while their provider controls remain unchanged.
+
 
 ## Every app's footer matches the Home dock (2026-12-27)
 
