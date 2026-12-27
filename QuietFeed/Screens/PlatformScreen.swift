@@ -687,9 +687,9 @@ struct PlatformScreen: View {
                 }
                 // Keep dark status icons readable over dark provider artwork.
                 .overlay(alignment: .top) {
-                    if usesFloatingChrome && !minimized && !videoFullscreen && !(model?.pageTopIsLight ?? false) {
+                    if usesFloatingChrome && !minimized && !videoFullscreen && !showSearch && headerStyle.treatment != .integrated && !(model?.pageTopIsLight ?? false) {
                         LinearGradient(colors: [.white.opacity(0.86), .clear], startPoint: .top, endPoint: .bottom)
-                            .frame(height: floatingHeaderTopInset + Space.s12)
+                            .frame(height: floatingHeaderTopInset)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                             .transition(.opacity)
