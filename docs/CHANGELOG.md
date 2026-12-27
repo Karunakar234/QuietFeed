@@ -1,5 +1,13 @@
 # Development Changelog
 
+## Samsung TV app (2026-12-27)
+
+Added `QuietFeedTizen/` and its YouTube module. `History.js` (shared with Fire TV) now waits for the player to switch before crediting a new video with a position.
+
+## Fire TV Sapphire app (2026-12-27)
+
+Rebuilt the Fire TV screens in Sapphire glass (Theme, Icons, Ui, one file per tab), restyled the player menu, loading and error screens, and added History.js, platforms-extra.json, new launcher icons and a TV banner.
+
 ## Facebook header capsule removed (2026-12-27)
 
 Routed Facebook through the shared integrated provider header and retained its verified create, photo, notification, profile and Groups actions. Extended shared provider-header buttons to render optional badges and profile artwork without a Facebook-specific visible header.

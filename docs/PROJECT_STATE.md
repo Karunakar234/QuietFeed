@@ -1,5 +1,13 @@
 # Project State
 
+## Samsung TV app (2026-12-27)
+
+New `QuietFeedTizen/`: a Sapphire launcher for Tizen 4+ and a TizenBrew module that runs the Fire TV YouTube filters. Not yet run on a Samsung TV; app ids, launching and the module's injection need a device check.
+
+## Fire TV Sapphire app (2026-12-27)
+
+`QuietFeedFireTV` now matches the iPhone app's Sapphire look and six tabs, with 17 more platforms, Continue and Watch Later for YouTube, Focus sessions, usage stats and a sleep timer. The pinned December 5 filter assets and the YouTube and Instagram remote handling are unchanged. HBO Max, Disney+, Hulu, Paramount+ and Peacock now open their own Fire TV apps instead of a website that can't play DRM video. Not yet run on a Fire TV: playback, resume and the services' package names need a device check.
+
 ## Facebook integrated header correction (2026-12-27)
 
 Facebook now renders the shared integrated `WebTopBar` used by YouTube and YouTube Music instead of its legacy capsule. Create, photo, notifications badge, profile artwork, Search, Close and Groups filters remain connected. The provider-wide policy has no remaining floating-header assignment; simulator/device appearance remains pending.

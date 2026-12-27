@@ -1,0 +1,12 @@
+{
+  "name": "quietfeed-youtube-tv",
+  "appName": "QuietFeed YouTube",
+  "version": "1.0.0",
+  "description": "QuietFeed's Shorts and ad filters, Continue and Watch Later inside YouTube's TV interface, for TizenBrew.",
+  "packageType": "mods",
+  "websiteURL": "https://www.youtube.com/tv",
+  "main": "dist/userScript.js",
+  "keys": ["ColorF1Green", "MediaPlayPause", "MediaPlay", "MediaPause", "MediaStop", "MediaRewind", "MediaFastForward"],
+  "scripts": { "build": "node build.js" },
+  "files": ["dist"]
+}
