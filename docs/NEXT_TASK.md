@@ -3,7 +3,7 @@
 ## Restore the test runner, then provider page fixes (2026-12-27)
 
 1. Restart Xcode (or the Mac), then run ⌘U, or at least `SapphireHeroQualityTests` (including the two rim tests) and `PlatformTabsTests`. Check the console log for "Failed to establish communication" before recording results.
-2. Investigate the grey artist names on YouTube Music cards (provider text over a lightened page).
+2. YouTube Music polish: faint ⋮ row buttons, the light-grey onboarding line, and readable status-bar icons over album art while the header is hidden (check that the hidden header's Close leaves the accessibility tree).
 3. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
 4. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
 

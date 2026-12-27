@@ -1,5 +1,10 @@
 # Test Status
 
+## YouTube Music card text contrast (2026-12-27)
+
+- **JS:** `node --test Tests/js/youtube-music-style-adapter.test.js` passed 14/14.
+- **Simulator (signed out, `--obsidian-demo`):** card subtitles and song-row secondary text are now slate grey and readable. Header and dock slide away on long scrolls and return cleanly, with no stuck backdrop (this closes the earlier unverified item).
+
 ## Provider search panel and status strip (2026-12-27)
 
 - **Swift tests:** still blocked; Xcode was not restarted (same stale `testmanagerd` path).

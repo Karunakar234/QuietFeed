@@ -2,7 +2,7 @@
 
 ## Provider header pass (2026-12-27)
 
-Signed-out simulator pass over nine providers: native headers and Close work everywhere; the header buttons' 14 pt targets are fixed. Open, not hidden because each exposes provider sign-in or menu controls without a native replacement: duplicate provider top bars on Spotify, Netflix, Prime Video (second search icon), Disney+, Hulu and HBO Max, and Spotify's black footer. The black band behind YouTube's search panel and the dark status-bar strip are fixed (2026-12-27). Still open: near-unreadable grey artist names on YouTube Music cards, a thin light-grey seam between our header and HBO Max's own bar, and Spotify's header has no account button.
+Signed-out simulator pass over nine providers: native headers and Close work everywhere; the header buttons' 14 pt targets are fixed. Open, not hidden because each exposes provider sign-in or menu controls without a native replacement: duplicate provider top bars on Spotify, Netflix, Prime Video (second search icon), Disney+, Hulu and HBO Max, and Spotify's black footer. The black band behind YouTube's search panel and the dark status-bar strip are fixed (2026-12-27). YouTube Music card text is readable (skin v14). Still open: on YouTube Music, faint row ⋮ buttons, a light-grey "We'll create an experience" line, uneven card heights, and album art behind the status bar while the header is hidden; a thin light-grey seam between our header and HBO Max's own bar, and Spotify's header has no account button.
 
 ## Simulator pass: six tabs, hero, hidden-tab accessibility (2026-12-27)
 

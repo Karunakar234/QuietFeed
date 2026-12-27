@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube Music card text (2026-12-27)
+
+The YouTube Music skin (version 14) colours card subtitles and song-row secondary text with QuietFeed's secondary text colour, replacing YouTube Music's light grey that was nearly unreadable on the light cards.
+
 ## Provider search panel and status strip (2026-12-27)
 
 Provider search opens in a pearl rounded panel, and full-width provider headers (and any header while search is open) now have a pearl backdrop up through the status bar, replacing the black band from the web view's under-page colour.

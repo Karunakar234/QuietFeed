@@ -857,7 +857,7 @@ final class WebModel: NSObject {
     /// provider's own mini player, inset as a rounded glass card only while collapsed: the same bar hosts
     /// the expanded Now Playing controls, and YouTube Music marks that state with `player-page-open`
     /// (captured on the simulator, 2026-12-07). That inset is the only layout change, allowlisted in tests.
-    static let youTubeMusicStyleVersion = 13
+    static let youTubeMusicStyleVersion = 14
     static let youTubeMusicStyleSource = """
     (function () {
         var VERSION = '\(youTubeMusicStyleVersion)';
@@ -896,6 +896,9 @@ final class WebModel: NSObject {
             'ytmusic-chip-cloud-chip-renderer[is-selected] a, ytmusic-chip-cloud-chip-renderer.iron-selected a, ytmusic-chip-cloud-chip-renderer[is-selected] yt-formatted-string, ytmusic-chip-cloud-chip-renderer.iron-selected yt-formatted-string { color: var(--qf-selected-chip-text) !important; }',
             'ytmusic-two-row-item-renderer, ytmusic-player-queue-item { box-sizing: border-box; background: var(--qf-surface) !important; border-radius: 18px !important; box-shadow: inset 0 0 0 1px var(--qf-border), inset 0 2px 2px var(--qf-crystal-glint), 0 5px 12px var(--qf-shadow) !important; }',
             'ytmusic-two-row-item-renderer #details { padding: 8px 12px 10px; box-sizing: border-box; }',
+            // Card subtitles and list secondary text kept YouTube Music's own light grey (built for its dark
+            // theme), which was nearly unreadable on the light cards (simulator, 2026-12-27).
+            'ytmusic-two-row-item-renderer .subtitle, ytmusic-two-row-item-renderer .subtitle a, ytmusic-two-row-item-renderer .subtitle yt-formatted-string, ytmusic-responsive-list-item-renderer .secondary-flex-columns, ytmusic-responsive-list-item-renderer .secondary-flex-columns a, ytmusic-responsive-list-item-renderer .secondary-flex-columns yt-formatted-string { color: var(--qf-text2) !important; }',
             'ytmusic-two-row-item-renderer img { border-radius: 18px 18px 0 0 !important; }',
             'ytmusic-player-queue-item img { border-radius: 12px !important; }',
             'ytmusic-two-row-item-renderer[aria-busy="true"] { background: var(--qf-panel) !important; }',
