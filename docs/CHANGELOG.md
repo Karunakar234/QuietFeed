@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Pinned provider header (2026-12-27)
+
+Kept Close and Search available on streaming title pages and inline playback. Scrolling only hides the footer. Fullscreen and mini-player presentation remain independent.
+
 ## Close on streaming pages (2026-12-27)
 
 Added a trailing × to the streaming shortcuts so a single tap closes the provider even before playback starts.

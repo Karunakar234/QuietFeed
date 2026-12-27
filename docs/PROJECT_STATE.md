@@ -1,5 +1,9 @@
 # Project State
 
+## Pinned provider header (2026-12-27)
+
+The shared header stays visible while scrolling and on inline video pages. Prime Video now uses the same WebTopBar as YouTube instead of the compact streaming overlay. Device verification is pending.
+
 ## Close on streaming pages (2026-12-27)
 
 The compact streaming toolbar now includes Close when the regular header is hidden. Prime Video title pages still need simulator verification.

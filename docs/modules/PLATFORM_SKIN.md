@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Pinned provider header (2026-12-27)
+
+The shared header stays mounted while browsing and watching inline, including Reels. Video pages reserve its measured height as top padding. Browsing pages keep their top inset during footer scrolling. This supersedes the compact `streaming.close` toolbar. Page Shortcuts remain in the provider menu. Explicit edge-to-edge layouts retain their own controls.
+
 ## Close on streaming pages (2026-12-27)
 
 `PlatformScreen.streamingShortcuts` exposes `streaming.close` alongside Page Shortcuts. It calls the same `close()` as the header, independent of playback and navigation history. The toolbar remains hidden in fullscreen and mini-player mode.
