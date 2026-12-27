@@ -2,6 +2,14 @@
 // OK selects, holding OK is the second action, Back goes back.
 (function () {
   var KEY = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
+  // Channel up/down is on every Samsung remote; rewind and fast forward are on some.
+  var PAGE = { 427: 'up', 428: 'down', 412: 'up', 417: 'down', 33: 'up', 34: 'down' };
+  var PLAY = [415, 10252, 179];
+  try {
+    ['ChannelUp', 'ChannelDown', 'MediaRewind', 'MediaFastForward', 'MediaPlay', 'MediaPlayPause'].forEach(function (k) {
+      try { tizen.tvinputdevice.registerKey(k); } catch (e) {}
+    });
+  } catch (e) {}
   var HOLD_MS = 650;
   var current = null, holdTimer = null, held = false, okDown = false;
 
@@ -91,6 +99,22 @@
     if (next) focus(next);
   }
 
+  /** A screenful at a time: the nearest control about three quarters of a screen away. */
+  function pageBy(dir) {
+    var page = document.querySelector('#app .page');
+    if (!page || root().id !== 'app') return;
+    var list = items(page), down = dir === 'down';
+    if (!list.length) return;
+    if (!page.contains(current)) { if (down) focus(list[0]); return; }
+    var here = box(current), line = here.t + (down ? 1 : -1) * page.clientHeight * 0.75, pick = null, at = null;
+    list.forEach(function (el) {
+      var r = box(el);
+      if (down ? r.t < line : r.t > line) return;
+      if (!at || (down ? r.t < at.t : r.t > at.t) || (r.t === at.t && Math.abs(r.l - here.l) < Math.abs(at.l - here.l))) { pick = el; at = r; }
+    });
+    focus(pick || list[down ? list.length - 1 : 0]);
+  }
+
   function fire(name) {
     if (!current) return;
     var handler = current[name];
@@ -107,6 +131,8 @@
       if (current && current.onhold) holdTimer = setTimeout(function () { held = true; fire('onhold'); }, HOLD_MS);
       return;
     }
+    if (PAGE[e.keyCode]) { e.preventDefault(); return pageBy(PAGE[e.keyCode]); }
+    if (PLAY.indexOf(e.keyCode) >= 0) { e.preventDefault(); if (!e.repeat) QF.play(); return; }
     if (e.keyCode === 10009 || e.keyCode === 27) { e.preventDefault(); QF.back(); }
   });
   document.addEventListener('keyup', function (e) {

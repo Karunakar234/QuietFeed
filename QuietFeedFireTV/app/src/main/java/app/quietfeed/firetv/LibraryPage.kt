@@ -5,7 +5,7 @@ import android.widget.LinearLayout
 // Library: videos started or saved in YouTube's TV interface, kept only on this Fire TV.
 
 fun MainActivity.libraryPage(): LinearLayout = vertical(18) {
-    add(pageTitle("Library", "Videos you started or saved on YouTube, stored only on this Fire TV. Hold OK on a video to remove it."))
+    add(pageTitle("Library", "Videos you started or saved on YouTube, stored only on this Fire TV. Press ≡ or hold OK on a video for more."))
     val resumable = library.resumable()
     val saved = library.saved
 

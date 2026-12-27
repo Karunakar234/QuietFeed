@@ -59,6 +59,8 @@ class PlayerActivity : Activity() {
         private val SLEEP_MINUTES = listOf(0, 15, 30, 45, 60, 90)
         private const val SEEK_SECONDS = 10
         private const val MOVE_INTERVAL_MS = 90L
+        private const val PAGE_INTERVAL_MS = 500L
+        private const val HOLD_BACK_MS = 700L
     }
 
     private lateinit var platform: Platform
@@ -94,6 +96,7 @@ class PlayerActivity : Activity() {
     private var lastMoveAt = 0L
     private var touchDownTime = 0L
     private var openedAt = 0L
+    private var leaving = false
     private var splashBar: ProgressBar? = null
     private var sleepMinutes = 0
     private val sleep = Runnable { finish() }
@@ -305,6 +308,16 @@ class PlayerActivity : Activity() {
         val up = event.action == KeyEvent.ACTION_UP
         val code = event.keyCode
 
+        // Holding Back leaves the platform from anywhere, instead of backing out page by page.
+        if (code == KeyEvent.KEYCODE_BACK && menu == null) {
+            if (leaving) return true
+            if (down && event.eventTime - event.downTime > HOLD_BACK_MS) {
+                leaving = true
+                finish()
+                return true
+            }
+        }
+
         if (errorView != null) {
             if (code == KeyEvent.KEYCODE_BACK) { if (up) finish(); return true }
             return super.dispatchKeyEvent(event)
@@ -342,10 +355,18 @@ class PlayerActivity : Activity() {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
                 if (up) media("toggle"); return true
             }
-            KeyEvent.KEYCODE_MEDIA_REWIND -> { if (down) media("seek:-$SEEK_SECONDS"); return true }
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (down) media("seek:$SEEK_SECONDS"); return true }
+            // On a page these move a screenful; in a full-screen video they skip 10 seconds.
+            KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { if (down) pageBy("up"); return true }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { if (down) pageBy("down"); return true }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun pageBy(dir: String) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastMoveAt < PAGE_INTERVAL_MS) return
+        lastMoveAt = now
+        js("window.__qfTv && window.__qfTv.page('$dir');")
     }
 
     /**
@@ -539,7 +560,7 @@ class PlayerActivity : Activity() {
         if (!experience.tvInterface) webView.postDelayed({ js("window.__qfTv && window.__qfTv.move('down');") }, 700)
         if (!prefs.sawTvTip) {
             prefs.sawTvTip = true
-            showTip(if (experience.tvInterface) "≡  QuietFeed menu: filters, reload, close" else "◀ ▲ ▼ ▶ move  ·  OK select  ·  ≡ menu  ·  Back go back")
+            showTip(if (experience.tvInterface) "≡  QuietFeed menu   ·   Hold Back  return to QuietFeed" else "OK  select   ·   ◀◀ ▶▶  page up / down   ·   ≡  menu   ·   Hold Back  return to QuietFeed")
         }
     }
 

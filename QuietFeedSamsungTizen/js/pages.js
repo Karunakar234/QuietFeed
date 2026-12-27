@@ -21,6 +21,10 @@
     return '<div class="tile"><div class="crystal" style="--tint:' + p.accent + '"' + act(from, p.id) + ' aria-label="' + p.name + '">' + brand(p.id, 92) +
       (store.flag('favorites', p.id) ? '<span class="starred">' + icon('star', 32, '#ffb000') + '</span>' : '') + '</div><span>' + p.name + '</span></div>';
   };
+  // A platform with a tick when it is on. Three to a row, so 28 of them are a short trip.
+  var pick = function (p, on, name) {
+    return '<div class="glass pick' + (on ? ' sel' : '') + '" style="--tint:' + p.accent + '"' + act(name, p.id) + ' aria-pressed="' + on + '">' + brand(p.id, 80) + '<div class="grow"><b>' + p.name + '</b><small>' + p.about + '</small></div>' + (on ? icon('check', 40, CYAN) : '') + '</div>';
+  };
   var chips = function (list, now, name) {
     return '<div class="glass dockish chips">' + list.map(function (c) {
       return '<div class="chip' + (c[0] === now ? ' sel' : '') + '"' + act(name, c[0]) + '>' + (c[2] ? icon(c[2], 36) : '') + '<span>' + c[1] + '</span></div>';
@@ -51,8 +55,14 @@
   QF.shell = function (tab, body) {
     return '<header><img src="images/brand.png" alt=""><span class="name">QuietFeed</span><nav class="glass dockish dock">' + QF.tabs.map(function (t) {
       return '<div class="tab' + (t[0] === tab ? ' current' : '') + '"' + act('tab', t[0]) + '>' + icon(t[2], 40) + '<span>' + t[1] + '</span></div>';
-    }).join('') + '</nav></header><main class="page"><div class="body">' + body + '</div></main>';
+    }).join('') + '</nav></header><main class="page"><div class="body">' + body + '</div></main>' + hints(tab);
   };
+
+  // What the remote's keys do here, always in the same place.
+  function hints(tab) {
+    var h = function (k, t) { return '<span><kbd>' + k + '</kbd>' + t + '</span>'; }, apps = tab === 'home' || tab === 'library';
+    return '<footer class="hints">' + h('OK', apps ? 'Open' : 'Select') + (apps ? h('Hold OK', 'Options') : '') + h('CH ∧ ∨', 'Page up / down') + h('Back', 'Tabs') + '</footer>';
+  }
 
   // MARK: Pages
 
@@ -65,10 +75,7 @@
 
   P.pick = function (state) {
     return '<div class="pickhead"><div class="crystal mark">' + icon('grid', 52, CYAN) + '</div><div><h1>Choose your platforms</h1><p class="sub">You can change this any time.</p></div></div><main class="page"><div class="body picks">' +
-      QF.platforms.map(function (p) {
-        var on = !!state.picked[p.id];
-        return '<div class="glass pick' + (on ? ' sel' : '') + '" style="--tint:' + p.accent + '"' + act('toggle-pick', p.id) + ' aria-pressed="' + on + '">' + brand(p.id, 80) + '<div class="grow"><b>' + p.name + '</b><small>' + p.about + '</small></div>' + (on ? icon('check', 40, CYAN) : '') + '</div>';
-      }).join('') + '</div></main><div class="pickfoot">' + button('Continue', null, 'finish-pick', undefined, 'primary' + (Object.keys(state.picked).length ? '' : ' dim')) + button('Not now', null, 'skip-pick') + '</div>';
+      QF.platforms.map(function (p) { return pick(p, !!state.picked[p.id], 'toggle-pick'); }).join('') + '</div></main><div class="pickfoot">' + button('Continue', null, 'finish-pick', undefined, 'primary' + (Object.keys(state.picked).length ? '' : ' dim')) + button('Not now', null, 'skip-pick') + '</div>';
   };
 
   P.home = function (state) {
@@ -100,7 +107,7 @@
 
   P.apps = function () {
     var on = store.enabled();
-    return title('All apps', 'OK opens an app. Hold OK to star it and move it to the front of My apps.') +
+    return title('All apps', 'Hold OK on an app to star or remove it.') +
       (on.length ? '' : empty('grid', 'Nothing here yet', 'Turn platforms on in Settings to see them here.')) +
       QF.categories.map(function (c) {
         var list = on.filter(function (p) { return p.category === c[0]; });
@@ -173,15 +180,13 @@
       card('Appearance', 'drop', row({ act: 'glass', title: 'Glass', detail: 'How solid cards look over the pearl background.', value: QF.glassNames[store.get('glass')] }) +
         row({ act: 'reduced', title: 'Reduce Visual Effects', detail: 'Solid surfaces without glows, tilt or animation. Try this on an older TV.', on: store.get('reduced') })) +
       QF.categories.map(function (c) {
-        return card(c[1] + ' platforms', c[2], QF.platforms.filter(function (p) { return p.category === c[0]; }).map(function (p) {
-          return row({ act: 'enable', arg: p.id, icon: brand(p.id, 72), title: p.name, detail: p.about + (p.web ? ' · Its TV app, or the TV’s web browser' : ' · Opens the ' + p.name + ' app'), on: store.flag('enabled', p.id) });
-        }).join(''));
+        return card(c[1] + ' platforms', c[2], '<div class="picks">' + QF.platforms.filter(function (p) { return p.category === c[0]; }).map(function (p) { return pick(p, store.flag('enabled', p.id), 'enable'); }).join('') + '</div>');
       }).join('') +
       card('Home Screen', 'home', [['highlights', 'Highlights', 'The Sapphire artwork and what to open next.'], ['recent', 'Recently used', 'When off, Home shows Explore.'], ['status', 'Status', 'Focus and this week’s activity.']].map(function (h) {
         return row({ act: 'home-section', arg: h[0], title: h[1], detail: h[2], on: !store.flag('hidden', h[0]) });
       }).join('')) +
       card('Your data', 'trash', row({ act: 'clear-opens', title: 'Clear activity', detail: 'Empties Stats and Recently used. Favorites are kept.' }) + row({ act: 'reset', title: 'Delete my data', detail: 'Resets QuietFeed, as on first launch. Sign-ins in other apps aren’t touched.' })) +
-      card('About', 'info', row({ act: 'about', title: 'QuietFeed for Samsung TV', detail: 'Version 1.0.0 · Sapphire Glass. Independent, and not affiliated with the supported services.' }) +
+      card('About', 'info', row({ act: 'about', title: 'QuietFeed for Samsung TV', detail: 'Version 1.1.0 · Sapphire Glass. Independent, and not affiliated with the supported services.' }) +
         '<p class="sub small">Samsung doesn’t let one app change another, so this app can’t filter YouTube. QuietFeed’s Shorts and ad filters come in the separate YouTube module.</p>');
   };
 })();

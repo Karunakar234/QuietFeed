@@ -1,5 +1,9 @@
 # Test Status
 
+## TV remote control pass (2026-12-27)
+
+Both apps were driven with simulated remote keys (desktop stand-in for Android's views; desktop Chromium for Samsung and `TvNav.js` paging). Not run on a TV.
+
 ## Layout audit, first pass (2026-12-27)
 
 - **Build:** the app and test targets built after the `UnifiedFooterTests` import fix (before the fix the test target had 174 errors).

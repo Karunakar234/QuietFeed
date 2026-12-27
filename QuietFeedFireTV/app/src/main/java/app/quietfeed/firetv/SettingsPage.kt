@@ -22,13 +22,9 @@ fun MainActivity.settingsPage(): LinearLayout = vertical(18) {
 
     Category.group(store.platforms).forEach { (category, platforms) ->
         add(sectionCard("${category.title} platforms", category.symbol) {
-            platforms.forEach { platform ->
-                val how = when (Experience.of(platform.id)) {
-                    is Experience.InApp -> "${highlights(platform.id)} · Filtered in QuietFeed"
-                    is Experience.NativeApp -> "${highlights(platform.id)} · Opens the ${platform.name} app"
-                }
-                add(switchRow(platform.name, how, BrandIconView(context, platform.id, 36), { prefs.isEnabled(platform.id) }) { prefs.setEnabled(platform.id, it) })
-            }
+            add(tileGrid(platforms, 3, 12) { platform ->
+                checkTile(platform, { prefs.isEnabled(platform.id) }) { prefs.setEnabled(platform.id, !prefs.isEnabled(platform.id)) }
+            })
         })
     }
 

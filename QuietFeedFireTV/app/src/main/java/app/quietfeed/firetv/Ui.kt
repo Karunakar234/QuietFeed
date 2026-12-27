@@ -391,6 +391,47 @@ class ShieldView(context: Context) : View(context) {
 
 // MARK: Dialog
 
+class Choice(val label: String, val symbol: Symbol, val danger: Boolean = false, val action: () -> Unit)
+
+/** What can be done with one app or video: a short list, the likeliest first and already focused. */
+fun Activity.choose(title: String, icon: View, choices: List<Choice>) {
+    val dialog = Dialog(this, R.style.Theme_QuietFeed_Dialog)
+    val rows = choices.map { choice ->
+        val color = if (choice.danger) Sapphire.DESTRUCTIVE else Sapphire.CYAN
+        row(choice.label, null, symbol(choice.symbol, color)) { dialog.dismiss(); choice.action() }
+    }
+    val panel = vertical(10) {
+        background = GradientDrawable().apply { setColor(Sapphire.BACKGROUND); cornerRadius = dp(26).toFloat(); setStroke(dp(1), Color.WHITE) }
+        pad(24, 22)
+        add(horizontal(14) {
+            gravity = Gravity.CENTER_VERTICAL
+            add(icon, wrap())
+            add(text(title, 20f, bold = true).lines(2), 0, wrap(), 1f)
+        })
+        rows.forEach { add(it) }
+    }
+    dialog.setContentView(panel, ViewGroup.LayoutParams(dp(430), wrap()))
+    dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    dialog.show()
+    rows.first().requestFocus()
+}
+
+/** One line of the hint bar: a key's name on a small key cap, then what it does here. */
+fun Context.hint(key: String, does: String): View = hint(text(key, 12f, Sapphire.TEXT, bold = true), does)
+
+/** Drawn, not typed: some TVs show arrow characters as coloured emoji. */
+fun Context.hint(vararg keys: Symbol, does: String): View =
+    hint(horizontal(5) { keys.forEach { add(symbol(it, Sapphire.TEXT, 14), wrap()) } }, does)
+
+private fun Context.hint(cap: View, does: String): View = horizontal(7) {
+    gravity = Gravity.CENTER_VERTICAL
+    add(cap.apply {
+        pad(8, 3)
+        background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(7).toFloat(); setStroke(dp(1), Sapphire.HAIRLINE) }
+    }, wrap())
+    add(text(does, 13f, Sapphire.TEXT_SECONDARY), wrap())
+}
+
 /** A glass confirmation. Cancel has focus first, so a stray OK press never deletes anything. */
 fun Activity.confirm(title: String, message: String, action: String, danger: Boolean = false, onConfirm: () -> Unit) {
     val dialog = Dialog(this, R.style.Theme_QuietFeed_Dialog)

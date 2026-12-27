@@ -15,7 +15,7 @@ import android.view.View
 enum class Symbol {
     HOME, SLIDERS, SHIELD, CHART, LIBRARY, GEAR, PLAY, PAUSE, BOOKMARK, BOOKMARK_FILL, SPARKLE, PLAY_RECT,
     HEADPHONES, PEOPLE, MOON, CHECK, CHEVRON, GRID, TV, FILM, LIVE, MUSIC, TIMER, HOURGLASS, STACK, WAND,
-    INFO, MINUS, RELOAD, CLOSE, ARROW_OUT, STAR, TRASH, SIZE, DROP
+    INFO, MINUS, RELOAD, CLOSE, ARROW_OUT, STAR, TRASH, SIZE, DROP, MENU, REWIND, FORWARD, PLAY_PAUSE
 }
 
 class SymbolView(context: Context, private var symbol: Symbol, private var color: Int, private val sizeDp: Int) : View(context) {
@@ -124,6 +124,10 @@ class SymbolView(context: Context, private var symbol: Symbol, private var color
             Symbol.ARROW_OUT -> { line(c, 6.4f, 17.6f, 17.6f, 6.4f); line(c, 9f, 6.4f, 17.6f, 6.4f, 17.6f, 15f) }
             Symbol.STAR -> star(c)
             Symbol.TRASH -> { line(c, 4.4f, 6.4f, 19.6f, 6.4f); line(c, 9.4f, 6.4f, 9.4f, 3.6f, 14.6f, 3.6f, 14.6f, 6.4f); line(c, 6.2f, 6.4f, 7.2f, 20.4f, 16.8f, 20.4f, 17.8f, 6.4f); line(c, 10.4f, 10.4f, 10.4f, 16.4f); line(c, 13.6f, 10.4f, 13.6f, 16.4f) }
+            Symbol.MENU -> { line(c, 4f, 7f, 20f, 7f); line(c, 4f, 12f, 20f, 12f); line(c, 4f, 17f, 20f, 17f) }
+            Symbol.REWIND -> { line(c, 11f, 6f, 11f, 18f, 3f, 12f, close = true, fill = true); line(c, 20f, 6f, 20f, 18f, 12f, 12f, close = true, fill = true) }
+            Symbol.FORWARD -> { line(c, 4f, 6f, 4f, 18f, 12f, 12f, close = true, fill = true); line(c, 13f, 6f, 13f, 18f, 21f, 12f, close = true, fill = true) }
+            Symbol.PLAY_PAUSE -> { line(c, 3.5f, 6f, 3.5f, 18f, 11.5f, 12f, close = true, fill = true); line(c, 16f, 6f, 16f, 18f); line(c, 20.5f, 6f, 20.5f, 18f) }
             Symbol.SIZE -> { line(c, 4f, 9.4f, 4f, 4f, 9.4f, 4f); line(c, 20f, 14.6f, 20f, 20f, 14.6f, 20f); line(c, 4f, 4f, 10f, 10f); line(c, 20f, 20f, 14f, 14f) }
             Symbol.DROP -> {
                 path.reset(); path.moveTo(12f, 3f); path.cubicTo(8f, 8.4f, 5.6f, 11.4f, 5.6f, 14.6f)

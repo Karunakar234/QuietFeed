@@ -10,14 +10,14 @@ import android.widget.LinearLayout
 // Home, in the iPhone app's order: hero, channels, My apps, Continue or Explore, Watch Later, status.
 // Nothing here is invented: Continue only shows videos that were really played in QuietFeed.
 
-fun MainActivity.homePage(): LinearLayout = vertical(18) {
+fun MainActivity.homePage(): LinearLayout = vertical(12) {
     val apps = enabledPlatforms().filter { channel.includes(it.id) }
     val ids = apps.map { it.id }.toSet()
     val resumable = library.resumable().filter { it.platformId in ids }
     val saved = library.saved.filter { it.platformId in ids }
 
     if (prefs.showsHome("highlights")) {
-        addView(hero(resumable.firstOrNull(), apps.firstOrNull()), bleed(dp(270)))
+        addView(hero(resumable.firstOrNull(), apps.firstOrNull()), bleed(dp(HERO)))
     }
     add(channels())
     add(myApps(apps))
@@ -38,6 +38,9 @@ fun MainActivity.homePage(): LinearLayout = vertical(18) {
     if (prefs.showsHome("status")) add(statusStrip())
 }
 
+/** Short enough that the first row of apps is whole on the first screen. */
+private const val HERO = 196
+
 /** Full screen width, past the page's side margins. */
 private fun MainActivity.bleed(height: Int) = LinearLayout.LayoutParams(match(), height).apply {
     leftMargin = -dp(MainActivity.SIDE)
@@ -50,10 +53,10 @@ private fun MainActivity.hero(item: Video?, first: Platform?): View = FrameLayou
         scaleType = ImageView.ScaleType.CENTER_CROP
         setImageResource(R.drawable.sapphire_hero_fade)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    }, FrameLayout.LayoutParams(dp(540), dp(270), Gravity.END))
-    addView(vertical(10) {
+    }, FrameLayout.LayoutParams(dp(HERO * 2), dp(HERO), Gravity.END))
+    addView(vertical(8) {
         val title = item?.title?.ifEmpty { null } ?: "Sapphire"
-        add(text(title.uppercase(), if (title.length <= 14) 46f else if (title.length <= 30) 32f else 25f, heavy = true).lines(3).apply { letterSpacing = 0.02f })
+        add(text(title.uppercase(), if (title.length <= 14) 42f else if (title.length <= 30) 27f else 23f, heavy = true).lines(2).apply { letterSpacing = 0.02f })
         if (item != null) {
             val name = store.platform(item.platformId)?.name.orEmpty()
             add(note("$name  •  ${clock(item.remaining)} left", 17f).lines(1))
@@ -61,7 +64,6 @@ private fun MainActivity.hero(item: Video?, first: Platform?): View = FrameLayou
         } else {
             add(note(first?.let { "${it.name}  •  ${highlights(it.id)}" } ?: "Choose the platforms you want here.", 17f).lines(1))
         }
-        add(View(context), match(), dp(4))
         add(horizontal(12) {
             when {
                 item != null -> {
@@ -97,7 +99,7 @@ private fun MainActivity.myApps(apps: List<Platform>): View = vertical(6) {
         add(note("No platforms for ${channel.title} yet. Turn some on in Settings.", 15f))
     }
     addView(RowScroll(context).apply {
-        setPadding(dp(MainActivity.SIDE - 8), dp(10), dp(MainActivity.SIDE), dp(6))
+        setPadding(dp(MainActivity.SIDE - 8), dp(8), dp(MainActivity.SIDE), dp(4))
         addView(horizontal(4) {
             apps.forEach { add(appTile(it, "app"), wrap()) }
             add(vertical(8) {
@@ -188,10 +190,15 @@ fun MainActivity.videoCard(video: Video, index: Int, showsProgress: Boolean): Vi
         setOnLongClickListener { videoOptions(video, showsProgress); true }
     }
 
-/** Holding OK on a card: remove it from the list it is in. */
 private fun MainActivity.videoOptions(video: Video, inHistory: Boolean) {
-    if (inHistory) confirm("Remove from Continue?", video.title, "Remove", danger = true) { library.removeHistory(video.id); refresh() }
-    else confirm("Remove from Watch Later?", video.title, "Remove", danger = true) { library.unsave(video.id); refresh() }
+    val saved = library.isSaved(video.id)
+    choose(video.title.ifEmpty { "YouTube video" }, BrandIconView(this, video.platformId, 36), listOfNotNull(
+        if (inHistory) Choice("Resume at ${clock(video.position)}", Symbol.PLAY) { open(video) } else null,
+        Choice(if (inHistory) "Play from the beginning" else "Play", if (inHistory) Symbol.RELOAD else Symbol.PLAY) { open(video, fromStart = true) },
+        if (inHistory && !saved) Choice("Save to Watch Later", Symbol.BOOKMARK) { library.save(video); refresh() } else null,
+        if (inHistory) Choice("Remove from Continue", Symbol.TRASH, danger = true) { library.removeHistory(video.id); refresh() }
+        else Choice("Remove from Watch Later", Symbol.TRASH, danger = true) { library.unsave(video.id); refresh() },
+    ))
 }
 
 private fun MainActivity.statusStrip(): View = horizontal(10) {
@@ -218,7 +225,7 @@ private fun MainActivity.statusStrip(): View = horizontal(10) {
 
 /** All apps: every enabled platform under its category. */
 fun MainActivity.appsPage(): LinearLayout = vertical(20) {
-    add(pageTitle("All apps", "OK opens an app. Hold OK to star it and move it to the front of My apps."))
+    add(pageTitle("All apps", "Press ≡ or hold OK on an app to star or remove it."))
     val apps = enabledPlatforms()
     if (apps.isEmpty()) add(emptyState(Symbol.GRID, "Nothing here yet", "Turn platforms on in Settings to see them here."))
     Category.group(apps).forEach { (category, list) ->

@@ -91,17 +91,66 @@ class MainActivity : Activity() {
     // MARK: Back
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            goBack()
-            return true
+        when (keyCode) {
+            KeyEvent.KEYCODE_BACK -> goBack()
+            // ≡ is the same as holding OK; where there are no options it goes to the tabs.
+            KeyEvent.KEYCODE_MENU -> if (currentFocus?.performLongClick() != true) focusTabs()
+            // Play from anywhere on Home does what the big button does.
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY ->
+                if (screen == Screen.HOME) window.decorView.findViewWithTag<View>("hero.play")?.performClick()
+            else -> return super.onKeyUp(keyCode, event)
         }
-        return super.onKeyUp(keyCode, event)
+        return true
     }
+
+    /** Fast forward and rewind (or the channel keys) move a screenful; holding them keeps going. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> pageBy(true)
+            KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_CHANNEL_UP -> pageBy(false)
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        return true
+    }
+
+    private fun pageBy(down: Boolean) {
+        val page = scroll ?: return
+        val items = mutableListOf<Pair<View, IntArray>>()
+        fun collect(view: View, left: Int, top: Int) {
+            if (view.visibility != View.VISIBLE) return
+            if (view.isFocusable) items += view to intArrayOf(left, top)
+            else if (view is ViewGroup) for (i in 0 until view.childCount) view.getChildAt(i).let { collect(it, left + it.left, top + it.top) }
+        }
+        collect(page.getChildAt(0), 0, 0)
+        if (items.isEmpty()) return
+        val here = items.firstOrNull { it.first === currentFocus }?.second
+        if (here == null) { if (down) items.first().first.requestFocus(); return }
+        val line = here[1] + (if (down) 1 else -1) * page.height * 3 / 4
+        val beyond = items.filter { if (down) it.second[1] >= line else it.second[1] <= line }
+        val row = if (down) beyond.minOfOrNull { it.second[1] } else beyond.maxOfOrNull { it.second[1] }
+        val target = if (row == null) (if (down) items.last() else items.first())
+        else beyond.filter { it.second[1] == row }.minByOrNull { Math.abs(it.second[0] - here[0]) }!!
+        target.first.requestFocus()
+    }
+
+    private fun focusTabs() {
+        window.decorView.findViewWithTag<View>("tab.${tabOf(screen).name}")?.requestFocus()
+    }
+
+    private fun tabOf(screen: Screen) = if (screen == Screen.APPS) Screen.HOME else screen
 
     @Deprecated("Kept for Fire OS versions that deliver Back here instead of as a key event.")
     override fun onBackPressed() = goBack()
 
     private fun goBack() {
+        // From the page, Back goes up to the tabs; from the tabs, Home; from Home's tab, out.
+        // So one press never closes the app by accident, and nobody has to scroll back up.
+        val inTabs = (currentFocus?.tag as? String)?.startsWith("tab.") == true
+        if (screen.isTab && !inTabs) {
+            scroll?.scrollTo(0, 0)
+            focusTabs()
+            return
+        }
         when (screen) {
             Screen.HOME, Screen.WELCOME -> finish()
             Screen.PICK -> show(Screen.WELCOME)
@@ -132,7 +181,9 @@ class MainActivity : Activity() {
         setContentView(content)
         startTicking()
         val body = scroll ?: content
-        val target = focusKey?.let { content.findViewWithTag<View>(it) } ?: firstFocusable(body) ?: firstFocusable(content)
+        // Home starts on Resume when there is something to resume, otherwise straight on the first app.
+        val start = if (next == Screen.HOME && library.resumable().isEmpty()) enabledPlatforms().firstOrNull { channel.includes(it.id) }?.let { "app.${it.id}" } else null
+        val target = (focusKey ?: start)?.let { content.findViewWithTag<View>(it) } ?: firstFocusable(body) ?: firstFocusable(content)
         content.post {
             if (!content.isAttachedToWindow) return@post
             scroll?.scrollTo(0, scrollY)
@@ -158,15 +209,32 @@ class MainActivity : Activity() {
         clipChildren = true // scrolled content stays below the header
         add(header(body))
         val pageScroll = PageScroll(context)
-        body.setPadding(dp(SIDE), dp(10), dp(SIDE), dp(36))
+        body.setPadding(dp(SIDE), dp(6), dp(SIDE), dp(24))
         pageScroll.addView(body)
         scroll = pageScroll
         add(pageScroll, match(), 0, 1f)
+        add(hints())
+    }
+
+    /** What the remote's keys do here, always in the same place. */
+    private fun hints(): View = horizontal(22) {
+        gravity = Gravity.CENTER
+        setPadding(dp(SIDE), dp(4), dp(SIDE), dp(9))
+        when (screen) {
+            Screen.HOME, Screen.APPS, Screen.LIBRARY -> {
+                add(hint("OK", "Open"), wrap())
+                add(hint(Symbol.MENU, does = "Options"), wrap())
+                if (screen == Screen.HOME && library.resumable().isNotEmpty()) add(hint(Symbol.PLAY_PAUSE, does = "Resume"), wrap())
+            }
+            else -> add(hint("OK", "Select"), wrap())
+        }
+        add(hint(Symbol.REWIND, Symbol.FORWARD, does = "Page up / down"), wrap())
+        add(hint("Back", if (screen == Screen.APPS) "Home" else "Tabs"), wrap())
     }
 
     private fun header(body: View): View = FrameLayout(this).apply {
         clipChildren = false
-        setPadding(dp(SIDE), dp(20), dp(SIDE), dp(8))
+        setPadding(dp(SIDE), dp(14), dp(SIDE), dp(6))
         addView(horizontal(10) {
             gravity = Gravity.CENTER_VERTICAL
             add(ImageView(context).apply { setImageResource(R.drawable.brand_mark) }, dp(38), dp(38))
@@ -263,10 +331,16 @@ class MainActivity : Activity() {
         renderDone()
     }
 
-    private fun pickTile(platform: Platform, changed: () -> Unit): View = horizontal(12) {
+    private fun pickTile(platform: Platform, changed: () -> Unit): View = checkTile(platform, { platform.id in picked }) {
+        if (!picked.add(platform.id)) picked.remove(platform.id)
+        changed()
+    }
+
+    /** A platform with a tick when it is on; OK flips it. Three to a row, so 28 of them are a short trip. */
+    fun checkTile(platform: Platform, isOn: () -> Boolean, flip: () -> Unit): View = horizontal(12) {
         val check = symbol(Symbol.CHECK, Sapphire.CYAN, 20)
         fun render() {
-            val on = platform.id in picked
+            val on = isOn()
             check.visibility = if (on) View.VISIBLE else View.INVISIBLE
             background = GlassDrawable(context, 18f, Sapphire.accent(platform.id), selected = on)
             contentDescription = platform.name + if (on) ", selected" else ""
@@ -281,9 +355,8 @@ class MainActivity : Activity() {
         add(check, wrap())
         render()
         makeFocusable(1.04f) {
-            if (!picked.add(platform.id)) picked.remove(platform.id)
+            flip()
             render()
-            changed()
         }
     }
 
@@ -304,7 +377,7 @@ class MainActivity : Activity() {
         addView(symbol(symbol, tint, sizeDp / 2), FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER))
     }
 
-    /** A crystal app tile with its name. OK opens it; holding OK stars it. */
+    /** A crystal app tile with its name. OK opens it; ≡ or holding OK shows its options. */
     fun appTile(platform: Platform, keyPrefix: String): View = vertical(8) {
         gravity = Gravity.CENTER_HORIZONTAL
         val face = FrameLayout(context).apply {
@@ -316,10 +389,24 @@ class MainActivity : Activity() {
             contentDescription = platform.name + if (prefs.isFavorite(platform.id)) ", favorite" else ""
             key("$keyPrefix.${platform.id}")
             makeFocusable(1.1f) { open(platform) }
-            setOnLongClickListener { toggleFavorite(platform); true }
+            setOnLongClickListener { appOptions(platform); true }
         }
         add(face, dp(84), dp(76))
         add(text(platform.name, 13f, bold = true).lines(1).apply { gravity = Gravity.CENTER }, dp(100))
+    }
+
+    private fun appOptions(platform: Platform) {
+        val starred = prefs.isFavorite(platform.id)
+        choose(platform.name, BrandIconView(this, platform.id, 44), listOfNotNull(
+            Choice("Open", Symbol.PLAY) { open(platform) },
+            Choice(if (starred) "Remove star" else "Star and move to the front", Symbol.STAR) { toggleFavorite(platform) },
+            if (filterable().any { it.first.id == platform.id }) Choice("Filters", Symbol.SLIDERS) { openFilters.add(platform.id); show(Screen.FILTERS, "filter.${platform.id}") } else null,
+            Choice("Remove from My apps", Symbol.MINUS, danger = true) {
+                prefs.setEnabled(platform.id, false)
+                Toast.makeText(this, "${platform.name} removed. Turn it back on in Settings.", Toast.LENGTH_LONG).show()
+                show(screen)
+            },
+        ))
     }
 
     private fun toggleFavorite(platform: Platform) {
