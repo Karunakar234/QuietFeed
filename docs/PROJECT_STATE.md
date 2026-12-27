@@ -1,5 +1,9 @@
 # Project State
 
+## Provider header pass (2026-12-27)
+
+Signed-out simulator pass over nine providers: native headers and Close work everywhere; the header buttons' 14 pt targets are fixed. Open, not hidden because each exposes provider sign-in or menu controls without a native replacement: duplicate provider top bars on Spotify, Netflix, Prime Video (second search icon), Disney+, Hulu and HBO Max, and Spotify's black footer. Also open: a solid black band behind YouTube's search suggestions, near-unreadable grey artist names on YouTube Music cards, a thin dark band in the status bar on YouTube, YouTube Music and HBO Max, and Spotify's header has no account button.
+
 ## Simulator pass: six tabs, hero, hidden-tab accessibility (2026-12-27)
 
 The six-tab dock, Library tab and sheet, scroll preservation, cloud-city islands and the rim progress track were checked in the simulator with demo data. Two defects were found and fixed: hidden tabs leaked into the accessibility tree, and long hero titles truncated. The Swift test runner cannot connect on this Mac (`testmanagerd` socket missing), so recent "passed" results are unconfirmed; see TEST_STATUS. Disk space was freed (about 33 GB) by removing outdated iOS DeviceSupport symbols, with owner approval.

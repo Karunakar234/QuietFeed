@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Provider header button targets (2026-12-27)
+
+The provider header's Search, account and Close crystal buttons now carry their circle and 44 pt frame inside the button, so VoiceOver frames and tap areas match what is drawn instead of the 14 pt glyph.
+
 ## Hidden tabs and long hero titles (2026-12-27)
 
 Tabs kept alive behind the active one no longer reach VoiceOver: each tab's navigation stack is hidden and vends no accessibility children while inactive. Long featured titles on Home step down in size and wrap to two lines instead of truncating.

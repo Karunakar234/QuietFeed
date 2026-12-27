@@ -781,31 +781,33 @@ struct WebTopBar: View {
             ProviderHeaderButtons(buttons: providerHeaderButtons)
 
             if showsInlineSearch, let onSearch {
-                Button("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
-                    .labelStyle(.iconOnly)
-                    .crystalCircle(enabled: !graphite)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-                    .contentShape(Rectangle())
+                crystalHeaderButton("Search \(title)", systemImage: "magnifyingglass", action: onSearch)
             }
 
             if let onProviderProfile {
-                Button("\(title) account on the page", systemImage: "person.crop.circle", action: onProviderProfile)
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 22))
-                    .crystalCircle(enabled: !graphite)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
-                    .contentShape(Rectangle())
+                crystalHeaderButton("\(title) account on the page", systemImage: "person.crop.circle",
+                                    font: .system(size: 22), action: onProviderProfile)
                     .accessibilityHint("Opens \(title)'s own sign-in or account menu")
             }
             if let onClose {
-                Button("Close \(title)", systemImage: "xmark", action: onClose)
-                    .labelStyle(.iconOnly)
-                    .fontWeight(.semibold)
-                    .crystalCircle(enabled: !graphite)
-                    .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                crystalHeaderButton("Close \(title)", systemImage: "xmark", font: .body.weight(.semibold), action: onClose)
             }
         }
         .padding(.horizontal, 4)
+    }
+
+    /// A crystal circle button whose circle and 44 pt frame are inside the label. Styling the Button from
+    /// outside left its own bounds, and so its VoiceOver frame and tap area, at the 14 pt glyph (simulator).
+    private func crystalHeaderButton(_ label: String, systemImage: String, font: Font? = nil,
+                                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(font)
+                .crystalCircle(enabled: !graphite)
+                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
     }
 
     /// The account avatar (the QuietFeed account's initial, never provider data) with its sign-in status dot.

@@ -1,10 +1,12 @@
 # Next Task
 
-## Restore the test runner, then provider headers (2026-12-27)
+## Restore the test runner, then provider page fixes (2026-12-27)
 
-1. Quit and reopen Xcode (or restart the Mac) so `testmanagerd` comes back, then run ⌘U, or at least `SapphireHeroQualityTests` including the two rim tests. Record real results in TEST_STATUS.
-2. Check whether the dock's highlight pill lags 1–2 s behind a tab tap on first visit; if it does, look at first-visit page build cost.
-3. Continue with the provider chrome verification below.
+1. Restart Xcode (or the Mac), then run ⌘U, or at least `SapphireHeroQualityTests` (including the two rim tests) and `PlatformTabsTests`. Check the console log for "Failed to establish communication" before recording results.
+2. Fix the solid black band behind YouTube's search suggestions panel (the native search field below the header).
+3. Investigate the dark status-bar band (YouTube, YouTube Music, HBO Max) and the grey artist names on YouTube Music cards.
+4. Make Facebook, Paramount+, Peacock and Tubi visible in a signed-out pass (enable them in All apps) and check their headers.
+5. Duplicate provider bars and Spotify's footer stay until each exposed control has a verified native replacement.
 
 ## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 

@@ -1,5 +1,11 @@
 # Test Status
 
+## Provider header simulator pass (2026-12-27)
+
+- **Swift tests:** still not runnable. Xcode's `RunSomeTests` uses a stale `testmanagerd` socket path, and command-line `xcodebuild test` fails with "Pseudo Terminal Setup Error… Operation not permitted". Needs an Xcode or Mac restart.
+- **Simulator (iPhone 18 Pro, `--obsidian-demo`, signed out, owner-approved):** YouTube, YouTube Music, Spotify, Netflix, Prime Video, Instagram, Disney+, Hulu and HBO Max open, show the pearl native header (full-width bar or floating pill) with Close last, and Close returns to Home. Facebook, Paramount+, Peacock and Tubi were not in All apps in this demo state.
+- **Fixed and rechecked:** header Search, provider-account and Close buttons were 14×14 pt to VoiceOver (crystal styling sat outside the Button). They are now 44×44, look unchanged, and taps near the circle edge work on YouTube and Netflix.
+
 ## Sapphire simulator pass and test-runner correction (2026-12-26/27)
 
 - **Correction:** from 22:48 on 2026-12-26, every `RunSomeTests` run failed to reach the test runner (`testmanagerd` socket missing on the Mac), and Xcode reported earlier results as "Passed". Treat the "13 `SapphireHeroQualityTests` passed" entries below as unconfirmed. The two rim tests have never run. Restart Xcode (or the Mac) and run ⌘U.
