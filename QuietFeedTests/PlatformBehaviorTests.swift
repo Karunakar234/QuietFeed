@@ -499,6 +499,20 @@ import UIKit
         #expect(PlatformTabs.activeTabID(for: "facebook", url: URL(string: "https://m.facebook.com/")) == nil)
     }
 
+    @Test func mediaFailuresPreserveNavigationAndFilterStates() {
+        for state in [WebState.loading(progress: 0.5), .offline, .error("offline"), .filtersUpdating, .filterProblem] {
+            #expect(state.reportingMediaFailure == state)
+        }
+        #expect(WebState.loaded.reportingMediaFailure == .playbackError)
+        #expect(WebState.buffering.reportingMediaFailure == .playbackError)
+    }
+
+    @MainActor @Test func searchDetailsStayWithinTheSpaceBelowThePinnedToolbar() {
+        #expect(PlatformScreen.suggestionHeight(available: 110, header: 56) == 0)
+        #expect(PlatformScreen.suggestionHeight(available: 200, header: 56) == 76)
+        #expect(PlatformScreen.suggestionHeight(available: 850, header: 110) == 300)
+    }
+
     @Test func reelsAndTikTokAreFullHeightVideoPages() {
         let page = { (id: String, url: String) in PlatformTabs.isVideoPage(platformID: id, url: URL(string: url)) }
         #expect(page("tiktok", "https://www.tiktok.com/foryou"))

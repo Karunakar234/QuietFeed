@@ -233,9 +233,16 @@ struct PlatformScreen: View {
     private var streamingProvider: Bool {
         PlatformPlaybackCapabilities.streamingVideoIDs.contains(platform.id)
     }
-    /// webFrame includes this padding. Use the same global coordinates as the browsing insets.
-    private var videoPageTopInset: CGFloat {
-        max(0, (overlayHeaderBottom ?? floatingHeaderTopInset) - webFrame.minY)
+    /// Only the fixed toolbar reserves space. Suggestions overlay the page without resizing video.
+    @State private var toolbarHeight: CGFloat = Layout.minTap + Space.s4
+    private var pinnedHeaderHeight: CGFloat {
+        usesFloatingChrome ? floatingHeaderTopInset + toolbarHeight : 0
+    }
+
+    static func suggestionHeight(available: CGFloat, header: CGFloat) -> CGFloat {
+        // Search field, its outer padding and the gap above the suggestions.
+        let remaining = available - header - Layout.minTap - 2 * Space.s8 - Space.s8
+        return min(300, max(0, remaining))
     }
     /// On Reels a tap shows QuietFeed's playback controls (play/pause indicator, ±10 s, position, mute) for a
     /// few seconds; never the header or tabs. With VoiceOver they stay, so they remain reachable.
@@ -314,7 +321,6 @@ struct PlatformScreen: View {
     /// The draggable floating Close control for edge-to-edge sites (kept out of `body` so it type-checks quickly).
     private var edgeControls: some View {
         GeometryReader { area in
-            let scrolledAway = model?.isImmersive == true
             let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
             FloatingControls(
                 platformName: platform.name,
@@ -323,10 +329,6 @@ struct PlatformScreen: View {
                 closeMenu: AnyView(edgePageActions)
             )
             .position(x: rest.x + edgeDrag.width, y: rest.y + edgeDrag.height)
-            .opacity(scrolledAway ? 0 : 1)
-            .allowsHitTesting(!scrolledAway)
-            .accessibilityHidden(scrolledAway)
-            .animation(reduceMotion ? nil : Motion.gentle, value: scrolledAway)
             // Drag to any corner; a tap still reaches Close.
             .highPriorityGesture(
                 DragGesture(minimumDistance: 10)
@@ -341,17 +343,16 @@ struct PlatformScreen: View {
     }
     /// Scrolling can hide the footer while the header remains pinned.
     private var footerHidden: Bool {
-        usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
+        usesFloatingChrome && !session.isMinimized && model?.isVideoFullscreen != true && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
     }
-    @State private var overlayHeaderBottom: CGFloat?
     @State private var overlayFooterTop: CGFloat?
     @State private var youtubeBarHeight: CGFloat = 0
     /// The page area covered by the floating header and footer, applied as scroll insets.
     private var overlayInsets: EdgeInsets {
         // Video pages sit below the header instead (see the web view's top padding), so no insets.
         guard usesFloatingChrome, !isVideoPage, webFrame.height > 0 else { return EdgeInsets() }
-        let top = overlayHeaderBottom.map { $0 - webFrame.minY } ?? 0
+        let top = pinnedHeaderHeight
         // A small gap so the last item clears the floating capsule.
         let bottom: CGFloat = usesClassicYouTubeChrome ? 0 : (overlayFooterTop.map { webFrame.maxY - $0 + Space.s4 } ?? 0)
         return EdgeInsets(top: max(0, top), leading: 0, bottom: max(0, bottom), trailing: 0)
@@ -359,7 +360,7 @@ struct PlatformScreen: View {
     /// Keep the top obstruction while the footer scrolls away. Facebook and Instagram
     /// retain both insets to avoid triggering a provider layout change during scrolling.
     private var appliedOverlayInsets: EdgeInsets {
-        if model?.isVideoFullscreen == true { return EdgeInsets() }
+        if session.isMinimized || model?.isVideoFullscreen == true { return EdgeInsets() }
         guard footerHidden, !usesProviderAppStyle, webFrame.height > 0 else { return overlayInsets }
         return EdgeInsets(top: overlayInsets.top, leading: 0, bottom: 0, trailing: 0)
     }
@@ -589,7 +590,7 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
-            // Reserve the actual tab height outside WKWebView. Scroll insets alone only protect the last row.
+            // The measured UnifiedFooter already includes its bottom placement padding.
             let reserveTabs = usesClassicYouTubeChrome && usesFloatingChrome && !minimized && !videoFullscreen
                 && !isVideoPage && !isKeyboardVisible && !platformTabs.isEmpty && !footerHidden
             let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled || switchControlEnabled)
@@ -636,13 +637,13 @@ struct PlatformScreen: View {
                             .allowsHitTesting(!docked)
                             .accessibilityHidden(minimized)
                             // Inline video reserves the measured header once, outside the web view.
-                            .padding(.top, !videoFullscreen && isVideoPage && !minimized ? videoPageTopInset : 0)
+                            .padding(.top, !videoFullscreen && isVideoPage && !minimized ? pinnedHeaderHeight : 0)
                             // Reels run to the screen's bottom edge. TikTok's feed ends above the home indicator,
                             // since its own tab bar would otherwise run off the screen.
                             .padding(.bottom, !videoFullscreen && isVideoPage && !minimized && platform.id == "tiktok" ? homeIndicatorHeight : 0)
                             .ignoresSafeArea(.container, edges: usesFloatingChrome && !minimized ? .top : [])
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { webFrame = $0 }
-                            .padding(.bottom, reserveTabs ? youtubeBarHeight + floatingFooterBottomInset : 0)
+                            .padding(.bottom, reserveTabs ? youtubeBarHeight : 0)
                             .animation(reduceMotion || videoFullscreen ? nil : Motion.gentle, value: reserveTabs)
                         if !minimized && !videoFullscreen { overlay(for: model) }
                         #if os(iOS)
@@ -713,6 +714,7 @@ struct PlatformScreen: View {
                         Group {
                             if isFacebookAppStyle {
                                 facebookHeaderStack
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { toolbarHeight = $0 }
                             } else {
                                 browserTopBar(availableHeight: geo.size.height)
                                     .accessibilityFocused($accessibilityFocus, equals: .browserControls)
@@ -734,11 +736,7 @@ struct PlatformScreen: View {
                             }
                         }
                         .transition(.move(edge: .top).combined(with: .opacity))
-                        .gesture(swipeDownToMinimize)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
-                            overlayHeaderBottom = $0
-                        }
-                        .onDisappear { overlayHeaderBottom = nil }
+                        .gesture(swipeDownToMinimize, including: showSearch ? .subviews : .all)
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -1006,7 +1004,7 @@ struct PlatformScreen: View {
                     reelControlsHide?.cancel()
                     reelControlsShown = false
                 } else if !session.isMinimized {
-                    // Back from system fullscreen: Reels returns to the clean player (Back only), never the bars.
+                    // Restore the pinned header when leaving system fullscreen.
                     model?.revealBrowserControls()
                     applyOverlayInsets()
                 }
@@ -1164,12 +1162,13 @@ struct PlatformScreen: View {
 
     /// One compact platform toolbar. QuietFeed's own branding stays on Home, not inside a platform.
     private func browserTopBar(availableHeight: CGFloat) -> some View {
-        let remaining = availableHeight - floatingHeaderTopInset - 144
+        let remaining = Self.suggestionHeight(available: availableHeight, header: pinnedHeaderHeight)
         return VStack(spacing: 0) {
             platformWebTopBar
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { toolbarHeight = $0 }
             if showSearch {
                 PlatformSearchBar(platform: platform, accountID: model?.dataStoreID,
-                                  panelHeight: max(Layout.minTap, min(300, remaining)),
+                                  panelHeight: remaining,
                                   cancelWebsite: { model?.cancelWebsiteSearch() },
                                   liveSuggestions: { text in
                     guard let model, !session.cleanupPlatformIDs.contains(platform.id) else { return .unavailable }
@@ -1724,7 +1723,8 @@ struct PlatformScreen: View {
     /// It's on the bar only, so it never competes with scrolling the page.
     private var swipeDownToMinimize: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { value in
-            if model?.isVideoFullscreen != true && value.translation.height > 60 { minimize() }
+            guard !showSearch, model?.isVideoFullscreen != true else { return }
+            if value.translation.height > 60 && value.translation.height > abs(value.translation.width) { minimize() }
         }
     }
 
@@ -1911,16 +1911,29 @@ struct PlatformScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.color.bg)
         case .playbackError:
-            WebStateOverlay(
-                state: model.state,
-                platformID: platform.id,
-                platformName: platform.name,
-                retry: { model.retryPage() },
-                openInSafari: openInSafari,
-                copyDiagnostics: { showDiagnostics = true }
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.color.bg)
+            // A failed media element does not mean the document failed. Leave the page interactive.
+            HStack(spacing: Space.s8) {
+                Menu {
+                    Button("Reload page", systemImage: "arrow.clockwise") { model.retryPage() }
+                    if let openInSafari { Button("Open in Safari", systemImage: "safari", action: openInSafari) }
+                    Button("Platform Health", systemImage: "waveform.path.ecg") { showDiagnostics = true }
+                } label: {
+                    Label("Playback stopped", systemImage: "play.slash")
+                        .frame(minHeight: Layout.minTap)
+                }
+                Button {
+                    model.dismissPlaybackError()
+                } label: {
+                    Image(systemName: "xmark")
+                        .frame(width: Layout.minTap, height: Layout.minTap)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Dismiss playback error")
+            }
+            .padding(.leading, Space.s12)
+            .background(Theme.color.bg, in: Capsule())
+            .padding(.top, max(floatingHeaderTopInset, pinnedHeaderHeight) + Space.s8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         default:
             WebStateOverlay(
                 state: model.state,
@@ -2472,6 +2485,7 @@ private struct PlatformSearchBar: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailsHeight = $0 }
             }
             .frame(height: min(panelHeight, detailsHeight))
+            .accessibilityHidden(panelHeight <= 0)
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
         }

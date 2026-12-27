@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Playback and navigation recovery (2026-12-27)
+
+`PlatformScreen` measures the toolbar alone. Inline video reserves its height as padding and documents use scroll insets. Search overlays both. `UnifiedFooter` placement is already included in the measured YouTube clearance. Edge-to-edge Close remains tappable while scrolling. Media failures leave page controls accessible and do not replace navigation errors.
+
 ## Pinned provider header (2026-12-27)
 
 The shared header stays mounted while browsing and watching inline, including Reels. Video pages reserve its measured height as top padding. Browsing pages keep their top inset during footer scrolling. This supersedes the compact `streaming.close` toolbar. Page Shortcuts remain in the provider menu. Explicit edge-to-edge layouts retain their own controls.

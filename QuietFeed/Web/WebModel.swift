@@ -1317,6 +1317,11 @@ final class WebModel: NSObject {
         successfulSearchResponse = false
     }
 
+    func dismissPlaybackError() {
+        guard state == .playbackError else { return }
+        state = .loaded
+    }
+
     func retryPage() {
         failedAttempts = 0
         retryTask?.cancel()
@@ -3228,7 +3233,7 @@ final class WebModel: NSObject {
                    let detail = PlaybackDiagnosticOutcome.mediaError(code: code) {
                     diagnostics.record(detail)
                 }
-                state = .playbackError
+                state = state.reportingMediaFailure
             default:
                 phase = playbackWasPlaying ? .playing : .paused
             }

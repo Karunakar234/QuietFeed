@@ -1,5 +1,9 @@
 # Project State
 
+## Playback and navigation recovery (2026-12-27)
+
+Media errors now leave provider navigation interactive. Search suggestions no longer resize the inline video viewport. Device reproduction and Swift tests remain pending.
+
 ## Single reusable footer implementation (2026-12-27)
 
 Home, all six native tabs and every registered provider now render `UnifiedFooter`; the duplicated `ObsidianFloatingTabBar` and `PlatformNavigationBar` implementations are removed. One metrics type owns all footer geometry and mini-player clearance. Static Xcode diagnostics pass for the new footer and edited core files; manual builds, test execution, simulator and device checks were intentionally skipped per owner instruction.

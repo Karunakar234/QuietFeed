@@ -248,6 +248,14 @@ enum WebState: Equatable {
     case error(String)
     case filtersUpdating      // remote rules being applied
     case filterProblem        // engine detected a rule miss
+
+    /// A late media event must not replace a page load, network failure or filter status.
+    var reportingMediaFailure: WebState {
+        switch self {
+        case .loaded, .buffering: return .playbackError
+        default: return self
+        }
+    }
 }
 
 struct WebStateOverlay: View {

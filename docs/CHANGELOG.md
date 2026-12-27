@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Playback and navigation recovery (2026-12-27)
+
+Kept edge-to-edge Close available, separated toolbar measurement from search results, cleared minimized insets, corrected double YouTube bottom clearance and replaced blocking media errors with a dismissible notice.
+
 ## Single reusable footer implementation (2026-12-27)
 
 Replaced the separate Home and provider footer renderers with `UnifiedFooter`, backed by one item model, metrics policy and Sapphire style. All registered providers retain their routes, badges and profile artwork; future providers inherit the fallback actions. Mini-player width and its 8 pt footer gap now use the same metrics.
