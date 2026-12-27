@@ -4,6 +4,14 @@
 
 Home, all six native tabs and every registered provider now render `UnifiedFooter`; the duplicated `ObsidianFloatingTabBar` and `PlatformNavigationBar` implementations are removed. One metrics type owns all footer geometry and mini-player clearance. Static Xcode diagnostics pass for the new footer and edited core files; manual builds, test execution, simulator and device checks were intentionally skipped per owner instruction.
 
+## Pinned provider header (2026-12-27)
+
+The shared header stays visible while scrolling and on inline video pages. Prime Video now uses the same WebTopBar as YouTube instead of the compact streaming overlay. Device verification is pending.
+
+## Close on streaming pages (2026-12-27)
+
+The compact streaming toolbar now includes Close when the regular header is hidden. Prime Video title pages still need simulator verification.
+
 ## One integrated header for every app (2026-12-27)
 
 Every provider now uses the same integrated header treatment as YouTube and YouTube Music. The floating capsule exception for Netflix, Prime Video, Disney+, Facebook and Instagram is removed; provider-specific controls and header hiding rules are unchanged. Runtime appearance is pending simulator verification.

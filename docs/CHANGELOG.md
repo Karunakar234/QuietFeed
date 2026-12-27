@@ -4,6 +4,14 @@
 
 Replaced the separate Home and provider footer renderers with `UnifiedFooter`, backed by one item model, metrics policy and Sapphire style. All registered providers retain their routes, badges and profile artwork; future providers inherit the fallback actions. Mini-player width and its 8 pt footer gap now use the same metrics.
 
+## Pinned provider header (2026-12-27)
+
+Kept Close and Search available on streaming title pages and inline playback. Scrolling only hides the footer. Fullscreen and mini-player presentation remain independent.
+
+## Close on streaming pages (2026-12-27)
+
+Added a trailing × to the streaming shortcuts so a single tap closes the provider even before playback starts.
+
 ## One integrated header for every app (2026-12-27)
 
 Every provider header now uses the integrated YouTube/YouTube Music treatment. The floating capsule exception for Netflix, Prime Video, Disney+, Facebook and Instagram is removed while their provider controls remain unchanged.

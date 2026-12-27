@@ -195,8 +195,7 @@ struct PlatformScreen: View {
         // above the home indicator (Space.s4 on devices without one). See `RootView`'s tab bar inset.
         UnifiedFooterMetrics.bottomDistance(safeAreaBottom: footerSafeAreaBottom)
     }
-    /// YouTube and YouTube Music keep the header, footer and scrolling behaviour they had before the
-    /// QF-SOCIAL-073…077 chrome changes (reverted at the person's request).
+    /// YouTube and YouTube Music reserve footer space outside the web view.
     private var usesClassicYouTubeChrome: Bool { PlatformTabs.usesClassicYouTubeChrome(platform.id) }
     /// Keeps the floating header clear of the clock; the window's inset covers the case where the
     /// measured safe area reads zero because the screen extends under the status bar.
@@ -207,24 +206,14 @@ struct PlatformScreen: View {
         statusBarHeight
         #endif
     }
-    /// While the person scrolls down, the floating header, footer and Back step aside so the page uses
-    /// the entire screen; they return when the scroll settles or reverses. VoiceOver and an open search
-    /// field keep them.
-    /// Reels and TikTok play like the apps: the video runs from the top edge (under the clock) to the home
-    /// indicator, with no header or footer and no QuietFeed Back control. YouTube and YouTube Music are never
-    /// video pages here (`PlatformTabs.holdsVideoStill` / `hasActiveVideo` exclude them).
+    /// Inline video changes the page layout and footer, never the shared header.
     private var isVideoPage: Bool {
         usesFloatingChrome && (
             PlatformTabs.holdsVideoStill(platformID: platform.id, url: model?.currentURL)
                 || PlatformTabs.hasActiveVideo(platformID: platform.id, snapshot: session.playbackSnapshot)
         )
     }
-    /// TikTok's feed is itself a video surface, so removing all top chrome made the app look broken.
-    /// Keep QuietFeed's shared header over TikTok video while other full-screen players use Back only.
-    private var keepsHeaderOnVideoPage: Bool { platform.id == "tiktok" || (showSearch && !isFacebookReels) }
-    /// Facebook Reels (QF-FB-REELS-002): a dedicated full-screen player. No QuietFeed header, no Facebook title
-    /// and no bottom navigation, even after a tap; no QuietFeed Back control. The bars return when the
-    /// person leaves Reels. (Showing and hiding bars on tap resized the page, which re-snapped reels mid-item.)
+    /// Reels keep a stable viewport below the pinned header as playback controls appear.
     private var isFacebookReels: Bool {
         isFacebookAppStyle && isVideoPage && FacebookReels.isReelPage(model?.currentURL)
     }
@@ -244,13 +233,9 @@ struct PlatformScreen: View {
     private var streamingProvider: Bool {
         PlatformPlaybackCapabilities.streamingVideoIDs.contains(platform.id)
     }
-    /// Where a video page starts. A Facebook watch page puts its player at the very top, so it stays below the
-    /// clock and Dynamic Island. Reels and TikTok use the full screen, under the status bar.
-    private func videoPageTopInset(for model: WebModel) -> CGFloat {
-        let path = model.currentURL?.path
-        if isFacebookAppStyle && model.isVideoFullscreen { return 0 }
-        guard path == "/watch" || (isFacebookAppStyle && path == "/watch/") else { return 0 }
-        return max(0, floatingHeaderTopInset - webFrame.minY)
+    /// webFrame includes this padding. Use the same global coordinates as the browsing insets.
+    private var videoPageTopInset: CGFloat {
+        max(0, (overlayHeaderBottom ?? floatingHeaderTopInset) - webFrame.minY)
     }
     /// On Reels a tap shows QuietFeed's playback controls (play/pause indicator, ±10 s, position, mute) for a
     /// few seconds; never the header or tabs. With VoiceOver they stay, so they remain reachable.
@@ -294,7 +279,6 @@ struct PlatformScreen: View {
             reelControlsShown = false
         }
     }
-    private var headerHidden: Bool { chromeHidden }
     /// Facebook's floating header and the Groups filter chips (kept out of `body` so it type-checks quickly).
     @ViewBuilder private var facebookHeaderStack: some View {
         let facebookActive = model?.facebookActiveDestinationID
@@ -355,48 +339,8 @@ struct PlatformScreen: View {
             )
         }
     }
-    /// Mini Player, Picture in Picture and Page Shortcuts over a streaming video page (kept out of `body`).
-    private var streamingShortcuts: some View {
-        HStack(spacing: Space.s4) {
-            Button(action: minimize) {
-                Image(systemName: "arrow.down.right.and.arrow.up.left")
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-            }
-            .accessibilityLabel("Shrink to Mini Player")
-            if let pictureInPictureAction {
-                Button(action: pictureInPictureAction) {
-                    Image(systemName: "pip")
-                        .frame(width: Layout.minTap, height: Layout.minTap)
-                }
-                .accessibilityLabel("Picture in Picture")
-            }
-            #if os(iOS) && canImport(AVKit)
-            if canOfferAirPlay {
-                Button(action: chooseAirPlay) {
-                    Image(systemName: "airplay.video")
-                        .frame(width: Layout.minTap, height: Layout.minTap)
-                }
-                .accessibilityLabel("Choose AirPlay display")
-            }
-            #endif
-            Button { siteAction() } label: {
-                Image(systemName: "list.bullet.rectangle")
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-            }
-            .accessibilityLabel("Page Shortcuts")
-            .contextMenu {
-                Button("Platform Health", systemImage: "waveform.path.ecg") { showDiagnostics = true }
-            }
-            .accessibilityAction(named: "Platform Health") { showDiagnostics = true }
-        }
-        .font(.title3)
-        .foregroundStyle(.white)
-        .background(.black.opacity(0.55), in: Capsule())
-        .buttonStyle(.plain)
-        .padding(.top, floatingHeaderTopInset + Space.s4)
-        .padding(.trailing, Space.s8)
-    }
-    private var chromeHidden: Bool {
+    /// Scrolling can hide the footer while the header remains pinned.
+    private var footerHidden: Bool {
         usesFloatingChrome && !isVideoPage && !voiceOverEnabled && !showSearch
             && (model?.isImmersive ?? false) && (model?.isScrollActive ?? false)
     }
@@ -412,14 +356,12 @@ struct PlatformScreen: View {
         let bottom: CGFloat = usesClassicYouTubeChrome ? 0 : (overlayFooterTop.map { webFrame.maxY - $0 + Space.s4 } ?? 0)
         return EdgeInsets(top: max(0, top), leading: 0, bottom: max(0, bottom), trailing: 0)
     }
-    /// The insets handed to the page: the bars' space normally; while they're scrolled away, only the
-    /// status bar, so the site's pinned bars move up and every app uses the entire screen.
-    /// Facebook and Instagram are excluded: their own bars are already removed, and resizing the visible
-    /// area makes Instagram re-show its header as if scrolled up (QF-SOCIAL-056).
+    /// Keep the top obstruction while the footer scrolls away. Facebook and Instagram
+    /// retain both insets to avoid triggering a provider layout change during scrolling.
     private var appliedOverlayInsets: EdgeInsets {
         if model?.isVideoFullscreen == true { return EdgeInsets() }
-        guard chromeHidden, !usesProviderAppStyle, webFrame.height > 0 else { return overlayInsets }
-        return EdgeInsets(top: max(0, floatingHeaderTopInset - webFrame.minY), leading: 0, bottom: 0, trailing: 0)
+        guard footerHidden, !usesProviderAppStyle, webFrame.height > 0 else { return overlayInsets }
+        return EdgeInsets(top: overlayInsets.top, leading: 0, bottom: 0, trailing: 0)
     }
 
     #if os(iOS)
@@ -464,7 +406,7 @@ struct PlatformScreen: View {
 
     private func applyOverlayInsets() {
         let insets = appliedOverlayInsets
-        model?.setOverlayInsets(top: insets.top, bottom: insets.bottom, chromeHidden: chromeHidden && !usesProviderAppStyle)
+        model?.setOverlayInsets(top: insets.top, bottom: insets.bottom, chromeHidden: footerHidden && !usesProviderAppStyle)
     }
     private var isEdgeToEdge: Bool { Self.usesImmersiveLayout(platformID: platform.id, prefersImmersive: prefersImmersive) }
     /// DEBUG only: shows candidate footer tabs (`-QFCandidateFooters`) so routes can be checked signed in.
@@ -649,7 +591,7 @@ struct PlatformScreen: View {
             let videoFullscreen = model?.isVideoFullscreen ?? false
             // Reserve the actual tab height outside WKWebView. Scroll insets alone only protect the last row.
             let reserveTabs = usesClassicYouTubeChrome && usesFloatingChrome && !minimized && !videoFullscreen
-                && !isVideoPage && !isKeyboardVisible && !platformTabs.isEmpty && !chromeHidden
+                && !isVideoPage && !isKeyboardVisible && !platformTabs.isEmpty && !footerHidden
             let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled || switchControlEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
@@ -693,13 +635,8 @@ struct PlatformScreen: View {
                             .frame(width: docked ? geo.size.width : nil, height: docked ? geo.size.height : nil)
                             .allowsHitTesting(!docked)
                             .accessibilityHidden(minimized)
-                            // The page fills the screen, under the status bar and the floating bars.
-                            // A video page is a fixed-height app screen: it gets the space below the header, so
-                            // nothing is cut off at the bottom and the header never covers its own top controls.
-                            // ...and ends above the home indicator, so the app's own bottom bar (TikTok's) stays on screen.
-                            // YouTube's watch page puts its player at the very top, so it stays below the clock
-                            // and Dynamic Island; vertical reels, Shorts and TikTok run under the status bar.
-                            .padding(.top, !videoFullscreen && isVideoPage && !minimized ? videoPageTopInset(for: model) : 0)
+                            // Inline video reserves the measured header once, outside the web view.
+                            .padding(.top, !videoFullscreen && isVideoPage && !minimized ? videoPageTopInset : 0)
                             // Reels run to the screen's bottom edge. TikTok's feed ends above the home indicator,
                             // since its own tab bar would otherwise run off the screen.
                             .padding(.bottom, !videoFullscreen && isVideoPage && !minimized && platform.id == "tiktok" ? homeIndicatorHeight : 0)
@@ -772,7 +709,7 @@ struct PlatformScreen: View {
                 }
                 // Every app: header and footer float over the full-screen page.
                 .overlay(alignment: .top) {
-                    if usesFloatingChrome && !minimized && !videoFullscreen && (!isVideoPage || keepsHeaderOnVideoPage) {
+                    if usesFloatingChrome && !minimized && !videoFullscreen {
                         Group {
                             if isFacebookAppStyle {
                                 facebookHeaderStack
@@ -798,16 +735,10 @@ struct PlatformScreen: View {
                         }
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .gesture(swipeDownToMinimize)
-                        // Measured only while shown, so the page keeps its insets while the bars are away.
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
-                            if !chromeHidden { overlayHeaderBottom = $0 }
+                            overlayHeaderBottom = $0
                         }
                         .onDisappear { overlayHeaderBottom = nil }
-                        .offset(y: headerHidden ? -160 : 0)
-                        .opacity(headerHidden ? 0 : 1)
-                        .allowsHitTesting(!headerHidden)
-                        .accessibilityHidden(headerHidden)
-                        .animation(reduceMotion ? nil : Motion.gentle, value: headerHidden)
                     }
                 }
                 .overlay(alignment: .bottom) {
@@ -820,7 +751,7 @@ struct PlatformScreen: View {
                                     .unifiedFooterPlacement(safeAreaBottom: footerSafeAreaBottom)
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
                                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: {
-                                        if !chromeHidden { overlayFooterTop = $0 }
+                                        if !footerHidden { overlayFooterTop = $0 }
                                     }
                                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                                         if usesClassicYouTubeChrome { youtubeBarHeight = height }
@@ -836,17 +767,11 @@ struct PlatformScreen: View {
                                     .allowsHitTesting(false)
                             }
                         }
-                        .offset(y: chromeHidden ? 160 : 0)
-                        .opacity(chromeHidden ? 0 : 1)
-                        .allowsHitTesting(!chromeHidden)
-                        .accessibilityHidden(chromeHidden)
-                        .animation(reduceMotion ? nil : Motion.gentle, value: chromeHidden)
-                    }
-                }
-                // Keep page shortcuts reachable when playback hides the main toolbar.
-                .overlay(alignment: .topTrailing) {
-                    if streamingProvider && isVideoPage && !keepsHeaderOnVideoPage && !minimized && !videoFullscreen {
-                        streamingShortcuts
+                        .offset(y: footerHidden ? 160 : 0)
+                        .opacity(footerHidden ? 0 : 1)
+                        .allowsHitTesting(!footerHidden)
+                        .accessibilityHidden(footerHidden)
+                        .animation(reduceMotion ? nil : Motion.gentle, value: footerHidden)
                     }
                 }
                 // Facebook Reels: a reel that stalls, fails or loses the network says so, with Retry where it helps.
@@ -858,7 +783,7 @@ struct PlatformScreen: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
-                // Reels: temporary glass controls (−10 s, play/pause, +10 s, position, mute) after a tap; no bars.
+                // Reels: temporary glass controls (−10 s, play/pause, +10 s, position, mute) after a tap.
                 .overlay {
                     if reelControlsVisible {
                         FacebookReelControls(
@@ -1065,7 +990,7 @@ struct PlatformScreen: View {
             applyOverlayInsets()
         }
         .onChange(of: appliedOverlayInsets) { applyOverlayInsets() }
-        .onChange(of: chromeHidden) { if !usesProviderAppStyle { applyOverlayInsets() } }
+        .onChange(of: footerHidden) { if !usesProviderAppStyle { applyOverlayInsets() } }
         .onChange(of: connectivity.isOnline) { _, online in
             model?.connectivityChanged(isOnline: online)
         }
@@ -1239,10 +1164,9 @@ struct PlatformScreen: View {
 
     /// One compact platform toolbar. QuietFeed's own branding stays on Home, not inside a platform.
     private func browserTopBar(availableHeight: CGFloat) -> some View {
-        let condensed = showSearch && isKeyboardVisible && availableHeight < 280
-        let remaining = availableHeight - floatingHeaderTopInset - (condensed ? 76 : 144)
+        let remaining = availableHeight - floatingHeaderTopInset - 144
         return VStack(spacing: 0) {
-            if !condensed { platformWebTopBar }
+            platformWebTopBar
             if showSearch {
                 PlatformSearchBar(platform: platform, accountID: model?.dataStoreID,
                                   panelHeight: max(Layout.minTap, min(300, remaining)),
@@ -1281,7 +1205,7 @@ struct PlatformScreen: View {
             title: platform.name,
             platformID: platform.id,
             accountLabel: accountLabel,
-            // Floating chrome slides fully away while scrolling, so it always returns as the full capsule.
+            // Keep the full toolbar available throughout scrolling and inline playback.
             isCompact: usesFloatingChrome ? false : (model?.isImmersive ?? false),
             showsTitle: !style.logoOnly,
             showsAccountAvatar: style.showsLocalAvatar,
@@ -2398,7 +2322,7 @@ private struct FacebookHeader: View {
         .padding(.trailing, 2)
         // About 54 pt: 44 pt controls plus 5 pt above and below.
         .padding(.vertical, 5)
-        // Nearly opaque so the page never shows through (reference: #18232F at 90%). Reels has no header.
+        // Nearly opaque so the page never shows through (reference: #18232F at 90%).
         .background(FacebookGlass.surface, in: Capsule(style: .continuous))
         .glassEffect(.regular.tint(ObsidianGlass.glassSurface.opacity(0.8)), in: Capsule(style: .continuous))
         .overlay { Capsule(style: .continuous).strokeBorder(FacebookGlass.border, lineWidth: 1) }
