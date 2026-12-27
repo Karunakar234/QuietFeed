@@ -8,6 +8,14 @@
 - **JS:** `bundled-scripts.test.js` passed 4/4. The full `npm test` run did not finish within 5 minutes in this session; it is deferred, and no scripts changed.
 - **Not run:** simulator, device, VoiceOver, iPad.
 
+## Samsung TV app (2026-12-27)
+
+The app and module were driven with remote keys in desktop Chromium with a stand-in for Samsung's API and for YouTube's page. No Tizen emulator, TV, TizenBrew or live YouTube run.
+
+## Fire TV Sapphire app (2026-12-27)
+
+`Tests/js/firetv-history.test.js` passed 9/9. The Kotlin source compiled against the Android 6 framework plus declared newer signatures, and a signed APK was assembled and verified without Gradle (Google's Maven was unreachable). The compiled screens were drawn and driven by simulated remote keys on a desktop stand-in for Android's views. The Gradle build, an emulator and a real Fire TV were not run.
+
 ## Facebook shared header correction (2026-12-27)
 
 - **App build:** passed in Xcode.

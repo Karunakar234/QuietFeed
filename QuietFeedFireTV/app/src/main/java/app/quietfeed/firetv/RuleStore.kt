@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A platform QuietFeed can open. Read from the same rules.json the iOS app ships. */
+/** A platform QuietFeed can open: the pinned rules.json, then platforms-extra.json. */
 data class Platform(
     val id: String,
     val name: String,
@@ -73,8 +73,16 @@ class RuleStore private constructor(
         }
 
         private fun load(context: Context): RuleStore {
-            val text = context.assets.open("rules.json").bufferedReader().use { it.readText() }
-            return parse(JSONObject(text))
+            fun read(name: String) = parse(JSONObject(context.assets.open(name).bufferedReader().use { it.readText() }))
+            // rules.json stays exactly the pinned December 5 file; platforms the iPhone app has added
+            // since live in their own file, and never replace a pinned one.
+            val pinned = read("rules.json")
+            val extra = read("platforms-extra.json")
+            val known = pinned.platforms.map { it.id }.toSet()
+            return RuleStore(
+                pinned.platforms + extra.platforms.filter { it.id !in known },
+                pinned.rules + extra.rules.filter { it.platformId !in known },
+            )
         }
 
         fun parse(root: JSONObject): RuleStore {

@@ -1,46 +1,69 @@
 package app.quietfeed.firetv
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+
+enum class Screen(val title: String, val symbol: Symbol, val isTab: Boolean = true) {
+    HOME("Home", Symbol.HOME), FILTERS("Filters", Symbol.SLIDERS), BLOCKING("Blocking", Symbol.SHIELD),
+    STATS("Stats", Symbol.CHART), LIBRARY("Library", Symbol.LIBRARY), SETTINGS("Settings", Symbol.GEAR),
+    APPS("All apps", Symbol.GRID, false), WELCOME("Welcome", Symbol.SPARKLE, false), PICK("Choose", Symbol.GRID, false),
+}
 
 /**
- * Onboarding, then the three tabs the iOS app has room for on a TV: Home, Filters and Settings.
- * Each screen is rebuilt when shown, so it always reflects the saved switches.
+ * Onboarding, then the iPhone app's six tabs. This class owns navigation, focus and opening things;
+ * each tab's content is in its own file (HomePage.kt, FiltersPage.kt, …). A screen is rebuilt whenever
+ * it is shown, so it always reflects what is saved, and refresh() puts focus back where it was.
  */
 class MainActivity : Activity() {
 
-    private enum class Screen { WELCOME, PICK, HOME, FILTERS, SETTINGS }
+    lateinit var prefs: Prefs
+        private set
+    lateinit var store: RuleStore
+        private set
+    lateinit var focus: FocusStore
+        private set
+    lateinit var library: LibraryStore
+        private set
+    lateinit var usage: UsageStore
+        private set
 
-    private lateinit var prefs: Prefs
-    private lateinit var store: RuleStore
-    private var screen = Screen.HOME
+    // What each tab remembers while the app is open.
+    var channel = Channel.ALL
+    var range = UsageStore.Range.WEEK
+    val openFilters = mutableSetOf<String>()
+
     private val picked = mutableSetOf<String>()
-    /** Where focus starts on the screen being built: content first, as TV apps do, not the tab bar. */
-    private var preferredFocus: View? = null
-    private var lastOpenedPlatformId: String? = null
-    private var restoringHome = false
-
-    private fun <V : View> V.preferred(): V {
-        if (preferredFocus == null) preferredFocus = this
-        return this
+    private var screen = Screen.HOME
+    private var scroll: PageScroll? = null
+    private var ticker: (() -> Unit)? = null
+    private val tick = object : Runnable {
+        override fun run() {
+            ticker?.invoke()
+            if (ticker != null) window.decorView.postDelayed(this, 1000)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
         store = RuleStore.get(this)
-        val saved = savedInstanceState?.getString("screen")?.let { Screen.valueOf(it) }
+        focus = FocusStore(this)
+        library = LibraryStore(this)
+        usage = UsageStore(this)
+        val saved = savedInstanceState?.getString("screen")?.let { name -> Screen.entries.firstOrNull { it.name == name } }
         show(saved ?: if (prefs.didOnboard) Screen.HOME else Screen.WELCOME)
     }
 
@@ -49,15 +72,23 @@ class MainActivity : Activity() {
         outState.putString("screen", screen.name)
     }
 
-    /** Coming back from a platform: refresh, so this week's count is current. */
+    /** Coming back from a platform: history, usage and counts have moved on. */
     override fun onRestart() {
         super.onRestart()
-        if (screen == Screen.HOME) {
-            restoringHome = true
-            show(Screen.HOME)
-            restoringHome = false
-        }
+        if (screen != Screen.WELCOME && screen != Screen.PICK) refresh()
     }
+
+    override fun onStart() {
+        super.onStart()
+        startTicking()
+    }
+
+    override fun onStop() {
+        window.decorView.removeCallbacks(tick)
+        super.onStop()
+    }
+
+    // MARK: Back
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
@@ -68,305 +99,314 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Kept for Fire OS versions that deliver Back here instead of as a key event.")
-    override fun onBackPressed() {
-        goBack()
-    }
+    override fun onBackPressed() = goBack()
 
     private fun goBack() {
         when (screen) {
-            Screen.FILTERS, Screen.SETTINGS -> show(Screen.HOME)
+            Screen.HOME, Screen.WELCOME -> finish()
             Screen.PICK -> show(Screen.WELCOME)
-            else -> finish()
+            else -> show(Screen.HOME)
         }
     }
 
-    private fun show(next: Screen) {
+    // MARK: Showing screens
+
+    fun show(next: Screen, focusKey: String? = null, scrollY: Int = 0) {
+        Sapphire.apply(prefs)
         screen = next
-        preferredFocus = null
+        scroll = null
+        ticker = null
+        usage = UsageStore(this)
         val content = when (next) {
             Screen.WELCOME -> welcome()
             Screen.PICK -> pickPlatforms()
-            Screen.HOME -> page(Screen.HOME, home())
-            Screen.FILTERS -> page(Screen.FILTERS, filters())
-            Screen.SETTINGS -> page(Screen.SETTINGS, settings())
+            Screen.HOME -> page(homePage())
+            Screen.APPS -> page(appsPage())
+            Screen.FILTERS -> page(filtersPage())
+            Screen.BLOCKING -> page(blockingPage())
+            Screen.STATS -> page(statsPage())
+            Screen.LIBRARY -> page(libraryPage())
+            Screen.SETTINGS -> page(settingsPage())
         }
+        content.background = BackgroundDrawable(this)
         setContentView(content)
-        val initial = preferredFocus ?: firstFocusable(content)
-        content.post { if (content.isAttachedToWindow) initial?.requestFocus() }
+        startTicking()
+        val body = scroll ?: content
+        val target = focusKey?.let { content.findViewWithTag<View>(it) } ?: firstFocusable(body) ?: firstFocusable(content)
+        content.post {
+            if (!content.isAttachedToWindow) return@post
+            scroll?.scrollTo(0, scrollY)
+            target?.requestFocus()
+        }
     }
 
-    // MARK: Onboarding
-
-    private fun welcome(): View = centered {
-        add(text("QuietFeed", 22f, Ui.ACCENT, bold = true))
-        add(text("Keep your people. Skip the pull.", 44f, bold = true).apply { setPadding(0, dp(12), 0, dp(12)) })
-        add(text("Instagram and YouTube, without Reels, Shorts or the feed of strangers.", 22f, Ui.TEXT_MUTED))
-        add(horizontal { setPadding(0, dp(40), 0, 0); add(pillButton("Get started", primary = true) { show(Screen.PICK) }, wrap()) })
+    /** Rebuilds the current screen after a change, keeping the scroll position and focus. */
+    fun refresh(focusKey: String? = null) {
+        val key = focusKey ?: (currentFocus?.tag as? String)
+        show(screen, key, scroll?.scrollY ?: 0)
     }
 
-    private fun pickPlatforms(): View = vertical(12) {
-        setBackgroundColor(Ui.BG)
-        setPadding(dp(40), dp(20), dp(40), dp(20))
-        add(text("Choose your platforms", 34f, bold = true))
-        add(text("You can change this any time.", 20f, Ui.TEXT_MUTED).apply { setPadding(0, dp(6), 0, dp(24)) })
-        val continueButton = pillButton("Continue", primary = true) {
-            if (picked.isEmpty()) return@pillButton
-            store.platforms.forEach { prefs.setEnabled(it.id, it.id in picked) }
-            prefs.didOnboard = true
-            show(Screen.HOME)
-        }
-        fun refreshContinue() {
-            continueButton.alpha = if (picked.isEmpty()) 0.4f else 1f
-            continueButton.isEnabled = picked.isNotEmpty()
-        }
-        val picker = grid(store.platforms, columns = 3, spacingDp = 24) { platform ->
-            val card = platformCard(platform, selectable = true, selected = platform.id in picked, compact = true)
-            card.makeFocusable {
-                if (!picked.add(platform.id)) picked.remove(platform.id)
-                (card.tag as TextView).text = checkLabel(platform.id in picked)
-                refreshContinue()
-            }
-            card.preferred()
-            card to Pair(dp(250), dp(128))
-        }
-        add(ScrollView(this@MainActivity).apply {
-            isFocusable = false
-            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
-            isFillViewport = true
-            addView(picker)
-        }, match(), 0, 1f)
-        add(horizontal { setPadding(0, dp(12), 0, 0); add(continueButton, wrap()) })
-        refreshContinue()
+    /** Runs [action] every second while this screen is showing. */
+    fun everySecond(action: () -> Unit) { ticker = action }
+
+    private fun startTicking() {
+        window.decorView.removeCallbacks(tick)
+        if (ticker != null) window.decorView.postDelayed(tick, 1000)
     }
 
-    // MARK: Tabs
+    private fun page(body: LinearLayout): View = vertical {
+        clipChildren = true // scrolled content stays below the header
+        add(header(body))
+        val pageScroll = PageScroll(context)
+        body.setPadding(dp(SIDE), dp(10), dp(SIDE), dp(36))
+        pageScroll.addView(body)
+        scroll = pageScroll
+        add(pageScroll, match(), 0, 1f)
+    }
 
-    /** A tab bar along the top and the screen's content underneath, scrollable. */
-    private fun page(current: Screen, body: View): View {
-        val root = vertical {
-            setBackgroundColor(Ui.BG)
-            setPadding(dp(56), dp(32), dp(56), 0)
-        }
-        var currentTab: View? = null
-        root.add(horizontal(16) {
+    private fun header(body: View): View = FrameLayout(this).apply {
+        clipChildren = false
+        setPadding(dp(SIDE), dp(20), dp(SIDE), dp(8))
+        addView(horizontal(10) {
             gravity = Gravity.CENTER_VERTICAL
-            add(text("QuietFeed", 26f, Ui.ACCENT, bold = true).apply { setPadding(0, 0, dp(24), 0) }, wrap())
-            val tabs = listOf(Screen.HOME to "Home", Screen.FILTERS to "Filters", Screen.SETTINGS to "Settings").map { (tab, label) ->
-                tabButton(label, selected = tab == current) { if (tab != screen) show(tab) }.also {
-                    add(it, wrap())
-                    if (tab == current) currentTab = it
-                }
-            }
-            tabs.forEachIndexed { index, button ->
-                button.nextFocusLeftId = tabs.getOrNull(index - 1)?.id ?: button.id
-                button.nextFocusRightId = tabs.getOrNull(index + 1)?.id ?: button.id
-                button.nextFocusUpId = button.id
-            }
-        })
-        val scroll = ScrollView(this).apply {
-            isFocusable = false
-            descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
-            isFillViewport = true
-            clipToPadding = false
-            setPadding(0, dp(28), 0, dp(40))
-            addView(body)
-        }
-        // Room for focused cards to grow without being clipped.
-        body.setPadding(dp(8), dp(8), dp(8), dp(8))
-        root.add(scroll, match(), 0, 1f)
-        val first = firstFocusable(body)
-        if (first != null) currentTab?.let { tab -> tab.nextFocusDownId = first.id; first.nextFocusUpId = tab.id }
-        return root
-    }
+            add(ImageView(context).apply { setImageResource(R.drawable.brand_mark) }, dp(38), dp(38))
+            add(text("QuietFeed", 24f, heavy = true), wrap())
+        }, FrameLayout.LayoutParams(wrap(), dp(56), Gravity.START or Gravity.CENTER_VERTICAL))
 
-    private fun tabButton(label: String, selected: Boolean, onClick: () -> Unit): TextView =
-        text(label, 18f, if (selected) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
-            minimumHeight = dp(48)
-            setPadding(dp(22), dp(10), dp(22), dp(10))
-            background = if (selected) rounded(Ui.ACCENT, 999) else focusBackground(999)
-            makeFocusable(1.06f, onClick)
-            if (selected) setOnFocusChangeListener { v, has ->
-                background = if (has) rounded(Ui.ACCENT, 999, Ui.TEXT, 3) else rounded(Ui.ACCENT, 999)
-                v.animate().cancel()
-                v.animate().scaleX(if (has) 1.06f else 1f).scaleY(if (has) 1.06f else 1f).setDuration(120).start()
+        val dock = Dock(context).apply {
+            background = GlassDrawable(context, 999f, dock = true)
+            pad(5, 5)
+        }
+        val down = firstFocusable(body)
+        val tabs = Screen.entries.filter { it.isTab }.map { tab ->
+            val current = tab == screen || (tab == Screen.HOME && screen == Screen.APPS)
+            tabButton(tab, current).also {
+                dock.add(it, dp(86), match())
+                if (current) dock.current = it
+                if (down != null) it.nextFocusDownId = down.id
             }
         }
-
-    private fun home(): View = vertical(28) {
-        add(text("Your calmer entertainment hub", 32f, bold = true))
-        val enabled = store.platforms.filter { prefs.isEnabled(it.id) }
-        if (enabled.isEmpty()) {
-            add(text("No platforms on your home screen yet. Turn some on in Settings.", 20f, Ui.TEXT_MUTED))
-        } else {
-            add(grid(enabled, columns = 3, spacingDp = 28) { platform ->
-                val card = platformCard(platform, selectable = false, selected = false).preferred()
-                card.makeFocusable { open(platform) }
-                if (restoringHome && lastOpenedPlatformId == platform.id) preferredFocus = card
-                card to Pair(dp(270), dp(170))
-            })
+        tabs.forEachIndexed { i, tab ->
+            tab.nextFocusLeftId = tabs.getOrElse(i - 1) { tab }.id
+            tab.nextFocusRightId = tabs.getOrElse(i + 1) { tab }.id
+            tab.nextFocusUpId = tab.id
         }
-        add(insightsCard(), wrap())
-        add(text("Inside a platform, the arrows move between videos and buttons, OK selects, and ≡ opens the menu.", 16f, Ui.TEXT_MUTED))
+        addView(dock, FrameLayout.LayoutParams(wrap(), dp(60), Gravity.END or Gravity.CENTER_VERTICAL))
     }
 
-    private fun insightsCard(): View = vertical {
-        background = rounded(Ui.SURFACE, 20, Ui.BORDER, 1)
-        setPadding(dp(28), dp(22), dp(28), dp(22))
-        add(text("Your Weekly Insights", 18f, Ui.TEXT_MUTED, bold = true))
-        add(horizontal(12) {
-            gravity = Gravity.BOTTOM
-            add(text(prefs.totalHidden().toString(), 48f, Ui.ACCENT, bold = true), wrap())
-            add(text("items filtered this week", 20f).apply { setPadding(0, 0, 0, dp(10)) }, wrap())
-        })
+    private fun tabButton(tab: Screen, current: Boolean): View = vertical(3) {
+        val color = if (current) Sapphire.CYAN else Sapphire.TEXT
+        gravity = Gravity.CENTER
+        background = LensDrawable(context, current)
+        add(symbol(tab.symbol, color, 20), wrap())
+        add(text(tab.title, 12f, color, bold = true).lines(1), wrap())
+        contentDescription = if (current) "${tab.title}, selected" else tab.title
+        key("tab.${tab.name}")
+        makeFocusable(1.04f) { if (screen == tab) firstFocusable(scroll ?: this@vertical)?.requestFocus() else show(tab) }
     }
 
-    private fun filters(): View = vertical(32) {
-        add(text("Filters", 32f, bold = true))
-        add(text("Choose what QuietFeed hides on each platform. You can also change them from a platform's menu (≡).", 18f, Ui.TEXT_MUTED))
-        store.platforms.filter { Experience.of(it.id) is Experience.InApp }.forEach { platform ->
-            val toggles = Experience.visibleToggles(platform.id, store.toggles(platform.id))
-            if (toggles.isEmpty()) return@forEach
-            add(vertical(12) {
-                add(text(platform.name, 24f, Ui.tint(platform.id), bold = true))
-                toggles.forEach { toggle ->
-                    add(switchRow(toggle.title, toggle.detail, { prefs.toggles(platform.id)[toggle.key] ?: toggle.defaultOn }) { on ->
-                        prefs.setToggle(platform.id, toggle.key, on)
-                    }.preferred())
-                }
-            })
-        }
-    }
+    /** The dock. Coming up from the page always lands on the current tab, not the nearest one. */
+    private class Dock(context: Context) : LinearLayout(context) {
+        var current: View? = null
 
-    private fun settings(): View = vertical(32) {
-        add(text("Settings", 32f, bold = true))
-        add(vertical(12) {
-            add(text("Platforms on your home screen", 22f, bold = true))
-            store.platforms.forEach { platform ->
-                add(switchRow(platform.name, platform.tagline, { prefs.isEnabled(platform.id) }) { on ->
-                    prefs.setEnabled(platform.id, on)
-                }.preferred())
-            }
-        })
-        add(vertical(12) {
-            add(text("Your data", 22f, bold = true))
-            add(text("Resets the count of items filtered this week back to zero.", 16f, Ui.TEXT_MUTED))
-            add(horizontal { add(pillButton("Delete weekly insight data") { confirmResetInsights() }, wrap()) })
-            add(text("Signs you out of every platform in QuietFeed, clears your weekly insights and resets every switch, as on first launch.", 16f, Ui.TEXT_MUTED))
-            add(horizontal { add(pillButton("Delete my data") { confirmDeleteEverything() }.apply { setTextColor(Ui.DANGER) }, wrap()) })
-        })
-        add(text("QuietFeed is independent and not affiliated with Instagram, Meta, YouTube or Google.", 16f, Ui.TEXT_MUTED))
-    }
-
-    // MARK: Pieces
-
-    private fun platformCard(platform: Platform, selectable: Boolean, selected: Boolean, compact: Boolean = false): LinearLayout = vertical {
-        background = focusBackground(24)
-        val pad = if (compact) 16 else 22
-        setPadding(dp(22), dp(pad), dp(22), dp(pad))
-        val top = horizontal {
-            add(text(Ui.glyph(platform.id), if (compact) 28f else 40f, Ui.tint(platform.id), bold = true), 0, wrap(), 1f)
-            if (selectable) {
-                val check = text(checkLabel(selected), 18f, Ui.ACCENT, bold = true)
-                add(check, wrap())
-                this@vertical.tag = check
-            }
-        }
-        add(top)
-        add(View(context), match(), 0, 1f)
-        add(text(platform.name, if (compact) 22f else 26f, bold = true))
-        val badge = when (Experience.of(platform.id)) {
-            is Experience.InApp -> "Filtered in QuietFeed"
-            is Experience.NativeApp -> "Opens the ${platform.name} app  ↗"
-        }
-        add(text(badge, 15f, Ui.TEXT_MUTED).apply { maxLines = 1 })
-    }
-
-    /** Lays items out in rows of [columns]; [make] returns each view and its size. */
-    private fun <T> grid(items: List<T>, columns: Int, spacingDp: Int, make: (T) -> Pair<View, Pair<Int, Int>>): View =
-        vertical(spacingDp) {
-            val usableWidth = (resources.configuration.screenWidthDp - 144).coerceAtLeast(180)
-            val count = if (usableWidth < 560) minOf(columns, 2) else columns
-            val width = dp(((usableWidth - spacingDp * (count - 1)) / count).coerceAtLeast(72))
-            val rows = mutableListOf<List<View>>()
-            items.chunked(count).forEach { row ->
-                val views = mutableListOf<View>()
-                add(horizontal(spacingDp) {
-                    clipChildren = false
-                    clipToPadding = false
-                    row.forEach { item ->
-                        val (view, size) = make(item)
-                        add(view, minOf(size.first, width), size.second)
-                        views.add(view)
-                    }
-                }, wrap())
-                views.forEachIndexed { index, view ->
-                    view.nextFocusLeftId = views.getOrNull(index - 1)?.id ?: view.id
-                    view.nextFocusRightId = views.getOrNull(index + 1)?.id ?: view.id
-                    rows.lastOrNull()?.let { previous ->
-                        view.nextFocusUpId = previous[minOf(index, previous.lastIndex)].id
-                    }
-                }
-                rows.lastOrNull()?.forEachIndexed { index, view ->
-                    view.nextFocusDownId = views[minOf(index, views.lastIndex)].id
-                }
-                rows.add(views)
-            }
+        init {
             clipChildren = false
             clipToPadding = false
         }
 
-    private fun checkLabel(selected: Boolean) = if (selected) "✓ On" else "Off"
-
-    private fun centered(block: LinearLayout.() -> Unit): View = FrameLayout(this).apply {
-        setBackgroundColor(Ui.BG)
-        addView(vertical { block() }, FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER).apply {
-            leftMargin = dp(80); rightMargin = dp(80)
-        })
+        override fun addFocusables(views: ArrayList<View>, direction: Int, focusableMode: Int) {
+            val tab = current
+            if (hasFocus() || tab == null) super.addFocusables(views, direction, focusableMode) else views.add(tab)
+        }
     }
 
-    private fun firstFocusable(view: View): View? {
+    // MARK: Onboarding
+
+    private fun welcome(): View = FrameLayout(this).apply {
+        addView(HeroArtView(context), FrameLayout.LayoutParams(dp(640), match(), Gravity.END))
+        addView(vertical(18) {
+            background = GlassDrawable(context, 28f)
+            pad(34, 32)
+            add(ImageView(context).apply { setImageResource(R.drawable.brand_mark) }, dp(64), dp(64))
+            add(text("Keep your people. Skip the pull.", 38f, heavy = true).apply { setLineSpacing(dp(2).toFloat(), 1f) })
+            add(note("Instagram and YouTube, without Reels, Shorts or the feed of strangers.", 18f))
+            add(View(context), match(), dp(2))
+            add(button("Continue", kind = ButtonKind.PRIMARY) { show(Screen.PICK) }, wrap())
+        }, FrameLayout.LayoutParams(dp(440), wrap(), Gravity.START or Gravity.CENTER_VERTICAL).apply { leftMargin = dp(56) })
+    }
+
+    private fun pickPlatforms(): View = vertical {
+        clipChildren = true
+        add(horizontal(14) {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(SIDE), dp(24), dp(SIDE), dp(10))
+            add(crystalSymbol(Symbol.GRID, 52), dp(52), dp(52))
+            add(vertical(6) {
+                add(text("Choose your platforms", 28f, heavy = true))
+                add(note("You can change this any time.", 16f))
+            }, 0, wrap(), 1f)
+        })
+        val done = button("Continue", kind = ButtonKind.PRIMARY) { if (picked.isNotEmpty()) finishOnboarding() }
+        fun renderDone() { done.alpha = if (picked.isEmpty()) 0.45f else 1f }
+        val pageScroll = PageScroll(context)
+        pageScroll.addView(vertical(12) {
+            setPadding(dp(SIDE), dp(8), dp(SIDE), dp(16))
+            add(tileGrid(store.platforms, 3, 12) { platform -> pickTile(platform) { renderDone() } })
+        })
+        scroll = pageScroll
+        add(pageScroll, match(), 0, 1f)
+        add(horizontal(14) {
+            setPadding(dp(SIDE), dp(10), dp(SIDE), dp(22))
+            add(done, wrap())
+            add(button("Not now") { picked.clear(); finishOnboarding() }, wrap())
+        })
+        renderDone()
+    }
+
+    private fun pickTile(platform: Platform, changed: () -> Unit): View = horizontal(12) {
+        val check = symbol(Symbol.CHECK, Sapphire.CYAN, 20)
+        fun render() {
+            val on = platform.id in picked
+            check.visibility = if (on) View.VISIBLE else View.INVISIBLE
+            background = GlassDrawable(context, 18f, Sapphire.accent(platform.id), selected = on)
+            contentDescription = platform.name + if (on) ", selected" else ""
+        }
+        gravity = Gravity.CENTER_VERTICAL
+        pad(12, 10)
+        add(BrandIconView(context, platform.id, 40), wrap())
+        add(vertical(3) {
+            add(text(platform.name, 16f, bold = true).lines(1))
+            add(note(highlights(platform.id), 12f).lines(1))
+        }, 0, wrap(), 1f)
+        add(check, wrap())
+        render()
+        makeFocusable(1.04f) {
+            if (!picked.add(platform.id)) picked.remove(platform.id)
+            render()
+            changed()
+        }
+    }
+
+    private fun finishOnboarding() {
+        store.platforms.forEach { prefs.setEnabled(it.id, it.id in picked) }
+        prefs.didOnboard = true
+        show(Screen.HOME)
+    }
+
+    // MARK: Shared pieces
+
+    /** Enabled platforms, starred ones first. */
+    fun enabledPlatforms(): List<Platform> =
+        store.platforms.filter { prefs.isEnabled(it.id) }.sortedBy { if (prefs.isFavorite(it.id)) 0 else 1 }
+
+    fun crystalSymbol(symbol: Symbol, sizeDp: Int, tint: Int = Sapphire.CYAN): View = FrameLayout(this).apply {
+        background = CrystalDrawable(context, sizeDp * 0.3f, tint)
+        addView(symbol(symbol, tint, sizeDp / 2), FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER))
+    }
+
+    /** A crystal app tile with its name. OK opens it; holding OK stars it. */
+    fun appTile(platform: Platform, keyPrefix: String): View = vertical(8) {
+        gravity = Gravity.CENTER_HORIZONTAL
+        val face = FrameLayout(context).apply {
+            background = CrystalDrawable(context, 20f, Sapphire.accent(platform.id))
+            addView(BrandIconView(context, platform.id, 46), FrameLayout.LayoutParams(wrap(), wrap(), Gravity.CENTER).apply { bottomMargin = dp(2) })
+            if (prefs.isFavorite(platform.id)) {
+                addView(symbol(Symbol.STAR, android.graphics.Color.rgb(255, 176, 0), 16), FrameLayout.LayoutParams(wrap(), wrap(), Gravity.TOP or Gravity.END).apply { topMargin = dp(6); rightMargin = dp(6) })
+            }
+            contentDescription = platform.name + if (prefs.isFavorite(platform.id)) ", favorite" else ""
+            key("$keyPrefix.${platform.id}")
+            makeFocusable(1.1f) { open(platform) }
+            setOnLongClickListener { toggleFavorite(platform); true }
+        }
+        add(face, dp(84), dp(76))
+        add(text(platform.name, 13f, bold = true).lines(1).apply { gravity = Gravity.CENTER }, dp(100))
+    }
+
+    private fun toggleFavorite(platform: Platform) {
+        val on = !prefs.isFavorite(platform.id)
+        prefs.setFavorite(platform.id, on)
+        Toast.makeText(this, if (on) "${platform.name} moved to the front of My apps" else "${platform.name} is no longer a favorite", Toast.LENGTH_SHORT).show()
+        refresh()
+    }
+
+    /** Equal columns; a short last row keeps the same tile width. */
+    fun <T> tileGrid(items: List<T>, columns: Int, spacingDp: Int, height: Int = match(), make: (T) -> View): LinearLayout = vertical(spacingDp) {
+        items.chunked(columns).forEach { line ->
+            add(horizontal(spacingDp) {
+                line.forEach { add(make(it), 0, height, 1f) }
+                repeat(columns - line.size) { add(View(context), 0, 1, 1f) }
+            })
+        }
+    }
+
+    fun firstFocusable(view: View): View? {
         if (view.visibility != View.VISIBLE || !view.isEnabled) return null
         if (view.isFocusable) return view
-        if (view is android.view.ViewGroup) {
-            for (i in 0 until view.childCount) firstFocusable(view.getChildAt(i))?.let { return it }
-        }
+        if (view is ViewGroup) for (i in 0 until view.childCount) firstFocusable(view.getChildAt(i))?.let { return it }
         return null
     }
 
-    private fun open(platform: Platform) {
-        lastOpenedPlatformId = platform.id
-        val experience = Experience.of(platform.id)
-        if (experience is Experience.NativeApp) {
-            NativeApps.open(this, platform, experience.packageName)
-            return
+    // MARK: Opening
+
+    private fun blockedByFocus(): Boolean {
+        if (!focus.isBlocking) return false
+        confirm("Focus is on", "Platform opening is blocked inside QuietFeed until the focus session ends.", "View session") { show(Screen.BLOCKING) }
+        return true
+    }
+
+    fun open(platform: Platform) {
+        if (blockedByFocus()) return
+        when (val experience = Experience.of(platform.id)) {
+            is Experience.NativeApp -> NativeApps.open(this, platform, experience)
+            is Experience.InApp -> startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_PLATFORM, platform.id))
         }
-        startActivity(Intent(this, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_PLATFORM, platform.id))
+    }
+
+    /** Reopens a video in YouTube's TV interface, at [Video.position] unless [fromStart]. */
+    fun open(video: Video, fromStart: Boolean = false) {
+        if (blockedByFocus()) return
+        startActivity(
+            Intent(this, PlayerActivity::class.java)
+                .putExtra(PlayerActivity.EXTRA_PLATFORM, video.platformId)
+                .putExtra(PlayerActivity.EXTRA_VIDEO, video.id)
+                .putExtra(PlayerActivity.EXTRA_POSITION, if (fromStart) 0.0 else video.position)
+        )
     }
 
     // MARK: Data
 
-    private fun confirmResetInsights() {
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Delete weekly insight data?")
-            .setMessage("This will reset your count of filtered items for this week back to zero.")
-            .setPositiveButton("Delete") { _, _ -> prefs.resetInsights() }
-            .setNegativeButton("Cancel", null)
-            .show()
+    fun confirmResetInsights() = confirm(
+        "Delete weekly insight data?", "This will reset your count of filtered items for this week back to zero.", "Delete", danger = true,
+    ) { prefs.resetInsights(); refresh() }
+
+    fun confirmClearHistory() = confirm(
+        "Clear watch and usage history?", "Continue Watching and Stats start again from empty. Watch Later is kept.", "Clear", danger = true,
+    ) { library.clearHistory(); usage.reset(); refresh() }
+
+    fun confirmDeleteEverything() = confirm(
+        "Delete everything QuietFeed has stored on this device?", "You'll be signed out of every platform.", "Delete my data", danger = true,
+    ) {
+        CookieManager.getInstance().removeAllCookies(null)
+        CookieManager.getInstance().flush()
+        WebStorage.getInstance().deleteAllData()
+        prefs.resetAll()
+        picked.clear()
+        openFilters.clear()
+        channel = Channel.ALL
+        show(Screen.WELCOME)
     }
 
-    private fun confirmDeleteEverything() {
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Delete everything QuietFeed has stored on this device?")
-            .setMessage("You'll be signed out of every platform.")
-            .setPositiveButton("Delete my data") { _, _ ->
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-                WebStorage.getInstance().deleteAllData()
-                prefs.resetAll()
-                picked.clear()
-                show(Screen.WELCOME)
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+    companion object {
+        /** Side margin in dp, inside every TV's overscan area. */
+        const val SIDE = 48
     }
 }
+
+/** A page's title and one-line explanation. */
+fun Context.pageTitle(title: String, subtitle: String): View = vertical(6) {
+    add(text(title, 32f, heavy = true))
+    add(note(subtitle, 16f))
+}
+
+/** Changes a text only when it differs, so a ticking clock doesn't lay the page out for nothing. */
+fun TextView.update(value: String) { if (text.toString() != value) text = value }
