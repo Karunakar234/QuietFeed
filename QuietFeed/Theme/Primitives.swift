@@ -997,7 +997,7 @@ private struct HeaderSurface: ViewModifier {
             content.background {
                 if !reduceTransparency {
                     RadialGradient(colors: [accent.opacity(0.17), .clear], center: .leading, startRadius: 0, endRadius: 180)
-                        .padding(.horizontal, -12).padding(.vertical, -12)
+                        .padding(.horizontal, -12).padding(.top, -12)
                         .allowsHitTesting(false)
                         .zIndex(1)
                 }
@@ -1005,7 +1005,7 @@ private struct HeaderSurface: ViewModifier {
                                         ObsidianGlass.background.opacity(reduceTransparency ? 1 : 0.94),
                                         ObsidianGlass.glassSurface.opacity(reduceTransparency ? 1 : 0.82)],
                                startPoint: .top, endPoint: .bottom)
-                    .padding(.horizontal, -12).padding(.top, -60).padding(.bottom, -14)
+                    .padding(.horizontal, -12).padding(.top, -60)
                     .allowsHitTesting(false)
             }
         }
