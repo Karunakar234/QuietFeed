@@ -40,7 +40,7 @@ New DEBUG previews: "Sapphire Edit Home" and "Sapphire app tiles".
 
 My apps tiles use `crystalTile(tint:)` and `CrystalPressStyle`. The tile has a pearl face, the provider's tint inside, visible lower thickness, cyan and pink edge reflections and a coloured ground reflection. Pressing scales it to 0.94 and tips it in perspective, with a light haptic.
 
-Continue and Explore cards use `spatialCard(_:)`, which alternates leading and trailing:
+Continue and Explore cards use `spatialCard(_:)`, which alternates leading and trailing: (open book: the outer edge stays anchored and the inner edge tilts 6° toward the viewer; keep at least 24 pt between cards)
 
 - a 4.5° Y and 2.2° Z open-book tilt with the outer edge raised;
 - a spectral edge, a 14 s light sweep and a ground reflection.

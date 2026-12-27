@@ -280,14 +280,15 @@ struct HomeScreen: View {
                             .font(.subheadline).foregroundStyle(ObsidianGlass.secondaryText)
                     }
                     if let item {
-                        HStack {
+                        // "Provider • 2:11 left", the reference's metadata line, from real history only.
+                        HStack(spacing: 5) {
                             Text(ruleStore.platform(id: item.platformID)?.name ?? item.platformID)
                             if let start = selectedTime(item) {
-                                Text("Start at")
-                                Text(Duration.seconds(start), format: .time(pattern: .minuteSecond))
+                                Text(verbatim: "•").accessibilityHidden(true)
+                                Text("Start at \(Duration.seconds(start).formatted(.time(pattern: .minuteSecond)))")
                             } else if let seconds = item.remainingDuration, seconds.isFinite, seconds > 0 {
-                                Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
-                                    .accessibilityHint("Time remaining")
+                                Text(verbatim: "•").accessibilityHidden(true)
+                                Text("\(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))) left")
                             }
                         }
                         .font(.footnote)
@@ -1079,7 +1080,7 @@ struct HomeScreen: View {
             Text("Explore").font(.title3.bold()).foregroundStyle(ObsidianGlass.primaryText)
             // The tilt projects past each card's frame, so keep the pair inside the screen margins
             // and apart; a single card stays half-width instead of overflowing the screen.
-            HStack(spacing: 18) {
+            HStack(spacing: 26) {
                 ForEach(cards, id: \.id) { app in
                     let first = app.id == cards.first?.id
                     let side: SpatialCardSide = first ? .leading : .trailing
@@ -1139,7 +1140,7 @@ struct HomeScreen: View {
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 10) {
+                    LazyHStack(spacing: 24) {
                         ForEach(Array(resumable.enumerated()), id: \.element.id) { index, item in
                             let isSaved = watchLaterItems.contains { $0.canonicalKey == item.contentKey }
                             ObsidianContinueWatchingCard(
@@ -1174,7 +1175,7 @@ struct HomeScreen: View {
                             #endif
                             .spatialCard(SpatialCardSide(index: index), tint: PlatformAccentProvider.color(for: item.platformID))
                             .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                            .containerRelativeFrame(.horizontal, count: 2, span: 1, spacing: 10)
+                            .containerRelativeFrame(.horizontal, count: 2, span: 1, spacing: 24)
                         }
                     }
                 }

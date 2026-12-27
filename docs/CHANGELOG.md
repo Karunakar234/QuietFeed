@@ -1,5 +1,12 @@
 # Development Changelog
 
+## Sapphire Home pass 2 (2026-12-26)
+
+- **Progress orbit:** the unplayed part is a visible tinted groove (it was white on the pale sky) with a 20 pt pearl scrubber.
+- **Metadata:** the line reads "YouTube • 2:11 left".
+- **Continue, Explore and Library cards:** they tilt as an open book. The tilt was reversed, with the outer edges nearer. It is now 6°, with wider gaps.
+- **Checked:** in the simulator with the in-memory `--obsidian-demo` data.
+
 ## Sapphire Home reference pass (2026-12-26)
 
 Compared Home in the simulator against the 2045 master reference. The featured title now uses the reference's heavy uppercase style. The Explore cards keep 12 pt screen margins and no longer overlap. A single Explore card (Watch, Social) stays half width instead of running off screen. All 3D badges read "3D". The Focus Mode card is pale sapphire glass instead of a dark navy block.

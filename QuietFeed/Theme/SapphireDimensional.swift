@@ -243,7 +243,7 @@ enum SpatialCardSide {
 }
 
 /// Floats a media card in a subtle open-book perspective with a spectral crystal edge, a slow light sweep
-/// and a ground reflection. Hit testing follows the projected shape; the tilt stays within a few degrees.
+/// and a ground reflection. Hit testing follows the projected shape; the outer edge stays anchored and the inner edge tilts toward the viewer (open book, 6 degrees).
 struct SpatialCard: ViewModifier {
     var side: SpatialCardSide
     var tint: Color = ObsidianGlass.electricBlue
@@ -287,7 +287,7 @@ struct SpatialCard: ViewModifier {
                 }
             }
             .modifier(CrystalResponse(radius: cornerRadius, tint: tint, tile: false, plain: plain))
-            .rotation3DEffect(.degrees(4.5 * side.sign), axis: (x: 0, y: 1, z: 0),
+            .rotation3DEffect(.degrees(-6 * side.sign), axis: (x: 0, y: 1, z: 0),
                               anchor: side == .leading ? .leading : .trailing, perspective: 0.45)
             .rotationEffect(.degrees(-2.2 * side.sign))
             .shadow(color: plain ? .clear : ObsidianGlass.purple.opacity(0.16), radius: 12, y: 8)
@@ -553,5 +553,17 @@ extension View {
         Spacer()
     }
     .padding(.top, 8)
+    .background(ObsidianGlassBackground())
+}
+
+#Preview("Spatial cards open book") {
+    // Two plain cards: an open book has the inner (centre) edges nearer, i.e. taller.
+    HStack(spacing: 18) {
+        RoundedRectangle(cornerRadius: 20).fill(.blue.gradient).aspectRatio(1.55, contentMode: .fit)
+            .spatialCard(.leading)
+        RoundedRectangle(cornerRadius: 20).fill(.purple.gradient).aspectRatio(1.55, contentMode: .fit)
+            .spatialCard(.trailing)
+    }
+    .padding(26)
     .background(ObsidianGlassBackground())
 }

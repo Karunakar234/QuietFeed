@@ -175,7 +175,7 @@ private struct LibraryRecentlyAddedSection: View {
             VStack(alignment: .leading, spacing: Space.s8) {
                 LibrarySectionHeader(title: "Recently Added", symbol: "sparkles")
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: Space.s12) {
+                    LazyHStack(spacing: Space.s24) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             ObsidianLibraryLandscapeCard(
                                 title: item.title,

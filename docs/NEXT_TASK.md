@@ -1,12 +1,12 @@
 # Next Task
 
-## Sapphire 2045 redesign, Home pass 2 and beyond (2026-12-26)
+## Sapphire 2045 redesign: provider chrome (2026-12-26)
 
-Pass 1 is done (see PROJECT_STATE). Next, in order:
-- Home: the open-book tilt for the Continue cards. Check the curved progress track, the bookmark and the waveform mini-player with real playback history in the simulator. Turn the Focus link into a switch only if it maps to a real toggle.
-- Provider chrome (WebTopBar and the mini-player) per provider reference. Restyle only the native chrome; never mock provider pages.
-- The other app screens (Filters, Blocking, Stats, Library, Settings) against the glass system.
-- The owner still needs to send the YouTube, YT Music, Spotify, Facebook and Instagram reference images, which were not attached.
+Home passes 1 and 2 are done (see PROJECT_STATE). Next:
+- Provider chrome: restyle WebTopBar and the mini-player per provider reference. Restyle only the native chrome; never mock provider pages. Check each in the simulator.
+- Then the other app screens (Filters, Blocking, Stats, Library, Settings) against the glass system.
+- Optional Home follow-up: make the hero orbit follow the pool rim.
+- The owner still needs to send the YouTube, YT Music, Spotify, Facebook and Instagram reference images.
 
 ## Owner iPhone checklist results (2026-12-26)
 

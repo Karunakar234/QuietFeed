@@ -1492,12 +1492,20 @@ struct SapphireOrbit: View {
     var body: some View {
         let fraction = CGFloat(min(1, max(0, progress)))
         ZStack {
-            SapphireOrbitTrack().stroke(.white.opacity(0.84), lineWidth: 6)
+            // The unplayed part stays visible on the pale sky: a tinted glass groove with a white glint
+            // (plain white disappeared on device, so the arc read as a short stub).
+            SapphireOrbitTrack().stroke(ObsidianGlass.electricBlue.opacity(0.22), lineWidth: 7)
+            SapphireOrbitTrack().stroke(.white.opacity(0.9), lineWidth: 2)
             SapphireOrbitTrack().trim(from: 0, to: fraction)
                 .stroke(LinearGradient(colors: [.blue, ObsidianGlass.cyan, .purple], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 4, lineCap: .round))
             GeometryReader { proxy in
-                Circle().fill(.white).frame(width: 12, height: 12)
-                    .overlay { Circle().strokeBorder(ObsidianGlass.cyan) }
+                // Pearl scrubber, as in the reference.
+                Circle()
+                    .fill(RadialGradient(colors: [.white, Color(red: 0.86, green: 0.88, blue: 1.0)],
+                                         center: .init(x: 0.35, y: 0.3), startRadius: 1, endRadius: 11))
+                    .frame(width: 20, height: 20)
+                    .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
+                    .shadow(color: ObsidianGlass.electricBlue.opacity(0.45), radius: 5, y: 2)
                     .position(x: proxy.size.width * fraction, y: 4 * proxy.size.height * fraction * (1 - fraction))
             }
         }

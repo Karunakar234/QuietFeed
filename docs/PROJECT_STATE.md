@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire 2045 redesign, Home pass 2 (2026-12-26)
+
+With demo history in the simulator, the hero progress orbit, the resume button, the bookmark and the metadata line all render. The Continue cards now open like a book. The Focus row stays a link: a Home switch would have to pick a session length, so it is not a real on/off toggle. The tilted cards' VoiceOver frames overlap by about 23 pt, while their visible gap is 8–10 pt. Still open: the orbit follows a curve below the whale rather than the pool rim, the whale is stylized, and provider and other screens are not started.
+
 ## Sapphire 2045 redesign, Home pass 1 (2026-12-26)
 
 Simulator audit against the master reference. Fixed: the title style, Explore card clipping and overlap, matching 3D badges, and the dark Focus card. All were confirmed in the simulator. Deliberately not shown without real data: the curved progress track, Continue, and the waveform mini-player (they appear only with real playback). Still differs from the reference: the whale mesh is stylized, not photoreal, and the islands are crystal shards rather than green city islands. My apps shows only enabled providers. Provider screens and the other app screens are not started in this pass.
