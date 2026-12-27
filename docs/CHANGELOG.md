@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Close on streaming pages (2026-12-27)
+
+Added a trailing × to the streaming shortcuts so a single tap closes the provider even before playback starts.
+
 ## One integrated header for every app (2026-12-27)
 
 Every provider header now uses the integrated YouTube/YouTube Music treatment. The floating capsule exception for Netflix, Prime Video, Disney+, Facebook and Instagram is removed while their provider controls remain unchanged.

@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## Close on streaming pages (2026-12-27)
+
+`PlatformScreen.streamingShortcuts` exposes `streaming.close` alongside Page Shortcuts. It calls the same `close()` as the header, independent of playback and navigation history. The toolbar remains hidden in fullscreen and mini-player mode.
+
 ## Sapphire provider header runtime audit (2026-12-26)
 
 A signed-out simulator pass found that provider page colour could overwhelm native material: YouTube, YouTube Music and Spotify appeared dark, while Netflix and Prime Video appeared saturated blue. The native surface now supplies its own pearl gradient under Liquid Glass, keeps provider colour at the edge, and does not reserve a disabled Back slot. Instagram already matched the pale treatment. Prime still shows its original header beneath the native capsule on the signed-out page, and Spotify keeps provider-owned bottom chrome; neither is hidden until QuietFeed has a verified equivalent for every exposed action. Post-fix screenshots remain pending because the simulator log volume filled.

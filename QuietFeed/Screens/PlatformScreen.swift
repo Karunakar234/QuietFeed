@@ -353,7 +353,7 @@ struct PlatformScreen: View {
             )
         }
     }
-    /// Mini Player, Picture in Picture and Page Shortcuts over a streaming video page (kept out of `body`).
+    /// Streaming pages hide the normal header, so this toolbar also needs a direct Close action.
     private var streamingShortcuts: some View {
         HStack(spacing: Space.s4) {
             Button(action: minimize) {
@@ -386,6 +386,13 @@ struct PlatformScreen: View {
                 Button("Platform Health", systemImage: "waveform.path.ecg") { showDiagnostics = true }
             }
             .accessibilityAction(named: "Platform Health") { showDiagnostics = true }
+            Button(action: close) {
+                Image(systemName: "xmark")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Close \(platform.name)")
+            .accessibilityIdentifier("streaming.close")
         }
         .font(.title3)
         .foregroundStyle(.white)

@@ -2,6 +2,8 @@
 
 ## Provider page fixes (2026-12-27)
 
+- Open a Prime Video title before playback, tap × beside Page Shortcuts and confirm the provider dismisses. Repeat after exiting fullscreen and check Minimize separately.
+
 0. Unified integrated header (2026-12-27): compare Facebook, Instagram, Netflix, Prime Video and Disney+ against YouTube/YouTube Music and confirm no capsule remains, wordmarks and controls fit, and provider-specific controls still work.
 1. YouTube Music full player and Up next text. Both were seen in the simulator on 2026-12-27 and need their live selectors found first (YouTube Music loads them from a lazy stylesheet):
    - the artist name under the title is light grey on grey;

@@ -1,5 +1,9 @@
 # Project State
 
+## Close on streaming pages (2026-12-27)
+
+The compact streaming toolbar now includes Close when the regular header is hidden. Prime Video title pages still need simulator verification.
+
 ## One integrated header for every app (2026-12-27)
 
 Every provider now uses the same integrated header treatment as YouTube and YouTube Music. The floating capsule exception for Netflix, Prime Video, Disney+, Facebook and Instagram is removed; provider-specific controls and header hiding rules are unchanged. Runtime appearance is pending simulator verification.
