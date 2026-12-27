@@ -191,6 +191,16 @@ struct HomeScreen: View {
         Image("SapphireHero").resizable().scaledToFit()
     }
 
+    /// The live scene's platform rim in the hero frame, for the progress track. Nil for the still artwork
+    /// (Reduce Visual Effects), whose platform sits elsewhere; the track then keeps its shallow curve.
+    private var heroRim: [CGPoint]? {
+        #if os(iOS)
+        liveWhale && !reducedEffects ? SapphireRimProjection.frontArc(aspect: 1.3) : nil
+        #else
+        nil
+        #endif
+    }
+
     @ViewBuilder private func heroArtwork(_ item: PlaybackHistoryItem?) -> some View {
         #if os(iOS)
         if liveWhale, channel == .watch,
@@ -231,15 +241,17 @@ struct HomeScreen: View {
                         Group {
                             if let total = item.totalDuration, total.isFinite, total > 1,
                                item.position >= 0, item.position <= total {
-                                SapphireScrubber(value: (selectedTime(item) ?? item.position) / total) { fraction in
+                                SapphireScrubber(value: (selectedTime(item) ?? item.position) / total,
+                                                 rim: heroRim) { fraction in
                                     pendingResume = (item.contentKey, min(total - 0.5, fraction * total))
                                 }
                             } else {
-                                SapphireOrbit(progress: progress).frame(height: 44)
+                                SapphireOrbit(progress: progress, rim: heroRim)
+                                    .frame(maxHeight: heroRim == nil ? 44 : .infinity)
                             }
                         }
-                        .padding(.leading, 58).padding(.trailing, 104)
-                        .padding(.bottom, liveWhale ? 9 : 15)
+                        .padding(.leading, heroRim == nil ? 58 : 0).padding(.trailing, heroRim == nil ? 104 : 0)
+                        .padding(.bottom, heroRim != nil ? 0 : (liveWhale ? 9 : 15))
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {

@@ -1,5 +1,11 @@
 # Test Status
 
+## Hero progress on the platform rim (2026-12-26)
+
+- **Build:** app and test targets succeeded.
+- **Swift:** the 13 existing `SapphireHeroQualityTests` passed. The two new rim tests (`rimArcRunsLeftToRightInsideTheLowerHero`, `rimDragMapsBackToTheSamePosition`) reported "No result": Xcode kept running a cached test bundle without them. Their assertions were run as a code snippet instead and held (round-trip error at most 0.011). Run them with ⌘U next session.
+- **Offscreen render:** the projected arc lies on the platform's front rim, and the SwiftUI track and pearl composite onto it at 62%.
+
 ## Cloud-city islands and six-tab dock (2026-12-26)
 
 - **Build:** app and test targets succeeded.

@@ -80,6 +80,35 @@ struct SapphireHeroScene: View {
     }
 }
 
+/// Where the glass platform's front rim lands in the hero frame, so the SwiftUI progress track can run
+/// along it. Mirrors the resting camera and platform transforms in `SapphireHeroBuilder.makeScene`;
+/// device-tilt parallax moves the scene a few points away from this at most.
+enum SapphireRimProjection {
+    /// Normalized (0...1) points along the rim's top front edge, left to right, for a frame of `aspect`
+    /// (width / height). Angles are around the platform, with 90° facing the camera.
+    static func frontArc(aspect: CGFloat, from start: Double = 158, to end: Double = 38, samples: Int = 48) -> [CGPoint] {
+        let center = SapphireHeroBuilder.platformCenter
+        let radius = Double(SapphireHeroBuilder.platformRadius)
+        let tilt = Double(SapphireHeroBuilder.platformTilt)
+        // Rig (0.2, -0.2, 0) plus camera (0, 1, 8.6), pitched down 0.12 rad, 40° vertical field of view.
+        let eye = (x: 0.2, y: 0.8, z: 8.6), pitch = 0.12
+        let tanHalf = tan(20 * Double.pi / 180)
+        return (0...samples).map { index in
+            let angle = (start + (end - start) * Double(index) / Double(samples)) * .pi / 180
+            let local = (x: radius * cos(angle), y: 0.15, z: radius * sin(angle))
+            let world = (x: local.x + Double(center.x),
+                         y: local.y * cos(tilt) - local.z * sin(tilt) + Double(center.y),
+                         z: local.y * sin(tilt) + local.z * cos(tilt) + Double(center.z))
+            let d = (x: world.x - eye.x, y: world.y - eye.y, z: world.z - eye.z)
+            let y = d.y * cos(pitch) - d.z * sin(pitch)
+            let z = d.y * sin(pitch) + d.z * cos(pitch)
+            let ndcX = d.x / (-z * tanHalf * Double(aspect))
+            let ndcY = y / (-z * tanHalf)
+            return CGPoint(x: (ndcX + 1) / 2, y: (1 - ndcY) / 2)
+        }
+    }
+}
+
 // MARK: - SceneKit stage
 
 /// Reduce Motion, Low Power and serious thermal state: one offscreen render at a fixed scene time, shown as

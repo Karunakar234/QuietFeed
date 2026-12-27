@@ -1448,10 +1448,18 @@ enum HomeFavoriteOrder {
     }
 }
 
-/// Read-only history progress. Seeking remains with the provider player.
+/// Read-only history progress. Seeking remains with the provider player. With `rim` (normalized points
+/// from `SapphireRimProjection`) the track runs along the live platform's front rim; otherwise it is a
+/// shallow curve under the still artwork.
 private struct SapphireOrbitTrack: Shape {
+    var rim: [CGPoint]? = nil
+
     func path(in rect: CGRect) -> Path {
         var path = Path()
+        if let rim, rim.count > 1 {
+            path.addLines(rim.map { SapphireRimGeometry.place($0, in: rect) })
+            return path
+        }
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
         path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
                           control: CGPoint(x: rect.midX, y: rect.maxY * 2))
@@ -1459,22 +1467,77 @@ private struct SapphireOrbitTrack: Shape {
     }
 }
 
+private struct SapphireScrubHitArea: Shape {
+    var rim: [CGPoint]?
+
+    func path(in rect: CGRect) -> Path {
+        guard rim != nil else { return Path(rect) }
+        return SapphireOrbitTrack(rim: rim).path(in: rect).strokedPath(StrokeStyle(lineWidth: 44, lineCap: .round))
+    }
+}
+
+/// Arc-length helpers so the pearl sits where `trim` ends and drags map onto the rim.
+enum SapphireRimGeometry {
+    static func place(_ point: CGPoint, in rect: CGRect) -> CGPoint {
+        CGPoint(x: rect.minX + point.x * rect.width, y: rect.minY + point.y * rect.height)
+    }
+
+    private static func lengths(_ points: [CGPoint]) -> [CGFloat] {
+        var total: CGFloat = 0
+        return [0] + zip(points, points.dropFirst()).map { a, b in
+            total += hypot(b.x - a.x, b.y - a.y)
+            return total
+        }
+    }
+
+    /// The point at `fraction` of the polyline's length.
+    static func point(at fraction: CGFloat, along points: [CGPoint]) -> CGPoint {
+        guard let first = points.first, points.count > 1 else { return points.first ?? .zero }
+        let lengths = lengths(points)
+        let target = min(1, max(0, fraction)) * (lengths.last ?? 0)
+        for index in 1..<points.count where lengths[index] >= target {
+            let span = lengths[index] - lengths[index - 1]
+            let t = span > 0 ? (target - lengths[index - 1]) / span : 0
+            let a = points[index - 1], b = points[index]
+            return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+        }
+        return points.last ?? first
+    }
+
+    /// The length fraction of the rim point whose x is closest to `x` (the front arc runs left to right).
+    static func fraction(forX x: CGFloat, along points: [CGPoint]) -> Double {
+        guard points.count > 1, let total = lengths(points).last, total > 0 else { return 0 }
+        let lengths = lengths(points)
+        let nearest = points.indices.min { abs(points[$0].x - x) < abs(points[$1].x - x) } ?? 0
+        return Double(lengths[nearest] / total)
+    }
+}
+
 /// Stage a resume point. Only the existing Play action may open the provider.
 struct SapphireScrubber: View {
     let value: Double
+    var rim: [CGPoint]? = nil
     let select: (Double) -> Void
 
     var body: some View {
         GeometryReader { bounds in
-            SapphireOrbit(progress: value)
+            let width = max(1, bounds.size.width)
+            SapphireOrbit(progress: value, rim: rim)
                 .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
+                // On the rim only a 44 pt band along the track takes drags; the rest of the hero keeps its tap ripple.
+                .contentShape(SapphireScrubHitArea(rim: rim))
                 .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { drag in
                     guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
-                    select(min(1, max(0, Double(drag.location.x / max(1, bounds.size.width)))))
+                    if let rim {
+                        let rect = CGRect(origin: .zero, size: bounds.size)
+                        select(SapphireRimGeometry.fraction(forX: drag.location.x,
+                                                            along: rim.map { SapphireRimGeometry.place($0, in: rect) }))
+                    } else {
+                        select(min(1, max(0, Double(drag.location.x / width))))
+                    }
                 })
         }
-        .frame(height: 44)
+        .frame(height: rim == nil ? 44 : nil)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Resume position")
         .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
@@ -1491,15 +1554,16 @@ struct SapphireScrubber: View {
 
 struct SapphireOrbit: View {
     let progress: Double
+    var rim: [CGPoint]? = nil
 
     var body: some View {
         let fraction = CGFloat(min(1, max(0, progress)))
         ZStack {
             // The unplayed part stays visible on the pale sky: a tinted glass groove with a white glint
             // (plain white disappeared on device, so the arc read as a short stub).
-            SapphireOrbitTrack().stroke(ObsidianGlass.electricBlue.opacity(0.22), lineWidth: 7)
-            SapphireOrbitTrack().stroke(.white.opacity(0.9), lineWidth: 2)
-            SapphireOrbitTrack().trim(from: 0, to: fraction)
+            SapphireOrbitTrack(rim: rim).stroke(ObsidianGlass.electricBlue.opacity(0.22), lineWidth: 7)
+            SapphireOrbitTrack(rim: rim).stroke(.white.opacity(0.9), lineWidth: 2)
+            SapphireOrbitTrack(rim: rim).trim(from: 0, to: fraction)
                 .stroke(LinearGradient(colors: [.blue, ObsidianGlass.cyan, .purple], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 4, lineCap: .round))
             GeometryReader { proxy in
                 // Pearl scrubber, as in the reference.
@@ -1509,14 +1573,23 @@ struct SapphireOrbit: View {
                     .frame(width: 20, height: 20)
                     .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
                     .shadow(color: ObsidianGlass.electricBlue.opacity(0.45), radius: 5, y: 2)
-                    .position(x: proxy.size.width * fraction, y: 4 * proxy.size.height * fraction * (1 - fraction))
+                    .position(pearl(in: proxy.size, fraction: fraction))
             }
         }
-        .frame(height: 18)
+        .frame(height: rim == nil ? 18 : nil)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Playback progress")
         .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
+    }
+
+    private func pearl(in size: CGSize, fraction: CGFloat) -> CGPoint {
+        if let rim {
+            // Interpolate in view points so the pearl sits exactly where `trim` ends.
+            let rect = CGRect(origin: .zero, size: size)
+            return SapphireRimGeometry.point(at: fraction, along: rim.map { SapphireRimGeometry.place($0, in: rect) })
+        }
+        return CGPoint(x: size.width * fraction, y: 4 * size.height * fraction * (1 - fraction))
     }
 }
 

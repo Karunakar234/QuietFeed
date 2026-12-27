@@ -2,7 +2,7 @@
 
 ## Cloud-city islands (2026-12-26)
 
-The hero islands now read as green cloud cities in offscreen renders (layered stone, grass, trees, spired towers, waterfalls). The stone keeps a lavender haze cast. Still open on Home: the progress orbit follows a curve below the whale rather than the pool rim, and the whale is stylized. Simulator check pending.
+The hero islands now read as green cloud cities in offscreen renders (layered stone, grass, trees, spired towers, waterfalls). The stone keeps a lavender haze cast. The progress track now follows the platform rim (offscreen composite). Still open on Home: the whale is stylized, and device-tilt parallax can shift the scene a few points off the static track. Simulator check pending.
 
 ## Six-tab dock (2026-12-26)
 

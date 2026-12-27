@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Hero progress on the platform rim (2026-12-26)
+
+With the live hero, the Home progress track and pearl scrubber now run along the glass platform's front rim, projected from the scene's camera, and only a 44 pt band along it takes drags. The still artwork keeps the shallow curve.
+
 ## Cloud-city islands (2026-12-26)
 
 The Home hero's floating islands are now layered stone under domed green crowns with trees, white spired towers, domed halls, a glass bridge and visible waterfalls, tipped toward the camera so the city reads. They replace the pink cone "shards".

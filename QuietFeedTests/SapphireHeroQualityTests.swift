@@ -6,6 +6,24 @@ import UIKit
 @testable import QuietFeed
 
 struct SapphireHeroQualityTests {
+    @Test func rimArcRunsLeftToRightInsideTheLowerHero() {
+        let arc = SapphireRimProjection.frontArc(aspect: 1.3)
+        #expect(arc.count == 49)
+        #expect(zip(arc, arc.dropFirst()).allSatisfy { $0.x < $1.x })
+        #expect(arc.allSatisfy { (0...1).contains($0.x) && (0.5...1).contains($0.y) })
+        // The front of the rim is lower on screen than its ends.
+        #expect(arc[24].y > arc[0].y && arc[24].y > arc[48].y)
+    }
+
+    @Test func rimDragMapsBackToTheSamePosition() {
+        let rect = CGRect(x: 0, y: 0, width: 402, height: 309)
+        let points = SapphireRimProjection.frontArc(aspect: 1.3).map { SapphireRimGeometry.place($0, in: rect) }
+        for fraction in [0.0, 0.25, 0.62, 1.0] {
+            let pearl = SapphireRimGeometry.point(at: fraction, along: points)
+            #expect(abs(SapphireRimGeometry.fraction(forX: pearl.x, along: points) - fraction) < 0.03)
+        }
+    }
+
     @MainActor @Test func ribbonProjectionIsBoundedAndPinned() {
         for phase in [0.0, 1.7, 3.2, 5.8] {
             for across in [-1.0, 0.0, 1.0] {
