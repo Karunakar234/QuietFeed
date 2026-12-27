@@ -1,5 +1,9 @@
 # Project State
 
+## Cloud-city islands (2026-12-26)
+
+The hero islands now read as green cloud cities in offscreen renders (layered stone, grass, trees, spired towers, waterfalls). The stone keeps a lavender haze cast. Still open on Home: the progress orbit follows a curve below the whale rather than the pool rim, and the whale is stylized. Simulator check pending.
+
 ## Six-tab dock (2026-12-26)
 
 Owner reversed the five-tab decision: the dock now has Home, Filters, Blocking, Stats, Library and Settings as real tabs. The app builds; no automated test covers the tab host, and the simulator check is pending (about 2 GB free on the system volume after clearing DerivedData). The Focus row stays a link (owner choice).

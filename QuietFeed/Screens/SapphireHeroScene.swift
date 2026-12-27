@@ -1137,15 +1137,17 @@ enum SapphireHeroBuilder {
     private static func addIslands(to root: SCNNode) {
         // Medium island far left, a small one behind the whale, a large one right and a distant one lower right.
         let layout: [(SCNVector3, Float, Bool)] = [
-            (SCNVector3(-5.6, 1.2, -7), 0.6, true),
-            (SCNVector3(-3.0, 1.0, -12), 0.4, false),
-            (SCNVector3(5.8, 0.9, -7.5), 0.72, true),
-            (SCNVector3(4.2, -0.3, -13), 0.42, true)
+            (SCNVector3(-5.6, 1.2, -7), 0.74, true),
+            (SCNVector3(-3.0, 1.0, -12), 0.5, false),
+            (SCNVector3(5.8, 0.9, -7.5), 0.86, true),
+            (SCNVector3(4.2, -0.3, -13), 0.5, true)
         ]
         for (index, (position, scale, waterfall)) in layout.enumerated() {
             let island = makeIsland(seed: index, waterfall: waterfall)
             island.name = "skyCity"
             island.position = position
+            // Tipped toward the near-level camera so the green crown and city read, as in the reference.
+            island.eulerAngles.x = 0.24
             island.scale = SCNVector3(scale, scale, scale)
             let bob = SCNAction.moveBy(x: 0, y: 0.15, z: 0, duration: 5 + Double(index) * 1.3)
             bob.timingMode = .easeInEaseOut
@@ -1154,63 +1156,129 @@ enum SapphireHeroBuilder {
         }
     }
 
+    /// A floating cloud-city island: layered strata under a domed green crown, white domed and spired
+    /// architecture, small trees, a glass bridge and an optional waterfall falling off the near edge.
     static func makeIsland(seed: Int, waterfall: Bool) -> SCNNode {
         let island = SCNNode()
-        let rock = SCNCone(topRadius: 1.0, bottomRadius: 0.08, height: 1.3)
-        rock.radialSegmentCount = 9
-        let stone = SCNMaterial()
-        stone.lightingModel = .physicallyBased
-        stone.diffuse.contents = UIColor(red: 0.50, green: 0.48, blue: 0.60, alpha: 1)
-        stone.roughness.contents = 0.85
-        rock.materials = [stone]
-        let rockNode = SCNNode(geometry: rock)
-        rockNode.position.y = -0.65
-        island.addChildNode(rockNode)
+        func material(_ color: UIColor, roughness: CGFloat, metalness: CGFloat = 0) -> SCNMaterial {
+            let material = SCNMaterial()
+            material.lightingModel = .physicallyBased
+            material.diffuse.contents = color
+            material.roughness.contents = roughness
+            material.metalness.contents = metalness
+            return material
+        }
+        // Warm grey stone with a lavender cast from the sky, darker on the lower layers.
+        // The scene's warm fill light tints stone pink, so these sit darker and more neutral than they render.
+        let strata = [UIColor(red: 0.50, green: 0.47, blue: 0.45, alpha: 1),
+                      UIColor(red: 0.41, green: 0.39, blue: 0.42, alpha: 1),
+                      UIColor(red: 0.33, green: 0.32, blue: 0.40, alpha: 1)]
+        var top: Float = -0.04
+        for (layer, color) in strata.enumerated() {
+            let upper = 1.0 - CGFloat(layer) * 0.24
+            let height = 0.34 + CGFloat(layer) * 0.1
+            let cone = SCNCone(topRadius: upper, bottomRadius: upper * 0.62, height: height)
+            cone.radialSegmentCount = 11 + layer
+            cone.materials = [material(color, roughness: 0.9)]
+            let node = SCNNode(geometry: cone)
+            node.position.y = top - Float(height) / 2
+            // A small twist per layer keeps the faceted strata from lining up.
+            node.eulerAngles.y = Float(seed + layer) * 0.7
+            island.addChildNode(node)
+            top -= Float(height) * 0.92
+        }
+        let keel = SCNCone(topRadius: 0.32, bottomRadius: 0.02, height: 0.7)
+        keel.radialSegmentCount = 7
+        keel.materials = [material(strata[2], roughness: 0.9)]
+        let keelNode = SCNNode(geometry: keel)
+        keelNode.position.y = top - 0.3
+        island.addChildNode(keelNode)
 
-        // Uneven rock spires give the underside a silhouette at oblique angles.
-        for i in 0..<5 {
-            let angle = Float(i) * 1.256637 + Float(seed)
-            let depth = CGFloat(0.38 + 0.14 * Double((i + seed) % 3))
-            let spire = SCNCone(topRadius: 0.23, bottomRadius: 0.01, height: depth)
+        // Rocky outcrops hanging off the rim break up the silhouette.
+        for i in 0..<6 {
+            let angle = Float(i) * 1.047 + Float(seed) * 0.9
+            let depth = CGFloat(0.3 + 0.12 * Double((i + seed) % 3))
+            let spire = SCNCone(topRadius: 0.2, bottomRadius: 0.01, height: depth)
             spire.radialSegmentCount = 5
-            spire.materials = [stone]
+            spire.materials = [material(strata[1], roughness: 0.9)]
             let tip = SCNNode(geometry: spire)
-            tip.position = SCNVector3(cos(angle) * 0.71, -Float(depth) / 2, sin(angle) * 0.71)
+            tip.position = SCNVector3(cos(angle) * 0.8, -0.1 - Float(depth) / 2, sin(angle) * 0.8)
             island.addChildNode(tip)
         }
 
-        let lawn = SCNCylinder(radius: 1.02, height: 0.1)
-        lawn.firstMaterial?.lightingModel = .physicallyBased
-        lawn.firstMaterial?.diffuse.contents = UIColor(red: 0.62, green: 0.82, blue: 0.62, alpha: 1)
-        island.addChildNode(SCNNode(geometry: lawn))
+        // Domed lawn crown.
+        let grass = material(UIColor(red: 0.38, green: 0.70, blue: 0.40, alpha: 1), roughness: 0.75)
+        let crown = SCNSphere(radius: 1.02)
+        crown.segmentCount = 28
+        crown.materials = [grass]
+        let crownNode = SCNNode(geometry: crown)
+        crownNode.scale = SCNVector3(1, 0.13, 1)
+        island.addChildNode(crownNode)
 
-        // White crystal towers.
-        let heights: [CGFloat] = [1.3, 0.9, 1.7, 0.7, 1.1, 0.55]
-        for (index, height) in heights.enumerated() {
-            let angle = Float(index + seed) * 1.7
-            let distance = Float(index % 3) * 0.25 + 0.1
-            let tower = SCNCapsule(capRadius: 0.07 + CGFloat(index % 2) * 0.04, height: height)
-            tower.firstMaterial?.lightingModel = .physicallyBased
-            tower.firstMaterial?.diffuse.contents = UIColor(red: 0.96, green: 0.97, blue: 1, alpha: 1)
-            tower.firstMaterial?.metalness.contents = 0.3
-            tower.firstMaterial?.roughness.contents = 0.15
-            tower.firstMaterial?.emission.contents = UIColor(red: 0.55, green: 0.7, blue: 1, alpha: 1)
-            tower.firstMaterial?.emission.intensity = 0.05
-            let node = SCNNode(geometry: tower)
-            node.position = SCNVector3(distance * cos(angle), Float(height) / 2, distance * sin(angle))
+        // Rounded trees around the rim.
+        let leaf = material(UIColor(red: 0.36, green: 0.64, blue: 0.43, alpha: 1), roughness: 0.8)
+        for i in 0..<7 {
+            let angle = Float(i) * 0.9 + Float(seed) * 1.3
+            let radius = CGFloat(0.09 + 0.03 * Double((i + seed) % 3))
+            let tree = SCNSphere(radius: radius)
+            tree.segmentCount = 10
+            tree.materials = [leaf]
+            let node = SCNNode(geometry: tree)
+            node.position = SCNVector3(cos(angle) * 0.82, 0.1 + Float(radius) * 0.6, sin(angle) * 0.82)
             island.addChildNode(node)
         }
-        // A halo ring of curved orbital architecture.
-        let halo = SCNTorus(ringRadius: 0.7, pipeRadius: 0.015)
+
+        // White crystal city: slender towers with spires, plus domed halls.
+        let white = material(UIColor(red: 0.97, green: 0.97, blue: 1, alpha: 1), roughness: 0.18, metalness: 0.25)
+        white.emission.contents = UIColor(red: 0.6, green: 0.74, blue: 1, alpha: 1)
+        white.emission.intensity = 0.06
+        let heights: [CGFloat] = [1.5, 1.0, 1.9, 0.75, 1.2, 0.6]
+        for (index, height) in heights.enumerated() {
+            let angle = Float(index + seed) * 1.7
+            let distance = Float(index % 3) * 0.2 + 0.08
+            let radius = 0.06 + CGFloat(index % 2) * 0.035
+            let tower = SCNCylinder(radius: radius, height: height)
+            tower.materials = [white]
+            let node = SCNNode(geometry: tower)
+            node.position = SCNVector3(distance * cos(angle), 0.1 + Float(height) / 2, distance * sin(angle))
+            island.addChildNode(node)
+            let spire = SCNCone(topRadius: 0, bottomRadius: radius * 1.15, height: radius * 4)
+            spire.materials = [white]
+            let spireNode = SCNNode(geometry: spire)
+            spireNode.position.y = Float(height) / 2 + Float(radius) * 2
+            node.addChildNode(spireNode)
+        }
+        for i in 0..<3 {
+            let angle = Float(i) * 2.1 + Float(seed) * 0.5
+            let dome = SCNSphere(radius: 0.16 + CGFloat(i) * 0.04)
+            dome.segmentCount = 18
+            dome.materials = [white]
+            let node = SCNNode(geometry: dome)
+            node.scale = SCNVector3(1, 0.62, 1)
+            node.position = SCNVector3(cos(angle) * 0.5, 0.12, sin(angle) * 0.5)
+            island.addChildNode(node)
+        }
+
+        // Curved orbital architecture and a transparent bridge reaching off the island.
+        let halo = SCNTorus(ringRadius: 0.62, pipeRadius: 0.014)
         halo.firstMaterial?.lightingModel = .constant
-        halo.firstMaterial?.diffuse.contents = UIColor(white: 1, alpha: 0.8)
+        halo.firstMaterial?.diffuse.contents = UIColor(white: 1, alpha: 0.85)
         let haloNode = SCNNode(geometry: halo)
-        haloNode.position.y = 1.0
+        haloNode.position.y = 1.15
         haloNode.eulerAngles.x = 0.25
         island.addChildNode(haloNode)
+        let bridge = SCNBox(width: 1.1, height: 0.03, length: 0.12, chamferRadius: 0.015)
+        let glass = SCNMaterial()
+        glass.lightingModel = .constant
+        glass.diffuse.contents = UIColor(red: 0.8, green: 0.92, blue: 1, alpha: 0.55)
+        glass.writesToDepthBuffer = false
+        bridge.materials = [glass]
+        let bridgeNode = SCNNode(geometry: bridge)
+        bridgeNode.position = SCNVector3(seed % 2 == 0 ? 1.25 : -1.25, 0.05, 0.1)
+        island.addChildNode(bridgeNode)
 
         if waterfall {
-            let fall = SCNPlane(width: 0.22, height: 1.8)
+            let fall = SCNPlane(width: 0.2, height: 1.9)
             let water = SCNMaterial()
             water.lightingModel = .constant
             water.diffuse.contents = SapphireHeroArt.waterfall
@@ -1223,11 +1291,12 @@ enum SapphireHeroBuilder {
             _surface.diffuse.rgb *= 0.86 + 0.11 * stream + 0.09 * flow;
             """]
             water.isDoubleSided = true
-            water.blendMode = .screen
+            // Alpha, not screen: screen blending vanished against the bright sky.
+            water.blendMode = .alpha
             water.writesToDepthBuffer = false
             fall.materials = [water]
             let node = SCNNode(geometry: fall)
-            node.position = SCNVector3(0.3, -0.9, 0.95)
+            node.position = SCNVector3(0.25, -0.95, 1.0)
             island.addChildNode(node)
         }
         return island

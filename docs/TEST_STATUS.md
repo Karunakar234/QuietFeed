@@ -1,5 +1,11 @@
 # Test Status
 
+## Cloud-city islands and six-tab dock (2026-12-26)
+
+- **Build:** app and test targets succeeded.
+- **Swift:** all 13 `SapphireHeroQualityTests` passed.
+- **Offscreen render:** the full whale scene at 852×700, before and after; islands now show green crowns, trees, spired towers and waterfalls. Not yet seen in the running app.
+
 ## Sapphire provider header simulator audit (2026-12-26)
 
 - **Before fix:** signed-out screenshots captured YouTube, YouTube Music, Spotify, Netflix, Prime Video and Instagram. Instagram's header and dock were clean; the other discrepancies are recorded in PROJECT_STATE.

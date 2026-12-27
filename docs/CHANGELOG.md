@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Cloud-city islands (2026-12-26)
+
+The Home hero's floating islands are now layered stone under domed green crowns with trees, white spired towers, domed halls, a glass bridge and visible waterfalls, tipped toward the camera so the city reads. They replace the pink cone "shards".
+
 ## Six-tab Sapphire dock (2026-12-26)
 
 Library is a real dock tab again, matching the reference's six-item navigation. iOS hosts the six pages under the custom dock instead of a system `TabView`, so UIKit's "More" list cannot appear; the live whale pauses while Home is behind another tab. Home links and deep links still open Library as a sheet.
