@@ -1,5 +1,13 @@
 # Test Status
 
+## Full Swift suite after the Xcode restart (2026-12-27)
+
+- **Runner check:** the console log has no "Failed to establish communication", so these are real runs.
+- **`SapphireHeroQualityTests`:** 15/15 passed, including the two rim tests that had never run.
+- **Full suite (`RunAllTests`):** 375 passed, 2 failed, 1 skipped (378). Both failures were `ProviderSuggestionTests` debounce timing (`loaderDebouncesAndKeepsOnlyTheLatestQuery`, `emptyOrUnavailableSuggestionsDoNotInvalidateDirectSearch`: phase still `.loading`). That suite passed 8/8 when rerun alone, so they look timing-sensitive under full-suite load; the loader was not changed this session.
+- **JS:** the full `npm test` run was stopped by the owner; CI runs it on push.
+- **Supersedes:** the "13 passed" entries recorded below on 2026-12-26 from cached runs.
+
 ## YouTube Music card text contrast (2026-12-27)
 
 - **JS:** `node --test Tests/js/youtube-music-style-adapter.test.js` passed 14/14.
