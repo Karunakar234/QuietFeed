@@ -1,12 +1,12 @@
 # Next Task
 
-## Sapphire 2045 redesign: provider chrome (2026-12-26)
+## Sapphire 2045 redesign: provider chrome verification (2026-12-26)
 
-Home passes 1 and 2 are done (see PROJECT_STATE). Next:
-- Provider chrome: restyle WebTopBar and the mini-player per provider reference. Restyle only the native chrome; never mock provider pages. Check each in the simulator.
-- Then the other app screens (Filters, Blocking, Stats, Library, Settings) against the glass system.
-- Optional Home follow-up: make the hero orbit follow the pool rim.
-- The owner still needs to send the YouTube, YT Music, Spotify, Facebook and Instagram reference images.
+The shared provider header, dock and music mini-player are styled. Next:
+- In the simulator, compare the native header and bottom dock for YouTube, YouTube Music, Spotify, Facebook, Instagram, Netflix, Prime Video, Disney+, Hulu, HBO Max, Paramount+, Peacock and Tubi against the six repository boards.
+- Exercise the music dock with real YouTube Music and Spotify playback. Check rounded artwork, provider tint, waveform resting/playing state, keyboard, compact width, large text, VoiceOver, Reduce Transparency and Close/expand/seek controls.
+- Record exact mismatches before changing code. Never mock provider pages or metadata.
+- Plex is reference-only until it is supported; do not add a broken launcher.
 
 ## Owner iPhone checklist results (2026-12-26)
 

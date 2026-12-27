@@ -1,5 +1,9 @@
 # Mini Player
 
+## Sapphire music dock (2026-12-26)
+
+The audio dock uses the current provider accent for its progress and restrained optical edge, rounded-square provider artwork, and the shared holographic waveform inside a floating pearl capsule. It continues to command the existing WebKit player with the current session token; it does not create an audio source or claim waveform sample analysis. Build and four layout tests pass; live provider visual validation is pending.
+
 **Purpose:** Keep eligible active video visible inside QuietFeed while navigating, using the same playback session.
 
 **Implementation:** `PlayerSession.isMinimized` and `webViewPresentation` drive `PlatformScreen` layout. `WebModel` applies/removes video-only styling. `MiniPlayerLayout` clamps sizes/positions; expand and close remain accessible.

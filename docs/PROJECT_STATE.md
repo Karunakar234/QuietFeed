@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire provider music dock (2026-12-26)
+
+The shared music dock now uses the active provider's accent for progress and optical reflections, a floating crystal capsule, and rounded-square cover art. Playback commands, tokens, seeking and provider metadata are unchanged. The app build and four mini-player geometry tests pass. Runtime comparison against YouTube Music, Spotify, Pandora and Amazon Music remains pending.
+
 ## Sapphire 2045 redesign, Home pass 2 (2026-12-26)
 
 With demo history in the simulator, the hero progress orbit, the resume button, the bookmark and the metadata line all render. The Continue cards now open like a book. The Focus row stays a link: a Home switch would have to pick a session length, so it is not a real on/off toggle. The tilted cards' VoiceOver frames overlap by about 23 pt, while their visible gap is 8–10 pt. Still open: the orbit follows a curve below the whale rather than the pool rim, the whale is stylized, and provider and other screens are not started.

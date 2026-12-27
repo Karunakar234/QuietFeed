@@ -1019,7 +1019,7 @@ struct PlatformScreen: View {
                    height: docked ? window.dock.height : (minimized ? miniSize.height : geo.size.height))
             .overlay {
                 if docked, let dockState {
-                    MusicDock(state: dockState, graphite: false, window: window, expand: expand, close: close, command: playerCommand)
+                    MusicDock(state: dockState, platformID: platform.id, window: window, expand: expand, close: close, command: playerCommand)
                         .task(id: scenePhase) { await refreshDock() }
                 }
             }
@@ -3308,13 +3308,15 @@ enum EdgeControlsPlacement {
 /// A compact remote for the existing provider page. No alternate audio source.
 private struct MusicDock: View {
     let state: WebModel.MusicState
-    let graphite: Bool
+    let platformID: String
     let window: MiniPlayerLayout.Window
     let expand: () -> Void
     let close: () -> Void
     let command: (WebModel.PlayerAction, Double, String) -> Void
     @State private var drag: Double?
     @State private var dragToken: String?
+
+    private var providerAccent: Color { PlatformAccentProvider.color(for: platformID) }
 
     private var safePosition: Double {
         let value = drag ?? state.position
@@ -3375,7 +3377,7 @@ private struct MusicDock: View {
                         ProgressView(value: min(safePosition / state.duration, 1))
                     }
                     if window.showsTimes { Text(NowPlayingFormat.time(state.duration)) }
-                }.font(.caption2.monospacedDigit()).tint(graphite ? PlatformAccentProvider.color(for: "youtube_music") : ObsidianGlass.cyan)
+                }.font(.caption2.monospacedDigit()).tint(providerAccent)
             }
         }
         .buttonStyle(.plain)
@@ -3383,8 +3385,7 @@ private struct MusicDock: View {
         .foregroundStyle(ObsidianGlass.primaryText)
         .padding(.horizontal, window.compact ? 0 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(LinearGradient(colors: [ObsidianGlass.panel, ObsidianGlass.highlight, ObsidianGlass.raisedBackground], startPoint: .topLeading, endPoint: .bottomTrailing))
-        .background(.ultraThinMaterial)
+        .modifier(MusicDockSurface(accent: providerAccent))
         .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
         .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }
     }
@@ -3404,13 +3405,24 @@ private struct MusicDock: View {
                 }
                 .frame(width: 38, height: 38)
                 .background(ObsidianGlass.elevatedSurface)
-                .clipShape(Circle())
-                .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [.white, providerAccent.opacity(0.55), .white.opacity(0.7)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 1
+                        )
+                }
+                .shadow(color: providerAccent.opacity(0.18), radius: 5, y: 2)
                 .overlay(alignment: .bottomTrailing) {
                     if state.playing && !showsWaveform {
                         Image(systemName: "waveform").font(.caption2.bold())
                             .foregroundStyle(.white).padding(3)
-                            .background(ObsidianGlass.cyan, in: Circle())
+                            .background(providerAccent, in: Circle())
                             .accessibilityHidden(true)
                     }
                 }
@@ -3447,6 +3459,45 @@ private struct MusicDock: View {
         Button { command(action, 0, state.token) } label: {
             Image(systemName: symbol).frame(width: Layout.minTap, height: Layout.minTap)
         }.accessibilityLabel(Text(label))
+    }
+}
+
+private struct MusicDockSurface: ViewModifier {
+    let accent: Color
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+        content
+            .background {
+                shape
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.62),
+                                accent.opacity(0.10),
+                                ObsidianGlass.highlight.opacity(0.72)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        .clipShape(shape)
+                    }
+            }
+            .overlay {
+                shape
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.95), accent.opacity(0.34), .white.opacity(0.58)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+                    .allowsHitTesting(false)
+            }
+            .clipShape(shape)
+            .shadow(color: accent.opacity(0.12), radius: 10, y: 5)
     }
 }
 

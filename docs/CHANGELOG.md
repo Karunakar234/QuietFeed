@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire provider music dock (2026-12-26)
+
+The production music dock now has provider-tinted progress and reflections, a floating crystal capsule, and rounded-square cover artwork matching the music reference board. Existing WebKit playback ownership and controls are unchanged.
+
 ## Sapphire Home pass 2 (2026-12-26)
 
 - **Progress orbit:** the unplayed part is a visible tinted groove (it was white on the pale sky) with a 20 pt pearl scrubber.
