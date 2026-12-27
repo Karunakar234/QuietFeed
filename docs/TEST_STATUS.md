@@ -89,6 +89,20 @@ Simulator: owner-approved, iPhone 18 Pro, iOS 27.2, fresh install, signed out.
 
 **Not run:** VoiceOver. The VoiceOver row in the simulator's Settings did not open.
 
+## iPhone YouTube in-window fullscreen (2026-12-26)
+
+`node --test Tests/js/in-window-fullscreen.test.js Tests/js/fullscreen-presentation.test.js Tests/js/bundled-scripts.test.js`: 29 of 29 passed. Xcode `BuildProject` succeeded.
+
+Debug build on the owner's iPhone, YouTube, signed-in state not recorded. Each step was verified from screenshots, `[QF-FULLSCREEN]` console geometry, and the owner's reports:
+- AVKit's player moved while scrubbing (before the change).
+- In-window fullscreen then filled the screen with YouTube's controls.
+- The action row no longer covered the seek bar.
+- YouTube's button exits.
+- The rotate button works.
+- The owner reported "all good".
+
+Not run: Swift unit tests, UI tests, other providers, PiP, background, VoiceOver, iPad.
+
 ## Fullscreen displacement in the simulator (2026-12-26)
 
 Xcode `RunSomeTests` on the iPhone 18 Pro simulator, scheme MyApp, offline `-QFTestFullscreen` fixture in WebKit element fullscreen. FullscreenGestureTests: `testDiagonalSeekDoesNotMovePlayer`, `testDownwardDriftingSeekKeepsPlayerStillAndPresented` and `testFastLeftwardSeekKeepsPlayerStill` passed, 3 of 3. Each reported "Stable seek" with fullscreen still presented, so neither the page check nor the native probe saw movement.

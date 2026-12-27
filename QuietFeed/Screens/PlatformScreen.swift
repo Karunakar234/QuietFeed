@@ -39,6 +39,8 @@ struct PlatformScreen: View {
     @State private var accountLabel: String?
     @State private var showQuickPost = false
     @State private var showAccounts = false
+    /// Set when in-window fullscreen turned a portrait screen to landscape, so exit undoes only that.
+    @State private var rotatedForFullscreen = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var miniCorner = MiniCorner()
     /// The edge-to-edge Back/Close pill's corner, remembered per platform (QF-SOCIAL-005).
@@ -469,6 +471,47 @@ struct PlatformScreen: View {
         guard chromeHidden, !usesProviderAppStyle, webFrame.height > 0 else { return overlayInsets }
         return EdgeInsets(top: max(0, floatingHeaderTopInset - webFrame.minY), leading: 0, bottom: 0, trailing: 0)
     }
+
+    #if os(iOS)
+    /// In-window fullscreen has no AVKit player to rotate the screen, so ask the scene for
+    /// landscape on entry (public geometry API) and return to portrait on exit only if we turned it.
+    private func rotateForInWindowFullscreen(_ active: Bool) {
+        guard let scene = model?.webView.window?.windowScene else { return }
+        let target: UIInterfaceOrientationMask
+        if active {
+            guard scene.effectiveGeometry.interfaceOrientation.isPortrait else { return }
+            target = .landscape
+            rotatedForFullscreen = true
+        } else {
+            guard rotatedForFullscreen else { return }
+            target = .portrait
+            rotatedForFullscreen = false
+        }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: target)) { _ in
+            #if DEBUG
+            print("[QF-ROTATION] geometry request refused")
+            #endif
+        }
+        #if DEBUG
+        print("[QF-ROTATION] requested \(active ? "landscape" : "portrait") for in-window fullscreen")
+        #endif
+    }
+
+    /// The fullscreen rotate button. Exit returns to portrait only while the screen is still landscape.
+    private func rotateInWindowFullscreen(toLandscape landscape: Bool) {
+        guard let scene = model?.webView.window?.windowScene else { return }
+        rotatedForFullscreen = landscape
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscape : .portrait)) { _ in
+            #if DEBUG
+            print("[QF-ROTATION] geometry request refused")
+            #endif
+        }
+        #if DEBUG
+        print("[QF-ROTATION] user requested \(landscape ? "landscape" : "portrait") in in-window fullscreen")
+        #endif
+    }
+    #endif
+
     private func applyOverlayInsets() {
         let insets = appliedOverlayInsets
         model?.setOverlayInsets(top: insets.top, bottom: insets.bottom, chromeHidden: chromeHidden && !usesProviderAppStyle)
@@ -715,6 +758,28 @@ struct PlatformScreen: View {
                             .padding(.bottom, reserveTabs ? youtubeBarHeight + Space.s4 : 0)
                             .animation(reduceMotion || videoFullscreen ? nil : Motion.gentle, value: reserveTabs)
                         if !minimized && !videoFullscreen { overlay(for: model) }
+                        #if os(iOS)
+                        // In-window fullscreen has no AVKit orientation control, so offer one.
+                        if videoFullscreen && !minimized && WebModel.keepsVideoFullscreenInWindow(platformID: platform.id) {
+                            let landscape = geo.size.width > geo.size.height
+                            Button { rotateInWindowFullscreen(toLandscape: !landscape) } label: {
+                                Image(systemName: landscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: Layout.minTap, height: Layout.minTap)
+                                    .background(.black.opacity(0.45), in: Circle())
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(landscape ? "Rotate to portrait" : "Rotate to landscape")
+                            // Top right, in line with YouTube's top row and just left of it. That row
+                            // (autoplay, CC, settings) is right-anchored and ends about 163 pt from the
+                            // right edge, centred 24 pt down (seen on device).
+                            .padding(.trailing, 172)
+                            .padding(.top, 2)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        }
+                        #endif
                     } else {
                         ProgressView().accessibilityLabel("Loading")
                     }
@@ -982,6 +1047,12 @@ struct PlatformScreen: View {
         // also reaches the top edge (the page runs under the status bar; its floating header stays
         // inside the safe area), otherwise the screen frame clips the page below the status bar.
         .ignoresSafeArea(.container, edges: model?.isVideoFullscreen == true ? .all : (session.isMinimized ? [] : (usesFloatingChrome ? .vertical : .bottom)))
+        #if os(iOS)
+        // In-window fullscreen puts the provider's seek bar near the bottom edge; a drag there
+        // reaches the page first, and the home gesture needs a second swipe.
+        .defersSystemGestures(on: model?.isVideoFullscreen == true && !session.isMinimized
+                              && WebModel.keepsVideoFullscreenInWindow(platformID: platform.id) ? .bottom : [])
+        #endif
         // The status bar height, read by a view that keeps the safe area: Facebook's floating header sits
         // below the clock even though the page runs under it.
         .background {
@@ -1077,6 +1148,11 @@ struct PlatformScreen: View {
                     applyOverlayInsets()
                 }
             }
+            #if os(iOS)
+            if WebModel.keepsVideoFullscreenInWindow(platformID: platform.id) {
+                rotateForInWindowFullscreen(active)
+            }
+            #endif
             if platform.id == "youtube" && !active {
                 showSearch = false
                 model?.revealBrowserControls()

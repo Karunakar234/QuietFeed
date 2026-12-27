@@ -43,7 +43,10 @@
       bodyObserver.observe(watchedBody, {attributes:true, attributeFilter:['faux-fullscreen']});
     }
     if (native && !native.isConnected) native = null;
-    const html = document.fullscreenElement || document.webkitFullscreenElement;
+    // In-window fullscreen (InWindowFullscreen.js) overrides the page world's Fullscreen API,
+    // which this isolated world can't see; its marker class is shared DOM.
+    const inWindow = document.querySelector('.quietfeed-in-window-fullscreen');
+    const html = document.fullscreenElement || document.webkitFullscreenElement || inWindow;
     const faux = youtube && document.body?.getAttribute('faux-fullscreen') === 'true'
       && document.querySelector('#movie_player video,ytm-player video,#player video');
     const next = hidden ? null : native || html || (faux && document.body) || null;
@@ -62,7 +65,8 @@
         // A removable stylesheet leaves provider inline declarations intact.
         // Only known seek handles suppress browser panning, never menu lists.
         style = document.createElement('style');
-        const scope = mode === 'provider' ? 'body[faux-fullscreen="true"]' : ':fullscreen';
+        const scope = mode === 'provider' ? 'body[faux-fullscreen="true"]'
+          : root === inWindow ? '.quietfeed-in-window-fullscreen' : ':fullscreen';
         style.textContent = 'html,body{overscroll-behavior:none!important}' +
           (mode === 'provider' ? 'html,body{overflow:hidden!important}' : '') +
           scope + ' :is(' + slider + '){touch-action:none!important}';

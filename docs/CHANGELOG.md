@@ -1,5 +1,9 @@
 # Development Changelog
 
+## iPhone YouTube fullscreen stays in the app (2026-12-26)
+
+The fullscreen scrub movement on iPhone was AVKit's swipe-to-dismiss, which YouTube's native video fullscreen opened. YouTube on iPhone now uses in-window fullscreen instead. Its controls fill the screen, the action row that covered the seek bar is hidden, and YouTube's own button exits. The screen turns to landscape, with a rotate button in YouTube's top row. Checked by the owner on device.
+
 ## Fullscreen displacement probe (2026-12-26)
 
 DEBUG-only probe measures whether the presented web view moves on screen during fullscreen. Two more fixture drags were added: downward-drifting and fast leftward. All three drags pass in the simulator with no movement, so the iPhone report is not reproduced there and no fix was applied yet.

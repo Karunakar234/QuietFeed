@@ -5,7 +5,7 @@ This table describes code paths. All rows require live verification. System full
 | Provider ID | HTML enabled | CSS signal | PiP policy | Resume policy |
 |---|---|---|---|---|
 | instagram | Default | None | Unavailable in registry | Provider |
-| youtube | Yes | YouTube faux | Provider | App and provider |
+| youtube | Yes; iPhone uses in-window fullscreen (no AVKit) | YouTube faux | Provider | App and provider |
 | youtube_music | Yes | YouTube faux | Provider | App and provider |
 | netflix | Yes | None | Unavailable in registry | Provider |
 | amazon_prime | Yes | None | Unavailable in registry | Provider |

@@ -1,8 +1,8 @@
 # Project State
 
-## Fullscreen movement not reproduced in the simulator (2026-12-26)
+## iPhone YouTube fullscreen fixed (2026-12-26)
 
-A DEBUG probe and three fixture drags show no web-view or page movement in the simulator. The iPhone root cause still needs a Debug device run; see NEXT_TASK.
+The movement source was AVKit's swipe-to-dismiss, confirmed on the owner's iPhone. YouTube now plays fullscreen inside the web view on iPhone. Enter, scrub, rotate and exit were checked by the owner on device. Other providers and the 40 device cases are still pending.
 
 ## Home tap targets (2026-12-26)
 

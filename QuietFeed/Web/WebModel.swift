@@ -1258,6 +1258,16 @@ final class WebModel: NSObject {
         #endif
     }
 
+    /// iPhone YouTube plays fullscreen inside the web view (InWindowFullscreen.js) instead of
+    /// AVKit's player, so scrubbing can't drag the player through AVKit's swipe-to-dismiss.
+    static func keepsVideoFullscreenInWindow(platformID: String) -> Bool {
+        #if os(iOS)
+        !isRunningOnMac && UIDevice.current.userInterfaceIdiom == .phone && platformID == "youtube"
+        #else
+        false
+        #endif
+    }
+
     /// A coherent desktop Safari identity for native Mac, Catalyst, and iPad apps running on Mac.
     private static let macSafariUserAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 " +
@@ -2577,12 +2587,20 @@ final class WebModel: NSObject {
                 forMainFrameOnly: true
             ))
         }
-        // iPhone and iPad must keep WebKit's native video full-screen controller. The
-        // in-window override exists only for Mac, where the app intentionally keeps video
-        // inside its own window instead of opening a separate WebKit presentation.
+        // Mac keeps video inside its own window instead of a separate WebKit presentation.
+        // iPhone YouTube does the same: its native fullscreen is AVKit's player, whose
+        // swipe-to-dismiss moved the whole player while scrubbing (seen on device, 2026-12-26)
+        // and can't be turned off with public API. iPad and every other provider keep WebKit's
+        // native controller.
         if Self.isRunningOnMac && Self.videoPlatformIDs.contains(platform.id) {
             controller.addUserScript(WKUserScript(
                 source: Self.inWindowFullscreenSource,
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        } else if Self.keepsVideoFullscreenInWindow(platformID: platform.id) {
+            controller.addUserScript(WKUserScript(
+                source: "window.__qfInWindowVideo = true;\n" + Self.inWindowFullscreenSource,
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             ))

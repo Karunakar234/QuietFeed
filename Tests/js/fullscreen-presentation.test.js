@@ -9,11 +9,12 @@ function fixture(hostname = 'm.youtube.com', pointer = true) {
   const send = (name, target, props = {}) => (events[name] || []).forEach(fn => fn({target, ...props}));
   const video = { tagName:'VIDEO', isConnected:true, matches:() => true };
   const slider = { closest:() => slider };
-  let faux = false;
+  let faux = false, inWindow = null;
   const body = { isConnected:true, getAttribute:() => String(faux), contains:n => n === slider,
     matches:() => false, querySelector:() => video.isConnected ? video : null };
   const document = { body, addEventListener:listen, head:{appendChild:s => styles.add(s)},
-    createElement:() => ({remove(){styles.delete(this);}}), querySelector:body.querySelector };
+    createElement:() => ({remove(){styles.delete(this);}}),
+    querySelector:s => s === '.quietfeed-in-window-fullscreen' ? inWindow : body.querySelector(s) };
   const window = { addEventListener:listen, PointerEvent:pointer,
     webkit:{messageHandlers:{qfPresentation:{postMessage:m => messages.push(m)}}} };
   class Observer {
@@ -28,7 +29,8 @@ function fixture(hostname = 'm.youtube.com', pointer = true) {
   return { send, video, slider, body, document, styles, messages, run, mutate,
     read:() => ({...window.__qfReadPresentation()}),
     faux(value){faux=value; mutate();},
-    html(value){document.fullscreenElement=value ? body : null; send('fullscreenchange');} };
+    html(value){document.fullscreenElement=value ? body : null; send('fullscreenchange');},
+    inWindow(value){inWindow=value ? body : null; send('fullscreenchange');} };
 }
 test('native and HTML exit in either order and ignore another player', () => {
   for (const first of ['native','html']) {
@@ -122,4 +124,21 @@ test('presentation mode change and restored page report live state', () => {
   assert.equal(f.read().mode,'inline');
   f.send('pageshow');
   assert.equal(f.read().mode,'provider');
+});
+
+test('in-window fullscreen (iPhone YouTube) reads as HTML, protects seeks and scopes its stylesheet', () => {
+  const f = fixture();
+  f.inWindow(true);
+  assert.deepEqual(f.read(), {mode:'html', seeking:false});
+  const [sheet] = f.styles;
+  assert.match(sheet.textContent, /\.quietfeed-in-window-fullscreen :is\(/);
+  assert.doesNotMatch(sheet.textContent, /:fullscreen/);
+  assert.doesNotMatch(sheet.textContent, /^[^{]*\*\s*\{[^}]*touch-action/);
+  f.send('pointerdown', f.slider, {pointerId:3, isPrimary:true});
+  assert.equal(f.read().seeking, true);
+  f.send('pointerup', f.slider, {pointerId:3});
+  assert.equal(f.read().seeking, false);
+  f.inWindow(false);
+  assert.deepEqual(f.read(), {mode:'inline', seeking:false});
+  assert.equal(f.styles.size, 0);
 });

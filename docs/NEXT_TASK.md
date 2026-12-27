@@ -12,14 +12,12 @@ The build (751fff0 plus the Home tap-target fix) is installed on Karunakar's iPh
 
 Reinstall first if the owner wants the tap-target fix on the device.
 
-## Fullscreen seeking (2026-12-26)
+## Fullscreen on other providers (2026-12-26)
 
-The simulator does not reproduce the movement: three fixture drags pass, and the DEBUG probe sees no displacement. To confirm the source, run a Debug build on the iPhone. Scrub on the affected provider and on the `-QFTestFullscreen` fixture, and read the Xcode console:
-- `[QF-FULLSCREEN] container moved Npt` means WebKit's fullscreen window moved the web view;
-- no such line, yet the picture still moves, means the provider's player is moving inside the page;
-- the `mode=` value shows native, html or provider.
-
-Fix only the confirmed source. Then run the [fullscreen device checks](FULLSCREEN_TEST_PLAN.md).
+iPhone YouTube is fixed: it uses in-window fullscreen, verified by the owner. Next:
+- Scrub fullscreen on the other video providers with a Debug build: Netflix, Prime Video, Facebook, Instagram, TikTok, YouTube Music.
+- Read `[QF-FULLSCREEN] mode=`. If a provider uses `native` and its player moves while scrubbing, it has the same AVKit cause. Ask the owner before moving that provider to in-window fullscreen, since AVKit controls go away.
+- On YouTube, also check PiP, background and foreground, and VoiceOver during in-window fullscreen.
 
 ## Sapphire accessibility follow-up (2026-12-26)
 
