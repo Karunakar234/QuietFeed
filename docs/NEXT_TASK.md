@@ -1,5 +1,9 @@
 # Next Task
 
+## Verify the six-tab dock (2026-12-26)
+
+In the simulator: switch through all six tabs, confirm no "More" list, that each tab keeps its scroll position, that the Home whale pauses on other tabs and resumes on Home, that opening a provider from the Library tab shows it over Home, and that Library from Profile and deep links still shows Done. Check VoiceOver only reaches the visible tab. The system volume has about 2 GB free; ask the owner to free more space if Xcode cannot write simulator logs.
+
 ## Sapphire 2045 redesign: finish provider chrome verification (2026-12-26)
 
 First free enough system-volume space for Xcode to write simulator interaction logs; do not delete user data without approval. Then:

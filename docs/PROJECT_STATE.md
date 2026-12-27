@@ -1,5 +1,9 @@
 # Project State
 
+## Six-tab dock (2026-12-26)
+
+Owner reversed the five-tab decision: the dock now has Home, Filters, Blocking, Stats, Library and Settings as real tabs. The app builds; no automated test covers the tab host, and the simulator check is pending (about 2 GB free on the system volume after clearing DerivedData). The Focus row stays a link (owner choice).
+
 ## Sapphire provider header simulator audit (2026-12-26)
 
 Signed-out simulator evidence covered YouTube, YouTube Music, Spotify, Netflix, Prime Video and Instagram. It found dark integrated headers, over-tinted floating capsules, a visible disabled Back slot, duplicate Prime search chrome and Spotify's provider-owned black footer. The shared native header now has a stable pearl backing, restrained provider edge colour and no disabled Back slot. Build and three header-policy tests pass; post-fix provider screenshots are pending because the simulator could not write another interaction log when the system volume filled. Prime duplication and Spotify's provider footer remain open and must not be hidden without verified working replacements.

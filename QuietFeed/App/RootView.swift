@@ -504,19 +504,62 @@ private struct MacWindowControlBar: View {
 }
 #endif
 
-/// Five tabs: iPhone puts a sixth into UIKit's unstyled "More" list (QF-UI-025). The dock opens Library
-/// as a sheet over the current tab, alongside the existing Home and deep-link entry points.
-enum AppTab: Hashable {
-    case home, filters, blocking, stats, settings
+/// Six tabs, matching the Sapphire reference dock. A system `TabView` puts a sixth tab into UIKit's unstyled
+/// "More" list on iPhone (QF-UI-025), so iOS hosts the pages itself under the custom floating dock.
+/// Home links and deep links still open Library as a sheet over Home.
+enum AppTab: Hashable, CaseIterable {
+    case home, filters, blocking, stats, library, settings
 }
 
 struct MainTabs: View {
     @Environment(IntentRouter.self) private var intentRouter
-    /// Set while a full-screen platform page covers the tabs. Hiding the `TabView` itself does not reach its
-    /// UIKit-hosted pages (seen in the simulator hierarchy), so each page and the floating bar are hidden directly.
+    /// Set while a full-screen platform page covers the tabs. Each page and the floating bar are hidden directly.
     var isCovered = false
     @State private var selection: AppTab = .home
-    @State private var showDockLibrary = false
+    /// Pages are built on first visit and then kept alive, like `TabView`, so scroll position and Home's
+    /// presentation state survive tab switches.
+    @State private var visited: Set<AppTab> = [.home]
+
+    @ViewBuilder
+    private func page(_ tab: AppTab) -> some View {
+        switch tab {
+        case .home: HomeScreen()
+        case .filters: FiltersScreen()
+        case .blocking: BlockingScreen()
+        case .stats: StatsScreen()
+        case .library: NavigationStack { SavedLibraryScreen() }
+        case .settings: SettingsScreen()
+        }
+    }
+
+    #if os(iOS)
+    private var pages: some View {
+        ZStack {
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                if visited.contains(tab) {
+                    let active = selection == tab
+                    page(tab)
+                        .opacity(active ? 1 : 0)
+                        .allowsHitTesting(active)
+                        .accessibilityHidden(isCovered || !active)
+                        .environment(\.isActiveAppTab, active && !isCovered)
+                }
+            }
+        }
+        .onChange(of: selection, initial: true) { _, tab in visited.insert(tab) }
+    }
+    #else
+    private var pages: some View {
+        TabView(selection: $selection) {
+            Tab("Home", systemImage: "house.fill", value: .home) { page(.home) }
+            Tab("Filters", systemImage: "slider.horizontal.3", value: .filters) { page(.filters) }
+            Tab("Blocking", systemImage: "shield.lefthalf.filled", value: .blocking) { page(.blocking) }
+            Tab("Stats", systemImage: "chart.bar.fill", value: .stats) { page(.stats) }
+            Tab("Library", systemImage: "play.rectangle.on.rectangle.fill", value: .library) { page(.library) }
+            Tab("Settings", systemImage: "gearshape.fill", value: .settings) { page(.settings) }
+        }
+    }
+    #endif
     /// The floating bar is a bottom inset, so it would ride up on the keyboard and cover search results
     /// (seen on iPad in landscape). It steps aside while the software keyboard is shown.
     @State private var isKeyboardVisible = false
@@ -525,48 +568,14 @@ struct MainTabs: View {
     @State private var bottomSafeArea: CGFloat = 0
 
     var body: some View {
-        TabView(selection: $selection) {
-            Tab("Home", systemImage: "house.fill", value: .home) {
-                HomeScreen()
-                    .toolbar(.hidden, for: .tabBar)
-                    .accessibilityHidden(isCovered)
-            }
-            Tab("Filters", systemImage: "slider.horizontal.3", value: .filters) {
-                FiltersScreen()
-                    .toolbar(.hidden, for: .tabBar)
-                    .accessibilityHidden(isCovered)
-            }
-            Tab("Blocking", systemImage: "shield.lefthalf.filled", value: .blocking) {
-                BlockingScreen()
-                    .toolbar(.hidden, for: .tabBar)
-                    .accessibilityHidden(isCovered)
-            }
-            Tab("Stats", systemImage: "chart.bar.fill", value: .stats) {
-                StatsScreen()
-                    .toolbar(.hidden, for: .tabBar)
-                    .accessibilityHidden(isCovered)
-            }
-            Tab("Settings", systemImage: "gearshape.fill", value: .settings) {
-                SettingsScreen()
-                    .toolbar(.hidden, for: .tabBar)
-                    .accessibilityHidden(isCovered)
-            }
-        }
+        pages
         .tint(ObsidianGlass.cyan)
         #if os(iOS)
-        .toolbar(.hidden, for: .tabBar)
-        .sheet(isPresented: $showDockLibrary) {
-            NavigationStack { SavedLibraryScreen() }
-        }
-        .onChange(of: isCovered) { _, covered in
-            // A provider opened from Library must be visible above the originating tab.
-            if covered { showDockLibrary = false }
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Not built at all under a full-screen platform page: hidden-but-present buttons stayed tappable
             // and reachable by VoiceOver over the provider's own bottom bar (seen in the simulator hierarchy).
             if !isKeyboardVisible && !isCovered {
-                ObsidianFloatingTabBar(selection: $selection, openLibrary: { showDockLibrary = true })
+                ObsidianFloatingTabBar(selection: $selection)
                     .frame(maxWidth: Layout.floatingTabBarMaxWidth)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, Space.s12)
@@ -608,7 +617,6 @@ struct MainTabs: View {
 #if os(iOS)
 private struct ObsidianFloatingTabBar: View {
     @Binding var selection: AppTab
-    let openLibrary: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -642,11 +650,7 @@ private struct ObsidianFloatingTabBar: View {
             tab(.filters, "Filters", "slider.horizontal.3")
             tab(.blocking, "Blocking", "checkmark.shield")
             tab(.stats, "Stats", "chart.bar")
-            Button(action: openLibrary) {
-                label("Library", "play.rectangle.on.rectangle", active: false)
-            }
-            .accessibilityLabel("Library")
-            .accessibilityHint("Opens your saved library")
+            tab(.library, "Library", "play.rectangle.on.rectangle")
             tab(.settings, "Settings", "gearshape")
         }
         .buttonStyle(.plain)

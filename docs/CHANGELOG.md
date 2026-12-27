@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Six-tab Sapphire dock (2026-12-26)
+
+Library is a real dock tab again, matching the reference's six-item navigation. iOS hosts the six pages under the custom dock instead of a system `TabView`, so UIKit's "More" list cannot appear; the live whale pauses while Home is behind another tab. Home links and deep links still open Library as a sheet.
+
 ## Sapphire provider header contrast (2026-12-26)
 
 Provider headers now keep a stable pearl backing over dark or saturated web content, restrict brand colour to restrained edge reflections, and omit the Back control when browser history has no destination. Search, account, Close and active Back behavior are unchanged.

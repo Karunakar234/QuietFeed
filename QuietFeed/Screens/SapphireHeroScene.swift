@@ -32,6 +32,7 @@ struct SapphireHeroScene: View {
     var exhibit: SapphireExhibit? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
+    @Environment(\.isActiveAppTab) private var isActiveTab
     @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var thermal = ProcessInfo.processInfo.thermalState
@@ -55,7 +56,7 @@ struct SapphireHeroScene: View {
             } else if quality == .frozen {
                 SapphireHeroFrozenFrame(headphones: headphones, exhibit: exhibit)
             } else {
-                SapphireHeroStage(quality: quality, running: active && visible && phase == .active,
+                SapphireHeroStage(quality: quality, running: active && visible && isActiveTab && phase == .active,
                                   pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones, exhibit: exhibit)
                     .id(exhibit?.rawValue ?? (headphones ? "headphones" : "whale"))
                     .id(quality == .full)

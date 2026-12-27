@@ -6,7 +6,7 @@ Use Highlight options beside the title for 3D Preview, Live 3D whale and Collaps
 
 ## Library entry points (2026-12-26)
 
-Library is no longer a tab (QF-UI-025). Home presents `SavedLibraryScreen` as a sheet with a Done button, from:
+Library is the fifth dock tab again (owner choice 2026-12-26, matching the reference). On iOS `MainTabs` hosts the six pages itself (built on first visit, then kept alive) instead of a system `TabView`, so no UIKit "More" list appears (QF-UI-025). Inactive pages get `isActiveAppTab == false`, which pauses the live hero. Home still presents `SavedLibraryScreen` as a sheet (Done shown only when presented) from:
 - Profile → Saved Library;
 - the Saved Library link under All apps;
 - collection search results;

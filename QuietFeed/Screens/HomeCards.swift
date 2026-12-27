@@ -678,6 +678,9 @@ struct SelectAppTabAction {
 /// Lets a Home control switch the main tab (the hero's protection page, dashboard cards). Set by `MainTabs`.
 extension EnvironmentValues {
     @Entry var selectAppTab = SelectAppTabAction { _ in }
+    /// False while a main tab's page stays alive behind another tab, so live renderers can pause
+    /// (kept-alive pages get no `onDisappear`). Set by `MainTabs`.
+    @Entry var isActiveAppTab = true
 }
 
 /// Filter protection across switched-on platforms, from the person's own filter switches. Text carries the

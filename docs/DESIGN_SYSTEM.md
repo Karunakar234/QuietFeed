@@ -33,7 +33,7 @@ Provider accents are restrained: YouTube red, YouTube Music red-pink, Spotify gr
 
 - Home: ambient static background, compact platform tiles, horizontal media, library/recents, adaptive platform grid.
 - Browser: compact floating toolbar with stable Back/Close and secondary menu.
-- Navigation: five-tab floating capsule via `ObsidianFloatingTabBar`.
+- Navigation: six-tab floating capsule (Home, Filters, Blocking, Stats, Library, Settings) via `ObsidianFloatingTabBar`.
 - Media: 16:9 thumbnail, actual progress only when duration is valid, metadata fallback without fabrication.
 - Mini-player: active video only, thin glass frame, no permanent metadata.
 - Widgets: lightweight obsidian gradient; system tint/accessory families respected.
