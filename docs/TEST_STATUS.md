@@ -1,5 +1,13 @@
 # Test Status
 
+## YouTube fullscreen rotate button (2026-12-27)
+
+- **Build:** the app built.
+- **JS:** `in-window-fullscreen.test.js` + `bundled-scripts.test.js` passed 16/16 (two new controls-visibility tests).
+- **Simulator (iPhone, live YouTube):** in both orientations the button showed and hid with YouTube's controls; it rotated to landscape (portrait, after moving it below the status bar) and to portrait (landscape). One unexplained "user requested portrait" after a centre tap in the first run, with the device orientation "Unknown"; not reproduced in 3 retries.
+- **Fullscreen fill (Simulator, live 16:9 video):** landscape picture went from {{101,0},{672,378}} plus a 24 pt black strip to {{80,0},{714,402}}; controls on top and responsive; exit restored the inline player ({{0,118},{402,226}}). Portrait fill measured on the first pass of the fix ({{0,324},{402,226}}, centred), not re-measured after the clip fix.
+- **Not run:** Swift unit tests, device, VoiceOver.
+
 ## Layout audit, first pass (2026-12-27)
 
 - **Build:** the app and test targets built after the `UnifiedFooterTests` import fix (before the fix the test target had 174 errors).

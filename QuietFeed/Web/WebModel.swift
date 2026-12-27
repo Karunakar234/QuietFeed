@@ -433,7 +433,14 @@ final class WebModel: NSObject {
 
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
-    private(set) var isVideoFullscreen = false
+    private(set) var isVideoFullscreen = false {
+        didSet { if oldValue != isVideoFullscreen { videoFullscreenControls = nil } }
+    }
+    /// Whether the provider's own player controls show in in-window fullscreen (iPhone), as the page
+    /// reports them; nil until reported, or when the page has no recognised control.
+    private(set) var videoFullscreenControls: Bool?
+    /// Counts taps on an in-window fullscreen player (iPhone); the screen shows its rotate button briefly on each.
+    private(set) var videoFullscreenTaps = 0
     @ObservationIgnored private var presentation = FullscreenPresentation()
     private static let presentationWorld = WKContentWorld.world(name: "QuietFeed.Presentation")
 
@@ -3184,6 +3191,16 @@ final class WebModel: NSObject {
             guard Self.isRunningOnMac, message.frameInfo.isMainFrame else { return }
             let active = (body["active"] as? Bool) ?? false
             if active != isVideoFullscreen { isVideoFullscreen = active }
+        case "fullscreenTap":
+            guard message.webView === webView, message.frameInfo.isMainFrame, isVideoFullscreen else { return }
+            videoFullscreenTaps &+= 1
+        case "fullscreenControls":
+            guard message.webView === webView, message.frameInfo.isMainFrame, isVideoFullscreen,
+                  let visible = body["visible"] as? Bool else { return }
+            if videoFullscreenControls != visible { videoFullscreenControls = visible }
+            #if DEBUG
+            print("[QF-ROTATION] provider controls visible=\(visible)")
+            #endif
         case "navAnchor":
             guard SiteBarSlot.forPlatform(platform.id) != nil else { return }
             let anchor = SiteNavAnchor(message: body)

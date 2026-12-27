@@ -279,6 +279,26 @@ struct PlatformScreen: View {
         reelControlsHide?.cancel()
         if reelControlsShown { reelControlsShown = false } else { showReelControls() }
     }
+    /// In-window fullscreen's rotate button appears on a tap, with the provider's own controls, and
+    /// hides after a short pause. With VoiceOver or Switch Control it stays, so it remains reachable.
+    @State private var rotateButtonShown = false
+    @State private var rotateButtonHide: Task<Void, Never>?
+    private func showRotateButton() {
+        rotateButtonHide?.cancel()
+        rotateButtonShown = true
+        rotateButtonHide = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : Motion.gentle) { rotateButtonShown = false }
+        }
+    }
+    /// The rotate button follows the provider's controls as the page reports them; without a report,
+    /// a tap shows it briefly. Assistive technologies keep it on screen.
+    private func showsRotateButton(_ model: WebModel) -> Bool {
+        guard WebModel.keepsVideoFullscreenInWindow(platformID: platform.id) else { return false }
+        if voiceOverEnabled || switchControlEnabled { return true }
+        return model.videoFullscreenControls ?? rotateButtonShown
+    }
     /// Shows the temporary controls and hides them again after a short pause in use.
     private func showReelControls() {
         reelControlsHide?.cancel()
@@ -637,10 +657,14 @@ struct PlatformScreen: View {
                             .animation(reduceMotion || videoFullscreen ? nil : Motion.gentle, value: reserveTabs)
                         if !minimized && !videoFullscreen { overlay(for: model) }
                         #if os(iOS)
-                        // In-window fullscreen has no AVKit orientation control, so offer one.
-                        if videoFullscreen && !minimized && WebModel.keepsVideoFullscreenInWindow(platformID: platform.id) {
+                        // In-window fullscreen has no AVKit orientation control, so offer one. It shows
+                        // on a tap, alongside the provider's controls, and hides with them.
+                        if videoFullscreen && !minimized && showsRotateButton(model) {
                             let landscape = geo.size.width > geo.size.height
-                            Button { rotateInWindowFullscreen(toLandscape: !landscape) } label: {
+                            Button {
+                                rotateInWindowFullscreen(toLandscape: !landscape)
+                                showRotateButton()
+                            } label: {
                                 Image(systemName: landscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(.white)
@@ -650,11 +674,14 @@ struct PlatformScreen: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(landscape ? "Rotate to portrait" : "Rotate to landscape")
-                            // Top right, in line with YouTube's top row and just left of it. That row
-                            // (autoplay, CC, settings) is right-anchored and ends about 163 pt from the
-                            // right edge, centred 24 pt down (seen on device).
-                            .padding(.trailing, 172)
-                            .padding(.top, 2)
+                            .transition(.opacity)
+                            // Landscape: top right, in line with YouTube's top row and just left of it. That
+                            // row (autoplay, CC, settings) is right-anchored and ends about 163 pt from the
+                            // right edge, centred 24 pt down (seen on device). Portrait: that spot is under
+                            // the status bar, which takes the touch (seen in Simulator), so the button sits
+                            // just below the status bar at the right edge instead.
+                            .padding(.trailing, landscape ? 172 : Space.s8)
+                            .padding(.top, landscape ? 2 : (model.webView.window?.safeAreaInsets.top ?? statusBarHeight) + Space.s8)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         }
                         #endif
@@ -832,6 +859,15 @@ struct PlatformScreen: View {
                 }
                 .onChange(of: model?.facebookReelsLikes ?? 0) { _, _ in if isFacebookReels { showReelLikeBurst() } }
                 .onChange(of: model?.facebookReelsTaps ?? 0) { _, _ in if isFacebookReels { toggleReelControls() } }
+                .onChange(of: model?.videoFullscreenTaps ?? 0) { _, _ in
+                    // Only the fallback; once the page reports its controls, the button follows those.
+                    guard model?.videoFullscreenControls == nil else { return }
+                    withAnimation(reduceMotion ? nil : Motion.gentle) { showRotateButton() }
+                }
+                .onChange(of: model?.isVideoFullscreen ?? false) { _, active in
+                    // Entering shows it with the provider's controls; leaving clears it.
+                    if active { showRotateButton() } else { rotateButtonHide?.cancel(); rotateButtonShown = false }
+                }
                 .onChange(of: isFacebookReels, initial: true) { _, _ in
                     // Entering or leaving Reels starts clean: only the video; the bars return on leaving.
                     reelControlsHide?.cancel()

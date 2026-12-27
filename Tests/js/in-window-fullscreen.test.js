@@ -105,6 +105,8 @@ test('iPhone: presents the ancestor that holds the seek bar and stretches the wr
   assert.match(css, /\.quietfeed-in-window-column \.fullscreen-action-menu \{\s*display: none !important/);
   assert.doesNotMatch(css, /translate:/);
   assert.match(css, /\.quietfeed-in-window-column \.ytPlayerProgressBarHost \{\s*z-index/);
+  // The picture fills the screen; only the controls keep the bottom padding.
+  assert.match(css, /\.quietfeed-in-window-column video \{[^}]*position: fixed !important[^}]*height: 100vh !important/);
   assert.match(css, /\.quietfeed-in-window-column \{[^}]*padding-bottom: max\(env\(safe-area-inset-bottom, 0px\), 24px\)/);
   await p.video.webkitExitFullscreen();
   assert.ok(!p.player.classList.contains('quietfeed-in-window-column'));
@@ -145,4 +147,43 @@ test('iPhone: YouTube\'s own fullscreen button exits, and its handler never sees
   // Inline, the same button belongs to the page again.
   button.click();
   assert.equal(pageHandler, 1);
+});
+
+test('iPhone: reports when YouTube\'s controls fade out and back, only while presented', async () => {
+  const p = page({ iPhone: true });
+  // jsdom lays nothing out; treat every element as rendered.
+  p.window.Element.prototype.getClientRects = () => [{}];
+  const reports = () => p.messages.filter(m => m.type === 'fullscreenControls').map(m => m.visible);
+  const wait = () => new Promise(resolve => setTimeout(resolve, 260));
+  await p.video.webkitEnterFullscreen();
+  await wait();
+  assert.deepEqual(reports(), [true]);
+  p.doc.querySelector('.fullscreen-icon').parentElement.style.opacity = '0';
+  await wait();
+  assert.deepEqual(reports(), [true, false]);
+  p.doc.querySelector('.fullscreen-icon').parentElement.style.opacity = '1';
+  await wait();
+  assert.deepEqual(reports(), [true, false, true]);
+  await p.video.webkitExitFullscreen();
+  p.doc.querySelector('.fullscreen-icon').parentElement.style.opacity = '0';
+  await wait();
+  assert.deepEqual(reports(), [true, false, true]);
+});
+
+test('iPhone: a fullscreen row hidden for good (portrait) still follows the other controls', async () => {
+  const p = page({ iPhone: true });
+  p.window.Element.prototype.getClientRects = () => [{}];
+  const play = p.doc.createElement('button');
+  play.className = 'player-control-play-pause-icon';
+  p.player.appendChild(play);
+  p.doc.querySelector('.fullscreen-icon').style.display = 'none';
+  const reports = () => p.messages.filter(m => m.type === 'fullscreenControls').map(m => m.visible);
+  const wait = () => new Promise(resolve => setTimeout(resolve, 260));
+  await p.video.webkitEnterFullscreen();
+  await wait();
+  assert.deepEqual(reports(), [true]);
+  play.style.opacity = '0';
+  await wait();
+  assert.deepEqual(reports(), [true, false]);
+  await p.video.webkitExitFullscreen();
 });

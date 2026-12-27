@@ -1,5 +1,13 @@
 # Development Changelog
 
+## YouTube fullscreen fills the screen height (2026-12-27)
+
+iPhone in-window fullscreen drew the picture at 672×378 with a 24 pt black strip below (874×402 screen), since the column's bottom padding for the controls also shrank the video. The video now fills the screen (`position: fixed`, 100vw×100vh) and the player wrappers no longer clip it; the controls keep their padding and draw on top. Verified in Simulator: 714×402 picture, controls usable, exit restores the inline player.
+
+## YouTube fullscreen rotate button shows on tap (2026-12-27)
+
+The in-window fullscreen rotate button no longer stays on screen. It follows YouTube's own controls: `InWindowFullscreen.js` reports the visibility of the player's fullscreen button (`fullscreenControls`) while presented. If the page has no such control, a tap (`fullscreenTap`) shows it for 3 s. With VoiceOver or Switch Control it stays. Several controls are checked (play/pause, top row, fullscreen button), since the portrait style hides YouTube's fullscreen row. In portrait the button sits below the status bar, which took its touches before (verified in Simulator: shows/hides with YouTube's controls and rotates both ways).
+
 ## Header backdrop ownership and shared header metrics (2026-12-27)
 
 The integrated provider header's area (status bar plus toolbar) is now painted by one full-width view, `IntegratedHeaderBackdrop`, instead of three overlapping layers with fixed −60 pt and −12 pt extensions, which were narrower than the screen on iPad and in landscape. Header geometry moved into `ProviderChromeLayout`, the counterpart of `UnifiedFooterMetrics`. The test target compiles again (`UnifiedFooterTests` was missing an import). See `docs/LAYOUT_REGRESSION_AUDIT.md`.

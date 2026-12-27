@@ -43,6 +43,18 @@
       .quietfeed-in-window-column > .quietfeed-in-window-fill {
         flex: 1 1 auto !important; min-height: 0 !important; height: auto !important;
       }
+      /* The picture uses the whole screen; only the controls keep clear of the home indicator.
+         The column's padding left a 24 pt black strip below a shrunken picture (seen in Simulator:
+         672x378 on an 874x402 screen). The controls come later in the player, so they stay on top. */
+      .quietfeed-in-window-column video {
+        position: fixed !important; left: 0 !important; top: 0 !important;
+        width: 100vw !important; height: 100vh !important;
+        max-width: none !important; max-height: none !important; transform: none !important;
+      }
+      /* YouTube's player box (874x378 in that screen) clipped the picture's bottom 24 pt. */
+      .quietfeed-in-window-column, .quietfeed-in-window-column .quietfeed-in-window-fill {
+        overflow: visible !important; contain: none !important;
+      }
     `;
     (document.head || document.documentElement).appendChild(fullscreenStyle);
   }
@@ -170,6 +182,56 @@
       event.stopImmediatePropagation();
       exit();
     }, true);
+
+    // The app's rotate button follows the provider's controls: while presented, the visibility of
+    // a control that fades with the seek bar (YouTube's fullscreen button) is reported on change.
+    // Observes only. Without such a control nothing is reported and the app falls back to taps.
+    // Several controls, since a portrait layout can hide some of them for good (the app's own
+    // portrait style hides YouTube's fullscreen row); any one showing means the controls show.
+    var controlSelector = 'button.fullscreen-icon,.ytp-fullscreen-button,.player-control-play-pause-icon,' +
+      '.player-controls-top,.ytp-play-button';
+    var controlsReported = null;
+    var controlsTimer = null;
+    function shows(control) {
+      if (control.getClientRects().length === 0) return false;
+      var opacity = 1;
+      for (var n = control; n && n.nodeType === 1; n = n.parentElement) {
+        var style = getComputedStyle(n);
+        if (style.visibility === 'hidden' || style.display === 'none') return false;
+        var own = parseFloat(style.opacity);
+        if (!isNaN(own)) opacity *= own;
+      }
+      return opacity > 0.5;
+    }
+    function controlsVisible() {
+      var controls = activeElement ? activeElement.querySelectorAll(controlSelector) : [];
+      if (!controls.length) return null;
+      for (var i = 0; i < controls.length; i++) if (shows(controls[i])) return true;
+      return false;
+    }
+    function reportControls() {
+      var visible = controlsVisible();
+      if (visible === null || visible === controlsReported) return;
+      controlsReported = visible;
+      try {
+        window.webkit.messageHandlers.stillfeed.postMessage({ type: 'fullscreenControls', visible: visible });
+      } catch (error) { /* The native bridge may not be ready during teardown. */ }
+    }
+    document.addEventListener('fullscreenchange', function () {
+      clearInterval(controlsTimer);
+      controlsTimer = null;
+      controlsReported = null;
+      if (activeElement) controlsTimer = setInterval(reportControls, 200);
+    });
+
+    // Taps while presented: the app shows its rotate button briefly, alongside the provider's
+    // own controls, instead of keeping it on screen. Observes only; the tap continues to the page.
+    document.addEventListener('pointerup', function () {
+      if (!activeElement) return;
+      try {
+        window.webkit.messageHandlers.stillfeed.postMessage({ type: 'fullscreenTap' });
+      } catch (error) { /* The native bridge may not be ready during teardown. */ }
+    }, { capture: true, passive: true });
   }
 
   document.addEventListener('keydown', function (event) {
