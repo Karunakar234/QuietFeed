@@ -1,6 +1,6 @@
-// QuietFeed's menu over YouTube: the green button opens it. While it is open the remote belongs to it.
+// QuietFeed's menu over YouTube: channel up (on every Samsung remote) or green opens it. While it is open the remote belongs to it.
 (function () {
-  var GREEN = 404, BACK = [10009, 27], OK = 13;
+  var OPEN = [427, 404], DOWN = 428, BACK = [10009, 27], OK = 13;
   var SLEEP = [0, 15, 30, 45, 60, 90];
   var store = window.__qfStore, host = null, rows = [], at = 0, sleepAt = 0, sleepTimer = null, changed = false, down = {};
 
@@ -113,12 +113,13 @@
   function stop(e) { e.preventDefault(); e.stopImmediatePropagation(); }
   window.addEventListener('keydown', function (e) {
     var key = e.keyCode;
-    if (key === GREEN) { stop(e); down[key] = true; if (!e.repeat) { if (host) close(); else open(); } return; }
+    if (OPEN.indexOf(key) >= 0) { stop(e); down[key] = true; if (!e.repeat) { if (host) close(); else open(); } return; }
     if (!host) return;
     stop(e);
     down[key] = true;
     if (key === 38) select(at - 1);
     else if (key === 40) select(at + 1);
+    else if (key === DOWN) select(at + 5);
     else if (key === OK && !e.repeat) rows[at].pick();
     else if (BACK.indexOf(key) >= 0) close();
   }, true);

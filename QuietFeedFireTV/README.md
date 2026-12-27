@@ -33,9 +33,19 @@ How the filtering works on each:
 
 ## Using the remote
 
+In QuietFeed's own screens (the keys are also listed along the bottom of the screen):
+
+- **OK** opens or selects. **≡**, or holding OK, shows an app's or video's options.
+- **Fast forward / rewind** move a screenful at a time.
+- **Play** on Home resumes your last video.
+- **Back** goes up to the tabs, then Home, then out.
+
+Inside a platform:
+
 - **YouTube / YouTube Music**: exactly as the YouTube app. **Back** goes back; on YouTube's home it asks to exit.
-- **Instagram**: arrows move between posts, tabs and buttons, **OK** selects, **Back** goes to the previous page, then home. In a full-screen video, **OK** plays/pauses, **left/right** skip 10 seconds.
-- **Menu (≡)**, everywhere: QuietFeed's menu with Home, Save to Watch Later (while a video is open), Reload, **Size** (Standard, Larger or Smaller, saved per platform), Sleep timer, this platform's Filters (they apply immediately) and Close.
+- **Instagram and the other social sites**: arrows move between posts, tabs and buttons, **OK** selects, **fast forward / rewind** scroll a screenful, **Back** goes to the previous page. In a full-screen video, **OK** plays/pauses, **left/right** skip 10 seconds.
+- **Holding Back**, anywhere: returns to QuietFeed at once.
+- **Menu (≡)**, in any platform: QuietFeed's menu with Home, Save to Watch Later (while a video is open), Reload, **Size** (Standard, Larger or Smaller, saved per platform), Sleep timer, this platform's Filters (they apply immediately) and Close.
 
 YouTube's TV interface is designed for a 1920-wide screen, but Fire TV's web view reports half the real width to pages, which drew everything at double size. `Viewport.js` pins its layout width to 1920 (or the Size setting's width) and the web view fits that to the screen.
 

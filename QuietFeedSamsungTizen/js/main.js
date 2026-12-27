@@ -10,7 +10,7 @@
     QF.items(scope).forEach(function (el) {
       var name = el.getAttribute('data-act'), arg = el.getAttribute('data-arg');
       el.onpick = function () { actions[name](arg, el); };
-      if (/^open/.test(name) && !/hero|explore|recent|library/.test(name)) el.onhold = function () { star(arg); };
+      if (/^open/.test(name) && name !== 'open-hero') el.onhold = function () { options(arg); };
     });
   }
 
@@ -22,6 +22,8 @@
     app.innerHTML = bare ? html : QF.shell(screen === 'apps' ? 'home' : screen, html);
     wire(app);
     var page = app.querySelector('.page');
+    // Home starts straight on the first app, or on the big button once there is something to go back to.
+    if (!key && screen === 'home' && !store.recent().length) key = 'open.' + (app.querySelector('[data-act="open"]') || document.body).getAttribute('data-arg');
     var target = (key && byKey(key, app)) || QF.items(page || app)[0] || QF.items(app)[0];
     if (page && scroll) page.scrollTop = scroll;
     QF.focus(target);
@@ -52,6 +54,26 @@
     b[1].onpick = function () { close(); yes(); };
     QF.focus(b[0]);
   }
+
+  /** What can be done with one app, the likeliest first and already focused. */
+  function options(id) {
+    var back = QF.focused(), p = QF.platform(id), starred = store.flag('favorites', id);
+    var rows = [['play', 'Open', function () { open(id); }], ['star', starred ? 'Remove star' : 'Star and move to the front', function () { star(id); }],
+      ['minus', 'Remove from My apps', function () { store.setFlag('enabled', id, false); toast(p.name + ' removed. Turn it back on in Settings.'); refresh(); }]];
+    overlay.innerHTML = '<div class="dialog menu" role="dialog"><div class="menuhead">' + QF.brand(id, 88) + '<h2>' + p.name + '</h2></div>' + rows.map(function (r, i) {
+      return '<div class="row" data-f tabindex="-1" role="button">' + QF.icon(r[0], 44, i === 2 ? '#b31b39' : '#1845d9') + '<div class="grow"><b>' + r[1] + '</b></div></div>';
+    }).join('') + '</div>';
+    var close = overlay.close = function () { overlay.innerHTML = ''; QF.focus(back); };
+    var els = overlay.querySelectorAll('.row');
+    rows.forEach(function (r, i) { els[i].onpick = function () { close(); r[2](); }; });
+    QF.focus(els[0]);
+  }
+
+  /** Play from anywhere on Home does what the big button does. */
+  QF.play = function () {
+    var hero = !overlay.firstChild && state.screen === 'home' && app.querySelector('[data-act="open-hero"]');
+    if (hero) hero.onpick();
+  };
 
   function open(id) {
     if (opening) return;
@@ -107,6 +129,9 @@
   QF.back = function () {
     if (overlay.firstChild) return overlay.close();
     if (state.screen === 'pick') return show('welcome');
+    // From the page, Back goes up to the tabs; from the tabs, Home; from Home's tab, out.
+    var page = app.querySelector('.page'), tab = app.querySelector('.dock .current');
+    if (state.screen !== 'apps' && page && tab && page.contains(QF.focused())) { page.scrollTop = 0; return QF.focus(tab); }
     if (state.screen !== 'home' && state.screen !== 'welcome') return show('home');
     ask('Exit QuietFeed?', 'You can open it again from the TV’s home screen.', 'Exit', false, function () {
       try { tizen.application.getCurrentApplication().exit(); } catch (e) {}

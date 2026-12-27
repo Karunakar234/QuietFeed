@@ -8,6 +8,10 @@ iPhone in-window fullscreen drew the picture at 672×378 with a 24 pt black stri
 
 The in-window fullscreen rotate button no longer stays on screen. It follows YouTube's own controls: `InWindowFullscreen.js` reports the visibility of the player's fullscreen button (`fullscreenControls`) while presented. If the page has no such control, a tap (`fullscreenTap`) shows it for 3 s. With VoiceOver or Switch Control it stays. Several controls are checked (play/pause, top row, fullscreen button), since the portrait style hides YouTube's fullscreen row. In portrait the button sits below the status bar, which took its touches before (verified in Simulator: shows/hides with YouTube's controls and rotates both ways).
 
+## TV remote control pass (2026-12-27)
+
+Fire TV and Samsung TV: Home opens on the first app (or Resume) with the whole app row on screen, an options menu for apps and videos, page up/down keys, Play on Home, Back to the tabs, platforms as a three-column grid in Settings, and a key hint bar. Fire TV: holding Back leaves a platform; the web page highlight is now sapphire. Samsung: Channel up opens the YouTube module's menu.
+
 ## Header backdrop ownership and shared header metrics (2026-12-27)
 
 The integrated provider header's area (status bar plus toolbar) is now painted by one full-width view, `IntegratedHeaderBackdrop`, instead of three overlapping layers with fixed −60 pt and −12 pt extensions, which were narrower than the screen on iPad and in landscape. Header geometry moved into `ProviderChromeLayout`, the counterpart of `UnifiedFooterMetrics`. The test target compiles again (`UnifiedFooterTests` was missing an import). See `docs/LAYOUT_REGRESSION_AUDIT.md`.

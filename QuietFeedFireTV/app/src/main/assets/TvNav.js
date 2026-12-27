@@ -5,7 +5,7 @@
 // selects it. Selecting is done natively, as a real tap at the point activate() returns, so the
 // site sees a genuine user gesture (needed for playback and full screen).
 //
-// Native calls: move(dir), activate(), media(cmd), configure(options), clear().
+// Native calls: move(dir), page(dir), activate(), media(cmd), configure(options), clear().
 (function () {
   if (window.__qfTv || window.top !== window) return;
 
@@ -142,9 +142,10 @@
     track();
   }
 
-  function scrollPage(dir) {
+  function scrollPage(dir, far) {
+    far = far || 1;
     var dx = dir === 'left' ? -0.6 * innerWidth : dir === 'right' ? 0.6 * innerWidth : 0;
-    var dy = dir === 'up' ? -0.6 * innerHeight : dir === 'down' ? 0.6 * innerHeight : 0;
+    var dy = far * (dir === 'up' ? -0.6 * innerHeight : dir === 'down' ? 0.6 * innerHeight : 0);
     var base = state.el && state.el.isConnected ? state.el : document.elementFromPoint(innerWidth / 2, innerHeight / 2);
     for (var el = base; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
       var s = getComputedStyle(el);
@@ -153,6 +154,15 @@
       if (canY || canX) { el.scrollBy({ left: dx, top: dy, behavior: 'smooth' }); return; }
     }
     window.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+  }
+
+  // A screenful at a time (fast forward and rewind), then highlight what is now in the middle.
+  function page(dir) {
+    scrollPage(dir, 1.4);
+    setTimeout(function () {
+      var pick = nearestTo({ x: state.last ? state.last.cx : innerWidth / 2, y: innerHeight * 0.45 }, candidates());
+      if (pick) focus(pick, dir);
+    }, 450);
   }
 
   // MARK: The highlight
@@ -165,8 +175,8 @@
       ring.setAttribute('aria-hidden', 'true');
       ring.style.cssText = [
         'position:fixed', 'z-index:2147483647', 'pointer-events:none', 'box-sizing:border-box',
-        'border:4px solid #5CC6C4', 'border-radius:14px',
-        'box-shadow:0 0 0 6px rgba(92,198,196,.28),0 10px 34px rgba(0,0,0,.55)',
+        'border:4px solid #1845D9', 'border-radius:14px',
+        'box-shadow:0 0 0 3px #fff,0 0 0 8px rgba(24,69,217,.35),0 10px 34px rgba(0,0,0,.55)',
         'transition:left .12s ease-out,top .12s ease-out,width .12s ease-out,height .12s ease-out,opacity .2s',
         'left:0', 'top:0', 'width:0', 'height:0', 'opacity:0'
       ].join(';');
@@ -258,6 +268,7 @@
 
   window.__qfTv = {
     move: move,
+    page: page,
     activate: activate,
     media: media,
     configure: function (o) { for (var k in o) options[k] = o[k]; },

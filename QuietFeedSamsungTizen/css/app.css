@@ -15,9 +15,9 @@ small { font-size: 26px; color: var(--soft); }
 .sub { color: var(--soft); font-size: 32px; margin-top: 10px; } .sub.small { font-size: 27px; margin: 16px 4px 0; }
 .sym { flex: none; display: block; } .brand { flex: none; display: block; } .grow { flex: 1; min-width: 0; }
 
-header { flex: none; height: 176px; padding: 40px 96px 16px; display: flex; align-items: center; }
+header { flex: none; height: 160px; padding: 28px 96px 12px; display: flex; align-items: center; }
 header > img { width: 76px; height: 76px; margin-right: 20px; } header .name { font-size: 48px; font-weight: 900; flex: 1; }
-.page { flex: 1; overflow: hidden; position: relative; } .body { padding: 20px 96px 90px; position: relative; }
+.page { flex: 1; overflow: hidden; position: relative; } .body { padding: 12px 96px 48px; position: relative; }
 
 /* Glass: translucent pearl, a tinted light from the corner, a top sheen and a thin reflective edge. */
 .glass { position: relative; border-radius: 44px; border: 2px solid rgba(255,255,255,.95); border-left-color: rgba(0,92,226,.24); border-right-color: rgba(113,64,206,.22); box-shadow: 0 8px 22px rgba(0,92,226,.09);
@@ -44,11 +44,11 @@ header > img { width: 76px; height: 76px; margin-right: 20px; } header .name { f
 
 .chips { display: flex; padding: 10px; } .chip { flex: 1; height: 84px; border-radius: 42px; border: 2px solid transparent; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 32px; } .chip .sym { margin-right: 16px; }
 
-.hero { position: relative; height: 540px; margin: -10px -96px 28px; } .hero > img { position: absolute; right: 0; top: 0; width: 1080px; height: 540px; }
+.hero { position: relative; height: 392px; margin: -6px -96px 22px; } .hero > img { position: absolute; right: 0; top: 0; width: 784px; height: 392px; }
 .say { position: absolute; left: 96px; top: 50%; transform: translateY(-50%); width: 800px; }
-.big { font-size: 96px; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; line-height: 1.05; } .big.long { font-size: 72px; } .say .sub { font-size: 34px; margin: 18px 0 36px; }
+.big { font-size: 88px; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; line-height: 1.05; } .big.long { font-size: 68px; } .say .sub { font-size: 34px; margin: 12px 0 26px; }
 
-.row-scroll { display: flex; overflow: hidden; margin: 0 -96px; padding: 20px 96px 14px 80px; } .row-scroll:after { content: ""; flex: none; width: 96px; }
+.row-scroll { position: relative; display: flex; overflow: hidden; margin: 0 -96px; padding: 16px 96px 10px 80px; } .row-scroll:after { content: ""; flex: none; width: 96px; }
 .tile { flex: none; width: 200px; margin-right: 8px; display: flex; flex-direction: column; align-items: center; font-size: 26px; font-weight: 700; text-align: center; } .tile > span { margin-top: 18px; white-space: nowrap; } .link { color: var(--cyan); }
 .tiles { display: flex; flex-wrap: wrap; } .tiles .tile { margin: 6px 14px 14px 0; }
 .crystal { position: relative; width: 168px; height: 152px; border-radius: 40px; display: flex; align-items: center; justify-content: center; border: 3px solid #fff;
@@ -79,7 +79,10 @@ header > img { width: 76px; height: 76px; margin-right: 20px; } header .name { f
 .welcome { position: relative; width: 1920px; height: 1080px; } .full { position: absolute; right: 0; top: 0; width: 1360px; height: 1080px; object-fit: cover; } .veil { position: absolute; top: 0; left: 560px; width: 520px; height: 1080px; background: linear-gradient(90deg, #f1f5ff, rgba(241,245,255,0)); }
 .hello { position: absolute; left: 112px; top: 130px; width: 880px; padding: 64px 68px; --fill: .72; border-radius: 56px; } .hello img { width: 128px; height: 128px; margin-bottom: 32px; } .hello h1 { font-size: 78px; } .hello p { font-size: 35px; color: var(--soft); margin: 30px 0 50px; }
 .pickhead { flex: none; display: flex; align-items: center; padding: 44px 96px 16px; } .pickhead .mark { margin-right: 30px; } .pickhead .sub { margin-top: 4px; }
-.picks { display: flex; flex-wrap: wrap; justify-content: space-between; } .pick { width: 560px; height: 122px; margin-bottom: 24px; padding: 0 28px; border-radius: 38px; display: flex; align-items: center; } .pick:nth-child(28) { margin-right: 1168px; } .pick .brand { margin-right: 26px; } .pick b { display: block; font-size: 33px; } .pick small { font-size: 25px; } .pick.sel:not(.on) { border-color: rgba(var(--tint), .6); }
+.hero + .chips + h2 { margin: 24px 0 4px; }
+.hints { flex: none; height: 62px; display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--soft); } .hints span { margin: 0 24px; } kbd { display: inline-block; margin-right: 14px; padding: 5px 16px; border-radius: 14px; border: 2px solid rgba(23,20,76,.16); background: #fff; color: var(--text); font: 700 24px/1.2 inherit; font-family: inherit; }
+.menu { width: 860px; padding: 44px 48px; } .menuhead { display: flex; align-items: center; margin-bottom: 12px; } .menuhead .brand { margin-right: 28px; } .menu .row > .sym { margin-right: 26px; }
+.picks { display: flex; flex-wrap: wrap; margin-right: -24px; } .pick { width: calc(33.33% - 24px); margin-right: 24px; height: 122px; margin-bottom: 24px; padding: 0 28px; border-radius: 38px; display: flex; align-items: center; } .pick .brand { margin-right: 26px; } .pick b { display: block; font-size: 33px; } .pick small { font-size: 25px; } .pick.sel:not(.on) { border-color: rgba(var(--tint), .6); }
 .pickfoot { flex: none; padding: 20px 96px 40px; }
 
 #overlay:not(:empty) { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: rgba(23,20,76,.45); display: flex; align-items: center; justify-content: center; }

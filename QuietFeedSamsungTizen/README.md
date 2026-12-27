@@ -9,6 +9,13 @@ Two parts, because Samsung doesn't let one app change what another shows:
 
 Needs a 2018 or newer Samsung TV (Tizen 4).
 
+## Using the remote
+
+- **OK** opens or selects. **Hold OK** on an app for its options: open, star, remove.
+- **Channel up / down** move a screenful at a time (so do rewind and fast forward).
+- **Play** on Home opens the last app you used.
+- **Back** goes to the tabs, then Home, then asks to exit.
+
 ## Differences from Fire TV
 
 - No Filters tab: this app can't filter what it opens. The switches are in the YouTube module's menu.
@@ -33,7 +40,7 @@ A certificate only works for the TVs it was made for. `releases/QuietFeed-Samsun
 2. TizenBrew loads modules from npm (or a public GitHub repository), so publish `youtube-module/` first: `npm publish` in that folder, under a name you own.
 3. Add that name in TizenBrew's module manager and open **QuietFeed YouTube**.
 
-The remote's **green** button opens QuietFeed's menu (press the 123/colour button first on remotes without colour keys).
+**Channel up** opens QuietFeed's menu, and closes it again. Green works too on remotes that have it.
 
 After changing `src/`, the shared filter engine or `History.js`, run `node build.js`.
 

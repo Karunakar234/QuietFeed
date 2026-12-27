@@ -8,6 +8,10 @@
 - **Fullscreen fill (Simulator, live 16:9 video):** landscape picture went from {{101,0},{672,378}} plus a 24 pt black strip to {{80,0},{714,402}}; controls on top and responsive; exit restored the inline player ({{0,118},{402,226}}). Portrait fill measured on the first pass of the fix ({{0,324},{402,226}}, centred), not re-measured after the clip fix.
 - **Not run:** Swift unit tests, device, VoiceOver.
 
+## TV remote control pass (2026-12-27)
+
+Both apps were driven with simulated remote keys (desktop stand-in for Android's views; desktop Chromium for Samsung and `TvNav.js` paging). Not run on a TV.
+
 ## Layout audit, first pass (2026-12-27)
 
 - **Build:** the app and test targets built after the `UnifiedFooterTests` import fix (before the fix the test target had 174 errors).

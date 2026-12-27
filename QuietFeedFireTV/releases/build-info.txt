@@ -1,6 +1,6 @@
-commit=c77058152ffca48642385b6471f083315c7ce264
-run=52117990612
-version=1.1.41
+commit=7e5ec8e2d831149f7ca9741a17124e2ce7282c8d
+run=52126547424
+version=1.1.42
 legacySource=4512b2803de633f63cfe32204d2602321bded20a
-versionCode=141
+versionCode=142
 minSdk=25
