@@ -946,7 +946,8 @@ struct PlatformScreen: View {
         // The native top bar still keeps content clear of the status area. Facebook's app-style layout
         // also reaches the top edge (the page runs under the status bar; its floating header stays
         // inside the safe area), otherwise the screen frame clips the page below the status bar.
-        .ignoresSafeArea(.container, edges: model?.isVideoFullscreen == true ? .all : (session.isMinimized ? [] : (usesFloatingChrome ? .vertical : .bottom)))
+        // In landscape the page also uses the full width; the centred header and footer stay clear of the sides.
+        .ignoresSafeArea(.container, edges: model?.isVideoFullscreen == true ? .all : (session.isMinimized ? [] : (usesFloatingChrome ? .all : [.bottom, .horizontal])))
         #if os(iOS)
         // In-window fullscreen puts the provider's seek bar near the bottom edge; a drag there
         // reaches the page first, and the home gesture needs a second swipe.

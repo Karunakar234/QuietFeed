@@ -1,5 +1,9 @@
 # Project State
 
+## Provider pages in landscape (2026-12-28)
+
+Provider pages now use the full screen width in iPhone landscape. Before, a page stopped at the side safe areas and the app background showed as strips beside it and beside the footer band. The header and footer stay centred, and pages keep their own content clear of the Dynamic Island. Checked on the iPhone 18 Pro simulator (YouTube feed, Instagram, both landscape orientations, portrait). The YouTube watch page in landscape still has an existing problem: the player is taller than the space left above the footer.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 Home adapts to phone landscape and tablet windows. The existing session overlay remains mounted while the layout changes. Native layout and device verification are pending.
