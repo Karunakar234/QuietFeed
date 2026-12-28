@@ -1605,6 +1605,14 @@ final class WebModel: NSObject {
         }
     }
 
+    /// A Time Promise cover is up: extra tabs leave system fullscreen and stay quiet until `unpark`.
+    func holdTabMedia() {
+        for tab in tabs {
+            tab.webView.closeAllMediaPresentations(completionHandler: nil)
+            tab.webView.setAllMediaPlaybackSuspended(true, completionHandler: nil)
+        }
+    }
+
     /// Reopening a parked page lets it play again; nothing starts by itself.
     func unpark(resumeMusic: Bool = false, isNewVisit: Bool = true) {
         guard !hasShutdown else { return }
@@ -1621,6 +1629,7 @@ final class WebModel: NSObject {
         backgroundGeneration += 1
         resetPictureInPicture()
         let generation = audioRecoveryGeneration
+        for tab in tabs { tab.webView.setAllMediaPlaybackSuspended(false, completionHandler: nil) }
         webView.setAllMediaPlaybackSuspended(false) { [weak self] in
             guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
                   self.audioRecoveryGeneration == generation else { return }
@@ -2399,17 +2408,22 @@ final class WebModel: NSObject {
             installApprovedChannels(into: controller)
             tab.webView.evaluateJavaScript(approvedChannelsSource)
         }
+        // A page opened before the list was on may already be on a host the script can't check.
+        for tab in Array(tabs) where tab.webView.url.map(isUncheckedYouTubeHost) == true { closeTab(tab.id) }
+        if webView.url.map(isUncheckedYouTubeHost) == true { loadHome() }
     }
 
     func clearApprovedChannelRequest() { approvedChannelRequest = nil }
 
     /// The navigation policy, plus the YouTube hosts the approved-channels script can't check.
     private func pageDecision(url: URL, isMainFrame: Bool) -> NavigationGuard.Decision {
-        if isMainFrame, followsApprovedChannels, approvedChannels?.isEnabled == true, let host = url.host?.lowercased(),
-           !ApprovedChannelsStore.allowsHost(host), !(platform.id == "youtube_music" && host == "music.youtube.com") {
-            return .cancel
-        }
+        if isMainFrame, isUncheckedYouTubeHost(url) { return .cancel }
         return navGuard.decide(url: url, isMainFrame: isMainFrame)
+    }
+
+    private func isUncheckedYouTubeHost(_ url: URL) -> Bool {
+        guard followsApprovedChannels, approvedChannels?.isEnabled == true, let host = url.host?.lowercased() else { return false }
+        return !ApprovedChannelsStore.allowsHost(host) && !(platform.id == "youtube_music" && host == "music.youtube.com")
     }
 
     private static func facebookChromeOptions(_ rules: [FilterRule]) -> String {

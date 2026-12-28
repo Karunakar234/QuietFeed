@@ -1004,7 +1004,7 @@ struct PlatformScreen: View {
             if !isHeldByPromise { start() }
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
             model?.configurePrimeSkipOnly()
-            usage.begin(platformID: platform.id)
+            if !isHeldByPromise { usage.begin(platformID: platform.id) }
         }
         .onDisappear {
             usage.end()
@@ -1096,7 +1096,7 @@ struct PlatformScreen: View {
                 usage.end()
                 model?.continuePlaybackInBackground()
             } else if phase == .active {
-                usage.begin(platformID: platform.id)
+                if !isHeldByPromise { usage.begin(platformID: platform.id) }
                 // Also covers a glance at Control Center (inactive and straight back), which
                 // would otherwise leave the video floating over QuietFeed itself.
                 #if os(iOS)
@@ -1732,11 +1732,14 @@ struct PlatformScreen: View {
     private func holdForPromise(_ holds: Bool) {
         guard holds != isHeldByPromise else { return }
         isHeldByPromise = holds
+        // Time spent choosing isn't time spent in the app.
+        if holds { usage.end() } else { usage.begin(platformID: platform.id) }
         if holds {
             guard let model else { return }
             // System fullscreen video would sit above the cover.
             if model.isVideoFullscreen { model.webView.closeAllMediaPresentations(completionHandler: nil) }
             model.pauseForListeningBreak()
+            model.holdTabMedia()
             model.park()
         } else if let model {
             model.unpark(isNewVisit: false)

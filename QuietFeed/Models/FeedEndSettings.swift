@@ -7,7 +7,7 @@ import Observation
 @Observable
 final class FeedEndSettings {
     /// What the page script needs from these settings.
-    struct Configuration: Equatable {
+    struct Configuration: Equatable, Encodable {
         let enabled: Bool
         let limit: Int
     }
