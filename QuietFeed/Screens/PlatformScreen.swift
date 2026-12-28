@@ -67,6 +67,8 @@ struct PlatformScreen: View {
     }
     @State private var miniDrag: CGSize = .zero
     @State private var filtersPaused = false
+    /// A Time Promise cover is up: the page stays quiet, or isn't loaded yet, until the person chooses.
+    @State private var isHeldByPromise = false
     @State private var showDiagnostics = false
     /// Facebook: the footer's Menu sheet, the Messenger handoff choice, and the pinned tabs (QuietFeed's own setting).
     @State private var showFacebookMore = false
@@ -462,6 +464,8 @@ struct PlatformScreen: View {
     var body: some View {
         // Split into pieces so the compiler can type-check the long modifier chain.
         withLifecycle(playerSurface)
+            .modifier(TimePromiseGate(platform: platform, isMinimized: session.isMinimized,
+                                      onHold: { holdForPromise($0) }, onDone: { close() }))
             .background(PlatformSheetsPresenter(
                 showQuickPost: $showQuickPost,
                 showAccounts: $showAccounts,
@@ -557,11 +561,11 @@ struct PlatformScreen: View {
             // Extra tabs (pop-ups, sign-in, Open in New Tab) cover the page; the page keeps running under them.
             #if os(iOS)
             .fullScreenCover(isPresented: tabsPresented) {
-                if let model { BrowserTabsScreen(model: model, platform: platform) }
+                if let model { promisedTabs(model) }
             }
             #else
             .sheet(isPresented: tabsPresented) {
-                if let model { BrowserTabsScreen(model: model, platform: platform) }
+                if let model { promisedTabs(model) }
             }
             #endif
             .sheet(isPresented: $showPlatformSwitcher) {
@@ -995,7 +999,8 @@ struct PlatformScreen: View {
             )
             edgeCorner = EdgeControlsPlacement.Corner(
                 rawValue: UserDefaults.standard.string(forKey: EdgeControlsPlacement.defaultsKey(platform.id)))
-            start()
+            // While the Time Promise door is open the page waits; it loads once a time is chosen.
+            if !isHeldByPromise { start() }
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
             model?.configurePrimeSkipOnly()
             usage.begin(platformID: platform.id)
@@ -1715,6 +1720,34 @@ struct PlatformScreen: View {
         }
         session.setVideoFullscreen(false)
         updatePlayerPresentation { session.close(restorePreviousMusic: true) }
+    }
+
+    /// Quiets the page under a Time Promise cover the way closing does, but keeps it on screen: nothing
+    /// reloads, and scroll position and drafts stay. Afterwards it may play again; nothing starts by itself.
+    private func holdForPromise(_ holds: Bool) {
+        guard holds != isHeldByPromise else { return }
+        isHeldByPromise = holds
+        if holds {
+            guard let model else { return }
+            // System fullscreen video would sit above the cover.
+            if model.isVideoFullscreen { model.webView.closeAllMediaPresentations(completionHandler: nil) }
+            model.pauseForListeningBreak()
+            model.park()
+        } else if let model {
+            model.unpark()
+        } else {
+            start()
+            model?.configurePrimeSkipOnly()
+        }
+    }
+
+    /// The tabs cover this screen, so its Time Promise covers show there too. This screen's own gate holds the page.
+    private func promisedTabs(_ model: WebModel) -> some View {
+        BrowserTabsScreen(model: model, platform: platform)
+            .modifier(TimePromiseGate(platform: platform, onHold: { _ in }, onDone: {
+                model.selectTab(nil)
+                close()
+            }))
     }
 
     private func toggleFilters() {

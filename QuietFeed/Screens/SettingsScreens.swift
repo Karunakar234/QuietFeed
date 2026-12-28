@@ -535,6 +535,7 @@ struct SettingsScreen: View {
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(UsageStore.self) private var usage
     @Environment(FocusSessionStore.self) private var focus
+    @Environment(TimePromiseStore.self) private var timePromises
     @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @Environment(AppLock.self) private var appLock
     @Environment(IntentRouter.self) private var intentRouter
@@ -739,6 +740,11 @@ struct SettingsScreen: View {
                             set: { focus.setEnabled($0) }
                         )
                     )
+                    NavigationLink {
+                        TimePromiseSettingsScreen()
+                    } label: {
+                        Label("Time Promise", systemImage: "hourglass")
+                    }
                 }
 
                 ThemedSection("Notifications") {
@@ -992,6 +998,7 @@ struct SettingsScreen: View {
         for entry in WatchLaterInbox.pending() { WatchLaterInbox.acknowledge(entry.id) }
         insights.reset()
         usage.reset()
+        timePromises.reset()
         focus.stop()
         offlineAudio.reset()
         appLock.reset()
