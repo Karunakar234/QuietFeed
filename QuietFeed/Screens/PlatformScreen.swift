@@ -29,6 +29,7 @@ struct PlatformScreen: View {
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(UsageStore.self) private var usage
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(ApprovedChannelsStore.self) private var approvedChannels
     @Environment(IntentRouter.self) private var intentRouter
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
@@ -1018,6 +1019,7 @@ struct PlatformScreen: View {
             guard !filtersPaused else { return }
             model?.updateRules(ruleStore.enabledRules(for: platform.id, toggles: new))
         }
+        .modifier(ApprovedChannelsPageModifier(model: model))
         // Facebook's own top bar is hidden only while QuietFeed's Facebook header replaces it.
         .onChange(of: isEdgeToEdge, initial: true) { _, edgeToEdge in
             model?.setFacebookHeaderReplaced(edgeToEdge)
@@ -2046,7 +2048,8 @@ struct PlatformScreen: View {
             startURL: startURL,
             initialPlaybackPosition: resumePosition,
             initialPlaybackShouldPlay: resumeShouldPlay,
-            insights: insights
+            insights: insights,
+            approvedChannels: approvedChannels
         )
         session.recordWebViewCreation()
         configurePlaybackHistory(on: model, accountID: account.id)

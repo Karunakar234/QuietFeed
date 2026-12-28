@@ -23,6 +23,7 @@ struct HomeScreen: View {
     @Query(sort: \SavedCollection.sortOrder) private var savedCollections: [SavedCollection]
     @Environment(\.modelContext) private var context
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(ApprovedChannelsStore.self) private var approvedChannels
     @Query private var memberships: [SavedCollectionMembership]
     @State private var shelf: LibraryShelf?
     @State private var showOffline = false
@@ -1407,7 +1408,8 @@ struct HomeScreen: View {
             dataStoreID: account.id,
             rules: ruleStore.enabledRules(for: platform.id, toggles: toggles),
             startURL: startURL,
-            insights: insights
+            insights: insights,
+            approvedChannels: approvedChannels
         )
         session.recordWebViewCreation()
         session.preload(model)

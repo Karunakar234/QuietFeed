@@ -16,7 +16,7 @@ protocol BrowserTabOwner: AnyObject {
 /// One extra tab of a platform page (QF-AUTH-BROWSER-001): a pop-up the page opened, a sign-in tab, or
 /// a page opened in a new tab. It shares the page's account-specific website data store, so a sign-in
 /// completed here is the page's sign-in. No QuietFeed script runs in it: no filters, skins, ad handling,
-/// or media controls on sign-in pages. Its title and host are sanitised for display.
+/// or media controls on sign-in pages. (Approved channels, while on, is the exception: see `WebModel`.) Its title and host are sanitised for display.
 @MainActor
 @Observable
 final class BrowserTab: NSObject, Identifiable {
