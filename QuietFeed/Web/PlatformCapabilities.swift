@@ -939,6 +939,27 @@ enum PlatformTabs {
         return path == "/watch" || path.hasPrefix("/shorts/")
     }
 
+    /// The YouTube watch page (single videos and playlists). In landscape its 16:9 player is taller than the
+    /// space below the header, so QuietFeed fits the page to the player there instead of resizing YouTube's.
+    static func isYouTubeWatchPage(platformID: String, url: URL?) -> Bool {
+        guard platformID == "youtube", url?.scheme == "https",
+              let host = url?.host?.lowercased(), host == "m.youtube.com" || host == "www.youtube.com" else { return false }
+        return url?.path == "/watch"
+    }
+
+    /// Player height a playlist gives up so it ends above YouTube's fixed "Next" bar. Fitted to the header
+    /// alone, the player overlapped the bar by 24 pt (iPhone 18 Pro simulator, landscape); 8 pt of margin.
+    static let youTubePlaylistBarReserve: CGFloat = 32
+
+    /// The page width at which a full-width 16:9 player fits the height left below the header, and above
+    /// the playlist bar on a playlist.
+    static func youTubeLandscapeWatchWidth(available: CGSize, headerHeight: CGFloat, url: URL?) -> CGFloat {
+        let playlist = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+            .queryItems?.contains { $0.name == "list" && !($0.value ?? "").isEmpty } ?? false
+        let reserve = playlist ? youTubePlaylistBarReserve : 0
+        return min(available.width, max(0, available.height - headerHeight - reserve) * 16 / 9)
+    }
+
     /// YouTube and YouTube Music keep the Dec 11 (`ad6a156`) chrome: auto-hiding bars, no full-screen video
     /// mode, 48 pt header and the larger footer. The later QF-SOCIAL-073…077 changes were reverted for them.
     static func usesClassicYouTubeChrome(_ platformID: String) -> Bool {

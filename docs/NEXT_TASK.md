@@ -1,8 +1,8 @@
 # Next Task
 
-## YouTube watch page in landscape (2026-12-28)
+## YouTube watch page in landscape, follow-up (2026-12-28)
 
-On an iPhone in landscape, the YouTube watch page (including playlist mixes) keeps the footer, and the 16:9 player runs below the 334 pt viewport, so the seek bar and full-screen button can't be reached. Decide with the owner whether to hide the footer on landscape watch pages or fit the player to the height, then verify on the iPhone 18 Pro simulator.
+When a Mix opens in iPhone landscape, YouTube shows its playlist panel expanded over the player until it is collapsed. Check whether it also does so in portrait, and verify a single (non-playlist) video in landscape on the iPhone 18 Pro simulator.
 
 ## Adaptive Sapphire Home (2026-12-27)
 
