@@ -1,5 +1,11 @@
 # Blocking
 
+## Quiet limits (2026-12-28)
+
+- **Time Promise** (`Models/TimePromise.swift`, `Screens/TimePromiseScreens.swift`): `TimePromiseGate` on `PlatformScreen` and `BrowserTabsScreen` covers every way in. Time counts only while the platform is in front; the mini-player is neither counted nor stopped. A hold uses `pauseForListeningBreak`, `holdTabMedia` and `park`, released by `unpark(isNewVisit: false)`. Focus is checked first and keeps priority.
+- **A Feed That Ends** (`Models/FeedEndSettings.swift`, `Web/Scripts/FeedEnd.js`): counts distinct posts by permalink in its own content world. Closing and reopening a platform starts a new allowance; a reload does not.
+- **Approved Channels** (`Models/ApprovedChannels.swift`, `Web/Scripts/ApprovedChannels.js`): fails closed until the current video's channel id or handle is known. The page can only ask; adding a channel, or turning the feature off, needs device-owner authentication. Any new `WebModel` must be given the store. The script runs in the page's world, so page code could tamper with it. Without a device passcode the settings are not protected, and the screen says so.
+
 **Purpose:** Explain and configure QuietFeed-scoped navigation/content controls and local rule status.
 
 **Implementation:** `BlockingScreen` in `ControlCenterScreens.swift` derives status from actual enabled rules/platforms and links to supported configuration. Rule enforcement remains in `NavigationGuard`, `RuleStore`, and `FilterEngine.js`.

@@ -17,6 +17,9 @@ Check this registry before adding a type.
 | `WebModel.playerAction` | `QuietFeed/Web/WebModel.swift` | Provider page controls and track state | Website availability varies |
 | `PlaybackStateMachine` | `QuietFeed/Web/MediaPlaybackEngine.swift` | Generation-safe transport/presentation state | PlayerSession/tests; provider actions remain WebKit-dependent |
 | `RuleStore` | `QuietFeed/Filtering/RuleStore.swift` | Loads bundled registry/rules and preference toggles | App/screens/WebModel |
+| `TimePromiseStore`, `TimePromiseGate` | `QuietFeed/Models/TimePromise.swift`, `QuietFeed/Screens/TimePromiseScreens.swift` | Per-platform time choice, end cover and weekly kept count | PlatformScreen, BrowserTabsScreen |
+| `FeedEndSettings`, `FeedEnd.js` | `QuietFeed/Models/FeedEndSettings.swift`, `QuietFeed/Web/Scripts/FeedEnd.js` | Ends a social feed after a set number of posts | WebModel; selectors are provider-sensitive |
+| `ApprovedChannelsStore`, `ApprovedChannels.js` | `QuietFeed/Models/ApprovedChannels.swift`, `QuietFeed/Web/Scripts/ApprovedChannels.js` | Owner-controlled YouTube channel list | WebModel, tabs; YouTube pages only |
 | `NavigationGuard` | `QuietFeed/Filtering/NavigationGuard.swift` | Host/scheme/origin decisions | WebModel/tests |
 | `FilterEngine.js` | `QuietFeed/Filtering/FilterEngine.js` | Event-coalesced DOM filtering with reversible banner and recommendation markers | Injected by WebModel; selectors are provider-sensitive |
 | `PlatformSetting`, `Account` | `QuietFeed/Models/Models.swift` | Enabled/favorite/order/start page and isolated accounts | SwiftData/UI/WebKit stores |

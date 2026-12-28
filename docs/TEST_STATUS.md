@@ -1,5 +1,11 @@
 # Test Status
 
+## Quiet limits (2026-12-28, Linux, no Xcode)
+
+- **JS:** the whole suite ran in two parts because it exceeds 10 minutes. No failures. The first part (963 checks) stopped at its time limit during the Prime tests; the second ran every file from `prime-video-ads` on, 1245 of 1245. After the review fixes, the feature, bundled-script, native-ownership, playback-continuity and fullscreen-presentation files were run again and passed.
+- **Swift stores:** compiled with Swift 5.10. Their test files ran with the Testing macros replaced by plain functions: 41 functions, 165 checks, 0 failures. `everySupportedPlatformExistsAndHasAnHTTPSHome` was left out because it needs the app bundle.
+- **Not run:** Xcode build, SwiftUI/WebKit type-checking, the real Swift Testing suite, simulator, device, live sites.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 Ran `node --test Tests/js/sapphire-home.test.js` with pinned assets. The initial run passed 33 of 38 checks. Updated stale assertions for the active-tab scene gate, shared header controls, integrated header treatment, unified navigation and Library. The revised suite passed 39 of 39 checks. `git diff --check` passed. Native tests and simulator checks remain pending.

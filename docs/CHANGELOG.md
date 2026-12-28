@@ -1,5 +1,15 @@
 # Development Changelog
 
+## Quiet limits: three opt-in features (2026-12-28)
+
+On branch `feature/quiet-limits`, all off by default:
+
+- **Time Promise:** opening a chosen platform asks how long; at the end the media pauses, with 5 more minutes once.
+- **A Feed That Ends:** Facebook, Instagram, X, Reddit, Threads and LinkedIn home feeds stop after 10, 20, 30 or 50 posts, with 10 more once.
+- **Approved Channels:** YouTube plays only channels on a list that the device owner controls.
+
+"Delete my data" resets all three, and asks for the device owner while Approved Channels is on.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 Added a landscape phone split layout, portrait tablet audio history, a landscape tablet sidebar and a visible 3D Preview action. Minimized music shares the wide phone footer row and clears the tablet sidebar.

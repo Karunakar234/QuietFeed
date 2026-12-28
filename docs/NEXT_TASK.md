@@ -1,5 +1,16 @@
 # Next Task
 
+## Quiet limits, first build and device check (2026-12-28)
+
+On `feature/quiet-limits`:
+
+1. Build in Xcode, then run TimePromiseTests, FeedEndSettingsTests and ApprovedChannelsTests.
+2. Approved Channels, live m.youtube.com, signed in and out: an approved video starts by itself, an unapproved one never plays, ads don't stall, and lists, search, Shorts and channel pages show only approved channels. The `getPlayerResponse()` and feed-data keys were not checked against the live site.
+3. A Feed That Ends on each of the six providers: the count is right, loading stops, and the card sits well between rows. Check that Facebook's `data-tracking-duration-id` is unique and stable per post.
+4. Time Promise from Home, a widget, a link and the mini-player; media stays silent under the cover, including in extra tabs and system fullscreen. If a QuietFeed sheet is open when time ends, the cover is behind it: decide whether to close the sheet.
+5. VoiceOver, large text and iPad for all three.
+6. Then decide on merging to `main`.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 Run MediaPlaybackEngineTests and compare Home on iPhone landscape and both iPad orientations with the design references. Rotate during playback, resize Split View, test keyboard dismissal and check that the sidebar and dock yield to full-screen playback. Continue the layout audit below.

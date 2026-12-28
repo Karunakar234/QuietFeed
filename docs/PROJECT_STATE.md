@@ -1,5 +1,9 @@
 # Project State
 
+## Quiet limits (2026-12-28)
+
+Time Promise, A Feed That Ends and Approved Channels are implemented on `feature/quiet-limits`, off by default. The native code has been parsed but never built in Xcode, and nothing has run on a simulator, device or live site. Do not merge to `main` before the checks in NEXT_TASK. Approved Channels does not cover YouTube Music, the YouTube app, Safari or YouTube embeds on other platforms. Behaviour and limits: modules/BLOCKING.md.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 Home adapts to phone landscape and tablet windows. The existing session overlay remains mounted while the layout changes. Native layout and device verification are pending.
