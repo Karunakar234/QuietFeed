@@ -14,6 +14,7 @@ struct StillfeedApp: App {
     @State private var focus: FocusSessionStore
     @State private var usage = UsageStore()
     @State private var timePromises = TimePromiseStore()
+    @State private var feedEnd = FeedEndSettings()
     @State private var offlineAudio: OfflineAudioLibrary
     @State private var connectivity = ConnectivityMonitor()
     @State private var appLock: AppLock
@@ -79,6 +80,7 @@ struct StillfeedApp: App {
             .environment(focus)
             .environment(usage)
             .environment(timePromises)
+            .environment(feedEnd)
             .environment(offlineAudio)
             .environment(connectivity)
             .environment(appLock)

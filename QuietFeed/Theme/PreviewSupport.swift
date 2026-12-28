@@ -44,6 +44,7 @@ extension View {
             .environment(UsageStore(directory: PreviewSupport.scratchFolder))
             .environment(FocusSessionStore(defaults: PreviewSupport.scratchDefaults))
             .environment(TimePromiseStore(defaults: PreviewSupport.scratchDefaults))
+            .environment(FeedEndSettings(defaults: PreviewSupport.scratchDefaults))
             .environment(OfflineAudioLibrary(directory: PreviewSupport.scratchFolder))
             .environment(PlayerSession(defaults: PreviewSupport.scratchDefaults))
             .environment(ConnectivityMonitor())

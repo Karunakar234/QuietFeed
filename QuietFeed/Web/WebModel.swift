@@ -443,6 +443,12 @@ final class WebModel: NSObject {
     private(set) var videoFullscreenTaps = 0
     @ObservationIgnored private var presentation = FullscreenPresentation()
     private static let presentationWorld = WKContentWorld.world(name: "QuietFeed.Presentation")
+    /// The feed's end card runs apart from the page, so the page can't call its message handler.
+    private static let feedEndWorld = WKContentWorld.world(name: "QuietFeed.FeedEnd")
+    /// True from a press of Done on the card until the screen has closed the platform.
+    private(set) var feedEndDone = false
+    func acknowledgeFeedEnd() { feedEndDone = false }
+    private var supportsFeedEnd: Bool { FeedEndSettings.supportedPlatformIDs.contains(platform.id) }
 
     private func resetFullscreen() {
         presentation.reset()
@@ -1056,6 +1062,10 @@ final class WebModel: NSObject {
             config.userContentController.add(WeakMessageHandler(target: self),
                                              contentWorld: Self.presentationWorld, name: "qfPresentation")
         }
+        if supportsFeedEnd {
+            config.userContentController.add(WeakMessageHandler(target: self),
+                                             contentWorld: Self.feedEndWorld, name: "qfFeedEnd")
+        }
         // Network ad blocking (restored): known ad-network requests are blocked before they download.
         // Debug-only A/B isolation: retain the provider player, account and Skip rule.
         var installNetworkRules = true
@@ -1425,6 +1435,8 @@ final class WebModel: NSObject {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "stillfeed")
         webView.configuration.userContentController.removeScriptMessageHandler(
             forName: "qfPresentation", contentWorld: Self.presentationWorld)
+        webView.configuration.userContentController.removeScriptMessageHandler(
+            forName: "qfFeedEnd", contentWorld: Self.feedEndWorld)
         observations.forEach { $0.invalidate() }
         observations.removeAll()
         notificationObservers.forEach(NotificationCenter.default.removeObserver)
@@ -1586,9 +1598,14 @@ final class WebModel: NSObject {
     }
 
     /// Reopening a parked page lets it play again; nothing starts by itself.
-    func unpark(resumeMusic: Bool = false) {
+    func unpark(resumeMusic: Bool = false, isNewVisit: Bool = true) {
         guard !hasShutdown else { return }
         logPrimeLifecycle("unpark")
+        // Reopening a closed platform is a new visit. A page loaded ahead of time was never parked, and
+        // a Time Promise cover coming down is the same visit.
+        if isNewVisit && isParkedForAudioRecovery && supportsFeedEnd {
+            webView.evaluateJavaScript("window.__quietfeedFeedEnd?.newVisit()", in: nil, in: Self.feedEndWorld)
+        }
         isParkedForAudioRecovery = false
         isApplicationActive = true
         reconcileFullscreen()
@@ -2330,6 +2347,11 @@ final class WebModel: NSObject {
         if platform.id == "tiktok" {
             webView.evaluateJavaScript("window.__quietfeedTikTokPromotion?.configure(\(tiktokPromotionConfiguration))")
         }
+        if supportsFeedEnd {
+            webView.evaluateJavaScript(
+                "window.__quietfeedFeedEnd?.configure(\(Self.jsonLiteral(FeedEndSettings.configuration())))",
+                in: nil, in: Self.feedEndWorld)
+        }
         isSingleItem = navGuard.isSingleItem(url: webView.url)
     }
 
@@ -2508,6 +2530,18 @@ final class WebModel: NSObject {
     /// The website bar is hidden only after every replacement control is found in one compact top row.
     private static let instagramUnifiedHeaderSource = BundledScript.source("InstagramUnifiedHeader")
 
+    private static func feedEndSource(platformID: String, host: String) -> String {
+        struct Options: Encodable {
+            let platform: String
+            let host: String
+            let enabled: Bool
+            let limit: Int
+        }
+        let settings = FeedEndSettings.configuration()
+        let options = jsonLiteral(Options(platform: platformID, host: host, enabled: settings.enabled, limit: settings.limit))
+        return "(function (options, env) {\n" + BundledScript.source("FeedEnd") + "\n})(\(options));"
+    }
+
     private func installScripts(_ rules: [FilterRule], into controller: WKUserContentController) {
         if primeUnfilteredComparison {
             print("[QF-PRIME-CONFIG] comparison=unfiltered scripts=none")
@@ -2545,6 +2579,15 @@ final class WebModel: NSObject {
                 source: "(function(options) {\n" + roundedContent + "\n})(\(options));",
                 injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
+            ))
+        }
+        // Installed even while off, so turning it on reaches the open page.
+        if supportsFeedEnd, let host = platform.baseUrl.host {
+            controller.addUserScript(WKUserScript(
+                source: Self.feedEndSource(platformID: platform.id, host: host.lowercased()),
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: true,
+                in: Self.feedEndWorld
             ))
         }
         // Unified-header bridges (QF-SOCIAL-045/049/055). Installed with every page, not only after a filter change.
@@ -3062,6 +3105,16 @@ final class WebModel: NSObject {
                   navGuard.isTrustedMessageOrigin(host: message.frameInfo.securityOrigin.host, isMainFrame: true)
             else { return }
             refreshFullscreen()
+            return
+        }
+        if message.name == "qfFeedEnd" {
+            guard supportsFeedEnd, !isParkedForAudioRecovery,
+                  message.webView === webView, message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  navGuard.isTrustedMessageOrigin(host: message.frameInfo.securityOrigin.host, isMainFrame: true),
+                  (message.body as? [String: Any])?["type"] as? String == "done",
+                  FeedEndSettings.configuration().enabled else { return }
+            feedEndDone = true
             return
         }
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }

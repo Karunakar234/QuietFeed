@@ -536,6 +536,7 @@ struct SettingsScreen: View {
     @Environment(UsageStore.self) private var usage
     @Environment(FocusSessionStore.self) private var focus
     @Environment(TimePromiseStore.self) private var timePromises
+    @Environment(FeedEndSettings.self) private var feedEnd
     @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @Environment(AppLock.self) private var appLock
     @Environment(IntentRouter.self) private var intentRouter
@@ -744,6 +745,11 @@ struct SettingsScreen: View {
                         TimePromiseSettingsScreen()
                     } label: {
                         Label("Time Promise", systemImage: "hourglass")
+                    }
+                    NavigationLink {
+                        FeedEndSettingsScreen()
+                    } label: {
+                        Label("A Feed That Ends", systemImage: "flag.checkered")
                     }
                 }
 
@@ -1000,6 +1006,7 @@ struct SettingsScreen: View {
         usage.reset()
         timePromises.reset()
         focus.stop()
+        feedEnd.reset()
         offlineAudio.reset()
         appLock.reset()
         didOnboard = false
