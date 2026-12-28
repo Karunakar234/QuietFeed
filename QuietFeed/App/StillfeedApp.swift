@@ -17,6 +17,7 @@ struct StillfeedApp: App {
     @State private var feedEnd = FeedEndSettings()
     @State private var offlineAudio: OfflineAudioLibrary
     @State private var connectivity = ConnectivityMonitor()
+    @State private var approvedChannels = ApprovedChannelsStore(ownerCheck: DeviceOwnerGate.check)
     @State private var appLock: AppLock
     @State private var intentRouter: IntentRouter
 
@@ -83,6 +84,7 @@ struct StillfeedApp: App {
             .environment(feedEnd)
             .environment(offlineAudio)
             .environment(connectivity)
+            .environment(approvedChannels)
             .environment(appLock)
             .environment(intentRouter)
             .tint(Theme.color.accent)

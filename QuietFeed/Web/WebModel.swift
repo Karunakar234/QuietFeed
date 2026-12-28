@@ -615,6 +615,12 @@ final class WebModel: NSObject {
     @ObservationIgnored private let startURL: URL?
     var requestedStartURL: URL? { startURL }
     @ObservationIgnored private let insights: WeeklyInsightsStore
+    /// The parent's approved YouTube channels; nil where a page has none to follow (tests, fixtures).
+    @ObservationIgnored private let approvedChannels: ApprovedChannelsStore?
+    /// Whether any page here may hold the script, so turning the list off reaches pages kept for Back too.
+    @ObservationIgnored private var approvedChannelsInstalled = false
+    /// The channel a covered page asked a parent to add. Only a question: see `ApprovedChannelsPageModifier`.
+    private(set) var approvedChannelRequest: ApprovedChannel?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var notificationObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var lastScrollY: CGFloat = 0
@@ -1013,8 +1019,10 @@ final class WebModel: NSObject {
         startURL: URL? = nil,
         initialPlaybackPosition: Double? = nil,
         initialPlaybackShouldPlay: Bool = false,
-        insights: WeeklyInsightsStore
+        insights: WeeklyInsightsStore,
+        approvedChannels: ApprovedChannelsStore? = nil
     ) {
+        self.approvedChannels = approvedChannels
         self.platform = platform
         self.startURL = startURL
         self.playbackPosition = initialPlaybackPosition
@@ -2332,6 +2340,7 @@ final class WebModel: NSObject {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         installScripts(rules, into: controller)
+        applyApprovedChannelsToOpenPages()
         guard !primeUnfilteredComparison else { return }
         if platform.id != "amazon_prime" {
             webView.evaluateJavaScript("window.__stillfeed && window.__stillfeed.update(\(Self.json(rules)));")
@@ -2353,6 +2362,54 @@ final class WebModel: NSObject {
                 in: nil, in: Self.feedEndWorld)
         }
         isSingleItem = navGuard.isSingleItem(url: webView.url)
+    }
+
+    // MARK: Approved channels
+
+    /// YouTube Music may open youtube.com pages in the same view, so it gets the script too; the script does
+    /// nothing on music.youtube.com.
+    private var followsApprovedChannels: Bool {
+        approvedChannels != nil && (platform.id == "youtube" || platform.id == "youtube_music")
+    }
+
+    private var approvedChannelsSource: String {
+        BundledScript.source("ApprovedChannels") + "(" + (approvedChannels?.pageOptions ?? "{}") + ");"
+    }
+
+    /// Runs in the page's world: it has to read YouTube's player to learn which channel a video belongs to.
+    private func installApprovedChannels(into controller: WKUserContentController) {
+        guard followsApprovedChannels, approvedChannels?.isEnabled == true else { return }
+        approvedChannelsInstalled = true
+        controller.addUserScript(WKUserScript(
+            source: approvedChannelsSource, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
+
+    /// Called when the list or its switch changes. Takes the same path as a filter change.
+    func applyApprovedChannels() {
+        guard !hasShutdown, followsApprovedChannels else { return }
+        updateRules(navGuard.rules)
+    }
+
+    private func applyApprovedChannelsToOpenPages() {
+        guard followsApprovedChannels, approvedChannelsInstalled || approvedChannels?.isEnabled == true else { return }
+        webView.evaluateJavaScript(approvedChannelsSource)
+        for tab in tabs {
+            let controller = tab.webView.configuration.userContentController
+            controller.removeAllUserScripts()
+            installApprovedChannels(into: controller)
+            tab.webView.evaluateJavaScript(approvedChannelsSource)
+        }
+    }
+
+    func clearApprovedChannelRequest() { approvedChannelRequest = nil }
+
+    /// The navigation policy, plus the YouTube hosts the approved-channels script can't check.
+    private func pageDecision(url: URL, isMainFrame: Bool) -> NavigationGuard.Decision {
+        if isMainFrame, followsApprovedChannels, approvedChannels?.isEnabled == true, let host = url.host?.lowercased(),
+           !ApprovedChannelsStore.allowsHost(host), !(platform.id == "youtube_music" && host == "music.youtube.com") {
+            return .cancel
+        }
+        return navGuard.decide(url: url, isMainFrame: isMainFrame)
     }
 
     private static func facebookChromeOptions(_ rules: [FilterRule]) -> String {
@@ -2543,6 +2600,7 @@ final class WebModel: NSObject {
     }
 
     private func installScripts(_ rules: [FilterRule], into controller: WKUserContentController) {
+        defer { installApprovedChannels(into: controller) }
         if primeUnfilteredComparison {
             print("[QF-PRIME-CONFIG] comparison=unfiltered scripts=none")
             return
@@ -3258,6 +3316,17 @@ final class WebModel: NSObject {
             guard SiteBarSlot.forPlatform(platform.id) != nil else { return }
             let anchor = SiteNavAnchor(message: body)
             if anchor != siteNavAnchor { siteNavAnchor = anchor }
+        case "approvedChannelAsk":
+            // The page can forge this, so it only raises QuietFeed's own question, with values that pass the
+            // strict channel format. One question at a time.
+            guard message.webView === webView, message.frameInfo.isMainFrame,
+                  message.frameInfo.securityOrigin.protocol == "https",
+                  ["youtube.com", "www.youtube.com", "m.youtube.com"].contains(host.lowercased()),
+                  followsApprovedChannels, approvedChannels?.isEnabled == true, approvedChannels?.isAuthenticating == false,
+                  approvedChannelRequest == nil,
+                  let channel = ApprovedChannel(channelID: body["channelId"] as? String, handle: body["handle"] as? String)
+            else { return }
+            approvedChannelRequest = channel
         case "airPlayVideoStatus":
             guard message.webView === webView, message.frameInfo.isMainFrame else { return }
             airPlayVideoAvailable = isAirPlayVideoPage && (body["available"] as? Bool == true)
@@ -3415,7 +3484,7 @@ extension WebModel: WKNavigationDelegate {
         guard !hasShutdown else { return .cancel }
         guard let url = navigationAction.request.url else { return .cancel }
         let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
-        let decision = navGuard.decide(url: url, isMainFrame: isMainFrame)
+        let decision = pageDecision(url: url, isMainFrame: isMainFrame)
         if isMainFrame, navigationAction.navigationType == .linkActivated, decision != .cancel {
             lastLinkTap = .now
         }
@@ -3473,6 +3542,8 @@ extension WebModel: WKNavigationDelegate {
             window.__quietfeedFacebook?.refresh();
             """)
         }
+        // A page restored from the back-forward cache still has the approved channels it was loaded with.
+        if approvedChannelsInstalled { webView.evaluateJavaScript(approvedChannelsSource) }
         // A page restored from the back-forward cache keeps its scripts; ask it to report again.
         webView.evaluateJavaScript("window.__quietfeedNavAnchor && window.__quietfeedNavAnchor.resend();")
     }
@@ -3650,12 +3721,12 @@ extension WebModel: WKUIDelegate {
 
 extension WebModel: BrowserTabOwner {
     /// Opens a page of this platform, or its sign-in, in a new in-app tab. The tab uses this page's
-    /// account-specific website data store, and no QuietFeed script runs in it. False when the tab
+    /// account-specific website data store, and no QuietFeed script but Approved channels runs in it. False when the tab
     /// limit is reached or the address isn't one this platform may open.
     @discardableResult
     func openTab(_ url: URL, kind: BrowserTabKind) -> Bool {
         guard !hasShutdown else { return false }
-        switch navGuard.decide(url: url, isMainFrame: true) {
+        switch pageDecision(url: url, isMainFrame: true) {
         case .allow, .authentication, .redirect: break
         case .external, .cancel:
             AuthLog.tab(platform.id, event: "refused-destination", kind: kind, count: tabs.count)
@@ -3664,6 +3735,8 @@ extension WebModel: BrowserTabOwner {
         let config = WKWebViewConfiguration()
         // The same account's persistent store: a sign-in here is this page's sign-in. Never a new store.
         config.websiteDataStore = webView.configuration.websiteDataStore
+        // The one script an extra tab gets: without it a tab would be a way round the approved channels.
+        installApprovedChannels(into: config.userContentController)
         #if !os(macOS)
         config.allowsInlineMediaPlayback = true
         #endif
@@ -3728,14 +3801,15 @@ extension WebModel: BrowserTabOwner {
 
     /// A pop-up keeps WebKit's related configuration (same data store and process, and `window.opener`),
     /// so a provider's pop-up sign-in can hand its result back to the page that opened it. Only the
-    /// script controller is replaced, with an empty one: no QuietFeed script runs in the pop-up.
+    /// script controller is replaced, with an empty one: no QuietFeed script runs in the pop-up, except
+    /// Approved channels while it is on, which does nothing on sign-in hosts.
     private func makePopup(configuration: WKWebViewConfiguration, navigationAction: WKNavigationAction,
                            parentID: UUID?) -> WKWebView? {
         guard !hasShutdown else { return nil }
         if let parentID, !tabs.contains(where: { $0.id == parentID }) { return nil }
         let url = navigationAction.request.url
         if let url, url.absoluteString != "about:blank", !url.absoluteString.isEmpty {
-            switch navGuard.decide(url: url, isMainFrame: true) {
+            switch pageDecision(url: url, isMainFrame: true) {
             case .allow, .authentication, .redirect:
                 break
             case .external(let outside):
@@ -3757,6 +3831,7 @@ extension WebModel: BrowserTabOwner {
             return nil
         }
         configuration.userContentController = WKUserContentController()
+        installApprovedChannels(into: configuration.userContentController)
         let view = WKWebView(frame: .zero, configuration: configuration)
         guard addTab(view, kind: .popup, parentID: parentID) != nil else { return nil }
         AuthLog.popup(platform.id, url: url, decision: "tab")
@@ -3766,7 +3841,7 @@ extension WebModel: BrowserTabOwner {
     }
 
     func tabDecision(for url: URL) -> NavigationGuard.Decision {
-        navGuard.decide(url: url, isMainFrame: true)
+        pageDecision(url: url, isMainFrame: true)
     }
 
     func tabRequestsPopup(_ tab: BrowserTab, configuration: WKWebViewConfiguration,

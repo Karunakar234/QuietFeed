@@ -539,6 +539,7 @@ struct SettingsScreen: View {
     @Environment(FeedEndSettings.self) private var feedEnd
     @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @Environment(AppLock.self) private var appLock
+    @Environment(ApprovedChannelsStore.self) private var approvedChannels
     @Environment(IntentRouter.self) private var intentRouter
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
@@ -645,6 +646,12 @@ struct SettingsScreen: View {
                         showPlatforms = true
                     } label: {
                         Label("Platforms", systemImage: "square.grid.2x2")
+                    }
+
+                    NavigationLink {
+                        ApprovedChannelsScreen()
+                    } label: {
+                        Label("Approved Channels for YouTube", systemImage: "checkmark.shield")
                     }
                 }
 
@@ -960,6 +967,11 @@ struct SettingsScreen: View {
         guard !isDeleting else { return }
         isDeleting = true
         defer { isDeleting = false }
+        // Deleting everything also turns off Approved channels, so it can't be a way round it.
+        guard await approvedChannels.confirmReset() else {
+            deletionMessage = "Nothing was deleted. Approved Channels is on, so this device’s owner has to confirm first."
+            return
+        }
 
         // An open or mini-player page keeps its website data in use, and WebKit won't delete data
         // that's in use (the old version failed silently here), so close it first and give
@@ -1009,6 +1021,7 @@ struct SettingsScreen: View {
         feedEnd.reset()
         offlineAudio.reset()
         appLock.reset()
+        approvedChannels.reset()
         didOnboard = false
     }
 }

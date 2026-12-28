@@ -48,6 +48,7 @@ extension View {
             .environment(OfflineAudioLibrary(directory: PreviewSupport.scratchFolder))
             .environment(PlayerSession(defaults: PreviewSupport.scratchDefaults))
             .environment(ConnectivityMonitor())
+            .environment(ApprovedChannelsStore(defaults: PreviewSupport.scratchDefaults) { _ in .confirmed })
             .environment(AppLock(defaults: PreviewSupport.scratchDefaults) { _ in .success(()) })
             .environment(IntentRouter())
             .modelContainer(PreviewSupport.container(enabledCount: enabledCount))
