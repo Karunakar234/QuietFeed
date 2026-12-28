@@ -615,6 +615,9 @@ struct PlatformScreen: View {
                 : .infinity
             let watchSide: CGFloat = landscapeWatch ? (geo.size.width - watchWidth) / 2 : 0
             let watchBack = landscapeWatch && (model?.canGoBack ?? false)
+            // Each landscape playlist page (and each rotation into landscape) collapses YouTube's panel once.
+            let playlistPanelKey: URL? = landscapeWatch && PlatformTabs.isYouTubePlaylist(url: model?.currentURL)
+                ? model?.currentURL : nil
             // The skinned YouTube page's colour, so the free sides beside the narrowed page match it.
             let surfaceColor: Color = isEdgeToEdge && !minimized ? .black
                 : landscapeWatch ? ObsidianGlass.background : Theme.color.bg
@@ -674,6 +677,9 @@ struct PlatformScreen: View {
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { webFrame = $0 }
                             .padding(.bottom, reserveTabs ? youtubeBarHeight : 0)
                             .frame(maxWidth: watchWidth)
+                            .task(id: playlistPanelKey) {
+                                if playlistPanelKey != nil { await model.collapseYouTubePlaylistPanel() }
+                            }
                             .animation(reduceMotion || videoFullscreen ? nil : Motion.gentle, value: reserveTabs)
                         if !minimized && !videoFullscreen { overlay(for: model) }
                         // The footer was the watch page's way back; without it, Back sits in the free side area

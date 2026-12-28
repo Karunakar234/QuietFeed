@@ -947,16 +947,21 @@ enum PlatformTabs {
         return url?.path == "/watch"
     }
 
-    /// Player height a playlist gives up so it ends above YouTube's fixed "Next" bar. Fitted to the header
-    /// alone, the player overlapped the bar by 24 pt (iPhone 18 Pro simulator, landscape); 8 pt of margin.
-    static let youTubePlaylistBarReserve: CGFloat = 32
+    /// Player height a playlist gives up so it ends where YouTube's fixed "Next" bar starts. Fitted to the header
+    /// alone, the player overlapped the bar by 24 pt (iPhone 18 Pro simulator, landscape). With an 8 pt margin a
+    /// clipped line of the page showed in the gap, so the player meets the bar exactly.
+    static let youTubePlaylistBarReserve: CGFloat = 24
+
+    /// A watch URL that plays a playlist or Mix (`list=`), which shows YouTube's playlist bar and panel.
+    static func isYouTubePlaylist(url: URL?) -> Bool {
+        url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+            .queryItems?.contains { $0.name == "list" && !($0.value ?? "").isEmpty } ?? false
+    }
 
     /// The page width at which a full-width 16:9 player fits the height left below the header, and above
     /// the playlist bar on a playlist.
     static func youTubeLandscapeWatchWidth(available: CGSize, headerHeight: CGFloat, url: URL?) -> CGFloat {
-        let playlist = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
-            .queryItems?.contains { $0.name == "list" && !($0.value ?? "").isEmpty } ?? false
-        let reserve = playlist ? youTubePlaylistBarReserve : 0
+        let reserve = isYouTubePlaylist(url: url) ? youTubePlaylistBarReserve : 0
         return min(available.width, max(0, available.height - headerHeight - reserve) * 16 / 9)
     }
 

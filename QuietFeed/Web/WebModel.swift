@@ -1717,6 +1717,16 @@ final class WebModel: NSObject {
     /// Clicks one item in YouTube Music's own ⋮ menu by its visible label (QF-HEADER-010). The label comes
     /// from a fixed list in the app, never from user input. Only the click is made: no link target, text
     /// or account data is read back or logged. Returns nothing; a missing control simply does nothing.
+    static let youTubePlaylistPanelScript = BundledScript.source("YouTubePlaylistPanel")
+
+    /// Collapses YouTube's playlist panel if it opened expanded over the landscape watch page's player,
+    /// using YouTube's own Hide button. Only on YouTube watch pages; the page's own choice is kept after that.
+    func collapseYouTubePlaylistPanel() async {
+        guard PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: webView.url) else { return }
+        _ = try? await webView.callAsyncJavaScript(Self.youTubePlaylistPanelScript, arguments: [:],
+                                                   in: nil, contentWorld: .page)
+    }
+
     func clickProviderMenuItem(labelled label: String) {
         guard platform.id == "youtube_music", ["Settings"].contains(label) else { return }
         let encoded = (try? JSONEncoder().encode(label)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""

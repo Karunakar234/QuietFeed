@@ -59,7 +59,10 @@ import UIKit
         // iPhone landscape, 48 pt header: the player fits the 354 pt below it; a playlist also clears its bar.
         let phone = CGSize(width: 874, height: 402)
         #expect(abs(PlatformTabs.youTubeLandscapeWatchWidth(available: phone, headerHeight: 48, url: watch) - 354 * 16 / 9) < 0.01)
-        #expect(abs(PlatformTabs.youTubeLandscapeWatchWidth(available: phone, headerHeight: 48, url: mix) - 322 * 16 / 9) < 0.01)
+        #expect(abs(PlatformTabs.youTubeLandscapeWatchWidth(available: phone, headerHeight: 48, url: mix) - 330 * 16 / 9) < 0.01)
+        #expect(PlatformTabs.isYouTubePlaylist(url: mix))
+        #expect(!PlatformTabs.isYouTubePlaylist(url: watch))
+        #expect(!PlatformTabs.isYouTubePlaylist(url: URL(string: "https://m.youtube.com/watch?v=abc&list=")))
         // Never wider than the window.
         let narrow = CGSize(width: 500, height: 402)
         #expect(PlatformTabs.youTubeLandscapeWatchWidth(available: narrow, headerHeight: 48, url: watch) == 500)

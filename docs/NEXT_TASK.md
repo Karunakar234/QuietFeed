@@ -1,8 +1,8 @@
 # Next Task
 
-## YouTube watch page in landscape, follow-up (2026-12-28)
+## YouTube watch page in landscape, device check (2026-12-28)
 
-When a Mix opens in iPhone landscape, YouTube shows its playlist panel expanded over the player until it is collapsed. Check whether it also does so in portrait, and verify a single (non-playlist) video in landscape on the iPhone 18 Pro simulator.
+On a physical iPhone in landscape, open a Mix and a single video from YouTube. Confirm the playlist panel collapses on its own (the simulator never caught it expanded), the player and its controls fit with video actually playing, and Back returns to the feed.
 
 ## Adaptive Sapphire Home (2026-12-27)
 

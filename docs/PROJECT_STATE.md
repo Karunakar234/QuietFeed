@@ -2,7 +2,7 @@
 
 ## Provider pages in landscape (2026-12-28)
 
-Provider pages now use the full screen width in iPhone landscape. Before, a page stopped at the side safe areas and the app background showed as strips beside it and beside the footer band. The header and footer stay centred, and pages keep their own content clear of the Dynamic Island. Checked on the iPhone 18 Pro simulator (YouTube feed, Instagram, both landscape orientations, portrait). The YouTube watch page in landscape now hides the footer and narrows the page so YouTube's player, its seek bar and its full-screen button fit below the header. Playlists also clear YouTube's Next bar. A Back button sits in the free side area. When a Mix opens, YouTube's expanded playlist panel still covers the player until it is collapsed.
+Provider pages now use the full screen width in iPhone landscape. Before, a page stopped at the side safe areas and the app background showed as strips beside it and beside the footer band. The header and footer stay centred, and pages keep their own content clear of the Dynamic Island. Checked on the iPhone 18 Pro simulator (YouTube feed, Instagram, both landscape orientations, portrait). The YouTube watch page in landscape now hides the footer and narrows the page so YouTube's player, its seek bar and its full-screen button fit below the header. On playlists the player ends where YouTube's Next bar starts, and YouTube's playlist panel is collapsed once if it opens expanded. A Back button sits in the free side area. Single videos and Mixes were checked in the simulator; no physical device yet.
 
 ## Adaptive Sapphire Home (2026-12-27)
 
