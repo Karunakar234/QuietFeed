@@ -43,6 +43,7 @@ extension View {
             .environment(WeeklyInsightsStore(directory: PreviewSupport.scratchFolder))
             .environment(UsageStore(directory: PreviewSupport.scratchFolder))
             .environment(FocusSessionStore(defaults: PreviewSupport.scratchDefaults))
+            .environment(FeedEndSettings(defaults: PreviewSupport.scratchDefaults))
             .environment(OfflineAudioLibrary(directory: PreviewSupport.scratchFolder))
             .environment(PlayerSession(defaults: PreviewSupport.scratchDefaults))
             .environment(ConnectivityMonitor())

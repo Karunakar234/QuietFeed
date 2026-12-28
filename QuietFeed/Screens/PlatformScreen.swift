@@ -1018,6 +1018,9 @@ struct PlatformScreen: View {
             guard !filtersPaused else { return }
             model?.updateRules(ruleStore.enabledRules(for: platform.id, toggles: new))
         }
+        .modifier(FeedEndPageBridge(model: model, settingsChanged: {
+            model?.updateRules(filtersPaused ? [] : ruleStore.enabledRules(for: platform.id, toggles: toggles))
+        }, done: { close() }))
         // Facebook's own top bar is hidden only while QuietFeed's Facebook header replaces it.
         .onChange(of: isEdgeToEdge, initial: true) { _, edgeToEdge in
             model?.setFacebookHeaderReplaced(edgeToEdge)

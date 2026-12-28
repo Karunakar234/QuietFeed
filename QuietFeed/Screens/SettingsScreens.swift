@@ -535,6 +535,7 @@ struct SettingsScreen: View {
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(UsageStore.self) private var usage
     @Environment(FocusSessionStore.self) private var focus
+    @Environment(FeedEndSettings.self) private var feedEnd
     @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @Environment(AppLock.self) private var appLock
     @Environment(IntentRouter.self) private var intentRouter
@@ -739,6 +740,11 @@ struct SettingsScreen: View {
                             set: { focus.setEnabled($0) }
                         )
                     )
+                    NavigationLink {
+                        FeedEndSettingsScreen()
+                    } label: {
+                        Label("A Feed That Ends", systemImage: "flag.checkered")
+                    }
                 }
 
                 ThemedSection("Notifications") {
@@ -993,6 +999,7 @@ struct SettingsScreen: View {
         insights.reset()
         usage.reset()
         focus.stop()
+        feedEnd.reset()
         offlineAudio.reset()
         appLock.reset()
         didOnboard = false
