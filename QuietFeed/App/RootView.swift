@@ -27,6 +27,8 @@ struct RootView: View {
     @AppStorage("didOnboard") private var didOnboard = false
     @AppStorage(NativeIntegrationPreferences.spotlightEnabled) private var spotlightEnabled = true
     @AppStorage(NativeIntegrationPreferences.indexPlaybackHistory) private var indexPlaybackHistory = false
+    @State private var viewportSize = CGSize.zero
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var session = PlayerSession()
     @Environment(ConnectivityMonitor.self) private var connectivity
     @State private var offlineSearch = false
@@ -83,6 +85,12 @@ struct RootView: View {
                             }
                         }
                         .environment(session)
+                        #if os(iOS)
+                        .environment(\.sapphireViewport, SapphireViewport(
+                            size: viewportSize, phone: UIDevice.current.userInterfaceIdiom == .phone,
+                            accessible: typeSize.isAccessibilitySize))
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { viewportSize = $0 }
+                        #endif
                 } else {
                     OnboardingFlow { didOnboard = true }
                 }
@@ -512,6 +520,15 @@ enum AppTab: Hashable, CaseIterable {
 }
 
 struct MainTabs: View {
+    @Environment(\.sapphireViewport) private var viewport
+    @Environment(PlayerSession.self) private var session
+    @State private var sidebarFocus = false
+
+    private var sharesFooter: Bool {
+        viewport.phoneWide && session.isMinimized &&
+            PlatformPlaybackCapabilities.musicDockIDs.contains(session.platform?.id ?? "")
+    }
+
     @Environment(IntentRouter.self) private var intentRouter
     /// Set while a full-screen platform page covers the tabs. Each page and the floating bar are hidden directly.
     var isCovered = false
@@ -600,12 +617,21 @@ struct MainTabs: View {
         pages
         .tint(ObsidianGlass.cyan)
         #if os(iOS)
+        .padding(.leading, viewport.sidebarWidth)
+        .overlay(alignment: .leading) {
+            if viewport.mode == .sidebar && !isCovered {
+                SapphireSidebar(items: footerItems, showFocus: $sidebarFocus)
+                    .frame(width: viewport.sidebarWidth)
+            }
+        }
+        .sheet(isPresented: $sidebarFocus) { FocusQuickStartSheet() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Not built at all under a full-screen platform page: hidden-but-present buttons stayed tappable
             // and reachable by VoiceOver over the provider's own bottom bar (seen in the simulator hierarchy).
-            if !isKeyboardVisible && !isCovered {
+            if !isKeyboardVisible && !isCovered && viewport.mode != .sidebar {
                 UnifiedFooter(items: footerItems)
                     .unifiedFooterPlacement(safeAreaBottom: bottomSafeArea, hostIsSafeAreaInset: true)
+                    .padding(.leading, sharesFooter ? viewport.width / 2 : 0)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomSafeArea = $0 }
@@ -636,3 +662,74 @@ struct MainTabs: View {
         }
     }
 }
+
+#if os(iOS)
+private struct SapphireSidebar: View {
+    let items: [UnifiedFooterItem]
+    @Binding var showFocus: Bool
+    @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
+    @Environment(RuleStore.self) private var rules
+    @Environment(IntentRouter.self) private var router
+    @Environment(FocusSessionStore.self) private var focus
+    @Environment(\.selectAppTab) private var select
+    @AppStorage("showHomeFavorites") private var showFavorites = true
+    @AppStorage(HomeAppearance.statusKey) private var showStatus = true
+
+    var body: some View {
+        let favorites = settings.filter { $0.isEnabled && $0.isFavorite }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image("BrandMark").resizable().scaledToFit().frame(width: 36, height: 36)
+                Text("QuietFeed").font(.title3.bold()).minimumScaleFactor(0.7).lineLimit(1)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(items) { item in
+                        Button(action: item.action) {
+                            Label { item.labelText } icon: { Image(systemName: item.symbol) }
+                                .padding(.horizontal, 14)
+                                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                                .foregroundStyle(item.isActive ? Color.white : ObsidianGlass.primaryText)
+                                .background(item.isActive ? Color.indigo : Color.clear, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .accessibilityAddTraits(item.isActive ? .isSelected : [])
+                    }
+                    if showFavorites && !favorites.isEmpty {
+                        Text("Favorites").font(.headline).padding(.top, 16)
+                        ForEach(favorites) { setting in
+                            if let app = rules.platform(id: setting.platformID) {
+                                Button { router.pendingPlatformID = app.id } label: {
+                                    HStack {
+                                        PlatformBrandIcon(platformID: app.id, size: 28)
+                                        Text(verbatim: app.name).lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if showStatus {
+                let summary = HomeProtectionSummary.current(settings, rules: rules)
+                Button { select(.filters) } label: {
+                    Label(summary.state == .active ? "Protected" : summary.title, systemImage: summary.symbol)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityLabel(Text(summary.accessibilityDetail))
+                Button { showFocus = true } label: {
+                    Label(focus.isActive ? "Focus on" : "Focus", systemImage: "moon.fill")
+                        .frame(minHeight: 44)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .padding(14)
+        .obsidianGlassSurface(cornerRadius: 28)
+        .padding(6)
+    }
+}
+#endif

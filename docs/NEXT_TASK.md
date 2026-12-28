@@ -1,5 +1,9 @@
 # Next Task
 
+## Adaptive Sapphire Home (2026-12-27)
+
+Run MediaPlaybackEngineTests and compare Home on iPhone landscape and both iPad orientations with the design references. Rotate during playback, resize Split View, test keyboard dismissal and check that the sidebar and dock yield to full-screen playback. Continue the layout audit below.
+
 
 ## Layout regression audit, continued (2026-12-27)
 

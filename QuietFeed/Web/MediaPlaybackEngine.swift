@@ -231,12 +231,15 @@ struct MiniPlayerLayout: Equatable, Sendable {
         let video: CGSize
         let insets: Insets
         let dock: CGSize
+        let dockCenter: CGPoint
+        let besideFooter: Bool
         let stacked: Bool
         let compact: Bool
         let showsTimes: Bool
 
         init(bounds: CGSize, keyboard: Bool, largeText: Bool,
-             footerShowsLabels: Bool = true, safeAreaBottom: CGFloat = 0) {
+             footerShowsLabels: Bool = true, safeAreaBottom: CGFloat = 0,
+             viewport: SapphireViewport? = nil, rightToLeft: Bool = false) {
             let width = bounds.width.isFinite ? max(0, bounds.width) : 0
             let height = bounds.height.isFinite ? max(0, bounds.height) : 0
             let margin = min(12, width / 12)
@@ -256,15 +259,27 @@ struct MiniPlayerLayout: Equatable, Sendable {
             let room = max(0, height - top - bottom)
             video = MiniPlayerLayout.size(preferredWidth: preferred,
                                           availableWidth: min(available, room * MiniPlayerLayout.aspectRatio))
-            let dockWidth = min(UnifiedFooterMetrics.maximumWidth, available)
-            let wantsStack = largeText || dockWidth < 360
-            let dockRoom = max(0, height - bottom)
-            let dockHeight: CGFloat = wantsStack ? (largeText ? 184 : 144) : 96
+            // Music shares the phone's bottom row or occupies the tablet content column.
+            // Keep the floating video bounds independent of this placement.
+            let sidebar = viewport?.sidebarWidth ?? 0
+            besideFooter = viewport?.phoneWide == true && !keyboard && width >= 640 && !largeText
+            let column = besideFooter ? width / 2 : max(0, width - sidebar)
+            let center = besideFooter ? width / 4 : sidebar + column / 2
+            let dockWidth = viewport?.tablet == true || besideFooter
+                ? max(0, column - 2 * margin) : min(UnifiedFooterMetrics.maximumWidth, available)
+            let offset = besideFooter || sidebar > 0
+                ? (keyboard ? UnifiedFooterMetrics.miniPlayerGap :
+                    max(0, UnifiedFooterMetrics.safeAreaPadding(safeAreaBottom: safeAreaBottom)))
+                : bottom
+            let wantsStack = largeText || (!besideFooter && dockWidth < 360)
+            let dockRoom = max(0, height - offset)
+            let dockHeight: CGFloat = besideFooter ? UnifiedFooterMetrics.compactHeight : (wantsStack ? (largeText ? 184 : 144) : 96)
             showsTimes = dockWidth >= 280 && !largeText
             let useCompact = dockWidth < 212 || dockRoom < dockHeight
             compact = useCompact
             stacked = wantsStack && !useCompact
             dock = CGSize(width: dockWidth, height: min(dockRoom, useCompact ? 64 : dockHeight))
+            dockCenter = CGPoint(x: rightToLeft ? width - center : center, y: dockRoom - dock.height / 2)
         }
     }
 

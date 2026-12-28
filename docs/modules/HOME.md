@@ -1,5 +1,9 @@
 # Home
 
+## Adaptive Sapphire Home (2026-12-27)
+
+`SapphireViewport` reads the hosting window. Phone landscape uses a split hero and launcher at 640 pt or wider. Tablets show eight shortcuts and three cards from 700 pt wide and 520 pt tall. Landscape windows at least 960 × 580 pt use the shared navigation actions in a sidebar. Narrow windows and accessibility text sizes use the stacked layout. Recently played uses visible audio history for enabled apps. The 3D Preview button and highlight menu open the same scene.
+
 ## Cinematic Home (2026-12-26)
 
 Use Highlight options beside the title for 3D Preview, Live 3D whale and Collapse highlights. The compact wordmark stays inline. Category controls scroll if necessary. The launcher shows six shortcuts where space permits, with a 44 pt minimum width.

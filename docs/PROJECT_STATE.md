@@ -1,5 +1,9 @@
 # Project State
 
+## Adaptive Sapphire Home (2026-12-27)
+
+Home adapts to phone landscape and tablet windows. The existing session overlay remains mounted while the layout changes. Native layout and device verification are pending.
+
 ## Layout regression audit, first pass (2026-12-27)
 
 Three issues fixed (LRA-001 to LRA-003 in `docs/LAYOUT_REGRESSION_AUDIT.md`): a single owner for the header backdrop, shared header metrics, and a test target that compiles again. The full Swift suite passes. Three findings remain open, including a possible double WebView inset (LRA-101). Fullscreen, gestures, playback, search and authentication were not re-audited. No visual verification yet.

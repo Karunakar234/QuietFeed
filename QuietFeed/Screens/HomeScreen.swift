@@ -4,6 +4,7 @@ import SwiftUI
 /// S06: the launcher. A Liquid Glass card per platform that's switched on, calm picks that open
 /// a real search, and the weekly insights card.
 struct HomeScreen: View {
+    @Environment(\.sapphireViewport) private var viewport
     /// Room kept below Home's last row while the mini-player floats above the dock (video window or music dock).
     static let miniPlayerClearance: CGFloat = 156
 
@@ -234,9 +235,21 @@ struct HomeScreen: View {
         #endif
     }
 
+    #if os(iOS)
+    private func presentHeroPreview(_ item: PlaybackHistoryItem?) {
+        preview3D = SapphirePreview(title: item?.title ?? "Sapphire", artwork: "SapphireHero",
+                                    thumbnail: item?.thumbnailURL, whale: true, headphones: channel == .listen,
+                                    exhibit: channel == .watch ? SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") : nil)
+    }
+    #endif
+
     private func heroContent(_ item: PlaybackHistoryItem?) -> some View {
-        return VStack(alignment: .leading, spacing: 0) {
+        let arrangement = viewport.tablet
+            ? AnyLayout(ZStackLayout(alignment: .trailing))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        return arrangement {
             heroArtwork(item)
+                .frame(width: viewport.mode == .stacked ? nil : viewport.heroWidth)
                 .mask {
                     LinearGradient(stops: [
                         .init(color: .clear, location: 0),
@@ -287,8 +300,9 @@ struct HomeScreen: View {
                     .accessibilityLabel(Text(item.map { "Resume " + $0.title } ?? ("Open " + (channelApps.first?.name ?? "app settings"))))
                     .padding(.trailing, 44).padding(.bottom, 16)
                 }
-                .padding(.horizontal, -homePadding)
-                .padding(.top, isSearchPresented ? 0 : -14)
+                .padding(.horizontal, viewport.mode == .stacked ? -homePadding : 0)
+                .padding(.top, isSearchPresented || viewport.mode != .stacked ? 0 : -14)
+                .frame(maxWidth: .infinity, alignment: viewport.tablet ? .trailing : .center)
             HStack(alignment: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
                     // Featured title in the reference's heavy uppercase display style. Long titles did not fit
@@ -345,9 +359,7 @@ struct HomeScreen: View {
                     }
                     #if os(iOS)
                     Button("3D Preview", systemImage: "cube.transparent") {
-                        preview3D = SapphirePreview(title: item?.title ?? "Sapphire",
-                            artwork: "SapphireHero", thumbnail: item?.thumbnailURL, whale: true, headphones: channel == .listen,
-                            exhibit: channel == .watch ? SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") : nil)
+                        presentHeroPreview(item)
                     }
                     Toggle("Live 3D scenes", isOn: $liveWhale)
                     #endif
@@ -361,8 +373,36 @@ struct HomeScreen: View {
                 .accessibilityLabel("Highlight options")
             }
             .foregroundStyle(ObsidianGlass.primaryText)
-            .padding(.leading, 4).padding(.top, -10)
+            .padding(.leading, viewport.tablet ? 24 : 4).padding(.top, viewport.tablet ? 0 : -10)
+            .padding(.trailing, viewport.tablet ? viewport.heroWidth : 0)
+            .padding(.bottom, viewport.phoneWide ? 8 : 0)
         }
+        .background {
+            if viewport.mode != .stacked {
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .fill(LinearGradient(colors: [ObsidianGlass.panel.opacity(0.85),
+                        ObsidianGlass.cyan.opacity(0.09), ObsidianGlass.purple.opacity(0.12)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay { RoundedRectangle(cornerRadius: 30).strokeBorder(ObsidianGlass.hairline) }
+            }
+        }
+        #if os(iOS)
+        .overlay(alignment: .topLeading) {
+            Button {
+                presentHeroPreview(item)
+            } label: {
+                Label("3D Preview", systemImage: "cube.transparent.fill")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .obsidianGlassSurface(cornerRadius: 18)
+                    .frame(minHeight: Layout.minTap)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, viewport.tablet ? 20 : 4)
+            .padding(.top, viewport.tablet ? 12 : 0)
+        }
+        #endif
     }
 
     private var channelPicker: some View {
@@ -483,12 +523,12 @@ struct HomeScreen: View {
                     LazyHStack(spacing: 8) {
                         ForEach(channelApps, id: \.id) { app in
                             Button { open(app) } label: {
-                                PlatformBrandIcon(platformID: app.id, size: 32)
+                                PlatformBrandIcon(platformID: app.id, size: viewport.tablet ? 44 : 32)
                                     .frame(maxWidth: .infinity, minHeight: 52)
                                     .crystalTile(tint: PlatformAccentProvider.color(for: app.id))
                             }
                             .containerRelativeFrame(.horizontal) { width, _ in
-                                max(44, (width - 40) / 6)
+                                max(44, (width - 8 * (viewport.appCount - 1)) / viewport.appCount)
                             }
                             .buttonStyle(CrystalPressStyle()).accessibilityLabel(Text(app.name))
                             .contextMenu {
@@ -566,10 +606,7 @@ struct HomeScreen: View {
 
     /// Real filter protection for the dashboard: each switched-on platform's filter switches.
     private var protectionSummary: HomeProtectionSummary {
-        HomeProtectionSummary(settings.filter(\.isEnabled).map { setting in
-            let toggles = ruleStore.toggles(for: setting.platformID)
-            return .init(on: toggles.count { setting.ruleToggles[$0.key] ?? $0.defaultOn }, total: toggles.count)
-        })
+        HomeProtectionSummary.current(settings, rules: ruleStore)
     }
 
     /// Picks for platforms that are switched on, narrowed by the search text.
@@ -601,6 +638,7 @@ struct HomeScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ObsidianHomeHeader(
+                        modes: viewport.mode != .stacked && !enabled.isEmpty && search.isEmpty ? AnyView(channelPicker) : nil,
                         isSearching: isSearchPresented,
                         search: $search,
                         searchFocused: $isSearchFocused,
@@ -615,18 +653,30 @@ struct HomeScreen: View {
                         openProfile: { showProfile = true }
                     )
                     if search.isEmpty && !enabled.isEmpty {
-                        if showHomeHero { sapphireHero }
-                        channelPicker
-                        quickApps
-                        if showAllApps {
-                            if showHomeFavorites { favoritesRow }
-                            allPlatformsSection
-                        } else if showHomeContinueWatching && !channelHistory.isEmpty {
-                            continueWatchingSection
-                        } else if !channelApps.isEmpty {
-                            discoveryShelf
+                        let split = viewport.phoneWide && showHomeHero && !highlightsCollapsed && !showAllApps
+                        let arrangement = split
+                            ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+                            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        arrangement {
+                            if showHomeHero { sapphireHero.frame(maxWidth: .infinity) }
+                            VStack(alignment: .leading, spacing: 8) {
+                                if viewport.mode == .stacked { channelPicker }
+                                quickApps
+                                if showAllApps {
+                                    if showHomeFavorites { favoritesRow }
+                                    allPlatformsSection
+                                } else if showHomeContinueWatching && !channelHistory.isEmpty {
+                                    continueWatchingSection
+                                } else if !channelApps.isEmpty {
+                                    discoveryShelf
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        if showHomeDashboard {
+                        if viewport.mode == .tablet && showHomeRecents && showHomeContinueWatching && !showAllApps {
+                            recentlyPlayed
+                        }
+                        if showHomeDashboard && viewport.mode != .sidebar {
                             if dynamicTypeSize >= .xxLarge {
                                 QuickStatusDashboard(
                                     protection: protectionSummary,
@@ -693,7 +743,7 @@ struct HomeScreen: View {
                     }
                 }
                 .padding(.horizontal, homePadding)
-                .frame(maxWidth: 720)
+                .frame(maxWidth: viewport.mode == .stacked ? 720 : .infinity)
                 .frame(maxWidth: .infinity)
             }
             .inactiveTabAccessibilityGate()
@@ -1010,6 +1060,49 @@ struct HomeScreen: View {
         }
     }
 
+    private var recentTracks: [PlaybackHistoryItem] {
+        let ids = Set(channelApps.map(\.id))
+        var seen = Set<String>()
+        var tracks: [PlaybackHistoryItem] = []
+        for item in playbackHistory {
+            guard ids.contains(item.platformID), Channel.listen.includes(item.platformID),
+                  item.position.isFinite, item.position >= 0, item.url != nil,
+                  seen.insert(item.contentKey).inserted else { continue }
+            tracks.append(item)
+            if tracks.count == 4 { break }
+        }
+        return tracks
+    }
+
+    @ViewBuilder private var recentlyPlayed: some View {
+        let tracks = recentTracks
+        if !tracks.isEmpty {
+            ObsidianSectionHeader(title: "Recently played", symbol: "headphones", actionTitle: "See All") {
+                shelf = .smart(.recentlyPlayed)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
+                ForEach(tracks) { item in
+                    Button { openHistory(item) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Color.clear.aspectRatio(1.6, contentMode: .fit)
+                                .overlay {
+                                    AsyncImage(url: item.thumbnailURL) { image in
+                                        image.resizable().scaledToFill()
+                                    } placeholder: {
+                                        PlatformBrandIcon(platformID: item.platformID, size: 44)
+                                    }
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                            Text(verbatim: item.title).font(.subheadline.bold()).lineLimit(1)
+                        }
+                        .padding(8).obsidianGlassSurface(cornerRadius: 20)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
     private var recentRow: some View {
         VStack(alignment: .leading, spacing: Space.s8) {
             Label {
@@ -1102,11 +1195,11 @@ struct HomeScreen: View {
 
     /// Without history use real provider shortcuts, with no invented playback position.
     private var discoveryShelf: some View {
-        let cards = Array(channelApps.prefix(2))
+        let cards = Array(channelApps.prefix(viewport.cardCount))
         return VStack(alignment: .leading, spacing: 8) {
             Text("Explore").font(.title3.bold()).foregroundStyle(ObsidianGlass.primaryText)
-            // The tilt projects past each card's frame, so keep the pair inside the screen margins
-            // and apart; a single card stays half-width instead of overflowing the screen.
+            // The tilt projects past each card's frame, so keep the cards inside the screen margins
+            // and apart; a single card stays one column wide instead of overflowing the screen.
             HStack(spacing: 26) {
                 ForEach(cards, id: \.id) { app in
                     let first = app.id == cards.first?.id
@@ -1149,7 +1242,9 @@ struct HomeScreen: View {
                     .spatialCard(side,
                                  tint: PlatformAccentProvider.color(for: app.id))
                 }
-                if cards.count == 1 { Color.clear.aspectRatio(1.55, contentMode: .fit).accessibilityHidden(true) }
+                ForEach(cards.count..<viewport.cardCount, id: \.self) { _ in
+                    Color.clear.aspectRatio(1.55, contentMode: .fit).accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, 10)
         }
@@ -1202,7 +1297,7 @@ struct HomeScreen: View {
                             #endif
                             .spatialCard(SpatialCardSide(index: index), tint: PlatformAccentProvider.color(for: item.platformID))
                             .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                            .containerRelativeFrame(.horizontal, count: 2, span: 1, spacing: 24)
+                            .containerRelativeFrame(.horizontal, count: viewport.cardCount, span: 1, spacing: 24)
                         }
                     }
                 }
@@ -1560,7 +1655,7 @@ private struct SavedCollectionsHomeSection: View {
     }
 }
 
-private struct FocusQuickStartSheet: View {
+struct FocusQuickStartSheet: View {
     @Environment(FocusSessionStore.self) private var focus
     @Environment(\.dismiss) private var dismiss
 
@@ -1621,5 +1716,14 @@ private struct SapphireStatusButton: ButtonStyle {
             .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+extension HomeProtectionSummary {
+    @MainActor static func current(_ settings: [PlatformSetting], rules ruleStore: RuleStore) -> Self {
+        HomeProtectionSummary(settings.filter(\.isEnabled).map { setting in
+            let toggles = ruleStore.toggles(for: setting.platformID)
+            return .init(on: toggles.count { setting.ruleToggles[$0.key] ?? $0.defaultOn }, total: toggles.count)
+        })
     }
 }

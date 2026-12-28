@@ -1,6 +1,9 @@
 import SwiftData
 import SwiftUI
 import WebKit
+#if os(iOS)
+import MediaPlayer
+#endif
 #if os(iOS) && canImport(AVKit)
 import AVKit
 #endif
@@ -13,6 +16,8 @@ import UIKit
 /// The same view is the mini-player: shrinking only changes its frame, so the web view,
 /// and whatever it's playing, carries on.
 struct PlatformScreen: View {
+    @Environment(\.sapphireViewport) private var viewport
+    @Environment(\.layoutDirection) private var direction
     let platform: Platform
     /// A page to open instead of the platform's home, such as a recommended search.
     var startURL: URL? = nil
@@ -612,7 +617,8 @@ struct PlatformScreen: View {
                 keyboard: isKeyboardVisible,
                 largeText: dynamicTypeSize.isAccessibilitySize,
                 footerShowsLabels: footerShowsLabels,
-                safeAreaBottom: footerSafeAreaBottom
+                safeAreaBottom: footerSafeAreaBottom,
+                viewport: viewport, rightToLeft: direction == .rightToLeft
             )
             let miniSize = window.video
             // Keep QuietFeed's native browser controls available during normal browsing.
@@ -930,7 +936,7 @@ struct PlatformScreen: View {
             // nothing rather than a clipped slice of the page; audio is unaffected.
             .opacity(docked && dockState == nil ? 0 : 1)
             .position(docked
-                      ? CGPoint(x: geo.size.width / 2, y: geo.size.height - window.insets.bottom - window.dock.height / 2)
+                      ? window.dockCenter
                       : minimized
                       ? miniCenter(in: geo.size, window: window, dragging: miniDrag)
                       : CGPoint(x: geo.size.width / 2, y: geo.size.height / 2))
@@ -3106,18 +3112,23 @@ private struct MusicDock: View {
                 let layout = window.stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
                 layout {
                     trackButton
-                    if waveformInline {
+                    if waveformInline && !window.besideFooter {
                         HolographicWaveform(playing: state.playing).frame(width: 96, height: 36)
                     }
                     HStack(spacing: 0) {
                         control("backward.fill", "Previous track", .previous).disabled(!state.previous)
                         playButton
                         control("forward.fill", "Next track", .next).disabled(!state.next)
+                        #if os(iOS)
+                        if window.dock.width >= 660 {
+                            MusicVolume().frame(width: 112, height: 32).padding(.horizontal, 8)
+                        }
+                        #endif
                         closeButton
                     }
                 }
             }
-            if state.duration.isFinite && state.duration > 0 && !window.compact {
+            if state.duration.isFinite && state.duration > 0 && !window.compact && !window.besideFooter {
                 HStack(spacing: 8) {
                     if window.showsTimes { Text(NowPlayingFormat.time(min(safePosition, state.duration))) }
                     if state.seekable {
@@ -3220,6 +3231,13 @@ private struct MusicDock: View {
         }.accessibilityLabel(Text(label))
     }
 }
+
+#if os(iOS)
+private struct MusicVolume: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView { MPVolumeView(frame: .zero) }
+    func updateUIView(_ view: MPVolumeView, context: Context) {}
+}
+#endif
 
 private struct MusicDockSurface: ViewModifier {
     let accent: Color

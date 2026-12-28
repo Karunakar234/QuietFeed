@@ -703,6 +703,8 @@ struct SapphireProfileBadge: View {
 }
 
 struct ObsidianHomeHeader: View {
+    @Environment(\.sapphireViewport) private var viewport
+    var modes: AnyView? = nil
     let isSearching: Bool
     @Binding var search: String
     let searchFocused: FocusState<Bool>.Binding
@@ -712,14 +714,20 @@ struct ObsidianHomeHeader: View {
 
     private var topRow: some View {
         HStack(spacing: Space.s8) {
-            Image("BrandMark")
-                .renderingMode(.original)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 38, height: 38)
-                .shadow(color: ObsidianGlass.restrainedShadow, radius: 4, y: 3)
-                .accessibilityHidden(true)
-            title.layoutPriority(1)
+            if viewport.mode != .sidebar {
+                Image("BrandMark")
+                    .renderingMode(.original)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 38, height: 38)
+                    .shadow(color: ObsidianGlass.restrainedShadow, radius: 4, y: 3)
+                    .accessibilityHidden(true)
+                title.layoutPriority(1)
+            }
+            if let modes {
+                Spacer(minLength: 0)
+                modes.frame(maxWidth: 500)
+            }
             Spacer(minLength: 0)
             HStack(spacing: Space.s4) {
                 circleButton(isSearching ? "xmark" : "magnifyingglass",

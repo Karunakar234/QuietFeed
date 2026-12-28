@@ -161,6 +161,44 @@ import Testing
         }
     }
 
+    @Test func homeLayoutUsesCurrentWindowAndAccessibilitySize() {
+        func mode(_ w: CGFloat, _ h: CGFloat, phone: Bool = false, accessible: Bool = false) -> SapphireViewport.Mode {
+            SapphireViewport(size: CGSize(width: w, height: h), phone: phone, accessible: accessible).mode
+        }
+        #expect(mode(393, 852, phone: true) == .stacked)
+        #expect(mode(780, 370, phone: true) == .phoneWide)
+        #expect(mode(834, 1194) == .tablet)
+        #expect(mode(1194, 834) == .sidebar)
+        #expect(mode(860, 690) == .tablet)
+        #expect(mode(504, 834) == .stacked)
+        #expect(mode(1194, 834, accessible: true) == .stacked)
+    }
+
+    @Test func musicClearsNavigationOnBothReadingDirections() {
+        for size in [CGSize(width: 640, height: 320), CGSize(width: 852, height: 393),
+                     CGSize(width: 834, height: 1194), CGSize(width: 1194, height: 834)] {
+            let viewport = SapphireViewport(size: size, phone: size.height < 500, accessible: false)
+            for rtl in [false, true] {
+                let window = MiniPlayerLayout.Window(bounds: size, keyboard: false, largeText: false,
+                                                     viewport: viewport, rightToLeft: rtl)
+                let center = rtl ? size.width - window.dockCenter.x : window.dockCenter.x
+                #expect(center - window.dock.width / 2 >= viewport.sidebarWidth)
+                #expect(center + window.dock.width / 2 <= size.width)
+                #expect(window.dockCenter.y + window.dock.height / 2 <= size.height)
+                if viewport.phoneWide {
+                    #expect(window.besideFooter)
+                    #expect(center + window.dock.width / 2 < size.width / 2)
+                    #expect(window.dock.height == UnifiedFooterMetrics.compactHeight)
+                } else if viewport.mode == .tablet {
+                    #expect(window.dockCenter.y + window.dock.height / 2 <= size.height - window.insets.bottom)
+                }
+                let keyboard = MiniPlayerLayout.Window(bounds: size, keyboard: true, largeText: false,
+                                                       viewport: viewport, rightToLeft: rtl)
+                #expect(!keyboard.besideFooter)
+            }
+        }
+    }
+
     @Test func playerFitsResizedWindows() {
         let widths: [CGFloat] = [140, 320, 390, 507, 768, 1024, 1366]
         let heights: [CGFloat] = [100, 216, 320, 812, 1024]

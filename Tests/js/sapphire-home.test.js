@@ -19,7 +19,7 @@ test('Sapphire Home and Settings share independent defaults for previously hidde
 
 test('Home places the hero above the launcher and keeps legacy lists behind All apps', () => {
   const body = home.slice(home.indexOf('ObsidianHomeHeader('),home.indexOf('// The floating dock'));
-  assert.match(body,/if showHomeHero \{ sapphireHero \}\s+channelPicker\s+quickApps/);
+  assert.match(body,/if showHomeHero \{ sapphireHero\.frame[\s\S]*?if viewport.mode == \.stacked \{ channelPicker \}\s+quickApps/);
   assert.match(body,/if showAllApps \{\s+if showHomeFavorites \{ favoritesRow \}\s+allPlatformsSection\s+\} else if showHomeContinueWatching && !channelHistory.isEmpty \{\s+continueWatchingSection\s+\} else if !channelApps.isEmpty \{\s+discoveryShelf/);
   assert.equal(body.match(/allPlatformsSection/g)?.length,1);
   assert.equal(body.match(/favoritesRow/g)?.length,1);
@@ -84,7 +84,7 @@ test('Home defaults to live geometry and pauses the scene when hidden', () => {
   // Quality and lifecycle: still artwork for reduced effects, single frame for Reduce Motion, paused offscreen.
   assert.match(scene,/if reducedEffects \|\| thermal == \.critical \{ return \.still \}/);
   assert.match(scene,/if reduceMotion \|\| lowPower \|\| thermal == \.serious \{ return \.frozen \}/);
-  assert.match(scene,/running: active && visible && phase == \.active/);
+  assert.match(scene,/running: active && visible && isActiveTab && phase == \.active/);
   assert.match(scene,/onScrollVisibilityChange/);
   assert.match(scene,/view\.isPlaying = animate/);
   assert.match(scene,/motion\.stopDeviceMotionUpdates\(\)/);
@@ -127,12 +127,14 @@ test('Provider headers use crystal circles and a wordmark without dropping contr
   const prims = read('Theme/Primitives.swift');
   const caps = read('Web/PlatformCapabilities.swift');
   const platform = read('Screens/PlatformScreen.swift');
-  const bar = prims.slice(prims.indexOf('struct WebTopBar'), prims.indexOf('private var compactBar'));
-  assert.equal(bar.match(/\.crystalCircle\(enabled: !graphite\)/g)?.length, 3);
+  const bar = prims.slice(prims.indexOf('struct WebTopBar'), prims.indexOf('private var accountButton', prims.indexOf('private func crystalHeaderButton')));
+  assert.equal(bar.match(/^\s+crystalHeaderButton\("/gm)?.length, 3);
+  assert.match(bar,/\.crystalCircle\(enabled: !graphite\)\s+\.frame\(minWidth: Layout.minTap, minHeight: Layout.minTap\)/);
   // Order: provider controls, Search, provider profile, Close.
-  const order = ['ProviderHeaderButtons(buttons:', 'Button("Search', 'account on the page"', 'Button("Close'].map(s => bar.indexOf(s));
+  const order = ['ProviderHeaderButtons(buttons:', 'crystalHeaderButton("Search', 'account on the page"', 'crystalHeaderButton("Close'].map(s => bar.indexOf(s));
   assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])), order.join(','));
-  assert.match(caps,/floatingCapsuleIDs: Set<String> = \["netflix", "amazon_prime", "disney_plus", "facebook", "instagram"\]/);
+  assert.match(caps,/var treatment: Treatment = \.integrated/);
+  assert.match(caps,/var showsLocalAvatar = false/);
   assert.match(platform,/integrated: style.treatment == \.integrated/);
   assert.match(prims,/graphite \|\| !integrated/);
   // The wordmark is the provider name only; no account label sneaks in.
@@ -141,16 +143,15 @@ test('Provider headers use crystal circles and a wordmark without dropping contr
   assert.doesNotMatch(mark,/accountLabel/);
 });
 
-test('Provider docks use the Sapphire surface while keeping their items and classic YouTube dimensions', () => {
+test('Provider docks use shared dimensions and retain accessible selection', () => {
   const platform = read('Screens/PlatformScreen.swift');
-  const bar = platform.slice(platform.indexOf('private struct PlatformNavigationBar'), platform.indexOf('private struct PlatformSearchBar'));
-  assert.match(bar,/\.sapphireDock\(\)/);
-  assert.doesNotMatch(bar,/providerBarSurface\(graphite: true/);
-  assert.match(platform,/isClassicSize: usesClassicYouTubeChrome/);
-  assert.match(bar,/\.symbolVariant\(item\.isActive && !isClassicSize \? \.fill : \.none\)/);
-  // Selection stays announced; titles remain for VoiceOver even where icons stand alone.
-  assert.equal(bar.match(/accessibilityAddTraits\(item\.isActive \? \.isSelected : \[\]\)/g)?.length, 3);
-  assert.match(platform,/PlatformNavigationBar\(items: platformTabs,/);
+  const bar = read('Theme/UnifiedFooter.swift');
+  assert.match(platform,/UnifiedFooter\(items: platformTabs\)/);
+  assert.match(bar,/ForEach\(items\)/);
+  assert.match(bar,/UnifiedFooterMetrics.height\(showsLabels: showsLabels\)/);
+  assert.match(read('Theme/UnifiedFooterStyle.swift'),/content\.sapphireDock\(cornerRadius: radius\)/);
+  assert.match(bar,/accessibilityLabel\(item\.localizedTitle == nil \? Text\(item\.accessibilityTitle\) : item\.labelText\)/);
+  assert.match(bar,/accessibilityAddTraits\(item\.isActive \? \.isSelected : \[\]\)/);
 });
 
 test('Blocking shows a Sapphire shield hero driven by the real Focus state and charts recorded usage only', () => {
@@ -225,7 +226,7 @@ test('Home sheets, Facebook More and Automation use crystal symbols and glass wi
   const cards = read('Screens/HomeCards.swift');
   const more = read('Screens/FacebookMoreSheet.swift');
   const automation = read('Screens/AutomationCenterScreen.swift');
-  const focusSheet = home.slice(home.indexOf('private struct FocusQuickStartSheet'), home.indexOf('#Preview("Home: platforms by category")'));
+  const focusSheet = home.slice(home.indexOf('struct FocusQuickStartSheet'), home.indexOf('#Preview("Home: platforms by category")'));
   assert.match(focusSheet,/SapphireShieldHero\(progress: focus\.isActive \? 1 : \(focus\.isEnabled \? 0\.35 : 0\), active: focus\.isActive\)/);
   assert.match(focusSheet,/await focus\.start\(minutes: 25\)/);
   const notes = cards.slice(cards.indexOf('struct HomeNotificationsSheet'), cards.indexOf('struct HomeProfileSheet'));
@@ -241,14 +242,13 @@ test('Home sheets, Facebook More and Automation use crystal symbols and glass wi
   assert.doesNotMatch(automation,/\.orange/);
 });
 
-test('The main tab bar has five tabs so iPhone never moves one into the system More list (QF-UI-025)', () => {
+test('All six destinations stay reachable without a system More tab on iOS', () => {
   const root = read('App/RootView.swift');
-  const tabs = root.slice(root.indexOf('struct MainTabs'), root.indexOf('private struct ObsidianFloatingTabBar'));
-  assert.equal(tabs.match(/\bTab\("/g)?.length, 5);
-  assert.match(root,/enum AppTab: Hashable \{\s+case home, filters, blocking, stats, settings\s+\}/);
-  const bar = root.slice(root.indexOf('private struct ObsidianFloatingTabBar'));
-  assert.doesNotMatch(bar.slice(0, bar.indexOf('var body')),/\.library/);
-  // Library stays reachable as a sheet with its own Done.
+  const ios = root.slice(root.indexOf('private var pages:'),root.indexOf('#else',root.indexOf('private var pages:')));
+  assert.match(ios,/ForEach\(AppTab.allCases/);
+  assert.match(ios,/visited.contains\(tab\)/);
+  assert.doesNotMatch(ios,/TabView\(/);
+  assert.match(root,/case \.library: NavigationStack \{ SavedLibraryScreen\(\)/);
   const library = read('Screens/UniversalLibraryScreen.swift');
   assert.match(library,/ToolbarItem\(placement: \.topBarLeading\) \{\s+Button\("Done"\) \{ dismiss\(\) \}/);
   assert.match(home,/case \.library, \.librarySearch:\s+searchCollection = nil\s+showSavedLibrary = true/);
@@ -457,20 +457,30 @@ test('Home gives the scrolling and fixed channel pickers independent selection a
   assert.match(picker, /selected \? \.isSelected : \[\]/);
 });
 
-test('Sapphire dock opens Library over the current tab and yields to playback', () => {
-  const root = read('App/RootView.swift');
-  const tabs = root.slice(root.indexOf('struct MainTabs'), root.indexOf('private struct ObsidianFloatingTabBar'));
-  const bar = root.slice(root.indexOf('private struct ObsidianFloatingTabBar'));
-  assert.match(tabs, /\.sheet\(isPresented: \$showDockLibrary\) \{\s*NavigationStack \{ SavedLibraryScreen\(\) \}/);
-  assert.match(tabs, /\.onChange\(of: isCovered\)[\s\S]*if covered \{ showDockLibrary = false \}/);
-  assert.match(tabs, /if !isKeyboardVisible && !isCovered \{\s*ObsidianFloatingTabBar\(selection: \$selection, openLibrary: \{ showDockLibrary = true \}\)/);
-  assert.deepEqual([...bar.matchAll(/(?:tab\(\.\w+, |label\()"(\w+)"/g)].map(m => m[1]),
+test('Sidebar and dock share the same navigation actions and yield to playback', () => {
+  const tabs = read('App/RootView.swift');
+  const bar = read('Theme/UnifiedFooter.swift');
+  assert.deepEqual([...tabs.matchAll(/footerItem\(\.\w+, title: "(\w+)"/g)].map(m => m[1]),
                    ['Home', 'Filters', 'Blocking', 'Stats', 'Library', 'Settings']);
-  assert.match(bar, /Button\(action: openLibrary\)/);
-  assert.match(bar, /controls\.sapphireDock/);
-  assert.match(bar, /reduceMotion \|\| plain \? nil/);
-  assert.match(bar, /minWidth: Layout.minTap/);
-  assert.match(bar, /\.accessibilityAddTraits\(active \? \.isSelected : \[\]\)/);
+  assert.match(tabs,/if viewport.mode == \.sidebar && !isCovered \{\s+SapphireSidebar\(items: footerItems/);
+  assert.match(tabs,/if !isKeyboardVisible && !isCovered && viewport.mode != \.sidebar \{\s+UnifiedFooter\(items: footerItems\)/);
+  for (const source of [tabs, bar]) {
+    assert.match(source,/Button\(action: item.action\)/);
+    assert.match(source,/\.accessibilityAddTraits\(item\.isActive \? \.isSelected : \[\]\)/);
+  }
+  assert.match(bar,/reduceMotion \|\| usesPlainSurface \? nil/);
+  assert.match(bar,/minWidth: UnifiedFooterMetrics.minimumTouchTarget/);
+});
+
+test('Adaptive Home exposes the live preview, audio history and a single persistent provider overlay', () => {
+  const root = read('App/RootView.swift');
+  assert.match(home,/Label\("3D Preview", systemImage: "cube.transparent.fill"\)/);
+  assert.match(home,/let split = viewport.phoneWide && showHomeHero && !highlightsCollapsed && !showAllApps/);
+  assert.match(home,/Channel.listen.includes\(.*platformID\)[\s\S]*?ForEach\(tracks\)[\s\S]*?openHistory\(item\)/);
+  assert.match(home,/count: viewport.cardCount, span: 1/);
+  assert.equal(root.match(/PlatformScreen\(platform: platform/g)?.length,1);
+  assert.match(root,/\.id\(session.openID\)/);
+  assert.doesNotMatch(root + home,/\.id\(viewport/);
 });
 
 test('Reduce Motion freezes the live hero as one fixed render, and Home shelf sheets close with Done', () => {

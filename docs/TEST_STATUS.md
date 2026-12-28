@@ -1,5 +1,9 @@
 # Test Status
 
+## Adaptive Sapphire Home (2026-12-27)
+
+Ran `node --test Tests/js/sapphire-home.test.js` with pinned assets. The initial run passed 33 of 38 checks. Updated stale assertions for the active-tab scene gate, shared header controls, integrated header treatment, unified navigation and Library. The revised suite passed 39 of 39 checks. `git diff --check` passed. Native tests and simulator checks remain pending.
+
 ## YouTube fullscreen rotate button (2026-12-27)
 
 - **Build:** the app built.
