@@ -1,5 +1,9 @@
 # Test Status
 
+## RTL semantic mini-player corners (2026-12-29)
+
+Persisted mini-player corners now interpret leading/trailing according to the current layout direction. RTL placement and drag selection use the trailing physical side for “leading,” while LTR behavior is unchanged. The native-ownership JavaScript suite covers the source contract; RTL device verification remains pending.
+
 ## Persistent accessible mini-player position (2026-12-29)
 
 Mini-player corner changes now persist per provider and restore on the next visit, for both drag and the VoiceOver “Move to next corner” action. The native-ownership JavaScript suite covers the persistence contract; native lifecycle and accessibility execution remain pending.

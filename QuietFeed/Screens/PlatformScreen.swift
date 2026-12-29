@@ -1997,7 +1997,10 @@ struct PlatformScreen: View {
         let insets = window.insets
         let halfWidth = window.video.width / 2
         let halfHeight = window.video.height / 2
-        let x = miniCorner.isLeading ? insets.leading + halfWidth : bounds.width - insets.trailing - halfWidth
+        let leadingIsLeft = direction == .leftToRight
+        let x = miniCorner.isLeading == leadingIsLeft
+            ? insets.leading + halfWidth
+            : bounds.width - insets.trailing - halfWidth
         let y = miniCorner.isTop ? insets.top + halfHeight : bounds.height - insets.bottom - halfHeight
         return MiniPlayerLayout.clampedCenter(
             CGPoint(x: x + offset.width, y: y + offset.height),
@@ -2027,7 +2030,9 @@ struct PlatformScreen: View {
                 let settle = {
                     let midY = (window.insets.top + bounds.height - window.insets.bottom) / 2
                     miniCorner = MiniCorner(isTop: landing.y < midY,
-                                            isLeading: landing.x < bounds.width / 2)
+                                            isLeading: direction == .leftToRight
+                                                ? landing.x < bounds.width / 2
+                                                : landing.x > bounds.width / 2)
                     miniDrag = .zero
                 }
                 if reduceMotion {

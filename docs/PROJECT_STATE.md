@@ -1,5 +1,9 @@
 # Project State
 
+## RTL semantic mini-player corners (2026-12-29)
+
+Mini-player corner persistence now stores semantic leading/trailing positions and maps them to the correct physical side in RTL and LTR layouts. Dragging and VoiceOver corner cycling therefore restore consistently across language direction changes.
+
 ## Persistent accessible mini-player position (2026-12-29)
 
 The mini-player now remembers its selected corner separately for each provider, so returning to a provider preserves the person’s layout choice. This applies equally to touch dragging and the accessible corner action; device lifecycle validation remains open.
