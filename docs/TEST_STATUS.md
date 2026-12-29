@@ -1,5 +1,9 @@
 # Test Status
 
+## Accessible mini-player corner control (2026-12-29)
+
+The floating video mini-player now exposes its current corner and a VoiceOver action to move clockwise through all four corners, preserving the existing drag behavior for touch users. The native-ownership JavaScript suite passed 14/14. Native UI execution and VoiceOver device verification remain pending.
+
 ## QF-247 post-play tab-handoff guard (2026-12-29)
 
 Added a build-free native ownership regression asserting that asynchronous interruption recovery rechecks parking, active-tab handoff, a new interruption, generation and URL after page-side play returns. The native-ownership JavaScript suite passed 13/13. Native Swift/device execution remains pending.

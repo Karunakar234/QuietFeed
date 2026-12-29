@@ -61,6 +61,14 @@ test('QF-247 interruption resume rechecks tab handoff after async play', () => {
   assert.match(guard, /self\.webView\.url == interruptedURL/);
 });
 
+test('QF-ACCESS mini-player exposes an accessible corner reposition action', () => {
+  const mini = body(platformScreen, 'private func miniControls(size:', '\n    private var miniControlBar');
+  assert.ok(mini.includes('.accessibilityValue("Position: \\(miniCorner.accessibilityLabel)")'));
+  assert.match(mini, /accessibilityAction\(named: "Move to next corner"\)/);
+  assert.match(platformScreen, /var next: MiniCorner/);
+  assert.match(platformScreen, /withAnimation\(Motion\.gentle, update\)/);
+});
+
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {
   const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');

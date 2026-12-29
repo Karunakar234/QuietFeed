@@ -1,5 +1,9 @@
 # Project State
 
+## Accessible mini-player corner control (2026-12-29)
+
+VoiceOver and Switch Control can now reposition the floating video mini-player through an explicit “Move to next corner” action. The control reports its current top/bottom and leading/trailing position; touch dragging remains unchanged. Physical VoiceOver verification remains open.
+
 ## QF-247 post-play tab-handoff guard (2026-12-29)
 
 Interruption recovery now rejects a late page-side play result if a tab opens, the page parks, a new interruption begins, or the recovery generation/URL changes while the promise is pending. This closes a replacement-page ownership race; physical interruption and signed-in provider validation remain open.

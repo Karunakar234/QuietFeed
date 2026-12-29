@@ -137,6 +137,19 @@ struct PlatformScreen: View {
     private struct MiniCorner: Equatable {
         var isTop = false
         var isLeading = false
+
+        var next: MiniCorner {
+            switch (isTop, isLeading) {
+            case (true, true): return MiniCorner(isTop: true, isLeading: false)
+            case (true, false): return MiniCorner(isTop: false, isLeading: false)
+            case (false, false): return MiniCorner(isTop: false, isLeading: true)
+            case (false, true): return MiniCorner(isTop: true, isLeading: true)
+            }
+        }
+
+        var accessibilityLabel: String {
+            "\(isTop ? "Top" : "Bottom") \(isLeading ? "leading" : "trailing")"
+        }
     }
 
     /// The platform switches enabled on the Filters screen.
@@ -1860,9 +1873,18 @@ struct PlatformScreen: View {
             .buttonStyle(.plain)
             .accessibilityElement()
             .accessibilityLabel("\(platform.name) video mini player")
-            .accessibilityHint("Double-tap to show controls. Drag to reposition.")
+            .accessibilityValue("Position: \(miniCorner.accessibilityLabel)")
+            .accessibilityHint("Double-tap to show controls. Use Move to next corner to reposition.")
             .accessibilityAction(named: "Expand") { expand() }
             .accessibilityAction(named: "Close") { close() }
+            .accessibilityAction(named: "Move to next corner") {
+                let update = { miniCorner = miniCorner.next }
+                if reduceMotion {
+                    update()
+                } else {
+                    withAnimation(Motion.gentle, update)
+                }
+            }
             .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
 
             if miniControlsShown {
