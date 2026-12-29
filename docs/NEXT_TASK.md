@@ -3,7 +3,7 @@
 ## Verify the playback ownership fixes and current landscape release (2026-12-28)
 
 1. Done 2026-12-28 at `d08b302`: the five native suites passed 68/68 on the Xcode host (see TEST_STATUS.md).
-2. On iPhone, verify YouTube single-video and Mix/playlist landscape controls after a33a4e4 and d792427, including portrait return, fullscreen, Back and a panel the person reopens. During delayed panel load, navigate to another video/playlist and confirm the old request does not collapse the new panel.
+2. Simulator pass recorded 2026-12-28 at `57dd5f0` (TEST_STATUS.md); still needed on a physical iPhone with video playing. On iPhone, verify YouTube single-video and Mix/playlist landscape controls after a33a4e4 and d792427, including portrait return, fullscreen, Back and a panel the person reopens. During delayed panel load, navigate to another video/playlist and confirm the old request does not collapse the new panel.
 3. QF-249 remains open: capture sanitized live ytmusic-player-bar structure while a song plays in the iPhone layout, signed out and signed in. Fix selectors only from observed evidence, then check minimize, restore after closing another provider, play/pause and expand. The ambiguous-title ownership fix is separate and is not proof that live inspection now works.
 4. Run the QF-247 physical-device checklist in modules/PLAYBACK.md: calls, Siri, alarms, headphones, background/locked playback, deliberate pause and settings. Verify superseded recovery does not report a failure or pause a replacement player.
 5. Check shared music/footer geometry on iPhone landscape, both iPad orientations and Split View with keyboard, Dynamic Type, RTL, VoiceOver and Reduce Transparency. Keep the current native geometry tests and visual acceptance separate.
