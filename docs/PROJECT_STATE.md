@@ -1,5 +1,9 @@
 # Project State
 
+## Accessible music transport state (2026-12-29)
+
+The music dock now exposes its current Playing/Paused state and the corresponding Play/Pause hint through the existing transport button, improving VoiceOver and Switch Control clarity without changing provider commands.
+
 ## Accessible mini-player corner control (2026-12-29)
 
 VoiceOver and Switch Control can now reposition the floating video mini-player through an explicit “Move to next corner” action. The control reports its current top/bottom and leading/trailing position; touch dragging remains unchanged. Physical VoiceOver verification remains open.

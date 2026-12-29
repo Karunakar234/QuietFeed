@@ -69,6 +69,13 @@ test('QF-ACCESS mini-player exposes an accessible corner reposition action', () 
   assert.match(platformScreen, /withAnimation\(Motion\.gentle, update\)/);
 });
 
+test('QF-ACCESS music dock exposes current play state to assistive controls', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  const play = body(dock, 'private var playButton:', '\n    private var closeButton:');
+  assert.match(play, /accessibilityValue\(state\.playing \? "Playing" : "Paused"\)/);
+  assert.match(play, /accessibilityHint\(state\.playing \? "Double-tap to pause" : "Double-tap to play"\)/);
+});
+
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {
   const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');

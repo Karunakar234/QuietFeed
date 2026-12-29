@@ -1,5 +1,9 @@
 # Test Status
 
+## Accessible music transport state (2026-12-29)
+
+The music dock Play/Pause control now reports Playing or Paused and gives the matching activation hint to assistive technologies. The native-ownership JavaScript suite covers the source contract; native VoiceOver execution remains pending.
+
 ## Accessible mini-player corner control (2026-12-29)
 
 The floating video mini-player now exposes its current corner and a VoiceOver action to move clockwise through all four corners, preserving the existing drag behavior for touch users. The native-ownership JavaScript suite passed 14/14. Native UI execution and VoiceOver device verification remain pending.

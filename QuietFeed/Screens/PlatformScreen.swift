@@ -3274,6 +3274,8 @@ private struct MusicDock: View {
         control(state.playing ? "pause.fill" : "play.fill", state.playing ? "Pause" : "Play", .toggle)
             .foregroundStyle(.white)
             .background(ObsidianGlass.cyan.gradient, in: Circle())
+            .accessibilityValue(state.playing ? "Playing" : "Paused")
+            .accessibilityHint(state.playing ? "Double-tap to pause" : "Double-tap to play")
     }
 
     private var closeButton: some View {
