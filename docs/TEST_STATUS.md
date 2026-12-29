@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-249 live public YouTube Music structure (2026-12-29)
+
+In a signed-out public browser session, a playing YouTube Music track exposed `ytmusic-player-bar` with one visible `.title`, one `.byline`, `#play-pause-button`, `.previous-button` and `.next-button`. A sanitized fixture matching that observed structure now passes the actual `PlayerAction.js` bridge: inspection returns title, artist, playing state and a token, and toggle accepts that token. This is evidence for the public desktop DOM only; it does not prove the iOS WKWebView structure, signed-in behavior or restored mini-player flow. QF-249 remains open for a signed-in iPhone capture and restore checklist.
+
 ## Playback ownership and landscape release, native suites (2026-12-28)
 
 - **Commit:** `d08b302` on the Xcode host, iPhone 18 Pro simulator (iOS 27.2).

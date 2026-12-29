@@ -1,5 +1,9 @@
 # Project State
 
+## QF-249 public player structure captured (2026-12-29)
+
+The signed-out public YouTube Music player currently exposes a single `ytmusic-player-bar` with `.title`, `.byline`, `#play-pause-button`, `.previous-button` and `.next-button`. The existing bridge selectors match this structure; a sanitized fixture now verifies inspection and toggle ownership. This does not establish iOS WKWebView or signed-in behavior, so the physical restore flow remains open.
+
 ## Playback ownership fixes (2026-12-28)
 
 Music controls now reject competing track titles even when Media Session still supplies metadata. Interruption recovery revalidates the page, source and sole eligible media element after an asynchronous play result; superseded attempts stop without retrying or publishing a paused state for replacement playback. Playlist-collapse polling now stops on navigation. These changes have local JavaScript regression coverage; live YouTube Music inspection (QF-249), phone calls, native tests and iPad acceptance remain open. The landscape footer review found no proven width defect at the existing 640 pt threshold; two geometry regression tests were added, not run on this Linux host.

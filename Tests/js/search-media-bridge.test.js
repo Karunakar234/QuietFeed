@@ -4275,3 +4275,26 @@ test('QF-235 unique search dialog field remains valid beside retained header fie
   assert.deepEqual(Array.from(w.document.querySelectorAll('input'),el=>el.value),['header','old','term']);
 });
 
+
+
+// QF-249: sanitized structure observed on the public YouTube Music player page
+// (2026-12-29). Keep the provider's custom elements and class/ID ownership, but
+// omit artwork URLs, account data and the actual song identity.
+test('QF-249 observed YouTube Music player-bar markup yields a stable dock state', async t => {
+  const w = page(`
+    <ytmusic-player-bar role="toolbar" aria-label="Player bar">
+      <yt-icon-button class="previous-button" title="Previous"><button aria-label="Previous"></button></yt-icon-button>
+      <yt-icon-button id="play-pause-button" class="play-pause-button" title="Pause"><button aria-label="Pause"></button></yt-icon-button>
+      <yt-icon-button class="next-button" title="Next"><button aria-label="Next"></button></yt-icon-button>
+      <yt-formatted-string class="title" role="heading">Observed track</yt-formatted-string>
+      <yt-formatted-string class="byline"><a href="channel/observed">Observed artist</a></yt-formatted-string>
+    </ytmusic-player-bar>
+  `, 'https://music.youtube.com/watch?v=observed&list=RDAMVMobserved');
+  t.after(() => w.close());
+  const state = JSON.parse(await command(w, 'youtube_music', 'inspect'));
+  assert.equal(state.title, 'Observed track');
+  assert.equal(state.artist, 'Observed artist');
+  assert.equal(state.playing, true);
+  assert.ok(state.token);
+  assert.equal(await command(w, 'youtube_music', 'toggle', 0, state.token), 'ok');
+});
