@@ -1,5 +1,9 @@
 # Project State
 
+## Playback bridge regression pass (2026-12-29)
+
+The playback-focused JavaScript suites pass 893/893 after the QF-249 public YouTube Music fixture and playlist-navigation ownership guard. This validates page-side ownership and bundled-script integrity only; native, signed-in and physical-device playback remain open.
+
 ## QF-249 public player structure captured (2026-12-29)
 
 The signed-out public YouTube Music player currently exposes a single `ytmusic-player-bar` with `.title`, `.byline`, `#play-pause-button`, `.previous-button` and `.next-button`. The existing bridge selectors match this structure; a sanitized fixture now verifies inspection and toggle ownership. This does not establish iOS WKWebView or signed-in behavior, so the physical restore flow remains open.

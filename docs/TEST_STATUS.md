@@ -1,5 +1,11 @@
 # Test Status
 
+## Playback bridge regression pass (2026-12-29)
+
+- **JavaScript:** `youtube-playlist-panel.test.js`, `playback-continuity.test.js`, `search-media-bridge.test.js` and `bundled-scripts.test.js` passed **893/893**.
+- Covered the QF-247 superseded-resume cases, QF-249 observed YouTube Music player-bar fixture, playlist navigation ownership, and bundled-script parsing/resource checks.
+- **Not run:** native Swift tests, simulator, physical iPhone, signed-in provider flows and iPad acceptance.
+
 ## QF-249 live public YouTube Music structure (2026-12-29)
 
 In a signed-out public browser session, a playing YouTube Music track exposed `ytmusic-player-bar` with one visible `.title`, one `.byline`, `#play-pause-button`, `.previous-button` and `.next-button`. A sanitized fixture matching that observed structure now passes the actual `PlayerAction.js` bridge: inspection returns title, artist, playing state and a token, and toggle accepts that token. This is evidence for the public desktop DOM only; it does not prove the iOS WKWebView structure, signed-in behavior or restored mini-player flow. QF-249 remains open for a signed-in iPhone capture and restore checklist.
