@@ -1,5 +1,12 @@
 # Test Status
 
+## Playback ownership and landscape release, native suites (2026-12-28)
+
+- **Commit:** `d08b302` on the Xcode host, iPhone 18 Pro simulator (iOS 27.2).
+- **Swift:** PlaybackContinuityTests (10), MediaPlaybackEngineTests (20), PlatformTabsTests (26), ProviderChromeLayoutTests (6) and UnifiedFooterMetricsTests (6, the footer suite; there is no `UnifiedFooterTests`) all passed, 68/68. The console log confirms the run.
+- **JS:** `youtube-playlist-panel`, `bundled-scripts` and `playback-continuity` passed 23/23.
+- **Not covered:** NEXT_TASK items 2–6 (physical iPhone, QF-249 live YouTube Music inspection, QF-247 device checklist, iPad/Split View geometry, LRA-101).
+
 ## YouTube landscape fill (2026-12-27)
 
 - **JS:** `in-window-fullscreen.test.js` + `bundled-scripts.test.js` passed 16/16.
