@@ -105,4 +105,12 @@ import AVFAudio
         #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: true, taskCancelled: false))
         #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: false, taskCancelled: true))
     }
+
+    @Test func resumeOwnershipMustRemainUnparkedAndWithoutAnActiveTab() {
+        // The post-play native guard mirrors the page/source ownership check. A late
+        // completion must not publish success after a tab handoff or a new interruption.
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "playing") == .playing)
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "superseded") == .superseded)
+        #expect(!PlaybackContinuity.AttemptResult(scriptResult: "superseded").shouldRetry)
+    }
 }

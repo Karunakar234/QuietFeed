@@ -1496,8 +1496,12 @@ final class WebModel: NSObject {
                 #endif
                 let raw = try? await self.webView.callAsyncJavaScript(Self.interruptionResumeScript,
                     arguments: [:], in: nil, contentWorld: .page)
-                guard !self.hasShutdown, self.audioRecoveryGeneration == generation,
-                      self.webView.url == interruptedURL else { return }
+                // A tab can open while the page-side play promise is pending. Treat that
+                // handoff as superseded just like navigation or parking; the replacement
+                // page must own its own transport rather than inheriting a late success.
+                guard !self.hasShutdown, !self.isParkedForAudioRecovery,
+                      self.audioRecoveryGeneration == generation, self.activeTab == nil,
+                      !self.systemAudioInterruptionActive, self.webView.url == interruptedURL else { return }
                 let result = PlaybackContinuity.AttemptResult(scriptResult: raw)
                 guard result != .superseded else { return }
                 if result == .playing {
