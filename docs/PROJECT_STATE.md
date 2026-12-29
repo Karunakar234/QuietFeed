@@ -1,5 +1,9 @@
 # Project State
 
+## Accessible immersive navigation repositioning (2026-12-29)
+
+VoiceOver and Switch Control can reposition the edge-to-edge Close control through an explicit corner action. Touch drag and the existing long-press page-actions menu remain available.
+
 ## RTL immersive navigation controls (2026-12-29)
 
 Immersive provider navigation controls now share the mini-player’s semantic RTL mapping. A persisted leading corner appears on the trailing physical edge in RTL, and drag snapping stores the correct semantic corner.

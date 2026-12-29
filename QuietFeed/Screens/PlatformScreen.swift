@@ -374,6 +374,7 @@ struct PlatformScreen: View {
                 platformName: platform.name,
                 accent: PlatformAccentProvider.color(for: platform.id),
                 onClose: { close() },
+                onMove: { moveEdgeControls(to: edgeCorner.next) },
                 closeMenu: AnyView(edgePageActions)
             )
             .position(x: rest.x + edgeDrag.width, y: rest.y + edgeDrag.height)
@@ -3067,6 +3068,7 @@ private struct FloatingControls: View {
     /// The platform's own colour, tinted into the glass so each app's controls carry it.
     var accent: Color? = nil
     let onClose: () -> Void
+    var onMove: (() -> Void)? = nil
     /// Offered as a long-press on Close when QuietFeed's capsule (and its page actions) is not shown.
     var closeMenu: AnyView? = nil
 
@@ -3076,6 +3078,9 @@ private struct FloatingControls: View {
                 button("xmark", label: "Close \(platformName)", action: onClose)
                     .contextMenu { if let closeMenu { closeMenu } }
                     .accessibilityHint(closeMenu == nil ? "" : "Touch and hold for page actions")
+                    .accessibilityAction(named: "Move to next corner") {
+                        onMove?()
+                    }
             }
         }
         .padding(.vertical, Space.s4)

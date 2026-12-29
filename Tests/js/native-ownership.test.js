@@ -81,6 +81,8 @@ test('QF-ACCESS mini-player exposes an accessible corner reposition action', () 
   assert.match(platformScreen, /isLeading: direction == \.leftToRight/);
   assert.match(platformScreen, /EdgeControlsPlacement\.center\(shownEdgeCorner, in: area\.size, rightToLeft: rtl\)/);
   assert.match(platformScreen, /EdgeControlsPlacement\.nearest\([\s\S]*rightToLeft: direction == \.rightToLeft/);
+  assert.match(platformScreen, /onMove: \{ moveEdgeControls\(to: edgeCorner\.next\) \}/);
+  assert.match(platformScreen, /accessibilityAction\(named: "Move to next corner"\)/);
 });
 
 test('QF-ACCESS music dock exposes current play state to assistive controls', () => {

@@ -1,5 +1,9 @@
 # Test Status
 
+## Accessible immersive navigation repositioning (2026-12-29)
+
+The edge-to-edge Close control now exposes the same “Move to next corner” accessibility action as the mini-player, so VoiceOver and Switch Control can reposition immersive navigation without relying on drag or a context menu. The native-ownership JavaScript suite covers the source contract; device accessibility execution remains pending.
+
 ## RTL immersive navigation controls (2026-12-29)
 
 Edge-to-edge Close/Back controls now map semantic leading/trailing positions to the correct physical side in RTL, including drag snapping and persisted corners. Added native geometry coverage and a source-level ownership assertion; device RTL verification remains pending.
