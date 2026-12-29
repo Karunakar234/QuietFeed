@@ -1,5 +1,9 @@
 # Test Status
 
+## Accessible music seek time (2026-12-29)
+
+The music dock seek control now reports the current position and total duration as a spoken range while preserving the existing token-validated seek command. The native-ownership JavaScript suite covers the source contract; native VoiceOver/device execution remains pending.
+
 ## QF-247 final failure ownership guard (2026-12-29)
 
 Interruption recovery now rechecks parking, active-tab handoff, interruption state, generation and URL before publishing the final resume failure/paused state. The native-ownership JavaScript suite covers both the post-play and final-failure guards; physical interruption testing remains pending.

@@ -83,6 +83,15 @@ test('QF-ACCESS music dock exposes current play state to assistive controls', ()
   assert.match(play, /accessibilityHint\(state\.playing \? "Double-tap to pause" : "Double-tap to play"\)/);
 });
 
+test('QF-ACCESS music seek control exposes a spoken time range', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  const seek = body(dock, 'Slider(value:', '\n                    } else {');
+  assert.match(seek, /accessibilityLabel\("Playback position"\)/);
+  assert.match(seek, /accessibilityValue\(/);
+  assert.match(seek, /NowPlayingFormat\.time\(min\(safePosition, state\.duration\)\)/);
+  assert.match(seek, /NowPlayingFormat\.time\(state\.duration\)/);
+});
+
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {
   const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');

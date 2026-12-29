@@ -3200,6 +3200,9 @@ private struct MusicDock: View {
                         }
                         .id(state.token)
                         .accessibilityLabel("Playback position")
+                        .accessibilityValue(
+                            "\(NowPlayingFormat.time(min(safePosition, state.duration))) of \(NowPlayingFormat.time(state.duration))"
+                        )
                     } else {
                         ProgressView(value: min(safePosition / state.duration, 1))
                     }

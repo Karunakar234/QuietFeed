@@ -1,5 +1,9 @@
 # Project State
 
+## Accessible music seek time (2026-12-29)
+
+VoiceOver now hears a music dock seek value such as “1:05 of 3:42” instead of only “Playback position.” The slider remains bound to the observed track token and existing seek ownership checks.
+
 ## QF-247 final failure ownership guard (2026-12-29)
 
 The last bounded resume attempt can no longer publish a paused/failure result after a replacement tab, parked page, new interruption or URL change takes ownership. This keeps diagnostics and playback state attached to the original page.
