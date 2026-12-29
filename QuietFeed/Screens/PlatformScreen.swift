@@ -368,7 +368,8 @@ struct PlatformScreen: View {
     /// The draggable floating Close control for edge-to-edge sites (kept out of `body` so it type-checks quickly).
     private var edgeControls: some View {
         GeometryReader { area in
-            let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
+            let rtl = direction == .rightToLeft
+            let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size, rightToLeft: rtl)
             FloatingControls(
                 platformName: platform.name,
                 accent: PlatformAccentProvider.color(for: platform.id),
@@ -383,7 +384,9 @@ struct PlatformScreen: View {
                     .onEnded { value in
                         let landing = CGPoint(x: rest.x + value.predictedEndTranslation.width,
                                               y: rest.y + value.predictedEndTranslation.height)
-                        moveEdgeControls(to: EdgeControlsPlacement.nearest(to: landing, in: area.size))
+                        moveEdgeControls(to: EdgeControlsPlacement.nearest(
+                            to: landing, in: area.size, rightToLeft: direction == .rightToLeft
+                        ))
                     }
             )
         }
@@ -3146,13 +3149,18 @@ enum EdgeControlsPlacement {
 
     static func defaultsKey(_ platformID: String) -> String { "edgeControlsCorner.\(platformID)" }
 
-    static func center(_ corner: Corner, in bounds: CGSize) -> CGPoint {
-        CGPoint(x: corner.isLeading ? margin + size.width / 2 : bounds.width - margin - size.width / 2,
-                y: corner.isTop ? size.height / 2 : bounds.height - bottomClearance - size.height / 2)
+    static func center(_ corner: Corner, in bounds: CGSize, rightToLeft: Bool = false) -> CGPoint {
+        let physicalLeading = rightToLeft ? !corner.isLeading : corner.isLeading
+        return CGPoint(x: physicalLeading ? margin + size.width / 2 : bounds.width - margin - size.width / 2,
+                       y: corner.isTop ? size.height / 2 : bounds.height - bottomClearance - size.height / 2)
     }
 
-    static func nearest(to point: CGPoint, in bounds: CGSize) -> Corner {
-        Corner(isTop: point.y < bounds.height / 2, isLeading: point.x < bounds.width / 2)
+    static func nearest(to point: CGPoint, in bounds: CGSize, rightToLeft: Bool = false) -> Corner {
+        let physicalLeading = point.x < bounds.width / 2
+        return Corner(
+            isTop: point.y < bounds.height / 2,
+            isLeading: rightToLeft ? !physicalLeading : physicalLeading
+        )
     }
 }
 

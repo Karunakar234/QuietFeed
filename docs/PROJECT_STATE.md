@@ -1,5 +1,9 @@
 # Project State
 
+## RTL immersive navigation controls (2026-12-29)
+
+Immersive provider navigation controls now share the mini-player’s semantic RTL mapping. A persisted leading corner appears on the trailing physical edge in RTL, and drag snapping stores the correct semantic corner.
+
 ## RTL semantic mini-player corners (2026-12-29)
 
 Mini-player corner persistence now stores semantic leading/trailing positions and maps them to the correct physical side in RTL and LTR layouts. Dragging and VoiceOver corner cycling therefore restore consistently across language direction changes.

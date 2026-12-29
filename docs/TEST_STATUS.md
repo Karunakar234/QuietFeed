@@ -1,5 +1,9 @@
 # Test Status
 
+## RTL immersive navigation controls (2026-12-29)
+
+Edge-to-edge Close/Back controls now map semantic leading/trailing positions to the correct physical side in RTL, including drag snapping and persisted corners. Added native geometry coverage and a source-level ownership assertion; device RTL verification remains pending.
+
 ## RTL semantic mini-player corners (2026-12-29)
 
 Persisted mini-player corners now interpret leading/trailing according to the current layout direction. RTL placement and drag selection use the trailing physical side for “leading,” while LTR behavior is unchanged. The native-ownership JavaScript suite covers the source contract; RTL device verification remains pending.
