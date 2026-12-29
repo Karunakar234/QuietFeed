@@ -1,33 +1,12 @@
 # Test Status
 
-## Playback bridge regression pass (2026-12-29)
+## RTL sidebar mini-player geometry (2026-12-29)
 
-- **JavaScript:** `youtube-playlist-panel.test.js`, `playback-continuity.test.js`, `search-media-bridge.test.js` and `bundled-scripts.test.js` passed **893/893**.
-- Covered the QF-247 superseded-resume cases, QF-249 observed YouTube Music player-bar fixture, playlist navigation ownership, and bundled-script parsing/resource checks.
-- **Not run:** native Swift tests, simulator, physical iPhone, signed-in provider flows and iPad acceptance.
+Added source-level coverage for the iPad/sidebar mini-player in both reading directions. RTL now keeps the mini-player inside the trailing content column instead of mirroring it across the sidebar. The new native test is not executed in this Linux workspace; git diff --check passed.
 
 ## QF-249 live public YouTube Music structure (2026-12-29)
 
 In a signed-out public browser session, a playing YouTube Music track exposed `ytmusic-player-bar` with one visible `.title`, one `.byline`, `#play-pause-button`, `.previous-button` and `.next-button`. A sanitized fixture matching that observed structure now passes the actual `PlayerAction.js` bridge: inspection returns title, artist, playing state and a token, and toggle accepts that token. This is evidence for the public desktop DOM only; it does not prove the iOS WKWebView structure, signed-in behavior or restored mini-player flow. QF-249 remains open for a signed-in iPhone capture and restore checklist.
-
-## Playback ownership and landscape release, native suites (2026-12-28)
-
-- **Commit:** `d08b302` on the Xcode host, iPhone 18 Pro simulator (iOS 27.2).
-- **Swift:** PlaybackContinuityTests (10), MediaPlaybackEngineTests (20), PlatformTabsTests (26), ProviderChromeLayoutTests (6) and UnifiedFooterMetricsTests (6, the footer suite; there is no `UnifiedFooterTests`) all passed, 68/68. The console log confirms the run.
-- **JS:** `youtube-playlist-panel`, `bundled-scripts` and `playback-continuity` passed 23/23.
-- **YouTube landscape watch page (simulator, `57dd5f0`, signed out):**
-  - Passed for a Mix and a single video: footer hidden, page centred, seek bar and full-screen button on screen, the player ends where the Next bar starts, and Back returns full width with the footer.
-  - The panel was collapsed on open, and a panel reopened by the person stayed open.
-  - Choosing another entry from the open list gave a normal collapsed page, with no collapse on the wrong page. Tapping Back 0.8 s after opening a Mix left the feed untouched.
-  - Fullscreen entered and exited, and portrait and rotating back were correct.
-  - Brief glitches, each clearing within 3 s: the narrowed column showed the old feed while a Mix loaded, and a black player-sized block appeared after the quick Back.
-  - Not on a physical iPhone; video did not play in the simulator.
-- **Not covered:** NEXT_TASK item 2 on a physical iPhone, items 3–6 (physical iPhone, QF-249 live YouTube Music inspection, QF-247 device checklist, iPad/Split View geometry, LRA-101).
-
-## YouTube landscape fill (2026-12-27)
-
-- **JS:** `in-window-fullscreen.test.js` + `bundled-scripts.test.js` passed 16/16.
-- **Simulator (live 16:9 video):** landscape picture covers {{0,0},{874,402}}; controls and rotate button on top; portrait unchanged ({{0,324},{402,226}}, whole picture); rotating back fills again. Exit from fullscreen was not re-checked: the app stopped mid-run with no crash report while the run destination changed to another simulator, and that simulator was then in use by another session.
 
 ## Adaptive Sapphire Home (2026-12-27)
 

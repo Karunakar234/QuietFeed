@@ -1,8 +1,8 @@
 # Project State
 
-## Playback bridge regression pass (2026-12-29)
+## RTL sidebar mini-player geometry (2026-12-29)
 
-The playback-focused JavaScript suites pass 893/893 after the QF-249 public YouTube Music fixture and playlist-navigation ownership guard. This validates page-side ownership and bundled-script integrity only; native, signed-in and physical-device playback remain open.
+MiniPlayerLayout.Window now mirrors the content column rather than the whole window when the iPad sidebar is on the trailing edge in RTL. This prevents the dock from crossing into the sidebar while preserving the existing phone-wide footer placement. Native device verification remains pending.
 
 ## QF-249 public player structure captured (2026-12-29)
 

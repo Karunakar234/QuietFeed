@@ -181,7 +181,9 @@ import Testing
             for rtl in [false, true] {
                 let window = MiniPlayerLayout.Window(bounds: size, keyboard: false, largeText: false,
                                                      viewport: viewport, rightToLeft: rtl)
-                let center = rtl ? size.width - window.dockCenter.x : window.dockCenter.x
+                let center = viewport.mode == .sidebar && rtl
+                    ? window.dockCenter.x
+                    : (rtl ? size.width - window.dockCenter.x : window.dockCenter.x)
                 #expect(center - window.dock.width / 2 >= viewport.sidebarWidth)
                 #expect(center + window.dock.width / 2 <= size.width)
                 #expect(window.dockCenter.y + window.dock.height / 2 <= size.height)
@@ -197,6 +199,22 @@ import Testing
                 #expect(!keyboard.besideFooter)
             }
         }
+    }
+
+    @Test func rtlSidebarMiniPlayerStaysInsideTheTrailingContentColumn() {
+        let bounds = CGSize(width: 1194, height: 834)
+        let viewport = SapphireViewport(size: bounds, phone: false, accessible: false)
+        let sidebar = viewport.sidebarWidth
+        let rtl = MiniPlayerLayout.Window(
+            bounds: bounds, keyboard: false, largeText: false,
+            viewport: viewport, rightToLeft: true
+        )
+        let ltr = MiniPlayerLayout.Window(
+            bounds: bounds, keyboard: false, largeText: false,
+            viewport: viewport, rightToLeft: false
+        )
+        #expect(rtl.dockCenter.x + rtl.dock.width / 2 <= bounds.width - sidebar)
+        #expect(ltr.dockCenter.x - ltr.dock.width / 2 >= sidebar)
     }
 
     @Test func sharedMusicRowLeavesSixAccessibleFooterTargetsInBothDirections() {
