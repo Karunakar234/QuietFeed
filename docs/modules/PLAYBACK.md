@@ -1,5 +1,9 @@
 # Playback
 
+## Playback ownership fixes (2026-12-28)
+
+`PlayerAction.js` distinguishes missing title nodes from competing title nodes: only missing metadata can use Media Session fallback. `InterruptionResume.js` is the shipped resume attempt; after play resolves or rejects it rechecks page/source/eligible-player ownership. A `superseded` result returns from WebModel recovery without retry, failure diagnostics or a paused callback. Initial unavailable-player and ordinary rejected-play handling remain unchanged. This does not establish physical-device interruption recovery or resolve QF-249 live inspection.
+
 ## Fullscreen seeking (2026-12-26)
 
 [Fullscreen architecture](../FULLSCREEN_ARCHITECTURE.md) covers presentation ownership, reversible scrolling restrictions and device checks.
@@ -12,7 +16,7 @@ Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives already m
 
 **Ownership.** `WebModel` observes the audio session and resumes its own page; `PlayerSession` owns the retained-music stack (`suspendedMusic` → `close(restorePreviousMusic:)` → `unpark(resumeMusic:)`); `PlaybackStateMachine` holds phases. `PlaybackContinuity` (Web/PlaybackContinuity.swift) contains only the pure decisions and settings keys. No second coordinator was added.
 
-**Flow.** `didBecomeInactive` (system source) / legacy interruption began → latch, remember whether media was playing and on which page. `resumptionRecommendation` / legacy ended → `PlaybackContinuity.decision`, whose order is: was playing → system recommends resume → setting on → YouTube or YouTube Music → not parked or tab → same page. Then `resumeAfterInterruption` runs `interruptionResumeScript`, which returns `playing`, `rejected` or `unavailable`, up to 3 times. `didBecomeActive` clears a stale latch. Headphone removal (`oldDeviceUnavailable`) still pauses through `pauseForListeningBreak`, which invalidates every pending resume. Nothing resumes on the speaker by itself.
+**Flow.** `didBecomeInactive` (system source) / legacy interruption began → latch, remember whether media was playing and on which page. `resumptionRecommendation` / legacy ended → `PlaybackContinuity.decision`, whose order is: was playing → system recommends resume → setting on → YouTube or YouTube Music → not parked or tab → same page. Then `resumeAfterInterruption` runs `interruptionResumeScript`, which returns `playing`, `rejected`, `unavailable` or `superseded`, up to 3 times. `didBecomeActive` clears a stale latch. Headphone removal (`oldDeviceUnavailable`) still pauses through `pauseForListeningBreak`, which invalidates every pending resume. Nothing resumes on the speaker by itself.
 
 **Limits (by design or platform).**
 - iOS does not report when another app merely closes. Without a resume recommendation, playback stays paused with the session intact (tap Play).

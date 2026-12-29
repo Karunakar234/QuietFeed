@@ -865,6 +865,27 @@ const dockFixtures = [
   ['youtube_music', 'music.youtube.com', '<ytmusic-player-bar><b class="title">Song</b><button id="play-pause-button">Play</button></ytmusic-player-bar>']
 ];
 for (const [service,host,html] of dockFixtures) {
+  test('QF-243 '+service+' does not use session metadata to resolve competing track titles',async t=>{
+    const w=page(html,'https://'+host+'/');
+    t.after(()=>w.close());
+    Object.defineProperty(w.navigator,'mediaSession',{value:{metadata:{title:'Song',artist:'Artist'}}});
+    const before=JSON.parse(await command(w,service,'inspect'));
+    const current=w.document.body.firstElementChild.querySelector('b');
+    const stale=current.cloneNode(true);
+    stale.textContent='Previous song';
+    current.before(stale);
+    let clicks=0;
+    w.document.addEventListener('click',()=>clicks++);
+    assert.equal(await command(w,service,'toggle',0,before.token),null);
+    assert.equal(await command(w,service,'inspect'),null);
+    assert.equal(clicks,0);
+    stale.hidden=true;
+    const recovered=JSON.parse(await command(w,service,'inspect'));
+    assert.equal(recovered.title,'Song');
+    assert.notEqual(recovered.token,before.token);
+    assert.equal(await command(w,service,'toggle',0,recovered.token),'ok');
+    assert.equal(clicks,1);
+  });
   test('QF-243 '+service+' refuses two simultaneously visible track titles',async t=>{
     const w=page(html,'https://'+host+'/');
     t.after(()=>w.close());
