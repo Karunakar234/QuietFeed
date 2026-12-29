@@ -181,7 +181,9 @@ import Testing
             for rtl in [false, true] {
                 let window = MiniPlayerLayout.Window(bounds: size, keyboard: false, largeText: false,
                                                      viewport: viewport, rightToLeft: rtl)
-                let center = rtl ? size.width - window.dockCenter.x : window.dockCenter.x
+                let center = viewport.mode == .sidebar && rtl
+                    ? window.dockCenter.x
+                    : (rtl ? size.width - window.dockCenter.x : window.dockCenter.x)
                 #expect(center - window.dock.width / 2 >= viewport.sidebarWidth)
                 #expect(center + window.dock.width / 2 <= size.width)
                 #expect(window.dockCenter.y + window.dock.height / 2 <= size.height)
@@ -195,6 +197,78 @@ import Testing
                 let keyboard = MiniPlayerLayout.Window(bounds: size, keyboard: true, largeText: false,
                                                        viewport: viewport, rightToLeft: rtl)
                 #expect(!keyboard.besideFooter)
+            }
+        }
+    }
+
+    @Test func rtlSidebarMiniPlayerStaysInsideTheTrailingContentColumn() {
+        let bounds = CGSize(width: 1194, height: 834)
+        let viewport = SapphireViewport(size: bounds, phone: false, accessible: false)
+        let sidebar = viewport.sidebarWidth
+        let rtl = MiniPlayerLayout.Window(
+            bounds: bounds, keyboard: false, largeText: false,
+            viewport: viewport, rightToLeft: true
+        )
+        let ltr = MiniPlayerLayout.Window(
+            bounds: bounds, keyboard: false, largeText: false,
+            viewport: viewport, rightToLeft: false
+        )
+        #expect(rtl.dockCenter.x + rtl.dock.width / 2 <= bounds.width - sidebar)
+        #expect(ltr.dockCenter.x - ltr.dock.width / 2 >= sidebar)
+    }
+
+    @Test func sharedMusicRowLeavesSixAccessibleFooterTargetsInBothDirections() {
+        for width: CGFloat in [640, 667, 736, 780, 852] {
+            let bounds = CGSize(width: width, height: 320)
+            let viewport = SapphireViewport(size: bounds, phone: true, accessible: false)
+            let columnWidth = width / 2
+            let footerWidth = UnifiedFooterMetrics.width(availableWidth: columnWidth)
+            let count = AppTab.allCases.count
+            let itemWidth = (footerWidth - 2 * UnifiedFooterMetrics.internalPadding
+                - CGFloat(count - 1) * UnifiedFooterMetrics.tabSpacing) / CGFloat(count)
+            #expect(itemWidth >= UnifiedFooterMetrics.minimumTouchTarget)
+            #expect(UnifiedFooterMetrics.itemHeight(showsLabels: false)
+                >= UnifiedFooterMetrics.minimumTouchTarget)
+
+            for rtl in [false, true] {
+                let window = MiniPlayerLayout.Window(
+                    bounds: bounds, keyboard: false, largeText: false,
+                    footerShowsLabels: false, viewport: viewport, rightToLeft: rtl
+                )
+                #expect(window.besideFooter)
+                // MainTabs places navigation in the trailing half using leading padding.
+                let footerCenter = rtl ? width / 4 : width * 3 / 4
+                let gap = abs(footerCenter - window.dockCenter.x)
+                    - footerWidth / 2 - window.dock.width / 2
+                #expect(gap >= UnifiedFooterMetrics.miniPlayerGap)
+                #expect(footerCenter - footerWidth / 2 >= 0)
+                #expect(footerCenter + footerWidth / 2 <= width)
+                #expect(window.dockCenter.x - window.dock.width / 2 >= 0)
+                #expect(window.dockCenter.x + window.dock.width / 2 <= width)
+            }
+        }
+    }
+
+    @Test func musicRowFallsBackWhenWindowOrAccessibilityCannotShareNavigation() {
+        for width: CGFloat in [568, 639, 640, 667] {
+            for accessible in [false, true] {
+                for keyboard in [false, true] {
+                    let bounds = CGSize(width: width, height: 320)
+                    let viewport = SapphireViewport(size: bounds, phone: true, accessible: accessible)
+                    let window = MiniPlayerLayout.Window(
+                        bounds: bounds, keyboard: keyboard, largeText: accessible,
+                        footerShowsLabels: false, viewport: viewport
+                    )
+                    let shouldShare = width >= 640 && !accessible && !keyboard
+                    #expect(window.besideFooter == shouldShare)
+                    if !shouldShare {
+                        #expect(window.dockCenter.x == width / 2)
+                        if !keyboard {
+                            #expect(window.dockCenter.y + window.dock.height / 2
+                                <= bounds.height - window.insets.bottom)
+                        }
+                    }
+                }
             }
         }
     }

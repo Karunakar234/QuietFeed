@@ -610,9 +610,25 @@ struct PlatformScreen: View {
         GeometryReader { geo in
             let minimized = session.isMinimized
             let videoFullscreen = model?.isVideoFullscreen ?? false
+            // YouTube's watch page in landscape: no footer, and the page narrows so its 16:9 player fits
+            // below the header (it ran under the footer, out of reach). Full screen and the mini-player are unchanged.
+            let landscapeWatch = usesFloatingChrome && !minimized && !videoFullscreen && geo.size.width > geo.size.height
+                && PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: model?.currentURL)
+            let watchWidth: CGFloat = landscapeWatch
+                ? PlatformTabs.youTubeLandscapeWatchWidth(available: geo.size, headerHeight: pinnedHeaderHeight,
+                                                         url: model?.currentURL)
+                : .infinity
+            let watchSide: CGFloat = landscapeWatch ? (geo.size.width - watchWidth) / 2 : 0
+            let watchBack = landscapeWatch && (model?.canGoBack ?? false)
+            // Each landscape playlist page (and each rotation into landscape) collapses YouTube's panel once.
+            let playlistPanelKey: URL? = landscapeWatch && PlatformTabs.isYouTubePlaylist(url: model?.currentURL)
+                ? model?.currentURL : nil
+            // The skinned YouTube page's colour, so the free sides beside the narrowed page match it.
+            let surfaceColor: Color = isEdgeToEdge && !minimized ? .black
+                : landscapeWatch ? ObsidianGlass.background : Theme.color.bg
             // The measured UnifiedFooter already includes its bottom placement padding.
             let reserveTabs = usesClassicYouTubeChrome && usesFloatingChrome && !minimized && !videoFullscreen
-                && !isVideoPage && !isKeyboardVisible && !platformTabs.isEmpty && !footerHidden
+                && !isVideoPage && !landscapeWatch && !isKeyboardVisible && !platformTabs.isEmpty && !footerHidden
             let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled || switchControlEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
@@ -665,8 +681,19 @@ struct PlatformScreen: View {
                             .ignoresSafeArea(.container, edges: usesFloatingChrome && !minimized ? .top : [])
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { webFrame = $0 }
                             .padding(.bottom, reserveTabs ? youtubeBarHeight : 0)
+                            .frame(maxWidth: watchWidth)
+                            .task(id: playlistPanelKey) {
+                                if playlistPanelKey != nil { await model.collapseYouTubePlaylistPanel() }
+                            }
                             .animation(reduceMotion || videoFullscreen ? nil : Motion.gentle, value: reserveTabs)
                         if !minimized && !videoFullscreen { overlay(for: model) }
+                        // The footer was the watch page's way back; without it, Back sits in the free side area
+                        // below the header, clear of the Dynamic Island (which is vertically centred).
+                        if watchBack {
+                            LandscapeWatchBackButton(sideWidth: watchSide, top: pinnedHeaderHeight + Space.s8) {
+                                model.goBack()
+                            }
+                        }
                         #if os(iOS)
                         // In-window fullscreen has no AVKit orientation control, so offer one. It shows
                         // on a tap, alongside the provider's controls, and hides with them.
@@ -779,7 +806,7 @@ struct PlatformScreen: View {
                         VStack(alignment: .leading, spacing: Space.s8) {
                             // Hidden while typing so it does not cover a comment composer.
                             // No tab bar over any video page, Facebook Reels included; Back is the way out.
-                            if !platformTabs.isEmpty && !isKeyboardVisible && !isVideoPage {
+                            if !platformTabs.isEmpty && !isKeyboardVisible && !isVideoPage && !landscapeWatch {
                                 UnifiedFooter(items: platformTabs)
                                     .unifiedFooterPlacement(safeAreaBottom: footerSafeAreaBottom)
                                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -918,7 +945,7 @@ struct PlatformScreen: View {
                         edgeControls
                     }
                 }
-                .background(isEdgeToEdge && !minimized ? Color.black : Theme.color.bg)
+                .background(surfaceColor)
             }
             .frame(width: docked ? window.dock.width : (minimized ? miniSize.width : geo.size.width),
                    height: docked ? window.dock.height : (minimized ? miniSize.height : geo.size.height))
@@ -951,7 +978,8 @@ struct PlatformScreen: View {
         // The native top bar still keeps content clear of the status area. Facebook's app-style layout
         // also reaches the top edge (the page runs under the status bar; its floating header stays
         // inside the safe area), otherwise the screen frame clips the page below the status bar.
-        .ignoresSafeArea(.container, edges: model?.isVideoFullscreen == true ? .all : (session.isMinimized ? [] : (usesFloatingChrome ? .vertical : .bottom)))
+        // In landscape the page also uses the full width; the centred header and footer stay clear of the sides.
+        .ignoresSafeArea(.container, edges: model?.isVideoFullscreen == true ? .all : (session.isMinimized ? [] : (usesFloatingChrome ? .all : [.bottom, .horizontal])))
         #if os(iOS)
         // In-window fullscreen puts the provider's seek bar near the bottom edge; a drag there
         // reaches the page first, and the home gesture needs a second swipe.
@@ -1680,19 +1708,26 @@ struct PlatformScreen: View {
     /// with no controls, matching "Shrink to Mini Player", which also requires a track.
     private func adoptRestoredMusicDock() async {
         guard musicProvider, session.isMinimized, dockState == nil else { return }
-        for attempt in 0..<5 {
+        for attempt in 0..<RestoredMusicDockPolicy.maxAttempts {
             if attempt > 0 {
-                do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(RestoredMusicDockPolicy.retryDelayMilliseconds))
+                } catch { return }
             }
-            guard session.isMinimized, dockState == nil else { return }
+            guard RestoredMusicDockPolicy.shouldPoll(
+                attempt: attempt, minimized: session.isMinimized, hasState: dockState != nil
+            ) else { return }
             if let state = await model?.musicState() {
                 guard session.isMinimized, dockState == nil else { return }
                 dockState = state
                 return
             }
         }
-        guard !Task.isCancelled, session.isMinimized, dockState == nil else { return }
-        expand()
+        if RestoredMusicDockPolicy.shouldExpand(
+            minimized: session.isMinimized, hasState: dockState != nil, taskCancelled: Task.isCancelled
+        ) {
+            expand()
+        }
     }
 
     private func expand() {
@@ -3271,6 +3306,31 @@ private struct MusicDock: View {
         Button { command(action, 0, state.token) } label: {
             Image(systemName: symbol).frame(width: Layout.minTap, height: Layout.minTap)
         }.accessibilityLabel(Text(label))
+    }
+}
+
+/// Back for YouTube's landscape watch page, which has no footer: centred in the free side area below the
+/// header, clear of the Dynamic Island (which is vertically centred).
+private struct LandscapeWatchBackButton: View {
+    let sideWidth: CGFloat
+    let top: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.backward")
+                .font(.body.weight(.semibold))
+                .crystalCircle()
+                .frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .accessibilityLabel("Back")
+        .padding(.leading, max(Space.s8, (sideWidth - Layout.minTap) / 2))
+        .padding(.top, top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .transition(.opacity)
     }
 }
 

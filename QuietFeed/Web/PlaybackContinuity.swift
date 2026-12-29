@@ -97,11 +97,30 @@ enum PlaybackContinuity {
         case rejected
         /// Zero or several eligible players, or the resource ended/errored: never guess.
         case unavailable
+        /// Ownership changed while play() was pending. Stop without publishing a
+        /// failure or paused state against the replacement player.
+        case superseded
 
         init(scriptResult: Any?) {
             self = (scriptResult as? String).flatMap(AttemptResult.init(rawValue:)) ?? .unavailable
         }
 
         var shouldRetry: Bool { self == .rejected }
+    }
+}
+
+/// The bounded handoff policy used when a restored music page is already minimized.
+/// Keeping the retry budget here makes the restore contract deterministic and testable instead
+/// of leaving timing and fallback rules embedded in the view.
+enum RestoredMusicDockPolicy {
+    static let maxAttempts = 5
+    static let retryDelayMilliseconds = 600
+
+    static func shouldPoll(attempt: Int, minimized: Bool, hasState: Bool) -> Bool {
+        minimized && !hasState && attempt < maxAttempts
+    }
+
+    static func shouldExpand(minimized: Bool, hasState: Bool, taskCancelled: Bool) -> Bool {
+        !taskCancelled && minimized && !hasState
     }
 }

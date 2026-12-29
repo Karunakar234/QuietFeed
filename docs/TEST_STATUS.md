@@ -6,6 +6,14 @@
 - **Swift stores:** compiled with Swift 5.10. Their test files ran with the Testing macros replaced by plain functions: 41 functions, 165 checks, 0 failures. `everySupportedPlatformExistsAndHasAnHTTPSHome` was left out because it needs the app bundle.
 - **Not run:** Xcode build, SwiftUI/WebKit type-checking, the real Swift Testing suite, simulator, device, live sites.
 
+## RTL sidebar mini-player geometry (2026-12-29)
+
+Added source-level coverage for the iPad/sidebar mini-player in both reading directions. RTL now keeps the mini-player inside the trailing content column instead of mirroring it across the sidebar. The new native test is not executed in this Linux workspace; git diff --check passed.
+
+## QF-249 live public YouTube Music structure (2026-12-29)
+
+In a signed-out public browser session, a playing YouTube Music track exposed `ytmusic-player-bar` with one visible `.title`, one `.byline`, `#play-pause-button`, `.previous-button` and `.next-button`. A sanitized fixture matching that observed structure now passes the actual `PlayerAction.js` bridge: inspection returns title, artist, playing state and a token, and toggle accepts that token. This is evidence for the public desktop DOM only; it does not prove the iOS WKWebView structure, signed-in behavior or restored mini-player flow. QF-249 remains open for a signed-in iPhone capture and restore checklist.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 Ran `node --test Tests/js/sapphire-home.test.js` with pinned assets. The initial run passed 33 of 38 checks. Updated stale assertions for the active-tab scene gate, shared header controls, integrated header treatment, unified navigation and Library. The revised suite passed 39 of 39 checks. `git diff --check` passed. Native tests and simulator checks remain pending.

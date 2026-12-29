@@ -264,7 +264,10 @@ struct MiniPlayerLayout: Equatable, Sendable {
             let sidebar = viewport?.sidebarWidth ?? 0
             besideFooter = viewport?.phoneWide == true && !keyboard && width >= 640 && !largeText
             let column = besideFooter ? width / 2 : max(0, width - sidebar)
-            let center = besideFooter ? width / 4 : sidebar + column / 2
+            // RootView applies the sidebar as a leading inset. In RTL that inset is on
+            // the physical trailing edge, so mirror the content column—not the whole window.
+            let leadingSidebar = rightToLeft ? 0 : sidebar
+            let center = besideFooter ? width / 4 : leadingSidebar + column / 2
             let dockWidth = viewport?.tablet == true || besideFooter
                 ? max(0, column - 2 * margin) : min(UnifiedFooterMetrics.maximumWidth, available)
             let offset = besideFooter || sidebar > 0
@@ -279,7 +282,10 @@ struct MiniPlayerLayout: Equatable, Sendable {
             compact = useCompact
             stacked = wantsStack && !useCompact
             dock = CGSize(width: dockWidth, height: min(dockRoom, useCompact ? 64 : dockHeight))
-            dockCenter = CGPoint(x: rightToLeft ? width - center : center, y: dockRoom - dock.height / 2)
+            dockCenter = CGPoint(
+                x: besideFooter && rightToLeft ? width - center : center,
+                y: dockRoom - dock.height / 2
+            )
         }
     }
 

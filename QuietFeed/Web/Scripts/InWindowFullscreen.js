@@ -51,6 +51,12 @@
         width: 100vw !important; height: 100vh !important;
         max-width: none !important; max-height: none !important; transform: none !important;
       }
+      /* Landscape fills the screen edge to edge, like YouTube's zoom to fill: a 16:9 picture on a
+         wider iPhone screen loses a little at the top and bottom instead of showing side bars.
+         Portrait keeps the whole picture, since filling there would crop most of it. */
+      @media (orientation: landscape) {
+        .quietfeed-in-window-column video { object-fit: cover !important; }
+      }
       /* YouTube's player box (874x378 in that screen) clipped the picture's bottom 24 pt. */
       .quietfeed-in-window-column, .quietfeed-in-window-column .quietfeed-in-window-fill {
         overflow: visible !important; contain: none !important;

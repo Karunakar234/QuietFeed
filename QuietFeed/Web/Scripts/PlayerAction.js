@@ -185,6 +185,9 @@ const previous=control(spec.previous), next=control(spec.next);
 const metadata=navigator.mediaSession?.metadata;
 const text=sel=>detail(sel)?.textContent?.trim() || '';
 const titleNode=detail(spec.title);
+// Missing metadata may use Media Session, but competing DOM titles must not.
+// A matching session title can be stale too and cannot establish ownership.
+if (titleNode===null) return invalidate();
 // DOM and Media Session can update at different times during a track change.
 // Prefer the player title and only supplement its details when the session
 // agrees; if the player has no title, use the session as a coherent fallback.

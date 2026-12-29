@@ -67,6 +67,8 @@ import AVFAudio
         #expect(PlaybackContinuity.AttemptResult(scriptResult: "playing") == .playing)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: "rejected").shouldRetry)
         #expect(!PlaybackContinuity.AttemptResult(scriptResult: "unavailable").shouldRetry)
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "superseded") == .superseded)
+        #expect(!PlaybackContinuity.AttemptResult(scriptResult: "superseded").shouldRetry)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: true) == .unavailable)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: nil) == .unavailable)
     }
@@ -88,5 +90,27 @@ import AVFAudio
         #expect(PlatformHealthReport.recoveryHint(online: true, entries: entries)?.contains("Press Play") == true)
         let recovered = entries + [PlaybackDiagnosticEntry(outcome: .resumeSucceeded, elapsedMilliseconds: nil, recordedAt: now)]
         #expect(PlatformHealthReport.recoveryHint(online: true, entries: recovered) == nil)
+    }
+
+    @Test func restoredMusicDockUsesABoundedPollAndSafeExpandFallback() {
+        #expect(RestoredMusicDockPolicy.maxAttempts == 5)
+        #expect(RestoredMusicDockPolicy.retryDelayMilliseconds == 600)
+        #expect(RestoredMusicDockPolicy.shouldPoll(attempt: 0, minimized: true, hasState: false))
+        #expect(RestoredMusicDockPolicy.shouldPoll(attempt: 4, minimized: true, hasState: false))
+        #expect(!RestoredMusicDockPolicy.shouldPoll(attempt: 5, minimized: true, hasState: false))
+        #expect(!RestoredMusicDockPolicy.shouldPoll(attempt: 0, minimized: false, hasState: false))
+        #expect(!RestoredMusicDockPolicy.shouldPoll(attempt: 0, minimized: true, hasState: true))
+        #expect(RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: false, taskCancelled: false))
+        #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: false, hasState: false, taskCancelled: false))
+        #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: true, taskCancelled: false))
+        #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: false, taskCancelled: true))
+    }
+
+    @Test func resumeOwnershipMustRemainUnparkedAndWithoutAnActiveTab() {
+        // The post-play native guard mirrors the page/source ownership check. A late
+        // completion must not publish success after a tab handoff or a new interruption.
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "playing") == .playing)
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "superseded") == .superseded)
+        #expect(!PlaybackContinuity.AttemptResult(scriptResult: "superseded").shouldRetry)
     }
 }

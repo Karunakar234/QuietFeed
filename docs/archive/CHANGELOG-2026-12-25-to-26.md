@@ -1,0 +1,235 @@
+## Hero progress on the platform rim (2026-12-26)
+
+With the live hero, the Home progress track and pearl scrubber now run along the glass platform's front rim, projected from the scene's camera, and only a 44 pt band along it takes drags. The still artwork keeps the shallow curve.
+
+## Cloud-city islands (2026-12-26)
+
+The Home hero's floating islands are now layered stone under domed green crowns with trees, white spired towers, domed halls, a glass bridge and visible waterfalls, tipped toward the camera so the city reads. They replace the pink cone "shards".
+
+## Six-tab Sapphire dock (2026-12-26)
+
+Library is a real dock tab again, matching the reference's six-item navigation. iOS hosts the six pages under the custom dock instead of a system `TabView`, so UIKit's "More" list cannot appear; the live whale pauses while Home is behind another tab. Home links and deep links still open Library as a sheet.
+
+## Sapphire provider header contrast (2026-12-26)
+
+Provider headers now keep a stable pearl backing over dark or saturated web content, restrict brand colour to restrained edge reflections, and omit the Back control when browser history has no destination. Search, account, Close and active Back behavior are unchanged.
+
+## Sapphire provider music dock (2026-12-26)
+
+The production music dock now has provider-tinted progress and reflections, a floating crystal capsule, and rounded-square cover artwork matching the music reference board. Existing WebKit playback ownership and controls are unchanged.
+
+## Sapphire Home pass 2 (2026-12-26)
+
+- **Progress orbit:** the unplayed part is a visible tinted groove (it was white on the pale sky) with a 20 pt pearl scrubber.
+- **Metadata:** the line reads "YouTube • 2:11 left".
+- **Continue, Explore and Library cards:** they tilt as an open book. The tilt was reversed, with the outer edges nearer. It is now 6°, with wider gaps.
+- **Checked:** in the simulator with the in-memory `--obsidian-demo` data.
+
+## Sapphire Home reference pass (2026-12-26)
+
+Compared Home in the simulator against the 2045 master reference. The featured title now uses the reference's heavy uppercase style. The Explore cards keep 12 pt screen margins and no longer overlap. A single Explore card (Watch, Social) stays half width instead of running off screen. All 3D badges read "3D". The Focus Mode card is pale sapphire glass instead of a dark navy block.
+
+## iPhone YouTube fullscreen stays in the app (2026-12-26)
+
+The fullscreen scrub movement on iPhone was AVKit's swipe-to-dismiss, which YouTube's native video fullscreen opened. YouTube on iPhone now uses in-window fullscreen instead. Its controls fill the screen, the action row that covered the seek bar is hidden, and YouTube's own button exits. The screen turns to landscape, with a rotate button in YouTube's top row. Checked by the owner on device.
+
+## Fullscreen displacement probe (2026-12-26)
+
+DEBUG-only probe measures whether the presented web view moves on screen during fullscreen. Two more fixture drags were added: downward-drifting and fast leftward. All three drags pass in the simulator with no movement, so the iPhone report is not reproduced there and no fix was applied yet.
+
+## Full JS suite run (2026-12-26)
+
+Ran `prime-video-ads.test.js` to completion for the first time in this series: 153 of 153 passed in about 9 minutes, almost all of it real timer waits.
+
+## Switch Control controls (2026-12-26)
+
+Mini-player and Facebook Reels controls no longer auto-hide while Switch Control is on, as was already the case with VoiceOver.
+
+## Home tap targets (2026-12-26)
+
+- The "All apps"/"Close" link and the whole "Show highlights" bar are now tappable at 44 pt.
+- Library shelves use scope-specific empty messages.
+
+## Platform glass (2026-12-26)
+
+The hero platform glass is unlit, mostly clear blue and premultiplied, so it reads as a thin iridescent rim like the reference.
+
+## Headphones model (2026-12-26)
+
+The Listen hero's headphones now have a curved headband (finer path tessellation), rounded end yokes and filled ear cushions.
+
+## Live hero rectangle (2026-12-26)
+
+- Full-quality sun shafts and volumetric clouds now write premultiplied colour, which removes the white rectangle from the live hero.
+- The 3D Preview whale and headphones now use the hero's lights.
+
+## Sapphire Home simulator pass (2026-12-26)
+
+- Under Reduce Motion, Low Power and serious heat, the hero shows one fixed render of the scene instead of a paused live view whose shaders kept moving the whale.
+- The Watch Later sheet opened from Home has a Done button.
+- Library smart-collection icons sit in a text-scaled column, so titles align at accessibility sizes. Item counts are inflected ("1 item").
+
+## Fullscreen seeking (2026-12-26)
+
+Connected the fullscreen scroll lock and isolated document observation. Added cancellation, restoration and gesture tests.
+
+## Sapphire accessibility pass (2026-12-26)
+
+- At accessibility sizes, Library smart collections and Stats metrics use one column, the Collections header wraps, Filters cards put the status under the name, and Stats axes use fewer, day-only labels.
+- With Reduce Visual Effects on, the still hero artwork no longer makes Home wider than the screen.
+
+## Cinematic Home (2026-12-26)
+
+Switched Home to detailed whale artwork, tightened the header and media rows, and moved 3D controls into Highlight options.
+
+## Five-tab bar (2026-12-26)
+
+Removed Library from the main tab bar so iPhone no longer shows the system More list. Library is a sheet over Home with a Done button.
+
+## Sapphire logo (2026-12-26)
+
+Replaced the layered Home play symbol and shared iOS and Mac app icons with the cinematic Sapphire mark.
+
+## Sapphire simulator validation pass (2026-12-26)
+
+Fixed simulator-found defects on Home, Filters, Stats, Search, Focus and Automation. Logged the iPhone "More" tab issue (QF-UI-025) for an owner decision.
+
+## Sapphire sheets (2026-12-26)
+
+Restyled Focus quick start, Notifications, Profile, Facebook More and Automation & Shortcuts with crystal symbols, glass rows and Sapphire selected states.
+
+## Sapphire Onboarding and Browser tabs (2026-12-26)
+
+Added the Sapphire hero artwork to the welcome screen, crystal provider tiles to the platform picker, and glass tab cards with a selected state to the Tabs sheet.
+
+## Sapphire All Platforms and Edit Home (2026-12-26)
+
+Added crystal provider tiles and glass category groups to All Platforms. Restyled Edit Home with glass rows, provider marks and crystal preview tiles.
+
+## Sapphire Search and Library (2026-12-26)
+
+Added glass search result groups with crystal-edged thumbnails, tilted Recently Added cards, crystal shortcut and empty-state symbols, and glass Library shelf rows.
+
+## Sapphire app screens (2026-12-26)
+
+Retuned the legacy accent tokens to Sapphire. Added a dimensional shield hero to Blocking that follows the real Focus state, and a sapphire-to-violet daily chart with per-bar accessible values to Stats.
+
+## Sapphire provider docks (2026-12-26)
+
+Restyled provider bottom navigation as the Sapphire glass dock. Five stale palette tests were updated to the Sapphire palette.
+
+## Sapphire provider headers (2026-12-26)
+
+Added floating and integrated Sapphire header treatments, provider wordmarks and crystal circle buttons to the shared provider header.
+
+## Sapphire waveform, crystal tiles and spatial cards (2026-12-26)
+
+Added a holographic ribbon waveform to the music dock, crystal app tiles and open-book Continue and Explore cards on Home.
+
+## Sapphire live Home hero (2026-12-26)
+
+Replaced the static Home hero image with a live, paused-when-hidden 3D whale scene that has a water platform, orbit, islands and clouds. The static image remains the fallback.
+
+## Sapphire 3D preview (2026-12-26)
+
+Added the Sapphire whale model, touch rotation, accessible rotation buttons and a preview sheet for media artwork.
+
+## Sapphire Home composition (2026-12-26)
+
+Restored Sapphire artwork and status independently of previous Home widgets. Moved duplicate app lists into All apps, added Explore artwork and compact Continue cards.
+
+## Sapphire glass (2026-12-25)
+
+Added Sapphire Home, shared pearl styling, provider surface rules, the Library tab, visual references and regression fixtures.
+
+## Facebook feed dialogs clear card clipping (2026-12-25)
+
+Rounded Facebook cards release clipping while a native dialog inside the card is open and restore it when the dialog closes.
+
+## V6.16 D01 Prime live ad detection (2026-12-25)
+
+Live Prime ads were not detected: the ad label and timer sit in an overlay nested under `#dv-web-player`. Ownership now accepts Prime's own media-less overlay. Badges outside the player, nested players and inverted nesting stay rejected.
+
+## V6 validation and rounded-content triage (2026-12-25)
+
+Test fixtures for rounded provider content now match the current design. No app behavior changed.
+
+## V6.17 Fire TV audit and V6.18 provider adapters (2026-12-25)
+
+Spotify no longer re-mutes an ad you unmuted, and keeps your mute choice after the ad. Hulu, Peacock, Disney+, Max, Paramount+ and Netflix are covered by per-provider safety tests.
+
+## V6.16 Prime device validation suite (2026-12-25)
+
+Added the Prime Video iPhone validation checklist for the V6 playback safeguards. It has not been run yet.
+
+## V6.15 Prime testing laboratory (2026-12-25)
+
+Prime Video ad handling now recovers cleanly if the player reports an error mid-ad, instead of leaving the break half-handled.
+
+## V6.14 Prime bounded model check (2026-12-25)
+
+In Prime Video's Strict mode, an ad break is never paused a second time after you resume it, even if the player reloads.
+
+## V6.13 Prime failure quarantine (2026-12-25)
+
+If Prime Video rejects muting or pausing during an ad, QuietFeed stops trying that action on later ads on the page, and Skip keeps working.
+
+## V6.12 Prime digital twin (2026-12-25)
+
+Added a local, offline Prime Video playback simulator for comparing ad-handling policies before any change ships.
+
+## V6.11 Prime adaptive strategy (2026-12-25)
+
+Prime Video no longer retries a speed-up that failed earlier in the same ad break after the player briefly reloads.
+
+## V6.10 Prime ad classification (2026-12-25)
+
+Prime Video ads are recognized in more languages, and localized "Skip Intro" or "Skip Recap" controls are never pressed.
+
+## V6.09 Native watchdog (2026-12-25)
+
+"Playback stuck" on Prime Video no longer stays on screen after the player closes, the page goes away, or the page stops reporting.
+
+## V6.08 Prime monitoring (2026-12-25)
+
+Prime Video ad handling now pauses new actions while the app is in the background, and gives the screen back if the picture freezes during a handled ad.
+
+## V6.07 Prime transactions and compensation (2026-12-25)
+
+If you change mute or speed during a Prime ad that QuietFeed is handling, your choice is kept when the ad ends, even if you change it back and forth between checks.
+
+## V6.06 Prime session fencing and user intent (2026-12-25)
+
+Prime Video commands are now fenced per break and per title. A delayed Show player or Watch ad from an earlier break, an earlier title, or a stop the person already took over by playing never changes current playback.
+
+## V6.05 Prime settings delivery (2026-12-25)
+
+Prime settings now use one revisioned delivery path for the main document and child frames. Delayed, replayed and superseded commands are rejected. Returning from the page cache requests current settings.
+
+## V6.04 Prime action validation (2026-12-25)
+
+Prime Video defers ambiguous Skip actions, ignores unrelated ad labels and releases temporary effects when two players compete.
+
+## Reddit menu recovery after comments close (2026-12-25)
+
+Restore the Reddit menu shortcut after a faded comments sheet stops accepting taps.
+
+## V6.03 Prime break coordination (2026-12-25)
+
+Prime break ownership now follows one transition function. A Skip that immediately clears the ad releases concealment in the same turn. An old Strict resume cannot start a later break on the same video.
+
+## Prime Video V6 plan and acceleration isolation (2026-12-25)
+
+Added the 18-phase V6 implementation prompt and selector. Prime Video stops retrying experimental acceleration after failed settings writes or restoration, while leaving official Skip available.
+
+## Prime Video playback safeguards (2026-12-25)
+
+Prime Video respects Show Player during a player swap, rejects duplicate resume and settings commands, and backs out of ineffective acceleration when the visible countdown confirms normal speed.
+
+## QF-250 — Keep episode section shortcuts available (2026-12-25)
+
+Keep the provider’s Episodes section reachable when duplicate player controls make the in-player action unavailable. Previously discovered controls still require the original target.
+
+## QF-248 — Restored music no longer blocks the tab bar (2026-12-25)
+
+Music restored after closing another provider no longer blocks taps on the tab bar or Home. If its mini-player can't read the track, the full YouTube Music page opens instead of a strip with no controls.

@@ -939,6 +939,32 @@ enum PlatformTabs {
         return path == "/watch" || path.hasPrefix("/shorts/")
     }
 
+    /// The YouTube watch page (single videos and playlists). In landscape its 16:9 player is taller than the
+    /// space below the header, so QuietFeed fits the page to the player there instead of resizing YouTube's.
+    static func isYouTubeWatchPage(platformID: String, url: URL?) -> Bool {
+        guard platformID == "youtube", url?.scheme == "https",
+              let host = url?.host?.lowercased(), host == "m.youtube.com" || host == "www.youtube.com" else { return false }
+        return url?.path == "/watch"
+    }
+
+    /// Player height a playlist gives up so it ends where YouTube's fixed "Next" bar starts. Fitted to the header
+    /// alone, the player overlapped the bar by 24 pt (iPhone 18 Pro simulator, landscape). With an 8 pt margin a
+    /// clipped line of the page showed in the gap, so the player meets the bar exactly.
+    static let youTubePlaylistBarReserve: CGFloat = 24
+
+    /// A watch URL that plays a playlist or Mix (`list=`), which shows YouTube's playlist bar and panel.
+    static func isYouTubePlaylist(url: URL?) -> Bool {
+        url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+            .queryItems?.contains { $0.name == "list" && !($0.value ?? "").isEmpty } ?? false
+    }
+
+    /// The page width at which a full-width 16:9 player fits the height left below the header, and above
+    /// the playlist bar on a playlist.
+    static func youTubeLandscapeWatchWidth(available: CGSize, headerHeight: CGFloat, url: URL?) -> CGFloat {
+        let reserve = isYouTubePlaylist(url: url) ? youTubePlaylistBarReserve : 0
+        return min(available.width, max(0, available.height - headerHeight - reserve) * 16 / 9)
+    }
+
     /// YouTube and YouTube Music keep the Dec 11 (`ad6a156`) chrome: auto-hiding bars, no full-screen video
     /// mode, 48 pt header and the larger footer. The later QF-SOCIAL-073…077 changes were reverted for them.
     static func usesClassicYouTubeChrome(_ platformID: String) -> Bool {

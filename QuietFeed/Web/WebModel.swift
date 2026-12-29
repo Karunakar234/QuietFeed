@@ -1516,9 +1516,14 @@ final class WebModel: NSObject {
                 #endif
                 let raw = try? await self.webView.callAsyncJavaScript(Self.interruptionResumeScript,
                     arguments: [:], in: nil, contentWorld: .page)
-                guard !self.hasShutdown, self.audioRecoveryGeneration == generation,
-                      self.webView.url == interruptedURL else { return }
+                // A tab can open while the page-side play promise is pending. Treat that
+                // handoff as superseded just like navigation or parking; the replacement
+                // page must own its own transport rather than inheriting a late success.
+                guard !self.hasShutdown, !self.isParkedForAudioRecovery,
+                      self.audioRecoveryGeneration == generation, self.activeTab == nil,
+                      !self.systemAudioInterruptionActive, self.webView.url == interruptedURL else { return }
                 let result = PlaybackContinuity.AttemptResult(scriptResult: raw)
+                guard result != .superseded else { return }
                 if result == .playing {
                     self.diagnostics.record(.resumeSucceeded)
                     return
@@ -1533,17 +1538,7 @@ final class WebModel: NSObject {
 
     /// One resume attempt. Never guesses between competing players or restarts an ended resource;
     /// "playing" is reported only after the element actually left the paused state.
-    static let interruptionResumeScript = """
-        const candidates = Array.from(document.querySelectorAll('video, audio')).filter(media =>
-            media.isConnected && media.currentSrc && !media.ended && !media.error &&
-            !media.muted && media.volume > 0 && !media.loop &&
-            !media.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]'));
-        if (candidates.length !== 1) return 'unavailable';
-        const media = candidates[0];
-        if (!media.paused) return 'playing';
-        try { await media.play(); } catch { return 'rejected'; }
-        return media.paused ? 'rejected' : 'playing';
-        """
+    static let interruptionResumeScript = BundledScript.source("InterruptionResume")
     #endif
 
     /// A deliberate pause must invalidate both pending resume paths. WebKit's
@@ -1751,6 +1746,16 @@ final class WebModel: NSObject {
     /// Clicks one item in YouTube Music's own ⋮ menu by its visible label (QF-HEADER-010). The label comes
     /// from a fixed list in the app, never from user input. Only the click is made: no link target, text
     /// or account data is read back or logged. Returns nothing; a missing control simply does nothing.
+    static let youTubePlaylistPanelScript = BundledScript.source("YouTubePlaylistPanel")
+
+    /// Collapses YouTube's playlist panel if it opened expanded over the landscape watch page's player,
+    /// using YouTube's own Hide button. Only on YouTube watch pages; the page's own choice is kept after that.
+    func collapseYouTubePlaylistPanel() async {
+        guard PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: webView.url) else { return }
+        _ = try? await webView.callAsyncJavaScript(Self.youTubePlaylistPanelScript, arguments: [:],
+                                                   in: nil, contentWorld: .page)
+    }
+
     func clickProviderMenuItem(labelled label: String) {
         guard platform.id == "youtube_music", ["Settings"].contains(label) else { return }
         let encoded = (try? JSONEncoder().encode(label)).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""

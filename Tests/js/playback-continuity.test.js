@@ -1,15 +1,11 @@
 // QF-247: the page-side resume attempt used after an audio interruption ends.
-// Extracted from WebModel.swift exactly as shipped (`interruptionResumeScript`).
+// Runs the bundled script used by WebModel.interruptionResumeScript.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const {bundledScript} = require('./bundled-script');
 const {JSDOM} = require('jsdom');
 
-const swift = fs.readFileSync(path.resolve(__dirname, '../../QuietFeed/Web/WebModel.swift'), 'utf8');
-const start = swift.indexOf('static let interruptionResumeScript');
-assert.ok(start !== -1, 'interruptionResumeScript not found');
-const script = swift.slice(start).split('"""')[1];
+const script = bundledScript('InterruptionResume');
 
 function page(html) {
   const {window} = new JSDOM(html, {runScripts: 'outside-only', url: 'https://music.youtube.com/watch?v=abc'});
@@ -32,6 +28,41 @@ function media(el, {paused = true, src = 'blob:https://music.youtube.com/1', end
   return state;
 }
 const run = w => w.eval('(async function(){' + script + '})')();
+
+for (const change of ['detach', 'replace source', 'navigate', 'add competing player', 'hide']) {
+ for (const rejected of [false, true]) {
+  test(`cancels stale resume after ${change} when pending play ${rejected ? 'rejects' : 'resolves'}`, async () => {
+    const w = page('<video></video>');
+    try {
+      const el = w.document.querySelector('video');
+      let source = 'blob:https://music.youtube.com/original';
+      let paused = true;
+      let complete;
+      Object.defineProperty(el, 'paused', {get: () => paused});
+      Object.defineProperty(el, 'currentSrc', {get: () => source});
+      el.play = () => new Promise((resolve, reject) => {
+        complete = () => {
+          if (rejected) reject(new Error('NotAllowedError'));
+          else { paused = false; resolve(); }
+        };
+      });
+      const result = run(w);
+      assert.equal(typeof complete, 'function');
+      if (change === 'detach') el.remove();
+      if (change === 'replace source') source = 'blob:https://music.youtube.com/replacement';
+      if (change === 'navigate') w.history.pushState({}, '', '/watch?v=different');
+      if (change === 'add competing player') {
+        const competing = w.document.createElement('audio');
+        w.document.body.append(competing);
+        media(competing);
+      }
+      if (change === 'hide') el.hidden = true;
+      complete();
+      assert.equal(await result, 'superseded');
+    } finally { w.close(); }
+  });
+ }
+}
 
 test('resumes the one interrupted player from its own position and verifies it is playing', async () => {
   const w = page('<video></video>');
