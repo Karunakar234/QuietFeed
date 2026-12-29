@@ -48,6 +48,19 @@ test('QF-236 playback status accepts events only from the owned main web view', 
   assert.match(branch.slice(guardAt, mutationAt), /message\.frameInfo\.isMainFrame/);
 });
 
+test('QF-247 interruption resume rechecks tab handoff after async play', () => {
+  const method = body(webModel, 'private func resumeAfterInterruption(', '\n    /// One resume attempt.');
+  const awaitAt = method.indexOf('await self.webView.callAsyncJavaScript');
+  const resultAt = method.indexOf('let result = PlaybackContinuity.AttemptResult', awaitAt);
+  assert.ok(awaitAt >= 0 && resultAt > awaitAt);
+  const guard = method.slice(awaitAt, resultAt);
+  assert.match(guard, /!self\.isParkedForAudioRecovery/);
+  assert.match(guard, /self\.activeTab == nil/);
+  assert.match(guard, /!self\.systemAudioInterruptionActive/);
+  assert.match(guard, /self\.audioRecoveryGeneration == generation/);
+  assert.match(guard, /self\.webView\.url == interruptedURL/);
+});
+
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {
   const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');

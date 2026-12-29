@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-247 post-play tab-handoff guard (2026-12-29)
+
+Added a build-free native ownership regression asserting that asynchronous interruption recovery rechecks parking, active-tab handoff, a new interruption, generation and URL after page-side play returns. The native-ownership JavaScript suite passed 13/13. Native Swift/device execution remains pending.
+
 ## RTL sidebar mini-player geometry (2026-12-29)
 
 Added source-level coverage for the iPad/sidebar mini-player in both reading directions. RTL now keeps the mini-player inside the trailing content column instead of mirroring it across the sidebar. The new native test is not executed in this Linux workspace; git diff --check passed.

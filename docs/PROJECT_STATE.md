@@ -1,5 +1,9 @@
 # Project State
 
+## QF-247 post-play tab-handoff guard (2026-12-29)
+
+Interruption recovery now rejects a late page-side play result if a tab opens, the page parks, a new interruption begins, or the recovery generation/URL changes while the promise is pending. This closes a replacement-page ownership race; physical interruption and signed-in provider validation remain open.
+
 ## RTL sidebar mini-player geometry (2026-12-29)
 
 MiniPlayerLayout.Window now mirrors the content column rather than the whole window when the iPad sidebar is on the trailing edge in RTL. This prevents the dock from crossing into the sidebar while preserving the existing phone-wide footer placement. Native device verification remains pending.
