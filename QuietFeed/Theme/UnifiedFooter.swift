@@ -17,7 +17,10 @@ struct UnifiedFooter: View {
     }
 
     private var showsLabels: Bool {
-        !dynamicTypeSize.isAccessibilitySize && verticalSizeClass != .compact
+        UnifiedFooterMetrics.showsLabels(
+            dynamicTypeIsAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+            compactHeight: verticalSizeClass == .compact
+        )
     }
 
     private var selectionTrigger: String? {

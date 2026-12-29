@@ -1,5 +1,9 @@
 # Project State
 
+## Shared footer label policy (2026-12-29)
+
+UnifiedFooterMetrics now owns the decision to show footer labels, and both the rendered footer and PlatformScreen use it. This prevents landscape/Split View measurements from reserving labeled-footer height when the visible footer is compact.
+
 ## Accessible immersive navigation repositioning (2026-12-29)
 
 VoiceOver and Switch Control can reposition the edge-to-edge Close control through an explicit corner action. Touch drag and the existing long-press page-actions menu remain available.

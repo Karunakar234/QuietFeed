@@ -1,5 +1,9 @@
 # Test Status
 
+## Shared footer label policy (2026-12-29)
+
+Footer rendering and PlatformScreen mini-player/layout reservations now use the same label-visibility policy for accessibility text size and compact-height windows. Added native metric coverage; native simulator/Split View visual verification remains pending.
+
 ## Accessible immersive navigation repositioning (2026-12-29)
 
 The edge-to-edge Close control now exposes the same “Move to next corner” accessibility action as the mini-player, so VoiceOver and Switch Control can reposition immersive navigation without relying on drag or a context menu. The native-ownership JavaScript suite covers the source contract; device accessibility execution remains pending.

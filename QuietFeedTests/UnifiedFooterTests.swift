@@ -12,6 +12,13 @@ import Testing
         #expect(UnifiedFooterMetrics.cornerRadius(showsLabels: false) == 27)
     }
 
+    @Test func labelPolicyIsSharedByFooterAndLayoutReservations() {
+        #expect(UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: false, compactHeight: false))
+        #expect(!UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: false, compactHeight: true))
+        #expect(!UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: true, compactHeight: false))
+        #expect(!UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: true, compactHeight: true))
+    }
+
     @Test func widthUsesSharedMarginsAndMaximumAcrossDeviceClasses() {
         #expect(UnifiedFooterMetrics.width(availableWidth: 320) == 296)
         #expect(UnifiedFooterMetrics.width(availableWidth: 393) == 369)

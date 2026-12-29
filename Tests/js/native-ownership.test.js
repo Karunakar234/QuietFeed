@@ -9,6 +9,8 @@ const platformScreen = read('QuietFeed/Screens/PlatformScreen.swift');
 const browserSessions = read('QuietFeed/Screens/BrowserSessionScreens.swift');
 const playerSession = read('QuietFeed/Web/PlayerSession.swift');
 const models = read('QuietFeed/Models/Models.swift');
+const footerMetrics = read('QuietFeed/Theme/UnifiedFooterMetrics.swift');
+const footer = read('QuietFeed/Theme/UnifiedFooter.swift');
 
 function body(source, anchor, nextAnchor) {
   const start = source.indexOf(anchor);
@@ -99,6 +101,12 @@ test('QF-ACCESS music seek control exposes a spoken time range', () => {
   assert.match(seek, /accessibilityValue\(/);
   assert.match(seek, /NowPlayingFormat\.time\(min\(safePosition, state\.duration\)\)/);
   assert.match(seek, /NowPlayingFormat\.time\(state\.duration\)/);
+});
+
+test('QF-LAYOUT footer label visibility is shared with platform reservations', () => {
+  assert.match(footerMetrics, /static func showsLabels\(dynamicTypeIsAccessibilitySize: Bool, compactHeight: Bool\)/);
+  assert.match(footer, /UnifiedFooterMetrics\.showsLabels\(/);
+  assert.match(platformScreen, /let footerShowsLabels = UnifiedFooterMetrics\.showsLabels\(/);
 });
 
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {

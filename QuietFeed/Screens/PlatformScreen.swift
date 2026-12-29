@@ -663,7 +663,10 @@ struct PlatformScreen: View {
             let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled || switchControlEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
-            let footerShowsLabels = !dynamicTypeSize.isAccessibilitySize && geo.size.height >= geo.size.width
+            let footerShowsLabels = UnifiedFooterMetrics.showsLabels(
+                dynamicTypeIsAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+                compactHeight: geo.size.height < geo.size.width
+            )
             let window = MiniPlayerLayout.Window(
                 bounds: geo.size,
                 keyboard: isKeyboardVisible,
