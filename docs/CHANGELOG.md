@@ -4,6 +4,10 @@
 
 Added a landscape phone split layout, portrait tablet audio history, a landscape tablet sidebar and a visible 3D Preview action. Minimized music shares the wide phone footer row and clears the tablet sidebar.
 
+## YouTube landscape fullscreen fills edge to edge (2026-12-27)
+
+On iPhone, landscape in-window fullscreen now zooms the video to fill the screen (`object-fit: cover`), like YouTube's zoom to fill: no side bars, about 45 pt cropped from the top and bottom of a 16:9 video. Portrait still shows the whole picture.
+
 ## YouTube fullscreen fills the screen height (2026-12-27)
 
 iPhone in-window fullscreen drew the picture at 672×378 with a 24 pt black strip below (874×402 screen), since the column's bottom padding for the controls also shrank the video. The video now fills the screen (`position: fixed`, 100vw×100vh) and the player wrappers no longer clip it; the controls keep their padding and draw on top. Verified in Simulator: 714×402 picture, controls usable, exit restores the inline player.

@@ -105,6 +105,8 @@ test('iPhone: presents the ancestor that holds the seek bar and stretches the wr
   assert.match(css, /\.quietfeed-in-window-column \.fullscreen-action-menu \{\s*display: none !important/);
   assert.doesNotMatch(css, /translate:/);
   assert.match(css, /\.quietfeed-in-window-column \.ytPlayerProgressBarHost \{\s*z-index/);
+  // Landscape fills edge to edge; portrait keeps the whole picture.
+  assert.match(css, /@media \(orientation: landscape\) \{\s*\.quietfeed-in-window-column video \{ object-fit: cover !important; \}/);
   // The picture fills the screen; only the controls keep the bottom padding.
   assert.match(css, /\.quietfeed-in-window-column video \{[^}]*position: fixed !important[^}]*height: 100vh !important/);
   assert.match(css, /\.quietfeed-in-window-column \{[^}]*padding-bottom: max\(env\(safe-area-inset-bottom, 0px\), 24px\)/);

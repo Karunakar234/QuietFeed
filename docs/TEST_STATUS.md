@@ -1,5 +1,10 @@
 # Test Status
 
+## YouTube landscape fill (2026-12-27)
+
+- **JS:** `in-window-fullscreen.test.js` + `bundled-scripts.test.js` passed 16/16.
+- **Simulator (live 16:9 video):** landscape picture covers {{0,0},{874,402}}; controls and rotate button on top; portrait unchanged ({{0,324},{402,226}}, whole picture); rotating back fills again. Exit from fullscreen was not re-checked: the app stopped mid-run with no crash report while the run destination changed to another simulator, and that simulator was then in use by another session.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 Ran `node --test Tests/js/sapphire-home.test.js` with pinned assets. The initial run passed 33 of 38 checks. Updated stale assertions for the active-tab scene gate, shared header controls, integrated header treatment, unified navigation and Library. The revised suite passed 39 of 39 checks. `git diff --check` passed. Native tests and simulator checks remain pending.
