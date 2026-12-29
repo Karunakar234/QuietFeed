@@ -1499,6 +1499,7 @@ final class WebModel: NSObject {
                 guard !self.hasShutdown, self.audioRecoveryGeneration == generation,
                       self.webView.url == interruptedURL else { return }
                 let result = PlaybackContinuity.AttemptResult(scriptResult: raw)
+                guard result != .superseded else { return }
                 if result == .playing {
                     self.diagnostics.record(.resumeSucceeded)
                     return
@@ -1513,17 +1514,7 @@ final class WebModel: NSObject {
 
     /// One resume attempt. Never guesses between competing players or restarts an ended resource;
     /// "playing" is reported only after the element actually left the paused state.
-    static let interruptionResumeScript = """
-        const candidates = Array.from(document.querySelectorAll('video, audio')).filter(media =>
-            media.isConnected && media.currentSrc && !media.ended && !media.error &&
-            !media.muted && media.volume > 0 && !media.loop &&
-            !media.closest('[hidden],[inert],[aria-hidden="true"],.ad-showing,.ad-interrupting,[data-preview="true"],[data-testid="preview"]'));
-        if (candidates.length !== 1) return 'unavailable';
-        const media = candidates[0];
-        if (!media.paused) return 'playing';
-        try { await media.play(); } catch { return 'rejected'; }
-        return media.paused ? 'rejected' : 'playing';
-        """
+    static let interruptionResumeScript = BundledScript.source("InterruptionResume")
     #endif
 
     /// A deliberate pause must invalidate both pending resume paths. WebKit's

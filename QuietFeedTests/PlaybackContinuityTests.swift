@@ -67,6 +67,8 @@ import AVFAudio
         #expect(PlaybackContinuity.AttemptResult(scriptResult: "playing") == .playing)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: "rejected").shouldRetry)
         #expect(!PlaybackContinuity.AttemptResult(scriptResult: "unavailable").shouldRetry)
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "superseded") == .superseded)
+        #expect(!PlaybackContinuity.AttemptResult(scriptResult: "superseded").shouldRetry)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: true) == .unavailable)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: nil) == .unavailable)
     }

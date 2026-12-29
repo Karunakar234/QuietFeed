@@ -97,6 +97,9 @@ enum PlaybackContinuity {
         case rejected
         /// Zero or several eligible players, or the resource ended/errored: never guess.
         case unavailable
+        /// Ownership changed while play() was pending. Stop without publishing a
+        /// failure or paused state against the replacement player.
+        case superseded
 
         init(scriptResult: Any?) {
             self = (scriptResult as? String).flatMap(AttemptResult.init(rawValue:)) ?? .unavailable

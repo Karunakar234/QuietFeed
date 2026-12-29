@@ -199,6 +199,62 @@ import Testing
         }
     }
 
+    @Test func sharedMusicRowLeavesSixAccessibleFooterTargetsInBothDirections() {
+        for width: CGFloat in [640, 667, 736, 780, 852] {
+            let bounds = CGSize(width: width, height: 320)
+            let viewport = SapphireViewport(size: bounds, phone: true, accessible: false)
+            let columnWidth = width / 2
+            let footerWidth = UnifiedFooterMetrics.width(availableWidth: columnWidth)
+            let count = AppTab.allCases.count
+            let itemWidth = (footerWidth - 2 * UnifiedFooterMetrics.internalPadding
+                - CGFloat(count - 1) * UnifiedFooterMetrics.tabSpacing) / CGFloat(count)
+            #expect(itemWidth >= UnifiedFooterMetrics.minimumTouchTarget)
+            #expect(UnifiedFooterMetrics.itemHeight(showsLabels: false)
+                >= UnifiedFooterMetrics.minimumTouchTarget)
+
+            for rtl in [false, true] {
+                let window = MiniPlayerLayout.Window(
+                    bounds: bounds, keyboard: false, largeText: false,
+                    footerShowsLabels: false, viewport: viewport, rightToLeft: rtl
+                )
+                #expect(window.besideFooter)
+                // MainTabs places navigation in the trailing half using leading padding.
+                let footerCenter = rtl ? width / 4 : width * 3 / 4
+                let gap = abs(footerCenter - window.dockCenter.x)
+                    - footerWidth / 2 - window.dock.width / 2
+                #expect(gap >= UnifiedFooterMetrics.miniPlayerGap)
+                #expect(footerCenter - footerWidth / 2 >= 0)
+                #expect(footerCenter + footerWidth / 2 <= width)
+                #expect(window.dockCenter.x - window.dock.width / 2 >= 0)
+                #expect(window.dockCenter.x + window.dock.width / 2 <= width)
+            }
+        }
+    }
+
+    @Test func musicRowFallsBackWhenWindowOrAccessibilityCannotShareNavigation() {
+        for width: CGFloat in [568, 639, 640, 667] {
+            for accessible in [false, true] {
+                for keyboard in [false, true] {
+                    let bounds = CGSize(width: width, height: 320)
+                    let viewport = SapphireViewport(size: bounds, phone: true, accessible: accessible)
+                    let window = MiniPlayerLayout.Window(
+                        bounds: bounds, keyboard: keyboard, largeText: accessible,
+                        footerShowsLabels: false, viewport: viewport
+                    )
+                    let shouldShare = width >= 640 && !accessible && !keyboard
+                    #expect(window.besideFooter == shouldShare)
+                    if !shouldShare {
+                        #expect(window.dockCenter.x == width / 2)
+                        if !keyboard {
+                            #expect(window.dockCenter.y + window.dock.height / 2
+                                <= bounds.height - window.insets.bottom)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test func playerFitsResizedWindows() {
         let widths: [CGFloat] = [140, 320, 390, 507, 768, 1024, 1366]
         let heights: [CGFloat] = [100, 216, 320, 812, 1024]
