@@ -1,5 +1,9 @@
 # Test Status
 
+## Persistent accessible mini-player position (2026-12-29)
+
+Mini-player corner changes now persist per provider and restore on the next visit, for both drag and the VoiceOver “Move to next corner” action. The native-ownership JavaScript suite covers the persistence contract; native lifecycle and accessibility execution remain pending.
+
 ## Accessible music seek time (2026-12-29)
 
 The music dock seek control now reports the current position and total duration as a spoken range while preserving the existing token-validated seek command. The native-ownership JavaScript suite covers the source contract; native VoiceOver/device execution remains pending.

@@ -1,5 +1,9 @@
 # Project State
 
+## Persistent accessible mini-player position (2026-12-29)
+
+The mini-player now remembers its selected corner separately for each provider, so returning to a provider preserves the person’s layout choice. This applies equally to touch dragging and the accessible corner action; device lifecycle validation remains open.
+
 ## Accessible music seek time (2026-12-29)
 
 VoiceOver now hears a music dock seek value such as “1:05 of 3:42” instead of only “Playback position.” The slider remains bound to the observed track token and existing seek ownership checks.

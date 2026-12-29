@@ -138,6 +138,22 @@ struct PlatformScreen: View {
         var isTop = false
         var isLeading = false
 
+        init(isTop: Bool = false, isLeading: Bool = false) {
+            self.isTop = isTop
+            self.isLeading = isLeading
+        }
+
+        init(rawValue: String?) {
+            self.init(
+                isTop: rawValue?.hasPrefix("top") == true,
+                isLeading: rawValue?.hasSuffix("leading") == true
+            )
+        }
+
+        var rawValue: String {
+            "\(isTop ? "top" : "bottom")-\(isLeading ? "leading" : "trailing")"
+        }
+
         var next: MiniCorner {
             switch (isTop, isLeading) {
             case (true, true): return MiniCorner(isTop: true, isLeading: false)
@@ -176,6 +192,9 @@ struct PlatformScreen: View {
     /// Hide header keeps its original meaning (the site's own top bar follows scrolling).
     static let edgeToEdgePlatformIDs: Set<String> = ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"]
     static func immersiveDefaultsKey(_ platformID: String) -> String { "immersiveLayout.\(platformID)" }
+    private static func miniCornerDefaultsKey(_ platformID: String) -> String {
+        "miniPlayerCorner.\(platformID)"
+    }
     /// Immersive only where the provider offers it and the person chose it; otherwise the capsule.
     static func usesImmersiveLayout(platformID: String, prefersImmersive: Bool) -> Bool {
         prefersImmersive && edgeToEdgePlatformIDs.contains(platformID)
@@ -1036,6 +1055,8 @@ struct PlatformScreen: View {
             )
             edgeCorner = EdgeControlsPlacement.Corner(
                 rawValue: UserDefaults.standard.string(forKey: EdgeControlsPlacement.defaultsKey(platform.id)))
+            miniCorner = MiniCorner(
+                rawValue: UserDefaults.standard.string(forKey: Self.miniCornerDefaultsKey(platform.id)))
             start()
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
             model?.configurePrimeSkipOnly()
@@ -1058,6 +1079,9 @@ struct PlatformScreen: View {
         .onChange(of: toggles) { _, new in
             guard !filtersPaused else { return }
             model?.updateRules(ruleStore.enabledRules(for: platform.id, toggles: new))
+        }
+        .onChange(of: miniCorner) { _, corner in
+            UserDefaults.standard.set(corner.rawValue, forKey: Self.miniCornerDefaultsKey(platform.id))
         }
         // Facebook's own top bar is hidden only while QuietFeed's Facebook header replaces it.
         .onChange(of: isEdgeToEdge, initial: true) { _, edgeToEdge in
