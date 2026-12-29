@@ -59,6 +59,13 @@ test('QF-247 interruption resume rechecks tab handoff after async play', () => {
   assert.match(guard, /!self\.systemAudioInterruptionActive/);
   assert.match(guard, /self\.audioRecoveryGeneration == generation/);
   assert.match(guard, /self\.webView\.url == interruptedURL/);
+  const failureAt = method.indexOf('self.diagnostics.record(.resumeFailed)');
+  assert.ok(failureAt > resultAt);
+  const failureGuard = method.slice(method.lastIndexOf('guard let self', failureAt), failureAt);
+  assert.match(failureGuard, /!self\.isParkedForAudioRecovery/);
+  assert.match(failureGuard, /self\.activeTab == nil/);
+  assert.match(failureGuard, /!self\.systemAudioInterruptionActive/);
+  assert.match(failureGuard, /self\.webView\.url == interruptedURL/);
 });
 
 test('QF-ACCESS mini-player exposes an accessible corner reposition action', () => {

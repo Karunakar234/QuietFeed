@@ -1,5 +1,9 @@
 # Project State
 
+## QF-247 final failure ownership guard (2026-12-29)
+
+The last bounded resume attempt can no longer publish a paused/failure result after a replacement tab, parked page, new interruption or URL change takes ownership. This keeps diagnostics and playback state attached to the original page.
+
 ## Accessible music transport state (2026-12-29)
 
 The music dock now exposes its current Playing/Paused state and the corresponding Play/Pause hint through the existing transport button, improving VoiceOver and Switch Control clarity without changing provider commands.

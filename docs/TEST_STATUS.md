@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-247 final failure ownership guard (2026-12-29)
+
+Interruption recovery now rechecks parking, active-tab handoff, interruption state, generation and URL before publishing the final resume failure/paused state. The native-ownership JavaScript suite covers both the post-play and final-failure guards; physical interruption testing remains pending.
+
 ## Accessible music transport state (2026-12-29)
 
 The music dock Play/Pause control now reports Playing or Paused and gives the matching activation hint to assistive technologies. The native-ownership JavaScript suite covers the source contract; native VoiceOver execution remains pending.

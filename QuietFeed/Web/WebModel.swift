@@ -1510,7 +1510,9 @@ final class WebModel: NSObject {
                 }
                 guard result.shouldRetry else { break }
             }
-            guard let self, !self.hasShutdown, self.audioRecoveryGeneration == generation else { return }
+            guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
+                  self.audioRecoveryGeneration == generation, self.activeTab == nil,
+                  !self.systemAudioInterruptionActive, self.webView.url == interruptedURL else { return }
             self.diagnostics.record(.resumeFailed)
             self.playbackStateHandler?(.paused, self.playbackPosition ?? 0, nil)
         }
