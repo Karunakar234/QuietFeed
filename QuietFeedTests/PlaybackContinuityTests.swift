@@ -91,4 +91,18 @@ import AVFAudio
         let recovered = entries + [PlaybackDiagnosticEntry(outcome: .resumeSucceeded, elapsedMilliseconds: nil, recordedAt: now)]
         #expect(PlatformHealthReport.recoveryHint(online: true, entries: recovered) == nil)
     }
+
+    @Test func restoredMusicDockUsesABoundedPollAndSafeExpandFallback() {
+        #expect(RestoredMusicDockPolicy.maxAttempts == 5)
+        #expect(RestoredMusicDockPolicy.retryDelayMilliseconds == 600)
+        #expect(RestoredMusicDockPolicy.shouldPoll(attempt: 0, minimized: true, hasState: false))
+        #expect(RestoredMusicDockPolicy.shouldPoll(attempt: 4, minimized: true, hasState: false))
+        #expect(!RestoredMusicDockPolicy.shouldPoll(attempt: 5, minimized: true, hasState: false))
+        #expect(!RestoredMusicDockPolicy.shouldPoll(attempt: 0, minimized: false, hasState: false))
+        #expect(!RestoredMusicDockPolicy.shouldPoll(attempt: 0, minimized: true, hasState: true))
+        #expect(RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: false, taskCancelled: false))
+        #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: false, hasState: false, taskCancelled: false))
+        #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: true, taskCancelled: false))
+        #expect(!RestoredMusicDockPolicy.shouldExpand(minimized: true, hasState: false, taskCancelled: true))
+    }
 }

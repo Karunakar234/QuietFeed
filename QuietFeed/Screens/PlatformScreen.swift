@@ -1698,19 +1698,26 @@ struct PlatformScreen: View {
     /// with no controls, matching "Shrink to Mini Player", which also requires a track.
     private func adoptRestoredMusicDock() async {
         guard musicProvider, session.isMinimized, dockState == nil else { return }
-        for attempt in 0..<5 {
+        for attempt in 0..<RestoredMusicDockPolicy.maxAttempts {
             if attempt > 0 {
-                do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(RestoredMusicDockPolicy.retryDelayMilliseconds))
+                } catch { return }
             }
-            guard session.isMinimized, dockState == nil else { return }
+            guard RestoredMusicDockPolicy.shouldPoll(
+                attempt: attempt, minimized: session.isMinimized, hasState: dockState != nil
+            ) else { return }
             if let state = await model?.musicState() {
                 guard session.isMinimized, dockState == nil else { return }
                 dockState = state
                 return
             }
         }
-        guard !Task.isCancelled, session.isMinimized, dockState == nil else { return }
-        expand()
+        if RestoredMusicDockPolicy.shouldExpand(
+            minimized: session.isMinimized, hasState: dockState != nil, taskCancelled: Task.isCancelled
+        ) {
+            expand()
+        }
     }
 
     private func expand() {
