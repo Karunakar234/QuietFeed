@@ -1,5 +1,14 @@
 # Next Task
 
+## Modes, first build and device check (2026-12-29)
+
+Build `feature/modes` in Xcode; it contains the quiet limits below, so one build covers both. Run QuietModeTests. Then check:
+
+1. Home: the Modes menu beside "My apps" fits on small iPhones and at large text, and the apps change at once.
+2. An app outside the mode, opened from a widget or link, shows "Not part of …"; Open anyway loads the page.
+3. A mode starting by schedule while a video plays pauses it under the cover; leaving the mode restores filters on the open page.
+4. "Turn On Mode" and "Turn Off Mode" appear in Shortcuts and list the person's modes.
+
 ## Quiet limits, first build and device check (2026-12-28)
 
 On `feature/quiet-limits`:

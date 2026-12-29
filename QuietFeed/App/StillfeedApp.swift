@@ -15,6 +15,7 @@ struct StillfeedApp: App {
     @State private var usage = UsageStore()
     @State private var timePromises = TimePromiseStore()
     @State private var feedEnd = FeedEndSettings()
+    @State private var modes: QuietModeStore
     @State private var offlineAudio: OfflineAudioLibrary
     @State private var connectivity = ConnectivityMonitor()
     @State private var approvedChannels = ApprovedChannelsStore(ownerCheck: DeviceOwnerGate.check)
@@ -43,6 +44,7 @@ struct StillfeedApp: App {
         // their intents use are registered here, on every launch, and shared with the UI.
         let focus = FocusSessionStore()
         let router = IntentRouter()
+        let modes = QuietModeStore()
         let offlineAudio = OfflineAudioLibrary()
         let appLock = AppLock()
         _offlineAudio = State(initialValue: offlineAudio)
@@ -52,8 +54,10 @@ struct StillfeedApp: App {
         #endif
         _focus = State(initialValue: focus)
         _intentRouter = State(initialValue: router)
+        _modes = State(initialValue: modes)
         AppDependencyManager.shared.add(dependency: focus)
         AppDependencyManager.shared.add(dependency: router)
+        AppDependencyManager.shared.add(dependency: modes)
     }
 
     var body: some Scene {
@@ -82,6 +86,7 @@ struct StillfeedApp: App {
             .environment(usage)
             .environment(timePromises)
             .environment(feedEnd)
+            .environment(modes)
             .environment(offlineAudio)
             .environment(connectivity)
             .environment(approvedChannels)

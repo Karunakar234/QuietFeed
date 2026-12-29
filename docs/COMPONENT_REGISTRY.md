@@ -17,6 +17,7 @@ Check this registry before adding a type.
 | `WebModel.playerAction` | `QuietFeed/Web/WebModel.swift` | Provider page controls and track state | Website availability varies |
 | `PlaybackStateMachine` | `QuietFeed/Web/MediaPlaybackEngine.swift` | Generation-safe transport/presentation state | PlayerSession/tests; provider actions remain WebKit-dependent |
 | `RuleStore` | `QuietFeed/Filtering/RuleStore.swift` | Loads bundled registry/rules and preference toggles | App/screens/WebModel |
+| `QuietModeStore`, `QuietModeRunner`, `QuietModeMenu` | `QuietFeed/Models/QuietModes.swift`, `QuietFeed/Screens/QuietModesScreen.swift` | Modes: apps shown and calm added, by choice or schedule | RootView, Home, TimePromiseGate, App Intents; adds only |
 | `TimePromiseStore`, `TimePromiseGate` | `QuietFeed/Models/TimePromise.swift`, `QuietFeed/Screens/TimePromiseScreens.swift` | Per-platform time choice, end cover and weekly kept count | PlatformScreen, BrowserTabsScreen |
 | `FeedEndSettings`, `FeedEnd.js` | `QuietFeed/Models/FeedEndSettings.swift`, `QuietFeed/Web/Scripts/FeedEnd.js` | Ends a social feed after a set number of posts | WebModel; selectors are provider-sensitive |
 | `ApprovedChannelsStore`, `ApprovedChannels.js` | `QuietFeed/Models/ApprovedChannels.swift`, `QuietFeed/Web/Scripts/ApprovedChannels.js` | Owner-controlled YouTube channel list | WebModel, tabs; YouTube pages only |

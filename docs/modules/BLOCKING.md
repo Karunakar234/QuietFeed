@@ -1,5 +1,9 @@
 # Blocking
 
+## Modes (2026-12-29)
+
+`QuietModeStore` (`Models/QuietModes.swift`) holds the modes and decides which is on: the person's choice until the next scheduled start or end, otherwise the first scheduled mode in the list. `QuietModeRunner` on RootView passes the result to `RuleStore.addsCalmFilters`, `TimePromiseStore.isOnByMode` and `FeedEndSettings.isOnByMode`, which add to the person's settings and are never saved as them. `TimePromiseGate` shows the "Not part of" cover for apps the mode leaves out, so every way in is covered. Modes are not a parental lock and never touch Approved Channels.
+
 ## Quiet limits (2026-12-28)
 
 - **Time Promise** (`Models/TimePromise.swift`, `Screens/TimePromiseScreens.swift`): `TimePromiseGate` on `PlatformScreen` and `BrowserTabsScreen` covers every way in. Time counts only while the platform is in front; the mini-player is neither counted nor stopped. A hold uses `pauseForListeningBreak`, `holdTabMedia` and `park`, released by `unpark(isNewVisit: false)`. Focus is checked first and keeps priority.

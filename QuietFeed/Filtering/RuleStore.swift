@@ -69,9 +69,20 @@ final class RuleStore {
         return out
     }
 
+    /// What a mode's calm filters add to the person's own switches: feeds and pulls to keep going, never
+    /// headers, footers or ads.
+    static let calmKeys: Set<String> = [
+        "hide_reels", "hide_shorts", "hide_explore", "hide_suggested", "hide_recommendation_rows",
+        "hide_upsells", "lock_single_reel", "lock_single_video"
+    ]
+    /// The mode that is on adds the calm filters. The person's own switches stay as they are.
+    var addsCalmFilters = false
+
     /// The rules to run, given the person's switches. Core rules are never locked.
     func enabledRules(for platformID: String, toggles: [String: Bool]) -> [FilterRule] {
-        rules(for: platformID).filter { toggles[$0.key] ?? $0.defaultOn }
+        rules(for: platformID).filter {
+            (toggles[$0.key] ?? $0.defaultOn) || (addsCalmFilters && Self.calmKeys.contains($0.key))
+        }
     }
 
     /// Clears only this platform's overrides; every other platform keeps its choices.

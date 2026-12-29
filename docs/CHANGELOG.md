@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Modes (2026-12-29)
+
+On branch `feature/modes`, which builds on `feature/quiet-limits`. Work, Family, Night and Weekend, plus the person's own, switched from Home, Settings, Shortcuts or a schedule. No mode is on by default. A mode shows only its apps and can add calm filters, Time Promise and feeds that end. It never changes the person's own settings.
+
 ## Quiet limits: three opt-in features (2026-12-28)
 
 On branch `feature/quiet-limits`, all off by default:

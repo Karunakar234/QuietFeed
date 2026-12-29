@@ -1,5 +1,11 @@
 # Test Status
 
+## Modes (2026-12-29, Linux, no Xcode)
+
+- **Swift logic:** `QuietModeTests` (19 tests, 63 checks) and `TimePromiseTests` ran against the real stores with the Testing macros replaced by plain functions: 0 failures.
+- **JS:** `sapphire-home`, `native-ownership`, `bundled-scripts`, `approved-channels` and `feed-end`: 105 of 105.
+- **Not run:** the full JS suite, Xcode build, the real Swift Testing suite, simulator, device.
+
 ## Quiet limits (2026-12-28, Linux, no Xcode)
 
 - **JS:** the whole suite ran in two parts because it exceeds 10 minutes. No failures. The first part (963 checks) stopped at its time limit during the Prime tests; the second ran every file from `prime-video-ads` on, 1245 of 1245. After the review fixes, the feature, bundled-script, native-ownership, playback-continuity and fullscreen-presentation files were run again and passed.

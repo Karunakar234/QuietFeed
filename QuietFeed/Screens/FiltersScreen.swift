@@ -5,6 +5,7 @@ import SwiftUI
 /// imply unsupported system-wide filtering.
 struct FiltersScreen: View {
     @Environment(RuleStore.self) private var ruleStore
+    @Environment(QuietModeStore.self) private var modes
     @Environment(\.modelContext) private var context
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @AppStorage("showFocusModeCard") private var showFocusModeCard = true
@@ -42,6 +43,13 @@ struct FiltersScreen: View {
             ScrollView {
                 LazyVStack(spacing: Space.s16) {
                     FilterOverviewCard(enabledCount: enabledFilterCount, platformCount: activeSettings.count)
+                    if let mode = modes.active, mode.calmFilters {
+                        Label("\(mode.name) is on and adds its calm filters. Your switches below stay as you set them.",
+                              systemImage: mode.symbol)
+                            .font(TypeRole.footnote)
+                            .foregroundStyle(ObsidianGlass.secondaryText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     GlassSectionCard("Home", symbol: "house") {
                         ToggleRow(title: "Show Focus Mode card", subtitle: "Controls only the Focus card on Home.",
                                   isOn: $showFocusModeCard)

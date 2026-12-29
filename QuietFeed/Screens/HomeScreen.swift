@@ -12,6 +12,7 @@ struct HomeScreen: View {
     @Environment(PlayerSession.self) private var session
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(FocusSessionStore.self) private var focus
+    @Environment(QuietModeStore.self) private var modes
     @Environment(IntentRouter.self) private var intentRouter
     @Query(sort: \PlatformSetting.sortOrder) private var settings: [PlatformSetting]
     @Query private var accounts: [Account]
@@ -65,18 +66,22 @@ struct HomeScreen: View {
         return recents.first ?? enabled.first
     }
 
+    /// Switched-on platforms the current mode includes. Home shows only these.
+    private var shownSettings: [PlatformSetting] {
+        settings.filter { $0.isEnabled && !modes.blocks($0.platformID) }
+    }
+
     /// Switched-on platforms, favourites first, otherwise in the person's chosen order.
     private var enabled: [Platform] {
-        settings
-            .filter(\.isEnabled)
+        shownSettings
             .sorted { ($0.isFavorite ? 0 : 1, $0.sortOrder) < ($1.isFavorite ? 0 : 1, $1.sortOrder) }
             .compactMap { ruleStore.platform(id: $0.platformID) }
     }
 
     /// Up to four switched-on platforms, most recently opened first.
     private var recents: [Platform] {
-        settings
-            .filter { $0.isEnabled && $0.lastOpenedAt != nil }
+        shownSettings
+            .filter { $0.lastOpenedAt != nil }
             .sorted { ($0.lastOpenedAt ?? .distantPast) > ($1.lastOpenedAt ?? .distantPast) }
             .prefix(4)
             .compactMap { ruleStore.platform(id: $0.platformID) }
@@ -85,8 +90,8 @@ struct HomeScreen: View {
     /// Switched-on favourites in the person's order, each platform once even if its setting was duplicated.
     private var favorites: [Platform] {
         var seen = Set<String>()
-        return settings
-            .filter { $0.isEnabled && $0.isFavorite }
+        return shownSettings
+            .filter(\.isFavorite)
             .sorted { $0.sortOrder < $1.sortOrder }
             .filter { seen.insert($0.platformID).inserted }
             .compactMap { ruleStore.platform(id: $0.platformID) }
@@ -503,6 +508,7 @@ struct HomeScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("My apps").font(.title3.weight(.heavy)).foregroundStyle(ObsidianGlass.primaryText)
+                QuietModeMenu()
                 Spacer()
                 Button {
                     channel = .all
@@ -718,6 +724,14 @@ struct HomeScreen: View {
                                 showSavedLibrary = true
                             }
                         )
+                    } else if enabled.isEmpty, let mode = modes.active, settings.contains(where: \.isEnabled) {
+                        ContentUnavailableView {
+                            Label("No apps in \(mode.name)", systemImage: mode.symbol)
+                        } description: {
+                            Text("None of your apps belong to this mode.")
+                        } actions: {
+                            QuietModeMenu()
+                        }
                     } else if enabled.isEmpty {
                         emptyState
                     } else {

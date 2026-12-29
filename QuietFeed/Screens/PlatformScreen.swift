@@ -1052,6 +1052,10 @@ struct PlatformScreen: View {
             guard !filtersPaused else { return }
             model?.updateRules(ruleStore.enabledRules(for: platform.id, toggles: new))
         }
+        .onChange(of: ruleStore.addsCalmFilters) { _, _ in
+            guard !filtersPaused else { return }
+            model?.updateRules(ruleStore.enabledRules(for: platform.id, toggles: toggles))
+        }
         .modifier(FeedEndPageBridge(model: model, settingsChanged: {
             model?.updateRules(filtersPaused ? [] : ruleStore.enabledRules(for: platform.id, toggles: toggles))
         }, done: { close() }))

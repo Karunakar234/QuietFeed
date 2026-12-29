@@ -1,5 +1,9 @@
 # Project State
 
+## Modes (2026-12-29)
+
+Implemented on `feature/modes` (includes `feature/quiet-limits` and `main` up to 1d8ec07). The logic is tested on Linux. The SwiftUI and App Intents code has been parsed only: no Xcode build, simulator or device run yet. Behaviour: modules/BLOCKING.md.
+
 ## Quiet limits (2026-12-28)
 
 Time Promise, A Feed That Ends and Approved Channels are implemented on `feature/quiet-limits`, off by default. The native code has been parsed but never built in Xcode, and nothing has run on a simulator, device or live site. Do not merge to `main` before the checks in NEXT_TASK. Approved Channels does not cover YouTube Music, the YouTube app, Safari or YouTube embeds on other platforms. Behaviour and limits: modules/BLOCKING.md.

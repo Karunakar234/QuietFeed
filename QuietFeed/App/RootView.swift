@@ -104,6 +104,7 @@ struct RootView: View {
         .persistentSystemOverlays(session.isVideoFullscreen ? .hidden : .automatic)
         #endif
         .preferredColorScheme(.light)
+        .modifier(QuietModeRunner())
         // With the lock on, the cover also hides the screen whenever the app isn't active,
         // so the app switcher's snapshot doesn't show the open feed.
         .overlay {

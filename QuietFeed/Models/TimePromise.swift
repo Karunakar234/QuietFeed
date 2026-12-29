@@ -81,11 +81,13 @@ final class TimePromiseStore {
         case running(lastMinute: Bool)
         case ended(minutes: Int, extended: Bool, more: Offer)
         case recentlyFinished(minutes: Int, again: Offer)
+        /// The mode that is on leaves this app out. Set by the screen, not by this store.
+        case outsideMode(name: String)
 
         /// Whether a cover is up and the page must stay paused.
         var holdsPage: Bool {
             switch self {
-            case .asking, .ended, .recentlyFinished: true
+            case .asking, .ended, .recentlyFinished, .outsideMode: true
             case .off, .noLimit, .running: false
             }
         }
@@ -97,6 +99,10 @@ final class TimePromiseStore {
     }
 
     private(set) var isEnabled: Bool
+    /// The mode that is on asks for time, whether or not the person's own switch is on. Never stored.
+    var isOnByMode = false {
+        didSet { if oldValue && !isOnByMode && !isEnabled { Array(states.keys).forEach(abandon) } }
+    }
     /// The person's own switches; anything not listed follows its category.
     private var platformChoices: [String: Bool]
     private var states: [String: State]
@@ -125,7 +131,7 @@ final class TimePromiseStore {
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         defaults.set(enabled, forKey: Key.enabled)
-        if !enabled { Array(states.keys).forEach(abandon) }
+        if !enabled && !isOnByMode { Array(states.keys).forEach(abandon) }
     }
 
     /// The per-platform switch, whether or not the master switch is on.
@@ -140,7 +146,7 @@ final class TimePromiseStore {
     }
 
     /// Whether opening this platform asks for a promise.
-    func covers(_ platformID: String) -> Bool { isEnabled && isSelected(platformID) }
+    func covers(_ platformID: String) -> Bool { (isEnabled || isOnByMode) && isSelected(platformID) }
 
     /// Back to first launch: switched off, nothing remembered.
     func reset() {

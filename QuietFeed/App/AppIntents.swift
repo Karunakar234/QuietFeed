@@ -143,6 +143,36 @@ struct CollectionEntityQuery: EntityStringQuery {
     func suggestedEntities() async throws -> [CollectionEntity] { await entities() }
 }
 
+struct QuietModeEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Mode"
+    static let defaultQuery = QuietModeEntityQuery()
+
+    let id: UUID
+    let name: String
+    let symbol: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", image: .init(systemName: symbol))
+    }
+}
+
+struct QuietModeEntityQuery: EntityStringQuery {
+    @MainActor private func entities() -> [QuietModeEntity] {
+        QuietModeStore.savedModes().map { QuietModeEntity(id: $0.id, name: $0.name, symbol: $0.symbol) }
+    }
+
+    func entities(for identifiers: [UUID]) async throws -> [QuietModeEntity] {
+        let wanted = Set(identifiers)
+        return await entities().filter { wanted.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [QuietModeEntity] {
+        await entities().filter { $0.name.localizedStandardContains(string) }
+    }
+
+    func suggestedEntities() async throws -> [QuietModeEntity] { await entities() }
+}
+
 enum FilterPresetIntentValue: String, AppEnum {
     case minimal
     case balanced
@@ -160,6 +190,7 @@ enum QuietFeedIntentError: Error, CustomLocalizedStringResourceConvertible {
     case focusDisabled
     case focusBlocksPlatforms
     case unknownPlatform
+    case missingMode
     case unsupportedLink
     case missingMedia
     case missingCollection
@@ -171,6 +202,7 @@ enum QuietFeedIntentError: Error, CustomLocalizedStringResourceConvertible {
         case .focusDisabled: "Focus Mode is turned off in QuietFeed's Settings."
         case .focusBlocksPlatforms: "A focus session is active, so platforms can't be opened in QuietFeed right now."
         case .unknownPlatform: "QuietFeed doesn't know that platform."
+        case .missingMode: "That mode is no longer in QuietFeed."
         case .unsupportedLink: "This link isn't from a supported QuietFeed platform."
         case .shareUnavailable: "QuietFeed could not save this link. Try again."
         case .missingMedia: "That saved media item is no longer available in QuietFeed."
@@ -212,6 +244,35 @@ struct EndFocusSessionIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         await focus.stop()
         return .result(dialog: "Focus session ended.")
+    }
+}
+
+struct TurnOnModeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Turn On Mode"
+    static let description = IntentDescription("Turns on one of your QuietFeed modes. It stays on until the next scheduled change, or until you turn it off.")
+    static var supportedModes: IntentModes { .background }
+
+    @Parameter(title: "Mode") var mode: QuietModeEntity
+    @Dependency private var modes: QuietModeStore
+
+    static var parameterSummary: some ParameterSummary { Summary("Turn on \(\.$mode)") }
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard modes.turnOn(mode.id) else { throw QuietFeedIntentError.missingMode }
+        return .result(dialog: "\(mode.name) is on.")
+    }
+}
+
+struct TurnOffModeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Turn Off Mode"
+    static let description = IntentDescription("Turns off the QuietFeed mode that is on.")
+    static var supportedModes: IntentModes { .background }
+
+    @Dependency private var modes: QuietModeStore
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        modes.turnOff()
+        return .result(dialog: "No mode is on.")
     }
 }
 

@@ -28,7 +28,7 @@ struct FeedEndSettingsScreen: View {
                         Text("\(count) posts").tag(count)
                     }
                 }
-                .disabled(!feedEnd.isEnabled)
+                .disabled(!feedEnd.configuration.enabled)
             }
 
             ThemedSection("Where It Works") {

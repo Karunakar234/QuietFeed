@@ -17,6 +17,7 @@ struct TimePromiseGate: ViewModifier {
     let onDone: () -> Void
 
     @Environment(TimePromiseStore.self) private var promises
+    @Environment(QuietModeStore.self) private var modes
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Refreshed once a second; nil until the platform first comes to the front.
@@ -24,7 +25,9 @@ struct TimePromiseGate: ViewModifier {
     @State private var showsNotice = false
 
     private var phase: TimePromiseStore.Phase {
-        isMinimized ? .off : (latest ?? promises.phase(for: platform.id))
+        if isMinimized { return .off }
+        if let mode = modes.active, modes.blocks(platform.id) { return .outsideMode(name: mode.name) }
+        return latest ?? promises.phase(for: platform.id)
     }
     private var isInFront: Bool { !isMinimized && scenePhase == .active }
 
@@ -64,6 +67,7 @@ struct TimePromiseGate: ViewModifier {
             chooseNoLimit: { act { promises.chooseNoLimit(for: platform.id) } },
             extend: { act { promises.extend(platform.id) } },
             askAgain: { act { promises.askAgain(platform.id) } },
+            openAnyway: { act { modes.allow(platform.id) } },
             done: {
                 promises.finish(platform.id)
                 onDone()
@@ -80,7 +84,8 @@ struct TimePromiseGate: ViewModifier {
         }
         promises.enter(platform.id)
         while !Task.isCancelled {
-            promises.tick(platform.id)
+            // Time under a mode's cover isn't time in the app.
+            if modes.blocks(platform.id) { promises.leave(platform.id) } else { promises.tick(platform.id) }
             refresh()
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
         }
@@ -136,15 +141,17 @@ private struct TimePromiseCover: View {
     let chooseNoLimit: () -> Void
     let extend: () -> Void
     let askAgain: () -> Void
+    let openAnyway: () -> Void
     let done: () -> Void
 
     @AccessibilityFocusState private var isTitleFocused: Bool
 
-    private enum Step: Hashable { case door, end, recent }
+    private enum Step: Hashable { case door, end, recent, mode }
     private var step: Step {
         switch phase {
         case .ended: .end
         case .recentlyFinished: .recent
+        case .outsideMode: .mode
         default: .door
         }
     }
@@ -188,6 +195,7 @@ private struct TimePromiseCover: View {
         switch phase {
         case .ended(let minutes, _, _): Text("That's your \(minutes) minutes")
         case .recentlyFinished: Text("You were just here")
+        case .outsideMode(let name): Text("Not part of \(name)")
         default: Text("How long do you want?")
         }
     }
@@ -200,6 +208,8 @@ private struct TimePromiseCover: View {
             Text("And the 5 extra ones too. \(platform.name) stays right where you left it.")
         case .recentlyFinished(let minutes, _):
             Text("You finished your \(minutes) minutes in \(platform.name) a little while ago. You can go back in if you like.")
+        case .outsideMode(let name):
+            Text("\(platform.name) isn't one of your \(name) apps. Open it anyway and it stays available until the mode ends.")
         default:
             Text("Pick a time for \(platform.name). You can leave whenever you like.")
         }
@@ -215,6 +225,11 @@ private struct TimePromiseCover: View {
         case .recentlyFinished(_, let again):
             doneButton
             waitingButton("Choose a new time", offer: again, action: askAgain)
+        case .outsideMode:
+            Button("Not now") { done() }
+                .buttonStyle(.app(.primary, .lg))
+            Button("Open anyway") { openAnyway() }
+                .buttonStyle(.app(.secondary, .lg))
         default:
             ForEach(TimePromiseStore.choices, id: \.self) { minutes in
                 Button("\(minutes) minutes") { choose(minutes) }

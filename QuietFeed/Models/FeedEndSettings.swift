@@ -15,6 +15,7 @@ final class FeedEndSettings {
     private enum Key {
         static let enabled = "feedEndEnabled"
         static let postCount = "feedEndPostCount"
+        static let onByMode = "feedEndOnByMode"
     }
 
     static let postCounts = [10, 20, 30, 50]
@@ -26,17 +27,22 @@ final class FeedEndSettings {
         didSet { defaults.set(isEnabled, forKey: Key.enabled) }
     }
     private(set) var postCount: Int
+    /// The mode that is on ends feeds, whether or not the person's own switch is on.
+    var isOnByMode: Bool {
+        didSet { defaults.set(isOnByMode, forKey: Key.onByMode) }
+    }
 
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let saved = Self.configuration(in: defaults)
-        isEnabled = saved.enabled
+        isEnabled = defaults.object(forKey: Key.enabled) as? Bool ?? false
+        isOnByMode = defaults.bool(forKey: Key.onByMode)
         postCount = saved.limit
     }
 
-    var configuration: Configuration { Configuration(enabled: isEnabled, limit: postCount) }
+    var configuration: Configuration { Configuration(enabled: isEnabled || isOnByMode, limit: postCount) }
 
     func setPostCount(_ count: Int) {
         postCount = Self.clamped(count)
@@ -53,7 +59,7 @@ final class FeedEndSettings {
     /// The saved settings, for a page that is being created away from any screen.
     static func configuration(in defaults: UserDefaults = .standard) -> Configuration {
         Configuration(
-            enabled: defaults.object(forKey: Key.enabled) as? Bool ?? false,
+            enabled: (defaults.object(forKey: Key.enabled) as? Bool ?? false) || defaults.bool(forKey: Key.onByMode),
             limit: clamped(defaults.object(forKey: Key.postCount) as? Int ?? defaultPostCount))
     }
 

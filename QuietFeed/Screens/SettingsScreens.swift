@@ -537,6 +537,7 @@ struct SettingsScreen: View {
     @Environment(FocusSessionStore.self) private var focus
     @Environment(TimePromiseStore.self) private var timePromises
     @Environment(FeedEndSettings.self) private var feedEnd
+    @Environment(QuietModeStore.self) private var modes
     @Environment(OfflineAudioLibrary.self) private var offlineAudio
     @Environment(AppLock.self) private var appLock
     @Environment(ApprovedChannelsStore.self) private var approvedChannels
@@ -741,6 +742,11 @@ struct SettingsScreen: View {
                 }
 
                 ThemedSection("Focus") {
+                    NavigationLink {
+                        QuietModesScreen()
+                    } label: {
+                        Label("Modes", systemImage: "circle.lefthalf.filled")
+                    }
                     Toggle(
                         "Enable Focus Mode",
                         isOn: Binding(
@@ -1019,6 +1025,7 @@ struct SettingsScreen: View {
         timePromises.reset()
         focus.stop()
         feedEnd.reset()
+        modes.reset()
         offlineAudio.reset()
         appLock.reset()
         approvedChannels.reset()
