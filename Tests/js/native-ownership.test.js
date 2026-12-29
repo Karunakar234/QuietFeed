@@ -109,6 +109,13 @@ test('QF-LAYOUT footer label visibility is shared with platform reservations', (
   assert.match(platformScreen, /let footerShowsLabels = UnifiedFooterMetrics\.showsLabels\(/);
 });
 
+test('QF-LAYOUT footer badges follow semantic layout direction', () => {
+  const metrics = footerMetrics;
+  assert.match(metrics, /static func badgeOffset\(rightToLeft: Bool\)/);
+  assert.match(footer, /layoutDirection == \.rightToLeft \? \.topLeading : \.topTrailing/);
+  assert.match(footer, /badgeOffset\(\s*rightToLeft: layoutDirection == \.rightToLeft/);
+});
+
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {
   const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');

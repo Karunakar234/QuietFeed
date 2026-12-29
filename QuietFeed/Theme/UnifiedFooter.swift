@@ -55,15 +55,18 @@ private struct UnifiedFooterButton: View {
     let showsLabel: Bool
     let usesPlainSurface: Bool
     let selectedPill: Namespace.ID
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         Button(action: item.action) {
             VStack(spacing: UnifiedFooterMetrics.iconLabelSpacing) {
                 UnifiedFooterIcon(item: item)
-                    .overlay(alignment: .topTrailing) {
+                    .overlay(alignment: layoutDirection == .rightToLeft ? .topLeading : .topTrailing) {
                         if let badge = item.badge, badge > 0 {
                             UnifiedFooterBadge(value: badge)
-                                .offset(UnifiedFooterMetrics.badgeOffset)
+                                .offset(UnifiedFooterMetrics.badgeOffset(
+                                    rightToLeft: layoutDirection == .rightToLeft
+                                ))
                         }
                     }
                     .accessibilityHidden(true)

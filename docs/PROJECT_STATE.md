@@ -1,5 +1,9 @@
 # Project State
 
+## RTL footer badge placement (2026-12-29)
+
+Notification badges in the shared footer now follow layout direction instead of being pinned to physical top-trailing. This keeps unread indicators attached to the semantic trailing edge in LTR and leading edge in RTL.
+
 ## Shared footer label policy (2026-12-29)
 
 UnifiedFooterMetrics now owns the decision to show footer labels, and both the rendered footer and PlatformScreen use it. This prevents landscape/Split View measurements from reserving labeled-footer height when the visible footer is compact.

@@ -58,4 +58,10 @@ import Testing
         #expect(UnifiedFooterMetrics.badgeOffset.width == 12)
         #expect(UnifiedFooterMetrics.badgeOffset.height == -7)
     }
+
+    @Test func badgeOffsetMirrorsForRtlWithoutChangingVerticalPlacement() {
+        #expect(UnifiedFooterMetrics.badgeOffset(rightToLeft: false).width == 12)
+        #expect(UnifiedFooterMetrics.badgeOffset(rightToLeft: true).width == -12)
+        #expect(UnifiedFooterMetrics.badgeOffset(rightToLeft: true).height == -7)
+    }
 }

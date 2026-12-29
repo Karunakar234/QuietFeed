@@ -1,5 +1,9 @@
 # Test Status
 
+## RTL footer badge placement (2026-12-29)
+
+Unified footer badges now mirror to semantic top-leading in RTL while retaining top-trailing in LTR. Added metric and source-level coverage; native RTL visual verification remains pending.
+
 ## Shared footer label policy (2026-12-29)
 
 Footer rendering and PlatformScreen mini-player/layout reservations now use the same label-visibility policy for accessibility text size and compact-height windows. Added native metric coverage; native simulator/Split View visual verification remains pending.

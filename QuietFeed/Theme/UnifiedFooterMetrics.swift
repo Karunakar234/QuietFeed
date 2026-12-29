@@ -60,4 +60,9 @@ enum UnifiedFooterMetrics {
             + bottomDistance(safeAreaBottom: safeAreaBottom)
             + (hasMiniPlayer ? miniPlayerGap : 0)
     }
+
+    static func badgeOffset(rightToLeft: Bool) -> CGSize {
+        CGSize(width: rightToLeft ? -abs(badgeOffset.width) : abs(badgeOffset.width),
+               height: badgeOffset.height)
+    }
 }
