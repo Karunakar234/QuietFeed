@@ -4,6 +4,7 @@
   if (window.__qfReadPresentation) return;
   const youtube = /(^|\.)youtube\.com$/.test(location.hostname);
   const slider = '.ytp-progress-bar,.ytp-scrubber-button,.ytProgressBarLineProgressBar,' +
+    '.ytPlayerProgressBarHost,.ytProgressBarPlayheadProgressBarPlayheadDot,.ytm-progress-bar,' +
     '[role="slider"][aria-label*="seek" i],input[type="range"][aria-label*="time" i]';
   let native = null, root = null, mode = 'inline', owner = null, previous = '';
   let hidden = false, style = null, watchedBody = null, video = null;

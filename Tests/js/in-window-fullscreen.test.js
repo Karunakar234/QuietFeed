@@ -5,13 +5,13 @@ const { bundledScript } = require('./bundled-script');
 
 // jsdom has no WebKit video fullscreen, so give the prototype WebKit's methods first;
 // they must stay untouched unless the iPhone flag is set.
-function page({ iPhone }) {
+function page({ iPhone, url = 'about:blank' }) {
   const dom = new JSDOM(`<!doctype html><body>
     <div id="player-container-id"><div id="player" class="player-size">
       <div id="movie_player" class="html5-video-player" style="height:200px"><div class="html5-video-container">
       <video></video></div></div></div><div class="ytm-progress-bar"></div>
       <button class="icon-button fullscreen-icon"><span>icon</span></button></div><p>feed</p></body>`,
-    { runScripts: 'outside-only', pretendToBeVisual: true });
+    { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
   const nativeCalls = [];
   window.HTMLVideoElement.prototype.webkitEnterFullscreen = function () { nativeCalls.push('enter'); };
@@ -24,6 +24,114 @@ function page({ iPhone }) {
   return { window, doc, video: doc.querySelector('video'), player: doc.getElementById('player-container-id'), movie: doc.getElementById('movie_player'),
     nativeCalls, messages };
 }
+
+async function watch(t) {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const w = p.window, v = p.video;
+  t.after(() => w.close());
+  let now = 0, id = 0;
+  const timers = new Map();
+  w.performance.now = () => now;
+  w.setTimeout = (fn, ms) => { timers.set(++id, {fn, due:now + ms}); return id; };
+  w.clearTimeout = key => timers.delete(key);
+  p.tick = ms => {
+    now += ms;
+    for (const [key, timer] of timers) if (timer.due <= now) { timers.delete(key); timer.fn(); }
+  };
+  Object.defineProperties(v, {
+    currentSrc:{value:'blob:one', writable:true}, duration:{value:120, writable:true},
+    seekable:{value:{length:1, start:()=>5, end:()=>115}, writable:true}
+  });
+  v.currentTime = 50;
+  v.getBoundingClientRect = () => ({left:0,top:0,width:800,height:400});
+  p.pointer = (name, x, target = v, attrs = {}) => {
+    const e = new w.Event(name, {bubbles:true, cancelable:true});
+    Object.assign(e, {pointerType:'touch', pointerId:1, isPrimary:true, clientX:x, clientY:200}, attrs);
+    assert.equal(target.dispatchEvent(e), true);
+  };
+  p.tap = (x, target, attrs) => {
+    p.pointer('pointerdown', x, target, attrs);
+    p.tick(35);
+    p.pointer('pointerup', x, target, attrs);
+    p.tick(60);
+  };
+  await v.webkitEnterFullscreen();
+  return p;
+}
+
+test('iPhone YouTube seeks once after two unclaimed taps and removes feedback', async t => {
+  const p = await watch(t);
+  let taps = 0;
+  p.video.addEventListener('pointerup', () => taps++);
+  p.tap(650); p.tap(660);
+  assert.equal(p.video.currentTime, 50);
+  p.tick(350);
+  assert.equal(taps, 2);
+  assert.equal(p.video.currentTime, 60);
+  assert.match(p.player.textContent, /\+10 s/);
+  p.tick(600);
+  assert.doesNotMatch(p.player.textContent, /\+10 s/);
+  assert.equal(p.video.paused, true);
+  p.tap(150); p.tap(150); p.tick(350);
+  assert.equal(p.video.currentTime, 50);
+});
+
+test('seeks stay inside the current seekable range', async t => {
+  const p = await watch(t);
+  p.video.currentTime = 8;
+  p.tap(150); p.tap(150); p.tick(350);
+  assert.equal(p.video.currentTime, 5);
+  p.video.currentTime = 112;
+  p.tap(650); p.tap(650); p.tick(350);
+  assert.equal(p.video.currentTime, 115);
+});
+
+for (const reason of ['provider seek','seeking event','rotation','exit','source','navigation','ad','live','competing video','PiP','cancel','no range']) {
+  test('double tap yields to ' + reason, async t => {
+    const p = await watch(t);
+    p.tap(650); p.tap(650);
+    if (reason === 'provider seek') p.video.currentTime = 60;
+    if (reason === 'seeking event') p.video.dispatchEvent(new p.window.Event('seeking'));
+    if (reason === 'rotation') p.window.dispatchEvent(new p.window.Event('orientationchange'));
+    if (reason === 'exit') await p.doc.exitFullscreen();
+    if (reason === 'source') p.video.currentSrc = 'blob:two';
+    if (reason === 'navigation') p.window.history.pushState({}, '', '/watch?v=new');
+    if (reason === 'ad') p.movie.classList.add('ad-showing');
+    if (reason === 'live') p.video.duration = Infinity;
+    if (reason === 'competing video') p.player.appendChild(p.doc.createElement('video'));
+    if (reason === 'PiP') p.video.dispatchEvent(new p.window.Event('enterpictureinpicture'));
+    if (reason === 'cancel') p.pointer('pointercancel',650);
+    if (reason === 'no range') p.video.seekable = {length:0};
+    p.tick(400);
+    assert.equal(p.video.currentTime, reason === 'provider seek' ? 60 : 50);
+    assert.doesNotMatch(p.player.textContent, /\+10 s/);
+  });
+}
+
+test('dragging, center taps, menu controls, multi-touch and separated taps do not seek', async t => {
+  const p = await watch(t);
+  for (const target of [p.doc.querySelector('.ytm-progress-bar'), p.doc.querySelector('button')]) {
+    p.tap(650,target); p.tap(650,target); p.tick(400);
+  }
+  p.tap(400); p.tap(400); p.tick(400);
+  p.tap(650); p.tick(400); p.tap(650); p.tick(400);
+  p.tap(650); p.tap(650,p.video,{isPrimary:false}); p.tick(400);
+  p.tap(650); p.pointer('pointerdown',650); p.pointer('pointermove',550); p.pointer('pointerup',650); p.tick(400);
+  assert.equal(p.video.currentTime,50);
+});
+
+test('fullscreen respects original page styles and follows the dynamic viewport', async t => {
+  const p = page({iPhone:true});
+  t.after(() => p.window.close());
+  p.doc.body.style.cssText = 'background: red; overflow: auto';
+  p.doc.documentElement.style.background = 'blue';
+  await p.video.webkitEnterFullscreen();
+  assert.match(p.doc.getElementById('quietfeed-fullscreen-style').textContent, /height: 100dvh !important/);
+  await p.doc.exitFullscreen();
+  assert.equal(p.doc.body.style.overflow,'auto');
+  assert.equal(p.doc.body.style.background,'red');
+  assert.equal(p.doc.documentElement.style.background,'blue');
+});
 
 test('iPhone: video.webkitEnterFullscreen stays in the page on the provider player, never AVKit', async () => {
   const p = page({ iPhone: true });

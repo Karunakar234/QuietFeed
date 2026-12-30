@@ -47,6 +47,36 @@ test('native and HTML exit in either order and ignore another player', () => {
     assert.equal(f.styles.size,0);
   }
 });
+test('mobile YouTube seek host, playhead and legacy track get drag protection only in fullscreen', () => {
+  const {JSDOM} = require('jsdom');
+  const {window:w} = new JSDOM('<div id="player"><video></video><button>Settings</button></div>',
+    {url:'https://m.youtube.com/watch?v=abc', runScripts:'outside-only'});
+  try {
+    w.PointerEvent = w.Event;
+    w.eval(bundledScript('FullscreenPresentation'));
+    const player = w.document.querySelector('#player');
+    player.classList.add('quietfeed-in-window-fullscreen');
+    w.document.dispatchEvent(new w.Event('fullscreenchange'));
+    const read = w.__qfReadPresentation;
+    for (const name of ['ytPlayerProgressBarHost', 'ytProgressBarPlayheadProgressBarPlayheadDot', 'ytm-progress-bar']) {
+      const track = w.document.createElement('div');
+      track.className = name;
+      const child = track.appendChild(w.document.createElement('span'));
+      player.appendChild(track);
+      assert.ok(w.document.querySelector('style').textContent.includes('.' + name));
+      child.dispatchEvent(new w.Event('pointerdown',{bubbles:true}));
+      assert.equal(read().seeking, true);
+      w.dispatchEvent(new w.Event('orientationchange'));
+      assert.equal(read().seeking, false);
+    }
+    player.querySelector('button').dispatchEvent(new w.Event('pointerdown',{bubbles:true}));
+    assert.equal(read().seeking, false);
+    player.classList.remove('quietfeed-in-window-fullscreen');
+    w.document.dispatchEvent(new w.Event('fullscreenchange'));
+    assert.equal(w.document.querySelector('style'), null);
+  } finally { w.close(); }
+});
+
 test('a seek stays owned through diagonal movement and unrelated finger release', () => {
   const f = fixture();
   f.html(true);

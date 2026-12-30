@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube fullscreen gestures (2026-12-30)
+
+In-window iPhone YouTube watch pages support a passive double-tap fallback. The existing provider timeline handles precision scrubbing. The outer scroll lock remains active throughout fullscreen. See FULLSCREEN_GESTURES.md for gesture limits.
+
 ## YouTube Up Next (2026-12-30)
 
 YouTube Up Next reads rendered cards on demand in the isolated WebKit world. It starts near the scroll position and offers up to 12 unique watch videos. Native code validates IDs, reconstructs mobile watch URLs and checks ownership before presenting results. The existing artwork setting gates thumbnail downloads. Adding a card leaves playback untouched. The queue is manual and session-local.

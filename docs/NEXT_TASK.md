@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube fullscreen gestures (2026-12-30)
+
+On iPhone, double-tap both sides of a YouTube video in fullscreen with controls visible and hidden. Check for a single jump, especially on slow provider responses. Drag the progress bar diagonally, rotate mid-drag and exit. Verify menus, subtitles and page scrolling. Then review mini-player transport controls.
+
 ## YouTube feed cards (2026-12-30)
 
 Check YouTube Home and Subscriptions on iPhone and iPad with large text and RTL. Test long titles, menu taps, inline previews and fullscreen transitions. Then verify the fullscreen seek gesture against page movement.

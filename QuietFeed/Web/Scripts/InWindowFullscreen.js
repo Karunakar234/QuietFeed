@@ -51,6 +51,11 @@
         width: 100vw !important; height: 100vh !important;
         max-width: none !important; max-height: none !important; transform: none !important;
       }
+      @supports (height: 100dvh) {
+        .quietfeed-in-window-column, .quietfeed-in-window-column video {
+          height: 100dvh !important; width: 100dvw !important;
+        }
+      }
       /* Landscape fills the screen edge to edge, like YouTube's zoom to fill: a 16:9 picture on a
          wider iPhone screen loses a little at the top and bottom instead of showing side bars.
          Portrait keeps the whole picture, since filling there would crop most of it. */
@@ -76,7 +81,7 @@
   // The provider's player with its controls: the nearest ancestor holding a seek control.
   // On iPhone YouTube that is #player-container-id; #movie_player alone leaves the controls
   // outside (seen on device). Falls back to the known player wrappers, then the parent.
-  var seekControl = '[role="slider"],.ytp-progress-bar,.ytProgressBarLineProgressBar,.ytm-progress-bar,input[type="range"]';
+  var seekControl = '[role="slider"],.ytp-progress-bar,.ytPlayerProgressBarHost,.ytProgressBarLineProgressBar,.ytm-progress-bar,input[type="range"]';
   function playerFor(video) {
     for (var n = video.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
       if (n.querySelector(seekControl)) return n;
@@ -104,9 +109,7 @@
       maxWidth: 'none', maxHeight: 'none', margin: '0', zIndex: '2147483647',
       background: '#000', boxShadow: '0 0 0 100vmax #000'
     });
-    document.documentElement.style.background = '#000';
-    document.body.style.background = '#000';
-    document.body.style.overflow = 'hidden';
+    // The fullscreen class owns the page background and overflow. Leave inline styles intact.
     // Wrappers between the presented player and its video keep their inline size classes,
     // so stretch them for the presentation only, then let the provider re-measure.
     // iPhone only, so the Mac presentation is unchanged. YouTube's #player keeps its size with
@@ -132,7 +135,6 @@
     requestedElement = null;
     savedStyle = null;
     document.documentElement.classList.remove('quietfeed-fullscreen');
-    document.body.style.overflow = '';
     var stretched = filled.length > 0;
     filled.forEach(function (n) { n.classList.remove('quietfeed-in-window-fill'); });
     filled = [];
@@ -188,6 +190,88 @@
       event.stopImmediatePropagation();
       exit();
     }, true);
+
+    // Let YouTube see both taps. Only seek if the provider left the playhead alone.
+    if (['m.youtube.com', 'www.youtube.com'].includes(location.hostname)) {
+      const excluded = seekControl + ',button,a,input,select,textarea,[role="button"],[role="dialog"],' +
+        '[role="menu"],[contenteditable],.ytp-chrome-bottom,.player-controls-top,.fullscreen-action-menu';
+      let down, first, pending, hint, hideHint;
+      function resetTaps() {
+        down = first = null;
+        clearTimeout(pending);
+        clearTimeout(hideHint);
+        hint?.remove();
+        hint = null;
+      }
+      function currentVideo() {
+        if (!activeElement?.isConnected || document.hidden || location.pathname !== '/watch' ||
+            document.pictureInPictureElement || activeElement.querySelector('[aria-modal="true"],dialog[open]')) return;
+        const videos = activeElement.querySelectorAll('video');
+        if (videos.length !== 1) return;
+        const v = videos[0];
+        if (!v.currentSrc || !Number.isFinite(v.duration) || v.duration <= 0 || v.ended || v.error ||
+            v.seeking || v.closest('.ad-showing,.ad-interrupting,.ytp-live,[hidden],[inert],[aria-hidden="true"]')) return;
+        return v;
+      }
+      function seekIfUnclaimed(tap) {
+        const v = currentVideo();
+        if (!v || v !== tap.video || tap.page !== location.href || v.currentSrc !== tap.source ||
+            Math.abs(v.currentTime - tap.time) > 0.4 + (performance.now() - tap.at) / 1000 * Math.abs(v.playbackRate)) return;
+        for (let i = 0; i < v.seekable.length; i++) {
+          const start = v.seekable.start(i), end = v.seekable.end(i);
+          if (v.currentTime < start || v.currentTime > end) continue;
+          const target = Math.max(start, Math.min(end, v.duration, v.currentTime + tap.side * 10));
+          const delta = Math.round(target - v.currentTime);
+          if (!delta) return;
+          try { v.currentTime = target; } catch { return; }
+          hint = document.createElement('span');
+          hint.setAttribute('aria-hidden', 'true');
+          hint.textContent = (delta > 0 ? '+' : '−') + Math.abs(delta) + ' s';
+          hint.style.cssText = 'position:fixed;top:50%;transform:translate(-50%,-50%);pointer-events:none;' +
+            'z-index:2147483646;padding:8px 14px;border-radius:24px;background:rgba(0,0,0,.72);' +
+            'color:white;font:600 16px system-ui;left:' + (delta > 0 ? '78%' : '22%');
+          activeElement.appendChild(hint);
+          hideHint = setTimeout(() => { hint?.remove(); hint = null; }, 600);
+          return;
+        }
+      }
+      const observe = (name, fn) => document.addEventListener(name, fn, {capture:true, passive:true});
+      observe('pointerdown', e => {
+        if (!activeElement) return;
+        const prior = first;
+        resetTaps();
+        if (e.pointerType !== 'touch' || !e.isPrimary || !activeElement.contains(e.target) ||
+            e.target.closest(excluded)) return;
+        const v = currentVideo();
+        if (!v) return;
+        const r = v.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        if (!(y > 0.2 && y < 0.78 && x > 0.05 && x < 0.95) || (x >= 0.4 && x <= 0.6)) return;
+        const at = performance.now();
+        down = {id:e.pointerId, x:e.clientX, y:e.clientY, side:x < 0.5 ? -1 : 1,
+          video:v, source:v.currentSrc, page:location.href, at, time:v.currentTime};
+        if (prior && at - prior.at <= 330 && prior.side === down.side && prior.video === v &&
+            prior.source === down.source && prior.page === down.page &&
+            Math.hypot(prior.x - down.x, prior.y - down.y) <= 36) first = prior;
+      });
+      const moved = e => Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12;
+      observe('pointermove', e => { if (down && (e.pointerId !== down.id || moved(e))) resetTaps(); });
+      observe('pointerup', e => {
+        if (!down) return;
+        if (down.id !== e.pointerId || moved(e) || performance.now() - down.at > 220) return resetTaps();
+        const tap = down;
+        down = null;
+        if (!first) { first = tap; return; }
+        const origin = first;
+        first = null;
+        pending = setTimeout(() => seekIfUnclaimed(origin), 350);
+      });
+      for (const name of ['pointercancel','fullscreenchange','visibilitychange','enterpictureinpicture'])
+        observe(name, resetTaps);
+      for (const name of ['seeking','emptied','loadstart'])
+        observe(name, e => { if (activeElement?.contains(e.target) && !hint) resetTaps(); });
+      for (const name of ['blur','pagehide','orientationchange','resize']) window.addEventListener(name, resetTaps);
+    }
 
     // The app's rotate button follows the provider's controls: while presented, the visibility of
     // a control that fades with the seek bar (YouTube's fullscreen button) is reported on change.

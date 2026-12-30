@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube fullscreen gestures (2026-12-30)
+
+Added bounded forward and rewind gestures with brief feedback for iPhone YouTube. Extended scrub protection, followed dynamic viewport dimensions on rotation and stopped overriding provider inline backgrounds and overflow.
+
 ## YouTube feed cards (2026-12-30)
 
 Updated the YouTube skin to v15. Long titles can wrap, card menus have a minimum 44 × 44 CSS pixel target, and modern previews share rounded top corners. Added focus outlines and stronger metadata contrast when requested.

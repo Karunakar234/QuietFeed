@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube fullscreen gestures (2026-12-30)
+
+iPhone YouTube in-window fullscreen now offers ten-second side double taps when the provider leaves the playhead alone. The mobile progress host and playhead receive drag protection. Device validation remains pending.
+
 ## YouTube feed cards (2026-12-30)
 
 YouTube Home and Subscriptions now use feed-specific typography, menu sizing and avatar styling across three card layouts. Live iPhone and iPad layout checks remain pending.

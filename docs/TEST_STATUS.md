@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube fullscreen gestures (2026-12-30)
+
+166 checks passed across fullscreen, YouTube, native ownership, playback continuity and bundled scripts. Simulated gestures covered provider seeks, boundaries, rotation, cancellation, changed media, PiP, controls and mobile slider targets. No native build or live device check ran.
+
 ## YouTube feed cards (2026-12-30)
 
 122 checks passed across YouTube, native ownership, playback continuity and bundled scripts. Five new DOM tests cover route changes, three card variants and RTL metadata. git diff --check passed. The Chromium executable was missing, so rendered layout, live YouTube and iOS checks remain unverified.
