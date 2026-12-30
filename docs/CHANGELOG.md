@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Reused fullscreen video elements (2026-12-30)
+
+Isolated active playback from background media resets, guarded transport while the video has no source and added cleanup for an abandoned video element. Added 12 tests.
+
 ## Bounded autoplay recovery (2026-12-30)
 
 Bounded autoplay recovery when multiple videos remain. Allowed explicitly busy players more time and kept duplicate fullscreen notifications from restarting or disabling the timers.

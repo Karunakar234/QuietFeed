@@ -1,5 +1,9 @@
 # Project State
 
+## Reused fullscreen video elements (2026-12-30)
+
+iPhone YouTube fullscreen now handles resource resets on a retained video. Background media loading no longer invalidates the active timeline or Undo Seek. Device verification remains pending.
+
 ## Bounded autoplay recovery (2026-12-30)
 
 An empty fullscreen player exits after 1.5 seconds unless the player explicitly reports loading. A busy player or ambiguous replacement has up to five seconds total. Native verification is pending.

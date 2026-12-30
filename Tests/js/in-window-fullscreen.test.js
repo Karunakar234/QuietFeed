@@ -934,3 +934,112 @@ test('a fullscreen notification cannot arbitrarily select a duplicate video', as
   p.tick(2500);
   assert.equal(p.doc.fullscreenElement === null,true);
 });
+
+for (const event of ['emptied','loadstart']) {
+  test('background media '+event+' preserves the active precision panel and undo', async t => {
+    const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+    const background = p.doc.body.appendChild(p.doc.createElement('video'));
+    p.video.currentTime = 10; p.pointer('timeupdate',400);
+    p.video.currentTime = 95; p.pointer('seeked',400);
+    const before = api.info(true).timeline;
+    background.dispatchEvent(new p.window.Event(event));
+    assert.equal(api.info(true).timeline.id,before.id);
+    assert.equal(api.undoSeek(10),true);
+  });
+}
+
+test('an abandoned video element releases fullscreen after the recovery deadline', async t => {
+  const p = await watch(t);
+  p.video.currentSrc = '';
+  p.pointer('emptied',400);
+  p.tick(3000);
+  p.pointer('emptied',400);
+  p.tick(1999);
+  assert.ok(p.doc.fullscreenElement);
+  p.tick(1);
+  assert.equal(p.doc.fullscreenElement === null,true);
+  assert.equal(p.doc.documentElement.classList.contains('quietfeed-fullscreen'),false);
+});
+
+test('same-element source replacement keeps fullscreen and rejects the old timeline', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  const {page,timeline} = api.info(true);
+  p.video.currentSrc = '';
+  p.pointer('emptied',400);
+  assert.equal(api.info(true).timeline,null);
+  p.tick(4100);
+  p.video.currentSrc = 'blob:second';
+  p.pointer('loadedmetadata',400);
+  p.tick(5000);
+  assert.ok(p.video.webkitDisplayingFullscreen);
+  assert.equal(api.precisionSeek({page,id:timeline.id,time:70}),false);
+  assert.equal(api.precisionSeek({page,id:api.info(true).timeline.id,time:70}),true);
+});
+
+for (const kind of ['src','source','srcObject']) {
+  test('slow '+kind+' selection is not an abandoned player', async t => {
+    const p = await watch(t);
+    p.video.currentSrc = '';
+    p.pointer('emptied',400);
+    p.tick(2000);
+    if (kind === 'src') p.video.setAttribute('src','blob:pending');
+    if (kind === 'source') p.video.appendChild(p.doc.createElement('source')).setAttribute('src','blob:pending');
+    if (kind === 'srcObject') Object.defineProperty(p.video,'srcObject',{value:{}});
+    p.tick(4000);
+    assert.ok(p.video.webkitDisplayingFullscreen);
+  });
+}
+
+test('a video without a source cannot take transport commands during autoplay', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  p.video.currentSrc = '';
+  p.pointer('emptied',400);
+  assert.equal(api.seekBy(15),false);
+  assert.equal(p.video.currentTime,50);
+  assert.equal(api.pause(),false);
+  assert.equal(api.play(),false);
+  assert.equal(api.state(),null);
+});
+
+test('the old empty source deadline cannot close a replacement player', async t => {
+  const p = await watch(t);
+  p.video.currentSrc = '';
+  p.pointer('emptied',400);
+  p.tick(4000);
+  const next = p.doc.createElement('video');
+  Object.defineProperty(next,'currentSrc',{value:'blob:next'});
+  p.video.replaceWith(next);
+  await Promise.resolve();
+  p.tick(2000);
+  assert.ok(next.webkitDisplayingFullscreen);
+});
+
+test('buffering and stalled events alone never trigger source abandonment', async t => {
+  const p = await watch(t);
+  p.video.currentSrc = '';
+  p.pointer('waiting',400); p.pointer('stalled',400);
+  p.tick(15000);
+  assert.ok(p.video.webkitDisplayingFullscreen);
+});
+
+test('a second source gap gets its own deadline after successful recovery', async t => {
+  const p = await watch(t);
+  p.video.currentSrc = ''; p.pointer('emptied',400);
+  p.tick(4000);
+  p.video.currentSrc = 'blob:second'; p.pointer('loadedmetadata',400);
+  p.video.currentSrc = ''; p.pointer('emptied',400);
+  p.tick(4999);
+  assert.ok(p.video.webkitDisplayingFullscreen);
+  p.tick(1);
+  assert.equal(p.doc.fullscreenElement === null,true);
+});
+
+test('leaving and re-entering on the same element cancels its old source deadline', async t => {
+  const p = await watch(t);
+  p.video.currentSrc = ''; p.pointer('emptied',400);
+  p.tick(3500);
+  await p.doc.exitFullscreen();
+  await p.video.webkitEnterFullscreen();
+  p.tick(2000);
+  assert.ok(p.video.webkitDisplayingFullscreen);
+});

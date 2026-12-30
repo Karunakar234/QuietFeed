@@ -437,7 +437,7 @@
         v.currentSrc === point.source && location.href === point.page;
     }
     function clearJumps() { steady = undo = returning = null; }
-    for (const name of ['fullscreenchange','visibilitychange','enterpictureinpicture','emptied','loadstart'])
+    for (const name of ['fullscreenchange','visibilitychange','enterpictureinpicture'])
       document.addEventListener(name, clearJumps, true);
     window.addEventListener('pagehide', clearJumps);
     window.addEventListener('popstate', clearJumps);
@@ -485,7 +485,7 @@
       return null;
     }
     for (const name of ['pagehide','popstate']) window.addEventListener(name, invalidatePanel);
-    for (const name of ['fullscreenchange','emptied','loadstart','enterpictureinpicture','visibilitychange'])
+    for (const name of ['fullscreenchange','enterpictureinpicture','visibilitychange'])
       document.addEventListener(name, invalidatePanel, true);
     // A provider transport action supersedes the panel snapshot even when the
     // source stays the same. Ignore unrelated media elsewhere on the page.
@@ -523,6 +523,41 @@
     // Watch the direct children along the player path, not the entire feed.
     // Only during an autoplay gap do we need to search the player subtree.
     let trackedRoot = null, trackedVideo = null, replacement = null;
+    // Autoplay may remove the resource without replacing the video node. Only
+    // an explicit media reset starts this deadline. Buffering alone never does.
+    let emptySource = null;
+    function cancelSourceDeadline() {
+      if (emptySource) clearTimeout(emptySource.timer);
+      emptySource = null;
+    }
+    function hasResource(v) {
+      return !!(v.currentSrc || v.srcObject || v.getAttribute('src')?.trim() ||
+        Array.from(v.querySelectorAll('source[src]')).some(s => s.getAttribute('src').trim()));
+    }
+    function sourceChanged(event) {
+      const v = event.target;
+      if (!trackedRoot || v !== trackedVideo || !trackedRoot.contains(v)) return;
+      if (event.type === 'emptied' || event.type === 'loadstart') {
+        clearJumps();
+        invalidatePanel();
+      }
+      if (hasResource(v)) return cancelSourceDeadline();
+      if (event.type !== 'emptied' || emptySource) return;
+      const attempt = emptySource = {};
+      attempt.timer = setTimeout(() => {
+        if (emptySource !== attempt) return;
+        emptySource = null;
+        if (trackedVideo === v && presentedVideo() === v && !hasResource(v)) exit();
+      }, 5000);
+    }
+    for (const name of ['emptied','loadstart','loadedmetadata','playing'])
+      document.addEventListener(name, sourceChanged, true);
+
+    function transportVideo() {
+      const v = presentedVideo();
+      return v?.isConnected && (v.currentSrc || v.srcObject) && !v.error ? v : null;
+    }
+
     function cancelReplacement() {
       if (!replacement) return;
       clearTimeout(replacement.grace);
@@ -561,6 +596,7 @@
     function stopTracking() {
       playerChanges.disconnect();
       cancelReplacement();
+      cancelSourceDeadline();
       trackedRoot = trackedVideo = null;
     }
 
@@ -571,6 +607,7 @@
       const next = old && root.contains(old) ? old : presentedVideo();
       playerChanges.disconnect();
       if (old && old !== next) {
+        cancelSourceDeadline();
         cancelGestures();
         clearJumps();
         invalidatePanel();
@@ -748,28 +785,28 @@
         // Transport on the presented picture only, through the standard media element API.
         // Ads and live streams are left to the provider.
         state: function () {
-          var v = presentedVideo();
+          var v = transportVideo();
           if (!v) return null;
           return { playing: !v.paused && !v.ended, position: v.currentTime,
             duration: Number.isFinite(v.duration) ? v.duration : null, rate: v.playbackRate,
             width: v.videoWidth, height: v.videoHeight };
         },
         play: function () {
-          var v = presentedVideo();
+          var v = transportVideo();
           if (!v || v.closest('.ad-showing,.ad-interrupting')) return false;
           var started = v.play();
           if (started && started.catch) started.catch(function () {});
           return true;
         },
         pause: function () {
-          var v = presentedVideo();
+          var v = transportVideo();
           if (!v || v.closest('.ad-showing,.ad-interrupting')) return false;
           v.pause();
           return true;
         },
         // Undo seek: back to a reported time on the same picture, without offering undo again.
         undoSeek: function (seconds) {
-          var v = presentedVideo();
+          var v = transportVideo();
           if (!v || !matches(v, undo) || seconds !== undo.time || performance.now() >= undo.expires ||
               document.hidden || document.pictureInPictureElement || v.seeking || v.error ||
               !Number.isFinite(seconds) || !Number.isFinite(v.duration) ||
@@ -784,7 +821,7 @@
           return false;
         },
         seekBy: function (seconds) {
-          var v = presentedVideo();
+          var v = transportVideo();
           if (!v || typeof seconds !== 'number' || !Number.isFinite(seconds) || !Number.isFinite(v.duration) ||
               v.closest('.ad-showing,.ad-interrupting,.ytp-live')) return false;
           for (var i = 0; i < v.seekable.length; i++) {

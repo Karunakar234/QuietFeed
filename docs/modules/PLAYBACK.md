@@ -1,5 +1,9 @@
 # Playback
 
+## Reused fullscreen video elements (2026-12-30)
+
+A tracked video that emits emptied without a media resource gets five seconds to recover. The timer rechecks the same element and source assignments, including source children and srcObject. A recovered source, different player or fullscreen exit cancels the old deadline. Waiting and stalled events alone never start it. Other page videos cannot invalidate the fullscreen timeline or undo by loading.
+
 ## Bounded autoplay recovery (2026-12-30)
 
 The first loss of video starts both recovery timers. At 1.5 seconds an empty player exits unless the fullscreen root has aria-busy set to true. At five seconds an unresolved player exits even if it remains busy or multiple candidates remain. DOM churn and repeated fullscreenchange notifications do not extend the interval. A single replacement or an exit clears both timers. These thresholds are provisional until device testing.

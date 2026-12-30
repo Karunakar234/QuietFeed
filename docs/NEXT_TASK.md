@@ -1,5 +1,9 @@
 # Next Task
 
+## Reused fullscreen video elements (2026-12-30)
+
+On iPhone test YouTube autoplay that reuses the same video, ordinary network stalls and abandoned playback. Check that a background preview loading during a scrub leaves the gesture intact. Run pending native checks below.
+
 ## Bounded autoplay recovery (2026-12-30)
 
 On iPhone test autoplay on slow Wi-Fi and cellular. Check whether the presenting container reports aria-busy during real gaps. Confirm that vanished players restore the feed, short gaps stay fullscreen and unresolved ambiguity releases the display by five seconds. Run the pending native checks below.
