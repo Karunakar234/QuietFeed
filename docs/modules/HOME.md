@@ -1,5 +1,9 @@
 # Home
 
+## Continue Watching (2026-12-30)
+
+The Continue shelf uses active-account history in reverse chronological order. It selects enabled providers in the current channel before deduplication and the eight-item limit. New, live and at least 90 percent complete items remain excluded. Resume selection includes the account and content key. Watch from beginning sends zero through the same checks as Resume.
+
 ## Accessible 3D Preview controls (2026-12-30)
 
 Preview controls stack with text labels when space is limited. The picker uses a menu at accessibility sizes. VoiceOver reports manual rotation and tilt, adjusts rotation in 30-degree steps and offers available tilt directions and reset.

@@ -2426,8 +2426,10 @@ struct PlatformScreen: View {
             session.registerActiveDataStore(account.id, platformID: platform.id)
             return
         }
-        // The page loaded in the background, if it's this one, so there's nothing to wait for.
-        if let ready = session.takePreloaded(platformID: platform.id, startURL: startURL, dataStoreID: account.id) {
+        // Cached pages keep their own playhead. An explicit resume (including zero) must
+        // receive the requested position through the fresh model's restoration path.
+        if resumePosition == nil,
+           let ready = session.takePreloaded(platformID: platform.id, startURL: startURL, dataStoreID: account.id) {
             ready.updateRules(rules)
             model = ready
             configurePlaybackHistory(on: ready, accountID: account.id)

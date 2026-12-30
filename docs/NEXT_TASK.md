@@ -1,5 +1,9 @@
 # Next Task
 
+## Continue Watching (2026-12-30)
+
+On iPhone, switch between two accounts with the same video. Try saved time, a custom time, and restart after parking a page. Verify late loading, ads, and manual takeover. Then review YouTube search suggestions and discovery.
+
 ## YouTube mini-player controls (2026-12-30)
 
 On iPhone and iPad, minimize a YouTube watch video and test both skips while playing and paused. Check progress, drag to each corner, try compact multitasking, VoiceOver and PiP return. Delay a command for four seconds and verify a single expansion with no replay. Then review Continue Watching selection and resume accuracy.

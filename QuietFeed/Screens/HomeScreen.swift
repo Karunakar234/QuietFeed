@@ -91,21 +91,6 @@ struct HomeScreen: View {
             .compactMap { ruleStore.platform(id: $0.platformID) }
     }
 
-    /// History entries worth resuming: started and not nearly finished.
-    private var resumableHistory: [PlaybackHistoryItem] {
-        var seen = Set<String>()
-        var result: [PlaybackHistoryItem] = []
-        for item in playbackHistory {
-            guard channel.includes(item.platformID), item.position.isFinite, item.position > 0,
-                  item.mediaType != .liveStream, item.url != nil,
-                  (item.progress ?? 0) < 0.9,
-                  seen.insert(item.contentKey).inserted else { continue }
-            result.append(item)
-            if result.count == 8 { break }
-        }
-        return result
-    }
-
     private enum Channel: String, CaseIterable {
         case all = "For you", watch = "Watch", listen = "Listen", social = "Social"
 
@@ -139,8 +124,7 @@ struct HomeScreen: View {
     }
 
     private var channelHistory: [PlaybackHistoryItem] {
-        let ids = Set(channelApps.map(\.id))
-        return resumableHistory.filter { ids.contains($0.platformID) }
+        PlaybackHistoryItem.continueWatching(playbackHistory, platformIDs: Set(channelApps.map(\.id)))
     }
 
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
@@ -180,10 +164,10 @@ struct HomeScreen: View {
     }
 
     @State private var heroPulse = 0
-    @State private var pendingResume: (key: String, seconds: Double)?
+    @State private var pendingResume: (key: String, account: UUID?, seconds: Double)?
 
     private func selectedTime(_ item: PlaybackHistoryItem) -> Double? {
-        guard pendingResume?.key == item.contentKey else { return nil }
+        guard pendingResume?.key == item.contentKey, pendingResume?.account == item.accountID else { return nil }
         return pendingResume?.seconds
     }
 
@@ -311,7 +295,7 @@ struct HomeScreen: View {
                                    item.position >= 0, item.position <= total {
                                     SapphireScrubber(value: (selectedTime(item) ?? item.position) / total,
                                                      rim: rim) { fraction in
-                                        pendingResume = (item.contentKey, min(total - 0.5, fraction * total))
+                                        pendingResume = (item.contentKey, item.accountID, min(total - 0.5, fraction * total))
                                     }
                                 } else {
                                     SapphireOrbit(progress: progress, rim: rim)
@@ -835,7 +819,8 @@ struct HomeScreen: View {
             pendingResume = nil
             preview3D = nil
         }
-        .onChange(of: channelHistory.map(\.contentKey)) { _, _ in
+        .onChange(of: channelHistory.map(\.canonicalKey)) { _, _ in
+            highlightIndex = 0
             pendingResume = nil
             if preview3D?.thumbnail != nil { preview3D = nil }
         }
@@ -1313,12 +1298,10 @@ struct HomeScreen: View {
                                 platformSymbol: ruleStore.platform(id: item.platformID)?.symbol ?? "play.rectangle.fill",
                                 thumbnailURL: item.thumbnailURL,
                                 progress: item.progress,
+                                resumePosition: item.position,
                                 remainingDuration: item.remainingDuration,
                                 resume: { openHistory(item) },
-                                restart: {
-                                    guard let platform = ruleStore.platform(id: item.platformID), let url = item.url else { return }
-                                    open(platform, at: url)
-                                },
+                                restart: { openHistory(item, start: 0) },
                                 remove: {
                                     context.delete(item)
                                     context.saveLoggingFailure()

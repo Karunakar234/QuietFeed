@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Continue Watching (2026-12-30)
+
+Fixed missing Continue Watching cards and saved positions lost during page startup. Cards distinguish remaining time from the resume timestamp. Added a VoiceOver restart action and a guarded YouTube watch restore.
+
 ## YouTube mini-player controls (2026-12-30)
 
 Added YouTube mini-player rewind and forward, progress, adaptive controls and a timeout for unresponsive mini-video commands. Switching players or leaving the foreground invalidates pending UI responses.

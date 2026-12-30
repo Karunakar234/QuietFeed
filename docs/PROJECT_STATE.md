@@ -1,5 +1,9 @@
 # Project State
 
+## Continue Watching (2026-12-30)
+
+Continue Watching filters eligible providers before filling eight slots. Selected times are account-specific and restart requests use zero. Explicit resumes bypass cached playheads. YouTube watch restoration checks page and video ownership.
+
 ## YouTube mini-player controls (2026-12-30)
 
 YouTube mini video has ten-second skips and a progress strip when duration is known. Compact windows use a menu. Transport taps are serialized and a stalled command returns to the provider after four seconds.

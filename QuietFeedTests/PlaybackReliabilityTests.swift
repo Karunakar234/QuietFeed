@@ -346,6 +346,25 @@ import UIKit
 
 @MainActor
 @Suite struct PlaybackHistoryTests {
+    @Test func continueWatchingFiltersBeforeLimitingAndKeepsNewestEligibleRows() throws {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=example"))
+        func item(_ key: String, _ provider: String = "youtube", _ seconds: Double = 30) -> PlaybackHistoryItem {
+            let row = PlaybackHistoryItem(canonicalKey: key, platformID: provider, url: url,
+                title: key, position: seconds, wasPlaying: true, accountID: nil)
+            row.totalDuration = 100
+            return row
+        }
+        let live = item("live")
+        live.mediaTypeRawValue = MediaType.liveStream.rawValue
+        let hidden = (0..<8).map { item("hidden\($0)", "disabled") }
+        let excluded = [live, item("finished", "youtube", 90), item("unstarted", "youtube", 0)]
+        let candidates = (0..<10).map { item("watch\($0)") }
+        let rows = hidden + excluded + [item("watch0", "youtube", 45)] + candidates
+        let result = PlaybackHistoryItem.continueWatching(rows, platformIDs: ["youtube"])
+        #expect(result.map(\.contentKey) == (0..<8).map { "watch\($0)" })
+        #expect(result.first?.position == 45)
+    }
+
     @Test func existingHistoryDefaultsToMigrationSafeMetadata() {
         let item = PlaybackHistoryItem(
             canonicalKey: "youtube:video:legacy", platformID: "youtube",

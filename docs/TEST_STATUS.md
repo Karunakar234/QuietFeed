@@ -1,5 +1,9 @@
 # Test Status
 
+## Continue Watching (2026-12-30)
+
+181 focused JS checks passed across YouTube, native ownership, bundled scripts, continuity and fullscreen. Two additional Sapphire Home resume checks passed. git diff --check passed. The Swift shelf selection test, Xcode build and live iPhone tests remain unrun.
+
 ## YouTube mini-player controls (2026-12-30)
 
 1,054 focused checks passed across search and media bridge, native ownership, fullscreen, YouTube, playback continuity and bundled scripts. Includes 15 new checks. All 37 native ownership source checks passed again after the hide timer change. git diff --check passed. No native build or device check ran.

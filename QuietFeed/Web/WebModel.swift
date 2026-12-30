@@ -644,6 +644,9 @@ final class WebModel: NSObject {
     @ObservationIgnored private var pictureInPictureRequest: String?
     @ObservationIgnored private var pictureInPictureCloseTask: Task<Void, Never>?
     @ObservationIgnored private var restorePlaybackAfterLoad = false
+    // Initial page events can report zero before didFinish. Keep the requested
+    // position independent of that live telemetry until the first restore.
+    @ObservationIgnored private var initialResume: (position: Double, play: Bool)?
     @ObservationIgnored private var wasPlayingBeforeAudioInterruption = false
     @ObservationIgnored private var interruptedPageURL: URL?
     @ObservationIgnored private var audioRecoveryGeneration = 0
@@ -1032,6 +1035,9 @@ final class WebModel: NSObject {
         self.playbackPosition = initialPlaybackPosition
         self.playbackWasPlaying = initialPlaybackShouldPlay
         self.restorePlaybackAfterLoad = initialPlaybackPosition != nil
+        if let position = initialPlaybackPosition, position.isFinite, position >= 0 {
+            initialResume = (position, initialPlaybackShouldPlay)
+        }
         self.insights = insights
         self.navGuard = NavigationGuard(platform: platform, rules: rules)
         self.diagnostics = PlaybackDiagnostics(
@@ -1549,6 +1555,7 @@ final class WebModel: NSObject {
     /// pause covers embedded players without needing access to their frames.
     func pauseForListeningBreak() {
         guard !hasShutdown else { return }
+        initialResume?.play = false
         backgroundGeneration += 1
         audioRecoveryGeneration += 1
         interruptedPageURL = nil
@@ -3562,30 +3569,60 @@ extension WebModel: WKNavigationDelegate {
         if restorePlaybackAfterLoad {
             restorePlaybackAfterLoad = false
             // A deliberate seek to the start differs from an absent restore point.
-            let position = playbackPosition.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? -1
-            let shouldPlay = playbackWasPlaying
-            webView.evaluateJavaScript("""
-            (function () {
-              var attempts = 0;
-              function restore() {
-                var media = document.querySelector('video, audio');
-                if (!media || media.readyState < 1) {
-                  if (++attempts < 20) setTimeout(restore, 250);
-                  return;
-                }
-                if (\(position) > 0 || (\(position) === 0 && Number.isFinite(media.duration) && media.duration > 0)) {
-                  try { media.currentTime = \(position); } catch (e) {}
-                }
-                if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
-              }
-              restore();
-            })();
-            """)
+            let requested = initialResume
+            initialResume = nil
+            let position = requested?.position ?? playbackPosition.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? -1
+            let shouldPlay = (requested?.play ?? playbackWasPlaying) && !systemAudioInterruptionActive
+            if platform.id == "youtube", let requested, let startURL, startURL.path == "/watch" {
+                restoreYouTubeWatch(startURL, position: requested.position, shouldPlay: shouldPlay)
+            } else {
+                webView.evaluateJavaScript("""
+                (function () {
+                  var attempts = 0;
+                  function restore() {
+                    var media = document.querySelector('video, audio');
+                    if (!media || media.readyState < 1) {
+                      if (++attempts < 20) setTimeout(restore, 250);
+                      return;
+                    }
+                    if (\(position) > 0 || (\(position) === 0 && Number.isFinite(media.duration) && media.duration > 0)) {
+                      try { media.currentTime = \(position); } catch (e) {}
+                    }
+                    if (\(shouldPlay)) media.play().catch(function () {}); else media.pause();
+                  }
+                  restore();
+                })();
+                """)
+            }
         }
         checkProviderAuthStatus(webView)
         #if canImport(UIKit)
         refreshControl?.endRefreshing()
         #endif
+    }
+
+    private func restoreYouTubeWatch(_ requested: URL, position: Double, shouldPlay: Bool) {
+        guard let link = WatchLaterLinkValidator.validate(requested, platforms: [platform]),
+              link.hasStableContentID, let page = webView.url,
+              WatchLaterLinkValidator.validate(page, platforms: [platform])?.canonicalKey == link.canonicalKey
+        else { return }
+        let generation = audioRecoveryGeneration
+        let navigation = recoveryGeneration.current
+        Task { @MainActor [weak self] in
+            for attempt in 0..<20 {
+                if attempt > 0 {
+                    do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                }
+                guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery, self.activeTab == nil,
+                      self.isApplicationActive, !self.systemAudioInterruptionActive,
+                      self.audioRecoveryGeneration == generation, self.recoveryGeneration.isCurrent(navigation),
+                      self.webView.url == page else { return }
+                let result = try? await self.webView.callAsyncJavaScript(BundledScript.source("YouTubeResume"),
+                    arguments: ["expectedPage": page.absoluteString, "position": position, "shouldPlay": shouldPlay],
+                    in: nil, contentWorld: .defaultClient)
+                guard result as? String == "waiting" else { return }
+            }
+        }
     }
 
     /// One delayed, read-only check per finished main-frame load. Single-page apps often draw their

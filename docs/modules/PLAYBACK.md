@@ -1,5 +1,9 @@
 # Playback
 
+## Continue Watching (2026-12-30)
+
+Explicit positions bypass preloaded pages. WebModel separates the initial request from live telemetry. YouTube watch restores validate the canonical link, generation and URL, then wait up to 20 attempts at 250 ms intervals for one eligible video. Hidden media, competing players, live streams, user interaction reported by the browser and navigation prevent a seek. Longer load delays may leave the provider position in place.
+
 ## YouTube mini-player controls (2026-12-30)
 
 YouTube mini controls use two rows when at least 148 points wide and 96 high, otherwise a menu. Progress comes from PlaybackSnapshot. Ten-second skips require the same pinned watch video and stay inside its current seekable interval. They preserve pause state. Failed skips leave the mini-player open. All mini-video transport commands use one pending request, with a four-second fallback to the full page. Changing player, presentation or scene invalidates the pending UI response. The provider may still complete a dispatched action.

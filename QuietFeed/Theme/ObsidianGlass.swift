@@ -844,6 +844,7 @@ struct ObsidianContinueWatchingCard: View {
     let platformSymbol: String
     let thumbnailURL: URL?
     let progress: Double?
+    let resumePosition: Double
     let remainingDuration: TimeInterval?
     let resume: () -> Void
     let restart: () -> Void
@@ -875,7 +876,7 @@ struct ObsidianContinueWatchingCard: View {
                 #endif
                 .overlay(alignment: .topTrailing) {
                     if let seconds = remainingDuration, seconds.isFinite, seconds > 0, !dynamicTypeSize.isAccessibilitySize {
-                        Text(Duration.seconds(seconds), format: .time(pattern: .minuteSecond))
+                        Text("\(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))) left")
                             .font(.caption2.monospacedDigit().bold())
                             .foregroundStyle(.white).padding(5)
                             .background(.black.opacity(0.66), in: Capsule()).padding(8)
@@ -905,7 +906,7 @@ struct ObsidianContinueWatchingCard: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("Resume playback", systemImage: "play.fill", action: resume)
+            Button("Resume at \(Duration.seconds(resumePosition).formatted(.time(pattern: .minuteSecond)))", systemImage: "play.fill", action: resume)
             Button("Watch from beginning", systemImage: "backward.end.fill", action: restart)
             if let addToWatchlist {
                 Button("Add to Watchlist", systemImage: "bookmark", action: addToWatchlist)
@@ -913,7 +914,9 @@ struct ObsidianContinueWatchingCard: View {
             Button("Remove from history", systemImage: "trash", role: .destructive, action: remove)
         }
         .accessibilityLabel("\(title), \(platformName)")
+        .accessibilityValue("Resume at \(Duration.seconds(resumePosition).formatted(.time(pattern: .minuteSecond)))")
         .accessibilityHint("Resumes playback")
+        .accessibilityAction(named: "Watch from beginning") { restart() }
     }
 
     private var fallbackArtwork: some View {

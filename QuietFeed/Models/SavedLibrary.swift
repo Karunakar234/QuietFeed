@@ -113,6 +113,20 @@ final class PlaybackHistoryItem {
         }
     }
 
+    /// Input is active-account history, newest first. Apply the shelf limit after filtering.
+    static func continueWatching(_ rows: [PlaybackHistoryItem], platformIDs: Set<String>) -> [PlaybackHistoryItem] {
+        var seen = Set<String>()
+        var result: [PlaybackHistoryItem] = []
+        for item in rows {
+            guard platformIDs.contains(item.platformID), item.position.isFinite, item.position > 0,
+                  item.mediaType != .liveStream, item.url != nil, (item.progress ?? 0) < 0.9,
+                  seen.insert(item.contentKey).inserted else { continue }
+            result.append(item)
+            if result.count == 8 { break }
+        }
+        return result
+    }
+
     func update(url: URL, position: Double, wasPlaying: Bool, accountID: UUID?, at date: Date = .now) {
         guard self.accountID == accountID else { return }
         guard position.isFinite else { return }

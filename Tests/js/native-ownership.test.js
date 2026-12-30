@@ -50,6 +50,25 @@ test('QF-236 playback status accepts events only from the owned main web view', 
   assert.match(branch.slice(guardAt, mutationAt), /message\.frameInfo\.isMainFrame/);
 });
 
+test('Continue Watching applies account and provider scope before limiting and restarts explicitly', () => {
+  const home = read('QuietFeed/Screens/HomeScreen.swift');
+  const library = read('QuietFeed/Models/SavedLibrary.swift');
+  assert.match(home, /PlaybackHistoryItem\.continueWatching\(playbackHistory, platformIDs: Set\(channelApps\.map/);
+  assert.match(library, /static func continueWatching[\s\S]*platformIDs\.contains\(item\.platformID\)[\s\S]*seen\.insert\(item\.contentKey\)[\s\S]*result\.count == 8/);
+  assert.match(home, /pendingResume\?\.key == item\.contentKey, pendingResume\?\.account == item\.accountID/);
+  assert.match(home, /restart: \{ openHistory\(item, start: 0\) \}/);
+  assert.match(platformScreen, /if resumePosition == nil,\s*let ready = session\.takePreloaded/);
+});
+
+test('YouTube resume retains the requested position and rechecks ownership before delayed attempts', () => {
+  assert.match(webModel, /initialResume = \(position, initialPlaybackShouldPlay\)/);
+  assert.match(webModel, /restoreYouTubeWatch\(startURL, position: requested\.position, shouldPlay: shouldPlay\)/);
+  const method = body(webModel, 'private func restoreYouTubeWatch(', 'private func cancelAuthCheck()');
+  assert.match(method, /canonicalKey == link\.canonicalKey/);
+  assert.match(method, /self\.audioRecoveryGeneration == generation, self\.recoveryGeneration\.isCurrent\(navigation\),\s*self\.webView\.url == page/);
+  assert.match(method, /guard result as\? String == "waiting" else \{ return \}/);
+});
+
 test('QF-247 interruption resume rechecks tab handoff after async play', () => {
   const method = body(webModel, 'private func resumeAfterInterruption(', '\n    /// One resume attempt.');
   assert.match(method, /let recoveryID = UUID\(\)\.uuidString\s*for \(attempt, delay\)/);
