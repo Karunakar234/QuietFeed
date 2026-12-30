@@ -4,6 +4,10 @@
 
 Home now overlaps category fades and settles interrupted selections. Frozen Watch frames use available artwork. Device verification remains pending.
 
+## Foreground mini-video recovery (2026-12-30)
+
+Returning from the lock screen or another app uses one mini-video monitor. A transient failure while Picture in Picture closes no longer triggers immediate expansion.
+
 ## Cinematic glass (2026-12-30)
 
 The four Home scenes use revised crystal reflections. On-device lighting and shader validation are pending.

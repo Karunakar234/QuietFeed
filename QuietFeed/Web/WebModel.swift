@@ -2140,7 +2140,7 @@ final class WebModel: NSObject {
         notePlaybackBeforeBackground()
     }
 
-    func applicationBecameActive(miniPlayerMode: Bool, onMissingVideo: (() -> Void)? = nil) {
+    func applicationBecameActive(miniPlayerMode: Bool) {
         guard !hasShutdown else { return }
         logPrimeLifecycle("app-active")
         isApplicationActive = true
@@ -2152,15 +2152,8 @@ final class WebModel: NSObject {
         // Foregrounding must mirror SwiftUI's player state. This only toggles page styling;
         // it does not navigate, replace the media element, or disturb playback state.
         backgroundGeneration += 1
-        if miniPlayerMode {
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let valid = await self.checkMiniVideo()
-                if !valid && self.isApplicationActive { onMissingVideo?() }
-            }
-        } else {
-            setMiniPlayerMode(false)
-        }
+        // PlatformScreen checks the pin after PiP has had time to return inline.
+        if !miniPlayerMode { setMiniPlayerMode(false) }
         exitPictureInPicture()
     }
 

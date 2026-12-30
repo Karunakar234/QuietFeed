@@ -4,6 +4,10 @@
 
 Rapidly switch Home categories on iPhone, interrupt a fade by opening a provider and return. Check Watch artwork with Reduce Motion and Low Power Mode. Run SapphireCategorySceneTests and inspect glass lighting on device.
 
+## Foreground mini-video recovery (2026-12-30)
+
+On iPhone, minimize a playing video, lock and unlock, and repeat with Control Center and Picture in Picture. Verify the same video stays minimized when it returns inline. Remove the video and confirm two consecutive misses expand the page. Switch sessions during a check and confirm the replacement stays untouched.
+
 ## Cinematic glass (2026-12-30)
 
 On iPhone, compare all four live scenes and their frozen versions with the grid. Inspect the whale rim, Watch cover changes, headphone lenses and bubble highlights for clipping or white glare. Run SapphireCategorySceneTests.

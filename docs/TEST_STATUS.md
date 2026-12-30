@@ -1,5 +1,9 @@
 # Test Status
 
+## Foreground mini-video recovery (2026-12-30)
+
+938 checks passed across native ownership, search and media bridge, playback continuity and bundled scripts. The new tests cover native source guards and simulated PiP return on the same video with no transport commands. git diff --check passed. Xcode and device tests remain pending.
+
 ## Instagram feed card containment (2026-12-29)
 
 Full Node suite on macOS at working changes based on `33311f0`: 2136/2136 passed. The new `instagram-cards.test.js` covers card and frame styling, frame detection, pixel-width fitting without a loop, overflow resets, exclusions, dynamic insertion and the bounds audit. jsdom has no layout, so rects are stubbed. No Xcode build, simulator or device run.

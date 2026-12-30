@@ -518,6 +518,25 @@ test('Amazon Music can read a custom transport while honoring hidden and disable
   assert.equal(await command(w,'amazon_music','toggle',0,snap.token),null);
 });
 
+test('a transient PiP status miss recovers on the same inline video without touching playback', async () => {
+  const w = page('<video></video>', 'https://www.youtube.com/watch?v=abc');
+  try {
+    const v = media(w.document.querySelector('video'));
+    v.currentTime = 47;
+    let commands = 0;
+    v.play = v.pause = () => { commands++; };
+    assert.equal(w.eval(mini), true);
+    const pin = w.__quietFeedMiniVideo;
+    v.webkitPresentationMode = 'picture-in-picture';
+    assert.equal(await miniStatus(w), false);
+    v.webkitPresentationMode = 'inline';
+    assert.equal(await miniStatus(w), true);
+    assert.equal(w.__quietFeedMiniVideo, pin);
+    assert.equal(v.currentTime, 47);
+    assert.equal(commands, 0);
+  } finally { w.close(); }
+});
+
 test('streaming mini-player uses the same element and restores the original layout',async()=>{
   const w=page('<main class="original"><video></video></main>','https://www.netflix.com/watch/123');
   const v=media(w.document.querySelector('video'));

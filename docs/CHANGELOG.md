@@ -4,6 +4,10 @@
 
 Removed the gap between category fades, settled paused transitions and shared Watch artwork between animated and frozen scenes.
 
+## Foreground mini-video recovery (2026-12-30)
+
+Removed the duplicate foreground video check. Monitoring restarts for a new player or session and pauses during PiP, fullscreen and tab handoffs.
+
 ## Cinematic glass (2026-12-30)
 
 Deepened sapphire shading, refined glass highlights on all four models and added a category material regression test.

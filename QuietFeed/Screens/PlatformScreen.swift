@@ -773,7 +773,7 @@ struct PlatformScreen: View {
                         ProgressView().accessibilityLabel("Loading")
                     }
                     if minimized && !docked {
-                        miniControls(size: miniSize).task(id: scenePhase) { await monitorMiniVideo() }
+                        miniControls(size: miniSize).task(id: miniVideoKey) { await monitorMiniVideo() }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1190,15 +1190,9 @@ struct PlatformScreen: View {
                 // Also covers a glance at Control Center (inactive and straight back), which
                 // would otherwise leave the video floating over QuietFeed itself.
                 #if os(iOS)
-                let generation = session.playbackSnapshot.generation
-                let owner = model
-                owner?.applicationBecameActive(
+                model?.applicationBecameActive(
                     miniPlayerMode: !musicProvider && session.webViewPresentation == .miniPlayer
-                ) { [weak owner] in
-                    guard let owner, self.model === owner, session.isMinimized,
-                          session.playbackSnapshot.generation == generation else { return }
-                    expand()
-                }
+                )
                 #endif
             }
         }
@@ -1811,16 +1805,16 @@ struct PlatformScreen: View {
         }
     }
 
-    private struct RestoreKey: Equatable {
+    private struct PlayerMonitorKey: Equatable {
         let owner: ObjectIdentifier?
         let generation: Int
     }
 
-    private var restoreKey: RestoreKey? {
+    private var restoreKey: PlayerMonitorKey? {
         guard scenePhase == .active, session.isMinimized, dockState == nil,
               session.platform?.id == platform.id else { return nil }
-        return RestoreKey(owner: model.map { ObjectIdentifier($0) },
-                          generation: session.playbackSnapshot.generation)
+        return PlayerMonitorKey(owner: model.map { ObjectIdentifier($0) },
+                                generation: session.playbackSnapshot.generation)
     }
 
     private func restoringMusicControls(width: CGFloat) -> some View {
@@ -1997,18 +1991,22 @@ struct PlatformScreen: View {
         }
     }
 
-    /// Stop monitoring when the player expands or the app leaves the foreground.
+    private var miniVideoKey: PlayerMonitorKey? {
+        guard scenePhase == .active, session.isMinimized, session.platform?.id == platform.id,
+              let model, !model.isPictureInPictureActive, !model.isVideoFullscreen,
+              model.activeTab == nil else { return nil }
+        return PlayerMonitorKey(owner: ObjectIdentifier(model), generation: session.playbackSnapshot.generation)
+    }
+
+    /// Give WebKit time to move the video back inline after unlocking or leaving PiP.
     private func monitorMiniVideo() async {
-        guard let model, scenePhase == .active else { return }
-        let generation = session.playbackSnapshot.generation
+        guard let key = miniVideoKey, let model else { return }
         var misses = 0
-        while !Task.isCancelled && session.isMinimized && scenePhase == .active {
+        while !Task.isCancelled {
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            guard self.model === model, session.playbackSnapshot.generation == generation,
-                  session.isMinimized, scenePhase == .active else { return }
+            guard !Task.isCancelled, miniVideoKey == key else { return }
             let valid = await model.checkMiniVideo()
-            guard !Task.isCancelled, self.model === model, session.isMinimized,
-                  session.playbackSnapshot.generation == generation, scenePhase == .active else { return }
+            guard !Task.isCancelled, miniVideoKey == key else { return }
             misses = valid ? 0 : misses + 1
             if misses >= 2 { expand(); return }
         }

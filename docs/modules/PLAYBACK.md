@@ -1,5 +1,9 @@
 # Playback
 
+## Foreground mini-video recovery (2026-12-30)
+
+WebModel requests PiP exit on foreground entry. PlatformScreen owns the only passive mini-video check, sampling once per second and expanding after two consecutive misses. A valid response resets the count. Scene inactivity, PiP, fullscreen, an active tab or a different player or generation invalidates the monitor. Manual transport actions remain separate.
+
 ## Stalled interruption recovery (2026-12-29)
 
 InterruptionResume.js races each play promise against a four-second page timer. It clears the timer and checks ownership before reporting a result. A still-paused timeout follows the existing manual Play fallback. An unpaused pending request leaves updates to provider events. Neither path arms a retry. The timer cannot cancel the original provider command and can be delayed by WebKit suspension.

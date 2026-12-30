@@ -74,6 +74,20 @@ test('QF-247 interruption resume rechecks tab handoff after async play', () => {
   assert.match(failureGuard, /self\.webView\.url == interruptedURL/);
 });
 
+test('foreground mini video relies on one monitor and requires two consecutive misses', () => {
+  const active = body(webModel, 'func applicationBecameActive(', 'private func pictureInPictureDidStop(');
+  assert.doesNotMatch(active, /checkMiniVideo|onMissingVideo/);
+  assert.match(active, /if !miniPlayerMode \{ setMiniPlayerMode\(false\) \}\s*exitPictureInPicture\(\)/);
+  assert.match(platformScreen, /\.task\(id: miniVideoKey\) \{ await monitorMiniVideo\(\) \}/);
+  const key = body(platformScreen, 'private var miniVideoKey:', 'private func monitorMiniVideo()');
+  assert.match(key, /scenePhase == \.active, session\.isMinimized, session\.platform\?\.id == platform\.id/);
+  assert.match(key, /!model\.isPictureInPictureActive, !model\.isVideoFullscreen,\s*model\.activeTab == nil/);
+  assert.match(key, /owner: ObjectIdentifier\(model\), generation: session\.playbackSnapshot\.generation/);
+  const monitor = body(platformScreen, 'private func monitorMiniVideo()', 'private func checkMiniTransport()');
+  assert.match(monitor, /Task\.sleep\(for: \.seconds\(1\)\)[\s\S]*guard !Task\.isCancelled, miniVideoKey == key else \{ return \}\s*let valid = await model\.checkMiniVideo\(\)\s*guard !Task\.isCancelled, miniVideoKey == key else \{ return \}/);
+  assert.match(monitor, /misses = valid \? 0 : misses \+ 1\s*if misses >= 2 \{ expand\(\); return \}/);
+});
+
 test('QF-247 background handoff resumes only one media owner', () => {
   const method = body(webModel, 'func continuePlaybackInBackground()', '\n    /// Called when a switch changes');
   const scriptAt = method.indexOf('var candidates = []');
