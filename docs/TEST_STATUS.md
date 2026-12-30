@@ -1,5 +1,9 @@
 # Test Status
 
+## Interruption retries (2026-12-29)
+
+97 checks passed across playback continuity, native ownership, bundled scripts and Sapphire Home. Eight new script tests exercise replacement, navigation, invalid retries and successful recovery. No iOS build or device test ran.
+
 ## Music dock restoration (2026-12-29)
 
 89 checks passed across native ownership, playback continuity, Sapphire Home and bundled scripts. Source checks cover task independence, controls and session guards. The Swift timing assertions and device scenarios remain unrun.

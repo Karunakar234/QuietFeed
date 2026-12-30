@@ -52,6 +52,9 @@ test('QF-236 playback status accepts events only from the owned main web view', 
 
 test('QF-247 interruption resume rechecks tab handoff after async play', () => {
   const method = body(webModel, 'private func resumeAfterInterruption(', '\n    /// One resume attempt.');
+  assert.match(method, /let recoveryID = UUID\(\)\.uuidString\s*for \(attempt, delay\)/);
+  assert.match(method, /"recoveryID": recoveryID, "attempt": attempt,\s*"hasRetry": attempt \+ 1 < PlaybackContinuity\.resumeAttemptDelays\.count/);
+  assert.match(method, /guard result != \.superseded else \{ return \}/);
   const awaitAt = method.indexOf('await self.webView.callAsyncJavaScript');
   const resultAt = method.indexOf('let result = PlaybackContinuity.AttemptResult', awaitAt);
   assert.ok(awaitAt >= 0 && resultAt > awaitAt);

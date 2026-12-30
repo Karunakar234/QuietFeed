@@ -1,5 +1,9 @@
 # Project State
 
+## Interruption retries (2026-12-29)
+
+YouTube and YouTube Music now check the original player, page and media source between interruption retries. A changed player ends recovery without sending it a play request or a paused update.
+
 ## Music dock restoration (2026-12-29)
 
 When another provider closes, the returning music player offers Expand and Close while fetching track details. A four-second foreground timeout opens the page if the provider stalls. Changing the player or returning from the background starts a fresh window.

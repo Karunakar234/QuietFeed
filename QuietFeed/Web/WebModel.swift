@@ -1480,6 +1480,7 @@ final class WebModel: NSObject {
     /// nothing reloads or restarts; on failure the session stays intact for one-tap resume.
     private func resumeAfterInterruption(at interruptedURL: URL, generation: Int) {
         Task { @MainActor [weak self] in
+            let recoveryID = UUID().uuidString
             for (attempt, delay) in PlaybackContinuity.resumeAttemptDelays.enumerated() {
                 if delay > .zero {
                     do { try await Task.sleep(for: delay) } catch { return }
@@ -1495,7 +1496,9 @@ final class WebModel: NSObject {
                 }
                 #endif
                 let raw = try? await self.webView.callAsyncJavaScript(Self.interruptionResumeScript,
-                    arguments: [:], in: nil, contentWorld: .page)
+                    arguments: ["recoveryID": recoveryID, "attempt": attempt,
+                                "hasRetry": attempt + 1 < PlaybackContinuity.resumeAttemptDelays.count],
+                    in: nil, contentWorld: .page)
                 // A tab can open while the page-side play promise is pending. Treat that
                 // handoff as superseded just like navigation or parking; the replacement
                 // page must own its own transport rather than inheriting a late success.

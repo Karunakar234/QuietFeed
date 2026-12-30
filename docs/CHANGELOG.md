@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Interruption retries (2026-12-29)
+
+Bound post-interruption retries to one recovery ID and consecutive attempts on the same media element. The final rejection clears the retry marker.
+
 ## Music dock restoration (2026-12-29)
 
 Added visible recovery controls and a separate deadline for stalled track requests. Both tasks check the active player and playback generation before updating the UI.

@@ -1,5 +1,9 @@
 # Playback
 
+## Interruption retries (2026-12-29)
+
+WebModel passes one UUID per recovery and the attempt index to InterruptionResume.js. A rejected play permits only the next scheduled attempt on that element, source and page. Missing or competing players during a retry return superseded. The marker is held on the element and cleared on success or final rejection. A first attempt still selects the sole eligible player.
+
 ## Stalled music skips (2026-12-29)
 
 One four-second foreground timer spans the skip and the following inspection. Returning to the foreground starts a fresh interval. A timeout checks request identity, player, session generation and minimized state before expanding. Late responses cannot update the expired dock. The original provider action may still finish.

@@ -1,5 +1,9 @@
 # Next Task
 
+## Interruption retries (2026-12-29)
+
+On iPhone, interrupt YouTube Music with a call or another app. After a rejected resume, switch tracks before the next attempt and confirm the replacement stays under user control. Repeat without switching to check normal recovery.
+
 ## Music dock restoration (2026-12-29)
 
 Close a second provider over minimized music on iPhone. Hold the first track response beyond four seconds and verify one expansion. Repeat with early recovery, manual Close, manual Expand, account switching and backgrounding. Check VoiceOver and narrow widths. A late response must never reopen a closed player.
