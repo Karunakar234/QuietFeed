@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire preview consistency (2026-12-30)
+
+Aligned Watch still artwork and cover cropping with the live cinema scene. Deferred unnecessary thumbnail loads and released hidden preview artwork on memory warnings. Updated six obsolete source checks for category scenes, lighting and motion.
+
 ## My Moments (2026-12-30)
 
 Added My Moments, custom labels and timestamp search. Older timestamp-only bookmarks remain readable. Label changes appear in Speed & Seek.

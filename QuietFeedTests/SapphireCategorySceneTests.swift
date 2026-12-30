@@ -1,11 +1,47 @@
 #if os(iOS)
 import SceneKit
 import UIKit
+import SwiftUI
 import Testing
 @testable import QuietFeed
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func cinemaCoverHasTheSamePixelSizeForPortraitAndLandscapeArtwork() throws {
+        for size in [CGSize(width: 90, height: 160), CGSize(width: 160, height: 90)] {
+            let source = UIGraphicsImageRenderer(size: size).image { renderer in
+                UIColor.systemBlue.setFill()
+                renderer.fill(CGRect(origin: .zero, size: size))
+            }
+            let image = try #require(SapphireCinemaCover.render(Image(uiImage: source)))
+            #expect(image.size == CGSize(width: 960, height: 540))
+            #expect(image.scale == 1)
+        }
+    }
+
+    @Test func previewFetchesOnlyVisibleArtworkOrAnEligibleCinemaScreen() {
+        func needs(_ kind: SapphireHeroKind?, artwork: Bool = false, visible: Bool = true,
+                   power: Bool = false, thermal: ProcessInfo.ThermalState = .nominal,
+                   reduced: Bool = false, motion: Bool = false) -> Bool {
+            let quality = SapphireHeroQuality.current(reducedEffects: reduced, reduceMotion: motion,
+                                                     lowPower: power, thermal: thermal)
+            let state = SapphirePreviewActivity(quality: quality, active: true, visible: visible,
+                                                voiceOver: false, paused: false)
+            return state.needsCover(showingArtwork: artwork, kind: kind, lowPower: power, thermal: thermal)
+        }
+        #expect(needs(.cinema))
+        #expect(needs(.cinema, motion: true))
+        #expect(!needs(.cinema, reduced: true))
+        #expect(!needs(.cinema, power: true))
+        #expect(!needs(.cinema, thermal: .serious))
+        #expect(!needs(.headphones))
+        #expect(!needs(.conversation))
+        #expect(!needs(.whale))
+        #expect(needs(nil, artwork: true))
+        #expect(!needs(nil, artwork: true, visible: false))
+        #expect(!needs(nil, artwork: true, thermal: .critical))
+    }
+
     @Test func accessibleRotationWrapsAtOneTurn() {
         let cases: [(Double, Int)] = [
             (0, 0), (.pi / 6, 30), (-.pi / 6, 330), (2 * .pi, 0),

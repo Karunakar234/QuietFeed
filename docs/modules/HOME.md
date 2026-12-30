@@ -1,5 +1,9 @@
 # Home
 
+## Sapphire preview consistency (2026-12-30)
+
+Static Watch uses the same bundled sunset as the cinema model, inside a clipped 16:9 frame. Home and preview share the 960 × 540 center crop. Artwork mode still fits the entire image. Preview models load covers only for eligible visible cinema screens. Explicit artwork viewing allows loading except under critical thermal conditions. Hidden previews release cover images on memory warnings.
+
 ## Continue Watching (2026-12-30)
 
 The Continue shelf uses active-account history in reverse chronological order. It selects enabled providers in the current channel before deduplication and the eight-item limit. New, live and at least 90 percent complete items remain excluded. Resume selection includes the account and content key. Watch from beginning sends zero through the same checks as Resume.

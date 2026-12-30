@@ -335,6 +335,13 @@ struct SapphirePreviewActivity {
     var presented: Bool { active && visible }
     var offersMotion: Bool { quality.animates && !voiceOver }
     var spins: Bool { presented && offersMotion && !paused }
+
+    func needsCover(showingArtwork: Bool, kind: SapphireHeroKind?, lowPower: Bool,
+                    thermal: ProcessInfo.ThermalState) -> Bool {
+        guard presented, thermal != .critical else { return false }
+        if showingArtwork { return true }
+        return kind == .cinema && quality != .still && !lowPower && thermal != .serious
+    }
 }
 
 struct SapphirePreviewPose: Equatable {
@@ -388,6 +395,12 @@ struct SapphirePreviewSheet: View {
 
     private var useModel: Bool {
         preview.modelName != nil && (preview.thumbnail == nil || showingModel)
+    }
+
+    private var displayedArtwork: UIImage? {
+        if let cover { return cover }
+        if preview.heroKind == .cinema { return SapphireHeroBuilder.sunset }
+        return UIImage(named: preview.artwork)
     }
 
     private var pose: SapphirePreviewPose {
@@ -494,7 +507,7 @@ struct SapphirePreviewSheet: View {
                         .overlay {
                             SapphireStage(whale: useModel && preview.whale, headphones: useModel && preview.headphones,
                                           sceneModel: useModel ? preview.exhibit : nil,
-                                          heroKind: useModel ? preview.heroKind : nil, artwork: cover ?? UIImage(named: preview.artwork),
+                                          heroKind: useModel ? preview.heroKind : nil, artwork: displayedArtwork,
                                           cinemaCover: cinemaCover, yaw: pose.yaw, pitch: pose.pitch, activity: activity)
                                 .id(useModel)
                                 .id(resetRevision)
@@ -557,14 +570,15 @@ struct SapphirePreviewSheet: View {
             }
             .overlay {
                 // Reuse the thumbnail URL already used by the history card. Only rasterize the image.
-                if activity.presented, let url = preview.thumbnail, url.scheme?.lowercased() == "https", cover == nil {
+                if activity.needsCover(showingArtwork: !useModel, kind: preview.heroKind,
+                                       lowPower: lowPower, thermal: thermal),
+                   let url = preview.thumbnail, url.scheme?.lowercased() == "https", cover == nil {
                     AsyncImage(url: url) { phase in
                         if let image = phase.image {
                             Color.clear.task { @MainActor in
                                 guard !Task.isCancelled else { return }
                                 if preview.heroKind == .cinema {
-                                    let wide = image.resizable().scaledToFill().frame(width: 960, height: 540).clipped()
-                                    cinemaCover = ImageRenderer(content: wide).uiImage
+                                    cinemaCover = SapphireCinemaCover.render(image)
                                 }
                                 let art = image.resizable().scaledToFit().frame(width: 960, height: 600)
                                     .background(Color.indigo)
@@ -581,6 +595,12 @@ struct SapphirePreviewSheet: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
             thermal = ProcessInfo.processInfo.thermalState
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            if !activity.presented {
+                cover = nil
+                cinemaCover = nil
+            }
         }
         .onDisappear {
             visible = false
@@ -697,8 +717,7 @@ private struct SapphireStage: UIViewRepresentable {
         let spin = activity.spins
         view.scene?.isPaused = !spin
         view.isPlaying = spin
-        guard activity.presented else { return }
-        mount.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
+        // Release old material images when a memory warning clears a hidden preview.
         if heroKind == .cinema,
            let face = exhibit.childNode(withName: "cinemaScreen", recursively: true)?.geometry?.firstMaterial {
             let art = cinemaCover ?? SapphireHeroBuilder.sunset
@@ -708,6 +727,8 @@ private struct SapphireStage: UIViewRepresentable {
            (material.diffuse.contents as? UIImage) !== artwork {
             material.diffuse.contents = artwork
         }
+        guard activity.presented else { return }
+        mount.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
         if spin && exhibit.action(forKey: "float") == nil {
             let turn = SCNAction.rotateBy(x: 0, y: whale ? 0.58 : 0.38, z: 0, duration: 2.4)
             turn.timingMode = .easeInEaseOut

@@ -26,7 +26,17 @@ enum SapphireHeroKind: String, CaseIterable {
     case whale = "Whale", cinema = "Cinema", headphones = "Headphones", conversation = "Conversation"
 }
 
-/// No renderer or network activity when effects are disabled or the device is critical.
+/// Use exactly the same 16:9 crop on the Home screen and inside the preview.
+@MainActor enum SapphireCinemaCover {
+    static func render(_ image: Image) -> UIImage? {
+        let art = image.resizable().scaledToFill().frame(width: 960, height: 540).clipped()
+        let renderer = ImageRenderer(content: art)
+        renderer.scale = 1
+        return renderer.uiImage
+    }
+}
+
+/// No live renderer or network activity when effects are disabled or the device is critical.
 struct SapphireStillHero: View {
     let kind: SapphireHeroKind
     private var symbol: String {
@@ -46,9 +56,30 @@ struct SapphireStillHero: View {
                 ZStack {
                     LinearGradient(colors: [.blue.opacity(0.14), .purple.opacity(0.08), .pink.opacity(0.12)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Image(systemName: symbol).resizable().scaledToFit().padding(54)
-                        .foregroundStyle(LinearGradient(colors: [.indigo, .blue, .cyan],
-                                                        startPoint: .top, endPoint: .bottom))
+                    if kind == .cinema {
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(Color.indigo)
+                            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                            .overlay {
+                                Image(uiImage: SapphireHeroBuilder.sunset).resizable().scaledToFill()
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(LinearGradient(colors: [.white, .cyan, .indigo],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 3)
+                            }
+                            .overlay {
+                                Image(systemName: "play.fill").font(.largeTitle).foregroundStyle(.white)
+                                    .shadow(color: .indigo, radius: 6)
+                            }
+                            .shadow(color: .indigo.opacity(0.35), radius: 12, y: 8)
+                            .padding(24)
+                    } else {
+                        Image(systemName: symbol).resizable().scaledToFit().padding(54)
+                            .foregroundStyle(LinearGradient(colors: [.indigo, .blue, .cyan],
+                                                            startPoint: .top, endPoint: .bottom))
+                    }
                 }
             }
         }.clipped().accessibilityHidden(true)
@@ -422,10 +453,8 @@ struct SapphireHeroScene: View {
                     if let image = result.image {
                         Color.clear.task { @MainActor in
                             guard !Task.isCancelled else { return }
-                            let art = image.resizable().scaledToFill().frame(width: 960, height: 540).clipped()
-                            let renderer = ImageRenderer(content: art)
-                            renderer.scale = 1
-                            cover = renderer.uiImage
+                            guard let result = SapphireCinemaCover.render(image) else { return }
+                            cover = result
                             coverURL = url
                         }
                     }

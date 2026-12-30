@@ -63,16 +63,19 @@ test('iPhone exposes separate 3D preview actions without a second provider playe
   assert.doesNotMatch(stage,/fillMode = \.lines/);
   assert.match(stage,/SCNBox\(/);
   assert.match(stage,/DragGesture/);
-  assert.match(stage,/!reduceMotion && !voiceOver && !reducedEffects/);
+  assert.match(stage,/SapphireHeroQuality\.current\(reducedEffects: reducedEffects, reduceMotion: reduceMotion,/);
+  assert.match(stage,/var offersMotion: Bool \{ quality\.animates && !voiceOver \}/);
+  assert.match(stage,/var spins: Bool \{ presented && offersMotion && !paused \}/);
+  assert.match(stage,/let spin = activity\.spins[\s\S]*?view\.isPlaying = spin/);
   assert.match(stage,/view.scene = nil/);
   assert.doesNotMatch(stage,/WKWebView|AVPlayer|PlayerSession/);
 });
 
 test('Home defaults to live geometry and pauses the scene when hidden', () => {
   const scene = read('Screens/SapphireHeroScene.swift');
-  assert.match(home,/SapphireHeroScene\(active: session.platform == nil && preview3D == nil, pulse: heroPulse\)/);
+  assert.match(home,/SapphireHeroScene\(active: session.platform == nil && preview3D == nil, pulse: heroPulse,\s+kind: heroKind, thumbnail: channel == \.watch \? item\?\.thumbnailURL : nil\)/);
   assert.match(home,/private var liveWhale = true/);
-  assert.match(home,/if liveWhale \{[\s\S]*?\} else \{\s+cinematicWhale/);
+  assert.match(home,/if liveWhale \{[\s\S]*?\} else \{\s+SapphireStillHero\(kind: heroKind\)/);
   assert.match(home,/Image\("SapphireHero"\)\.resizable\(\)\.scaledToFit\(\)/);
   assert.match(home,/Toggle\("Live 3D scenes", isOn: \$liveWhale\)/);
   assert.match(home,/heroPulse \+= 1/);
@@ -84,7 +87,9 @@ test('Home defaults to live geometry and pauses the scene when hidden', () => {
   // Quality and lifecycle: still artwork for reduced effects, single frame for Reduce Motion, paused offscreen.
   assert.match(scene,/if reducedEffects \|\| thermal == \.critical \{ return \.still \}/);
   assert.match(scene,/if reduceMotion \|\| lowPower \|\| thermal == \.serious \{ return \.frozen \}/);
-  assert.match(scene,/running: active && visible && isActiveTab && phase == \.active/);
+  assert.match(scene,/var isPresented: Bool \{ active && visible && isActiveTab && phase == \.active \}/);
+  assert.match(scene,/SapphireHeroStage\(quality: quality, running: isPresented,/);
+  assert.match(scene,/let animate = running && quality\.animates/);
   assert.match(scene,/onScrollVisibilityChange/);
   assert.match(scene,/view\.isPlaying = animate/);
   assert.match(scene,/motion\.stopDeviceMotionUpdates\(\)/);
@@ -266,7 +271,10 @@ test('Accessibility sizes reflow Sapphire grids, rows and chart axes, and the st
   assert.match(stats,/AxisMarks\(values: \.automatic\(desiredCount: [^)]*isAccessibilitySize \? 3 : 6/);
   // The Reduce Visual Effects still artwork overlays a flexible view instead of reporting its fill size.
   const scene = read('Screens/SapphireHeroScene.swift');
-  assert.match(scene,/if quality == \.still \{[\s\S]{0,400}?Color\.clear\s+\.overlay \{ Image\("SapphireHero"\)\.resizable\(\)\.scaledToFill\(\) \}\s+\.clipped\(\)/);
+  assert.match(scene,/if quality == \.still \{\s+SapphireStillHero\(kind: kind\)/);
+  const still = scene.slice(scene.indexOf('struct SapphireStillHero:'),scene.indexOf('extension SapphireHeroBuilder'));
+  assert.match(still,/Color\.clear\.overlay \{[\s\S]*Image\("SapphireHero"\)\.resizable\(\)\.scaledToFill\(\)[\s\S]*\}\.clipped\(\)\.accessibilityHidden\(true\)/);
+  assert.doesNotMatch(still,/SCNView|AsyncImage/);
 });
 
 test('Sapphire keeps the wordmark inline and channels horizontal on narrow screens', () => {
@@ -280,7 +288,9 @@ test('Sapphire keeps the wordmark inline and channels horizontal on narrow scree
 
 test('Listen and music previews share crystal headphone geometry', () => {
   const scene = read('Screens/SapphireHeroScene.swift');
-  assert.match(home, /liveWhale && channel == \.listen/);
+  assert.match(home, /case \.listen: \.headphones/);
+  assert.match(home, /headphones: channel == \.listen, heroKind: heroKind/);
+  assert.match(scene, /case \.headphones:\s+model = makeHeadphones\(\)/);
   assert.match(home, /headphones: Channel.listen.includes\(item.platformID\)/);
   assert.match(scene, /SCNShape\(path: path/);
   assert.match(scene, /let pad = piece\(SCNTorus/);
@@ -320,7 +330,10 @@ test('Watch and preview routes use registered provider scenes with an alternate 
     assert.ok(providers.includes(id), id);
     assert.ok(stage.includes('case .' + model + ':'), model);
   }
-  assert.match(home, /liveWhale, channel == \.watch/);
+  assert.match(home, /case \.watch: \.cinema/);
+  assert.match(home, /case \.all: \.whale/);
+  assert.match(home, /case \.social: \.conversation/);
+  assert.match(stage, /heroKind: useModel \? preview.heroKind : nil/);
   assert.match(home, /exhibit: SapphireExhibit\(item.platformID\)/);
   assert.match(home, /contextMenu \{[\s\S]*?Button\("3D Preview"/);
   assert.match(stage, /sceneModel: useModel \? preview.exhibit : nil/);
@@ -345,7 +358,11 @@ test('Sapphire sky lighting, refraction and platform optics are wired into the l
   const preview = read('Screens/SapphirePreview.swift');
   assert.match(hero, /static let skyPanorama = panorama\(sky\)/);
   assert.match(hero, /scene\.lightingEnvironment\.contents = skyPanorama/);
-  assert.equal(preview.match(/SapphireHeroArt\.lightSky\(scene\)/g)?.length, 2);
+  for (const branch of ['heroKind == .cinema || heroKind == .conversation', 'headphones', 'whale, let crystal = SapphireHeroBuilder.makeWhale()']) {
+    const start = preview.indexOf('else if ' + branch + ' {');
+    assert.notEqual(start,-1,branch);
+    assert.match(preview.slice(start,preview.indexOf('} else',start)),/SapphireHeroArt\.lightSky\(scene\)/);
+  }
   assert.equal(hero.match(/refract\(-crystalV, crystalN,/g)?.length, 3);
   assert.match(hero, /refract\(-waterV, waterN,/);
   assert.match(hero, /bottomRim\.name = "lowerBevel"/);
@@ -539,4 +556,15 @@ test('Temporary mini-player and Reels controls stay visible for VoiceOver and Sw
   assert.match(platform,/@Environment\(\\\.accessibilitySwitchControlEnabled\) private var switchControlEnabled/);
   assert.match(platform,/isFacebookReels && \(reelControlsShown \|\| voiceOverEnabled \|\| switchControlEnabled\)/);
   assert.match(platform,/guard !voiceOverEnabled, !switchControlEnabled else \{ return \}\s+miniControlsHideTask/);
+});
+
+test('Watch uses the same local sunset and cinematic crop across Home and preview', () => {
+  const hero = read('Screens/SapphireHeroScene.swift');
+  const stage = read('Screens/SapphirePreview.swift');
+  assert.match(hero,/if kind == \.cinema \{[\s\S]*?Image\(uiImage: SapphireHeroBuilder.sunset\)/);
+  assert.match(hero,/scaledToFill\(\).frame\(width: 960, height: 540\).clipped\(\)/);
+  for (const source of [hero,stage]) assert.ok(source.includes('SapphireCinemaCover.render(image)'));
+  assert.match(stage,/guard presented, thermal != \.critical else \{ return false \}/);
+  assert.match(stage,/activity.needsCover\(showingArtwork: !useModel/);
+  assert.match(stage,/image.resizable\(\).scaledToFit\(\).frame\(width: 960, height: 600\)/);
 });

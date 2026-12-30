@@ -1,5 +1,9 @@
 # Test Status
 
+## Sapphire preview consistency (2026-12-30)
+
+The wider Node run with --test-force-exit reported 1,544 passes. Both Sapphire suites passed all 56 checks without force exit after final preview changes. Six obsolete assertions were updated to check current scene routing, shared motion eligibility, clipping and branch-specific lighting. Swift tests and on-device rendering remain unverified.
+
 ## My Moments (2026-12-30)
 
 Node reported 1,463 passes and six failures across native source guards, Sapphire Home, search and media, playback metadata, YouTube and bundled scripts. The same six Sapphire Home failures reproduced on unchanged f1bbc72. All 46 native ownership source checks passed independently. SwiftData tests and device playback remain unverified.

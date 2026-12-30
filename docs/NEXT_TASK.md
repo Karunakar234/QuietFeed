@@ -1,5 +1,9 @@
 # Next Task
 
+## Sapphire preview consistency (2026-12-30)
+
+Run SapphireCategorySceneTests in Xcode. On iPhone and iPad, compare Watch with live scenes on and off. Check portrait artwork, VoiceOver, Reduce Motion, power changes and preview restoration after a memory warning.
+
 ## My Moments (2026-12-30)
 
 Run YouTubeMomentTests in Xcode. Verify legacy bookmark upgrades, label editing across relaunch, switching accounts during search, offline use and playback from Library. Investigate the six pre-existing Sapphire Home test failures separately.

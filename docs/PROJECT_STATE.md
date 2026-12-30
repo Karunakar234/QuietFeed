@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire preview consistency (2026-12-30)
+
+Watch uses the local cinema sunset in static Home and preview fallbacks. Home and 3D Preview share the same 16:9 cover renderer. All six previously failing Sapphire Home checks now pass.
+
 ## My Moments (2026-12-30)
 
 Library now includes My Moments for the active YouTube account. Search by title, label or time and tap a row to request playback from the saved second.
