@@ -121,6 +121,12 @@ struct PlatformScreen: View {
     @State private var dockState: WebModel.MusicState?
     private enum DockSkipPhase { case ready, sending, refreshing }
     @State private var dockSkipPhase = DockSkipPhase.ready
+    private struct DockSkipRequest: Equatable {
+        let id = UUID()
+        let owner: ObjectIdentifier
+        let generation: Int
+    }
+    @State private var pendingSkip: DockSkipRequest?
     @State private var dockRefreshRevision = 0
     private struct DockRefreshKey: Equatable {
         let phase: ScenePhase
@@ -990,7 +996,11 @@ struct PlatformScreen: View {
                    height: docked ? window.dock.height : (minimized ? miniSize.height : geo.size.height))
             .overlay {
                 if docked, let dockState {
+                    let request = scenePhase == .active ? pendingSkip : nil
                     MusicDock(state: dockState, platformID: platform.id, window: window, expand: expand, close: close, command: playerCommand)
+                        .task(id: request) {
+                            if let request { await recoverStalledSkip(request) }
+                        }
                         .task(id: DockRefreshKey(phase: scenePhase, revision: dockRefreshRevision)) {
                             await refreshDock()
                         }
@@ -1153,6 +1163,7 @@ struct PlatformScreen: View {
                 dockState = nil
                 dockSkipPhase = .ready
                 dockRefreshRevision &+= 1
+                pendingSkip = nil
                 if !musicProvider { model?.setMiniPlayerMode(false) }
                 // The expanded view is mounted now, including when Home reopened the provider.
                 if session.platform?.id == platform.id, scenePhase == .active,
@@ -1560,6 +1571,10 @@ struct PlatformScreen: View {
 
     private func releaseAccountStore(_ id: UUID) {
         guard model?.dataStoreID == id else { return }
+        pendingSkip = nil
+        dockSkipPhase = .ready
+        dockRefreshRevision &+= 1
+        dockState = nil
         model?.shutdown()
         model = nil
         session.releaseActiveDataStore(id)
@@ -1641,7 +1656,10 @@ struct PlatformScreen: View {
             if fromDock {
                 guard session.isMinimized, dockState?.token == token,
                       revision == dockRefreshRevision, dockSkipPhase == .ready else { return }
-                if skipsTrack { dockSkipPhase = .sending }
+                if skipsTrack {
+                    dockSkipPhase = .sending
+                    pendingSkip = DockSkipRequest(owner: ObjectIdentifier(model), generation: generation)
+                }
             }
             let result = await model.playerAction(action, value: value, token: token)
             guard session.playbackSnapshot.generation == generation, self.model === model else { return }
@@ -1651,6 +1669,7 @@ struct PlatformScreen: View {
                     // Restart the existing poll immediately. Never replay an old tap on the new track.
                     dockSkipPhase = result == "ok" ? .refreshing : .ready
                     dockRefreshRevision &+= 1
+                    if result != "ok" { pendingSkip = nil }
                 }
                 guard dockState?.token == token else { return }
             }
@@ -1658,6 +1677,22 @@ struct PlatformScreen: View {
                 playerNotice = "This control is unavailable on the current page. Open the provider’s player or library and try again."
             }
         }
+    }
+
+    // One foreground deadline covers both the provider click and the first fresh inspection.
+    // Neither WebKit call is guaranteed to return, so the poll's miss count alone is insufficient.
+    private func recoverStalledSkip(_ request: DockSkipRequest) async {
+        do { try await Task.sleep(for: .seconds(4)) } catch { return }
+        guard !Task.isCancelled, pendingSkip == request, dockSkipPhase != .ready,
+              scenePhase == .active, session.isMinimized,
+              let model, ObjectIdentifier(model) == request.owner,
+              session.platform?.id == platform.id,
+              session.playbackSnapshot.generation == request.generation else { return }
+        // Invalidate both outstanding callbacks before changing presentation.
+        dockRefreshRevision &+= 1
+        pendingSkip = nil
+        dockSkipPhase = .ready
+        expand()
     }
 
     private func refreshDock() async {
@@ -1673,6 +1708,7 @@ struct PlatformScreen: View {
             if let state {
                 dockState = state
                 dockSkipPhase = .ready
+                pendingSkip = nil
                 misses = 0
             } else {
                 misses += 1

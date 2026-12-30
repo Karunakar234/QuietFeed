@@ -1,5 +1,9 @@
 # Project State
 
+## Stalled music skips (2026-12-29)
+
+A stalled dock skip now falls back to the provider page after four uninterrupted foreground seconds. Live WebKit timing remains unverified.
+
 ## Music dock refresh after skips (2026-12-29)
 
 Music dock skips now trigger an immediate inspection. Overlapping dock commands are ignored until the next successful read. Device validation is pending.

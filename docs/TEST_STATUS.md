@@ -1,5 +1,9 @@
 # Test Status
 
+## Stalled music skips (2026-12-29)
+
+Linux working changes based on `2cddda7`. All 88 Node checks passed with zero skips across native-ownership, playback-continuity, sapphire-home and bundled-scripts. The timer checks inspect Swift source. Xcode and device timing checks remain pending.
+
 ## Music dock refresh after skips (2026-12-29)
 
 Linux working changes based on `ce67b2c`. Node ran search-media-bridge, native-ownership, playback-continuity and bundled-scripts. All 919 passed with zero skips. Swift checks inspect source. Native execution and live playback remain pending.

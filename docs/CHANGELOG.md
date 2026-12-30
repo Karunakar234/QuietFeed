@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Stalled music skips (2026-12-29)
+
+Open the provider page if a music skip or its first refresh hangs. QuietFeed does not repeat the skip.
+
 ## Music dock refresh after skips (2026-12-29)
 
 Refresh the dock after Previous or Next and discard taps received during the skip transition.

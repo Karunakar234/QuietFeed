@@ -123,6 +123,30 @@ test('dock skips block overlapping commands and restart the existing inspection 
   assert.match(expand, /dockState = nil\s*dockSkipPhase = \.ready\s*dockRefreshRevision &\+= 1/);
 });
 
+test('stalled dock skips have a foreground deadline bound to the original request', () => {
+  const recovery = body(platformScreen, 'private func recoverStalledSkip(', 'private func refreshDock()');
+  assert.ok(platformScreen.includes('let request = scenePhase == .active ? pendingSkip : nil'));
+  assert.match(platformScreen, /\.task\(id: request\) \{\s*if let request \{ await recoverStalledSkip\(request\)/);
+  assert.ok(platformScreen.includes('DockSkipRequest(owner: ObjectIdentifier(model), generation: generation)'));
+  const checks = body(recovery, 'try await Task.sleep(for: .seconds(4))', 'dockRefreshRevision &+= 1');
+  for (const condition of ['!Task.isCancelled', 'pendingSkip == request', 'dockSkipPhase != .ready',
+    'scenePhase == .active', 'session.isMinimized', 'ObjectIdentifier(model) == request.owner',
+    'session.platform?.id == platform.id', 'session.playbackSnapshot.generation == request.generation']) {
+    assert.ok(checks.includes(condition), condition);
+  }
+  assert.match(recovery, /dockRefreshRevision &\+= 1\s*pendingSkip = nil\s*dockSkipPhase = \.ready\s*expand\(\)/);
+  assert.doesNotMatch(recovery, /playerAction|playerCommand/);
+});
+
+test('skip deadlines are cleared on failure, fresh state, expansion and account release', () => {
+  for (const [start, end] of [
+    ['private func playerCommand(', 'private func recoverStalledSkip('],
+    ['private func refreshDock()', 'private var queuePanel'],
+    ['.onChange(of: session.isMinimized)', '.onChange(of: scenePhase)'],
+    ['private func releaseAccountStore(', 'private var musicProvider']
+  ]) assert.ok(body(platformScreen, start, end).includes('pendingSkip = nil'), start);
+});
+
 test('compact music skips respect provider availability and track ownership', () => {
   const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
   const compact = body(dock, 'if transport == .menu', 'let layout = window.stacked');

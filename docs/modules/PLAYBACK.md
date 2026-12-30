@@ -1,5 +1,9 @@
 # Playback
 
+## Stalled music skips (2026-12-29)
+
+One four-second foreground timer spans the skip and the following inspection. Returning to the foreground starts a fresh interval. A timeout checks request identity, player, session generation and minimized state before expanding. Late responses cannot update the expired dock. The original provider action may still finish.
+
 ## Music dock refresh after skips (2026-12-29)
 
 The dock blocks token-bearing commands while sending a skip and awaiting the next successful inspection. A revision restarts the existing polling task after the result and discards older reads. Failed skips release the gate immediately. Expansion clears the gate. A provider may still report unchanged metadata.

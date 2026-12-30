@@ -1,5 +1,9 @@
 # Next Task
 
+## Stalled music skips (2026-12-29)
+
+In Xcode, delay the skip response and then the first inspection independently. Check expansion after four foreground seconds, no duplicate skip, and no late expansion after recovery, account change, or manual expansion. Repeat after backgrounding.
+
 ## Music dock refresh after skips (2026-12-29)
 
 On iPhone, skip in the music dock and immediately tap Pause or Next. Verify no duplicate action or stale alert, then check Pause after refresh. Expand during a skip and verify the next minimization works.
