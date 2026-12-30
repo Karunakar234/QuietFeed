@@ -105,6 +105,19 @@ test('page retry checks navigation ownership and connectivity again after backof
   assert.match(start, /recoveryGeneration\.invalidate\(\)\s*retryTask\?\.cancel\(\)\s*retryTask = nil/);
 });
 
+test('YouTube queue inspection stays on the original page and opens only validated watch links', () => {
+  const method = body(webModel, 'func youtubeQueueCards()', 'func setPlaybackProgressHandler(');
+  assert.match(method, /platform\.id == "youtube"[\s\S]*contentWorld: \.defaultClient/);
+  assert.match(method, /!Task\.isCancelled, !hasShutdown, activeTab == nil, webView\.url == page/);
+  assert.match(method, /QueueCard\.validID\(id\)[\s\S]*WatchLaterLinkValidator\.validate[\s\S]*link\.hasStableContentID/);
+  const reader = body(platformScreen, 'private func readQueueCards()', 'private func queueLabel(');
+  assert.match(reader, /await model\.youtubeQueueCards\(\)[\s\S]*queueRequest == request, showQueue, self\.model === model,\s*session\.playbackSnapshot\.generation == generation/);
+  const suggestions = body(platformScreen, 'ForEach(queueCards)', '.navigationTitle("Up Next")');
+  assert.match(suggestions, /!videoQueue\.contains[\s\S]*videoQueue\.append\(video\)/);
+  assert.doesNotMatch(suggestions, /model\.open|playerCommand|\.play\(/);
+  assert.match(platformScreen, /if queueArtworkEnabled, connectivity\.isOnline,[\s\S]*SearchThumbnail\(url: url, platformID: "youtube"\)/);
+});
+
 test('QF-247 background handoff resumes only one media owner', () => {
   const method = body(webModel, 'func continuePlaybackInBackground()', '\n    /// Called when a switch changes');
   const scriptAt = method.indexOf('var candidates = []');

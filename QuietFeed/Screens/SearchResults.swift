@@ -769,7 +769,7 @@ private final class SearchArtworkRedirectGuard: NSObject, URLSessionTaskDelegate
 }
 
 @MainActor
-private struct SearchThumbnail: View {
+struct SearchThumbnail: View {
     let url: URL
     let platformID: String
     @State private var image: UIImage?

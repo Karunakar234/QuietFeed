@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube Up Next (2026-12-30)
+
+YouTube Up Next reads rendered cards on demand in the isolated WebKit world. It starts near the scroll position and offers up to 12 unique watch videos. Native code validates IDs, reconstructs mobile watch URLs and checks ownership before presenting results. The existing artwork setting gates thumbnail downloads. Adding a card leaves playback untouched. The queue is manual and session-local.
+
 ## Dropped page connections (2026-12-30)
 
 PlatformScreen supplies the current path when a WebModel attaches and on network changes. LoadFailurePolicy treats a lost URL connection with a known online path as transient, using the existing two- and six-second delays. An offline path suppresses transient retries. Explicit data restrictions retain offline handling. The pending task checks cancellation, generation, loading state and path before reloading. New provisional navigation invalidates old retries. This applies to failed page loads only.

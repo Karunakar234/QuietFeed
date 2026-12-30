@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube Up Next (2026-12-30)
+
+On iPhone, open YouTube Up Next on Home, Search, Subscriptions and Watch. Compare returned cards with the current scroll position. Add several while playing, reorder, remove and open one. Verify VoiceOver, large text, remote artwork off and account switching. Check the live mobile selectors if a list is empty.
+
 ## Accessible 3D Preview controls (2026-12-30)
 
 On iPhone and iPad, use the largest text size and a narrow window. Check Artwork selection and all preview controls. With VoiceOver, adjust rotation and use the tilt and reset actions. Run SapphireCategorySceneTests.

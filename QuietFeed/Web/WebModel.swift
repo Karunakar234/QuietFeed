@@ -2007,6 +2007,36 @@ final class WebModel: NSObject {
         return (pageLink, title)
     }
 
+    struct QueueCard: Identifiable {
+        let id: String
+        let title: String
+        let url: URL
+        var channel = ""
+        var duration = ""
+
+        static func validID(_ value: String) -> Bool {
+            value.utf8.count == 11 && value.utf8.allSatisfy {
+                (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
+            }
+        }
+    }
+
+    func youtubeQueueCards() async -> [QueueCard] {
+        guard platform.id == "youtube", !hasShutdown, activeTab == nil, let page = webView.url else { return [] }
+        let result = try? await webView.callAsyncJavaScript(BundledScript.source("YouTubeQueueCards"),
+            arguments: [:], in: nil, contentWorld: .defaultClient)
+        guard !Task.isCancelled, !hasShutdown, activeTab == nil, webView.url == page,
+              let rows = result as? [[String: String]] else { return [] }
+        return rows.prefix(12).compactMap { row in
+            guard let id = row["id"], QueueCard.validID(id),
+                  let url = URL(string: "https://m.youtube.com/watch?v=\(id)"),
+                  let link = WatchLaterLinkValidator.validate(url, platforms: [platform]), link.hasStableContentID,
+                  let title = SavedVideoTitle.pageTitle(row["title"], platformName: platform.name) else { return nil }
+            return QueueCard(id: link.canonicalKey, title: title, url: link.url,
+                             channel: row["channel"] ?? "", duration: row["duration"] ?? "")
+        }
+    }
+
     func setPlaybackProgressHandler(_ handler: @escaping (URL, Double, Bool, MediaMetadata?, String?) -> Void) {
         playbackProgressHandler = handler
     }

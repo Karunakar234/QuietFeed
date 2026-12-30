@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube Up Next (2026-12-30)
+
+Added YouTube Up Next choices from Home, Watch, Search and Subscriptions with optional artwork, channel and duration, a queue count, pull to refresh and Move to top.
+
 ## Accessible 3D Preview controls (2026-12-30)
 
 Added adaptive controls, VoiceOver orientation values and actions, and regression tests for rotation wrapping and tilt limits.

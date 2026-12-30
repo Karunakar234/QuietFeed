@@ -89,11 +89,9 @@ struct PlatformScreen: View {
     @State private var miniControlsHideTask: Task<Void, Never>?
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
-    private struct QueuedVideo: Identifiable {
-        let id: String
-        let title: String
-        let url: URL
-    }
+    @AppStorage("searchRemoteArtworkEnabled") private var queueArtworkEnabled = false
+    @State private var queueCards: [WebModel.QueueCard] = []
+    @State private var queueRequest: UUID?
     @State private var showSpeed = false
     @State private var showQueue = false
     #if os(iOS) && canImport(AVKit)
@@ -116,7 +114,7 @@ struct PlatformScreen: View {
     }
     #endif
     @State private var queueHint: String?
-    @State private var videoQueue: [QueuedVideo] = []
+    @State private var videoQueue: [WebModel.QueueCard] = []
     @State private var playerNotice: String?
     @State private var dockState: WebModel.MusicState?
     private enum DockSkipPhase { case ready, sending, refreshing }
@@ -528,7 +526,11 @@ struct PlatformScreen: View {
                 onSignIn: { showLoginMethods = true },
                 onOpenInSafari: openInSafari
             ))
-            .sheet(isPresented: $showQueue) { queuePanel }
+            .sheet(isPresented: $showQueue, onDismiss: {
+                queueRequest = nil
+                queueCards = []
+                queueHint = nil
+            }) { queuePanel }
             #if os(iOS) && canImport(AVKit)
             .sheet(item: $airPlayRequest) { request in
                 NavigationStack {
@@ -1119,6 +1121,9 @@ struct PlatformScreen: View {
         }
         .onChange(of: model.map { ObjectIdentifier($0) }, initial: true) { _, _ in
             model?.connectivityChanged(isOnline: connectivity.isOnline)
+            videoQueue = []
+            queueCards = []
+            showQueue = false
             model?.setFacebookHeaderReplaced(isEdgeToEdge)
             applyOverlayInsets()
         }
@@ -1619,7 +1624,7 @@ struct PlatformScreen: View {
             entries.append(OverflowEntry(id: "speed", title: "Playback Speed", symbol: "speedometer") {
                 showSpeed = true
             })
-            entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: "Queue videos for this session",
+            entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: videoQueue.isEmpty ? "Add videos from this page" : "\(videoQueue.count) queued",
                                          symbol: "text.badge.plus") { showQueue = true })
         }
         if (musicProvider && platform.id != "pandora") || platform.id == "youtube" {
@@ -1714,14 +1719,52 @@ struct PlatformScreen: View {
         }
     }
 
+    private func readQueueCards() async {
+        guard let model, showQueue else { return }
+        let generation = session.playbackSnapshot.generation
+        let request = UUID()
+        queueRequest = request
+        defer { if queueRequest == request { queueRequest = nil } }
+        queueCards = []
+        let cards = await model.youtubeQueueCards()
+        guard !Task.isCancelled, queueRequest == request, showQueue, self.model === model,
+              session.playbackSnapshot.generation == generation else { return }
+        queueCards = cards
+    }
+
+    private func queueLabel(_ video: WebModel.QueueCard) -> some View {
+        HStack(spacing: 12) {
+            if queueArtworkEnabled, connectivity.isOnline, let rawID = video.id.split(separator: ":").last,
+               WebModel.QueueCard.validID(String(rawID)),
+               let url = URL(string: "https://i.ytimg.com/vi/\(rawID)/mqdefault.jpg") {
+                SearchThumbnail(url: url, platformID: "youtube")
+                    .id(url)
+                    .frame(width: 88, height: 50)
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "play.rectangle.fill").foregroundStyle(.red).font(.title2)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(video.title).font(.subheadline.weight(.semibold)).lineLimit(3)
+                let details = [video.channel, video.duration].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !details.isEmpty { Text(details).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
     private var queuePanel: some View {
         NavigationStack {
             List {
                 Button("Add current video", systemImage: "plus.circle") {
                     guard let model else { return }
                     Task { @MainActor in
-                        guard let (link, title) = await model.currentSavedVideoMetadata(platforms: [platform]),
-                              link.hasStableContentID, self.model === model, showQueue else {
+                        let metadata = await model.currentSavedVideoMetadata(platforms: [platform])
+                        guard self.model === model, showQueue else { return }
+                        guard let (link, title) = metadata, link.hasStableContentID else {
                             queueHint = "Open a YouTube video to add it."
                             return
                         }
@@ -1729,7 +1772,7 @@ struct PlatformScreen: View {
                             queueHint = "This video is already queued."
                             return
                         }
-                        videoQueue.append(QueuedVideo(id: link.canonicalKey, title: title, url: link.url))
+                        videoQueue.append(WebModel.QueueCard(id: link.canonicalKey, title: title, url: link.url))
                         queueHint = nil
                     }
                 }
@@ -1745,15 +1788,52 @@ struct PlatformScreen: View {
                             showQueue = false
                             model.open(video.url)
                         } label: {
-                            Label(video.title, systemImage: "play.circle")
+                            queueLabel(video)
+                        }
+                        .foregroundStyle(.primary)
+                        .accessibilityHint("Opens this video on YouTube")
+                        .swipeActions(edge: .leading) {
+                            Button("Move to top", systemImage: "arrow.up.to.line") {
+                                videoQueue.removeAll { $0.id == video.id }
+                                videoQueue.insert(video, at: 0)
+                            }
                         }
                     }
                     .onDelete { videoQueue.remove(atOffsets: $0) }
                     .onMove { videoQueue.move(fromOffsets: $0, toOffset: $1) }
+                } header: {
+                    Text("Queue (\(videoQueue.count))")
                 } footer: {
-                    Text("Choose a video to play it. This list clears when you close or switch sessions.")
+                    Text("Tap a queued video to open it. Your queue clears when you close or switch sessions.")
+                }
+                Section("From this page") {
+                    if queueRequest != nil {
+                        ProgressView("Finding videos")
+                    } else if queueCards.isEmpty {
+                        Text("Browse Home, search results or a video page, then pull to refresh.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(queueCards) { video in
+                        let added = videoQueue.contains { $0.id == video.id }
+                        Button {
+                            guard !videoQueue.contains(where: { $0.id == video.id }) else { return }
+                            videoQueue.append(video)
+                            queueHint = nil
+                        } label: {
+                            HStack {
+                                queueLabel(video)
+                                Image(systemName: added ? "checkmark.circle.fill" : "plus.circle")
+                                    .font(.title2).foregroundStyle(added ? Color.green : Color.accentColor)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(added ? "\(video.title), queued" : "Add \(video.title) to Up Next")
+                        .disabled(added)
+                    }
                 }
             }
+            .task(id: model?.currentURL) { await readQueueCards() }
+            .refreshable { await readQueueCards() }
             .navigationTitle("Up Next")
             .toolbar {
                 #if os(iOS)

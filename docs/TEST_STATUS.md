@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube Up Next (2026-12-30)
+
+77 checks passed across YouTube queue, native ownership, bundled scripts and playback continuity. Nine fixture tests exercise the shipped reader. The Sapphire Home suite passed 33 of 39 with the same six failures reproduced separately on unmodified f71666a. No Xcode, device or live provider verification.
+
 ## Dropped page connections (2026-12-30)
 
 67 checks passed across native ownership, playback continuity and bundled scripts. Source checks cover model attachment, retry cancellation and path checks after backoff. git diff --check passed. The added Swift policy cases and iPhone network scenarios remain unrun.
