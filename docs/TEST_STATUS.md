@@ -1,5 +1,9 @@
 # Test Status
 
+## Stalled interruption recovery (2026-12-29)
+
+All 2,137 JavaScript tests passed with no skips via npm test in Tests/js. The 103 focused checks also passed, including six new tests covering unresolved play promises, stale players and timer cleanup. git diff --check passed. Swift assertions and iPhone scenarios remain unrun.
+
 ## Interruption retries (2026-12-29)
 
 97 checks passed across playback continuity, native ownership, bundled scripts and Sapphire Home. Eight new script tests exercise replacement, navigation, invalid retries and successful recovery. No iOS build or device test ran.

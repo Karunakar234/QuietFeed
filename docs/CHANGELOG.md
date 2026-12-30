@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Stalled interruption recovery (2026-12-29)
+
+Added a four-second deadline to each interruption play attempt. An unresolved request cannot trigger a duplicate automatic retry.
+
 ## Interruption retries (2026-12-29)
 
 Bound post-interruption retries to one recovery ID and consecutive attempts on the same media element. The final rejection clears the retry marker.

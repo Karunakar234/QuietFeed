@@ -19,13 +19,28 @@ delete media[marker];
 if (!media.paused) return 'playing';
 const owner = {id: recoveryID, source, page};
 media[marker] = owner;
-let rejected = false;
-try { await media.play(); } catch { rejected = true; }
+// A pending play() is still owned by the provider. Stop waiting without issuing
+// another command, even if the original promise eventually rejects.
+let timer;
+let outcome;
+try {
+    outcome = await Promise.race([
+        Promise.resolve(media.play()).then(() => 'resolved'),
+        new Promise(resolve => { timer = setTimeout(() => resolve('timedOut'), 4000); })
+    ]);
+} catch {
+    outcome = 'rejected';
+} finally {
+    clearTimeout(timer);
+}
 if (media[marker] !== owner) return 'superseded';
 delete media[marker];
 const current = eligiblePlayers();
 if (location.href !== page || media.currentSrc !== source ||
     current.length !== 1 || current[0] !== media) return 'superseded';
-if (!rejected && !media.paused) return 'playing';
+// A buffering player may already have cleared paused. Let its own events
+// report progress instead of publishing a false failure or success.
+if (outcome === 'timedOut') return media.paused ? 'timedOut' : 'pending';
+if (outcome === 'resolved' && !media.paused) return 'playing';
 if (hasRetry) media[marker] = {...owner, next: attempt + 1};
 return 'rejected';

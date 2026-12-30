@@ -1,5 +1,9 @@
 # Project State
 
+## Stalled interruption recovery (2026-12-29)
+
+YouTube and YouTube Music stop waiting for unresolved play requests after four seconds of page timer time. A paused player falls back to manual Play. Buffering and replacement players retain control of their own status.
+
 ## Interruption retries (2026-12-29)
 
 YouTube and YouTube Music now check the original player, page and media source between interruption retries. A changed player ends recovery without sending it a play request or a paused update.

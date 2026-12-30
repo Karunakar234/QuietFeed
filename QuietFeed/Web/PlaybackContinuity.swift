@@ -95,6 +95,10 @@ enum PlaybackContinuity {
         case playing
         /// play() was rejected or the element is not ready yet; worth one more bounded try.
         case rejected
+        /// The request is unresolved and the same player still reports paused.
+        case timedOut
+        /// The request is unresolved but the player left paused. Wait for provider events.
+        case pending
         /// Zero or several eligible players, or the resource ended/errored: never guess.
         case unavailable
         /// Ownership changed while play() was pending. Stop without publishing a
