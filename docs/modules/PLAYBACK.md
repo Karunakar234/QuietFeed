@@ -1,5 +1,9 @@
 # Playback
 
+## Shared autoplay deadline (2026-12-30)
+
+An emptied source and a replacement element share the recovery interval starting at the first loss. An empty placeholder cannot stop the clock. A single replacement with currentSrc, srcObject, an assigned src or a source child clears the pending recovery. Each subsequent independent loss starts a new interval. The initial presentation can precede source selection.
+
 ## Reused fullscreen video elements (2026-12-30)
 
 A tracked video that emits emptied without a media resource gets five seconds to recover. The timer rechecks the same element and source assignments, including source children and srcObject. A recovered source, different player or fullscreen exit cancels the old deadline. Waiting and stalled events alone never start it. Other page videos cannot invalidate the fullscreen timeline or undo by loading.

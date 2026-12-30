@@ -862,6 +862,7 @@ test('an explicitly busy player can replace the video after the short grace peri
   p.tick(2300);
   assert.ok(p.doc.fullscreenElement);
   const replacement = parent.appendChild(p.doc.createElement('video'));
+  replacement.setAttribute('src','blob:ready');
   p.player.removeAttribute('aria-busy');
   await Promise.resolve();
   p.tick(6000);
@@ -1042,4 +1043,59 @@ test('leaving and re-entering on the same element cancels its old source deadlin
   await p.video.webkitEnterFullscreen();
   p.tick(2000);
   assert.ok(p.video.webkitDisplayingFullscreen);
+});
+
+for (const transition of ['empty replacement','repeated placeholders','late placeholder','source then removal','source then duplicate']) {
+  test('autoplay keeps the original deadline across ' + transition, async t => {
+    const p = await watch(t);
+    const parent = p.video.parentElement;
+    if (transition.startsWith('source')) {
+      p.video.currentSrc = '';
+      p.pointer('emptied',400);
+    } else if (transition === 'late placeholder') {
+      p.player.setAttribute('aria-busy','true');
+      p.video.remove();
+    } else {
+      p.video.replaceWith(p.doc.createElement('video'));
+    }
+    await Promise.resolve();
+    p.tick(4200);
+    if (transition === 'repeated placeholders') parent.replaceChildren(p.doc.createElement('video'));
+    if (transition === 'late placeholder') parent.append(p.doc.createElement('video'));
+    if (transition === 'source then removal') p.video.remove();
+    if (transition === 'source then duplicate') parent.append(p.doc.createElement('video'));
+    await Promise.resolve();
+    p.tick(799);
+    assert.ok(p.doc.fullscreenElement);
+    p.tick(1);
+    assert.equal(p.doc.fullscreenElement === null,true);
+    assert.deepEqual(p.messages.filter(m=>m.type==='videoFullscreen').map(m=>m.active),[true,false]);
+  });
+}
+
+test('a placeholder assigned media just before timeout keeps the same presentation', async t => {
+  const p = await watch(t);
+  const next = p.doc.createElement('video');
+  p.video.replaceWith(next);
+  await Promise.resolve();
+  p.tick(4999);
+  next.setAttribute('src','blob:arrived');
+  p.tick(2000);
+  assert.equal(p.doc.fullscreenElement === next,true);
+});
+
+test('a resolved replacement receives a fresh recovery period for the next transition', async t => {
+  const p = await watch(t);
+  const next = p.doc.createElement('video');
+  p.video.replaceWith(next);
+  await Promise.resolve();
+  p.tick(4500);
+  Object.defineProperty(next,'currentSrc',{value:'blob:ready',writable:true});
+  p.pointer('loadedmetadata',400,next);
+  next.currentSrc = '';
+  p.pointer('emptied',400,next);
+  p.tick(4999);
+  assert.ok(p.doc.fullscreenElement);
+  p.tick(1);
+  assert.equal(p.doc.fullscreenElement === null,true);
 });

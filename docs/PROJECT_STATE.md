@@ -1,5 +1,9 @@
 # Project State
 
+## Shared autoplay deadline (2026-12-30)
+
+The iPhone in-window player uses one five-second limit across source loss, player changes and empty video placeholders. The shorter 1.5-second exit for an empty container without a loading signal remains in effect. Device checks are pending.
+
 ## Reused fullscreen video elements (2026-12-30)
 
 iPhone YouTube fullscreen now handles resource resets on a retained video. Background media loading no longer invalidates the active timeline or Undo Seek. Device verification remains pending.

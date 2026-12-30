@@ -1,5 +1,9 @@
 # Next Task
 
+## Shared autoplay deadline (2026-12-30)
+
+On iPhone test slow autoplay where the existing source clears, the video is replaced and the next source arrives late. Verify one exit if the new source never arrives and continued fullscreen if it arrives in time. Run the remaining native tests below.
+
 ## Reused fullscreen video elements (2026-12-30)
 
 On iPhone test YouTube autoplay that reuses the same video, ordinary network stalls and abandoned playback. Check that a background preview loading during a scrub leaves the gesture intact. Run pending native checks below.

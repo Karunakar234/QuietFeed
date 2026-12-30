@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Shared autoplay deadline (2026-12-30)
+
+Unified fullscreen autoplay deadlines across source and element replacement. Empty placeholders no longer cancel or extend the deadline. Added seven regression cases.
+
 ## Reused fullscreen video elements (2026-12-30)
 
 Isolated active playback from background media resets, guarded transport while the video has no source and added cleanup for an abandoned video element. Added 12 tests.

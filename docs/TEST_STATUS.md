@@ -1,5 +1,9 @@
 # Test Status
 
+## Shared autoplay deadline (2026-12-30)
+
+Both focused Node suites passed 152 tests. Five new regression cases failed on the prior revision. The successful busy-player fixture now assigns a source to its replacement. Node syntax and whitespace checks passed. No native builds or device tests ran.
+
 ## Reused fullscreen video elements (2026-12-30)
 
 Both focused Node fullscreen suites passed 145 tests. Four new regression cases failed on the prior commit. Node syntax and whitespace checks passed. No native builds or device tests ran.

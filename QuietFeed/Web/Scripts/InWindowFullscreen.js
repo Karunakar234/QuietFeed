@@ -523,13 +523,8 @@
     // Watch the direct children along the player path, not the entire feed.
     // Only during an autoplay gap do we need to search the player subtree.
     let trackedRoot = null, trackedVideo = null, replacement = null;
-    // Autoplay may remove the resource without replacing the video node. Only
-    // an explicit media reset starts this deadline. Buffering alone never does.
-    let emptySource = null;
-    function cancelSourceDeadline() {
-      if (emptySource) clearTimeout(emptySource.timer);
-      emptySource = null;
-    }
+    // A source reset and a DOM replacement can be successive stages of the
+    // same transition. Keep one recovery deadline until a resource returns.
     function hasResource(v) {
       return !!(v.currentSrc || v.srcObject || v.getAttribute('src')?.trim() ||
         Array.from(v.querySelectorAll('source[src]')).some(s => s.getAttribute('src').trim()));
@@ -541,14 +536,11 @@
         clearJumps();
         invalidatePanel();
       }
-      if (hasResource(v)) return cancelSourceDeadline();
-      if (event.type !== 'emptied' || emptySource) return;
-      const attempt = emptySource = {};
-      attempt.timer = setTimeout(() => {
-        if (emptySource !== attempt) return;
-        emptySource = null;
-        if (trackedVideo === v && presentedVideo() === v && !hasResource(v)) exit();
-      }, 5000);
+      if (hasResource(v)) {
+        if (replacement && presentedVideo() === v) reconcilePlayer();
+      } else if (event.type === 'emptied') {
+        awaitReplacement(trackedRoot);
+      }
     }
     for (const name of ['emptied','loadstart','loadedmetadata','playing'])
       document.addEventListener(name, sourceChanged, true);
@@ -574,7 +566,8 @@
         if (replacement !== attempt || activeElement !== root) return;
         if (!root.isConnected || root.ownerDocument !== document) return exit();
         // A video may have arrived before the mutation observer ran.
-        if (presentedVideo()) return reconcilePlayer();
+        const candidate = presentedVideo();
+        if (candidate && hasResource(candidate)) return reconcilePlayer();
         if (final || (!root.querySelector('video') && root.getAttribute('aria-busy') !== 'true')) exit();
       }
       attempt.grace = setTimeout(() => check(false), 1500);
@@ -596,7 +589,6 @@
     function stopTracking() {
       playerChanges.disconnect();
       cancelReplacement();
-      cancelSourceDeadline();
       trackedRoot = trackedVideo = null;
     }
 
@@ -604,10 +596,9 @@
       const root = activeElement;
       if (!root) return;
       const old = trackedVideo;
-      const next = old && root.contains(old) ? old : presentedVideo();
+      const next = !replacement && old && root.contains(old) ? old : presentedVideo();
       playerChanges.disconnect();
       if (old && old !== next) {
-        cancelSourceDeadline();
         cancelGestures();
         clearJumps();
         invalidatePanel();
@@ -617,7 +608,10 @@
         playerChanges.observe(root, {childList:true, subtree:true});
         awaitReplacement(root);
       } else {
-        cancelReplacement();
+        // A bare replacement node is only a placeholder. Do not extend the
+        // deadline on DOM churn. Initial presentation can precede source selection.
+        if (hasResource(next)) cancelReplacement();
+        else if (old !== next) awaitReplacement(root);
         if (requestedElement?.tagName === 'VIDEO') requestedElement = next;
         const wrappers = [];
         for (let node = next.parentElement; node && node !== root; node = node.parentElement) {
