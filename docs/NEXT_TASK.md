@@ -1,5 +1,9 @@
 # Next Task
 
+## Shape-aware YouTube full screen (2026-12-30)
+
+On a physical iPhone, with rotation lock off and then on, test 16:9, 21:9, 9:16, 1:1 and a live stream. Check YouTube's fullscreen button, the rotate button, turning sideways on a watch page and turning upright to exit. Test swipe-to-exit, including a slow drag that springs back, a fast flick, a second touch during the spring and a rotation mid-drag. Pinch fit and fill. Autoplay from wide to vertical. Close the provider while in landscape and confirm the app returns to portrait. Toggle full screen 50 times and watch memory in Instruments. Then decide on Phase 4 (native controls): which provider controls, if any, QuietFeed may replace.
+
 ## YouTube playlists and repeat (2026-12-30)
 
 Run YouTubePlaylistTests in Xcode and upgrade an existing installation. Check saved order, account switching, shuffle, repeat modes, countdown cancellation, sleep timer expiry and provider autoplay on iPhone and iPad.

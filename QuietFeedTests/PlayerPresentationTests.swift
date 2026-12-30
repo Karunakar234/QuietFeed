@@ -1,0 +1,205 @@
+import CoreGraphics
+import Testing
+@testable import QuietFeed
+
+struct VideoShapeTests {
+    @Test(arguments: [
+        (1920.0, 1080.0, VideoShape.wide),     // 16:9
+        (2560.0, 1080.0, VideoShape.wide),     // 21:9
+        (1080.0, 1920.0, VideoShape.vertical), // 9:16
+        (1080.0, 1080.0, VideoShape.square),   // 1:1
+        (1080.0, 1040.0, VideoShape.square),   // near-square stays upright
+    ])
+    func classifiesAfterRotation(width: Double, height: Double, expected: VideoShape) {
+        #expect(VideoShape.classify(width: width, height: height) == expected)
+    }
+
+    @Test func invalidSizesAreUnknownAndAssumeSixteenByNine() {
+        #expect(VideoShape.classify(width: 0, height: 720) == nil)
+        #expect(VideoShape.classify(width: .nan, height: 720) == nil)
+        #expect(VideoShape.classify(width: .infinity, height: 720) == nil)
+        #expect(VideoShape.effective(nil) == .wide)
+        #expect(PlayerMode.fullscreen(for: nil) == .landscapeFullscreen)
+    }
+
+    @Test func onlyWideVideoOpensLandscape() {
+        #expect(PlayerMode.fullscreen(for: .wide) == .landscapeFullscreen)
+        #expect(PlayerMode.fullscreen(for: .vertical) == .portraitFullscreen)
+        #expect(PlayerMode.fullscreen(for: .square) == .portraitFullscreen)
+    }
+}
+
+struct PlayerStateMachineTests {
+    @Test func rejectsInvalidTransitions() {
+        var machine = PlayerStateMachine()
+        var results: [Bool] = []
+        for target in [PlayerMode.mini, .landscapeFullscreen, .portraitFullscreen, .mini, .inline,
+                       .portraitFullscreen, .mini, .landscapeFullscreen, .inline] {
+            results.append(machine.perform(target))
+        }
+        #expect(results == [true, false, false, false, true, true, false, true, true])
+        #expect(machine.mode == .inline)
+    }
+
+    @Test func everyAllowedPairIsSymmetric() {
+        for from in PlayerMode.allCases {
+            #expect(!PlayerStateMachine.isAllowed(from: from, to: from))
+            for to in PlayerMode.allCases where PlayerStateMachine.isAllowed(from: from, to: to) {
+                #expect(PlayerStateMachine.isAllowed(from: to, to: from))
+            }
+        }
+    }
+
+    @Test func rejectsOverlappingTransitions() throws {
+        var machine = PlayerStateMachine()
+        let begun = machine.begin(.landscapeFullscreen)
+        let drag = try #require(begun)
+        let overlapping = machine.begin(.portraitFullscreen)
+        let performed = machine.perform(.mini)
+        let committed = machine.commit(drag)
+        let again = machine.commit(drag)
+        #expect(overlapping == nil)
+        #expect(!performed)
+        #expect(committed)
+        #expect(machine.mode == .landscapeFullscreen)
+        #expect(!again, "A committed transition cannot commit twice")
+    }
+
+    @Test func cancelSpringsBackAndStaleTransitionsAreRefused() throws {
+        var machine = PlayerStateMachine()
+        let firstBegun = machine.begin(.portraitFullscreen)
+        let first = try #require(firstBegun)
+        let cancelled = machine.cancel(first)
+        let modeAfterCancel = machine.mode
+        let secondBegun = machine.begin(.landscapeFullscreen)
+        let second = try #require(secondBegun)
+        let staleCommit = machine.commit(first)
+        let staleCancel = machine.cancel(first)
+        let committed = machine.commit(second)
+        #expect(cancelled)
+        #expect(modeAfterCancel == .inline)
+        #expect(!staleCommit)
+        #expect(!staleCancel)
+        #expect(committed)
+        #expect(machine.mode == .landscapeFullscreen)
+    }
+
+    @Test func pageTruthVoidsTheTransitionInFlight() throws {
+        var machine = PlayerStateMachine()
+        let begun = machine.begin(.mini)
+        let drag = try #require(begun)
+        machine.reconcile(to: .landscapeFullscreen)
+        let committed = machine.commit(drag)
+        #expect(machine.mode == .landscapeFullscreen)
+        #expect(!machine.isTransitioning)
+        #expect(!committed)
+    }
+}
+
+struct RotationPolicyTests {
+    @Test func manualChangeIgnoresThePhoneUntilItMatches() {
+        var policy = RotationPolicy()
+        policy.manualChange(to: .landscape)
+        let reports = [policy.physical(.portrait), policy.physical(.portrait)]
+        let matching = policy.physical(.landscape)
+        let awaiting = policy.awaiting
+        let after = policy.physical(.portrait)
+        #expect(reports == [nil, nil])
+        #expect(matching == nil, "Matching only re-arms auto-rotation")
+        #expect(awaiting == nil)
+        #expect(after == .portrait)
+    }
+
+    @Test func rotationLockNeverReportsAMatchSoTheButtonStateHolds() {
+        var policy = RotationPolicy()
+        policy.manualChange(to: .landscape)
+        var reports: [InterfaceOrientation?] = []
+        for _ in 0..<5 { reports.append(policy.physical(.portrait)) }
+        #expect(reports.allSatisfy { $0 == nil })
+        #expect(policy.awaiting == .landscape)
+    }
+
+    @Test func autoRotationFollowsOnlyWideVideo() {
+        #expect(RotationPolicy.autoTransition(mode: .inline, shape: .wide, physical: .landscape, hasVideo: true)
+                == .landscapeFullscreen)
+        #expect(RotationPolicy.autoTransition(mode: .inline, shape: nil, physical: .landscape, hasVideo: true)
+                == .landscapeFullscreen)
+        #expect(RotationPolicy.autoTransition(mode: .inline, shape: .wide, physical: .landscape, hasVideo: false) == nil)
+        #expect(RotationPolicy.autoTransition(mode: .inline, shape: .vertical, physical: .landscape, hasVideo: true) == nil)
+        #expect(RotationPolicy.autoTransition(mode: .landscapeFullscreen, shape: .wide, physical: .portrait, hasVideo: true)
+                == .inline)
+        #expect(RotationPolicy.autoTransition(mode: .portraitFullscreen, shape: .wide, physical: .landscape, hasVideo: true)
+                == .landscapeFullscreen)
+        #expect(RotationPolicy.autoTransition(mode: .portraitFullscreen, shape: .vertical, physical: .landscape, hasVideo: true) == nil)
+        #expect(RotationPolicy.autoTransition(mode: .portraitFullscreen, shape: .square, physical: .landscape, hasVideo: true) == nil)
+        #expect(RotationPolicy.autoTransition(mode: .mini, shape: .wide, physical: .landscape, hasVideo: true) == nil)
+    }
+
+    @Test func requiredOrientations() {
+        #expect(RotationPolicy.requiredOrientation(for: .landscapeFullscreen) == .landscape)
+        #expect(RotationPolicy.requiredOrientation(for: .portraitFullscreen) == .portrait)
+        #expect(RotationPolicy.requiredOrientation(for: .inline) == nil)
+        #expect(RotationPolicy.requiredOrientation(for: .mini) == nil)
+    }
+}
+
+struct GestureCoordinatorTests {
+    @Test func priorityOrder() {
+        #expect(GestureCoordinator.resolve([.tap, .swipe, .seekBar]) == .seekBar)
+        #expect(GestureCoordinator.resolve([.tap, .doubleTap]) == .doubleTap)
+        #expect(GestureCoordinator.resolve([.swipe, .pinch, .hold]) == .pinch)
+        #expect(GestureCoordinator.resolve([.button, .pinch]) == .button)
+        #expect(GestureCoordinator.resolve([]) == nil)
+        #expect(PlayerGesture.allCases.sorted() == [.seekBar, .button, .pinch, .hold, .doubleTap, .swipe, .tap])
+    }
+
+    @Test func swipeTable() {
+        typealias G = GestureCoordinator
+        #expect(G.swipeOutcome(mode: .inline, shape: .wide, direction: .up) == .transition(.landscapeFullscreen))
+        #expect(G.swipeOutcome(mode: .inline, shape: .vertical, direction: .up) == .transition(.portraitFullscreen))
+        #expect(G.swipeOutcome(mode: .inline, shape: .wide, direction: .down) == .transition(.mini))
+        #expect(G.swipeOutcome(mode: .landscapeFullscreen, shape: .wide, direction: .down) == .transition(.inline))
+        #expect(G.swipeOutcome(mode: .landscapeFullscreen, shape: .wide, direction: .up) == .relatedVideos)
+        #expect(G.swipeOutcome(mode: .portraitFullscreen, shape: .wide, direction: .up) == .transition(.inline))
+        #expect(G.swipeOutcome(mode: .portraitFullscreen, shape: .wide, direction: .down) == nil)
+        #expect(G.swipeOutcome(mode: .portraitFullscreen, shape: .vertical, direction: .down) == .transition(.inline))
+        #expect(G.swipeOutcome(mode: .portraitFullscreen, shape: .vertical, direction: .up) == nil)
+        #expect(G.swipeOutcome(mode: .mini, shape: .wide, direction: .up) == .transition(.inline))
+        #expect(G.swipeOutcome(mode: .mini, shape: .wide, direction: .left) == .close)
+        #expect(G.swipeOutcome(mode: .landscapeFullscreen, shape: .wide, direction: .left) == nil)
+    }
+
+    @Test func directionNeedsAClearAxis() {
+        #expect(GestureCoordinator.direction(of: CGSize(width: 2, height: 5)) == nil)
+        #expect(GestureCoordinator.direction(of: CGSize(width: 10, height: 12)) == nil)
+        #expect(GestureCoordinator.direction(of: CGSize(width: 3, height: -30)) == .up)
+        #expect(GestureCoordinator.direction(of: CGSize(width: 3, height: 30)) == .down)
+        #expect(GestureCoordinator.direction(of: CGSize(width: -40, height: 4)) == .left)
+    }
+
+    @Test func seekBarAndButtonsOutrankSwipes() {
+        let size = CGSize(width: 800, height: 400)
+        #expect(GestureCoordinator.protectedGesture(at: CGPoint(x: 400, y: 380), in: size) == .seekBar)
+        #expect(GestureCoordinator.protectedGesture(at: CGPoint(x: 400, y: 20), in: size) == .button)
+        #expect(GestureCoordinator.protectedGesture(at: CGPoint(x: 400, y: 200), in: size) == nil)
+        #expect(GestureCoordinator.protectedGesture(at: .zero, in: .zero) == .button)
+    }
+
+    @Test func completesPastThirtyPercentOrOnAFlick() {
+        let p = GestureCoordinator.progress(translation: CGSize(width: 0, height: 150), direction: .down, extent: 400)
+        #expect(abs(p - 0.375) < 0.0001)
+        #expect(GestureCoordinator.progress(translation: CGSize(width: 0, height: -50), direction: .down, extent: 400) == 0)
+        #expect(GestureCoordinator.progress(translation: CGSize(width: 0, height: 900), direction: .down, extent: 400) == 1)
+        #expect(GestureCoordinator.completes(progress: 0.31, velocity: .zero, direction: .down))
+        #expect(!GestureCoordinator.completes(progress: 0.29, velocity: .zero, direction: .down))
+        #expect(GestureCoordinator.completes(progress: 0.05, velocity: CGPoint(x: 0, y: 1200), direction: .down))
+        #expect(!GestureCoordinator.completes(progress: 0.05, velocity: CGPoint(x: 0, y: -1200), direction: .down))
+        #expect(GestureCoordinator.completes(progress: 0.05, velocity: CGPoint(x: 0, y: -1200), direction: .up))
+    }
+
+    @Test func pinchSnapsOutsideTheDeadZone() {
+        #expect(GestureCoordinator.pinchFill(scale: 1.2) == true)
+        #expect(GestureCoordinator.pinchFill(scale: 0.8) == false)
+        #expect(GestureCoordinator.pinchFill(scale: 1.0) == nil)
+    }
+}

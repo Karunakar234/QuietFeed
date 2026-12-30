@@ -1,5 +1,17 @@
 # Playback
 
+## Shape-aware YouTube full screen (2026-12-30)
+
+iPhone YouTube only (`WebModel.keepsVideoFullscreenInWindow`); iPad keeps WebKit's native fullscreen and never forces rotation. The player is always the same page video in the same WKWebView; modes only change presentation.
+
+- `PlayerStateMachine` (mini, inline, landscapeFullscreen, portraitFullscreen): mini and full screen pass through inline; one transition in flight; page truth reconciles and voids it.
+- `OrientationManager` is the only orientation code. It owns the mask returned by the app delegate, calls `setNeedsUpdateOfSupportedInterfaceOrientations()`, then `requestGeometryUpdate` with an error handler. A refused rotation falls back to portrait full screen with a notice. Exit and dismissal restore portrait, holding the portrait mask until the phone is upright.
+- `RotationPolicy`: after a button or swipe the phone's position is ignored until it matches.
+- `GestureCoordinator`: priority seek bar > buttons > pinch > hold > double-tap > swipe > tap. Swipes are refused in the top 14% and bottom 22% bands, where the provider's buttons and seek bar sit.
+- `FullscreenGestureBridge` adds a one-finger pan and a pinch to the web view, recognising alongside WebKit's own. The pan exits full screen past 30% or on a flick of 900 pt/s or more, and springs back otherwise. A new touch interrupts the spring. Pinch sets `quietfeed-fill` or `quietfeed-fit` until exit.
+- `InWindowVideoEngine` implements `PlayerEngine`: play, pause, relative seek and fill go through the standard media element; rate goes through the existing speed action. Quality and captions report unsupported because YouTube offers no page interface for them.
+- Not provided: native duplicate controls (YouTube's in-page controls are the player UI and must not be covered), inline swipes on the page, swipe up for related videos, brightness and volume edges, screen lock mode, stats and live DVR.
+
 ## YouTube playlists and repeat (2026-12-30)
 
 My Playlists starts a session queue from saved watch IDs. Shuffle changes the playback copy only. Repeat All rotates selected cards to the tail. Repeat One rechecks the completed video and seekable start, consumes the completion token once and asks the same player to restart. Automatic actions keep the five-second foreground countdown, sleep deadline, owner and page checks. Provider autoplay may win and playback may require a tap.

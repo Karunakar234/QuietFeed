@@ -1,5 +1,9 @@
 # Test Status
 
+## Shape-aware YouTube full screen (2026-12-30)
+
+Xcode build-for-testing passed. Swift: VideoShapeTests, PlayerStateMachineTests, RotationPolicyTests, GestureCoordinatorTests and FullscreenPresentationTests passed 25/25 (console log confirms execution). Node with --test-force-exit: in-window-fullscreen, bundled-scripts and fullscreen-presentation passed 50/50. No simulator UI, rotation, gesture or physical-device testing was run.
+
 ## YouTube playlists and repeat (2026-12-30)
 
 27 focused replay and queue checks passed. The wider Node run with --test-force-exit reported 1,562 passes. Swift playlist order and storage tests, existing-store migration and device playback remain unverified.

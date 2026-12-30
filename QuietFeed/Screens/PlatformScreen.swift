@@ -45,8 +45,10 @@ struct PlatformScreen: View {
     @State private var accountLabel: String?
     @State private var showQuickPost = false
     @State private var showAccounts = false
-    /// Set when in-window fullscreen turned a portrait screen to landscape, so exit undoes only that.
-    @State private var rotatedForFullscreen = false
+    #if os(iOS)
+    /// Shape-aware full screen, rotation and full screen gestures for iPhone YouTube (QF-PLAYER-001).
+    @State private var fullscreenPlayer = FullscreenPlayerCoordinator()
+    #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var miniCorner = MiniCorner()
@@ -452,46 +454,6 @@ struct PlatformScreen: View {
         return EdgeInsets(top: overlayInsets.top, leading: 0, bottom: 0, trailing: 0)
     }
 
-    #if os(iOS)
-    /// In-window fullscreen has no AVKit player to rotate the screen, so ask the scene for
-    /// landscape on entry (public geometry API) and return to portrait on exit only if we turned it.
-    private func rotateForInWindowFullscreen(_ active: Bool) {
-        guard let scene = model?.webView.window?.windowScene else { return }
-        let target: UIInterfaceOrientationMask
-        if active {
-            guard scene.effectiveGeometry.interfaceOrientation.isPortrait else { return }
-            target = .landscape
-            rotatedForFullscreen = true
-        } else {
-            guard rotatedForFullscreen else { return }
-            target = .portrait
-            rotatedForFullscreen = false
-        }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: target)) { _ in
-            #if DEBUG
-            print("[QF-ROTATION] geometry request refused")
-            #endif
-        }
-        #if DEBUG
-        print("[QF-ROTATION] requested \(active ? "landscape" : "portrait") for in-window fullscreen")
-        #endif
-    }
-
-    /// The fullscreen rotate button. Exit returns to portrait only while the screen is still landscape.
-    private func rotateInWindowFullscreen(toLandscape landscape: Bool) {
-        guard let scene = model?.webView.window?.windowScene else { return }
-        rotatedForFullscreen = landscape
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: landscape ? .landscape : .portrait)) { _ in
-            #if DEBUG
-            print("[QF-ROTATION] geometry request refused")
-            #endif
-        }
-        #if DEBUG
-        print("[QF-ROTATION] user requested \(landscape ? "landscape" : "portrait") in in-window fullscreen")
-        #endif
-    }
-    #endif
-
     private func applyOverlayInsets() {
         let insets = appliedOverlayInsets
         model?.setOverlayInsets(top: insets.top, bottom: insets.bottom, chromeHidden: footerHidden && !usesProviderAppStyle)
@@ -716,10 +678,10 @@ struct PlatformScreen: View {
                         #if os(iOS)
                         // In-window fullscreen has no AVKit orientation control, so offer one. It shows
                         // on a tap, alongside the provider's controls, and hides with them.
-                        if videoFullscreen && !minimized && showsRotateButton(model) {
-                            let landscape = geo.size.width > geo.size.height
+                        if videoFullscreen && !minimized && fullscreenPlayer.offersRotation && showsRotateButton(model) {
+                            let landscape = fullscreenPlayer.mode == .landscapeFullscreen
                             Button {
-                                rotateInWindowFullscreen(toLandscape: !landscape)
+                                fullscreenPlayer.toggleRotation()
                                 showRotateButton()
                             } label: {
                                 Image(systemName: landscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
@@ -1149,6 +1111,13 @@ struct PlatformScreen: View {
     private func withLifecycle(_ content: some View) -> some View {
         content
         #if os(iOS)
+        .modifier(FullscreenPlayerEvents(
+            coordinator: fullscreenPlayer,
+            model: model,
+            isActive: scenePhase == .active,
+            isMinimized: session.isMinimized,
+            isWatchPage: PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: model?.currentURL)
+        ))
         .task {
             for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillShowNotification) {
                 isKeyboardVisible = true
@@ -1239,7 +1208,7 @@ struct PlatformScreen: View {
             }
             #if os(iOS)
             if WebModel.keepsVideoFullscreenInWindow(platformID: platform.id) {
-                rotateForInWindowFullscreen(active)
+                fullscreenPlayer.pageFullscreenChanged(active)
             }
             #endif
             if platform.id == "youtube" && !active {

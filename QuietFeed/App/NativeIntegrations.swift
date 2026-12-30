@@ -103,6 +103,16 @@ enum QuietQuickActionManager {
 }
 
 final class QuietFeedAppDelegate: NSObject, UIApplicationDelegate {
+    /// OrientationManager owns the mask; outside full screen video it equals the Info.plist set.
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        #if os(iOS)
+        OrientationManager.shared.mask
+        #else
+        .all
+        #endif
+    }
+
     func application(_ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem,
                      completionHandler: @escaping (Bool) -> Void) {
         UserDefaults.standard.set(shortcutItem.type, forKey: NativeIntegrationPreferences.pendingQuickAction)

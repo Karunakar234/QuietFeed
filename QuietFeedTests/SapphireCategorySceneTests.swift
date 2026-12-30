@@ -141,7 +141,7 @@ import Testing
             let node = try #require(root.childNode(withName: name, recursively: true))
             let material = try #require(node.geometry?.firstMaterial)
             if kind == .cinema {
-                material.diffuse.contents = UIColor.indigo
+                material.diffuse.contents = UIColor.systemIndigo
             }
             #expect(material.shaderModifiers?[.surface] == shader)
         }

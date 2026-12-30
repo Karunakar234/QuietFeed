@@ -66,6 +66,9 @@
       .quietfeed-in-window-column, .quietfeed-in-window-column .quietfeed-in-window-fill {
         overflow: visible !important; contain: none !important;
       }
+      /* The app's pinch choice outranks the orientation default until the presentation ends. */
+      html.quietfeed-fit .quietfeed-in-window-column video { object-fit: contain !important; }
+      html.quietfeed-fill .quietfeed-in-window-column video { object-fit: cover !important; }
     `;
     (document.head || document.documentElement).appendChild(fullscreenStyle);
   }
@@ -134,7 +137,7 @@
     activeElement = null;
     requestedElement = null;
     savedStyle = null;
-    document.documentElement.classList.remove('quietfeed-fullscreen');
+    document.documentElement.classList.remove('quietfeed-fullscreen', 'quietfeed-fit', 'quietfeed-fill');
     var stretched = filled.length > 0;
     filled.forEach(function (n) { n.classList.remove('quietfeed-in-window-fill'); });
     filled = [];
@@ -314,6 +317,101 @@
       controlsTimer = null;
       controlsReported = null;
       if (activeElement) controlsTimer = setInterval(reportControls, 200);
+    });
+
+    // The presented picture's size, after its rotation transform, so the app can choose landscape or
+    // portrait. Reported on entry and whenever the picture changes (autoplay from wide to vertical).
+    // Numbers only; never the source, title or URL.
+    function presentedVideo() {
+      var videos = activeElement ? activeElement.querySelectorAll('video') : [];
+      return videos.length === 1 ? videos[0] : null;
+    }
+    var reportedSize = '';
+    function reportSize() {
+      var v = presentedVideo();
+      var w = v ? v.videoWidth : 0, h = v ? v.videoHeight : 0;
+      var key = activeElement ? w + 'x' + h : '';
+      if (key === reportedSize) return;
+      reportedSize = key;
+      if (!activeElement) return;
+      try {
+        window.webkit.messageHandlers.stillfeed.postMessage({ type: 'fullscreenVideoSize', width: w, height: h });
+      } catch (error) { /* The native bridge may not be ready during teardown. */ }
+    }
+    document.addEventListener('fullscreenchange', reportSize);
+    ['loadedmetadata', 'resize'].forEach(function (name) {
+      document.addEventListener(name, function (event) {
+        if (activeElement && activeElement.contains(event.target)) reportSize();
+      }, true);
+    });
+
+    // The app's entry points: full screen from a rotation or swipe, exit, and pinch fit or fill.
+    // They act on the watch page's own player only and return plain values.
+    function watchVideo() {
+      if (location.pathname !== '/watch' || document.pictureInPictureElement) return null;
+      var main = document.querySelectorAll('#movie_player video.html5-main-video, .html5-video-player video.html5-main-video');
+      var videos = main.length ? main : document.querySelectorAll('#movie_player video, .html5-video-player video');
+      if (videos.length !== 1) return null;
+      var v = videos[0];
+      return v.isConnected && v.currentSrc && !v.error ? v : null;
+    }
+    Object.defineProperty(window, '__quietfeedInWindowFullscreen', {
+      configurable: false, enumerable: false, writable: false,
+      value: Object.freeze({
+        enter: function () {
+          if (activeElement) return true;
+          var v = watchVideo();
+          if (!v) return false;
+          enter(v);
+          return !!activeElement;
+        },
+        exit: function () {
+          if (!activeElement) return false;
+          exit();
+          return true;
+        },
+        setFill: function (fill) {
+          if (!activeElement || typeof fill !== 'boolean') return false;
+          var root = document.documentElement;
+          root.classList.toggle('quietfeed-fill', fill);
+          root.classList.toggle('quietfeed-fit', !fill);
+          return true;
+        },
+        // Transport on the presented picture only, through the standard media element API.
+        // Ads and live streams are left to the provider.
+        state: function () {
+          var v = presentedVideo();
+          if (!v) return null;
+          return { playing: !v.paused && !v.ended, position: v.currentTime,
+            duration: Number.isFinite(v.duration) ? v.duration : null, rate: v.playbackRate,
+            width: v.videoWidth, height: v.videoHeight };
+        },
+        play: function () {
+          var v = presentedVideo();
+          if (!v || v.closest('.ad-showing,.ad-interrupting')) return false;
+          var started = v.play();
+          if (started && started.catch) started.catch(function () {});
+          return true;
+        },
+        pause: function () {
+          var v = presentedVideo();
+          if (!v || v.closest('.ad-showing,.ad-interrupting')) return false;
+          v.pause();
+          return true;
+        },
+        seekBy: function (seconds) {
+          var v = presentedVideo();
+          if (!v || typeof seconds !== 'number' || !Number.isFinite(seconds) || !Number.isFinite(v.duration) ||
+              v.closest('.ad-showing,.ad-interrupting,.ytp-live')) return false;
+          for (var i = 0; i < v.seekable.length; i++) {
+            var start = v.seekable.start(i), end = v.seekable.end(i);
+            if (v.currentTime < start || v.currentTime > end) continue;
+            try { v.currentTime = Math.max(start, Math.min(end, v.duration, v.currentTime + seconds)); } catch (e) { return false; }
+            return true;
+          }
+          return false;
+        }
+      })
     });
 
     // Taps while presented: the app shows its rotate button briefly, alongside the provider's

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Shape-aware YouTube full screen (2026-12-30)
+
+Added PlayerStateMachine, RotationPolicy, GestureCoordinator and PlayerEngine (`Web/PlayerPresentation.swift`), OrientationManager as the only orientation owner, and FullscreenPlayerCoordinator with the in-window engine and gesture bridge. InWindowFullscreen.js reports picture size and exposes enter, exit, fill and transport entry points. Replaced PlatformScreen's direct geometry requests. Fixed a pre-existing `UIColor.indigo` compile error in SapphireCategorySceneTests.
+
 ## YouTube playlists and repeat (2026-12-30)
 
 Added local playlist creation, queue additions, rename, reorder, removal and delete. Play and Shuffle start foreground autoplay with optional repeat. Replacing a nonempty queue requires confirmation.
@@ -151,7 +155,3 @@ Target Close when returning from the mini-player through Home or the player cont
 ## Music dock recovery (2026-12-29)
 
 Bound accessibility focus to the visible music controls and discarded stale restoration results after a session switch.
-
-## Playback ownership fixes (2026-12-28)
-
-Rejected ambiguous music dock metadata instead of issuing stale command tokens. Moved interruption recovery into a bundled script and cancelled superseded async results without changing replacement playback state. Bound delayed playlist collapse to its original page. Added cross-provider metadata, async recovery, playlist and shared-footer geometry regressions.

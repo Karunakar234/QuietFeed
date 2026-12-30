@@ -298,3 +298,44 @@ test('iPhone: a fullscreen row hidden for good (portrait) still follows the othe
   assert.deepEqual(reports(), [true, false]);
   await p.video.webkitExitFullscreen();
 });
+
+test('app API enters the watch player, reports its size, snaps fill and exits', async t => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  t.after(() => p.window.close());
+  const api = p.window.__quietfeedInWindowFullscreen;
+  assert.equal(api.enter(), false, 'no loaded video yet');
+  Object.defineProperties(p.video, {
+    currentSrc:{value:'blob:one'}, videoWidth:{value:1080, configurable:true}, videoHeight:{value:1920, configurable:true}
+  });
+  p.video.classList.add('html5-main-video');
+  assert.equal(api.setFill(true), false, 'fill only while presented');
+  assert.equal(api.enter(), true);
+  assert.ok(p.player.classList.contains('quietfeed-in-window-fullscreen'));
+  const sizes = () => p.messages.filter(m => m.type === 'fullscreenVideoSize');
+  assert.deepEqual({...sizes().at(-1)}, {type:'fullscreenVideoSize', width:1080, height:1920});
+  // Autoplay to a wide picture reports the new size once.
+  Object.defineProperties(p.video, { videoWidth:{value:1920}, videoHeight:{value:1080} });
+  p.video.dispatchEvent(new p.window.Event('resize'));
+  p.video.dispatchEvent(new p.window.Event('resize'));
+  assert.equal(sizes().filter(m => m.width === 1920).length, 1);
+  assert.equal(api.setFill(true), true);
+  assert.ok(p.doc.documentElement.classList.contains('quietfeed-fill'));
+  assert.equal(api.setFill('yes'), false);
+  assert.equal(api.state().width, 1920);
+  assert.equal(api.exit(), true);
+  assert.ok(!p.doc.documentElement.classList.contains('quietfeed-fill'));
+  assert.ok(!p.player.classList.contains('quietfeed-in-window-fullscreen'));
+  assert.equal(api.exit(), false);
+  p.window.eval('window.__quietfeedInWindowFullscreen = null');
+  assert.equal(p.window.__quietfeedInWindowFullscreen, api, 'the page cannot replace the API');
+});
+
+test('app API is absent outside iPhone and refuses non-watch pages', t => {
+  const mac = page({iPhone:false, url:'https://m.youtube.com/watch?v=xyz'});
+  t.after(() => mac.window.close());
+  assert.equal(mac.window.__quietfeedInWindowFullscreen, undefined);
+  const feed = page({iPhone:true, url:'https://m.youtube.com/'});
+  t.after(() => feed.window.close());
+  Object.defineProperty(feed.video, 'currentSrc', {value:'blob:one'});
+  assert.equal(feed.window.__quietfeedInWindowFullscreen.enter(), false);
+});

@@ -435,8 +435,15 @@ final class WebModel: NSObject {
     /// Where YouTube Music's own top bar keeps the slot QuietFeed's controls sit in.
     private(set) var siteNavAnchor: SiteNavAnchor = .missing
     private(set) var isVideoFullscreen = false {
-        didSet { if oldValue != isVideoFullscreen { videoFullscreenControls = nil } }
+        didSet {
+            guard oldValue != isVideoFullscreen else { return }
+            videoFullscreenControls = nil
+            fullscreenVideoSize = nil
+        }
     }
+    /// The presented picture's size (after rotation) in iPhone in-window fullscreen, as the page
+    /// reports it; nil until reported or when unknown. Drives landscape versus portrait full screen.
+    private(set) var fullscreenVideoSize: CGSize?
     /// Whether the provider's own player controls show in in-window fullscreen (iPhone), as the page
     /// reports them; nil until reported, or when the page has no recognised control.
     private(set) var videoFullscreenControls: Bool?
@@ -1308,6 +1315,19 @@ final class WebModel: NSObject {
         #else
         false
         #endif
+    }
+
+    /// Calls one entry point of InWindowFullscreen.js's app API on the current watch page.
+    /// iPhone YouTube only; the page answers with a plain value or nothing.
+    func inWindowFullscreenCall(_ name: String, argument: Any? = nil) async -> Any? {
+        guard Self.keepsVideoFullscreenInWindow(platformID: platform.id), !hasShutdown, activeTab == nil,
+              ["enter", "exit", "setFill", "state", "play", "pause", "seekBy"].contains(name),
+              let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
+        let script = "const api = window.__quietfeedInWindowFullscreen; return api ? api[name](value) : null;"
+        let result = try? await webView.callAsyncJavaScript(
+            script, arguments: ["name": name, "value": argument ?? NSNull()], in: nil, contentWorld: .page)
+        guard !hasShutdown else { return nil }
+        return result
     }
 
     /// A coherent desktop Safari identity for native Mac, Catalyst, and iPad apps running on Mac.
@@ -3333,6 +3353,12 @@ final class WebModel: NSObject {
         case "fullscreenTap":
             guard message.webView === webView, message.frameInfo.isMainFrame, isVideoFullscreen else { return }
             videoFullscreenTaps &+= 1
+        case "fullscreenVideoSize":
+            guard message.webView === webView, message.frameInfo.isMainFrame, isVideoFullscreen,
+                  let width = body["width"] as? Double, let height = body["height"] as? Double,
+                  width.isFinite, height.isFinite, (0...16384).contains(width), (0...16384).contains(height) else { return }
+            let size: CGSize? = width > 0 && height > 0 ? CGSize(width: width, height: height) : nil
+            if fullscreenVideoSize != size { fullscreenVideoSize = size }
         case "fullscreenControls":
             guard message.webView === webView, message.frameInfo.isMainFrame, isVideoFullscreen,
                   let visible = body["visible"] as? Bool else { return }
