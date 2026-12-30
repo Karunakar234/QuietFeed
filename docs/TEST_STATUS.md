@@ -1,5 +1,9 @@
 # Test Status
 
+## Compact music controls (2026-12-29)
+
+Linux working changes based on `24c0499`. All 84 Node checks across native-ownership, sapphire-home, playback-continuity and bundled-scripts passed, with no skips. Dock checks inspect source. Swift boundary tests and device checks remain pending.
+
 ## Mini-player navigation clearance (2026-12-29)
 
 Linux working changes based on `4223899`. All 82 Node checks in native-ownership, sapphire-home, playback-continuity and bundled-scripts passed with zero failures or skips. Layout checks inspect source. Swift geometry tests and iPad visual checks are pending.

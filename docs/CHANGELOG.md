@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Compact music controls (2026-12-29)
+
+Added track skipping to short and narrow music docks. Hold Play/Pause for skip actions when only three buttons fit.
+
 ## Adaptive mini-player (2026-12-29)
 
 Keep floating video clear of the iPad sidebar and match footer clearance to rendered label visibility.

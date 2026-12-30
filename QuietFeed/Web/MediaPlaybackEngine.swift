@@ -219,6 +219,16 @@ struct PlaybackProgressPersistencePolicy: Equatable, Sendable {
 }
 
 struct MiniPlayerLayout: Equatable, Sendable {
+    enum CompactTransport: Equatable, Sendable {
+        case menu, essentials, full
+
+        init(width: CGFloat) {
+            if width >= 5 * Layout.minTap { self = .full }
+            else if width >= 3 * Layout.minTap { self = .essentials }
+            else { self = .menu }
+        }
+    }
+
     struct Insets: Equatable, Sendable {
         var top: CGFloat = 0
         var leading: CGFloat = 0

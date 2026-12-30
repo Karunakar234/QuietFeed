@@ -1,5 +1,9 @@
 # Adaptive Layout
 
+## Compact music controls (2026-12-29)
+
+Compact music docks use five buttons at 220 pt or wider. From 132 to 219 pt, hold Play/Pause or use accessibility actions to skip. Below 132 pt, open Music controls. Only supported skips are offered in menus.
+
 The floating video reserves the sidebar on the physical left in LTR and right in RTL. Drag snapping uses the midpoint between the two inset edges. Footer clearance follows the same vertical size class and Dynamic Type as UnifiedFooter, including wide regular-height windows.
 
 **Purpose:** Keep QuietFeed usable on iPhone, iPad, configured Mac/vision variants, rotation, keyboard, Dynamic Type, and resizable windows.

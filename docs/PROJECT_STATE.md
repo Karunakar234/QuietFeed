@@ -1,5 +1,9 @@
 # Project State
 
+## Compact music controls (2026-12-29)
+
+Compact music controls retain supported track skips during keyboard and window changes. Hiding the seek slider clears the pending drag. Native verification remains open.
+
 ## Mini-player navigation clearance (2026-12-29)
 
 Video placement and drag snapping now exclude the tablet sidebar. Wide regular-height windows reserve labeled footer space when labels are visible. Native checks are pending.

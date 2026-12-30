@@ -112,6 +112,24 @@ test('QF-ACCESS music dock exposes current play state to assistive controls', ()
   assert.match(play, /accessibilityHint\(state\.playing \? "Double-tap to pause" : "Double-tap to play"\)/);
 });
 
+test('compact music skips respect provider availability and track ownership', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  const compact = body(dock, 'if transport == .menu', 'let layout = window.stacked');
+  assert.match(compact, /Menu \{[\s\S]*skipActions[\s\S]*Button\("Close music player"/);
+  assert.match(compact, /transport == \.full[\s\S]*disabled\(!state.previous\)\s*playButton[\s\S]*disabled\(!state.next\)/);
+  assert.ok(compact.includes('.contextMenu { skipActions }'));
+  assert.ok(compact.includes('.accessibilityActions { skipActions }'));
+  for (const action of ['previous', 'next']) {
+    const branch = body(dock, 'if state.' + action + ' {', '\n        }');
+    assert.ok(branch.includes('command(.' + action + ', 0, state.token)'));
+  }
+});
+
+test('hiding the music slider discards unfinished seeking', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  assert.match(dock, /\.onChange\(of: showsProgress && state.seekable\)[^{]*\{ _, visible in\s*if !visible \{ drag = nil; dragToken = nil \}/);
+});
+
 test('QF-ACCESS music seek control exposes a spoken time range', () => {
   const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
   const seek = body(dock, 'Slider(value:', '\n                    } else {');

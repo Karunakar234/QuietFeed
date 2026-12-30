@@ -3211,12 +3211,18 @@ private struct MusicDock: View {
         return value.isFinite ? max(0, value) : 0
     }
 
+    private var showsProgress: Bool {
+        state.duration.isFinite && state.duration > 0 && !window.compact && !window.besideFooter
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            if window.dock.width < 3 * Layout.minTap {
+            let transport = MiniPlayerLayout.CompactTransport(width: window.dock.width)
+            if transport == .menu {
                 Menu {
                     Button("Expand music", action: expand)
                     Button(state.playing ? "Pause" : "Play") { command(.toggle, 0, state.token) }
+                    skipActions
                     Button("Close music player", action: close)
                 } label: {
                     Image(systemName: "ellipsis.circle").frame(width: Layout.minTap, height: Layout.minTap)
@@ -3229,7 +3235,17 @@ private struct MusicDock: View {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .frame(width: Layout.minTap, height: Layout.minTap)
                     }.accessibilityLabel("Expand \(state.title), \(state.artist)")
-                    playButton
+                    if transport == .full {
+                        control("backward.fill", "Previous track", .previous).disabled(!state.previous)
+                        playButton
+                        control("forward.fill", "Next track", .next).disabled(!state.next)
+                    } else if state.previous || state.next {
+                        playButton
+                            .contextMenu { skipActions }
+                            .accessibilityActions { skipActions }
+                    } else {
+                        playButton
+                    }
                     closeButton
                 }
             } else {
@@ -3252,7 +3268,7 @@ private struct MusicDock: View {
                     }
                 }
             }
-            if state.duration.isFinite && state.duration > 0 && !window.compact && !window.besideFooter {
+            if showsProgress {
                 HStack(spacing: 8) {
                     if window.showsTimes { Text(NowPlayingFormat.time(min(safePosition, state.duration))) }
                     if state.seekable {
@@ -3285,7 +3301,18 @@ private struct MusicDock: View {
         .modifier(MusicDockSurface(accent: providerAccent))
         .onAppear { transportFocused = true }
         .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
-        .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }
+        .onChange(of: showsProgress && state.seekable) { _, visible in
+            if !visible { drag = nil; dragToken = nil }
+        }
+    }
+
+    @ViewBuilder private var skipActions: some View {
+        if state.previous {
+            Button("Previous track") { command(.previous, 0, state.token) }
+        }
+        if state.next {
+            Button("Next track") { command(.next, 0, state.token) }
+        }
     }
 
     /// Single-row docks show the ribbon waveform: inline when wide, otherwise behind the track text so all

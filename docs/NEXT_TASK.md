@@ -1,5 +1,9 @@
 # Next Task
 
+## Compact music controls (2026-12-29)
+
+Check compact music playback with the keyboard open and VoiceOver enabled. Verify the 132 and 220 pt transitions, unavailable skips, and rotating during a seek. Run the new compactTransportPreservesFullTouchTargets test in Xcode.
+
 Run MediaPlaybackEngineTests and UnifiedFooterMetricsTests in Xcode. Drag video to both edges in LTR and RTL while resizing across 960 pt on iPad. Check sidebar clearance and the labeled footer in wide regular-height Split View.
 
 On iPhone and iPad with VoiceOver, expand via the dock and by reopening the provider from Home. Check Close receives focus once in standard, Facebook and immersive layouts. Confirm that rotating or refreshing metadata leaves focus alone.

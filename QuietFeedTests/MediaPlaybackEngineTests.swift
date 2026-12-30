@@ -315,6 +315,18 @@ import Testing
         }
     }
 
+    @Test func compactTransportPreservesFullTouchTargets() {
+        typealias Transport = MiniPlayerLayout.CompactTransport
+        #expect(Transport(width: 131) == .menu)
+        #expect(Transport(width: 132) == .essentials)
+        #expect(Transport(width: 219) == .essentials)
+        #expect(Transport(width: 220) == .full)
+        let short = MiniPlayerLayout.Window(bounds: CGSize(width: 320, height: 120),
+                                             keyboard: true, largeText: true)
+        #expect(short.compact)
+        #expect(Transport(width: short.dock.width) == .full)
+    }
+
     @Test func dockAdaptsToWidthTextAndKeyboard() {
         let tablet = CGSize(width: 1024, height: 768)
         let wide = MiniPlayerLayout.Window(bounds: tablet, keyboard: false, largeText: false)
