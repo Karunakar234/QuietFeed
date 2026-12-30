@@ -767,6 +767,9 @@
             if (!shows(controls[i])) continue;
             var r = controls[i].getBoundingClientRect();
             if (!r.width || !r.height) continue;
+            // Screen-reader-only buttons (YouTube's 12 pt "Hide player controls" at the top left) are
+            // not on-screen controls and must not pull the row edge or margin to zero.
+            if (r.width <= 16 && r.height <= 16) continue;
             if (Number.isFinite(r.left) && r.left >= 0) margin = Math.min(margin ?? r.left, r.left);
             if (r.top < height * 0.35) {
               top = Math.max(top, r.bottom);

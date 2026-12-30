@@ -1116,6 +1116,13 @@ test('landscape top row respects the first visible provider control and ignores 
   assert.equal(api.info().margin,20,'the margin follows the leftmost visible control');
   assert.equal(api.info().viewportWidth,880);
   assert.equal(api.info().bottomBand,375);
+  // YouTube's screen-reader-only "Hide player controls" button (12 pt at the top left, seen in Simulator).
+  const hidden = p.player.appendChild(p.doc.createElement('button'));
+  hidden.getClientRects = () => [{}];
+  hidden.getBoundingClientRect = () => ({left:0,top:0,bottom:12,width:12,height:12});
+  assert.equal(api.info().topControlLeft,710,'a screen-reader-only button is not the row edge');
+  assert.equal(api.info().margin,20,'nor the margin');
+  hidden.remove();
   button.style.display='none';
   assert.equal(api.info().topControlLeft,null);
 });

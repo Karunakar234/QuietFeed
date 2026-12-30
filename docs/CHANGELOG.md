@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Screen-reader-only controls ignored in fullscreen layout (2026-12-30)
+
+The page no longer measures YouTube's hidden 12 pt accessibility button, which had pulled the top-row edge and margin to zero. In the Simulator, QuietFeed's landscape row now sits in YouTube's top row with a 12 pt rotate gap and a shared 30 pt margin.
+
 ## Rotate gap and shared margin in fullscreen (2026-12-30)
 
 In landscape, the rotate button now keeps a 12 pt gap before YouTube's autoplay, CC and settings row instead of sitting at a fixed 172 pt. QuietFeed's rows use YouTube's left margin instead of a fixed 48 pt.

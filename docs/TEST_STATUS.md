@@ -1,5 +1,9 @@
 # Test Status
 
+## Screen-reader-only controls ignored in fullscreen layout (2026-12-30)
+
+iPhone Simulator (874 × 402 landscape), YouTube watch page, video stuck loading at 0:00. Before the fix, YouTube's 12 pt "Hide player controls" button at (0, 0) made the page report the top-row edge and margin as 0. QuietFeed's row then sat below YouTube's (centre y 78 vs 24), the rotate button sat 55 pt before CC, and the left inset fell to 8 pt. After the fix, QuietFeed's row is centred at y 24 with YouTube's, the rotate button sits 12 pt before CC, the first button starts at x 30 like the seek bar, and only YouTube's time readout shows. Landscape left and right matched. Fullscreen entered while upright also renders in landscape. The JS suites passed 121 tests. Playback, auto-hide and a physical device were not checked.
+
 ## Rotate gap and shared margin in fullscreen (2026-12-30)
 
 `node --test in-window-fullscreen.test.js bundled-scripts.test.js` passed 121 tests. In Xcode, `FullscreenInfoTests` passed 6 of 6, including the new rotate and margin case. No simulator or device checks ran.
