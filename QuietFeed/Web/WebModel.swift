@@ -1843,12 +1843,15 @@ final class WebModel: NSObject {
     }
 
     /// Never fall back to the first video. It could be a different episode or a preview.
-    func checkMiniVideo(toggle: Bool = false) async -> Bool {
+    func checkMiniVideo(toggle: Bool = false, skipSeconds: Int = 0) async -> Bool {
+        guard skipSeconds == 0 || (platform.id == "youtube" && !toggle &&
+              (skipSeconds == -10 || skipSeconds == 10)) else { return false }
         guard !hasShutdown, !Task.isCancelled, activeTab == nil, !isVideoFullscreen,
               !isPictureInPictureActive, let url = webView.url else { return false }
         let result = try? await webView.callAsyncJavaScript(Self.miniVideoStatusScript,
-            arguments: ["toggle": toggle], in: nil, contentWorld: .page)
-        return !Task.isCancelled && !hasShutdown && webView.url == url && result as? Bool == true
+            arguments: ["toggle": toggle, "skipSeconds": skipSeconds], in: nil, contentWorld: .page)
+        return !Task.isCancelled && !hasShutdown && activeTab == nil && !isVideoFullscreen &&
+            !isPictureInPictureActive && webView.url == url && result as? Bool == true
     }
 
     static let miniVideoStatusScript = closedDialogSource + "\n" + BundledScript.source("MiniVideoStatus")

@@ -86,6 +86,13 @@ struct PlatformScreen: View {
     @State private var showShortcuts = false
     @State private var showPlatformSwitcher = false
     @State private var miniControlsShown = false
+    private struct MiniCommand {
+        let id = UUID()
+        let key: PlayerMonitorKey
+        let skipSeconds: Int
+    }
+    @State private var miniCommand: MiniCommand?
+    @State private var miniSeekUnavailable = false
     @State private var miniControlsHideTask: Task<Void, Never>?
     @State private var saveFeedback: SaveFeedback?
     @State private var pictureInPictureExplanation: String?
@@ -776,6 +783,14 @@ struct PlatformScreen: View {
                     }
                     if minimized && !docked {
                         miniControls(size: miniSize).task(id: miniVideoKey) { await monitorMiniVideo() }
+                            .task(id: miniCommand?.id) { await checkMiniTransport() }
+                            .task(id: miniCommand?.id) { await expireMiniCommand() }
+                            .onChange(of: miniVideoKey) { _, key in
+                                miniCommand = nil
+                                miniSeekUnavailable = false
+                                miniControlsHideTask?.cancel()
+                                if key != nil && miniControlsShown { revealMiniControls() }
+                            }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1167,6 +1182,10 @@ struct PlatformScreen: View {
             // Reopening the active platform from Home expands through PlayerSession rather than
             // this view's tap handler. Always restore the page on every expansion path.
             if !minimized {
+                miniCommand = nil
+                miniControlsHideTask?.cancel()
+                miniControlsShown = false
+                miniSeekUnavailable = false
                 dockState = nil
                 dockSkipPhase = .ready
                 dockRefreshRevision &+= 1
@@ -1879,6 +1898,7 @@ struct PlatformScreen: View {
                 showSearch = false
                 miniControlsShown = false
                 updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
+                if platform.id == "youtube" { revealMiniControls() }
                 videoMiniFocused = true
             } else {
                 miniPlayerExplanation = "Start an eligible video before minimizing. The current page has stayed open."
@@ -2094,12 +2114,28 @@ struct PlatformScreen: View {
     }
 
     private func checkMiniTransport() async {
-        guard let model, session.isMinimized else { return }
-        let generation = session.playbackSnapshot.generation
-        let handled = await model.checkMiniVideo(toggle: true)
-        guard !handled, self.model === model, session.isMinimized,
-              session.playbackSnapshot.generation == generation else { return }
+        guard let command = miniCommand, let model, command.key == miniVideoKey else { return }
+        let handled = await model.checkMiniVideo(toggle: command.skipSeconds == 0, skipSeconds: command.skipSeconds)
+        guard !Task.isCancelled, miniCommand?.id == command.id, command.key == miniVideoKey else { return }
+        miniCommand = nil
+        if !handled && command.skipSeconds == 0 { expand(); return }
+        miniSeekUnavailable = !handled
+        revealMiniControls()
+    }
+
+    private func expireMiniCommand() async {
+        guard let command = miniCommand else { return }
+        do { try await Task.sleep(for: .seconds(4)) } catch { return }
+        guard !Task.isCancelled, miniCommand?.id == command.id, command.key == miniVideoKey else { return }
+        miniCommand = nil
         expand()
+    }
+
+    private func sendMiniCommand(_ seconds: Int = 0) {
+        guard miniCommand == nil, let key = miniVideoKey else { return }
+        miniControlsHideTask?.cancel()
+        miniSeekUnavailable = false
+        miniCommand = MiniCommand(key: key, skipSeconds: seconds)
     }
 
     private func miniControls(size: CGSize) -> some View {
@@ -2124,12 +2160,31 @@ struct PlatformScreen: View {
             }
             .accessibilityFocused($videoMiniFocused)
 
+            if platform.id == "youtube", let progress = session.playbackSnapshot.progress {
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
+                    .tint(ObsidianGlass.cyan)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 4)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("Video progress")
+            }
+
             if miniControlsShown {
-                if size.width >= 148 {
+                if platform.id == "youtube" && size.width >= 148 && size.height >= 2 * Layout.minTap + 8 {
+                    youtubeMiniControls.transition(.opacity)
+                } else if platform.id != "youtube" && size.width >= 148 {
                     miniControlBar.transition(.opacity)
                 } else {
                     Menu {
-                        Button("Play or pause") { Task { @MainActor in await checkMiniTransport() } }
+                        Button("Play or pause") { sendMiniCommand() }
+                            .disabled(miniCommand != nil)
+                        if platform.id == "youtube" {
+                            Button("Rewind 10 seconds") { sendMiniCommand(-10) }.disabled(miniCommand != nil)
+                            Button("Forward 10 seconds") { sendMiniCommand(10) }.disabled(miniCommand != nil)
+                            if miniSeekUnavailable { Text("Seek unavailable") }
+                        }
                         Button("Expand video", action: expand)
                         Button("Close video", action: close)
                     } label: {
@@ -2147,8 +2202,7 @@ struct PlatformScreen: View {
         let isPlaying = session.playbackSnapshot.phase == .playing
         return HStack(spacing: Space.s4) {
             Button {
-                Task { @MainActor in await checkMiniTransport() }
-                revealMiniControls()
+                sendMiniCommand()
             } label: {
                 Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     .frame(width: Layout.minTap, height: Layout.minTap)
@@ -2157,6 +2211,7 @@ struct PlatformScreen: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(isPlaying ? "Pause" : "Play")
+            .disabled(miniCommand != nil)
             Button(action: expand) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .frame(width: Layout.minTap, height: Layout.minTap)
@@ -2176,6 +2231,46 @@ struct PlatformScreen: View {
         .background(ObsidianGlass.glassSurface.opacity(0.92), in: Capsule())
         .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.35), lineWidth: 0.8) }
         .buttonStyle(.plain)
+    }
+
+    private var youtubeMiniControls: some View {
+        let playing = session.playbackSnapshot.phase == .playing
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                miniButton("arrow.up.left.and.arrow.down.right", "Expand video", action: expand)
+                Spacer(minLength: 0)
+                if miniSeekUnavailable {
+                    Text("Seek unavailable").font(.caption2).multilineTextAlignment(.center)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                } else if miniCommand != nil {
+                    ProgressView().tint(.white).accessibilityLabel("Updating playback")
+                }
+                Spacer(minLength: 0)
+                miniButton("xmark", "Close video", action: close)
+            }
+            HStack(spacing: Space.s4) {
+                miniButton("gobackward.10", "Rewind 10 seconds") { sendMiniCommand(-10) }
+                miniButton(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Play") { sendMiniCommand() }
+                miniButton("goforward.10", "Forward 10 seconds") { sendMiniCommand(10) }
+            }
+            .disabled(miniCommand != nil)
+        }
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.48).allowsHitTesting(false))
+        .buttonStyle(.plain)
+    }
+
+    private func miniButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .shadow(radius: 2)
+                .frame(width: Layout.minTap, height: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(label)
     }
 
     /// Shows the temporary controls and hides them again after a few seconds without a tap.

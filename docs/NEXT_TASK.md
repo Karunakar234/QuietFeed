@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube mini-player controls (2026-12-30)
+
+On iPhone and iPad, minimize a YouTube watch video and test both skips while playing and paused. Check progress, drag to each corner, try compact multitasking, VoiceOver and PiP return. Delay a command for four seconds and verify a single expansion with no replay. Then review Continue Watching selection and resume accuracy.
+
 ## YouTube fullscreen gestures (2026-12-30)
 
 On iPhone, double-tap both sides of a YouTube video in fullscreen with controls visible and hidden. Check for a single jump, especially on slow provider responses. Drag the progress bar diagonally, rotate mid-drag and exit. Verify menus, subtitles and page scrolling. Then review mini-player transport controls.

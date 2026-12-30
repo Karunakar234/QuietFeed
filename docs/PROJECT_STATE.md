@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube mini-player controls (2026-12-30)
+
+YouTube mini video has ten-second skips and a progress strip when duration is known. Compact windows use a menu. Transport taps are serialized and a stalled command returns to the provider after four seconds.
+
 ## YouTube fullscreen gestures (2026-12-30)
 
 iPhone YouTube in-window fullscreen now offers ten-second side double taps when the provider leaves the playhead alone. The mobile progress host and playhead receive drag protection. Device validation remains pending.

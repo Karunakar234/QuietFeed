@@ -134,6 +134,18 @@ test('QF-247 background handoff resumes only one media owner', () => {
   assert.match(method, /\.ad-showing/);
 });
 
+test('mini commands serialize input and expire only on the same foreground player', () => {
+  const transport = body(platformScreen, 'private func checkMiniTransport()', 'private func miniControls(size:');
+  assert.match(transport, /guard miniCommand == nil, let key = miniVideoKey/);
+  assert.equal(transport.match(/miniCommand\?\.id == command\.id, command\.key == miniVideoKey/g).length, 2);
+  assert.match(transport, /Task\.sleep\(for: \.seconds\(4\)\)[\s\S]*miniCommand = nil\s*expand\(\)/);
+  assert.equal(transport.match(/await model\.checkMiniVideo/g).length, 1);
+  const controls = body(platformScreen, 'private func miniControls(size:', 'private func revealMiniControls()');
+  assert.match(controls, /size\.height >= 2 \* Layout\.minTap \+ 8/);
+  assert.match(controls, /ProgressView\(value: progress\)[\s\S]*\.allowsHitTesting\(false\)/);
+  for (const seconds of ['-10','10']) assert.equal(controls.split('sendMiniCommand('+seconds+')').length,3);
+});
+
 test('QF-ACCESS mini-player exposes an accessible corner reposition action', () => {
   const mini = body(platformScreen, 'private func miniControls(size:', '\n    private var miniControlBar');
   assert.ok(mini.includes('.accessibilityValue("Position: \\(miniCorner.accessibilityLabel)")'));

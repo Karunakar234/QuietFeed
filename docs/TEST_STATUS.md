@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube mini-player controls (2026-12-30)
+
+1,054 focused checks passed across search and media bridge, native ownership, fullscreen, YouTube, playback continuity and bundled scripts. Includes 15 new checks. All 37 native ownership source checks passed again after the hide timer change. git diff --check passed. No native build or device check ran.
+
 ## YouTube fullscreen gestures (2026-12-30)
 
 166 checks passed across fullscreen, YouTube, native ownership, playback continuity and bundled scripts. Simulated gestures covered provider seeks, boundaries, rotation, cancellation, changed media, PiP, controls and mobile slider targets. No native build or live device check ran.

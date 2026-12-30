@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube mini-player controls (2026-12-30)
+
+Added YouTube mini-player rewind and forward, progress, adaptive controls and a timeout for unresponsive mini-video commands. Switching players or leaving the foreground invalidates pending UI responses.
+
 ## YouTube fullscreen gestures (2026-12-30)
 
 Added bounded forward and rewind gestures with brief feedback for iPhone YouTube. Extended scrub protection, followed dynamic viewport dimensions on rotation and stopped overriding provider inline backgrounds and overflow.

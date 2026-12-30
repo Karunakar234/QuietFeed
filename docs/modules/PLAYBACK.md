@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube mini-player controls (2026-12-30)
+
+YouTube mini controls use two rows when at least 148 points wide and 96 high, otherwise a menu. Progress comes from PlaybackSnapshot. Ten-second skips require the same pinned watch video and stay inside its current seekable interval. They preserve pause state. Failed skips leave the mini-player open. All mini-video transport commands use one pending request, with a four-second fallback to the full page. Changing player, presentation or scene invalidates the pending UI response. The provider may still complete a dispatched action.
+
 ## YouTube fullscreen gestures (2026-12-30)
 
 In-window iPhone YouTube watch pages support a passive double-tap fallback. The existing provider timeline handles precision scrubbing. The outer scroll lock remains active throughout fullscreen. See FULLSCREEN_GESTURES.md for gesture limits.

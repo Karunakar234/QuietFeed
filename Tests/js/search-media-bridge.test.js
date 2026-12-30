@@ -18,8 +18,8 @@ function miniScript(enabled,streaming) {
     .replaceAll('\\(streaming ? "true" : "false")',String(streaming));
 }
 const mini = miniScript(true,false);
-const miniStatus = (w,toggle=false) =>
-  w.eval('(async function(toggle){'+bundledScript('ClosedDialog')+'\n'+bundledScript('MiniVideoStatus')+'})')(toggle);
+const miniStatus = (w,toggle=false,skipSeconds=0) =>
+  w.eval('(async function(toggle,skipSeconds){'+bundledScript('ClosedDialog')+'\n'+bundledScript('MiniVideoStatus')+'})')(toggle,skipSeconds);
 const rememberFor = twitch => extract('func notePlaybackBeforeBackground').replaceAll('\\(twitch ? "true" : "false")',String(twitch)).replaceAll('\\(backgroundGeneration)', '7');
 const remember = rememberFor(false);
 const resume = extract('func continuePlaybackInBackground').replaceAll('\\(generation)', '7');
@@ -71,6 +71,59 @@ function media(el,paused=false) {
     Object.defineProperty(el,key,{value,writable:true});
   return el;
 }
+function pinnedYouTube(t, paused=false, url='https://m.youtube.com/watch?v=abc') {
+  const w=page('<main><video></video></main>',url);
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'),paused);
+  v.currentTime=30;
+  Object.defineProperties(v,{
+    duration:{value:120,writable:true},
+    seekable:{value:{length:2,start:i=>[5,60][i],end:i=>[45,115][i]},writable:true}
+  });
+  v.play=v.pause=()=>assert.fail('seeking must preserve playback intent');
+  assert.equal(w.eval(mini),true);
+  return {w,v};
+}
+
+for (const paused of [true,false]) {
+  test('YouTube mini skips stay on the pinned player and preserve paused='+paused,async t=>{
+    const {w,v}=pinnedYouTube(t,paused);
+    assert.equal(await miniStatus(w,false,10),true);
+    assert.equal(v.currentTime,40);
+    assert.equal(await miniStatus(w,false,-10),true);
+    assert.equal(v.currentTime,30);
+    assert.equal(v.paused,paused);
+  });
+}
+
+test('mini skips never jump gaps or fall through to another video',async t=>{
+  const {w,v}=pinnedYouTube(t);
+  const other=media(w.document.body.appendChild(w.document.createElement('video')));
+  for(const [start,skip,expected] of [[42,10,45],[62,-10,60],[110,10,115],[6,-10,5],[50,10,50],[45,10,45]]) {
+    v.currentTime=start;
+    assert.equal(await miniStatus(w,false,skip),start!==expected);
+    assert.equal(v.currentTime,expected);
+    assert.equal(other.currentTime,0);
+  }
+});
+
+for(const reason of ['source','page','reload','fullscreen','PiP','ad','live','no range','preview','unsupported command','other provider']) {
+  test('mini skips refuse '+reason,async t=>{
+    const {w,v}=pinnedYouTube(t,false,reason==='other provider'?'https://example.org/watch?v=abc':undefined);
+    if(reason==='source') v.currentSrc='replacement';
+    if(reason==='page') w.history.pushState({},'','/watch?v=new');
+    if(reason==='reload') v.dispatchEvent(new w.Event('loadstart'));
+    if(reason==='fullscreen') v.webkitPresentationMode='fullscreen';
+    if(reason==='PiP') v.webkitPresentationMode='picture-in-picture';
+    if(reason==='ad') v.parentElement.className='ad-showing';
+    if(reason==='live') v.duration=Infinity;
+    if(reason==='no range') v.seekable={length:0};
+    if(reason==='preview') v.dataset.preview='true';
+    assert.equal(await miniStatus(w,false,reason==='unsupported command'?20:10),false);
+    assert.equal(v.currentTime,30);
+  });
+}
+
 test('visible audible player wins over a muted preview and an offscreen player',()=>{
   const w = page('<video></video><video muted></video><video></video>');
   const [outside,preview,target] = [...w.document.querySelectorAll('video')].map(v=>media(v));
