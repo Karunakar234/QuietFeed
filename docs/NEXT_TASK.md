@@ -1,6 +1,15 @@
 # Next Task
 
-## Continuous fullscreen zoom (2026-12-30, Phase 3 of 3)
+## Device check: reference-style fullscreen (2026-12-30)
+
+On a physical iPhone with YouTube in landscape and portrait full screen:
+- Pinch out to about 8× and back to fit. Check that the zoom follows the fingers' midpoint, that two-finger movement pans, and that a release keeps the zoom.
+- While zoomed, one-finger drags should pan with no empty edges. At fit, swipe down should still exit. Watch for the percentage label.
+- Check the header and ••• action bar against YouTube's controls (timing and auto-hide), and that captions stay readable while zoomed.
+- On a signed-in account, check Like, Dislike and Save.
+- In the Simulator, synthesized gestures did not start QuietFeed's pan or pinch recognizers, so all of these need the device.
+
+## Continuous fullscreen zoom (2026-12-30, Phase 3 of 3, done)
 
 Replace pinch fit and fill with continuous zoom from 1× to 8× around the pinch midpoint. Allow panning when zoomed, without empty space beyond the picture edges. Show the zoom percentage briefly and add Reset Zoom to the ••• panel. Only the video picture scales; the header, action bar, YouTube's controls and the web view stay fixed. Keep playback running and support portrait and landscape.
 

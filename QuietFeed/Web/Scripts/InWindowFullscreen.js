@@ -129,8 +129,35 @@
     return Promise.resolve();
   }
 
+  // Continuous zoom: the app's pinch transforms only the presented video element. Its own inline
+  // transform, if any, is restored when the zoom resets, the picture changes or full screen ends.
+  // YouTube rewrites the video's style attribute during playback (seen in Simulator: the zoom
+  // vanished mid-play), so a watcher puts the transform back whenever the page drops it.
+  var zoomedVideo = null, zoomSaved = null, zoomTransform = null, zoomScale = 1, zoomWatcher = null;
+  function applyZoomStyle() {
+    if (!zoomedVideo || !zoomTransform) return;
+    var style = zoomedVideo.style;
+    if (style.getPropertyValue('transform') === zoomTransform && style.getPropertyPriority('transform') === 'important' &&
+        style.getPropertyValue('transform-origin') === '0 0') return;
+    style.setProperty('transform-origin', '0 0', 'important');
+    style.setProperty('transform', zoomTransform, 'important');
+  }
+  function clearZoom() {
+    if (!zoomedVideo) return;
+    var v = zoomedVideo, saved = zoomSaved;
+    if (zoomWatcher) zoomWatcher.disconnect();
+    zoomWatcher = null;
+    zoomedVideo = null;
+    zoomSaved = null;
+    zoomTransform = null;
+    zoomScale = 1;
+    v.style.setProperty('transform', saved.transform, saved.transformPriority);
+    v.style.setProperty('transform-origin', saved.origin, saved.originPriority);
+  }
+
   function exit() {
     if (!activeElement) return Promise.resolve();
+    clearZoom();
     activeElement.classList.remove('quietfeed-in-window-fullscreen', 'quietfeed-in-window-column');
     if (savedStyle === null) activeElement.removeAttribute('style');
     else activeElement.setAttribute('style', savedStyle);
@@ -726,6 +753,28 @@
           exit();
           return true;
         },
+        // Scale (1 to 8) and the picture's top-left corner in screen points, from the app's pinch.
+        setZoom: function (zoom) {
+          var v = presentedVideo();
+          if (!v || !zoom) return false;
+          var scale = zoom.scale, x = zoom.x, y = zoom.y;
+          if (![scale, x, y].every(Number.isFinite) || scale < 1 || scale > 8) return false;
+          if (zoomedVideo && zoomedVideo !== v) clearZoom();
+          if (scale <= 1.001) { clearZoom(); return true; }
+          if (!zoomedVideo) {
+            zoomedVideo = v;
+            zoomSaved = { transform: v.style.getPropertyValue('transform'), transformPriority: v.style.getPropertyPriority('transform'),
+              origin: v.style.getPropertyValue('transform-origin'), originPriority: v.style.getPropertyPriority('transform-origin') };
+          }
+          zoomTransform = 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')';
+          zoomScale = scale;
+          applyZoomStyle();
+          if (!zoomWatcher && typeof MutationObserver === 'function') {
+            zoomWatcher = new MutationObserver(applyZoomStyle);
+            zoomWatcher.observe(v, { attributes: true, attributeFilter: ['style'] });
+          }
+          return true;
+        },
         setFill: function (fill) {
           if (!activeElement || typeof fill !== 'boolean') return false;
           var root = document.documentElement;
@@ -837,6 +886,8 @@
               var state = function (b) { return b ? b.getAttribute('aria-pressed') === 'true' : null; };
               return { signedIn: signedIn, like: state(found.like), dislike: state(found.dislike), save: !!found.save };
             })(this),
+            // The zoom actually on the presented picture, so the app notices a replaced video element.
+            zoom: zoomedVideo && zoomedVideo === v ? zoomScale : 1,
             viewportWidth, topControlLeft, margin, topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
         },
         // Transport on the presented picture only, through the standard media element API.

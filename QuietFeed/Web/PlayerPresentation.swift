@@ -243,11 +243,43 @@ enum GestureCoordinator {
         return progress >= 0.3 || flick >= 900
     }
 
-    /// Pinch snaps between fit and fill once per gesture, past a small dead zone.
-    static func pinchFill(scale: CGFloat) -> Bool? {
-        if scale >= 1.12 { return true }
-        if scale <= 0.89 { return false }
-        return nil
+}
+
+// MARK: - Zoom
+
+/// Continuous zoom of the full screen picture, in screen points. The picture's top-left corner sits at
+/// `offset` and it is drawn `scale` times larger. Only the video element is transformed; the page's
+/// controls, captions and the web view keep their positions.
+struct VideoZoom: Equatable, Sendable {
+    static let range: ClosedRange<CGFloat> = 1...8
+    var scale: CGFloat = 1
+    var offset: CGPoint = .zero
+
+    var isZoomed: Bool { scale > 1.001 }
+    var percent: Int { Int((scale * 100).rounded()) }
+
+    /// A pinch that began at `anchor` with this zoom, now at `location` with `factor`: the picture point
+    /// under the fingers at the start stays under them, so two-finger movement also pans.
+    func pinched(anchor: CGPoint, location: CGPoint, factor: CGFloat, in size: CGSize) -> VideoZoom {
+        guard factor.isFinite, factor > 0 else { return self }
+        let next = min(Self.range.upperBound, max(Self.range.lowerBound, scale * factor))
+        let picture = CGPoint(x: (anchor.x - offset.x) / scale, y: (anchor.y - offset.y) / scale)
+        return VideoZoom(scale: next, offset: CGPoint(x: location.x - picture.x * next,
+                                                      y: location.y - picture.y * next)).clamped(to: size)
+    }
+
+    /// One-finger panning of a zoomed picture.
+    func panned(by delta: CGSize, in size: CGSize) -> VideoZoom {
+        VideoZoom(scale: scale, offset: CGPoint(x: offset.x + delta.width, y: offset.y + delta.height)).clamped(to: size)
+    }
+
+    /// The enlarged picture always covers the screen: no empty space past its edges.
+    func clamped(to size: CGSize) -> VideoZoom {
+        guard isZoomed, size.width > 0, size.height > 0 else { return VideoZoom() }
+        func limit(_ value: CGFloat, _ extent: CGFloat) -> CGFloat {
+            min(0, max(extent - extent * scale, value))
+        }
+        return VideoZoom(scale: scale, offset: CGPoint(x: limit(offset.x, size.width), y: limit(offset.y, size.height)))
     }
 }
 

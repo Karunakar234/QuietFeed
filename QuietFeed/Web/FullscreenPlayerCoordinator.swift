@@ -286,6 +286,7 @@ final class FullscreenPlayerCoordinator {
     /// Dismissal: never leave the app locked sideways or the page carrying gestures.
     func detach() {
         handoff = nil
+        forgetZoom()
         restoreBrightness()
         orientationLocked = false
         model?.onFullscreenControl = nil
@@ -317,6 +318,7 @@ final class FullscreenPlayerCoordinator {
             let target = PlayerMode.fullscreen(for: shape)
             machine.reconcile(to: target)
             fillChoice = nil
+            forgetZoom()
             orientationChosenByPerson = false
             applyOrientation(for: target, manual: !entryIsAutomatic)
             entryIsAutomatic = false
@@ -332,6 +334,7 @@ final class FullscreenPlayerCoordinator {
             toolsVisible = false
             entryIsAutomatic = false
             fillChoice = nil
+            forgetZoom()
             info = nil
             undoTask?.cancel()
             undoTarget = nil
@@ -352,6 +355,8 @@ final class FullscreenPlayerCoordinator {
     func videoSizeChanged(_ size: CGSize?) {
         guard machine.mode.isFullscreen,
               let size, let measured = VideoShape.classify(width: size.width, height: size.height) else { return }
+        // A different picture (autoplay, a source change) starts at the original fit.
+        if zoom.isZoomed { resetZoom() }
         shape = measured
         let target = PlayerMode.fullscreen(for: measured)
         guard !orientationLocked, !isScreenLocked, target != machine.mode, !machine.isTransitioning else { return }
@@ -404,6 +409,8 @@ final class FullscreenPlayerCoordinator {
         }
         guard !Task.isCancelled, self.model === model, model.isVideoFullscreen, machine.mode.isFullscreen else { return }
         let next = FullscreenInfo(body, currentPage: model.webView.url)
+        // The page's picture lost its zoom (autoplay reused the player with a new element): follow it.
+        if zoom.isZoomed, let applied = body["zoom"] as? Double, applied <= 1.001 { forgetZoom() }
         if next != info { info = next }
     }
 
@@ -477,6 +484,52 @@ final class FullscreenPlayerCoordinator {
             guard self.model === model, model.isVideoFullscreen else { return }
             if result as? Bool != true { self.show("Seek unavailable") }
             await self.refreshInfo()
+        }
+    }
+
+    /// Continuous pinch zoom of the picture (1× to 8×). Only the video element is transformed.
+    private(set) var zoom = VideoZoom()
+    @ObservationIgnored private var zoomInFlight = false
+    @ObservationIgnored private var zoomPending = false
+
+    /// Applies a zoom from a gesture. Page updates are coalesced: one call in flight, then the latest.
+    func applyZoom(_ next: VideoZoom, announce: Bool = false) {
+        guard machine.mode.isFullscreen, next != zoom || announce else { return }
+        zoom = next
+        showZoom(announce: announce)
+        guard !zoomInFlight else { zoomPending = true; return }
+        zoomInFlight = true
+        Task { [weak self] in
+            while let self, let model = self.model {
+                self.zoomPending = false
+                let z = self.zoom
+                _ = await model.inWindowFullscreenCall("setZoom", argument: ["scale": z.scale, "x": z.offset.x, "y": z.offset.y])
+                if !self.zoomPending { break }
+            }
+            self?.zoomInFlight = false
+        }
+    }
+
+    /// Back to the original fit, from the Playback panel.
+    func resetZoom() {
+        applyZoom(VideoZoom(), announce: true)
+    }
+
+    /// Forgets the zoom without touching the page (exit, a new video: the page clears its own).
+    private func forgetZoom() {
+        zoom = VideoZoom()
+        zoomPending = false
+    }
+
+    /// The temporary percentage over the video. VoiceOver hears it only when the gesture ends.
+    private func showZoom(announce: Bool) {
+        noticeTask?.cancel()
+        notice = zoom.isZoomed ? "\(zoom.percent)%" : "Fit"
+        if announce { UIAccessibility.post(notification: .announcement, argument: notice) }
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
         }
     }
 
@@ -605,6 +658,8 @@ final class FullscreenPlayerCoordinator {
     // MARK: Private
 
     private func applyOrientation(for mode: PlayerMode, manual: Bool) {
+        // The screen's shape changes, so a zoom's position no longer fits it.
+        if zoom.isZoomed { resetZoom() }
         guard let orientation = RotationPolicy.requiredOrientation(for: mode), let scene else { return }
         OrientationManager.shared.lock(orientation, manual: manual, physical: UIDevice.current.orientation,
                                        in: scene) { [weak self] in
@@ -901,6 +956,14 @@ private struct FullscreenTools: View {
                                     }
                                     .accessibilityLabel(landscape ? "Rotate to portrait" : "Rotate to landscape")
                                 }
+                                // In the always-visible top row: in landscape the lower rows need a scroll.
+                                if coordinator.zoom.isZoomed {
+                                    Button { coordinator.resetZoom() } label: {
+                                        Label("Reset Zoom", systemImage: "arrow.down.right.and.arrow.up.left")
+                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                    }
+                                    .accessibilityValue("\(coordinator.zoom.percent)%")
+                                }
                             }
                             .buttonStyle(.bordered)
                             if let info = coordinator.info, let range = info.timeline {
@@ -956,7 +1019,7 @@ private struct FullscreenTools: View {
                             Toggle("Swipe left edge for brightness", isOn: $brightnessGesture)
                             Toggle("Restore brightness on exit", isOn: $restore)
                             Toggle("Swipe to exit", isOn: $swipe)
-                            Toggle("Pinch to zoom", isOn: $pinch)
+                            Toggle("Pinch to zoom (1× to 8×)", isOn: $pinch)
                             Text("YouTube handles its own gestures first. These settings apply to QuietFeed gestures.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -1150,7 +1213,10 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
     private var direction: SwipeDirection?
     private var animator: UIViewPropertyAnimator?
     private var brightnessStart: CGFloat?
-    private var pinchSnapped = false
+    /// The zoom and finger midpoint when the current pinch began.
+    private var pinchStart: (zoom: VideoZoom, anchor: CGPoint)?
+    /// A one-finger drag that pans a zoomed picture instead of swiping to exit.
+    private var zoomPanStart: VideoZoom?
     private var startOffset: CGFloat = 0
 
     init(coordinator: FullscreenPlayerCoordinator) {
@@ -1231,6 +1297,9 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
         // Seek bar and buttons outrank swipes.
         if let owner = GestureCoordinator.protectedGesture(at: start, in: view.bounds.size),
            GestureCoordinator.resolve([owner, .swipe]) != .swipe { return false }
+        // A zoomed picture pans in any direction; swipe to exit returns at the original fit.
+        zoomPanStart = coordinator.zoom.isZoomed ? coordinator.zoom : nil
+        if zoomPanStart != nil { brightnessStart = nil; return true }
         guard let direction = GestureCoordinator.direction(of: CGSize(width: velocity.x, height: velocity.y), minimum: 1)
         else { return false }
         brightnessStart = nil
@@ -1254,6 +1323,18 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
         guard let view, let coordinator else { return }
+        if let zoomPanStart {
+            let moved = pan.translation(in: view)
+            switch pan.state {
+            case .changed:
+                coordinator.applyZoom(zoomPanStart.panned(by: CGSize(width: moved.x, height: moved.y), in: view.bounds.size))
+            case .ended, .cancelled, .failed:
+                self.zoomPanStart = nil
+            default:
+                break
+            }
+            return
+        }
         if let brightnessStart {
             if pan.state == .changed {
                 coordinator.brightness = brightnessStart - pan.translation(in: view).y / max(1, view.bounds.height)
@@ -1305,16 +1386,19 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
         }
     }
 
+    /// Continuous zoom around the midpoint between the fingers, kept on release.
     @objc private func handlePinch(_ pinch: UIPinchGestureRecognizer) {
+        guard let view, let coordinator else { return }
         switch pinch.state {
         case .began:
-            pinchSnapped = false
+            pinchStart = (coordinator.zoom, pinch.location(in: view))
         case .changed:
-            guard !pinchSnapped, let fill = GestureCoordinator.pinchFill(scale: pinch.scale) else { return }
-            pinchSnapped = true
-            coordinator?.pinch(fill: fill)
+            guard let pinchStart else { return }
+            coordinator.applyZoom(pinchStart.zoom.pinched(anchor: pinchStart.anchor, location: pinch.location(in: view),
+                                                          factor: pinch.scale, in: view.bounds.size))
         default:
-            pinchSnapped = false
+            if pinchStart != nil { coordinator.applyZoom(coordinator.zoom, announce: true) }
+            pinchStart = nil
         }
     }
 

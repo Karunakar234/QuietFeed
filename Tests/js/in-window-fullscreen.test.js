@@ -1186,3 +1186,43 @@ test('pressing like waits for the page to confirm the new state; unknown kinds a
   assert.equal(api.pressAction('save'), true);
   assert.equal(saved, 1);
 });
+
+test('zoom transforms only the presented video and restores it on reset and exit', async () => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const api = p.window.__quietfeedInWindowFullscreen;
+  assert.equal(api.setZoom({scale: 2, x: 0, y: 0}), false, 'nothing presented');
+  await p.video.webkitEnterFullscreen();
+  p.video.style.setProperty('transform', 'rotate(90deg)');
+  assert.equal(api.setZoom({scale: 2, x: -600, y: -100}), true);
+  assert.equal(p.video.style.getPropertyValue('transform'), 'translate(-600px, -100px) scale(2)');
+  assert.equal(p.video.style.getPropertyPriority('transform'), 'important');
+  assert.equal(p.video.style.getPropertyValue('transform-origin'), '0 0');
+  assert.equal(p.movie.style.getPropertyValue('transform'), '', 'the player and its controls stay put');
+  assert.equal(api.setZoom({scale: 9, x: 0, y: 0}), false, 'past 8×');
+  assert.equal(api.setZoom({scale: 2, x: NaN, y: 0}), false);
+  assert.equal(api.setZoom({scale: 1, x: 0, y: 0}), true);
+  assert.equal(p.video.style.getPropertyValue('transform'), 'rotate(90deg)', 'its own transform returns');
+  api.setZoom({scale: 3, x: -10, y: -10});
+  api.exit();
+  assert.equal(p.video.style.getPropertyValue('transform'), 'rotate(90deg)', 'exit clears the zoom');
+  assert.equal(p.video.style.getPropertyValue('transform-origin'), '');
+});
+
+test('a zoom survives the page rewriting the video style and is reported in info', async () => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const api = p.window.__quietfeedInWindowFullscreen;
+  await p.video.webkitEnterFullscreen();
+  api.setZoom({scale: 2.5, x: -100, y: -50});
+  // YouTube resizes its player by replacing the style attribute.
+  p.video.setAttribute('style', 'width: 874px; height: 402px; left: 0px; top: 0px;');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(p.video.style.getPropertyValue('transform'), 'translate(-100px, -50px) scale(2.5)');
+  assert.equal(p.video.style.getPropertyValue('width'), '874px', 'the page keeps its own sizing');
+  Object.defineProperty(p.window, 'innerHeight', {value: 400});
+  const button = p.doc.querySelector('button.fullscreen-icon');
+  button.getBoundingClientRect = () => ({top:10, bottom:54, left:620, width:44, height:44});
+  button.getClientRects = () => [{}];
+  assert.equal(api.info().zoom, 2.5);
+  api.setZoom({scale: 1, x: 0, y: 0});
+  assert.equal(api.info().zoom, 1);
+});

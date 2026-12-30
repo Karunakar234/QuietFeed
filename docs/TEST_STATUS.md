@@ -1,5 +1,17 @@
 # Test Status
 
+## Continuous fullscreen zoom (2026-12-30)
+
+The Xcode build succeeded. GestureCoordinator, FullscreenInfo, PlayerStateMachine and RotationPolicy tests passed 23 of 23, including new zoom tests for the anchor point, the 1×–8× limits and edge clamping. The JS suites (in-window, bundled, presentation) passed 162 tests, including video-only transforms, restoring the page's own transform, surviving style rewrites and the reported zoom.
+
+iPhone Simulator, 874 × 402: a temporary launch hook, since removed, drove the zoom. At 2.5×:
+- Only the picture was magnified. YouTube's controls, the header and the action bar stayed at normal size and position.
+- Panning stopped at the top-left edge with offset (0, 0) and no empty space.
+- The zoom held for 60 s after the style-rewrite fix. Before the fix, it vanished mid-play.
+- Reset Zoom returned the picture to fit. Reset Zoom has since moved to the panel's top row, because the lower rows needed a scroll.
+
+Synthesized simulator pinches did not drive `UIPinchGestureRecognizer`: they reported 0 touches, or the handler never ran. Synthesized one-finger swipes also did not start the pan recognizer, including the existing swipe to exit. Real pinch, pan and the percentage label need a physical iPhone.
+
 ## Fullscreen action bar (2026-12-30)
 
 The Xcode build succeeded. `FullscreenInfoTests` passed 7 of 7, including the signed-in gate, and the JS fullscreen suites passed 124 tests, including action discovery, label-free save matching and confirmed like presses.

@@ -198,10 +198,33 @@ struct GestureCoordinatorTests {
         #expect(GestureCoordinator.completes(progress: 0.05, velocity: CGPoint(x: 0, y: -1200), direction: .up))
     }
 
-    @Test func pinchSnapsOutsideTheDeadZone() {
-        #expect(GestureCoordinator.pinchFill(scale: 1.2) == true)
-        #expect(GestureCoordinator.pinchFill(scale: 0.8) == false)
-        #expect(GestureCoordinator.pinchFill(scale: 1.0) == nil)
+    @Test func pinchZoomKeepsThePointUnderTheFingers() {
+        let size = CGSize(width: 800, height: 400)
+        let mid = CGPoint(x: 600, y: 100)
+        let zoomed = VideoZoom().pinched(anchor: mid, location: mid, factor: 2, in: size)
+        #expect(zoomed.scale == 2)
+        // The picture point under the fingers (600, 100) stays at (600, 100).
+        #expect(zoomed.offset == CGPoint(x: -600, y: -100))
+        #expect(zoomed.percent == 200)
+        // Continuous between steps, capped at 8× and never below the original fit.
+        #expect(VideoZoom().pinched(anchor: mid, location: mid, factor: 1.37, in: size).percent == 137)
+        #expect(zoomed.pinched(anchor: mid, location: mid, factor: 10, in: size).scale == 8)
+        #expect(zoomed.pinched(anchor: mid, location: mid, factor: 0.2, in: size) == VideoZoom())
+        #expect(VideoZoom().pinched(anchor: mid, location: mid, factor: .nan, in: size) == VideoZoom())
+    }
+
+    @Test func zoomedPictureNeverShowsEmptySpace() {
+        let size = CGSize(width: 800, height: 400)
+        let zoomed = VideoZoom(scale: 2, offset: CGPoint(x: -400, y: -200))
+        // Panning stops at the picture's edges: offset stays within [size - size × scale, 0].
+        #expect(zoomed.panned(by: CGSize(width: 900, height: 900), in: size).offset == .zero)
+        #expect(zoomed.panned(by: CGSize(width: -900, height: -900), in: size).offset == CGPoint(x: -800, y: -400))
+        #expect(zoomed.panned(by: CGSize(width: 50, height: -20), in: size).offset == CGPoint(x: -350, y: -220))
+        // Two fingers moving together pan as they zoom.
+        let moved = zoomed.pinched(anchor: CGPoint(x: 400, y: 200), location: CGPoint(x: 450, y: 200), factor: 1, in: size)
+        #expect(moved.offset == CGPoint(x: -350, y: -200))
+        // At 1× there is nothing to pan.
+        #expect(VideoZoom().panned(by: CGSize(width: 50, height: 50), in: size) == VideoZoom())
     }
 }
 
