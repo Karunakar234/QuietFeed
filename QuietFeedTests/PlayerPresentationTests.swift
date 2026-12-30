@@ -231,6 +231,21 @@ struct FullscreenInfoTests {
         #expect(try available(.nan) == nil)
     }
 
+    @Test func pageActionsNeedASignedInYouTubePage() throws {
+        let signedIn: [String: Any] = ["signedIn": true, "like": true, "dislike": false, "save": true]
+        let info = try #require(FullscreenInfo(body(["actions": signedIn]), currentPage: page))
+        #expect(info.actions == FullscreenInfo.PageActions(like: true, dislike: false, save: true))
+        let missing: [String: Any] = ["signedIn": true, "like": NSNull(), "dislike": NSNull(), "save": false]
+        #expect(try #require(FullscreenInfo(body(["actions": missing]), currentPage: page)).actions
+                == FullscreenInfo.PageActions(like: nil, dislike: nil, save: false))
+        for state in [false as Any, NSNull()] {
+            var row = signedIn
+            row["signedIn"] = state
+            #expect(try #require(FullscreenInfo(body(["actions": row]), currentPage: page)).actions == nil)
+        }
+        #expect(try #require(FullscreenInfo(body(), currentPage: page)).actions == nil)
+    }
+
     @Test func marginFollowsTheProviderControls() throws {
         let measured = try #require(FullscreenInfo(body(["viewportWidth": 880.0, "topControlLeft": 710.0, "margin": 28.0]),
                                                    currentPage: page))

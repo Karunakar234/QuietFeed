@@ -706,9 +706,12 @@ struct PlatformScreen: View {
                         // fullscreen has no AVKit orientation control, so Rotate lives in the ••• panel.
                         if videoFullscreen && !minimized && (showsRotateButton(model) || fullscreenPlayer.toolsVisible) && !fullscreenPlayer.isScreenLocked
                             && fullscreenPlayer.engine.capabilities.contains(.rotation) {
+                            let shareTarget = YouTubeShareTarget(model.currentURL)
                             FullscreenInfoOverlay(coordinator: fullscreenPlayer,
                                                   isLandscape: geo.size.width > geo.size.height,
-                                                  destinations: fullscreenDestinations(for: model))
+                                                  destinations: fullscreenDestinations(for: model),
+                                                  onComments: shareTarget == nil ? nil : { showDiscussion = true },
+                                                  shareURL: shareTarget?.url())
                                 .transition(.opacity)
                         }
                         if videoFullscreen && !minimized && fullscreenPlayer.isScreenLocked {

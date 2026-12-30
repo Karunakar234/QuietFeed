@@ -1,6 +1,16 @@
 # Next Task
 
-## Fullscreen action bar (2026-12-30, Phase 2 of 3)
+## Continuous fullscreen zoom (2026-12-30, Phase 3 of 3)
+
+Replace pinch fit and fill with continuous zoom from 1× to 8× around the pinch midpoint. Allow panning when zoomed, without empty space beyond the picture edges. Show the zoom percentage briefly and add Reset Zoom to the ••• panel. Only the video picture scales; the header, action bar, YouTube's controls and the web view stay fixed. Keep playback running and support portrait and landscape.
+
+Follow-ups from Phase 2:
+- On a signed-in device, check Like and Dislike toggling and Save's playlist sheet.
+- Check that the bar hides Like, Dislike and Save when signed out.
+- In landscape, the discussion sheet's search field overlaps its loading row.
+- The Playback panel's close button needs an accessibility element.
+
+## Fullscreen action bar (2026-12-30, Phase 2 of 3, done)
 
 Grow the ••• capsule into the reference's floating action bar: Like, Dislike, Comments, Save, Share and •••. Each button presses the matching control on the YouTube watch page and only appears when the page has that control. Like, Dislike and Save need a signed-in account. Comments opens QuietFeed's existing YouTube discussion panel, and Share uses the system share sheet. Phase 3 is continuous pinch zoom from 1× to 8× with panning, applied to the video picture only, with Reset Zoom in the ••• panel. On device, check that the new header and ••• track YouTube's controls without lag.
 

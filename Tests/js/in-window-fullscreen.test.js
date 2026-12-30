@@ -1126,3 +1126,63 @@ test('landscape top row respects the first visible provider control and ignores 
   button.style.display='none';
   assert.equal(api.info().topControlLeft,null);
 });
+
+// YouTube's fullscreen action row, as seen in Simulator: two toggle renderers (like, dislike), then
+// share and save as plain buttons, then More videos.
+function actionMenu(p, labels = ['Share', 'Save to playlist']) {
+  const menu = p.player.appendChild(p.doc.createElement('div'));
+  menu.className = 'fullscreen-action-menu';
+  for (const label of ['I like this', 'Dislike this video']) {
+    const host = menu.appendChild(p.doc.createElement('ytm-slim-metadata-toggle-button-renderer'));
+    const button = host.appendChild(p.doc.createElement('button'));
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-pressed', 'false');
+  }
+  for (const label of labels) {
+    const host = menu.appendChild(p.doc.createElement('ytm-slim-metadata-button-renderer'));
+    host.appendChild(p.doc.createElement('button')).setAttribute('aria-label', label);
+  }
+  return menu;
+}
+
+test('the action bar offers like, dislike and save only with a signed-in YouTube page', async t => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const api = p.window.__quietfeedInWindowFullscreen;
+  await p.video.webkitEnterFullscreen();
+  Object.defineProperty(p.window, 'innerHeight', {value: 400});
+  const button = p.doc.querySelector('button.fullscreen-icon');
+  button.getBoundingClientRect = () => ({top:10, bottom:54, left:620, width:44, height:44});
+  button.getClientRects = () => [{}];
+  assert.equal(api.info().actions, null, 'no action row, no actions');
+  actionMenu(p);
+  p.window.ytcfg = { get: key => key === 'LOGGED_IN' ? false : undefined };
+  assert.deepEqual({...api.info().actions}, {signedIn:false, like:false, dislike:false, save:true});
+  p.window.ytcfg = { get: key => key === 'LOGGED_IN' ? true : undefined };
+  p.doc.querySelector('ytm-slim-metadata-toggle-button-renderer button').setAttribute('aria-pressed', 'true');
+  assert.deepEqual({...api.info().actions}, {signedIn:true, like:true, dislike:false, save:true});
+});
+
+test('save is found by label or as the second of share and save, in any language', () => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const api = p.window.__quietfeedInWindowFullscreen;
+  actionMenu(p, ['Teilen', 'Speichern']);
+  assert.equal(api.pageActions().save.getAttribute('aria-label'), 'Speichern');
+  const other = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  actionMenu(other, ['Share', 'Remix', 'Download']);
+  assert.equal(other.window.__quietfeedInWindowFullscreen.pageActions().save, null, 'no guess among three');
+});
+
+test('pressing like waits for the page to confirm the new state; unknown kinds are refused', async () => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const api = p.window.__quietfeedInWindowFullscreen;
+  const menu = actionMenu(p);
+  const like = menu.querySelector('ytm-slim-metadata-toggle-button-renderer button');
+  like.addEventListener('click', () => setTimeout(() => like.setAttribute('aria-pressed', 'true'), 50));
+  assert.equal(await api.pressAction('like'), true);
+  assert.equal(api.pressAction('share'), false, 'share uses the system sheet, never the page');
+  assert.equal(api.pressAction('subscribe'), false);
+  let saved = 0;
+  menu.querySelectorAll('ytm-slim-metadata-button-renderer button')[1].addEventListener('click', () => saved++);
+  assert.equal(api.pressAction('save'), true);
+  assert.equal(saved, 1);
+});

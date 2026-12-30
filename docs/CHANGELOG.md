@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen action bar (2026-12-30)
+
+Phase 2 of the reference-style fullscreen. A floating translucent action bar now holds Like, Dislike, Comments, Save, Share and •••. Like, Dislike and Save press YouTube's own fullscreen action row and appear only on a signed-in YouTube page. Comments opens QuietFeed's discussion panel, and Share opens the system share sheet with the clean watch link.
+
 ## YouTube-style fullscreen header (2026-12-30)
 
 Phase 1 of the reference-style fullscreen. The header is now a plain bold title with the channel underneath, centred on YouTube's top row, with no capsule. The separate back, lock, adjustment and rotate buttons are gone. A translucent ••• capsule above the timeline opens the Playback panel, which now starts with Lock Screen and Rotate. The channel falls back to the page's media session when the owner row is absent.

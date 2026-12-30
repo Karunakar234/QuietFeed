@@ -733,6 +733,42 @@
           root.classList.toggle('quietfeed-fit', !fill);
           return true;
         },
+        // YouTube's own fullscreen action row (hidden here; see the stylesheet) drives the app's
+        // floating action bar. Kinds come from structure, not wording: the two toggle renderers are
+        // like then dislike. Save is matched by label, or is the second of exactly two plain buttons
+        // (share, save), as seen in Simulator.
+        pageActions: function () {
+          var menu = document.querySelector('.fullscreen-action-menu');
+          if (!menu) return null;
+          var toggles = menu.querySelectorAll('ytm-slim-metadata-toggle-button-renderer button');
+          var plain = menu.querySelectorAll('ytm-slim-metadata-button-renderer button');
+          var save = null;
+          for (var i = 0; i < plain.length && !save; i++) {
+            if (/save|playlist/i.test(plain[i].getAttribute('aria-label') || '')) save = plain[i];
+          }
+          if (!save && plain.length === 2) save = plain[1];
+          return { like: toggles[0] || null, dislike: toggles[1] || null, save: save };
+        },
+        // Presses one of YouTube's own buttons. Like and dislike wait briefly for the page to confirm
+        // the new pressed state; save opens YouTube's own sheet.
+        pressAction: function (kind) {
+          var api = this;
+          if (['like', 'dislike', 'save'].indexOf(kind) < 0) return false;
+          var button = (api.pageActions() || {})[kind];
+          if (!button || button.disabled) return false;
+          var before = button.getAttribute('aria-pressed');
+          button.click();
+          if (kind === 'save') return true;
+          return new Promise(function (resolve) {
+            var tries = 0;
+            (function check() {
+              var now = button.getAttribute('aria-pressed');
+              if (now !== before) return resolve(now === 'true');
+              if (++tries > 10) return resolve(null);
+              setTimeout(check, 100);
+            })();
+          });
+        },
         // What the app's own labels may show, read from what the page itself displays, plus the
         // screen bands the provider's visible controls occupy so the app's labels never cover them.
         // Missing values stay null and the app shows nothing for them.
@@ -793,6 +829,14 @@
             position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
             live: !!v.closest('.ytp-live') || v.duration === Infinity, page: location.href,
             timeline: range, extras: panelOpen === true ? extras(v,range) : null, pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
+            actions: (function (api) {
+              var found = api.pageActions();
+              var cfg = window.ytcfg, signedIn = null;
+              try { signedIn = cfg && typeof cfg.get === 'function' ? cfg.get('LOGGED_IN') === true : null; } catch (e) {}
+              if (!found) return null;
+              var state = function (b) { return b ? b.getAttribute('aria-pressed') === 'true' : null; };
+              return { signedIn: signedIn, like: state(found.like), dislike: state(found.dislike), save: !!found.save };
+            })(this),
             viewportWidth, topControlLeft, margin, topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
         },
         // Transport on the presented picture only, through the standard media element API.

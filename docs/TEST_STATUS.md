@@ -1,5 +1,18 @@
 # Test Status
 
+## Fullscreen action bar (2026-12-30)
+
+The Xcode build succeeded. `FullscreenInfoTests` passed 7 of 7, including the signed-in gate, and the JS fullscreen suites passed 124 tests, including action discovery, label-free save matching and confirmed like presses.
+
+iPhone Simulator, 874 × 402 landscape:
+- The bar sat at (30, 272, 272 × 46) with Like, Dislike, Comments, Save, Share and •••. It did not overlap YouTube's time, seek bar or centre controls.
+- Like, Dislike and Save appeared because the page reported `LOGGED_IN` true. The simulator apparently has a saved YouTube session. Like, Dislike and Save were not pressed, to avoid changing a real account.
+- Comments opened the discussion sheet over full screen, and Done returned to full screen. It loaded no comments, the same as outside full screen, where YouTube's comments must be opened first. In landscape, its search field overlaps the loading and error row.
+- Share opened the system sheet with the youtube.com link.
+- ••• still opens the Playback panel. That panel's close button has no accessibility element.
+
+Not checked: Save's sheet after leaving full screen, a signed-out page, a physical device and VoiceOver.
+
 ## YouTube-style fullscreen header (2026-12-30)
 
 The Xcode build succeeded. `FullscreenInfoTests` and `PrecisionScrubbingTests` passed 7 of 7, and the JS fullscreen suites passed 121 tests. iPhone Simulator (874 × 402, landscape, video playing):

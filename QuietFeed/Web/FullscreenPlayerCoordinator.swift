@@ -84,6 +84,15 @@ struct FullscreenInfo: Equatable {
     private var viewportWidth: CGFloat?
     /// Left edge of the provider's leftmost visible control, so QuietFeed's rows share its margin.
     var margin: CGFloat?
+    /// YouTube's own fullscreen actions the floating action bar may press. Like, dislike and save
+    /// need a signed-in YouTube session, read from the page's own `LOGGED_IN` flag.
+    struct PageActions: Equatable {
+        /// Pressed state; nil when the page has no such button.
+        var like: Bool?
+        var dislike: Bool?
+        var save = false
+    }
+    var actions: PageActions?
     /// Bottom edge of the provider's top controls and top edge of its bottom controls, in points.
     var topBand: CGFloat
     var bottomBand: CGFloat
@@ -144,6 +153,10 @@ struct FullscreenInfo: Equatable {
         }
         topBand = top
         bottomBand = bottom
+        if let row = body["actions"] as? [String: Any], row["signedIn"] as? Bool == true {
+            actions = PageActions(like: row["like"] as? Bool, dislike: row["dislike"] as? Bool,
+                                  save: row["save"] as? Bool == true)
+        }
     }
 
     /// Landscape header width in YouTube's top strip: from QuietFeed's leading margin to a clear gap
@@ -467,6 +480,45 @@ final class FullscreenPlayerCoordinator {
         }
     }
 
+    /// Presses YouTube's own like or dislike toggle and refreshes the pressed state the page confirms.
+    func pressPageAction(_ kind: String) {
+        guard machine.mode.isFullscreen, let model, ["like", "dislike"].contains(kind) else { return }
+        Task { [weak self] in
+            let result = await model.inWindowFullscreenCall("pressAction", argument: kind)
+            guard let self, self.model === model else { return }
+            if !(result is Bool) { self.show("YouTube didn't respond") }
+            await self.refreshInfo()
+        }
+    }
+
+    /// YouTube's Save opens its own playlist sheet in the page, so leave full screen first and press
+    /// it once the page is back.
+    func saveToPlaylist() {
+        guard machine.mode.isFullscreen, let model, info?.actions?.save == true else { return }
+        collapse()
+        Task { [weak self] in
+            for _ in 0..<20 where model.isVideoFullscreen { try? await Task.sleep(for: .milliseconds(100)) }
+            guard let self, self.model === model, !model.isVideoFullscreen else { return }
+            if await model.inWindowFullscreenCall("pressAction", argument: "save") as? Bool != true {
+                self.show("Save unavailable")
+            }
+        }
+    }
+
+    /// The system share sheet for the watch page, presented by UIKit so it outlives the overlay,
+    /// which hides with YouTube's controls.
+    func share(_ url: URL) {
+        guard let model, let root = model.webView.window?.rootViewController else { return }
+        var top = root
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = model.webView
+            popover.sourceRect = CGRect(x: model.webView.bounds.midX, y: model.webView.bounds.maxY - 80, width: 1, height: 1)
+        }
+        top.present(sheet, animated: true)
+    }
+
     func lockScreen() {
         guard machine.mode.isFullscreen, !isScreenLocked else { return }
         isScreenLocked = true
@@ -629,6 +681,10 @@ struct FullscreenInfoOverlay: View {
     let coordinator: FullscreenPlayerCoordinator
     let isLandscape: Bool
     let destinations: [FullscreenDestination]
+    /// QuietFeed's comments panel for this watch page, when it has one.
+    var onComments: (() -> Void)?
+    /// The watch page to share, when it can be shared.
+    var shareURL: URL?
     @AppStorage("fullscreenShowsRemainingTime") private var showsRemaining = false
 
     var body: some View {
@@ -691,60 +747,98 @@ struct FullscreenInfoOverlay: View {
     @ViewBuilder
     private func bottomRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
         let time = isLandscape ? nil : info.timeLabel(remaining: showsRemaining)
-        HStack(spacing: Space.s8) {
-            // Floating translucent action capsule. ••• opens QuietFeed's panel: Lock Screen,
-            // Rotate, precision seek and playback settings.
-            Button { coordinator.toolsVisible = true } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.bold))
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-                    .padding(.horizontal, Space.s4)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .environment(\.colorScheme, .dark)
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("More options")
-            .accessibilityHint("Lock screen, rotate, precision seek and playback settings")
-            if let target = coordinator.undoTarget {
-                Button { coordinator.undoSeek() } label: {
-                    Label("Undo Seek", systemImage: "arrow.uturn.backward")
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, Space.s12)
-                        .frame(minHeight: Layout.minTap)
-                        .background(Theme.color.accent.opacity(0.85), in: Capsule())
-                        .contentShape(Capsule())
+        VStack(alignment: .leading, spacing: Space.s8) {
+            if time != nil || info.chapter != nil || coordinator.undoTarget != nil {
+                HStack(spacing: Space.s8) {
+                    if let target = coordinator.undoTarget {
+                        Button { coordinator.undoSeek() } label: {
+                            Label("Undo Seek", systemImage: "arrow.uturn.backward")
+                                .font(.footnote.weight(.semibold))
+                                .padding(.horizontal, Space.s12)
+                                .frame(minHeight: Layout.minTap)
+                                .background(Theme.color.accent.opacity(0.85), in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Returns to \(FullscreenInfo.clock(target))")
+                        .transition(.opacity)
+                    }
+                    if let time {
+                        Button { showsRemaining.toggle() } label: {
+                            Text(time)
+                                .font(.footnote.weight(.semibold).monospacedDigit())
+                                .padding(.horizontal, Space.s12)
+                                .frame(minHeight: Layout.minTap)
+                                .background(.black.opacity(0.45), in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(showsRemaining ? "Time remaining" : "Elapsed time")
+                        .accessibilityValue(time)
+                        .accessibilityHint(showsRemaining ? "Shows elapsed time" : "Shows time remaining")
+                    }
+                    if let chapter = info.chapter {
+                        Text(chapter)
+                            .font(.footnote)
+                            .lineLimit(1)
+                            .padding(.horizontal, Space.s12)
+                            .padding(.vertical, Space.s4)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .accessibilityLabel("Chapter: \(chapter)")
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Returns to \(FullscreenInfo.clock(target))")
-                .transition(.opacity)
             }
-            if let time {
-                Button { showsRemaining.toggle() } label: {
-                    Text(time)
-                        .font(.footnote.weight(.semibold).monospacedDigit())
-                        .padding(.horizontal, Space.s12)
-                        .frame(minHeight: Layout.minTap)
-                        .background(.black.opacity(0.45), in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(showsRemaining ? "Time remaining" : "Elapsed time")
-                .accessibilityValue(time)
-                .accessibilityHint(showsRemaining ? "Shows elapsed time" : "Shows time remaining")
-            }
-            if let chapter = info.chapter {
-                Text(chapter)
-                    .font(.footnote)
-                    .lineLimit(1)
-                    .padding(.horizontal, Space.s12)
-                    .padding(.vertical, Space.s4)
-                    .background(.black.opacity(0.45), in: Capsule())
-                    .accessibilityLabel("Chapter: \(chapter)")
-            }
+            actionBar(info.actions)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: maxWidth, alignment: .leading)
+    }
+
+    /// The reference's floating translucent action bar. Each button appears only when it works here:
+    /// like, dislike and save press YouTube's own buttons (signed in only), comments opens QuietFeed's
+    /// panel, share uses the system sheet, and ••• opens QuietFeed's Playback panel.
+    private func actionBar(_ actions: FullscreenInfo.PageActions?) -> some View {
+        HStack(spacing: 0) {
+            if let liked = actions?.like {
+                barButton(liked ? "hand.thumbsup.fill" : "hand.thumbsup", label: "Like", selected: liked) {
+                    coordinator.pressPageAction("like")
+                }
+            }
+            if let disliked = actions?.dislike {
+                barButton(disliked ? "hand.thumbsdown.fill" : "hand.thumbsdown", label: "Dislike", selected: disliked) {
+                    coordinator.pressPageAction("dislike")
+                }
+            }
+            if let onComments {
+                barButton("text.bubble", label: "Comments") { onComments() }
+            }
+            if actions?.save == true {
+                barButton("bookmark", label: "Save to playlist") { coordinator.saveToPlaylist() }
+                    .accessibilityHint("Leaves full screen and opens YouTube's playlist options")
+            }
+            if let shareURL {
+                barButton("arrowshape.turn.up.right", label: "Share") { coordinator.share(shareURL) }
+            }
+            barButton("ellipsis", label: "More options") { coordinator.toolsVisible = true }
+                .accessibilityHint("Lock screen, rotate, precision seek and playback settings")
+        }
+        .padding(.horizontal, Space.s4)
+        .background(.ultraThinMaterial, in: Capsule())
+        .environment(\.colorScheme, .dark)
+        .foregroundStyle(.white)
+    }
+
+    private func barButton(_ symbol: String, label: String, selected: Bool = false,
+                           action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .frame(width: Layout.minTap, height: Layout.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
