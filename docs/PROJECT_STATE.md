@@ -2,7 +2,7 @@
 
 ## Accessible restored music focus (2026-12-29)
 
-Restored music playback now returns VoiceOver focus to the recovered mini-player controls instead of leaving focus on the closed provider page.
+The music dock requests accessibility focus on Play/Pause or the narrow Music controls menu when it appears. The earlier focus request targeted only the video player. Device verification is pending.
 
 ## Accessible immersive corner state (2026-12-29)
 

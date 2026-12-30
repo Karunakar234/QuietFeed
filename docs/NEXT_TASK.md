@@ -1,5 +1,7 @@
 # Next Task
 
+Verify music dock focus with VoiceOver on iPhone and iPad. Minimize manually and restore after closing another provider. Expect Play/Pause or the narrow Music controls menu. Move to Close and check that refreshes leave focus there. Switch providers during recovery and check that the new page stays in front.
+
 ## Verify the playback ownership fixes and current landscape release (2026-12-28)
 
 1. Done 2026-12-28 at `d08b302`: the five native suites passed 68/68 on the Xcode host (see TEST_STATUS.md).

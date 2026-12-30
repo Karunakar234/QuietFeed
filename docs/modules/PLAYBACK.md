@@ -10,6 +10,8 @@
 
 ## QF-248 — Restored music dock (2026-12-25)
 
+Recovery checks cancellation, session generation and model identity after inspection. The dock requests focus on appearance using Play/Pause or, at narrow widths, the Music controls menu. Ordinary metadata refreshes leave focus alone.
+
 Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives already minimized, without `dockState`. `PlatformScreen.adoptRestoredMusicDock` fetches it (5 tries, about 600 ms apart). While it waits, the dock is invisible. If no track is reported, the page expands. The docked `WebViewContainer` keeps its full-page size, but `isInteractive: false` sets `isUserInteractionEnabled = false`, so it can't take taps outside the dock.
 
 ## QF-247 — Playback continuity after interruptions (2026-12-24)

@@ -2,7 +2,7 @@
 
 ## Accessible restored music focus (2026-12-29)
 
-When a retained music page successfully rebuilds its mini-player dock, QuietFeed now moves accessibility focus to the recovered controls. If recovery fails and the page expands, the existing browser-controls focus path remains unchanged. Source-level coverage added; native VoiceOver recovery remains pending.
+Linux, working changes based on `3e57b34`. The native-ownership, playback-continuity and bundled-scripts Node suites passed 40/40 with zero failures or skips. The dock checks inspect Swift source. Native compilation and VoiceOver recovery remain pending.
 
 ## Accessible immersive corner state (2026-12-29)
 

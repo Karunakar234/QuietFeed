@@ -141,8 +141,19 @@ test('QF-ACCESS footer badges are announced as unread counts', () => {
 
 test('QF-ACCESS restored music dock moves focus to recovered controls', () => {
   const method = body(platformScreen, 'private func adoptRestoredMusicDock()', '\n    private func expand()');
-  assert.match(method, /dockState = state/);
-  assert.match(method, /accessibilityFocus = \.miniPlayer/);
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  assert.match(dock, /\.accessibilityLabel\("Music controls"\)\s*\.accessibilityFocused\(\$transportFocused\)/);
+  assert.match(body(dock, 'private var playButton:', 'private var closeButton:'), /\.accessibilityFocused\(\$transportFocused\)/);
+  assert.match(dock, /\.onAppear \{ transportFocused = true \}/);
+  assert.doesNotMatch(method, /accessibilityFocus = \.miniPlayer/);
+});
+
+test('restored music rejects stale results before showing controls or expanding', () => {
+  const method = body(platformScreen, 'private func adoptRestoredMusicDock()', '\n    private func expand()');
+  assert.match(method, /!Task\.isCancelled && session\.isMinimized && dockState == nil/);
+  assert.match(method, /session\.playbackSnapshot\.generation == generation/);
+  assert.match(method, /await owner\.musicState\(\)\s*guard stillRestoring\(\), model === owner else \{ return \}\s*if let state \{\s*dockState = state/);
+  assert.match(method, /if stillRestoring\(\), RestoredMusicDockPolicy\.shouldExpand/);
 });
 
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {

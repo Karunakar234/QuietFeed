@@ -1137,7 +1137,9 @@ struct PlatformScreen: View {
         }
         // Music restored into the dock after another provider closes (PlayerSession.close) arrives
         // already minimized, without the track state the dock needs for its controls.
-        .task(id: session.isMinimized) { await adoptRestoredMusicDock() }
+        .task(id: session.isMinimized ? model.map { ObjectIdentifier($0) } : nil) {
+            await adoptRestoredMusicDock()
+        }
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
             // this view's tap handler. Always restore the page on every expansion path.
@@ -1743,23 +1745,29 @@ struct PlatformScreen: View {
     /// with no controls, matching "Shrink to Mini Player", which also requires a track.
     private func adoptRestoredMusicDock() async {
         guard musicProvider, session.isMinimized, dockState == nil else { return }
+        let generation = session.playbackSnapshot.generation
+        func stillRestoring() -> Bool {
+            !Task.isCancelled && session.isMinimized && dockState == nil &&
+                session.platform?.id == platform.id && session.playbackSnapshot.generation == generation
+        }
         for attempt in 0..<RestoredMusicDockPolicy.maxAttempts {
             if attempt > 0 {
                 do {
                     try await Task.sleep(for: .milliseconds(RestoredMusicDockPolicy.retryDelayMilliseconds))
                 } catch { return }
             }
-            guard RestoredMusicDockPolicy.shouldPoll(
+            guard stillRestoring(), RestoredMusicDockPolicy.shouldPoll(
                 attempt: attempt, minimized: session.isMinimized, hasState: dockState != nil
             ) else { return }
-            if let state = await model?.musicState() {
-                guard session.isMinimized, dockState == nil else { return }
+            guard let owner = model else { continue }
+            let state = await owner.musicState()
+            guard stillRestoring(), model === owner else { return }
+            if let state {
                 dockState = state
-                accessibilityFocus = .miniPlayer
                 return
             }
         }
-        if RestoredMusicDockPolicy.shouldExpand(
+        if stillRestoring(), RestoredMusicDockPolicy.shouldExpand(
             minimized: session.isMinimized, hasState: dockState != nil, taskCancelled: Task.isCancelled
         ) {
             expand()
@@ -3181,6 +3189,7 @@ enum EdgeControlsPlacement {
 
 /// A compact remote for the existing provider page. No alternate audio source.
 private struct MusicDock: View {
+    @AccessibilityFocusState private var transportFocused: Bool
     let state: WebModel.MusicState
     let platformID: String
     let window: MiniPlayerLayout.Window
@@ -3208,6 +3217,7 @@ private struct MusicDock: View {
                     Image(systemName: "ellipsis.circle").frame(width: Layout.minTap, height: Layout.minTap)
                 }
                 .accessibilityLabel("Music controls")
+                .accessibilityFocused($transportFocused)
             } else if window.compact {
                 HStack(spacing: 0) {
                     Button(action: expand) {
@@ -3268,6 +3278,7 @@ private struct MusicDock: View {
         .padding(.horizontal, window.compact ? 0 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(MusicDockSurface(accent: providerAccent))
+        .onAppear { transportFocused = true }
         .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
         .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }
     }
@@ -3331,6 +3342,7 @@ private struct MusicDock: View {
             .background(ObsidianGlass.cyan.gradient, in: Circle())
             .accessibilityValue(state.playing ? "Playing" : "Paused")
             .accessibilityHint(state.playing ? "Double-tap to pause" : "Double-tap to play")
+            .accessibilityFocused($transportFocused)
     }
 
     private var closeButton: some View {
