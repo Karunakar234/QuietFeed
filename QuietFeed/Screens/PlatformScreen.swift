@@ -737,7 +737,7 @@ struct PlatformScreen: View {
                             // right edge, centred 24 pt down (seen on device). Portrait: that spot is under
                             // the status bar, which takes the touch (seen in Simulator), so the button sits
                             // just below the status bar at the right edge instead.
-                            .padding(.trailing, landscape ? FullscreenInfo.rotateTrailing : Space.s8)
+                            .padding(.trailing, landscape ? fullscreenPlayer.info?.rotateTrailing ?? FullscreenInfo.defaultRotateTrailing : Space.s8)
                             .padding(.top, landscape ? FullscreenInfo.landscapeTop : (model.webView.window?.safeAreaInsets.top ?? statusBarHeight) + Space.s8)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         }

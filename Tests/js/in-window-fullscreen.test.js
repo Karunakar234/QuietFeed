@@ -1110,8 +1110,10 @@ test('landscape top row respects the first visible provider control and ignores 
   bar.getBoundingClientRect = () => ({left:20,top:375,bottom:390,width:830,height:15});
   left.getBoundingClientRect = () => ({left:12,top:4,bottom:44,width:44,height:40});
   assert.equal(api.info().topControlLeft,12);
+  assert.equal(api.info().margin,12);
   left.style.opacity='0';
   assert.equal(api.info().topControlLeft,710);
+  assert.equal(api.info().margin,20,'the margin follows the leftmost visible control');
   assert.equal(api.info().viewportWidth,880);
   assert.equal(api.info().bottomBand,375);
   button.style.display='none';

@@ -1,5 +1,9 @@
 # Next Task
 
+## Rotate gap and shared margin in fullscreen (2026-12-30)
+
+On iPhone in landscape YouTube full screen, check that the rotate button has a clear gap before autoplay and that QuietFeed's top and bottom rows line up with the left edge of YouTube's seek bar. Repeat after rotating to the other landscape side, where the Dynamic Island moves.
+
 ## Landscape fullscreen controls (2026-12-30)
 
 Compare iPhone YouTube landscape with the reported duplicate timer. Verify a single clock, top alignment on both rotations, title truncation and access to Rotate, captions and settings. Test large text, the fallback row and time toggling inside Playback. Run PlayerPresentationTests.

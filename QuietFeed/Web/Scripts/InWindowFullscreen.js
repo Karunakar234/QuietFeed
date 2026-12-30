@@ -759,12 +759,15 @@
           var height = window.innerHeight || document.documentElement.clientHeight || 0;
           const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
           let topControlLeft = null;
+          // Leftmost visible control, so the app's rows can share the provider's margin.
+          let margin = null;
           var top = 0, bottom = height, measured = false;
           var controls = activeElement.querySelectorAll('button,[role="button"],[role="slider"],' + seekControl);
           for (var i = 0; i < controls.length; i++) {
             if (!shows(controls[i])) continue;
             var r = controls[i].getBoundingClientRect();
             if (!r.width || !r.height) continue;
+            if (Number.isFinite(r.left) && r.left >= 0) margin = Math.min(margin ?? r.left, r.left);
             if (r.top < height * 0.35) {
               top = Math.max(top, r.bottom);
               measured = true;
@@ -781,7 +784,7 @@
             position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
             live: !!v.closest('.ytp-live') || v.duration === Infinity, page: location.href,
             timeline: range, extras: panelOpen === true ? extras(v,range) : null, pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
-            viewportWidth, topControlLeft, topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
+            viewportWidth, topControlLeft, margin, topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
         },
         // Transport on the presented picture only, through the standard media element API.
         // Ads and live streams are left to the provider.

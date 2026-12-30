@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Rotate gap and shared margin in fullscreen (2026-12-30)
+
+In landscape, the rotate button now keeps a 12 pt gap before YouTube's autoplay, CC and settings row instead of sitting at a fixed 172 pt. QuietFeed's rows use YouTube's left margin instead of a fixed 48 pt.
+
 ## Landscape fullscreen controls (2026-12-30)
 
 Removed the duplicate landscape clock and aligned QuietFeed controls with the provider where space permits. Kept the remaining-time toggle in the playback panel and portrait overlay.

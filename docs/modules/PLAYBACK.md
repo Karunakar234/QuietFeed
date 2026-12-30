@@ -2,7 +2,7 @@
 
 ## Landscape fullscreen controls (2026-12-30)
 
-The page reports viewport width and the left edge of the first visible top control. In landscape the overlay reserves the rotation button and uses the shared row only if all three controls fit. Stale width or missing measurements fall back to placement below the provider band. The provider owns the landscape clock. Elapsed and remaining time can be toggled inside the precision panel.
+The page reports viewport width and the left edge of the first visible top control. In landscape the overlay reserves the rotation button and uses the shared row only if all three controls fit. Stale width or missing measurements fall back to placement below the provider band. The provider owns the landscape clock. Elapsed and remaining time can be toggled inside the precision panel. When the top row is right-anchored, the rotate button sits `rotateGap` (12 pt) left of it (`rotateTrailing`), otherwise at `defaultRotateTrailing` (175 pt). In landscape the page also reports `margin`, the leftmost visible control's left edge, and both overlay rows use it as their leading inset.
 
 ## Shared autoplay deadline (2026-12-30)
 

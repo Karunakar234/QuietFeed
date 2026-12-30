@@ -1,5 +1,9 @@
 # Test Status
 
+## Rotate gap and shared margin in fullscreen (2026-12-30)
+
+`node --test in-window-fullscreen.test.js bundled-scripts.test.js` passed 121 tests. In Xcode, `FullscreenInfoTests` passed 6 of 6, including the new rotate and margin case. No simulator or device checks ran.
+
 ## Landscape fullscreen controls (2026-12-30)
 
 Both focused Node suites passed 153 tests, including a new case measuring visible controls and ignoring the lower timeline. Node syntax and whitespace checks passed. Added Swift layout tests. Native execution and visual checks remain pending.

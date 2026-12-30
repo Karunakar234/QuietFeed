@@ -78,11 +78,17 @@ struct FullscreenInfo: Equatable {
     var audio: [Track] = []
     var timeline: Timeline?
     var stats: String?
-    /// Bottom edge of the provider's top controls and top edge of its bottom controls, in points.
-    static let rotateTrailing: CGFloat = 172
+    /// Rotate button's distance from the right edge before YouTube's top row is measured: that row
+    /// (autoplay, CC, settings) ends about 163 pt from the edge (seen on device).
+    static let defaultRotateTrailing: CGFloat = 175
+    /// Clear space between the rotate button and the first control of YouTube's top row.
+    static let rotateGap: CGFloat = 12
     static let landscapeTop: CGFloat = 2
     private var topControlLeft: CGFloat?
     private var viewportWidth: CGFloat?
+    /// Left edge of the provider's leftmost visible control, so QuietFeed's rows share its margin.
+    var margin: CGFloat?
+    /// Bottom edge of the provider's top controls and top edge of its bottom controls, in points.
     var topBand: CGFloat
     var bottomBand: CGFloat
 
@@ -136,15 +142,27 @@ struct FullscreenInfo: Equatable {
            let left = body["topControlLeft"] as? Double, left.isFinite, (0...width).contains(left) {
             viewportWidth = CGFloat(width)
             topControlLeft = CGFloat(left)
+            if let margin = body["margin"] as? Double, margin.isFinite, margin >= 0, margin < width / 4 {
+                self.margin = CGFloat(margin)
+            }
         }
         topBand = top
         bottomBand = bottom
     }
 
+    /// Landscape rotate button: a clear gap left of YouTube's top row when that row is right-anchored,
+    /// otherwise its usual spot.
+    var rotateTrailing: CGFloat {
+        guard let left = topControlLeft, let viewportWidth, left >= viewportWidth / 2 else {
+            return Self.defaultRotateTrailing
+        }
+        return viewportWidth - left + Self.rotateGap
+    }
+
     // Use the top strip only when this measurement still matches the current landscape viewport.
     func sharedRowWidth(width: CGFloat, leading: CGFloat, button: CGFloat, spacing: CGFloat) -> CGFloat? {
         guard let left = topControlLeft, let viewportWidth, abs(width - viewportWidth) <= 2 else { return nil }
-        let available = min(left, width - Self.rotateTrailing - button) - leading - spacing
+        let available = min(left, width - rotateTrailing - button) - leading - spacing
         guard available >= 3 * button + 2 * spacing else { return nil }
         return available
     }
@@ -634,7 +652,8 @@ struct FullscreenInfoOverlay: View {
             } else if let info = coordinator.info {
                 GeometryReader { area in
                     let maxWidth = area.size.width * (isLandscape ? 0.58 : 0.78)
-                    let leading = isLandscape ? Space.s48 : Space.s12
+                    // Share YouTube's left margin when measured.
+                    let leading = max(Space.s8, info.margin ?? (isLandscape ? Space.s48 : Space.s12))
                     let shared = isLandscape ? info.sharedRowWidth(width: area.size.width, leading: leading,
                                                                   button: Layout.minTap, spacing: Space.s8) : nil
                     let rowWidth = min(shared ?? maxWidth, maxWidth)

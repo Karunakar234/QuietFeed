@@ -223,11 +223,26 @@ struct FullscreenInfoTests {
             let info = try #require(FullscreenInfo(data, currentPage: page))
             return info.sharedRowWidth(width: width, leading: 48, button: 44, spacing: 8)
         }
-        #expect(try available(710) == 608)
+        // A right-anchored row: the rotate button sits a gap left of it, and the header ends before that.
+        #expect(try available(710) == 710 - 12 - 44 - 48 - 8)
+        // A row reaching the left half keeps the rotate button in its usual spot.
         #expect(try available(420) == 364)
         #expect(try available(120) == nil)
         #expect(try available(710, width: 405) == nil)
         #expect(try available(.nan) == nil)
+    }
+
+    @Test func rotateButtonAndMarginFollowTheProviderRow() throws {
+        let right = try #require(FullscreenInfo(body(["viewportWidth": 880.0, "topControlLeft": 710.0, "margin": 28.0]),
+                                                currentPage: page))
+        #expect(right.rotateTrailing == 880 - 710 + FullscreenInfo.rotateGap)
+        #expect(right.margin == 28)
+        let left = try #require(FullscreenInfo(body(["viewportWidth": 880.0, "topControlLeft": 120.0, "margin": 400.0]),
+                                               currentPage: page))
+        #expect(left.rotateTrailing == FullscreenInfo.defaultRotateTrailing)
+        #expect(left.margin == nil, "a margin past a quarter of the width is not a margin")
+        let bare = try #require(FullscreenInfo(body(), currentPage: page))
+        #expect(bare.rotateTrailing == FullscreenInfo.defaultRotateTrailing && bare.margin == nil)
     }
 
     @Test func readsOnlyWhatThePageShows() throws {
