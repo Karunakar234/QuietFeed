@@ -125,6 +125,12 @@ test('compact music skips respect provider availability and track ownership', ()
   }
 });
 
+test('a retired music slider cannot display or commit a different track’s drag', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  assert.ok(dock.includes('dragToken == state.token ? (drag ?? state.position) : state.position'));
+  assert.match(dock, /if !editing, let drag, let dragToken, dragToken == state.token \{\s*command\(\.seek, drag, dragToken\)/);
+});
+
 test('hiding the music slider discards unfinished seeking', () => {
   const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
   assert.match(dock, /\.onChange\(of: showsProgress && state.seekable\)[^{]*\{ _, visible in\s*if !visible \{ drag = nil; dragToken = nil \}/);

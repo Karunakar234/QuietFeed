@@ -1,5 +1,9 @@
 # Test Status
 
+## Seeking across track changes (2026-12-29)
+
+Linux, working changes based on `00b6a26`. Both stale seek fixtures failed before the fix and passed afterward. Node ran search-media-bridge, native-ownership, playback-continuity and bundled-scripts with 918 passed, zero failed or skipped. Swift coverage is source-only. Live iPhone testing is pending.
+
 ## Compact music controls (2026-12-29)
 
 Linux working changes based on `24c0499`. All 84 Node checks across native-ownership, sapphire-home, playback-continuity and bundled-scripts passed, with no skips. Dock checks inspect source. Swift boundary tests and device checks remain pending.

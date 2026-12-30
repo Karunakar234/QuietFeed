@@ -1,5 +1,9 @@
 # Playback
 
+## Seeking across track changes (2026-12-29)
+
+A YouTube Music dock skip invalidates the current snapshot immediately before the provider click. This rejects outstanding commands until the next inspection. Missing or disabled skip controls leave the current token intact. The Swift slider displays and commits a drag only for its own token. A fresh inspection does not establish that the provider finished loading a new track.
+
 ## Playback ownership fixes (2026-12-28)
 
 `PlayerAction.js` distinguishes missing title nodes from competing title nodes: only missing metadata can use Media Session fallback. `InterruptionResume.js` is the shipped resume attempt; after play resolves or rejects it rechecks page/source/eligible-player ownership. A `superseded` result returns from WebModel recovery without retry, failure diagnostics or a paused callback. Initial unavailable-player and ordinary rejected-play handling remain unchanged. This does not establish physical-device interruption recovery or resolve QF-249 live inspection.

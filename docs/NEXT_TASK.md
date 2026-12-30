@@ -1,5 +1,9 @@
 # Next Task
 
+## Seeking across track changes (2026-12-29)
+
+On iPhone, drag the YouTube Music seek slider and use another finger to press Next or Previous. Release the slider and check the replacement track keeps its position. After the dock refreshes, verify a new seek works.
+
 ## Compact music controls (2026-12-29)
 
 Check compact music playback with the keyboard open and VoiceOver enabled. Verify the 132 and 220 pt transitions, unavailable skips, and rotating during a seek. Run the new compactTransportPreservesFullTouchTargets test in Xcode.

@@ -959,6 +959,30 @@ test('music dock invalidates a snapshot across a blocked page or missing transpo
   assert.equal(await command(w,service,'toggle',0,fresh.token),'ok');
 });
 
+for (const skip of ['previous','next']) {
+  test('YouTube Music rejects an unfinished seek immediately after '+skip+' before metadata updates', async t => {
+    const [service,host,html]=dockFixtures[3];
+    const w=page(html+'<ytmusic-player><video></video></ytmusic-player>', 'https://'+host+'/');
+    t.after(()=>w.close());
+    const bar=w.document.querySelector('ytmusic-player-bar');
+    bar.insertAdjacentHTML('beforeend','<button class="'+skip+'-button"></button>');
+    const video=media(w.document.querySelector('video'));
+    Object.defineProperties(video,{duration:{value:180},seekable:{value:{length:1,start:()=>0,end:()=>180}}});
+    const inspect=async()=>JSON.parse(await command(w,service,'inspect')).token;
+    const original=await inspect();
+    const missing=skip==='previous' ? 'next' : 'previous';
+    assert.equal(await command(w,service,missing,0,original),null);
+    assert.equal(await inspect(),original);
+    assert.equal(await command(w,service,skip,0,original),'ok');
+    assert.equal(await command(w,service,'seek',90,original),null);
+    assert.equal(video.currentTime,0);
+    const fresh=await inspect();
+    assert.notEqual(fresh,original);
+    assert.equal(await command(w,service,'seek',32,fresh),'ok');
+    assert.equal(video.currentTime,32);
+  });
+}
+
 test('YouTube Music rejects a stale seek after video replacement but tolerates clock progress', async t => {
   const [service,host,html]=dockFixtures[3];
   const w=page(html+'<ytmusic-player><video></video></ytmusic-player>','https://'+host+'/');

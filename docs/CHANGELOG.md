@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Seeking across track changes (2026-12-29)
+
+Discard unfinished YouTube Music seeks when Previous or Next is pressed, even while the old track details remain visible.
+
 ## Compact music controls (2026-12-29)
 
 Added track skipping to short and narrow music docks. Hold Play/Pause for skip actions when only three buttons fit.

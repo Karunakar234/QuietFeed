@@ -3207,7 +3207,7 @@ private struct MusicDock: View {
     private var providerAccent: Color { PlatformAccentProvider.color(for: platformID) }
 
     private var safePosition: Double {
-        let value = drag ?? state.position
+        let value = dragToken == state.token ? (drag ?? state.position) : state.position
         return value.isFinite ? max(0, value) : 0
     }
 
@@ -3275,7 +3275,7 @@ private struct MusicDock: View {
                         Slider(value: Binding(get: { min(safePosition, state.duration) },
                                               set: { drag = $0; dragToken = state.token }),
                                in: 0...state.duration) { editing in
-                            if !editing, let drag, let dragToken {
+                            if !editing, let drag, let dragToken, dragToken == state.token {
                                 command(.seek, drag, dragToken)
                                 self.drag = nil
                                 self.dragToken = nil
