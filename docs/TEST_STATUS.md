@@ -1,5 +1,9 @@
 # Test Status
 
+## 16:9 fullscreen zoom (2026-12-30)
+
+The Xcode build succeeded. `GestureCoordinatorTests` and `FullscreenInfoTests` passed 15 of 15, including the new `zoomStaysInsideTheVideosOwnShape`. The JS in-window and bundled-script suites passed 126 of 126. The clipped zoom was not yet checked visually in the Simulator or on a device.
+
 ## Comments search and panel close button (2026-12-30)
 
 The Xcode build succeeded, and `YouTubeDiscussionTests` and `FullscreenInfoTests` passed 8 of 8.

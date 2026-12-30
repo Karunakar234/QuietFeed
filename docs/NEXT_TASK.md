@@ -1,5 +1,9 @@
 # Next Task
 
+## Check the 16:9 zoom (2026-12-30)
+
+In the Simulator or on an iPhone, open YouTube full screen in landscape and portrait. At 1× the whole 16:9 picture should show with black bars (sides in landscape, top and bottom in portrait). Zoom in: the picture must stay inside that box, the bars must stay black, and panning must stop at the box's edges. Then try a vertical video, Reset Zoom, and Fill from the Playback panel. The device checks below still apply.
+
 ## Device check: reference-style fullscreen (2026-12-30)
 
 On a physical iPhone with YouTube in landscape and portrait full screen:

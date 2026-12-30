@@ -199,7 +199,7 @@ struct GestureCoordinatorTests {
     }
 
     @Test func pinchZoomKeepsThePointUnderTheFingers() {
-        let size = CGSize(width: 800, height: 400)
+        let size = CGRect(x: 0, y: 0, width: 800, height: 400)
         let mid = CGPoint(x: 600, y: 100)
         let zoomed = VideoZoom().pinched(anchor: mid, location: mid, factor: 2, in: size)
         #expect(zoomed.scale == 2)
@@ -214,7 +214,7 @@ struct GestureCoordinatorTests {
     }
 
     @Test func zoomedPictureNeverShowsEmptySpace() {
-        let size = CGSize(width: 800, height: 400)
+        let size = CGRect(x: 0, y: 0, width: 800, height: 400)
         let zoomed = VideoZoom(scale: 2, offset: CGPoint(x: -400, y: -200))
         // Panning stops at the picture's edges: offset stays within [size - size × scale, 0].
         #expect(zoomed.panned(by: CGSize(width: 900, height: 900), in: size).offset == .zero)
@@ -225,6 +225,25 @@ struct GestureCoordinatorTests {
         #expect(moved.offset == CGPoint(x: -350, y: -200))
         // At 1× there is nothing to pan.
         #expect(VideoZoom().panned(by: CGSize(width: 50, height: 50), in: size) == VideoZoom())
+    }
+
+    @Test func zoomStaysInsideTheVideosOwnShape() {
+        // Landscape: a 16:9 picture on a wider screen keeps black bars at the sides.
+        let landscape = VideoZoom.pictureFrame(video: CGSize(width: 1920, height: 1080), in: CGSize(width: 900, height: 360))
+        #expect(landscape == CGRect(x: 130, y: 0, width: 640, height: 360))
+        // Portrait: bars above and below. An unmeasured video is taken as 16:9; a vertical one keeps its shape.
+        #expect(VideoZoom.pictureFrame(video: nil, in: CGSize(width: 400, height: 900)) == CGRect(x: 0, y: 337.5, width: 400, height: 225))
+        #expect(VideoZoom.pictureFrame(video: CGSize(width: 1080, height: 1920), in: CGSize(width: 900, height: 360)).width == 202.5)
+        #expect(VideoZoom.pictureFrame(video: nil, in: .zero) == .zero)
+        // At 2× the picture may move only until its edge meets the frame's edge, never into the bars.
+        let zoomed = VideoZoom(scale: 2, offset: CGPoint(x: -450, y: -180))
+        #expect(zoomed.panned(by: CGSize(width: 900, height: 900), in: landscape).offset == CGPoint(x: -130, y: 0))
+        #expect(zoomed.panned(by: CGSize(width: -900, height: -900), in: landscape).offset == CGPoint(x: -770, y: -360))
+        #expect(zoomed.panned(by: .zero, in: landscape).frame == landscape)
+        // Zooming at the frame's centre keeps the centre still.
+        let centre = CGPoint(x: 450, y: 180)
+        let pinched = VideoZoom().pinched(anchor: centre, location: centre, factor: 3, in: landscape)
+        #expect(pinched.offset == CGPoint(x: -900, y: -360))
     }
 }
 

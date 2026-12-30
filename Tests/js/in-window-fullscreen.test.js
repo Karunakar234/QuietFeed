@@ -220,8 +220,9 @@ test('iPhone: presents the ancestor that holds the seek bar and stretches the wr
   assert.match(css, /\.quietfeed-in-window-column \.fullscreen-action-menu \{\s*display: none !important/);
   assert.doesNotMatch(css, /translate:/);
   assert.match(css, /\.quietfeed-in-window-column \.ytPlayerProgressBarHost \{\s*z-index/);
-  // Landscape fills edge to edge; portrait keeps the whole picture.
-  assert.match(css, /@media \(orientation: landscape\) \{\s*\.quietfeed-in-window-column video \{ object-fit: cover !important; \}/);
+  // Both orientations show the whole picture in its own shape; Fill is only a panel choice.
+  assert.match(css, /\.quietfeed-in-window-column video \{ object-fit: contain !important; \}/);
+  assert.doesNotMatch(css, /@media \(orientation: landscape\)/);
   // The picture fills the screen; only the controls keep the bottom padding.
   assert.match(css, /\.quietfeed-in-window-column video \{[^}]*position: fixed !important[^}]*height: 100vh !important/);
   assert.match(css, /\.quietfeed-in-window-column \{[^}]*padding-bottom: max\(env\(safe-area-inset-bottom, 0px\), 24px\)/);
@@ -1187,36 +1188,48 @@ test('pressing like waits for the page to confirm the new state; unknown kinds a
   assert.equal(saved, 1);
 });
 
-test('zoom transforms only the presented video and restores it on reset and exit', async () => {
+test('zoom transforms only the presented video inside its 16:9 frame and restores it on reset and exit', async () => {
   const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
   const api = p.window.__quietfeedInWindowFullscreen;
-  assert.equal(api.setZoom({scale: 2, x: 0, y: 0}), false, 'nothing presented');
+  const frame = {x: 100, y: 0, width: 700, height: 400};
+  assert.equal(api.setZoom({scale: 2, x: 0, y: 0, frame}), false, 'nothing presented');
   await p.video.webkitEnterFullscreen();
+  Object.defineProperty(p.video, 'clientWidth', {value: 900});
+  Object.defineProperty(p.video, 'clientHeight', {value: 400});
   p.video.style.setProperty('transform', 'rotate(90deg)');
-  assert.equal(api.setZoom({scale: 2, x: -600, y: -100}), true);
+  assert.equal(api.setZoom({scale: 2, x: -600, y: -100, frame}), true);
   assert.equal(p.video.style.getPropertyValue('transform'), 'translate(-600px, -100px) scale(2)');
   assert.equal(p.video.style.getPropertyPriority('transform'), 'important');
   assert.equal(p.video.style.getPropertyValue('transform-origin'), '0 0');
+  // Screen x 100 to 800 shows element x 350 to 700; screen y 0 to 400 shows element y 50 to 250.
+  assert.equal(p.video.style.getPropertyValue('clip-path'), 'inset(50px 200px 150px 350px)');
+  assert.equal(p.video.style.getPropertyValue('object-fit'), 'contain');
   assert.equal(p.movie.style.getPropertyValue('transform'), '', 'the player and its controls stay put');
-  assert.equal(api.setZoom({scale: 9, x: 0, y: 0}), false, 'past 8×');
-  assert.equal(api.setZoom({scale: 2, x: NaN, y: 0}), false);
+  assert.equal(api.setZoom({scale: 9, x: 0, y: 0, frame}), false, 'past 8×');
+  assert.equal(api.setZoom({scale: 2, x: NaN, y: 0, frame}), false);
+  assert.equal(api.setZoom({scale: 2, x: 0, y: 0}), false, 'a zoom needs its frame');
+  assert.equal(api.setZoom({scale: 2, x: 0, y: 0, frame: {x: 0, y: 0, width: 0, height: 400}}), false);
   assert.equal(api.setZoom({scale: 1, x: 0, y: 0}), true);
   assert.equal(p.video.style.getPropertyValue('transform'), 'rotate(90deg)', 'its own transform returns');
-  api.setZoom({scale: 3, x: -10, y: -10});
+  assert.equal(p.video.style.getPropertyValue('clip-path'), '');
+  assert.equal(p.video.style.getPropertyValue('object-fit'), '');
+  api.setZoom({scale: 3, x: -10, y: -10, frame});
   api.exit();
   assert.equal(p.video.style.getPropertyValue('transform'), 'rotate(90deg)', 'exit clears the zoom');
   assert.equal(p.video.style.getPropertyValue('transform-origin'), '');
+  assert.equal(p.video.style.getPropertyValue('clip-path'), '');
 });
 
 test('a zoom survives the page rewriting the video style and is reported in info', async () => {
   const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
   const api = p.window.__quietfeedInWindowFullscreen;
   await p.video.webkitEnterFullscreen();
-  api.setZoom({scale: 2.5, x: -100, y: -50});
+  api.setZoom({scale: 2.5, x: -100, y: -50, frame: {x: 80, y: 0, width: 714, height: 402}});
   // YouTube resizes its player by replacing the style attribute.
   p.video.setAttribute('style', 'width: 874px; height: 402px; left: 0px; top: 0px;');
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(p.video.style.getPropertyValue('transform'), 'translate(-100px, -50px) scale(2.5)');
+  assert.match(p.video.style.getPropertyValue('clip-path'), /^inset\(/, 'the 16:9 clip comes back too');
   assert.equal(p.video.style.getPropertyValue('width'), '874px', 'the page keeps its own sizing');
   Object.defineProperty(p.window, 'innerHeight', {value: 400});
   const button = p.doc.querySelector('button.fullscreen-icon');

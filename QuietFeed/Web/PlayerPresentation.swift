@@ -247,39 +247,56 @@ enum GestureCoordinator {
 
 // MARK: - Zoom
 
-/// Continuous zoom of the full screen picture, in screen points. The picture's top-left corner sits at
-/// `offset` and it is drawn `scale` times larger. Only the video element is transformed; the page's
+/// Continuous zoom of the full screen picture, in screen points. The video element (the whole screen)
+/// is drawn `scale` times larger with its top-left corner at `offset`. The zoomed picture is shown only
+/// inside `frame`, the picture's own box at 1× (16:9 for most videos), so the visible shape never
+/// changes and the bars beside it stay black. Only the video element is transformed; the page's
 /// controls, captions and the web view keep their positions.
 struct VideoZoom: Equatable, Sendable {
     static let range: ClosedRange<CGFloat> = 1...8
     var scale: CGFloat = 1
     var offset: CGPoint = .zero
+    var frame: CGRect = .zero
 
     var isZoomed: Bool { scale > 1.001 }
     var percent: Int { Int((scale * 100).rounded()) }
 
+    /// The whole picture fitted inside the screen, centred. An unmeasured video is taken as 16:9.
+    static func pictureFrame(video: CGSize?, in size: CGSize) -> CGRect {
+        guard size.width > 0, size.height > 0 else { return .zero }
+        var aspect: CGFloat = 16 / 9
+        if let video, video.width > 0, video.height > 0 { aspect = video.width / video.height }
+        let width = min(size.width, size.height * aspect)
+        let height = min(size.height, size.width / aspect)
+        return CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height)
+    }
+
     /// A pinch that began at `anchor` with this zoom, now at `location` with `factor`: the picture point
     /// under the fingers at the start stays under them, so two-finger movement also pans.
-    func pinched(anchor: CGPoint, location: CGPoint, factor: CGFloat, in size: CGSize) -> VideoZoom {
+    func pinched(anchor: CGPoint, location: CGPoint, factor: CGFloat, in frame: CGRect) -> VideoZoom {
         guard factor.isFinite, factor > 0 else { return self }
         let next = min(Self.range.upperBound, max(Self.range.lowerBound, scale * factor))
         let picture = CGPoint(x: (anchor.x - offset.x) / scale, y: (anchor.y - offset.y) / scale)
         return VideoZoom(scale: next, offset: CGPoint(x: location.x - picture.x * next,
-                                                      y: location.y - picture.y * next)).clamped(to: size)
+                                                      y: location.y - picture.y * next)).clamped(to: frame)
     }
 
     /// One-finger panning of a zoomed picture.
-    func panned(by delta: CGSize, in size: CGSize) -> VideoZoom {
-        VideoZoom(scale: scale, offset: CGPoint(x: offset.x + delta.width, y: offset.y + delta.height)).clamped(to: size)
+    func panned(by delta: CGSize, in frame: CGRect) -> VideoZoom {
+        VideoZoom(scale: scale, offset: CGPoint(x: offset.x + delta.width, y: offset.y + delta.height)).clamped(to: frame)
     }
 
-    /// The enlarged picture always covers the screen: no empty space past its edges.
-    func clamped(to size: CGSize) -> VideoZoom {
-        guard isZoomed, size.width > 0, size.height > 0 else { return VideoZoom() }
-        func limit(_ value: CGFloat, _ extent: CGFloat) -> CGFloat {
-            min(0, max(extent - extent * scale, value))
+    /// The enlarged picture always covers its frame: no empty space inside the 16:9 box.
+    func clamped(to frame: CGRect) -> VideoZoom {
+        guard isZoomed, frame.width > 0, frame.height > 0 else { return VideoZoom() }
+        // The 1× picture fills `frame`; scaled about the screen's origin and moved by `offset`, its
+        // edges must stay outside the frame's: offset in [(1 - scale) × max edge, (1 - scale) × min edge].
+        func limit(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+            min((1 - scale) * low, max((1 - scale) * high, value))
         }
-        return VideoZoom(scale: scale, offset: CGPoint(x: limit(offset.x, size.width), y: limit(offset.y, size.height)))
+        return VideoZoom(scale: scale,
+                         offset: CGPoint(x: limit(offset.x, frame.minX, frame.maxX), y: limit(offset.y, frame.minY, frame.maxY)),
+                         frame: frame)
     }
 }
 

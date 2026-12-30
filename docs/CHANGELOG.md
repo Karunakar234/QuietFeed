@@ -1,5 +1,9 @@
 # Development Changelog
 
+## 16:9 fullscreen zoom (2026-12-30)
+
+Landscape full screen now opens on the whole picture in its own shape (16:9 for most videos) with black bars at the sides, instead of filling the screen. Pinch zoom stays inside that box: the video element is clipped to the picture's 1× frame, so the visible shape never changes, the bars stay black and panning stops at the frame's edges. Fill remains a choice in the Playback panel under a new preference key, so a Fill saved by the old pinch gesture no longer overrides the default.
+
 ## Comments search and panel close button (2026-12-30)
 
 The comments sheet's search field is pinned under its title, so in landscape it no longer covers the loading and notice rows. The fullscreen Playback panel stays an accessibility container, so VoiceOver now reaches its "Playback" title and Close button, which has the identifier `fullscreen-tools-close`.

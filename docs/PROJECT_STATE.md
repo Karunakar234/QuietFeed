@@ -1,5 +1,9 @@
 # Project State
 
+## 16:9 fullscreen zoom (2026-12-30)
+
+YouTube full screen shows the whole picture in both orientations, and pinch zoom stays inside the picture's own 16:9 box. Not yet checked visually.
+
 ## Landscape fullscreen controls (2026-12-30)
 
 The iPhone YouTube landscape overlay leaves the timer to the provider. QuietFeed shares the top row when measured controls and the rotation button leave enough room. Visual verification on device remains open.

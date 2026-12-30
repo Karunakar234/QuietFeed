@@ -56,12 +56,9 @@
           height: 100dvh !important; width: 100dvw !important;
         }
       }
-      /* Landscape fills the screen edge to edge, like YouTube's zoom to fill: a 16:9 picture on a
-         wider iPhone screen loses a little at the top and bottom instead of showing side bars.
-         Portrait keeps the whole picture, since filling there would crop most of it. */
-      @media (orientation: landscape) {
-        .quietfeed-in-window-column video { object-fit: cover !important; }
-      }
+      /* Both orientations show the whole picture in its own shape (16:9 for most videos), with
+         black bars on a wider screen. Fill is the person's choice in the Playback panel. */
+      .quietfeed-in-window-column video { object-fit: contain !important; }
       /* YouTube's player box (874x378 in that screen) clipped the picture's bottom 24 pt. */
       .quietfeed-in-window-column, .quietfeed-in-window-column .quietfeed-in-window-fill {
         overflow: visible !important; contain: none !important;
@@ -133,14 +130,30 @@
   // transform, if any, is restored when the zoom resets, the picture changes or full screen ends.
   // YouTube rewrites the video's style attribute during playback (seen in Simulator: the zoom
   // vanished mid-play), so a watcher puts the transform back whenever the page drops it.
-  var zoomedVideo = null, zoomSaved = null, zoomTransform = null, zoomScale = 1, zoomWatcher = null;
+  // The zoomed picture stays inside its own 1× box (the frame the app sends, 16:9 for most videos):
+  // the whole picture is fitted, then a clip in the element's own coordinates keeps only the part
+  // that lands inside the frame, so the visible shape never changes and the bars stay black.
+  var zoomProperties = ['transform', 'transform-origin', 'clip-path', 'object-fit'];
+  var zoomedVideo = null, zoomSaved = null, zoomValues = null, zoomScale = 1, zoomWatcher = null;
   function applyZoomStyle() {
-    if (!zoomedVideo || !zoomTransform) return;
+    if (!zoomedVideo || !zoomValues) return;
     var style = zoomedVideo.style;
-    if (style.getPropertyValue('transform') === zoomTransform && style.getPropertyPriority('transform') === 'important' &&
-        style.getPropertyValue('transform-origin') === '0 0') return;
-    style.setProperty('transform-origin', '0 0', 'important');
-    style.setProperty('transform', zoomTransform, 'important');
+    zoomProperties.forEach(function (name) {
+      if (style.getPropertyValue(name) === zoomValues[name] && style.getPropertyPriority(name) === 'important') return;
+      style.setProperty(name, zoomValues[name], 'important');
+    });
+  }
+  function zoomStyleValues(scale, x, y, frame, width, height) {
+    // A screen point p shows element point (p - offset) / scale (origin 0 0).
+    var left = (frame.x - x) / scale, top = (frame.y - y) / scale;
+    var right = width - (left + frame.width / scale), bottom = height - (top + frame.height / scale);
+    var px = function (n) { return Math.round(n * 100) / 100 + 'px'; };
+    return {
+      'transform': 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')',
+      'transform-origin': '0 0',
+      'clip-path': 'inset(' + [top, right, bottom, left].map(px).join(' ') + ')',
+      'object-fit': 'contain'
+    };
   }
   function clearZoom() {
     if (!zoomedVideo) return;
@@ -149,10 +162,9 @@
     zoomWatcher = null;
     zoomedVideo = null;
     zoomSaved = null;
-    zoomTransform = null;
+    zoomValues = null;
     zoomScale = 1;
-    v.style.setProperty('transform', saved.transform, saved.transformPriority);
-    v.style.setProperty('transform-origin', saved.origin, saved.originPriority);
+    zoomProperties.forEach(function (name) { v.style.setProperty(name, saved[name].value, saved[name].priority); });
   }
 
   function exit() {
@@ -753,20 +765,27 @@
           exit();
           return true;
         },
-        // Scale (1 to 8) and the picture's top-left corner in screen points, from the app's pinch.
+        // Scale (1 to 8), the element's top-left corner and the picture's 1× frame in screen points,
+        // from the app's pinch.
         setZoom: function (zoom) {
           var v = presentedVideo();
           if (!v || !zoom) return false;
-          var scale = zoom.scale, x = zoom.x, y = zoom.y;
+          var scale = zoom.scale, x = zoom.x, y = zoom.y, frame = zoom.frame;
           if (![scale, x, y].every(Number.isFinite) || scale < 1 || scale > 8) return false;
           if (zoomedVideo && zoomedVideo !== v) clearZoom();
           if (scale <= 1.001) { clearZoom(); return true; }
+          if (!frame || ![frame.x, frame.y, frame.width, frame.height].every(Number.isFinite) ||
+              frame.width <= 0 || frame.height <= 0) return false;
+          var width = v.clientWidth || window.innerWidth, height = v.clientHeight || window.innerHeight;
+          if (!(width > 0 && height > 0)) return false;
           if (!zoomedVideo) {
             zoomedVideo = v;
-            zoomSaved = { transform: v.style.getPropertyValue('transform'), transformPriority: v.style.getPropertyPriority('transform'),
-              origin: v.style.getPropertyValue('transform-origin'), originPriority: v.style.getPropertyPriority('transform-origin') };
+            zoomSaved = {};
+            zoomProperties.forEach(function (name) {
+              zoomSaved[name] = { value: v.style.getPropertyValue(name), priority: v.style.getPropertyPriority(name) };
+            });
           }
-          zoomTransform = 'translate(' + x + 'px, ' + y + 'px) scale(' + scale + ')';
+          zoomValues = zoomStyleValues(scale, x, y, frame, width, height);
           zoomScale = scale;
           applyZoomStyle();
           if (!zoomWatcher && typeof MutationObserver === 'function') {

@@ -453,7 +453,9 @@ final class FullscreenPlayerCoordinator {
                 "center": enabled && defaults.bool(forKey: "fullscreenCenterTap"),
                 "swipe": enabled && defaults.bool(forKey: "fullscreenHorizontalSeek")]
             _ = await model.inWindowFullscreenCall("configure", argument: options)
-            if let fill = defaults.object(forKey: "fullscreenPreferredFill") as? Bool,
+            // A new key: the old one was mostly written by the former pinch-to-fill gesture, and landscape
+            // now opens on the whole 16:9 picture unless the person picks Fill in the Playback panel.
+            if let fill = defaults.object(forKey: "fullscreenFillChoice") as? Bool,
                self.model === model, model.isVideoFullscreen, self.fillChoice == nil {
                 _ = await self.engine.setFill(fill)
             }
@@ -503,11 +505,18 @@ final class FullscreenPlayerCoordinator {
             while let self, let model = self.model {
                 self.zoomPending = false
                 let z = self.zoom
-                _ = await model.inWindowFullscreenCall("setZoom", argument: ["scale": z.scale, "x": z.offset.x, "y": z.offset.y])
+                let frame: [String: Double] = ["x": z.frame.minX, "y": z.frame.minY, "width": z.frame.width, "height": z.frame.height]
+                _ = await model.inWindowFullscreenCall("setZoom", argument: ["scale": z.scale, "x": z.offset.x, "y": z.offset.y,
+                                                                             "frame": frame])
                 if !self.zoomPending { break }
             }
             self?.zoomInFlight = false
         }
+    }
+
+    /// The box the zoomed picture stays inside: the current video's own shape, fitted to the screen.
+    func zoomFrame(in size: CGSize) -> CGRect {
+        VideoZoom.pictureFrame(video: model?.fullscreenVideoSize, in: size)
     }
 
     /// Back to the original fit, from the Playback panel.
@@ -612,7 +621,7 @@ final class FullscreenPlayerCoordinator {
         fillChoice = fill
         Task {
             guard await engine.setFill(fill) else { fillChoice = nil; return }
-            UserDefaults.standard.set(fill, forKey: "fullscreenPreferredFill")
+            UserDefaults.standard.set(fill, forKey: "fullscreenFillChoice")
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             show(fill ? "Fill Screen" : "Fit to Screen")
         }
@@ -1339,7 +1348,8 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
             let moved = pan.translation(in: view)
             switch pan.state {
             case .changed:
-                coordinator.applyZoom(zoomPanStart.panned(by: CGSize(width: moved.x, height: moved.y), in: view.bounds.size))
+                coordinator.applyZoom(zoomPanStart.panned(by: CGSize(width: moved.x, height: moved.y),
+                                                         in: coordinator.zoomFrame(in: view.bounds.size)))
             case .ended, .cancelled, .failed:
                 self.zoomPanStart = nil
             default:
@@ -1407,7 +1417,7 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
         case .changed:
             guard let pinchStart else { return }
             coordinator.applyZoom(pinchStart.zoom.pinched(anchor: pinchStart.anchor, location: pinch.location(in: view),
-                                                          factor: pinch.scale, in: view.bounds.size))
+                                                          factor: pinch.scale, in: coordinator.zoomFrame(in: view.bounds.size)))
         default:
             if pinchStart != nil { coordinator.applyZoom(coordinator.zoom, announce: true) }
             pinchStart = nil
