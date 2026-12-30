@@ -2,12 +2,16 @@
   if (location.origin !== 'https://m.youtube.com' || window.__qfPresentationInstalled) return;
   window.__qfPresentationInstalled=true;
   let nativeVideo=null, previous=false, pausedAt=0, resumeVideo=null, resumeUntil=0;
+  let nativePage, nativeSource, resumePage, resumeSource;
+  const sameClip=(video,page,source)=>location.pathname===page && video.currentSrc===source &&
+    (!page.startsWith('/shorts/') || (!video.closest('[hidden],[inert],[aria-hidden="true"]') &&
+     !Array.from(document.querySelectorAll('video')).some(v=>v!==video && !v.paused && !v.ended)));
   // iOS pauses the video as its full-screen player closes (just before or just after the exit event); the YouTube
   // app keeps playing. A video that was playing when full screen closed is resumed once if that pause arrives within
   // about a second. A pause the person chose earlier in full screen is kept.
   const resume=video=>{
     resumeVideo=null;
-    if (!video.isConnected || !video.paused || video.ended) return;
+    if (!video.isConnected || !video.paused || video.ended || !sameClip(video,resumePage,resumeSource)) return;
     const started=video.play(); if (started && started.catch) started.catch(()=>{});
   };
   const notePause=e=>{
@@ -20,7 +24,8 @@
     const wasPlaying=!video.ended && (!video.paused || (pausedAt && now-pausedAt<1000));
     nativeVideo=null; pausedAt=0;
     report();
-    if (!wasPlaying) return;
+    if (!wasPlaying || !sameClip(video,nativePage,nativeSource)) return;
+    resumePage=nativePage; resumeSource=nativeSource;
     resumeVideo=video; resumeUntil=now+1200;
     if (video.paused) resume(video);
   };
@@ -39,7 +44,9 @@
   };
   document.addEventListener('webkitbeginfullscreen',e=>{
     if(e.target.tagName!=='VIDEO') return;
+    resumeVideo=null;
     nativeVideo=e.target; pausedAt=0;
+    nativePage=location.pathname; nativeSource=nativeVideo.currentSrc;
     removalObserver.observe(document,{childList:true,subtree:true});
     report();
   },true);
@@ -58,5 +65,6 @@
   document.addEventListener('emptied',e=>{
     if(nativeVideo===e.target && !e.target.webkitDisplayingFullscreen) { nativeVideo=null; report(); }
   },true);
+  window.addEventListener('pagehide',()=>{ resumeVideo=null; });
   window.addEventListener('pageshow',report);
 })();

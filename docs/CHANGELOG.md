@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube Shorts transitions (2026-12-30)
+
+Kept the Shorts player below the header, removed outer bounce and footer overlap, and guarded playback updates and fullscreen recovery across clip changes.
+
 ## YouTube For You picks (2026-12-30)
 
 Added on-device channel and title matches with reasons and a Play next action in YouTube Up Next.

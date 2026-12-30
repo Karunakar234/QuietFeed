@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube Shorts transitions (2026-12-30)
+
+YouTube Shorts now use the full-height feed layout when Hide Shorts is off. The default redirect to regular watch pages is unchanged.
+
 ## YouTube For You picks (2026-12-30)
 
 YouTube Up Next now offers Page order by default and an optional For You list. Play next inserts a video at the front without navigating.

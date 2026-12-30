@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube Shorts transitions (2026-12-30)
+
+Run PlatformBehaviorTests and NavigationGuardTests in Xcode. On iPhone, turn off Hide Shorts and test fast vertical swipes, comments, scrubbing, rotation, fullscreen exit and Back. Verify the footer returns on Home. Re-enable Hide Shorts and confirm redirects.
+
 ## YouTube For You picks (2026-12-30)
 
 Run LocalSearchTests in Xcode and try Up Next on iPhone with two accounts. Verify Page order, For You, disabled history, empty matches, VoiceOver, Play next and the countdown after the current video ends.

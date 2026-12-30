@@ -2004,3 +2004,58 @@ test('QF-232 a pinned player cannot mask its explicit failure with late transpor
   emit(first,'playing');
   assert.equal(messages.at(-1).status,'playing');
 });
+
+test('Shorts swipe rejects old progress, pause and buffering until fresh playback', t => {
+  const {w, first, second, messages, emit} = playbackPair(t, 'https://m.youtube.com/shorts/first');
+  const states = () => messages.filter(m => m.type === 'playbackStatus');
+  emit(first, 'playing');
+  w.history.pushState({}, '', '/shorts/second');
+  for (const event of ['timeupdate', 'pause', 'waiting', 'stalled']) emit(first, event);
+  assert.equal(states().length, 1);
+  first.setAttribute('aria-hidden', 'true');
+  emit(second, 'playing');
+  emit(first, 'playing');
+  emit(first, 'pause');
+  assert.deepEqual(states().map(m => m.position), [14, 71]);
+  emit(second, 'pause');
+  assert.equal(states().at(-1).status, 'paused');
+});
+
+test('Shorts reused player reports new clip immediately even at the same duration', t => {
+  const {w, first, messages, emit} = playbackPair(t, 'https://m.youtube.com/shorts/first');
+  Object.defineProperty(first, 'ended', {value:false, writable:true});
+  for (const clip of ['first', 'second']) {
+    w.history.replaceState({}, '', '/shorts/' + clip);
+    first.ended = false;
+    first.currentTime = 0;
+    emit(first, 'playing');
+    first.currentTime = 1;
+    emit(first, 'timeupdate');
+    first.currentTime = 10;
+    first.ended = true;
+    emit(first, 'ended');
+  }
+  assert.deepEqual(messages.filter(m => m.type === 'playbackStatus').map(m => m.position), [0,1,10,0,1,10]);
+});
+
+for (const change of ['route', 'source', 'hidden', 'other playing', 'pagehide', 'before exit', 'unchanged']) {
+  test('Shorts fullscreen exit checks the original clip on late pause — ' + change, t => {
+    const {w, first, second, emit} = playbackPair(t, 'https://m.youtube.com/shorts/first');
+    w.eval(bundledScript('YoutubePresentation'));
+    let plays = 0;
+    first.play = () => { plays++; return Promise.resolve(); };
+    second.paused = true;
+    Object.defineProperty(first, 'currentSrc', {value:'blob:first', writable:true});
+    emit(first, 'webkitbeginfullscreen');
+    if (change === 'before exit') w.history.pushState({}, '', '/shorts/second');
+    emit(first, 'webkitendfullscreen');
+    if (change === 'route') w.history.pushState({}, '', '/shorts/second');
+    if (change === 'source') first.currentSrc = 'blob:second';
+    if (change === 'hidden') first.hidden = true;
+    if (change === 'other playing') second.paused = false;
+    if (change === 'pagehide') w.dispatchEvent(new w.Event('pagehide'));
+    first.paused = true;
+    emit(first, 'pause');
+    assert.equal(plays, change === 'unchanged' ? 1 : 0);
+  });
+}

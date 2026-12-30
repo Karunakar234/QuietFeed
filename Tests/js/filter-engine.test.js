@@ -14,6 +14,17 @@ test('YouTube: the Shorts feed itself goes home', () => {
   page.close();
 });
 
+test('YouTube: disabling Hide Shorts preserves the feed and subsequent swipes', async t => {
+  const page = load({url: 'https://m.youtube.com/shorts', rules: defaultRules('youtube', {hide_shorts:false})});
+  t.after(page.close);
+  for (const id of ['first', 'second']) {
+    page.window.history.pushState({}, '', '/shorts/' + id);
+    await tick();
+    assert.equal(page.window.location.pathname, '/shorts/' + id);
+    assert.deepEqual(page.navigations, []);
+  }
+});
+
 test('YouTube: a normal watch page is left alone', () => {
   const page = load({ url: 'https://m.youtube.com/watch?v=xyz', rules: defaultRules('youtube') });
   assert.deepEqual(page.navigations, []);

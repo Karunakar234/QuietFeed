@@ -423,9 +423,20 @@
     // the established owner on the same route; never adopt media at its end.
     var completion = media.ended && !media.error &&
       (status === 'ended' || status === 'playing' || status === 'paused');
+    // Shorts can retain multiple mounted players while swiping. A delayed
+    // pause or progress event from the previous clip must not update the new one.
+    var shorts = youtubeHost && location.pathname.startsWith('/shorts/');
+    if (shorts && (media.closest('[hidden],[inert],[aria-hidden="true"]') ||
+        (status === 'playing' && !progress && !eligiblePostPlayer(media)))) return;
     // Avoid reparsing the watch URL on each ordinary retained-owner timeupdate.
-    var currentYoutubeKey = youtubeHost && (completion || active !== media ||
+    var currentYoutubeKey = youtubeHost && (shorts || completion || active !== media ||
       (!progress && status === 'playing')) ? youtubeContentKey(location.href) : null;
+    if (shorts && activeYoutubeKey && currentYoutubeKey && activeYoutubeKey !== currentYoutubeKey) {
+      if (status !== 'playing' || progress || completion) return;
+      lastTime = 0;
+      lastMetadataSignature = '';
+      lastCompletionPosition = null;
+    }
     if (status === 'ended' && !completion) return;
     if (completion) {
       if (active !== media || pathChanged ||

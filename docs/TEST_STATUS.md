@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube Shorts transitions (2026-12-30)
+
+424 playback metadata and 1,046 other Node tests passed. A separate three-test filter run included one new case for swipes with Hide Shorts disabled, bringing the total to 1,471 distinct checks. Native layout and navigation tests await Xcode.
+
 ## YouTube For You picks (2026-12-30)
 
 The Node playback, YouTube, bundled script, fullscreen and ownership run reported 599 passes with --test-force-exit. A separate native-ownership run passed all 43 checks including the For You source guard. Swift ranking tests and device playback remain pending.

@@ -554,9 +554,14 @@ import UIKit
 
     @Test func videoPlayersHoldStillWhileSwiping() {
         let still = { (id: String, url: String) in PlatformTabs.holdsVideoStill(platformID: id, url: URL(string: url)) }
-        // YouTube keeps its Dec 11 page behaviour: its players are ordinary pages (revert of QF-SOCIAL-073…077).
+        // Watch keeps ordinary scrolling. Shorts use the full-height feed layout.
         #expect(!still("youtube", "https://m.youtube.com/watch?v=abc"))
-        #expect(!still("youtube", "https://m.youtube.com/shorts/abc"))
+        #expect(still("youtube", "https://m.youtube.com/shorts/abc"))
+        #expect(still("youtube", "https://www.youtube.com/shorts/abc_123-/?feature=share"))
+        #expect(still("youtube", "https://m.youtube.com/shorts"))
+        #expect(!still("youtube", "https://m.youtube.com/shorts/abc/comments"))
+        #expect(!still("youtube", "https://m.youtube.com.example.org/shorts/abc"))
+        #expect(!still("youtube_music", "https://music.youtube.com/shorts/abc"))
         #expect(PlatformTabs.usesClassicYouTubeChrome("youtube"))
         #expect(PlatformTabs.usesClassicYouTubeChrome("youtube_music"))
         #expect(!PlatformTabs.usesClassicYouTubeChrome("facebook"))

@@ -79,6 +79,13 @@ import Testing
         #expect(!youtube.isTrustedMessageOrigin(host: "m.youtube.com", isMainFrame: false))
     }
 
+    @Test func shortsStayInFeedWhenFilterIsOff() throws {
+        let youtube = try navGuard("youtube", toggles: ["hide_shorts": false])
+        for path in ["/shorts", "/shorts/abc_123"] {
+            #expect(youtube.decide(url: try url("https://m.youtube.com" + path), isMainFrame: true) == .allow)
+        }
+    }
+
     @Test func shortsBecomeTheNormalWatchPage() throws {
         let youtube = try navGuard("youtube")
         let decision = youtube.decide(url: try url("https://m.youtube.com/shorts/abc_123"), isMainFrame: true)

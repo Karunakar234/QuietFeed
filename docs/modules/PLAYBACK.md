@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube Shorts transitions (2026-12-30)
+
+With Hide Shorts off, the Shorts feed uses the fixed header and no app footer. The outer scroll view suppresses bounce while YouTube handles vertical swipes. After a recognized clip ID changes, stale progress and pause events wait for a fresh playing event. Native fullscreen recovery checks the original page path and source before replaying, and skips hidden Shorts or competing playback. Hide Shorts remains on by default.
+
 ## YouTube For You picks (2026-12-30)
 
 For You ranks only the current page’s validated cards. It compares up to 12 queued titles and 12 My Videos matches from the latest 40 saves and 40 eligible active-account history rows. Both history preferences must allow history. Exact normalized channel matches outrank title overlaps of two or more distinct filtered words. Ties retain page order. Queued and matched library items are excluded. Play next inserts at the front without changing autoplay.

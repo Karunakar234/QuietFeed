@@ -920,17 +920,17 @@ enum PlatformTabs {
         }?.id
     }
 
-    /// Full-height video players (Reels, TikTok): fixed app screens rather than scrolling documents
-    /// (QF-SOCIAL-058). They get the space below QuietFeed's header, with no footer over the video.
-    /// Pages where a playing video must stay put (reels/TikTok). The web view then never pans sideways or
-    /// rubber-bands, so the video doesn't drift while swiping. YouTube's players keep their own page behaviour.
+    /// Keep the header fixed and suppress outer bounce on full-height feeds.
+    /// YouTube still owns vertical swipes, timeline touches and comment scrolling.
     static func holdsVideoStill(platformID: String, url: URL?) -> Bool {
-        isVideoPage(platformID: platformID, url: url)
+        if isVideoPage(platformID: platformID, url: url) { return true }
+        guard platformID == "youtube", let url, url.scheme == "https",
+              let host = url.host?.lowercased(), ["m.youtube.com", "www.youtube.com", "youtube.com"].contains(host),
+              url.user == nil, url.password == nil, url.port == nil || url.port == 443 else { return false }
+        return url.path.wholeMatch(of: #/\/shorts(?:\/[A-Za-z0-9_-]+)?\/?/#) != nil
     }
 
-    /// Pages whose video panel must never slide sideways under a finger: every page that holds still, plus the
-    /// YouTube watch and Shorts pages. Only horizontal panning is stopped there; YouTube keeps its vertical
-    /// scrolling and bounce (its Dec 11 page behaviour).
+    /// Standard YouTube watch pages retain vertical bounce while locking sideways movement.
     static func locksSidewaysPanning(platformID: String, url: URL?) -> Bool {
         if holdsVideoStill(platformID: platformID, url: url) { return true }
         guard platformID == "youtube", url?.scheme == "https",
