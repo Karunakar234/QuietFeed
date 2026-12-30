@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Home transitions and frozen artwork (2026-12-30)
+
+Removed the gap between category fades, settled paused transitions and shared Watch artwork between animated and frozen scenes.
+
 ## Cinematic glass (2026-12-30)
 
 Deepened sapphire shading, refined glass highlights on all four models and added a category material regression test.

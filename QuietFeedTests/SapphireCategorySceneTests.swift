@@ -74,6 +74,33 @@ import Testing
         }
     }
 
+    @Test func interruptedFadeAndPauseLeaveVisibleSelection() throws {
+        let root = SapphireHeroBuilder.makeScene(particles: 0, quality: .balanced, kind: .cinema).rootNode
+        SapphireHeroBuilder.select(.headphones, in: root, quality: .balanced, animated: true)
+        SapphireHeroBuilder.select(.conversation, in: root, quality: .balanced, animated: true)
+        let selected = try #require(root.childNode(withName: "hero-Conversation", recursively: false))
+        #expect(selected.opacity == 1)
+        #expect(root.childNode(withName: "departingHero", recursively: false) == nil)
+        SapphireHeroBuilder.select(.cinema, in: root, quality: .balanced, animated: true)
+        SapphireHeroBuilder.finishTransition(in: root)
+        let cinema = try #require(root.childNode(withName: "hero-Cinema", recursively: false))
+        #expect(cinema.opacity == 1)
+        #expect(cinema.scale.x == 1)
+        #expect(cinema.action(forKey: "heroEntrance") == nil)
+        #expect(root.childNode(withName: "departingHero", recursively: false) == nil)
+    }
+
+    @Test func frozenWatchPreservesCoverAndRestoresLandscape() throws {
+        let root = SapphireHeroBuilder.makeScene(particles: 0, quality: .frozen, kind: .cinema).rootNode
+        let face = try #require(root.childNode(withName: "cinemaScreen", recursively: true)?.geometry?.firstMaterial)
+        let cover = try #require(UIImage(systemName: "play.fill"))
+        SapphireHeroBuilder.applyCover(cover, in: root)
+        #expect((face.diffuse.contents as? UIImage) === cover)
+        SapphireHeroBuilder.applyCover(nil, in: root)
+        #expect((face.diffuse.contents as? UIImage) === SapphireHeroBuilder.sunset)
+        #expect(face.shaderModifiers?[.surface] == SapphireHeroBuilder.cinemaFinish)
+    }
+
     @Test func interruptedTransitionsHaveOneDestination() throws {
         let root = SapphireHeroBuilder.makeScene(particles: 0, quality: .balanced, kind: .cinema).rootNode
         for kind in [SapphireHeroKind.headphones, .conversation, .cinema, .conversation] {

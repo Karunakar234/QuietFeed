@@ -59,13 +59,20 @@ extension SapphireHeroBuilder {
     static func select(_ kind: SapphireHeroKind, in root: SCNNode, quality: SapphireHeroQuality,
                        animated: Bool) {
         let name = "hero-" + kind.rawValue
-        guard root.childNode(withName: name, recursively: false) == nil else { return }
-        root.childNode(withName: "departingHero", recursively: false)?.removeFromParentNode()
+        if root.childNode(withName: name, recursively: false) != nil {
+            if !animated { finishTransition(in: root) }
+            return
+        }
+        // An interrupted crossfade may have a nearly invisible destination. Snap to
+        // the latest selection instead of fading that partial model out a second time.
+        let animateSwitch = animated && quality.animates &&
+            root.childNode(withName: "departingHero", recursively: false) == nil
+        if !animateSwitch { finishTransition(in: root) }
         if let old = root.childNodes.first(where: { $0.name?.hasPrefix("hero-") == true }) {
             old.removeAllActions()
             old.name = "departingHero"
-            if animated {
-                old.runAction(.sequence([.group([.scale(to: 0.72, duration: 0.2), .fadeOut(duration: 0.2)]),
+            if animateSwitch {
+                old.runAction(.sequence([.group([.scale(to: 0.84, duration: 0.28), .fadeOut(duration: 0.28)]),
                                          .removeFromParentNode()]))
             } else {
                 old.removeFromParentNode()
@@ -101,12 +108,12 @@ extension SapphireHeroBuilder {
             cycle(model, .rotateBy(x: 0, y: 0.24, z: 0, duration: 4.5))
         }
         slot.addChildNode(model)
-        if animated {
+        if animateSwitch {
             slot.opacity = 0
             slot.scale = SCNVector3(0.7, 0.7, 0.7)
-            let settle = SCNAction.scale(to: 1, duration: 0.36)
+            let settle = SCNAction.scale(to: 1, duration: 0.5)
             settle.timingMode = .easeOut
-            slot.runAction(.sequence([.wait(duration: 0.2), .group([settle, .fadeIn(duration: 0.26)])]))
+            slot.runAction(.group([settle, .fadeIn(duration: 0.28)]), forKey: "heroEntrance")
             if let carrier = root.childNode(withName: "orbitCarrier", recursively: true) {
                 let boost = SCNAction.customAction(duration: 0.56) { node, elapsed in
                     node.action(forKey: "revolution")?.speed = 1 + sin(.pi * elapsed / 0.56)
@@ -115,6 +122,28 @@ extension SapphireHeroBuilder {
             }
         }
         root.addChildNode(slot)
+    }
+
+    static func finishTransition(in root: SCNNode) {
+        root.childNode(withName: "departingHero", recursively: false)?.removeFromParentNode()
+        if let slot = root.childNodes.first(where: { $0.name?.hasPrefix("hero-") == true }),
+           slot.action(forKey: "heroEntrance") != nil {
+            slot.removeAction(forKey: "heroEntrance")
+            slot.opacity = 1
+            slot.scale = SCNVector3(1, 1, 1)
+        }
+        if let carrier = root.childNode(withName: "orbitCarrier", recursively: true),
+           carrier.action(forKey: "switchPulse") != nil {
+            carrier.removeAction(forKey: "switchPulse")
+            carrier.action(forKey: "revolution")?.speed = 1
+        }
+    }
+
+    static func applyCover(_ cover: UIImage?, in root: SCNNode) {
+        guard let slot = root.childNode(withName: "hero-" + SapphireHeroKind.cinema.rawValue, recursively: false),
+              let face = slot.childNode(withName: "cinemaScreen", recursively: true)?.geometry?.firstMaterial else { return }
+        let art = cover ?? sunset
+        if (face.diffuse.contents as? UIImage) !== art { face.diffuse.contents = art }
     }
 
     private static func glass(_ geometry: SCNGeometry, _ color: UIColor, _ position: SCNVector3,
@@ -366,7 +395,9 @@ struct SapphireHeroScene: View {
             if quality == .still {
                 SapphireStillHero(kind: kind)
             } else if quality == .frozen {
-                SapphireHeroFrozenFrame(kind: kind).id(kind)
+                SapphireHeroFrozenFrame(kind: kind, cover: coverURL == thumbnail ? cover : nil)
+                    .id(kind)
+                    .id(thumbnail)
             } else {
                 SapphireHeroStage(quality: quality, running: active && visible && isActiveTab && phase == .active,
                                   pulse: pulse, taps: taps, tapPoint: tapPoint, kind: kind,
@@ -382,7 +413,8 @@ struct SapphireHeroScene: View {
             }
         }
         .background {
-            if kind == .cinema, quality.animates, visible, active, isActiveTab, phase == .active,
+            if kind == .cinema, quality != .still, !lowPower, thermal != .serious,
+               visible, active, isActiveTab, phase == .active,
                let url = thumbnail, url.scheme?.lowercased() == "https", coverURL != url {
                 AsyncImage(url: url) { result in
                     if let image = result.image {
@@ -470,6 +502,13 @@ enum SapphireRimProjection {
 /// moving under Reduce Motion even with the scene paused.
 private struct SapphireHeroFrozenFrame: View {
     let kind: SapphireHeroKind
+    let cover: UIImage?
+
+    private struct SnapshotKey: Equatable {
+        let size: CGSize
+        let scale: CGFloat
+        let artwork: ObjectIdentifier?
+    }
     @Environment(\.displayScale) private var displayScale
     @State private var frame: UIImage?
 
@@ -477,13 +516,17 @@ private struct SapphireHeroFrozenFrame: View {
         GeometryReader { proxy in
             Color.clear
                 .overlay { if let frame { Image(uiImage: frame).resizable() } }
-                .task(id: proxy.size) { frame = render(size: proxy.size) }
+                .task(id: SnapshotKey(size: proxy.size, scale: displayScale, artwork: cover.map { ObjectIdentifier($0) })) {
+                    guard !Task.isCancelled else { return }
+                    frame = render(size: proxy.size)
+                }
         }
     }
 
     private func render(size: CGSize) -> UIImage? {
         guard size.width > 1, size.height > 1 else { return nil }
         let scene = SapphireHeroBuilder.makeScene(particles: 0, quality: .frozen, kind: kind)
+        if kind == .cinema { SapphireHeroBuilder.applyCover(cover, in: scene.rootNode) }
         scene.isPaused = true
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = scene
@@ -532,11 +575,8 @@ private struct SapphireHeroStage: UIViewRepresentable {
                 coordinator.kind = kind
                 if animate { coordinator.ripple(at: nil, strong: true, quality: quality) }
             }
-            if kind == .cinema, let slot = root.childNode(withName: "hero-" + kind.rawValue, recursively: false),
-               let face = slot.childNode(withName: "cinemaScreen", recursively: true)?.geometry?.firstMaterial {
-                let art = cover ?? SapphireHeroBuilder.sunset
-                if (face.diffuse.contents as? UIImage) !== art { face.diffuse.contents = art }
-            }
+            if !animate { SapphireHeroBuilder.finishTransition(in: root) }
+            if kind == .cinema { SapphireHeroBuilder.applyCover(cover, in: root) }
         }
         view.preferredFramesPerSecond = quality == .full ? 60 : 30
         view.scene?.isPaused = !animate

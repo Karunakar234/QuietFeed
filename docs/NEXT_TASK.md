@@ -1,5 +1,9 @@
 # Next Task
 
+## Home transitions and frozen artwork (2026-12-30)
+
+Rapidly switch Home categories on iPhone, interrupt a fade by opening a provider and return. Check Watch artwork with Reduce Motion and Low Power Mode. Run SapphireCategorySceneTests and inspect glass lighting on device.
+
 ## Cinematic glass (2026-12-30)
 
 On iPhone, compare all four live scenes and their frozen versions with the grid. Inspect the whale rim, Watch cover changes, headphone lenses and bubble highlights for clipping or white glare. Run SapphireCategorySceneTests.

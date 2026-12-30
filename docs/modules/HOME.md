@@ -1,5 +1,9 @@
 # Home
 
+## Home transitions and frozen artwork (2026-12-30)
+
+Home fades the two models together for 280 ms. Another selection during that fade settles immediately. Pausing clears outgoing nodes. Frozen Watch uses the same artwork material as live Watch. Low Power Mode and serious thermal pressure prevent new cover requests.
+
 ## Cinematic glass (2026-12-30)
 
 The shared crystal shader uses directional highlights with cyan and rose edge tints. Watch applies a separate surface finish to the artwork face so changing the cover preserves the reflection.
