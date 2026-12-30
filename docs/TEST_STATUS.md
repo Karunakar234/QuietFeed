@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen panel lifetime (2026-12-30)
+
+Both focused Node fullscreen suites passed 116 tests, including ten new cases. Eight stale-panel cases failed on the prior commit. Node syntax and whitespace checks passed. Native builds and device tests remain pending.
+
 ## Fullscreen playback changes during gestures (2026-12-30)
 
 Ran node --test Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js. All 106 tests passed after the 15 new cases reproduced the issues on the previous revision. Node syntax and whitespace checks passed. Native device and Swift checks remain pending.

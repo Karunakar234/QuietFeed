@@ -356,7 +356,7 @@
           if (name === 'seeking' && hint && !down && !first && !boosted) return;
           resetTaps();
         });
-      for (const name of ['blur','pagehide','orientationchange','resize']) window.addEventListener(name, resetTaps);
+      for (const name of ['blur','pagehide','popstate','orientationchange','resize']) window.addEventListener(name, resetTaps);
     }
 
     // The app's rotate button follows the provider's controls: while presented, the visibility of
@@ -440,6 +440,7 @@
     for (const name of ['fullscreenchange','visibilitychange','enterpictureinpicture','emptied','loadstart'])
       document.addEventListener(name, clearJumps, true);
     window.addEventListener('pagehide', clearJumps);
+    window.addEventListener('popstate', clearJumps);
     document.addEventListener('timeupdate', function (event) {
       const v = presentedVideo();
       if (!v || event.target !== v || v.seeking) return;
@@ -472,9 +473,20 @@
       return v.isConnected && v.currentSrc && !v.error ? v : null;
     }
     // A scrub is bound to one presentation and media resource. Never pass a media URL to Swift.
-    let binding, serial = 0;
+    // Reloading the same URL must not restart the identifier sequence at one.
+    // Keep each identifier exactly representable by both JavaScript and Swift Int.
+    function nextPanelID() {
+      const words = window.crypto.getRandomValues(new Uint32Array(2));
+      return 1 + (words[0] & 0xfffff) * 4294967296 + words[1];
+    }
+    let binding = null;
+    function invalidatePanel() {
+      binding = null;
+      return null;
+    }
+    for (const name of ['pagehide','popstate']) window.addEventListener(name, invalidatePanel);
     for (const name of ['fullscreenchange','emptied','loadstart','enterpictureinpicture','visibilitychange'])
-      document.addEventListener(name, () => { binding = null; }, true);
+      document.addEventListener(name, invalidatePanel, true);
     // A provider transport action supersedes the panel snapshot even when the
     // source stays the same. Ignore unrelated media elsewhere on the page.
     for (const name of ['play','pause','seeking','ended','error'])
@@ -484,22 +496,29 @@
     function timeline(v) {
       if (!v || !v.currentSrc || !v.isConnected || v.error || v.seeking || document.hidden ||
           document.pictureInPictureElement || location.pathname !== '/watch' ||
-          v.closest('.ad-showing,.ad-interrupting') || activeElement.querySelector('[aria-modal="true"],dialog[open]')) return null;
+          v.closest('.ad-showing,.ad-interrupting') || activeElement.querySelector('[aria-modal="true"],dialog[open]')) return invalidatePanel();
       const live = !!v.closest('.ytp-live') || v.duration === Infinity;
       const ranges = v.seekable;
       for (let i = 0; i < ranges.length; i++) {
         const start = ranges.start(i), end = live ? ranges.end(i) : Math.min(v.duration, ranges.end(i));
         if (!(Number.isFinite(start) && Number.isFinite(end) && end > start &&
               start >= 0 && start <= v.currentTime && v.currentTime <= end)) continue;
-        if (!binding || binding.video !== v || binding.source !== v.currentSrc || binding.page !== location.href)
-          binding = {video:v, source:v.currentSrc, page:location.href, id:++serial};
+        // An advancing DVR window can overlap the previous one. A discontinuity
+        // must not carry a pending Go Live command into a different interval.
+        if (!binding || binding.video !== v || binding.source !== v.currentSrc ||
+            binding.page !== location.href || binding.live !== live ||
+            start >= binding.end || end <= binding.start) {
+          binding = {video:v, source:v.currentSrc, page:location.href, live, id:nextPanelID()};
+        }
+        binding.start = start;
+        binding.end = end;
         let buffered = v.currentTime;
         for (let j = 0; j < v.buffered.length; j++)
           if (v.buffered.start(j) <= v.currentTime && v.buffered.end(j) >= v.currentTime)
             buffered = Math.min(end, v.buffered.end(j));
         return {id:binding.id, start, end, buffered, live, edge:live && i === ranges.length - 1};
       }
-      return null;
+      return invalidatePanel();
     }
     // Only offer tracks exposed by the current HTML video. No page scraping or network requests.
     const trackIDs = new WeakMap();
@@ -595,7 +614,7 @@
         // Missing values stay null and the app shows nothing for them.
         info: function (panelOpen) {
           var v = presentedVideo();
-          if (!v) return null;
+          if (!v) return invalidatePanel();
           var clean = function (text) {
             var value = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
             return value || null;

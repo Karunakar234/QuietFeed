@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen panel lifetime (2026-12-30)
+
+YouTube in-window playback rejects old panel commands across same-URL reloads, history traversal, loss of a valid player and disjoint DVR intervals. Overlapping live windows retain the current interaction.
+
 ## Fullscreen playback changes during gestures (2026-12-30)
 
 Fullscreen precision seeks now use a single request per snapshot. Provider transport events invalidate stale requests and delayed gestures. Both web adapters give up temporary speed ownership when the provider changes the rate.

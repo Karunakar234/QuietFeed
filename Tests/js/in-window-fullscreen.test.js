@@ -651,3 +651,82 @@ test('a hold survives its own rate event and yields permanently to a provider ov
   p.pointer('pointerup',400);
   assert.equal(v.playbackRate,2);
 });
+
+test('same URL reload cannot inherit a seek or caption selection from the old document', async t => {
+  const old = await watch(t), current = await watch(t);
+  for (const p of [old,current]) {
+    Object.defineProperty(p.video,'textTracks',{value:[{kind:'captions',label:'English',mode:'disabled'}]});
+  }
+  const before = old.window.__quietfeedInWindowFullscreen.info(true);
+  const api = current.window.__quietfeedInWindowFullscreen;
+  const request = {id:before.timeline.id,page:before.page};
+  assert.equal(api.precisionSeek({...request,time:90}),false);
+  const fresh = api.info(true);
+  assert.ok(Number.isSafeInteger(fresh.timeline.id) && fresh.timeline.id > 0);
+  assert.equal(api.selectTrack({...request,kind:'captions',track:before.extras.captions[0].id}),false);
+  assert.equal(current.video.textTracks[0].mode,'disabled');
+  assert.equal(current.video.currentTime,50);
+  assert.equal(api.precisionSeek({...request,id:fresh.timeline.id,time:80}),true);
+});
+
+for (const transition of ['pagehide','popstate','missing ranges','temporary ad','competing video','live switch','DVR discontinuity']) {
+  test('expired fullscreen panel cannot move playback after ' + transition, async t => {
+    const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+    const v = p.video;
+    if (transition === 'DVR discontinuity') v.duration = Infinity;
+    const {timeline,page} = api.info(true);
+    if (transition === 'pagehide' || transition === 'popstate') p.window.dispatchEvent(new p.window.Event(transition));
+    if (transition === 'missing ranges') {
+      const previous = v.seekable;
+      v.seekable = {length:0};
+      assert.equal(api.info(true).timeline,null);
+      v.seekable = previous;
+    }
+    if (transition === 'temporary ad') {
+      p.movie.classList.add('ad-showing');
+      assert.equal(api.info(true).timeline,null);
+      p.movie.classList.remove('ad-showing');
+    }
+    if (transition === 'competing video') {
+      const extra = p.doc.createElement('video');
+      p.player.append(extra);
+      assert.equal(api.info(true),null);
+      extra.remove();
+    }
+    if (transition === 'live switch') v.duration = Infinity;
+    if (transition === 'DVR discontinuity') {
+      v.seekable = {length:1,start:()=>300,end:()=>450};
+      v.currentTime = 350;
+    }
+    const before = v.currentTime;
+    assert.equal(api.precisionSeek({id:timeline.id,page,time:70,edge:timeline.edge}),false);
+    assert.equal(v.currentTime,before);
+    const next = api.info(true).timeline;
+    assert.notEqual(next.id,timeline.id);
+    assert.equal(api.precisionSeek({id:next.id,page,time:next.start+1}),true);
+  });
+}
+
+test('overlapping DVR updates retain the current gesture and follow its moving edge', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  p.video.duration = Infinity;
+  const {timeline,page} = api.info(true);
+  p.video.seekable = {length:1,start:()=>15,end:()=>130};
+  assert.equal(api.info(true).timeline.id,timeline.id);
+  assert.equal(api.precisionSeek({id:timeline.id,page,edge:true}),true);
+  assert.equal(p.video.currentTime,129.75);
+});
+
+test('history traversal clears a delayed seek and restores an active hold', async t => {
+  const p = await watch(t);
+  p.tap(650); p.tap(650);
+  p.window.dispatchEvent(new p.window.Event('popstate'));
+  p.tick(400);
+  assert.equal(p.video.currentTime,50);
+  Object.defineProperty(p.video,'paused',{value:false});
+  p.window.__quietfeedInWindowFullscreen.configure({skip:10,hold:true});
+  p.pointer('pointerdown',400); p.tick(600);
+  assert.equal(p.video.playbackRate,2);
+  p.window.dispatchEvent(new p.window.Event('popstate'));
+  assert.equal(p.video.playbackRate,1);
+});

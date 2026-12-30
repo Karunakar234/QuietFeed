@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen panel lifetime (2026-12-30)
+
+On iPhone, check precision seeking and track selection across reloads and Back navigation. Test a live window that advances while dragging and a separate DVR interval after a stream change. Run PlayerPresentationTests and continue the device checks below.
+
 ## Fullscreen playback changes during gestures (2026-12-30)
 
 Use a physical iPhone to seek while the provider pauses or changes position, adjust a horizontal seek by less than half a second and change speed during a hold. Confirm the newest action wins. Continue with the native checks below.

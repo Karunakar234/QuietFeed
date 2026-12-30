@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen panel lifetime (2026-12-30)
+
+Each timeline uses a positive JavaScript-safe integer identifier independent of URL and document counters. Panel requests require a matching identifier and page. A missing eligible video, unavailable range, change of live status or nonoverlapping interval invalidates it. Overlapping DVR updates preserve the binding and Go Live uses the latest edge.
+
 ## Fullscreen playback changes during gestures (2026-12-30)
 
 The precision panel consumes the current timeline identifier before assigning currentTime. Playback transitions and seeks invalidate the identifier even if the same video remains open. Temporary speed holds claim ownership before setting the rate, accept their own 2× event and yield if a different speed arrives. Horizontal seek feedback retains fractional seconds.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen panel lifetime (2026-12-30)
+
+Prevented stale fullscreen seek and track actions after reload or changes in media availability. History traversal also resets delayed gestures, speed holds and Undo Seek.
+
 ## Fullscreen playback changes during gestures (2026-12-30)
 
 Preserved fractional horizontal seek adjustments and prevented stale fullscreen requests from overriding newer playback actions. Added 15 regression cases.
