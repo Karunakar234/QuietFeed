@@ -1,5 +1,9 @@
 # Home
 
+## 3D Preview visibility and cover art (2026-12-30)
+
+3D Preview uses Home power and motion tiers. Automatic movement requires an active visible stage, permission for motion, VoiceOver off and no manual pause. Watch uses a 16:9 crop of the selected thumbnail and keeps the full image in Artwork mode.
+
 ## Home scene lifecycle (2026-12-30)
 
 Frozen frames use the visible Home state, rounded display pixels and cover identity. They coalesce resize updates, cap the longest edge at 1600 pixels and release hidden snapshots on memory warnings. Pausing invalidates queued motion updates and cancels tap resets.

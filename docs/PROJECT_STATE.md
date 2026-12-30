@@ -1,5 +1,9 @@
 # Project State
 
+## 3D Preview visibility and cover art (2026-12-30)
+
+3D Preview now pauses automatic motion offscreen and uses selected Watch artwork. Device checks remain pending.
+
 ## Home scene lifecycle (2026-12-30)
 
 Frozen hero snapshots now follow Home visibility and reuse matching frames. Camera resets cancel on pause and subsequent taps. Device checks are pending.

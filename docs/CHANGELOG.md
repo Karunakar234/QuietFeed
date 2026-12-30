@@ -1,5 +1,9 @@
 # Development Changelog
 
+## 3D Preview visibility and cover art (2026-12-30)
+
+Paused offscreen 3D previews, preserved manual rotation under motion restrictions and applied selected Watch artwork to the preview screen.
+
 ## Home scene lifecycle (2026-12-30)
 
 Avoided hidden frozen renders and stale camera resets. Added snapshot sizing and visibility test cases.

@@ -324,6 +324,19 @@ struct SapphirePreviewButton: View {
     }
 }
 
+/// Keep manual rotation available independently of automatic motion.
+struct SapphirePreviewActivity {
+    let quality: SapphireHeroQuality
+    let active: Bool
+    let visible: Bool
+    let voiceOver: Bool
+    let paused: Bool
+
+    var presented: Bool { active && visible }
+    var offersMotion: Bool { quality.animates && !voiceOver }
+    var spins: Bool { presented && offersMotion && !paused }
+}
+
 struct SapphirePreviewSheet: View {
     let preview: SapphirePreview
     @Environment(\.dismiss) private var dismiss
@@ -339,7 +352,17 @@ struct SapphirePreviewSheet: View {
     @State private var cover: UIImage?
     @State private var showingModel = true
 
-    private var allowSpin: Bool { !reduceMotion && !voiceOver && !reducedEffects }
+    @State private var visible = false
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var thermal = ProcessInfo.processInfo.thermalState
+    @State private var cinemaCover: UIImage?
+
+    private var activity: SapphirePreviewActivity {
+        let quality = SapphireHeroQuality.current(reducedEffects: reducedEffects, reduceMotion: reduceMotion,
+                                                 lowPower: lowPower, thermal: thermal)
+        return SapphirePreviewActivity(quality: quality, active: phase == .active, visible: visible,
+                                       voiceOver: voiceOver, paused: paused)
+    }
 
     var body: some View {
         NavigationStack {
@@ -359,13 +382,18 @@ struct SapphirePreviewSheet: View {
                             SapphireStage(whale: useModel && preview.whale, headphones: useModel && preview.headphones,
                                           sceneModel: useModel ? preview.exhibit : nil,
                                           heroKind: useModel ? preview.heroKind : nil, artwork: cover ?? UIImage(named: preview.artwork),
-                                          yaw: angle, pitch: pitch, spin: allowSpin && !paused && phase == .active)
+                                          cinemaCover: cinemaCover, yaw: angle, pitch: pitch, activity: activity)
                                 .id(useModel)
                                 .id(resetRevision)
                         }
                         .background(RadialGradient(colors: [Color.indigo, Color(red: 0.04, green: 0.06, blue: 0.22)],
                                                    center: .center, startRadius: 4, endRadius: 280))
                         .clipShape(RoundedRectangle(cornerRadius: 28))
+                        .onScrollVisibilityChange(threshold: 0.05) { visible = $0 }
+                        .onChange(of: activity.presented) { _, presented in
+                            if !presented { start = nil }
+                        }
+                        .onChange(of: useModel) { _, _ in start = nil }
                         .contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 3)
                             .onChanged { value in
@@ -381,7 +409,7 @@ struct SapphirePreviewSheet: View {
                     Text("Drag to rotate").font(.subheadline)
                     HStack(spacing: 20) {
                         Button("Rotate left", systemImage: "rotate.left") { paused = true; angle -= .pi / 6 }
-                        if allowSpin {
+                        if activity.offersMotion {
                             Button(paused ? "Animate" : "Pause motion", systemImage: paused ? "play.fill" : "pause.fill") {
                                 paused.toggle()
                             }
@@ -390,6 +418,7 @@ struct SapphirePreviewSheet: View {
                     }
                     .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
                     Button("Reset view") {
+                        start = nil
                         angle = 0
                         pitch = -0.35
                         paused = true
@@ -411,10 +440,15 @@ struct SapphirePreviewSheet: View {
             }
             .overlay {
                 // Reuse the thumbnail URL already used by the history card. Only rasterize the image.
-                if let url = preview.thumbnail, url.scheme?.lowercased() == "https", cover == nil {
+                if activity.presented, let url = preview.thumbnail, url.scheme?.lowercased() == "https", cover == nil {
                     AsyncImage(url: url) { phase in
                         if let image = phase.image {
                             Color.clear.task { @MainActor in
+                                guard !Task.isCancelled else { return }
+                                if preview.heroKind == .cinema {
+                                    let wide = image.resizable().scaledToFill().frame(width: 960, height: 540).clipped()
+                                    cinemaCover = ImageRenderer(content: wide).uiImage
+                                }
                                 let art = image.resizable().scaledToFit().frame(width: 960, height: 600)
                                     .background(Color.indigo)
                                 cover = ImageRenderer(content: art).uiImage
@@ -425,6 +459,16 @@ struct SapphirePreviewSheet: View {
                 }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            thermal = ProcessInfo.processInfo.thermalState
+        }
+        .onDisappear {
+            visible = false
+            start = nil
+        }
     }
 }
 
@@ -434,9 +478,10 @@ private struct SapphireStage: UIViewRepresentable {
     let sceneModel: SapphireExhibit?
     let heroKind: SapphireHeroKind?
     let artwork: UIImage?
+    let cinemaCover: UIImage?
     let yaw: Double
     let pitch: Double
-    let spin: Bool
+    let activity: SapphirePreviewActivity
 
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView(frame: .zero)
@@ -444,6 +489,7 @@ private struct SapphireStage: UIViewRepresentable {
         view.isOpaque = false
         view.isUserInteractionEnabled = false
         view.preferredFramesPerSecond = 30
+        view.rendersContinuously = false
         view.antialiasingMode = .multisampling2X
         let scene = SCNScene()
         view.scene = scene
@@ -531,12 +577,20 @@ private struct SapphireStage: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {
         guard let mount = view.scene?.rootNode.childNode(withName: "mount", recursively: false),
               let exhibit = mount.childNode(withName: "exhibit", recursively: false) else { return }
+        let spin = activity.spins
+        view.scene?.isPaused = !spin
+        view.isPlaying = spin
+        guard activity.presented else { return }
         mount.eulerAngles = SCNVector3(Float(pitch), Float(yaw), 0)
+        if heroKind == .cinema,
+           let face = exhibit.childNode(withName: "cinemaScreen", recursively: true)?.geometry?.firstMaterial {
+            let art = cinemaCover ?? SapphireHeroBuilder.sunset
+            if (face.diffuse.contents as? UIImage) !== art { face.diffuse.contents = art }
+        }
         if let material = exhibit.childNode(withName: "media", recursively: false)?.geometry?.firstMaterial,
            (material.diffuse.contents as? UIImage) !== artwork {
             material.diffuse.contents = artwork
         }
-        view.scene?.isPaused = !spin
         if spin && exhibit.action(forKey: "float") == nil {
             let turn = SCNAction.rotateBy(x: 0, y: whale ? 0.58 : 0.38, z: 0, duration: 2.4)
             turn.timingMode = .easeInEaseOut
@@ -549,7 +603,6 @@ private struct SapphireStage: UIViewRepresentable {
         }
         // Pausing preserves the exhibit's presentation transform. Dragging
         // rotates the independent mount. Only Reset rebuilds the stage.
-        view.isPlaying = spin
         view.setNeedsDisplay()
     }
 

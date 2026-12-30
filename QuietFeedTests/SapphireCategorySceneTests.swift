@@ -6,6 +6,20 @@ import Testing
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func previewMotionRespectsVisibilityPowerAndManualPause() {
+        for quality in [SapphireHeroQuality.full, .balanced, .frozen, .still] {
+            for flags in 0..<16 {
+                let state = SapphirePreviewActivity(quality: quality, active: flags & 1 != 0,
+                                                    visible: flags & 2 != 0, voiceOver: flags & 4 != 0,
+                                                    paused: flags & 8 != 0)
+                let permitsMotion = quality == .full || quality == .balanced
+                #expect(state.spins == (flags == 3 && permitsMotion))
+                #expect(state.presented == (flags & 3 == 3))
+                #expect(state.offersMotion == (permitsMotion && flags & 4 == 0))
+            }
+        }
+    }
+
     @Test func snapshotsRequireVisibilityAndReuseMatchingPixels() throws {
         let phone = CGSize(width: 390, height: 248)
         #expect(SapphireSnapshotKey(size: phone, scale: 3, cover: nil, presented: false) == nil)

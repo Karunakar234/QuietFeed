@@ -1,5 +1,9 @@
 # Next Task
 
+## 3D Preview visibility and cover art (2026-12-30)
+
+On iPhone and iPad, open Watch 3D Preview from a resume card. Check the selected cover and Artwork picker, pause manually, scroll away and return, then toggle Low Power Mode and Reduce Motion. Verify manual rotation and run SapphireCategorySceneTests.
+
 ## Home scene lifecycle (2026-12-30)
 
 On iPhone and iPad, enable Reduce Motion, open a provider, rotate and return. Check artwork, repeated taps and app backgrounding. Run SapphireCategorySceneTests and compare glass lighting to the design grid.
