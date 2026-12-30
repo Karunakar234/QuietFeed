@@ -178,6 +178,17 @@
       return !!end && end.id === id && end.page === location.href && video &&
         end.owner === activeMedia && end.source === video.currentSrc && !!queueEligible(video);
     };
+    window.__quietfeedReplayEnded = async function (id) {
+      if (!window.__quietfeedQueueReady(id) || document.hidden) return false;
+      const video = activeMedia.deref();
+      if (!video.seekable.length || video.seekable.start(0) > 0 || video.seekable.end(0) <= 0) return false;
+      queueEnd = null;
+      try {
+        video.currentTime = 0;
+        await video.play();
+        return true;
+      } catch (_) { return false; }
+    };
   }
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
   // Match the ID-after-marker form used by WatchLaterHandoff. The

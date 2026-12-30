@@ -1,5 +1,9 @@
 # Media Library
 
+## YouTube playlists and repeat (2026-12-30)
+
+My Playlists stores ordered, deduplicated YouTube video IDs and display fields in Account.youtubePlaylistsData. URLs are rebuilt from validated IDs. A failed save restores the previous playlist data. This local collection is separate from provider playlists and the Watch Later archive.
+
 ## My Moments (2026-12-30)
 
 My Moments reads the active YouTube account’s existing data field. It accepts the legacy key-to-seconds map and writes an array of keys, seconds, optional titles and labels on edit. Older app versions cannot read the new format. Search stays local. Missing titles fall back to Watch Later and permitted active-account history. Playback rebuilds and validates a YouTube watch URL from the key before passing the saved second to PlayerSession.

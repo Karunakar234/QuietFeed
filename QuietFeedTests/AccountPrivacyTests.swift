@@ -359,3 +359,47 @@ import UIKit
         #expect(LocalSearch.queuePicks(cards: [b], queue: [b], library: [], pinned: ["@second"]).isEmpty)
     }
 }
+
+@MainActor @Suite struct YouTubePlaylistTests {
+    private func card(_ id: String) throws -> WebModel.QueueCard {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=" + id + "&si=discard"))
+        return WebModel.QueueCard(id: "youtube:video:" + id, title: id, url: url)
+    }
+
+    @Test func playlistStoresCleanUniqueVideosInOrderOnOneAccount() throws {
+        let a = try card("a1234567890")
+        let b = try card("b1234567890")
+        var list = YouTubePlaylist(id: UUID(), name: "Study", items: [])
+        list.append([a, b, a, try card("invalid")])
+        let owner = Account(platformID: "youtube", label: "Main")
+        owner.youtubePlaylistsData = try JSONEncoder().encode([list])
+        let saved = try owner.youtubePlaylists()
+        let restored = try #require(saved.first)
+        let cards = restored.items.compactMap { $0.card }
+        #expect(cards.map { $0.id } == [a.id, b.id])
+        #expect(cards.first?.url.absoluteString == "https://m.youtube.com/watch?v=a1234567890")
+        let other = Account(platformID: "youtube", label: "Other")
+        let otherLists = try other.youtubePlaylists()
+        #expect(otherLists.isEmpty)
+    }
+
+    @Test func repeatRotatesWithoutSkippingOrDuplicatingTheCurrentVideo() throws {
+        let a = try card("a1234567890")
+        let b = try card("b1234567890")
+        let c = try card("c1234567890")
+        let mode = YouTubeRepeat.all
+        var queue = mode.consuming(a, in: [a,b,c])
+        var playing = a
+        for expected in [b,c,a,b] {
+            let next = try #require(mode.next(in: queue, current: playing))
+            #expect(next.id == expected.id)
+            queue = mode.consuming(next, in: queue, completed: playing.id)
+            #expect(Set(queue.map { $0.id }).count == 3)
+            playing = next
+        }
+        #expect(mode.next(in: [a], current: a)?.id == a.id)
+        #expect(YouTubeRepeat.one.next(in: [b,c], current: a)?.id == a.id)
+        #expect(YouTubeRepeat.off.next(in: [a], current: a) == nil)
+        #expect(YouTubeRepeat.off.next(in: [a,b], current: a)?.id == b.id)
+    }
+}

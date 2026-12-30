@@ -2059,3 +2059,24 @@ for (const change of ['route', 'source', 'hidden', 'other playing', 'pagehide', 
     assert.equal(plays, change === 'unchanged' ? 1 : 0);
   });
 }
+
+for (const reason of ['eligible','wrong token','navigation','source','ad','other player','hidden','no start','denied']) {
+  test('repeat one checks completed media and consumes its token once — '+reason, async t=>{
+    const {w,first,second,finish}=queueFixture(t);
+    const token=finish();
+    Object.defineProperty(w.document,'hidden',{value:reason==='hidden'});
+    Object.defineProperty(first,'seekable',{value:{length:1,start:()=>reason==='no start'?5:0,end:()=>90}});
+    let calls=0;
+    first.play=async()=>{ calls++; if(reason==='denied') throw Error('declined'); };
+    if(reason==='navigation') w.history.pushState({},'','/watch?v=other');
+    if(reason==='source') first.currentSrc='blob:next';
+    if(reason==='ad') first.parentElement.className='ad-showing';
+    if(reason==='other player') second.paused=false;
+    const id=reason==='wrong token'?'stale':token;
+    assert.equal(await w.__quietfeedReplayEnded(id),reason==='eligible');
+    assert.equal(await w.__quietfeedReplayEnded(id),false);
+    const attempted=['eligible','denied'].includes(reason);
+    assert.equal(calls,attempted?1:0);
+    assert.equal(first.currentTime,attempted?0:90);
+  });
+}

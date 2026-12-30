@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube playlists and repeat (2026-12-30)
+
+27 focused replay and queue checks passed. The wider Node run with --test-force-exit reported 1,562 passes. Swift playlist order and storage tests, existing-store migration and device playback remain unverified.
+
 ## YouTube result filters (2026-12-30)
 
 59 focused Node checks passed. The broader run with --test-force-exit reported 1,560 passes including search extraction, ownership, YouTube, playback and Sapphire suites. Swift filter tests and live iPhone behavior remain unverified.

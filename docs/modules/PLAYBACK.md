@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube playlists and repeat (2026-12-30)
+
+My Playlists starts a session queue from saved watch IDs. Shuffle changes the playback copy only. Repeat All rotates selected cards to the tail. Repeat One rechecks the completed video and seekable start, consumes the completion token once and asks the same player to restart. Automatic actions keep the five-second foreground countdown, sleep deadline, owner and page checks. Provider autoplay may win and playback may require a tap.
+
 ## YouTube Creators (2026-12-30)
 
 Creators reads rendered links on supported YouTube pages when opened or refreshed. Channel shortcuts rebuild mobile URLs from validated handles or channel IDs. Provider subscriptions open in the existing web view. Pins use the active account’s optional pinnedCreatorsData field and never issue subscription commands. For You promotes matches by handle or ID among the current page’s eligible videos. A handle and a channel ID for the same creator may remain distinct.

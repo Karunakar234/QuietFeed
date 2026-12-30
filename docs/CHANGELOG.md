@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube playlists and repeat (2026-12-30)
+
+Added local playlist creation, queue additions, rename, reorder, removal and delete. Play and Shuffle start foreground autoplay with optional repeat. Replacing a nonempty queue requires confirmation.
+
 ## YouTube result filters (2026-12-30)
 
 Added local YouTube result filtering, refresh after scrolling, direct opening and Up Next actions. Hidden Shorts remain excluded.

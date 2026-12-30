@@ -2051,6 +2051,16 @@ final class WebModel: NSObject {
         }
     }
 
+    func replayEndedYouTubeVideo(_ token: String, page: URL) async -> Bool {
+        guard platform.id == "youtube", queueCompletion == token, webView.url == page,
+              !hasShutdown, !isParkedForAudioRecovery, isApplicationActive, !systemAudioInterruptionActive,
+              activeTab == nil, !isVideoFullscreen, !isPictureInPictureActive, !Task.isCancelled else { return false }
+        let result = try? await webView.callAsyncJavaScript(
+            "return await window.__quietfeedReplayEnded?.(token);",
+            arguments: ["token": token], in: nil, contentWorld: .page)
+        return result as? Bool == true
+    }
+
     func canAdvanceYouTubeQueue(_ token: String, page: URL) async -> Bool {
         func stillCurrent() -> Bool {
             platform.id == "youtube" && queueCompletion == token && webView.url == page &&

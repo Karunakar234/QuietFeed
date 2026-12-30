@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube playlists and repeat (2026-12-30)
+
+Run YouTubePlaylistTests in Xcode and upgrade an existing installation. Check saved order, account switching, shuffle, repeat modes, countdown cancellation, sleep timer expiry and provider autoplay on iPhone and iPad.
+
 ## YouTube result filters (2026-12-30)
 
 Run YouTubeResultFilterTests in Xcode. Verify Filter Results on live mobile YouTube with different languages, missing metadata, Hide Shorts, long scrolls, VoiceOver, Back, queue changes and account switching.

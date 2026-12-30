@@ -102,6 +102,13 @@ final class Account {
     var isActive: Bool
     var createdAt: Date
 
+    var youtubePlaylistsData: Data?
+
+    func youtubePlaylists() throws -> [YouTubePlaylist] {
+        guard platformID == "youtube", let data = youtubePlaylistsData else { return [] }
+        return try JSONDecoder().decode([YouTubePlaylist].self, from: data)
+    }
+
     var pinnedCreatorsData: Data?
 
     var pinnedCreators: [YouTubeCreator] {

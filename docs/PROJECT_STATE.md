@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube playlists and repeat (2026-12-30)
+
+YouTube Up Next now offers My Playlists, queue shuffle, Repeat One and Repeat All. Local playlists belong to the active account and do not change YouTube subscriptions or playlists.
+
 ## YouTube result filters (2026-12-30)
 
 YouTube search result pages offer Filter Results through Search and the page menu. Viewers can narrow loaded results by type, duration, upload date, title or creator and queue regular videos without leaving results.

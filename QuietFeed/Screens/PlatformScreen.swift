@@ -128,6 +128,7 @@ struct PlatformScreen: View {
     @State private var videoQueue: [WebModel.QueueCard] = []
     @State private var personalizedQueue = false
     @State private var autoAdvanceQueue = false
+    @State private var queueRepeat = YouTubeRepeat.off
     @State private var pendingNext: QueueAdvance?
     @State private var queueSeconds = 5
 
@@ -137,6 +138,8 @@ struct PlatformScreen: View {
         let generation: Int
         let page: URL
         let next: WebModel.QueueCard
+        let current: WebModel.QueueCard
+        let mode: YouTubeRepeat
     }
     @State private var playerNotice: String?
     @State private var dockState: WebModel.MusicState?
@@ -534,11 +537,16 @@ struct PlatformScreen: View {
             .overlay { queueCountdown }
             .onChange(of: model?.queueCompletion) { _, token in
                 pendingNext = nil
-                guard let token, let model, let page = model.currentURL, let first = videoQueue.first,
-                      let current = WatchLaterLinkValidator.validate(page, platforms: [platform]),
-                      current.hasStableContentID, current.canonicalKey != first.id else { return }
+                guard let token, let model, let page = model.currentURL,
+                      let link = WatchLaterLinkValidator.validate(page, platforms: [platform]),
+                      link.hasStableContentID else { return }
+                let current = WebModel.QueueCard(id: link.canonicalKey,
+                    title: SavedVideoTitle.pageTitle(model.webView?.title, platformName: "YouTube") ?? "Current video",
+                    url: link.url)
+                guard let next = queueRepeat.next(in: videoQueue, current: current) else { return }
                 let request = QueueAdvance(token: token, owner: ObjectIdentifier(model),
-                    generation: session.playbackSnapshot.generation, page: page, next: first)
+                    generation: session.playbackSnapshot.generation, page: page, next: next,
+                    current: current, mode: queueRepeat)
                 guard canShowNext(request) else { return }
                 queueSeconds = 5
                 pendingNext = request
@@ -1195,6 +1203,7 @@ struct PlatformScreen: View {
             showCreators = false
             showResultFilters = false
             autoAdvanceQueue = false
+            queueRepeat = .off
             pendingNext = nil
             queueCards = []
             showQueue = false
@@ -1856,7 +1865,8 @@ struct PlatformScreen: View {
               let model, ObjectIdentifier(model) == request.owner, model.currentURL == request.page,
               model.queueCompletion == request.token, model.activeTab == nil,
               !model.isPictureInPictureActive, !model.isVideoFullscreen,
-              videoQueue.first?.id == request.next.id else { return false }
+              request.mode == queueRepeat,
+              queueRepeat.next(in: videoQueue, current: request.current)?.id == request.next.id else { return false }
         return session.sleepDeadline.map { $0 > Date.now } ?? true
     }
 
@@ -1866,6 +1876,9 @@ struct PlatformScreen: View {
             VStack(alignment: .leading, spacing: Space.s12) {
                 Text(seconds == 0 ? "Checking playback…" : seconds == 1 ? "Up next in 1 second" : "Up next in \(seconds) seconds")
                     .font(.caption.weight(.semibold)).monospacedDigit()
+                if request.current.id == request.next.id {
+                    Label("Repeat video", systemImage: "repeat.1").font(.caption)
+                }
                 queueLabel(request.next)
                 HStack {
                     Button("Cancel") { pendingNext = nil }
@@ -1899,9 +1912,16 @@ struct PlatformScreen: View {
                 guard let model, pendingNext?.token == request.token, canShowNext(request) else { return }
                 let ready = await model.canAdvanceYouTubeQueue(request.token, page: request.page)
                 guard !Task.isCancelled, pendingNext?.token == request.token else { return }
+                guard ready, canShowNext(request) else { pendingNext = nil; return }
+                if request.next.id == request.current.id {
+                    let replayed = await model.replayEndedYouTubeVideo(request.token, page: request.page)
+                    guard !Task.isCancelled, pendingNext?.token == request.token else { return }
+                    pendingNext = nil
+                    if !replayed && canShowNext(request) { playerNotice = "Tap Play on YouTube to replay this video." }
+                    return
+                }
                 pendingNext = nil
-                guard ready, canShowNext(request) else { return }
-                videoQueue.removeFirst()
+                videoQueue = queueRepeat.consuming(request.next, in: videoQueue, completed: request.current.id)
                 model.open(request.next.url)
             }
         }
@@ -1948,7 +1968,27 @@ struct PlatformScreen: View {
         NavigationStack {
             List {
                 Section {
+                    if let owner = model?.dataStoreID {
+                        NavigationLink {
+                            YouTubePlaylists(owner: owner, queue: videoQueue) { cards, repeatPlaylist in
+                                guard let model, model.dataStoreID == owner, session.activeDataStoreID == owner,
+                                      showQueue, model.activeTab == nil, let first = cards.first else { return }
+                                autoAdvanceQueue = true
+                                queueRepeat = repeatPlaylist ? .all : .off
+                                videoQueue = queueRepeat.consuming(first, in: cards)
+                                showQueue = false
+                                model.open(first.url)
+                            }.id(owner)
+                        } label: { Label("My Playlists", systemImage: "music.note.list") }
+                    }
                     Toggle("Autoplay queued videos", isOn: $autoAdvanceQueue)
+                    if autoAdvanceQueue {
+                        Picker("Repeat", selection: $queueRepeat) {
+                            ForEach(YouTubeRepeat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                    }
+                    Button("Shuffle queue", systemImage: "shuffle") { videoQueue.shuffle() }
+                        .disabled(videoQueue.count < 2)
                 } footer: {
                     Text("When a video ends on the open watch page, you have five seconds to cancel. YouTube’s own autoplay may start first.")
                 }
@@ -1978,7 +2018,11 @@ struct PlatformScreen: View {
                                 queueHint = "Connect and return to YouTube to play this video."
                                 return
                             }
-                            videoQueue.removeAll { $0.id == video.id }
+                            guard !(focus.isActive && focus.blocksPlatforms) else {
+                                queueHint = "Focus Mode is blocking playback."
+                                return
+                            }
+                            videoQueue = (autoAdvanceQueue ? queueRepeat : .off).consuming(video, in: videoQueue)
                             showQueue = false
                             model.open(video.url)
                         } label: {

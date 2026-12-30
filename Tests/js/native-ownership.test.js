@@ -25,13 +25,14 @@ test('YouTube countdown rechecks ownership after WebKit and preserves the queue 
   for (const guard of ['autoAdvanceQueue', 'scenePhase == .active', 'connectivity.isOnline',
     '!session.isMinimized', '!model.isPictureInPictureActive', '!model.isVideoFullscreen',
     'session.sleepDeadline', 'focus.blocksPlatforms', 'ObjectIdentifier(model) == request.owner',
-    'videoQueue.first?.id == request.next.id', 'session.playbackSnapshot.generation == request.generation']) {
+    'queueRepeat.next(in: videoQueue, current: request.current)?.id == request.next.id', 'request.mode == queueRepeat', 'session.playbackSnapshot.generation == request.generation']) {
     assert.ok(ui.includes(guard), guard);
   }
   assert.match(ui, /Button\("Cancel"\) \{ pendingNext = nil \}/);
   assert.match(ui, /seconds\(4\)[^]*pendingNext = nil/);
-  assert.match(ui, /await model.canAdvanceYouTubeQueue[^]*!Task.isCancelled, pendingNext\?\.token == request.token[^]*guard ready, canShowNext\(request\) else \{ return \}\s+videoQueue.removeFirst\(\)\s+model.open/);
-  assert.equal(ui.match(/videoQueue\.removeFirst/g).length, 1);
+  assert.match(ui, /await model.canAdvanceYouTubeQueue[^]*!Task.isCancelled, pendingNext\?\.token == request.token[^]*guard ready, canShowNext\(request\) else \{ pendingNext = nil; return \}/);
+  assert.match(ui, /guard ready, canShowNext[^]*if request.next.id == request.current.id[^]*await model.replayEndedYouTubeVideo[^]*return\s+\}\s+pendingNext = nil\s+videoQueue = queueRepeat.consuming[^]*model.open\(request.next.url\)/);
+  assert.equal(ui.match(/videoQueue = queueRepeat.consuming/g).length, 1);
   const bridge = body(webModel, 'func canAdvanceYouTubeQueue(', 'func youtubeQueueCards(');
   assert.match(bridge, /guard stillCurrent\(\)[^]*await webView.callAsyncJavaScript[^]*return stillCurrent\(\)/);
   assert.match(body(webModel, 'func pauseForListeningBreak()', 'func park('), /queueCompletion = nil/);
@@ -533,4 +534,15 @@ test('YouTube result filtering uses the active results document and queues witho
   assert.match(panel,/connectivity.isOnline[^]*focus.blocksPlatforms[^]*model.open\(url\)/);
   assert.match(panel,/!queue.contains[^]*queue.append/);
   assert.doesNotMatch(panel.slice(panel.indexOf('queue.append')), /model.open|trackSearchLaunch/);
+});
+
+test('saved playlists verify account ownership, require queue replacement consent and restore failed writes',()=>{
+  const view=read('QuietFeed/Screens/YouTubePlaylists.swift');
+  assert.match(view,/session.activeDataStoreID == owner[^]*!session.cleanupPlatformIDs.contains\("youtube"\)/);
+  assert.match(view,/try account.youtubePlaylists\(\)[^]*try context.save\(\)[^]*account.youtubePlaylistsData = previous/);
+  assert.match(view,/if queue.isEmpty \{ play\(cards\) \} else \{ pending = cards \}/);
+  assert.match(view,/Button\("Replace and play"\) \{ play\(cards\) \}/);
+  assert.match(view,/connectivity.isOnline[^]*focus.blocksPlatforms[^]*start\(cards, repeatPlaylist\)/);
+  assert.match(view,/WebModel.QueueCard.validID\(id\)[^]*https:\/\/m.youtube.com\/watch/);
+  assert.match(platformScreen,/queueRepeat = .off\s+pendingNext = nil/);
 });
