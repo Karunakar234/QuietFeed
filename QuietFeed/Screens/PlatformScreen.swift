@@ -1755,6 +1755,7 @@ struct PlatformScreen: View {
             if let state = await model?.musicState() {
                 guard session.isMinimized, dockState == nil else { return }
                 dockState = state
+                accessibilityFocus = .miniPlayer
                 return
             }
         }

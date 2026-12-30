@@ -139,6 +139,12 @@ test('QF-ACCESS footer badges are announced as unread counts', () => {
   assert.match(footer, /return badge > 99 \? "99 or more unread" : "\\\(badge\) unread"/);
 });
 
+test('QF-ACCESS restored music dock moves focus to recovered controls', () => {
+  const method = body(platformScreen, 'private func adoptRestoredMusicDock()', '\n    private func expand()');
+  assert.match(method, /dockState = state/);
+  assert.match(method, /accessibilityFocus = \.miniPlayer/);
+});
+
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {
   const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');

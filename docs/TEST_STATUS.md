@@ -1,5 +1,9 @@
 # Test Status
 
+## Accessible restored music focus (2026-12-29)
+
+When a retained music page successfully rebuilds its mini-player dock, QuietFeed now moves accessibility focus to the recovered controls. If recovery fails and the page expands, the existing browser-controls focus path remains unchanged. Source-level coverage added; native VoiceOver recovery remains pending.
+
 ## Accessible immersive corner state (2026-12-29)
 
 The edge-to-edge Close control now announces its current semantic corner in addition to exposing the “Move to next corner” action. Source-level coverage added; native VoiceOver execution remains pending.

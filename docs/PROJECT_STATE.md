@@ -1,5 +1,9 @@
 # Project State
 
+## Accessible restored music focus (2026-12-29)
+
+Restored music playback now returns VoiceOver focus to the recovered mini-player controls instead of leaving focus on the closed provider page.
+
 ## Accessible immersive corner state (2026-12-29)
 
 Immersive navigation now reports whether the Close control is at the top/bottom leading/trailing corner before a person repositions it with VoiceOver or Switch Control.
