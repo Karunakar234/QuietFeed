@@ -1015,9 +1015,15 @@ struct PlatformScreen: View {
                 } else if minimized { glassEdge(cornerRadius: Radius.md) }
             }
             .shadow(color: minimized ? Shadow.pop.color : .clear, radius: Shadow.pop.radius, y: Shadow.pop.y)
-            // A restored dock waits briefly for its track (adoptRestoredMusicDock). Until then show
-            // nothing rather than a clipped slice of the page; audio is unaffected.
+            // Hide the clipped provider page while keeping the recovery controls interactive.
             .opacity(docked && dockState == nil ? 0 : 1)
+            .overlay {
+                if docked && dockState == nil {
+                    restoringMusicControls(width: window.dock.width)
+                        .task(id: restoreKey) { await adoptRestoredMusicDock() }
+                        .task(id: restoreKey) { await expireMusicRestore() }
+                }
+            }
             .position(docked
                       ? window.dockCenter
                       : minimized
@@ -1150,11 +1156,6 @@ struct PlatformScreen: View {
         }
         .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
             session.setPictureInPicture(active)
-        }
-        // Music restored into the dock after another provider closes (PlayerSession.close) arrives
-        // already minimized, without the track state the dock needs for its controls.
-        .task(id: session.isMinimized ? model.map { ObjectIdentifier($0) } : nil) {
-            await adoptRestoredMusicDock()
         }
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
@@ -1810,15 +1811,62 @@ struct PlatformScreen: View {
         }
     }
 
+    private struct RestoreKey: Equatable {
+        let owner: ObjectIdentifier?
+        let generation: Int
+    }
+
+    private var restoreKey: RestoreKey? {
+        guard scenePhase == .active, session.isMinimized, dockState == nil,
+              session.platform?.id == platform.id else { return nil }
+        return RestoreKey(owner: model.map { ObjectIdentifier($0) },
+                          generation: session.playbackSnapshot.generation)
+    }
+
+    private func restoringMusicControls(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            Button(action: expand) {
+                HStack {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").accessibilityHidden(true)
+                    if width >= 260 {
+                        Text("Opening music controls").font(.subheadline).lineLimit(2)
+                        ProgressView().accessibilityHidden(true)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Expand \(platform.name)")
+            .accessibilityValue("Opening music controls")
+            .accessibilityAction(named: "Close music player") { close() }
+            if width >= 2 * Layout.minTap {
+                Button(action: close) {
+                    Image(systemName: "xmark").frame(width: Layout.minTap, height: Layout.minTap)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Close music player")
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .modifier(MusicDockSurface(accent: PlatformAccentProvider.color(for: platform.id)))
+    }
+
+    // A separate task can still expand the page if WebKit never returns from musicState().
+    private func expireMusicRestore() async {
+        guard let key = restoreKey else { return }
+        do { try await Task.sleep(for: RestoredMusicDockPolicy.foregroundTimeout) } catch { return }
+        guard !Task.isCancelled, restoreKey == key else { return }
+        expand()
+    }
+
     /// Fills in the dock for music that `PlayerSession` restored straight into the mini-player.
     /// Bounded: if the player never reports a track, open the page instead of leaving a dock
     /// with no controls, matching "Shrink to Mini Player", which also requires a track.
     private func adoptRestoredMusicDock() async {
-        guard musicProvider, session.isMinimized, dockState == nil else { return }
-        let generation = session.playbackSnapshot.generation
+        guard musicProvider, let key = restoreKey else { return }
         func stillRestoring() -> Bool {
-            !Task.isCancelled && session.isMinimized && dockState == nil &&
-                session.platform?.id == platform.id && session.playbackSnapshot.generation == generation
+            !Task.isCancelled && restoreKey == key
         }
         for attempt in 0..<RestoredMusicDockPolicy.maxAttempts {
             if attempt > 0 {

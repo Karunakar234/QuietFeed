@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Music dock restoration (2026-12-29)
+
+Added visible recovery controls and a separate deadline for stalled track requests. Both tasks check the active player and playback generation before updating the UI.
+
 ## Stalled music skips (2026-12-29)
 
 Open the provider page if a music skip or its first refresh hangs. QuietFeed does not repeat the skip.

@@ -1,5 +1,9 @@
 # Test Status
 
+## Music dock restoration (2026-12-29)
+
+89 checks passed across native ownership, playback continuity, Sapphire Home and bundled scripts. Source checks cover task independence, controls and session guards. The Swift timing assertions and device scenarios remain unrun.
+
 ## Stalled music skips (2026-12-29)
 
 Linux working changes based on `2cddda7`. All 88 Node checks passed with zero skips across native-ownership, playback-continuity, sapphire-home and bundled-scripts. The timer checks inspect Swift source. Xcode and device timing checks remain pending.

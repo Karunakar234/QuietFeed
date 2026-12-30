@@ -113,6 +113,7 @@ enum PlaybackContinuity {
 /// Keeping the retry budget here makes the restore contract deterministic and testable instead
 /// of leaving timing and fallback rules embedded in the view.
 enum RestoredMusicDockPolicy {
+    static let foregroundTimeout: Duration = .seconds(4)
     static let maxAttempts = 5
     static let retryDelayMilliseconds = 600
 

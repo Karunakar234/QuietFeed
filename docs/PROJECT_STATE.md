@@ -1,5 +1,9 @@
 # Project State
 
+## Music dock restoration (2026-12-29)
+
+When another provider closes, the returning music player offers Expand and Close while fetching track details. A four-second foreground timeout opens the page if the provider stalls. Changing the player or returning from the background starts a fresh window.
+
 ## Stalled music skips (2026-12-29)
 
 A stalled dock skip now falls back to the provider page after four uninterrupted foreground seconds. Live WebKit timing remains unverified.

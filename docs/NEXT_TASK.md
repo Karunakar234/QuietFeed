@@ -1,5 +1,9 @@
 # Next Task
 
+## Music dock restoration (2026-12-29)
+
+Close a second provider over minimized music on iPhone. Hold the first track response beyond four seconds and verify one expansion. Repeat with early recovery, manual Close, manual Expand, account switching and backgrounding. Check VoiceOver and narrow widths. A late response must never reopen a closed player.
+
 ## Stalled music skips (2026-12-29)
 
 In Xcode, delay the skip response and then the first inspection independently. Check expansion after four foreground seconds, no duplicate skip, and no late expansion after recovery, account change, or manual expansion. Repeat after backgrounding.

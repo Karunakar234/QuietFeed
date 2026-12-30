@@ -26,7 +26,7 @@ Leaving minimized mode requests focus on the mounted header or immersive Close b
 
 Recovery checks cancellation, session generation and model identity after inspection. The dock requests focus on appearance using Play/Pause or, at narrow widths, the Music controls menu. Ordinary metadata refreshes leave focus alone.
 
-Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives already minimized, without `dockState`. `PlatformScreen.adoptRestoredMusicDock` fetches it (5 tries, about 600 ms apart). While it waits, the dock is invisible. If no track is reported, the page expands. The docked `WebViewContainer` keeps its full-page size, but `isInteractive: false` sets `isUserInteractionEnabled = false`, so it can't take taps outside the dock.
+Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives minimized without `dockState`. The recovery panel offers Expand and Close while `PlatformScreen.adoptRestoredMusicDock` fetches the track (five attempts, 600 ms between requests). The page expands after the final miss or after four uninterrupted foreground seconds, whichever comes first. A separate task enforces the deadline even if WebKit never replies. Both tasks restart when the owner or playback generation changes and stop when the panel disappears or the scene becomes inactive. The full-size docked `WebViewContainer` has interaction disabled so it cannot take taps outside the dock.
 
 ## QF-247 — Playback continuity after interruptions (2026-12-24)
 

@@ -235,10 +235,23 @@ test('QF-ACCESS restored music dock moves focus to recovered controls', () => {
   assert.doesNotMatch(method, /videoMiniFocused|closeFocusRequest/);
 });
 
+test('music restoration offers manual controls and an independent fallback for hung requests', () => {
+  const controls = body(platformScreen, 'private func restoringMusicControls(', 'private func expireMusicRestore()');
+  assert.match(controls, /Button\(action: expand\)/);
+  assert.match(controls, /Button\(action: close\)/);
+  assert.match(controls, /\.accessibilityAction\(named: "Close music player"\)/);
+  assert.match(platformScreen, /restoringMusicControls\(width: window\.dock\.width\)\s*\.task\(id: restoreKey\) \{ await adoptRestoredMusicDock\(\) \}\s*\.task\(id: restoreKey\) \{ await expireMusicRestore\(\) \}/);
+  const timeout = body(platformScreen, 'private func expireMusicRestore()', 'private func adoptRestoredMusicDock()');
+  assert.match(timeout, /guard let key = restoreKey[\s\S]*Task\.sleep\(for: RestoredMusicDockPolicy\.foregroundTimeout\)[\s\S]*guard !Task\.isCancelled, restoreKey == key else \{ return \}\s*expand\(\)/);
+  assert.doesNotMatch(timeout, /musicState\(|playerCommand\(/);
+});
+
 test('restored music rejects stale results before showing controls or expanding', () => {
+  const key = body(platformScreen, 'private var restoreKey:', 'private func restoringMusicControls(');
+  assert.match(key, /scenePhase == \.active, session\.isMinimized, dockState == nil,\s*session\.platform\?\.id == platform\.id/);
+  assert.match(key, /owner: model\.map \{ ObjectIdentifier\(\$0\) \},\s*generation: session\.playbackSnapshot\.generation/);
   const method = body(platformScreen, 'private func adoptRestoredMusicDock()', '\n    private func expand()');
-  assert.match(method, /!Task\.isCancelled && session\.isMinimized && dockState == nil/);
-  assert.match(method, /session\.playbackSnapshot\.generation == generation/);
+  assert.match(method, /!Task\.isCancelled && restoreKey == key/);
   assert.match(method, /await owner\.musicState\(\)\s*guard stillRestoring\(\), model === owner else \{ return \}\s*if let state \{\s*dockState = state/);
   assert.match(method, /if stillRestoring\(\), RestoredMusicDockPolicy\.shouldExpand/);
 });
