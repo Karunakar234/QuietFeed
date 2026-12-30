@@ -4,6 +4,14 @@
 
 RoundedContent marks Instagram feed posts and their media frames. It clips cards and fits media wider than the inset frame. Dialogs, nested posts, Reels, Stories, Direct and account routes are excluded. Only fixtures with stubbed bounding rects check this so far; live Instagram markup and device rendering are unverified.
 
+## Home category holograms (2026-12-29)
+
+Home uses a whale, cinema screen, headphones and conversation bubbles for its four categories. Visual and performance checks on iPhone and iPad are pending.
+
+## Stalled interruption recovery (2026-12-29)
+
+YouTube and YouTube Music stop waiting for unresolved play requests after four seconds of page timer time. A paused player falls back to manual Play. Buffering and replacement players retain control of their own status.
+
 ## Interruption retries (2026-12-29)
 
 YouTube and YouTube Music now check the original player, page and media source between interruption retries. A changed player ends recovery without sending it a play request or a paused update.

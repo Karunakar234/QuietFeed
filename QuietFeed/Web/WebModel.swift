@@ -1507,6 +1507,7 @@ final class WebModel: NSObject {
                       !self.systemAudioInterruptionActive, self.webView.url == interruptedURL else { return }
                 let result = PlaybackContinuity.AttemptResult(scriptResult: raw)
                 guard result != .superseded else { return }
+                guard result != .pending else { return }
                 if result == .playing {
                     self.diagnostics.record(.resumeSucceeded)
                     return

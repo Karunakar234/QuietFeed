@@ -30,6 +30,53 @@ function media(el, {paused = true, src = 'blob:https://music.youtube.com/1', end
 const run = (w, attempt = 0, recoveryID = 'first') =>
   w.eval('(async function(recoveryID, attempt, hasRetry){' + script + '})')(recoveryID, attempt, attempt < 2);
 
+for (const [scenario, expected] of [
+  ['paused', 'timedOut'], ['buffering', 'pending'], ['changed source', 'superseded'],
+  ['navigation', 'superseded'], ['competing player', 'superseded']
+]) {
+  test(`unsettled play stops waiting without a retry when ${scenario}`, async () => {
+    const w = page('<audio></audio>');
+    try {
+      const el = w.document.querySelector('audio');
+      const state = media(el);
+      let expire, rejectLate, cleared;
+      w.setTimeout = (callback, delay) => {
+        assert.equal(delay, 4000);
+        expire = callback;
+        return 42;
+      };
+      w.clearTimeout = id => { cleared = id; };
+      el.play = () => new Promise((_, reject) => { state.plays++; rejectLate = reject; });
+      const result = run(w);
+      if (scenario === 'buffering') state.paused = false;
+      if (scenario === 'changed source') Object.defineProperty(el, 'currentSrc', {value: 'blob:new'});
+      if (scenario === 'navigation') w.history.pushState({}, '', '/watch?v=new');
+      if (scenario === 'competing player') media(w.document.body.appendChild(w.document.createElement('video')));
+      expire();
+      assert.equal(await result, expected);
+      assert.equal(cleared, 42);
+      rejectLate(new Error('late refusal'));
+      await Promise.resolve();
+      assert.equal(await run(w, 1), 'superseded');
+      assert.equal(state.plays, 1);
+    } finally { w.close(); }
+  });
+}
+
+test('prompt play success and rejection both cancel the deadline', async () => {
+  for (const playOutcome of ['resolve', 'reject']) {
+    const w = page('<video></video>');
+    try {
+      media(w.document.querySelector('video'), {playOutcome});
+      let cleared;
+      w.setTimeout = () => 12;
+      w.clearTimeout = id => { cleared = id; };
+      assert.equal(await run(w), playOutcome === 'resolve' ? 'playing' : 'rejected');
+      assert.equal(cleared, 12);
+    } finally { w.close(); }
+  }
+});
+
 test('the last rejection leaves no retry for a fourth play request', async () => {
   const w = page('<audio></audio>');
   try {

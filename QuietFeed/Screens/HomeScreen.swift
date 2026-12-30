@@ -212,23 +212,29 @@ struct HomeScreen: View {
             .accessibilityAddTraits(.isHeader)
     }
 
+    #if os(iOS)
+    private var heroKind: SapphireHeroKind {
+        switch channel {
+        case .all: .whale
+        case .watch: .cinema
+        case .listen: .headphones
+        case .social: .conversation
+        }
+    }
+    #endif
+
     @ViewBuilder private func heroArtwork(_ item: PlaybackHistoryItem?) -> some View {
         #if os(iOS)
-        if liveWhale, channel == .watch,
-           let scene = SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") {
-            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse, exhibit: scene)
+        if liveWhale {
+            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse,
+                              kind: heroKind, thumbnail: channel == .watch ? item?.thumbnailURL : nil)
                 .aspectRatio(1.3, contentMode: .fit)
                 .clipped()
-        } else if liveWhale && channel == .listen {
-            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse, headphones: true)
-                .aspectRatio(1.3, contentMode: .fit)
-                .clipped()
-        } else if liveWhale {
-            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse)
-                .aspectRatio(1.3, contentMode: .fit)
-                .clipped()
+                .sensoryFeedback(.selection, trigger: channel)
         } else {
-            cinematicWhale
+            SapphireStillHero(kind: heroKind)
+                .aspectRatio(1.3, contentMode: .fit)
+                .clipped()
         }
         #else
         cinematicWhale
@@ -238,8 +244,8 @@ struct HomeScreen: View {
     #if os(iOS)
     private func presentHeroPreview(_ item: PlaybackHistoryItem?) {
         preview3D = SapphirePreview(title: item?.title ?? "Sapphire", artwork: "SapphireHero",
-                                    thumbnail: item?.thumbnailURL, whale: true, headphones: channel == .listen,
-                                    exhibit: channel == .watch ? SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") : nil)
+                                    thumbnail: item?.thumbnailURL, whale: channel == .all,
+                                    headphones: channel == .listen, heroKind: heroKind)
     }
     #endif
 

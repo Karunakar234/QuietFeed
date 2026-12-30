@@ -4,6 +4,14 @@
 
 Instagram feed posts are now one clipped card: 12px gutters, 22px corners, 14px spacing, a sapphire hairline and a pearl surface on light pages. The post's media frame is found by geometry and inset 8px with 16px corners. Media that Instagram laid out at a wider pixel width is scaled to the frame with CSS zoom instead of bleeding or cropping. The generic card, tile and artwork rules no longer stack inside these posts, and `__quietfeedInstagramCards.audit()` reports card and media bounds.
 
+## Home category holograms (2026-12-29)
+
+Kept the SceneKit environment mounted across Home category switches and matched the 3D preview to the selected sculpture. Added scene selection and interruption tests.
+
+## Stalled interruption recovery (2026-12-29)
+
+Added a four-second deadline to each interruption play attempt. An unresolved request cannot trigger a duplicate automatic retry.
+
 ## Interruption retries (2026-12-29)
 
 Bound post-interruption retries to one recovery ID and consecutive attempts on the same media element. The final rejection clears the retry marker.

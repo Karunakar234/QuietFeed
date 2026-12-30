@@ -1,5 +1,9 @@
 # Home
 
+## Home category holograms (2026-12-29)
+
+HomeScreen maps each category to SapphireHeroKind independently of the provider. Watch uses the selected history thumbnail when available over HTTPS and a locally drawn sunset otherwise. Listen uses decorative bars. The shared stage replaces just the active sculpture and bounds outgoing nodes during rapid changes. Reduce Motion uses a frozen frame. Critical thermal state and disabled effects use static art. Provider cards keep their own previews.
+
 ## Adaptive Sapphire Home (2026-12-27)
 
 `SapphireViewport` reads the hosting window. Phone landscape uses a split hero and launcher at 640 pt or wider. Tablets show eight shortcuts and three cards from 700 pt wide and 520 pt tall. Landscape windows at least 960 × 580 pt use the shared navigation actions in a sidebar. Narrow windows and accessibility text sizes use the stacked layout. Recently played uses visible audio history for enabled apps. The 3D Preview button and highlight menu open the same scene.

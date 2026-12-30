@@ -4,6 +4,14 @@
 
 On iPhone (portrait and landscape) and iPad (both orientations and Split View), open the Instagram home feed signed in. In Web Inspector run `__quietfeedInstagramCards.audit()` after scrolling through single photos, portrait, landscape and square images, carousels, inline video, suggested and sponsored posts. Expect `[]`. Check carousel swipe, double-tap like, video play and fullscreen, the post menu, comments, share and save. Check that the last post scrolls fully above the footer and there is no horizontal scrolling. If the frame lands on the wrong element or a carousel scales wrongly, capture the sanitized post structure (no URLs or names) and adjust `frameFor`. Record results in TEST_STATUS.md.
 
+## Home category holograms (2026-12-29)
+
+Verify Home on iPhone and iPad. Switch categories rapidly, open each 3D preview, rotate, toggle Reduce Motion and Low Power Mode, then launch a provider and return. Check artwork, scrolling, frame pacing and memory. Run SapphireCategorySceneTests in Xcode.
+
+## Stalled interruption recovery (2026-12-29)
+
+On iPhone, delay a play promise after a call. Verify one request, a manual Play fallback when paused, and no false pause while buffering. Repeat with the screen locked and after returning to the app. Check how long WebKit suspends the page timer.
+
 ## Interruption retries (2026-12-29)
 
 On iPhone, interrupt YouTube Music with a call or another app. After a rejected resume, switch tracks before the next attempt and confirm the replacement stays under user control. Repeat without switching to check normal recovery.
