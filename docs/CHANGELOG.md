@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Music dock refresh after skips (2026-12-29)
+
+Refresh the dock after Previous or Next and discard taps received during the skip transition.
+
 ## Seeking across track changes (2026-12-29)
 
 Discard unfinished YouTube Music seeks when Previous or Next is pressed, even while the old track details remain visible.

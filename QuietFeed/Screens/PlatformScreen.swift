@@ -119,6 +119,13 @@ struct PlatformScreen: View {
     @State private var videoQueue: [QueuedVideo] = []
     @State private var playerNotice: String?
     @State private var dockState: WebModel.MusicState?
+    private enum DockSkipPhase { case ready, sending, refreshing }
+    @State private var dockSkipPhase = DockSkipPhase.ready
+    @State private var dockRefreshRevision = 0
+    private struct DockRefreshKey: Equatable {
+        let phase: ScenePhase
+        let revision: Int
+    }
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
     @AccessibilityFocusState private var videoMiniFocused: Bool
@@ -984,7 +991,9 @@ struct PlatformScreen: View {
             .overlay {
                 if docked, let dockState {
                     MusicDock(state: dockState, platformID: platform.id, window: window, expand: expand, close: close, command: playerCommand)
-                        .task(id: scenePhase) { await refreshDock() }
+                        .task(id: DockRefreshKey(phase: scenePhase, revision: dockRefreshRevision)) {
+                            await refreshDock()
+                        }
                 }
             }
             .background(minimized ? Theme.color.bg : .clear)
@@ -1142,6 +1151,8 @@ struct PlatformScreen: View {
             // this view's tap handler. Always restore the page on every expansion path.
             if !minimized {
                 dockState = nil
+                dockSkipPhase = .ready
+                dockRefreshRevision &+= 1
                 if !musicProvider { model?.setMiniPlayerMode(false) }
                 // The expanded view is mounted now, including when Home reopened the provider.
                 if session.platform?.id == platform.id, scenePhase == .active,
@@ -1622,10 +1633,27 @@ struct PlatformScreen: View {
     private func playerCommand(_ action: WebModel.PlayerAction, _ value: Double = 0, _ token: String = "") {
         guard let model else { return }
         let generation = session.playbackSnapshot.generation
+        let revision = dockRefreshRevision
+        let fromDock = !token.isEmpty
+        let skipsTrack = fromDock && (action == .previous || action == .next)
         Task { @MainActor in
             guard session.playbackSnapshot.generation == generation, self.model === model else { return }
+            if fromDock {
+                guard session.isMinimized, dockState?.token == token,
+                      revision == dockRefreshRevision, dockSkipPhase == .ready else { return }
+                if skipsTrack { dockSkipPhase = .sending }
+            }
             let result = await model.playerAction(action, value: value, token: token)
             guard session.playbackSnapshot.generation == generation, self.model === model else { return }
+            if fromDock {
+                guard session.isMinimized, revision == dockRefreshRevision else { return }
+                if skipsTrack {
+                    // Restart the existing poll immediately. Never replay an old tap on the new track.
+                    dockSkipPhase = result == "ok" ? .refreshing : .ready
+                    dockRefreshRevision &+= 1
+                }
+                guard dockState?.token == token else { return }
+            }
             if result != "ok" {
                 playerNotice = "This control is unavailable on the current page. Open the provider’s player or library and try again."
             }
@@ -1635,13 +1663,16 @@ struct PlatformScreen: View {
     private func refreshDock() async {
         guard let model, scenePhase == .active else { return }
         let generation = session.playbackSnapshot.generation
+        let revision = dockRefreshRevision
         var misses = 0
         while !Task.isCancelled && session.isMinimized && scenePhase == .active {
             let state = await model.musicState()
             guard !Task.isCancelled, self.model === model, session.isMinimized,
+                  revision == dockRefreshRevision, dockSkipPhase != .sending, scenePhase == .active,
                   session.playbackSnapshot.generation == generation else { return }
             if let state {
                 dockState = state
+                dockSkipPhase = .ready
                 misses = 0
             } else {
                 misses += 1

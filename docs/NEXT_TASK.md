@@ -1,5 +1,9 @@
 # Next Task
 
+## Music dock refresh after skips (2026-12-29)
+
+On iPhone, skip in the music dock and immediately tap Pause or Next. Verify no duplicate action or stale alert, then check Pause after refresh. Expand during a skip and verify the next minimization works.
+
 ## Seeking across track changes (2026-12-29)
 
 On iPhone, drag the YouTube Music seek slider and use another finger to press Next or Previous. Release the slider and check the replacement track keeps its position. After the dock refreshes, verify a new seek works.

@@ -1,5 +1,9 @@
 # Test Status
 
+## Music dock refresh after skips (2026-12-29)
+
+Linux working changes based on `ce67b2c`. Node ran search-media-bridge, native-ownership, playback-continuity and bundled-scripts. All 919 passed with zero skips. Swift checks inspect source. Native execution and live playback remain pending.
+
 ## Seeking across track changes (2026-12-29)
 
 Linux, working changes based on `00b6a26`. Both stale seek fixtures failed before the fix and passed afterward. Node ran search-media-bridge, native-ownership, playback-continuity and bundled-scripts with 918 passed, zero failed or skipped. Swift coverage is source-only. Live iPhone testing is pending.

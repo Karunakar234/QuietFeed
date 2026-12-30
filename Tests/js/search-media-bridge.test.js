@@ -974,12 +974,19 @@ for (const skip of ['previous','next']) {
     assert.equal(await command(w,service,missing,0,original),null);
     assert.equal(await inspect(),original);
     assert.equal(await command(w,service,skip,0,original),'ok');
+    let lateClicks=0;
+    bar.addEventListener('click',()=>lateClicks++);
+    assert.equal(await command(w,service,'toggle',0,original),null);
+    assert.equal(await command(w,service,skip,0,original),null);
     assert.equal(await command(w,service,'seek',90,original),null);
+    assert.equal(lateClicks,0);
     assert.equal(video.currentTime,0);
     const fresh=await inspect();
     assert.notEqual(fresh,original);
     assert.equal(await command(w,service,'seek',32,fresh),'ok');
     assert.equal(video.currentTime,32);
+    assert.equal(await command(w,service,'toggle',0,fresh),'ok');
+    assert.equal(lateClicks,1);
   });
 }
 

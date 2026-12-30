@@ -112,6 +112,17 @@ test('QF-ACCESS music dock exposes current play state to assistive controls', ()
   assert.match(play, /accessibilityHint\(state\.playing \? "Double-tap to pause" : "Double-tap to play"\)/);
 });
 
+test('dock skips block overlapping commands and restart the existing inspection task', () => {
+  const send = body(platformScreen, 'private func playerCommand(', 'private func refreshDock()');
+  assert.match(send, /dockState\?\.token == token,[\s\S]*dockSkipPhase == \.ready[\s\S]*dockSkipPhase = \.sending[\s\S]*await model\.playerAction/);
+  assert.match(send, /dockSkipPhase = result == "ok" \? \.refreshing : \.ready\s*dockRefreshRevision &\+= 1/);
+  assert.ok(platformScreen.includes('.task(id: DockRefreshKey(phase: scenePhase, revision: dockRefreshRevision))'));
+  const poll = body(platformScreen, 'private func refreshDock()', 'private var queuePanel');
+  assert.match(poll, /await model\.musicState\(\)[\s\S]*revision == dockRefreshRevision, dockSkipPhase != \.sending[\s\S]*dockState = state\s*dockSkipPhase = \.ready/);
+  const expand = body(platformScreen, '.onChange(of: session.isMinimized)', '.onChange(of: scenePhase)');
+  assert.match(expand, /dockState = nil\s*dockSkipPhase = \.ready\s*dockRefreshRevision &\+= 1/);
+});
+
 test('compact music skips respect provider availability and track ownership', () => {
   const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
   const compact = body(dock, 'if transport == .menu', 'let layout = window.stacked');

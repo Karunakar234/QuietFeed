@@ -1,5 +1,9 @@
 # Project State
 
+## Music dock refresh after skips (2026-12-29)
+
+Music dock skips now trigger an immediate inspection. Overlapping dock commands are ignored until the next successful read. Device validation is pending.
+
 ## Seeking across track changes (2026-12-29)
 
 YouTube Music now expires the previous slider token before sending a dock skip. An old slider cannot commit a different track’s pending drag. Live device verification is pending.
