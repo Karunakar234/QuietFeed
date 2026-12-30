@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen seek and hold recovery (2026-12-30)
+
+Restricted Undo Seek to the active jump and fixed temporary speed restoration after lost pointer capture. Closed simulated windows after each test so the focused suites exit normally.
+
 ## Local movies and compatible web player gestures (2026-12-30)
 
 Added Library movie inspection with delayed, cancellable previews, capability-based frame stepping and file access cleanup. Added opt-in gestures for other exposed web videos and validated YouTube chapter, caption and audio choices against the active media.

@@ -287,3 +287,12 @@ test('HTML hold restores rate on cancel, keeps a later provider choice and ignor
   p.send('pointerdown'); p.send('pointermove',300); p.advance(560);
   assert.equal(p.v.playbackRate,1.5);
 });
+
+test('HTML hold releases on early capture loss but ignores another finger', t => {
+  const p = exposedVideo(t);
+  p.enable(); p.send('pointerdown'); p.advance(560);
+  p.v.dispatchEvent(Object.assign(new p.w.Event('lostpointercapture',{bubbles:true}),{pointerId:2}));
+  assert.equal(p.v.playbackRate,2);
+  p.send('lostpointercapture');
+  assert.equal(p.v.playbackRate,1);
+});

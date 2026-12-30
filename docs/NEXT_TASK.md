@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen seek and hold recovery (2026-12-30)
+
+On iPhone test Undo Seek after autoplay, navigation, a second seek, PiP and a source swap. Interrupt a 2× hold with another touch and check normal double taps after release. Run PlayerPresentationTests and the remaining device checks below in Xcode.
+
 ## Local movies and compatible web player gestures (2026-12-30)
 
 On a Mac run PlayerPresentationTests, then verify the iOS Library movie workflow, the fullscreen device matrix and the new controls with real providers. Record actual results in TEST_STATUS.md. Check file access cleanup, interruption safety, navigation after exit and memory over 50 cycles.

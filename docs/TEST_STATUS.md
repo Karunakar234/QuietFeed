@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen seek and hold recovery (2026-12-30)
+
+Ran node --test Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js with normal process exit. All 91 passed, including 12 new cases. Node syntax and whitespace checks passed. No Xcode or physical device run.
+
 ## Local movies and compatible web player gestures (2026-12-30)
 
 Ran node --test --test-force-exit Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js. All 79 tests passed. Both shipped scripts passed node --check. git diff --check passed. No native builds, Swift test execution, CI invocation or device measurements in this pass.

@@ -318,6 +318,10 @@
         const sec = Math.floor(down.goal);
         hint.textContent = Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0') + ' · ' + factor + '×';
       });
+      // Automatic capture release after pointerup must not erase an already completed tap.
+      observe('lostpointercapture', e => {
+        if (down && down.id === e.pointerId) resetTaps();
+      });
       observe('pointerup', e => {
         if (!down) return;
         if (down.drag && down.id === e.pointerId) {
@@ -415,27 +419,38 @@
 
     // A jump of more than a minute on the presented picture (YouTube's seek bar, a chapter, the app)
     // is reported with the time it left, so the app can offer to go back. Times only.
-    var steadyTime = null, steadySource = null, ignoreNextJump = false;
+    let steady = null, undo = null, returning = null;
+    function sample(v) {
+      return {video:v, source:v.currentSrc, page:location.href, time:v.currentTime};
+    }
+    function matches(v, point) {
+      return !!point && v === point.video && v.isConnected && v.currentSrc &&
+        v.currentSrc === point.source && location.href === point.page;
+    }
+    function clearJumps() { steady = undo = returning = null; }
+    for (const name of ['fullscreenchange','visibilitychange','enterpictureinpicture','emptied','loadstart'])
+      document.addEventListener(name, clearJumps, true);
+    window.addEventListener('pagehide', clearJumps);
     document.addEventListener('timeupdate', function (event) {
-      var v = presentedVideo();
-      if (event.target !== v || v.seeking) return;
-      steadyTime = v.currentTime;
-      steadySource = v.currentSrc;
+      const v = presentedVideo();
+      if (!v || event.target !== v || v.seeking) return;
+      if (v.closest('.ad-showing,.ad-interrupting,.ytp-live')) return clearJumps();
+      steady = sample(v);
     }, true);
     document.addEventListener('seeked', function (event) {
-      var v = presentedVideo();
-      if (event.target !== v) return;
-      var from = steadyTime, sameSource = steadySource === v.currentSrc;
-      steadyTime = v.currentTime;
-      steadySource = v.currentSrc;
-      if (ignoreNextJump) { ignoreNextJump = false; return; }
-      if (from === null || !sameSource || Math.abs(v.currentTime - from) <= 60 ||
-          v.closest('.ad-showing,.ad-interrupting,.ytp-live')) return;
+      const v = presentedVideo();
+      if (!v || event.target !== v) return;
+      const prior = steady;
+      const restored = matches(v, returning) && Math.abs(v.currentTime - returning.time) < 1;
+      clearJumps();
+      if (v.closest('.ad-showing,.ad-interrupting,.ytp-live') || !Number.isFinite(v.duration)) return;
+      steady = sample(v);
+      if (restored || !matches(v, prior) || Math.abs(v.currentTime - prior.time) <= 60) return;
       try {
-        window.webkit.messageHandlers.stillfeed.postMessage({ type: 'fullscreenSeekJump', from: from, to: v.currentTime });
-      } catch (error) { /* The native bridge may not be ready during teardown. */ }
+        window.webkit.messageHandlers.stillfeed.postMessage({type:'fullscreenSeekJump', from:prior.time, to:v.currentTime});
+        undo = {...prior, expires:performance.now() + 3000};
+      } catch { /* The native bridge may be gone. */ }
     }, true);
-    document.addEventListener('fullscreenchange', function () { steadyTime = steadySource = null; ignoreNextJump = false; });
 
     // The app's entry points: full screen from a rotation or swipe, exit, and pinch fit or fill.
     // They act on the watch page's own player only and return plain values.
@@ -626,12 +641,15 @@
         // Undo seek: back to a reported time on the same picture, without offering undo again.
         undoSeek: function (seconds) {
           var v = presentedVideo();
-          if (!v || typeof seconds !== 'number' || !Number.isFinite(seconds) || !Number.isFinite(v.duration) ||
+          if (!v || !matches(v, undo) || seconds !== undo.time || performance.now() >= undo.expires ||
+              document.hidden || document.pictureInPictureElement || v.seeking || v.error ||
+              !Number.isFinite(seconds) || !Number.isFinite(v.duration) ||
               seconds < 0 || seconds >= v.duration || v.closest('.ad-showing,.ad-interrupting,.ytp-live')) return false;
           for (var i = 0; i < v.seekable.length; i++) {
             if (seconds < v.seekable.start(i) || seconds > v.seekable.end(i)) continue;
-            ignoreNextJump = true;
-            try { v.currentTime = seconds; } catch (e) { ignoreNextJump = false; return false; }
+            returning = undo;
+            undo = null;
+            try { v.currentTime = seconds; } catch (e) { returning = null; return false; }
             return true;
           }
           return false;

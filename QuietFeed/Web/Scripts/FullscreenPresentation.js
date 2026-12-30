@@ -113,6 +113,7 @@
   });
   const bodyObserver = new MutationObserver(() => update());
   const update = () => {
+    if (typeof document === "undefined") return;
     if (youtube && document.body && document.body !== watchedBody) {
       watchedBody = document.body;
       bodyObserver.disconnect();
@@ -198,6 +199,9 @@
     listen('pointerdown', startInput);
     listen('pointermove', e => { if (press && moved(e)) clearInput(); });
     listen('pointerup', finishInput);
+    listen('lostpointercapture', e => {
+      if (press && press.id === e.pointerId) clearInput();
+    });
     for (const name of ['pointercancel','visibilitychange','fullscreenchange','webkitfullscreenchange'])
       listen(name, clearInput);
     for (const name of ['play','pause','seeking','loadstart','emptied','ended','enterpictureinpicture'])

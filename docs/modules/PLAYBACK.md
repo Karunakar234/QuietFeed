@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen seek and hold recovery (2026-12-30)
+
+The in-window script retains the latest eligible jump for three seconds and accepts its original timestamp once. The video, resource and page must still match. A subsequent seek or presentation change invalidates the offer. Early pointer capture loss cancels an active hold. Implicit release after pointerup leaves completed taps intact.
+
 ## Local movies and compatible web player gestures (2026-12-30)
 
 Library options on iOS let the user open one movie in Files. The local reader uses AVPlayer and AVAssetImageGenerator only for the selected file and releases security-scoped access at teardown. It refuses concurrent provider sessions and offline audio, pauses on scene inactivity and closes on Focus, app lock or another player. Frame controls follow the ready item’s capabilities. The user selects Inspect frames to scrub with a preview. Remote pages stay in WebKit. The YouTube panel uses available chapter cues and named media tracks. No media streams are extracted.

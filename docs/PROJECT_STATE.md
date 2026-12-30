@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen seek and hold recovery (2026-12-30)
+
+In-window Undo Seek is tied to one jump, page, media element and source for three seconds. Both web gesture adapters release temporary speed on early pointer capture loss. Device confirmation remains pending.
+
 ## Local movies and compatible web player gestures (2026-12-30)
 
 Library options now open local movies for private frame inspection on iOS. Compatible HTML players can opt into hold and seek fallbacks. The iPhone YouTube panel adds chapter markers and available track menus, plus optional center double-tap and horizontal seeking. Native build and device validation remain open.

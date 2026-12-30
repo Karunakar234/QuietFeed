@@ -3,6 +3,13 @@ const assert = require('node:assert/strict');
 const { JSDOM } = require('jsdom');
 const { bundledScript } = require('./bundled-script');
 
+// Each simulated presentation owns a visibility timer. Tear it down even on assertion failure.
+const openWindows = new Set();
+test.afterEach(() => {
+  for (const window of openWindows) window.close();
+  openWindows.clear();
+});
+
 // jsdom has no WebKit video fullscreen, so give the prototype WebKit's methods first;
 // they must stay untouched unless the iPhone flag is set.
 function page({ iPhone, url = 'about:blank' }) {
@@ -13,6 +20,7 @@ function page({ iPhone, url = 'about:blank' }) {
       <button class="icon-button fullscreen-icon"><span>icon</span></button></div><p>feed</p></body>`,
     { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const { window } = dom;
+  openWindows.add(window);
   const nativeCalls = [];
   window.HTMLVideoElement.prototype.webkitEnterFullscreen = function () { nativeCalls.push('enter'); };
   window.HTMLVideoElement.prototype.webkitExitFullscreen = function () { nativeCalls.push('exit'); };
@@ -28,7 +36,6 @@ function page({ iPhone, url = 'about:blank' }) {
 async function watch(t) {
   const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
   const w = p.window, v = p.video;
-  t.after(() => w.close());
   let now = 0, id = 0;
   const timers = new Map();
   w.performance.now = () => now;
@@ -123,7 +130,6 @@ test('dragging, center taps, menu controls, multi-touch and separated taps do no
 
 test('fullscreen respects original page styles and follows the dynamic viewport', async t => {
   const p = page({iPhone:true});
-  t.after(() => p.window.close());
   p.doc.body.style.cssText = 'background: red; overflow: auto';
   p.doc.documentElement.style.background = 'blue';
   await p.video.webkitEnterFullscreen();
@@ -301,7 +307,6 @@ test('iPhone: a fullscreen row hidden for good (portrait) still follows the othe
 
 test('app API enters the watch player, reports its size, snaps fill and exits', async t => {
   const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
-  t.after(() => p.window.close());
   const api = p.window.__quietfeedInWindowFullscreen;
   assert.equal(api.enter(), false, 'no loaded video yet');
   Object.defineProperties(p.video, {
@@ -332,17 +337,14 @@ test('app API enters the watch player, reports its size, snaps fill and exits', 
 
 test('app API is absent outside iPhone and refuses non-watch pages', t => {
   const mac = page({iPhone:false, url:'https://m.youtube.com/watch?v=xyz'});
-  t.after(() => mac.window.close());
   assert.equal(mac.window.__quietfeedInWindowFullscreen, undefined);
   const feed = page({iPhone:true, url:'https://m.youtube.com/'});
-  t.after(() => feed.window.close());
   Object.defineProperty(feed.video, 'currentSrc', {value:'blob:one'});
   assert.equal(feed.window.__quietfeedInWindowFullscreen.enter(), false);
 });
 
 test('info reports page-shown labels and the bands of visible provider controls only', async t => {
   const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
-  t.after(() => p.window.close());
   const api = p.window.__quietfeedInWindowFullscreen;
   assert.equal(api.info(), null, 'nothing before presentation');
   p.doc.title = 'A Talk - YouTube';
@@ -367,7 +369,6 @@ test('info reports page-shown labels and the bands of visible provider controls 
 
 test('jumps over a minute report the time left; undo returns without a second report', async t => {
   const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
-  t.after(() => p.window.close());
   const v = p.video;
   Object.defineProperties(v, {
     currentSrc:{value:'blob:one'}, duration:{value:600},
@@ -548,4 +549,56 @@ test('center tap fallback only runs when enabled and playback is unchanged', asy
   Object.defineProperty(p.video,'paused',{value:false});
   p.tick(400);
   assert.equal(plays,1);
+});
+
+for (const cause of ['source','navigation','another seek','expiry','re-entry','PiP','loadstart','wrong time']) {
+  test('undo never changes the playhead after ' + cause, async t => {
+    const p = await watch(t), v = p.video, api = p.window.__quietfeedInWindowFullscreen;
+    const fire = name => v.dispatchEvent(new p.window.Event(name));
+    v.currentTime = 10; fire('timeupdate');
+    v.currentTime = 100; fire('seeked');
+    assert.ok(p.messages.some(m => m.type === 'fullscreenSeekJump'));
+    if (cause === 'source') v.currentSrc = 'blob:next';
+    if (cause === 'navigation') p.window.history.pushState({}, '', '/watch?v=next');
+    if (cause === 'another seek') { v.currentTime = 95; fire('seeked'); }
+    if (cause === 'expiry') p.tick(3100);
+    if (cause === 're-entry') { api.exit(); await v.webkitEnterFullscreen(); }
+    if (cause === 'PiP') fire('enterpictureinpicture');
+    if (cause === 'loadstart') fire('loadstart');
+    const before = v.currentTime;
+    assert.equal(api.undoSeek(cause === 'wrong time' ? 25 : 10), false);
+    assert.equal(v.currentTime, before);
+  });
+}
+
+test('undo is single-use and a new video cannot inherit the prior steady time', async t => {
+  const p = await watch(t), v = p.video, api = p.window.__quietfeedInWindowFullscreen;
+  const fire = name => v.dispatchEvent(new p.window.Event(name));
+  v.currentTime = 10; fire('timeupdate');
+  v.currentTime = 100; fire('seeked');
+  assert.equal(api.undoSeek(10),true);
+  assert.equal(api.undoSeek(10),false);
+  fire('seeked');
+  p.window.history.pushState({}, '', '/watch?v=next');
+  v.currentTime = 99; fire('seeked');
+  assert.equal(p.messages.filter(m => m.type === 'fullscreenSeekJump').length,1);
+});
+
+test('loss of active pointer capture restores hold speed, unrelated loss does nothing', async t => {
+  const p = await watch(t), v = p.video;
+  Object.defineProperty(v,'paused',{value:false});
+  p.window.__quietfeedInWindowFullscreen.configure({skip:10,hold:true});
+  p.pointer('pointerdown',400); p.tick(600);
+  p.pointer('lostpointercapture',400,v,{pointerId:2});
+  assert.equal(v.playbackRate,2);
+  p.pointer('lostpointercapture',400);
+  assert.equal(v.playbackRate,1);
+});
+
+test('implicit capture release after pointerup preserves the pending double tap', async t => {
+  const p = await watch(t);
+  p.tap(650); p.pointer('lostpointercapture',650);
+  p.tap(650); p.pointer('lostpointercapture',650);
+  p.tick(400);
+  assert.equal(p.video.currentTime,60);
 });
