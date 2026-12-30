@@ -1,5 +1,9 @@
 # Project State
 
+## QF-247 single-owner background handoff (2026-12-29)
+
+Background entry now fails closed when more than one media element remains eligible, preventing a hidden retained player from restarting alongside the visible provider page. Single-owner resume behavior and physical route validation remain device checks.
+
 ## Accessible footer unread counts (2026-12-29)
 
 VoiceOver and Switch Control now hear unread counts from the same footer buttons that display the badge, without exposing duplicate decorative badge elements.

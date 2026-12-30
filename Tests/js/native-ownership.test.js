@@ -70,6 +70,16 @@ test('QF-247 interruption resume rechecks tab handoff after async play', () => {
   assert.match(failureGuard, /self\.webView\.url == interruptedURL/);
 });
 
+test('QF-247 background handoff resumes only one media owner', () => {
+  const method = body(webModel, 'func continuePlaybackInBackground()', '\n    /// Called when a switch changes');
+  const scriptAt = method.indexOf('var candidates = []');
+  const guardAt = method.indexOf('if (candidates.length !== 1) return 0;', scriptAt);
+  const resumeAt = method.indexOf('media.play().catch', guardAt);
+  assert.ok(scriptAt >= 0 && guardAt > scriptAt && resumeAt > guardAt);
+  assert.match(method.slice(scriptAt, guardAt), /candidates\.push\(\{media: media, previous: previous\}\)/);
+  assert.match(method.slice(guardAt, resumeAt), /var candidate = candidates\[0\]/);
+});
+
 test('QF-ACCESS mini-player exposes an accessible corner reposition action', () => {
   const mini = body(platformScreen, 'private func miniControls(size:', '\n    private var miniControlBar');
   assert.ok(mini.includes('.accessibilityValue("Position: \\(miniCorner.accessibilityLabel)")'));

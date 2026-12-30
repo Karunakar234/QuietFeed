@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-247 single-owner background handoff (2026-12-29)
+
+Background playback now resumes only one validated media owner. If multiple retained media elements survive the background snapshot, the handoff fails closed instead of restarting competing or hidden players. Added source-level coverage; physical background/audio-route testing remains pending.
+
 ## Accessible footer unread counts (2026-12-29)
 
 Unified footer buttons now announce visible notification badges as “N unread” (or “99 or more unread”) while keeping the badge artwork hidden from the accessibility tree to avoid duplicate announcements. The native-ownership JavaScript suite covers the source contract; native VoiceOver execution remains pending.
