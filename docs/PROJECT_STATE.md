@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube queue autoplay (2026-12-30)
+
+YouTube Up Next now offers session-only autoplay, off by default. An eligible video ending on the foreground watch page starts a five-second countdown. The sheet also exposes the existing sleep timer.
+
 ## YouTube My Videos search (2026-12-30)
 
 YouTube search has a My Videos tab for on-device discovery. It combines device-wide Watch Later with active-account history when search history is enabled. Offline results remain readable. Opening a video requires connectivity and respects Focus Mode.

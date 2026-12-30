@@ -20,6 +20,23 @@ function body(source, anchor, nextAnchor) {
   return source.slice(start, end);
 }
 
+test('YouTube countdown rechecks ownership after WebKit and preserves the queue on cancellation', () => {
+  const ui = body(platformScreen, 'private func canShowNext(', 'private var queuePanel:');
+  for (const guard of ['autoAdvanceQueue', 'scenePhase == .active', 'connectivity.isOnline',
+    '!session.isMinimized', '!model.isPictureInPictureActive', '!model.isVideoFullscreen',
+    'session.sleepDeadline', 'focus.blocksPlatforms', 'ObjectIdentifier(model) == request.owner',
+    'videoQueue.first?.id == request.next.id', 'session.playbackSnapshot.generation == request.generation']) {
+    assert.ok(ui.includes(guard), guard);
+  }
+  assert.match(ui, /Button\("Cancel"\) \{ pendingNext = nil \}/);
+  assert.match(ui, /seconds\(4\)[^]*pendingNext = nil/);
+  assert.match(ui, /await model.canAdvanceYouTubeQueue[^]*!Task.isCancelled, pendingNext\?\.token == request.token[^]*guard ready, canShowNext\(request\) else \{ return \}\s+videoQueue.removeFirst\(\)\s+model.open/);
+  assert.equal(ui.match(/videoQueue\.removeFirst/g).length, 1);
+  const bridge = body(webModel, 'func canAdvanceYouTubeQueue(', 'func youtubeQueueCards(');
+  assert.match(bridge, /guard stillCurrent\(\)[^]*await webView.callAsyncJavaScript[^]*return stillCurrent\(\)/);
+  assert.match(body(webModel, 'func pauseForListeningBreak()', 'func park('), /queueCompletion = nil/);
+});
+
 test('QF-236 saved-page metadata rejects navigation and teardown after await', () => {
   const method = body(webModel, 'func currentSavedVideoMetadata(', 'func setPlaybackProgressHandler(');
   const awaitAt = method.indexOf('await webView.callAsyncJavaScript');

@@ -27,6 +27,7 @@ final class WebModel: NSObject {
     private(set) var canGoBack = false
     private(set) var canGoForward = false
     private(set) var currentURL: URL?
+    private(set) var queueCompletion: String?
     private(set) var airPlayVideoRouted = false
     private var airPlayVideoAvailable = false
 
@@ -1555,6 +1556,7 @@ final class WebModel: NSObject {
     /// pause covers embedded players without needing access to their frames.
     func pauseForListeningBreak() {
         guard !hasShutdown else { return }
+        queueCompletion = nil
         initialResume?.play = false
         backgroundGeneration += 1
         audioRecoveryGeneration += 1
@@ -2046,6 +2048,19 @@ final class WebModel: NSObject {
                 (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
             }
         }
+    }
+
+    func canAdvanceYouTubeQueue(_ token: String, page: URL) async -> Bool {
+        func stillCurrent() -> Bool {
+            platform.id == "youtube" && queueCompletion == token && webView.url == page &&
+            !hasShutdown && !isParkedForAudioRecovery && isApplicationActive && !systemAudioInterruptionActive &&
+            activeTab == nil && !isVideoFullscreen && !isPictureInPictureActive && !Task.isCancelled
+        }
+        guard stillCurrent() else { return false }
+        let ready = try? await webView.callAsyncJavaScript(
+            "return window.__quietfeedQueueReady?.(token) === true;",
+            arguments: ["token": token], in: nil, contentWorld: .page)
+        return stillCurrent() && ready as? Bool == true
     }
 
     func youtubeQueueCards() async -> [QueueCard] {
@@ -3282,6 +3297,14 @@ final class WebModel: NSObject {
         case "playbackStatus":
             guard message.webView === webView, message.frameInfo.isMainFrame,
                   let status = body["status"] as? String else { return }
+            if platform.id == "youtube" {
+                if status == "paused", let token = body["queueCompletion"] as? String,
+                   UUID(uuidString: token) != nil {
+                    queueCompletion = token
+                } else {
+                    queueCompletion = nil
+                }
+            }
             airPlayVideoAvailable = isAirPlayVideoPage && status != "error" &&
                 (body["airPlayVideoAvailable"] as? Bool == true)
             airPlayVideoRouted = airPlayVideoAvailable && (body["airPlayVideoRouted"] as? Bool == true)
@@ -3512,6 +3535,7 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        queueCompletion = nil
         // A link tap or back/forward navigation can bypass load(_:) during backoff.
         recoveryGeneration.invalidate()
         retryTask?.cancel()

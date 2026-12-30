@@ -26,6 +26,7 @@ struct PlatformScreen: View {
 
     @Environment(RuleStore.self) private var ruleStore
     @Environment(PlayerSession.self) private var session
+    @Environment(FocusSessionStore.self) private var focus
     @Environment(WeeklyInsightsStore.self) private var insights
     @Environment(UsageStore.self) private var usage
     @Environment(ConnectivityMonitor.self) private var connectivity
@@ -122,6 +123,17 @@ struct PlatformScreen: View {
     #endif
     @State private var queueHint: String?
     @State private var videoQueue: [WebModel.QueueCard] = []
+    @State private var autoAdvanceQueue = false
+    @State private var pendingNext: QueueAdvance?
+    @State private var queueSeconds = 5
+
+    private struct QueueAdvance {
+        let token: String
+        let owner: ObjectIdentifier
+        let generation: Int
+        let page: URL
+        let next: WebModel.QueueCard
+    }
     @State private var playerNotice: String?
     @State private var dockState: WebModel.MusicState?
     private enum DockSkipPhase { case ready, sending, refreshing }
@@ -515,6 +527,21 @@ struct PlatformScreen: View {
     var body: some View {
         // Split into pieces so the compiler can type-check the long modifier chain.
         withLifecycle(playerSurface)
+            .overlay { queueCountdown }
+            .onChange(of: model?.queueCompletion) { _, token in
+                pendingNext = nil
+                guard let token, let model, let page = model.currentURL, let first = videoQueue.first,
+                      let current = WatchLaterLinkValidator.validate(page, platforms: [platform]),
+                      current.hasStableContentID, current.canonicalKey != first.id else { return }
+                let request = QueueAdvance(token: token, owner: ObjectIdentifier(model),
+                    generation: session.playbackSnapshot.generation, page: page, next: first)
+                guard canShowNext(request) else { return }
+                queueSeconds = 5
+                pendingNext = request
+            }
+            .onChange(of: pendingNext.map { canShowNext($0) } ?? false) { _, valid in
+                if !valid { pendingNext = nil }
+            }
             .background(PlatformSheetsPresenter(
                 showQuickPost: $showQuickPost,
                 showAccounts: $showAccounts,
@@ -1137,6 +1164,8 @@ struct PlatformScreen: View {
         .onChange(of: model.map { ObjectIdentifier($0) }, initial: true) { _, _ in
             model?.connectivityChanged(isOnline: connectivity.isOnline)
             videoQueue = []
+            autoAdvanceQueue = false
+            pendingNext = nil
             queueCards = []
             showQueue = false
             model?.setFacebookHeaderReplaced(isEdgeToEdge)
@@ -1775,9 +1804,74 @@ struct PlatformScreen: View {
         .contentShape(Rectangle())
     }
 
+    private func canShowNext(_ request: QueueAdvance) -> Bool {
+        guard autoAdvanceQueue, platform.id == "youtube", scenePhase == .active, connectivity.isOnline,
+              !showSearch, !showQueue, !session.isMinimized, !session.isVideoFullscreen,
+              !(focus.isActive && focus.blocksPlatforms), !session.cleanupPlatformIDs.contains(platform.id),
+              session.platform?.id == platform.id, session.playbackSnapshot.generation == request.generation,
+              let model, ObjectIdentifier(model) == request.owner, model.currentURL == request.page,
+              model.queueCompletion == request.token, model.activeTab == nil,
+              !model.isPictureInPictureActive, !model.isVideoFullscreen,
+              videoQueue.first?.id == request.next.id else { return false }
+        return session.sleepDeadline.map { $0 > Date.now } ?? true
+    }
+
+    @ViewBuilder private var queueCountdown: some View {
+        if let request = pendingNext, canShowNext(request) {
+            let seconds = queueSeconds
+            VStack(alignment: .leading, spacing: Space.s12) {
+                Text(seconds == 0 ? "Checking playback…" : seconds == 1 ? "Up next in 1 second" : "Up next in \(seconds) seconds")
+                    .font(.caption.weight(.semibold)).monospacedDigit()
+                queueLabel(request.next)
+                HStack {
+                    Button("Cancel") { pendingNext = nil }
+                        .frame(minHeight: Layout.minTap)
+                    Spacer()
+                    Button("Play now") { queueSeconds = 0 }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(queueSeconds == 0)
+                }
+            }
+            .padding(Space.s16)
+            .frame(maxWidth: 380)
+            .background(ObsidianGlass.background, in: RoundedRectangle(cornerRadius: 20))
+            .shadow(radius: 12)
+            .padding(Space.s16)
+            .id(request.token)
+            .task(id: seconds == 0) {
+                guard seconds == 0 else { return }
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                guard !Task.isCancelled, pendingNext?.token == request.token else { return }
+                pendingNext = nil
+            }
+            .task(id: seconds) {
+                if seconds > 0 {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    guard !Task.isCancelled, pendingNext?.token == request.token,
+                          canShowNext(request), queueSeconds == seconds else { return }
+                    queueSeconds -= 1
+                    return
+                }
+                guard let model, pendingNext?.token == request.token, canShowNext(request) else { return }
+                let ready = await model.canAdvanceYouTubeQueue(request.token, page: request.page)
+                guard !Task.isCancelled, pendingNext?.token == request.token else { return }
+                pendingNext = nil
+                guard ready, canShowNext(request) else { return }
+                videoQueue.removeFirst()
+                model.open(request.next.url)
+            }
+        }
+    }
+
     private var queuePanel: some View {
         NavigationStack {
             List {
+                Section {
+                    Toggle("Autoplay queued videos", isOn: $autoAdvanceQueue)
+                } footer: {
+                    Text("When a video ends on the open watch page, you have five seconds to cancel. YouTube’s own autoplay may start first.")
+                }
+                PlaybackSleepTimerSection()
                 Button("Add current video", systemImage: "plus.circle") {
                     guard let model else { return }
                     Task { @MainActor in

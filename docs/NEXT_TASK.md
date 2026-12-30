@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube queue autoplay (2026-12-30)
+
+On iPhone and iPad, queue two watch videos and verify opt-in, Play now, Cancel, replay, timer expiry, switching accounts, fullscreen and PiP. Try YouTube autoplay both on and off. Check whether the next page needs a tap.
+
 ## YouTube My Videos search (2026-12-30)
 
 Run LocalSearchTests in Xcode. On iPhone, switch YouTube search between My Videos and YouTube while typing and dictating. Verify the separate drafts, keyboard focus, active-account switching, Watch Later only with history disabled, offline browsing, and opening a resume match.

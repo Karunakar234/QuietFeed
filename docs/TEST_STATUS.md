@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube queue autoplay (2026-12-30)
+
+599 Node checks passed with --test-force-exit across playback metadata, native ownership source checks, YouTube, bundled scripts, continuity and fullscreen. The first run stayed open. Xcode build and device playback remain unverified.
+
 ## YouTube My Videos search (2026-12-30)
 
 887 search and media bridge checks and 139 YouTube, native ownership, bundled script and playback continuity checks passed. The new JS guards inspect source wiring. git diff --check passed. Swift ranking, account isolation and live device tests remain unrun.

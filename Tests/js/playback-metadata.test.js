@@ -86,6 +86,70 @@ function playbackPair(t, url) {
   return {w,first,second,messages,emit};
 }
 
+function queueFixture(t) {
+  const p = playbackPair(t,'https://m.youtube.com/watch?v=abc');
+  const {w,first,second,emit,messages} = p;
+  const root = w.document.createElement('div');
+  root.id = 'movie_player';
+  w.document.body.appendChild(root);
+  root.appendChild(first);
+  second.paused = true;
+  for (const [key,value] of Object.entries({ended:false,duration:90,currentSrc:'blob:original'}))
+    Object.defineProperty(first,key,{value,writable:true});
+  emit(first,'playing');
+  return {...p, finish() {
+    first.currentTime = 90;
+    first.ended = true;
+    emit(first,'ended');
+    return messages.find(m=>m.queueCompletion)?.queueCompletion;
+  }};
+}
+
+test('queue completion is emitted once for a finished YouTube watch owner and never for pause', t=>{
+  const {w,first,emit,finish,messages} = queueFixture(t);
+  first.paused = true;
+  emit(first,'pause');
+  assert.equal(messages.some(m=>m.queueCompletion),false);
+  const token = finish();
+  assert.ok(token);
+  assert.equal(w.__quietfeedQueueReady(token),true);
+  assert.equal(w.__quietfeedQueueReady('wrong'),false);
+  emit(first,'timeupdate');
+  emit(first,'ended');
+  assert.equal(messages.filter(m=>m.queueCompletion).length,1);
+});
+
+for (const reason of ['replay','replacement','source','navigation','competing playback','reload','pagehide','dialog','PiP']) {
+  test('queued advance is invalidated by '+reason,t=>{
+    const {w,first,second,emit,finish} = queueFixture(t);
+    const token = finish();
+    assert.equal(w.__quietfeedQueueReady(token),true);
+    if(reason==='replay'){ first.ended=false; first.currentTime=0; emit(first,'playing'); }
+    if(reason==='replacement') first.remove();
+    if(reason==='source') first.currentSrc='blob:new';
+    if(reason==='navigation') w.history.pushState({},'','/watch?v=next');
+    if(reason==='competing playback') second.paused=false;
+    if(reason==='reload') emit(first,'loadstart');
+    if(reason==='pagehide') w.dispatchEvent(new w.Event('pagehide'));
+    if(reason==='dialog') w.document.body.appendChild(w.document.createElement('dialog')).open=true;
+    if(reason==='PiP') w.document.pictureInPictureElement=first;
+    assert.equal(w.__quietfeedQueueReady(token),false);
+  });
+}
+
+for (const reason of ['ad','live','loop','preview','wrong route','outside watch player']) {
+  test('no queue countdown for '+reason,t=>{
+    const {w,first,finish} = queueFixture(t);
+    if(reason==='ad') first.parentElement.className='ad-showing';
+    if(reason==='live') first.duration=Infinity;
+    if(reason==='loop') first.loop=true;
+    if(reason==='preview') first.dataset.preview='true';
+    if(reason==='wrong route') w.history.pushState({},'','/shorts/abc');
+    if(reason==='outside watch player') first.parentElement.removeAttribute('id');
+    assert.equal(finish(),undefined);
+  });
+}
+
 for (const url of ['https://www.instagram.com/reel/abc/','https://m.youtube.com/watch?v=abc','https://www.twitch.tv/example']) {
   test(new URL(url).hostname+' ignores late events from the previous player', t=>{
     const {first,second,messages,emit}=playbackPair(t,url);

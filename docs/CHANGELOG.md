@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube queue autoplay (2026-12-30)
+
+Added Play now and Cancel to the YouTube queue countdown. Recheck the current video and queue before opening the next watch page. Cancel on timeout and preserve the queued video.
+
 ## YouTube My Videos search (2026-12-30)
 
 Added YouTube My Videos with separate local text and voice input, ranked title, creator and tag matches, duplicate removal and resume times.

@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube queue autoplay (2026-12-30)
+
+A completed YouTube watch player can supply a random token to the main-frame playback bridge. The page retains source and player identity. With autoplay enabled, the foreground inline view checks the same account session, queue head and page before and after WebKit validation. Cancel, timer expiry and a four-second validation timeout leave the entry queued. YouTube may navigate first or require a playback tap.
+
 ## Continue Watching (2026-12-30)
 
 Explicit positions bypass preloaded pages. WebModel separates the initial request from live telemetry. YouTube watch restores validate the canonical link, generation and URL, then wait up to 20 attempts at 250 ms intervals for one eligible video. Hidden media, competing players, live streams, user interaction reported by the browser and navigation prevent a seek. Longer load delays may leave the provider position in place.
@@ -14,7 +18,7 @@ In-window iPhone YouTube watch pages support a passive double-tap fallback. The 
 
 ## YouTube Up Next (2026-12-30)
 
-YouTube Up Next reads rendered cards on demand in the isolated WebKit world. It starts near the scroll position and offers up to 12 unique watch videos. Native code validates IDs, reconstructs mobile watch URLs and checks ownership before presenting results. The existing artwork setting gates thumbnail downloads. Adding a card leaves playback untouched. The queue is manual and session-local.
+YouTube Up Next reads rendered cards on demand in the isolated WebKit world. It starts near the scroll position and offers up to 12 unique watch videos. Native code validates IDs, reconstructs mobile watch URLs and checks ownership before presenting results. The existing artwork setting gates thumbnail downloads. Adding a card leaves playback untouched. The queue is session-local with optional automatic advance.
 
 ## Dropped page connections (2026-12-30)
 
@@ -273,7 +277,7 @@ On streaming video pages with hidden navigation, the top-right Page Shortcuts bu
 
 ## QF-085 — Phase 2 playback and search (2026-12-13)
 
-MusicDock reads the active provider page while minimized in the foreground. Track commands carry the observed track token. YouTube Music seeking requires an active seekable range. Spotify uses website controls and a read-only clock. YouTube Up Next is a manual, in-memory list. Selecting an item navigates to its page. There is no automatic advance or provider queue synchronization.
+MusicDock reads the active provider page while minimized in the foreground. Track commands carry the observed track token. YouTube Music seeking requires an active seekable range. Spotify uses website controls and a read-only clock. YouTube Up Next is an in-memory list with optional automatic advance. Selecting an item navigates to its page. The queue stays separate from YouTube’s own queue.
 
 ## QF-083 — Search privacy, library and playback (2026-12-13)
 

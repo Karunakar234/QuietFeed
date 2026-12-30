@@ -156,6 +156,29 @@
   var routeOwnedHost = socialPostHost || streamingHost;
   var activeRouteKey = null;
   var activeYoutubeKey = null;
+  // A completion can authorize one queue countdown. Keep page and media identity
+  // in the document. Only an opaque request ID crosses the bridge.
+  var queueEnd = null;
+  function queueEligible(v) {
+    return v?.isConnected && v.tagName === 'VIDEO' && v.ended && !v.error && !v.loop &&
+      !v.seeking && v.currentSrc && v.closest('#movie_player, #player, ytm-player') &&
+      Number.isFinite(v.duration) && v.duration > 0 &&
+      Math.abs(v.duration - v.currentTime) <= 1 && location.pathname === '/watch' &&
+      activeYoutubeKey && youtubeContentKey(location.href) === activeYoutubeKey &&
+      !v.closest('.ad-showing,.ad-interrupting,.ytp-live') && !markedPreview(v) &&
+      !document.pictureInPictureElement && !document.fullscreenElement &&
+      !document.querySelector('dialog[open],[aria-modal="true"]') &&
+      !Array.from(document.querySelectorAll('video,audio')).some(other =>
+        other !== v && !other.paused && !other.ended && !other.error);
+  }
+  if (['m.youtube.com','www.youtube.com','youtube.com'].includes(location.hostname)) {
+    window.__quietfeedQueueReady = function (id) {
+      const end = queueEnd;
+      const video = activeMedia?.deref();
+      return !!end && end.id === id && end.page === location.href && video &&
+        end.owner === activeMedia && end.source === video.currentSrc && !!queueEligible(video);
+    };
+  }
   var youtubeHost = /(^|\.)youtube\.com$/.test(location.hostname);
   // Match the ID-after-marker form used by WatchLaterHandoff. The
   // last marker and its kind are significant; the trailing display slug is not.
@@ -467,8 +490,13 @@
     try {
       var pageMetadata = metadata(media);
       var errorCode = status === 'error' ? media.error?.code : 0;
+      queueEnd = null;
+      if (completion && window.__quietfeedQueueReady && queueEligible(media) && window.crypto?.randomUUID) {
+        queueEnd = {id: window.crypto.randomUUID(), owner: activeMedia, source: media.currentSrc, page: location.href};
+      }
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'playbackStatus', status: status,
+        ...(queueEnd ? {queueCompletion:queueEnd.id} : {}),
         position: media && isFinite(media.currentTime) ? media.currentTime : 0,
         duration: media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0,
         paused: completion || media.paused,
@@ -489,6 +517,7 @@
   ['loadstart', 'emptied', 'ended'].forEach(function (name) {
     document.addEventListener(name, function (e) {
       if (activeMedia?.deref() === e.target && name !== 'ended') {
+        queueEnd = null;
         // Reused elements get a fresh reporting interval and metadata even if
         // the provider keeps the same page URL and title.
         lastTime = 0;
@@ -499,7 +528,7 @@
       reportRoute(e.target, true);
     }, true);
   });
-  window.addEventListener('pagehide', function () { reportRoute(activeMedia?.deref(), true); });
+  window.addEventListener('pagehide', function () { queueEnd = null; reportRoute(activeMedia?.deref(), true); });
   document.addEventListener('waiting', function (e) { send('buffering', e.target); }, true);
   document.addEventListener('stalled', function (e) { send('buffering', e.target); }, true);
   document.addEventListener('playing', function (e) { send('playing', e.target); }, true);
