@@ -1,5 +1,9 @@
 # Next Task
 
+## Accessible 3D Preview controls (2026-12-30)
+
+On iPhone and iPad, use the largest text size and a narrow window. Check Artwork selection and all preview controls. With VoiceOver, adjust rotation and use the tilt and reset actions. Run SapphireCategorySceneTests.
+
 ## 3D Preview gestures (2026-12-30)
 
 On iPhone and iPad, scroll vertically over 3D Preview and confirm motion continues. Rotate horizontally, tilt with the buttons, switch Artwork and Model, and reset one view. Check VoiceOver and run SapphireCategorySceneTests.

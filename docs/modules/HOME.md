@@ -1,5 +1,9 @@
 # Home
 
+## Accessible 3D Preview controls (2026-12-30)
+
+Preview controls stack with text labels when space is limited. The picker uses a menu at accessibility sizes. VoiceOver reports manual rotation and tilt, adjusts rotation in 30-degree steps and offers available tilt directions and reset.
+
 ## 3D Preview gestures (2026-12-30)
 
 3D Preview locks the initial gesture direction. Horizontal swipes change yaw and pause motion. Vertical and diagonal scrolling leave rotation alone. Use the tilt buttons for pitch. Artwork starts facing forward and Reset applies to the current view.

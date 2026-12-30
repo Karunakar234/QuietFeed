@@ -6,6 +6,31 @@ import Testing
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func accessibleRotationWrapsAtOneTurn() {
+        let cases: [(Double, Int)] = [
+            (0, 0), (.pi / 6, 30), (-.pi / 6, 330), (2 * .pi, 0),
+            (-4 * .pi, 0), (6 * .pi + .pi / 2, 90)
+        ]
+        for (yaw, degrees) in cases {
+            let pose = SapphirePreviewPose(yaw: yaw, pitch: 0)
+            #expect(pose.rotationDegrees == degrees)
+            #expect(pose.tiltDegrees == 0)
+        }
+    }
+
+    @Test func accessibleTiltActionsFollowTheButtonLimits() {
+        var pose = SapphirePreviewPose(pitch: 0)
+        pose.tilt(by: -.pi / 12)
+        #expect(pose.tiltDegrees == 15)
+        pose.tilt(by: -2)
+        #expect(!pose.canTiltUp)
+        #expect(pose.canTiltDown)
+        pose.tilt(by: 2)
+        #expect(pose.canTiltUp)
+        #expect(!pose.canTiltDown)
+        #expect(pose.tiltDegrees == -52)
+    }
+
     @Test func verticalAndDiagonalSwipesRemainScrolls() {
         let origin = SapphirePreviewPose(yaw: 0.6, pitch: -0.2)
         for delta in [CGSize(width: 1, height: 12), CGSize(width: -12, height: 10),

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Accessible 3D Preview controls (2026-12-30)
+
+Added adaptive controls, VoiceOver orientation values and actions, and regression tests for rotation wrapping and tilt limits.
+
 ## 3D Preview gestures (2026-12-30)
 
 Separated preview rotation and scrolling, added tilt buttons, and preserved separate artwork and model angles. Added gesture and tilt regression cases.

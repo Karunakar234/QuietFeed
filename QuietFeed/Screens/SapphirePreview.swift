@@ -341,6 +341,17 @@ struct SapphirePreviewPose: Equatable {
     var yaw = 0.0
     var pitch = -0.35
 
+    /// Report the manual orientation in a single turn, even after repeated rotations.
+    var rotationDegrees: Int {
+        guard yaw.isFinite else { return 0 }
+        let degrees = yaw.truncatingRemainder(dividingBy: 2 * .pi) * 180 / .pi
+        return (Int(degrees.rounded()) + 360) % 360
+    }
+
+    var tiltDegrees: Int { Int((-pitch * 180 / .pi).rounded()) }
+    var canTiltUp: Bool { pitch > -0.9 }
+    var canTiltDown: Bool { pitch < 0.9 }
+
     mutating func tilt(by delta: Double) {
         pitch = min(0.9, max(-0.9, pitch + delta))
     }
@@ -369,6 +380,7 @@ struct SapphirePreviewSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var modelPose = SapphirePreviewPose()
     @State private var artworkPose = SapphirePreviewPose(pitch: 0)
     @State private var drag: SapphirePreviewDrag?
@@ -409,16 +421,73 @@ struct SapphirePreviewSheet: View {
                                        voiceOver: voiceOver, paused: paused)
     }
 
+    private func modePicker(_ name: String) -> some View {
+        Picker("Preview mode", selection: $showingModel) {
+            Text("Artwork").tag(false)
+            Text(name).tag(true)
+        }
+    }
+
+    private func resetView() {
+        drag = nil
+        pose = useModel ? SapphirePreviewPose() : SapphirePreviewPose(pitch: 0)
+        paused = true
+        resetRevision += 1
+    }
+
+    @ViewBuilder private var rotationButtons: some View {
+        Button("Rotate left", systemImage: "rotate.left") { adjust(yaw: -.pi / 6) }
+        if activity.offersMotion {
+            Button(paused ? "Animate" : "Pause motion", systemImage: paused ? "play.fill" : "pause.fill") {
+                paused.toggle()
+            }
+        }
+        Button("Rotate right", systemImage: "rotate.right") { adjust(yaw: .pi / 6) }
+    }
+
+    @ViewBuilder private var tiltButtons: some View {
+        Button("Tilt up", systemImage: "chevron.up") { adjust(tilt: -.pi / 12) }
+            .disabled(!pose.canTiltUp)
+        Button("Reset view") { resetView() }
+        Button("Tilt down", systemImage: "chevron.down") { adjust(tilt: .pi / 12) }
+            .disabled(!pose.canTiltDown)
+    }
+
+    private var previewControls: some View {
+        ViewThatFits(in: .horizontal) {
+            if !textSize.isAccessibilitySize {
+                VStack(spacing: 16) {
+                    HStack(spacing: 20) { rotationButtons }
+                    HStack(spacing: 16) { tiltButtons }
+                }
+                .labelStyle(.iconOnly)
+                .fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(spacing: 12) {
+                rotationButtons
+                tiltButtons
+            }
+            .labelStyle(.titleOnly)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
                     Text(preview.title).font(.title2.bold()).multilineTextAlignment(.center)
                     if let name = preview.modelName, preview.thumbnail != nil {
-                        Picker("Preview mode", selection: $showingModel) {
-                            Text("Artwork").tag(false)
-                            Text(name).tag(true)
-                        }.pickerStyle(.segmented)
+                        if textSize.isAccessibilitySize {
+                            modePicker(name).pickerStyle(.menu)
+                        } else {
+                            ViewThatFits(in: .horizontal) {
+                                modePicker(name).pickerStyle(.segmented).fixedSize(horizontal: true, vertical: false)
+                                modePicker(name).pickerStyle(.menu)
+                            }
+                        }
                     }
                     Color.clear
                         .aspectRatio(1.18, contentMode: .fit)
@@ -455,31 +524,23 @@ struct SapphirePreviewSheet: View {
                             .onEnded { _ in drag = nil })
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(useModel ? "3D " + (preview.modelName ?? "") : "Three dimensional artwork display"))
-                    Text("Swipe sideways to rotate").font(.subheadline)
-                    HStack(spacing: 20) {
-                        Button("Rotate left", systemImage: "rotate.left") { adjust(yaw: -.pi / 6) }
-                        if activity.offersMotion {
-                            Button(paused ? "Animate" : "Pause motion", systemImage: paused ? "play.fill" : "pause.fill") {
-                                paused.toggle()
+                        .accessibilityValue(Text("Rotation \(pose.rotationDegrees) degrees, tilt \(pose.tiltDegrees) degrees"))
+                        .accessibilityAdjustableAction { direction in
+                            switch direction {
+                            case .increment: adjust(yaw: .pi / 6)
+                            case .decrement: adjust(yaw: -.pi / 6)
+                            @unknown default: break
                             }
                         }
-                        Button("Rotate right", systemImage: "rotate.right") { adjust(yaw: .pi / 6) }
-                    }
-                    .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
-                    HStack(spacing: 16) {
-                        Button("Tilt up", systemImage: "chevron.up") { adjust(tilt: -.pi / 12) }
-                            .disabled(pose.pitch <= -0.9)
-                        Button("Reset view") {
-                            drag = nil
-                            pose = useModel ? SapphirePreviewPose() : SapphirePreviewPose(pitch: 0)
-                            paused = true
-                            resetRevision += 1
+                        .accessibilityActions {
+                            if pose.canTiltUp { Button("Tilt up") { adjust(tilt: -.pi / 12) } }
+                            if pose.canTiltDown { Button("Tilt down") { adjust(tilt: .pi / 12) } }
+                            Button("Reset view") { resetView() }
                         }
-                        .labelStyle(.titleOnly)
-                        Button("Tilt down", systemImage: "chevron.down") { adjust(tilt: .pi / 12) }
-                            .disabled(pose.pitch >= 0.9)
+                    if !voiceOver {
+                        Text("Swipe sideways to rotate").font(.subheadline)
                     }
-                    .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
+                    previewControls
                     if !useModel && cover == nil {
                         Text("Showing QuietFeed artwork").font(.caption)
                     }
