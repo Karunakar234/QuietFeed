@@ -22,14 +22,275 @@ enum SapphireHeroQuality: Equatable {
     var animates: Bool { self == .full || self == .balanced }
 }
 
-/// The live Sapphire whale scene behind the Home hero controls. Decorative: hidden from VoiceOver,
+enum SapphireHeroKind: String, CaseIterable {
+    case whale = "Whale", cinema = "Cinema", headphones = "Headphones", conversation = "Conversation"
+}
+
+/// No renderer or network activity when effects are disabled or the device is critical.
+struct SapphireStillHero: View {
+    let kind: SapphireHeroKind
+    private var symbol: String {
+        switch kind {
+        case .whale: "water.waves"
+        case .cinema: "play.rectangle.fill"
+        case .headphones: "headphones"
+        case .conversation: "bubble.left.and.bubble.right.fill"
+        }
+    }
+
+    var body: some View {
+        Color.clear.overlay {
+            if kind == .whale {
+                Image("SapphireHero").resizable().scaledToFill()
+            } else {
+                ZStack {
+                    LinearGradient(colors: [.blue.opacity(0.14), .purple.opacity(0.08), .pink.opacity(0.12)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Image(systemName: symbol).resizable().scaledToFit().padding(54)
+                        .foregroundStyle(LinearGradient(colors: [.indigo, .blue, .cyan],
+                                                        startPoint: .top, endPoint: .bottom))
+                }
+            }
+        }.clipped().accessibilityHidden(true)
+    }
+}
+
+extension SapphireHeroBuilder {
+    static func select(_ kind: SapphireHeroKind, in root: SCNNode, quality: SapphireHeroQuality,
+                       animated: Bool) {
+        let name = "hero-" + kind.rawValue
+        guard root.childNode(withName: name, recursively: false) == nil else { return }
+        root.childNode(withName: "departingHero", recursively: false)?.removeFromParentNode()
+        if let old = root.childNodes.first(where: { $0.name?.hasPrefix("hero-") == true }) {
+            old.removeAllActions()
+            old.name = "departingHero"
+            if animated {
+                old.runAction(.sequence([.group([.scale(to: 0.72, duration: 0.2), .fadeOut(duration: 0.2)]),
+                                         .removeFromParentNode()]))
+            } else {
+                old.removeFromParentNode()
+            }
+        }
+        if quality == .full {
+            root.childNode(withName: "water", recursively: true)?.geometry?.firstMaterial?.transparency =
+                kind == .whale ? 0.72 : 0.9
+        }
+        for effect in ["breachSpray", "whaleBubbles"] {
+            let emitter = root.childNode(withName: effect, recursively: true)
+            emitter?.isHidden = kind != .whale
+            emitter?.isPaused = kind != .whale
+        }
+        let slot = SCNNode()
+        slot.name = name
+        let model: SCNNode
+        switch kind {
+        case .whale:
+            guard let whale = makeWhale() else { return }
+            if quality == .full { attachMirror(to: whale) }
+            model = whale
+        case .headphones:
+            model = makeHeadphones()
+            model.scale = SCNVector3(1.48, 1.48, 1.48)
+            model.eulerAngles = SCNVector3(-0.13, -0.36, -0.12)
+            model.position = SCNVector3(0.2, 0.1, 0)
+        case .cinema: model = cinema()
+        case .conversation: model = conversation()
+        }
+        if kind != .whale {
+            cycle(model, .moveBy(x: 0, y: 0.14, z: 0, duration: 3.5))
+            cycle(model, .rotateBy(x: 0, y: 0.24, z: 0, duration: 4.5))
+        }
+        slot.addChildNode(model)
+        if animated {
+            slot.opacity = 0
+            slot.scale = SCNVector3(0.7, 0.7, 0.7)
+            let settle = SCNAction.scale(to: 1, duration: 0.36)
+            settle.timingMode = .easeOut
+            slot.runAction(.sequence([.wait(duration: 0.2), .group([settle, .fadeIn(duration: 0.26)])]))
+            if let carrier = root.childNode(withName: "orbitCarrier", recursively: true) {
+                let boost = SCNAction.customAction(duration: 0.56) { node, elapsed in
+                    node.action(forKey: "revolution")?.speed = 1 + sin(.pi * elapsed / 0.56)
+                }
+                carrier.runAction(boost, forKey: "switchPulse")
+            }
+        }
+        root.addChildNode(slot)
+    }
+
+    private static func glass(_ geometry: SCNGeometry, _ color: UIColor, _ position: SCNVector3,
+                              in parent: SCNNode, lit: Bool = false) -> SCNNode {
+        let m = SCNMaterial()
+        m.lightingModel = lit ? .constant : .physicallyBased
+        m.diffuse.contents = color
+        if !lit {
+            m.roughness.contents = 0.14
+            m.metalness.contents = 0.24
+            m.shaderModifiers = [.surface: crystalSurface]
+            m.setValue(NSNumber(value: 1.18), forKey: "glint")
+        }
+        geometry.materials = [m]
+        let node = SCNNode(geometry: geometry)
+        node.position = position
+        parent.addChildNode(node)
+        return node
+    }
+
+    private static func cycle(_ node: SCNNode, _ action: SCNAction, delay: TimeInterval = 0) {
+        action.timingMode = .easeInEaseOut
+        node.runAction(.sequence([.wait(duration: delay), .repeatForever(.sequence([action, action.reversed()]))]))
+    }
+
+    private static func relief(_ path: UIBezierPath, depth: CGFloat) -> SCNShape {
+        path.flatness = 0.005
+        let shape = SCNShape(path: path, extrusionDepth: depth)
+        shape.chamferRadius = depth * 0.18
+        return shape
+    }
+
+    // Original landscape stays local when a history item has no artwork.
+    static let sunset: UIImage = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 960, height: 540), format: format).image { renderer in
+            let c = renderer.cgContext
+            let colors = [UIColor.systemIndigo.cgColor, UIColor.systemPink.cgColor, UIColor.orange.cgColor]
+            if let gradient = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: nil) {
+                c.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: 420), options: .drawsAfterEndLocation)
+            }
+            c.setFillColor(UIColor.systemYellow.cgColor)
+            c.fillEllipse(in: CGRect(x: 158, y: 205, width: 97, height: 97))
+            for layer in 0..<4 {
+                c.setFillColor(UIColor(red: 0.39 - CGFloat(layer) * 0.1, green: 0.16,
+                                       blue: 0.65 - CGFloat(layer) * 0.11, alpha: 1).cgColor)
+                c.beginPath()
+                c.move(to: CGPoint(x: 0, y: 540))
+                for x in stride(from: 0, through: 960, by: 12) {
+                    let phase = CGFloat(x) / 90 + CGFloat(layer) * 2
+                    let ridge = abs(sin(phase)) * 76 + abs(sin(phase * 3.1)) * 24
+                    let height = CGFloat(305 + layer * 59) - CGFloat(x) * 0.12 + ridge
+                    c.addLine(to: CGPoint(x: CGFloat(x), y: height))
+                }
+                c.addLine(to: CGPoint(x: 960, y: 540))
+                c.fillPath()
+            }
+        }
+    }()
+
+    private static let film: UIImage = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 128, height: 64), format: format).image { renderer in
+            let c = renderer.cgContext
+            c.setFillColor(UIColor.systemIndigo.withAlphaComponent(0.76).cgColor)
+            c.fill(CGRect(x: 0, y: 0, width: 128, height: 64))
+            c.setFillColor(UIColor.systemCyan.withAlphaComponent(0.65).cgColor)
+            c.fill(CGRect(x: 3, y: 12, width: 122, height: 40))
+            for x in stride(from: 3, to: 128, by: 16) {
+                for y in [2, 55] { c.clear(CGRect(x: x, y: y, width: 10, height: 7)) }
+            }
+        }
+    }()
+
+    static func cinema() -> SCNNode {
+        let group = SCNNode()
+        group.name = "cinema"
+        let frame = glass(SCNBox(width: 4.32, height: 2.53, length: 0.38, chamferRadius: 0.19),
+                          .systemBlue, SCNVector3(0, 0.22, 0), in: group)
+        frame.eulerAngles = SCNVector3(-0.06, -0.26, 0.10)
+        let screen = SCNPlane(width: 4, height: 2.25)
+        screen.cornerRadius = 0.14
+        let display = glass(screen, .white, SCNVector3(0, 0, 0.2), in: frame, lit: true)
+        display.name = "cinemaScreen"
+        screen.firstMaterial?.diffuse.contents = sunset
+        let path = UIBezierPath()
+        path.move(to: CGPoint(x: -0.24, y: 0.42))
+        path.addLine(to: CGPoint(x: 0.42, y: 0))
+        path.addLine(to: CGPoint(x: -0.24, y: -0.42))
+        path.close()
+        let play = glass(relief(path, depth: 0.12), .white, SCNVector3(0, 0, 0.33), in: frame, lit: true)
+        cycle(play, .scale(by: 1.12, duration: 1.1))
+        let tilt = SCNNode()
+        tilt.eulerAngles = SCNVector3(0.41, 0, -0.23)
+        tilt.scale.z = 0.67
+        group.addChildNode(tilt)
+        let strip = SCNTube(innerRadius: 2.81, outerRadius: 2.83, height: 0.48)
+        strip.radialSegmentCount = 96
+        let ribbon = glass(strip, .white, SCNVector3Zero, in: tilt, lit: true)
+        let surface = strip.firstMaterial
+        surface?.diffuse.contents = film
+        surface?.diffuse.wrapS = .repeat
+        surface?.diffuse.contentsTransform = SCNMatrix4MakeScale(18, 1, 1)
+        surface?.writesToDepthBuffer = false
+        ribbon.renderingOrder = 12
+        ribbon.runAction(.repeatForever(.rotateBy(x: 0, y: 2 * .pi, z: 0, duration: 34)))
+        return group
+    }
+
+    static func conversation() -> SCNNode {
+        let group = SCNNode()
+        group.name = "conversation"
+        func bubble(_ color: UIColor, at point: SCNVector3, size: Float) -> SCNNode {
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: -0.86, y: -0.85))
+            path.addCurve(to: CGPoint(x: 0, y: 1.09), controlPoint1: CGPoint(x: -2.18, y: -0.12),
+                          controlPoint2: CGPoint(x: -1.42, y: 1.09))
+            path.addCurve(to: CGPoint(x: -0.25, y: -1.04), controlPoint1: CGPoint(x: 2.12, y: 1.09),
+                          controlPoint2: CGPoint(x: 2.12, y: -1.18))
+            path.addQuadCurve(to: CGPoint(x: -1.27, y: -1.46), controlPoint: CGPoint(x: -0.7, y: -1.42))
+            path.close()
+            let node = glass(relief(path, depth: 0.72), color, point, in: group)
+            node.scale = SCNVector3(size, size, size)
+            node.opacity = 0.94
+            return node
+        }
+        let chat = bubble(.systemBlue, at: SCNVector3(-0.59, 0.06, 0), size: 1.13)
+        chat.eulerAngles.y = 0.21
+        cycle(chat, .moveBy(x: 0, y: 0.17, z: 0, duration: 2.2))
+        for i in 0..<3 {
+            let dot = glass(SCNSphere(radius: 0.15), .white, SCNVector3(Float(i - 1) * 0.53, 0, 0.42),
+                            in: chat, lit: true)
+            dot.name = "typingDot"
+            cycle(dot, .moveBy(x: 0, y: 0.16, z: 0, duration: 0.38), delay: Double(i) * 0.16)
+        }
+        let reply = bubble(UIColor(red: 1, green: 0.28, blue: 0.68, alpha: 1),
+                           at: SCNVector3(1.18, 1.04, 0.64), size: 0.74)
+        reply.eulerAngles.y = -0.25
+        cycle(reply, .moveBy(x: 0.08, y: -0.22, z: 0, duration: 1.7))
+        let heart = UIBezierPath()
+        heart.move(to: CGPoint(x: 0, y: -0.55))
+        heart.addCurve(to: CGPoint(x: 0, y: 0.25), controlPoint1: CGPoint(x: 1.22, y: 0.31),
+                       controlPoint2: CGPoint(x: 0.5, y: 1.03))
+        heart.addCurve(to: CGPoint(x: 0, y: -0.55), controlPoint1: CGPoint(x: -0.5, y: 1.03),
+                       controlPoint2: CGPoint(x: -1.22, y: 0.31))
+        heart.close()
+        let love = glass(relief(heart, depth: 0.12), .white, SCNVector3(0, 0, 0.46), in: reply, lit: true)
+        love.name = "heart"
+        cycle(love, .scale(by: 1.14, duration: 0.52))
+        for i in 0..<2 {
+            let mote = glass(relief(heart, depth: 0.06), .systemPink,
+                             SCNVector3(-1.56 + Float(i) * 0.51, 1.08, 0.3), in: group)
+            mote.scale = SCNVector3(0.17, 0.17, 0.17)
+            mote.opacity = 0
+            let drift = SCNAction.moveBy(x: -0.35, y: 0.93, z: 0, duration: 2)
+            let glow = SCNAction.sequence([.fadeIn(duration: 0.6), .fadeOut(duration: 1.4)])
+            mote.runAction(.sequence([.wait(duration: Double(i) * 1.3),
+                                      .repeatForever(.sequence([.group([drift, glow]),
+                                          .moveBy(x: 0.35, y: -0.93, z: 0, duration: 0.01), .wait(duration: 0.6)]))]))
+        }
+        return group
+    }
+}
+
+/// The live Sapphire category scene behind the Home hero controls. Decorative: hidden from VoiceOver,
 /// non-interactive except for a tap ripple, and paused while offscreen, backgrounded or covered by a provider.
 struct SapphireHeroScene: View {
     var active: Bool
     /// Increment to send a light pulse around the platform (Play press).
     var pulse: Int = 0
-    var headphones = false
-    var exhibit: SapphireExhibit? = nil
+    var kind: SapphireHeroKind = .whale
+    var thumbnail: URL? = nil
+    @State private var coverURL: URL?
+    @State private var cover: UIImage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @Environment(\.isActiveAppTab) private var isActiveTab
@@ -47,18 +308,13 @@ struct SapphireHeroScene: View {
     var body: some View {
         Group {
             if quality == .still {
-                // A bare scaledToFill image reports its overflowing fill size, which widened the
-                // whole Home scroll view under Reduce Visual Effects. Overlaying it on a flexible
-                // clear view keeps the still artwork exactly the size the parent proposes.
-                Color.clear
-                    .overlay { Image("SapphireHero").resizable().scaledToFill() }
-                    .clipped()
+                SapphireStillHero(kind: kind)
             } else if quality == .frozen {
-                SapphireHeroFrozenFrame(headphones: headphones, exhibit: exhibit)
+                SapphireHeroFrozenFrame(kind: kind).id(kind)
             } else {
                 SapphireHeroStage(quality: quality, running: active && visible && isActiveTab && phase == .active,
-                                  pulse: pulse, taps: taps, tapPoint: tapPoint, headphones: headphones, exhibit: exhibit)
-                    .id(exhibit?.rawValue ?? (headphones ? "headphones" : "whale"))
+                                  pulse: pulse, taps: taps, tapPoint: tapPoint, kind: kind,
+                                  cover: coverURL == thumbnail ? cover : nil)
                     .id(quality == .full)
                     .id(quality.animates)
                     .contentShape(Rectangle())
@@ -68,6 +324,31 @@ struct SapphireHeroScene: View {
                     }, including: quality.animates ? .all : .subviews)
                     .sensoryFeedback(.impact(weight: .light, intensity: 0.5), trigger: taps)
             }
+        }
+        .background {
+            if kind == .cinema, quality.animates, visible, active, isActiveTab, phase == .active,
+               let url = thumbnail, url.scheme?.lowercased() == "https", coverURL != url {
+                AsyncImage(url: url) { result in
+                    if let image = result.image {
+                        Color.clear.task { @MainActor in
+                            guard !Task.isCancelled else { return }
+                            let art = image.resizable().scaledToFill().frame(width: 960, height: 540).clipped()
+                            let renderer = ImageRenderer(content: art)
+                            renderer.scale = 1
+                            cover = renderer.uiImage
+                            coverURL = url
+                        }
+                    }
+                }.id(url).frame(width: 1, height: 1).allowsHitTesting(false)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            cover = nil
+            coverURL = nil
+        }
+        .onChange(of: thumbnail) { _, _ in
+            cover = nil
+            coverURL = nil
         }
         .onScrollVisibilityChange(threshold: 0.05) { visible = $0 }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
@@ -115,8 +396,7 @@ enum SapphireRimProjection {
 /// an image. A live SCNView redraws on layout and its shaders advance with scn_frame.time, so the whale kept
 /// moving under Reduce Motion even with the scene paused.
 private struct SapphireHeroFrozenFrame: View {
-    let headphones: Bool
-    let exhibit: SapphireExhibit?
+    let kind: SapphireHeroKind
     @Environment(\.displayScale) private var displayScale
     @State private var frame: UIImage?
 
@@ -130,7 +410,7 @@ private struct SapphireHeroFrozenFrame: View {
 
     private func render(size: CGSize) -> UIImage? {
         guard size.width > 1, size.height > 1 else { return nil }
-        let scene = SapphireHeroBuilder.makeScene(particles: 0, headphones: headphones, exhibit: exhibit, quality: .frozen)
+        let scene = SapphireHeroBuilder.makeScene(particles: 0, quality: .frozen, kind: kind)
         scene.isPaused = true
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = scene
@@ -146,8 +426,9 @@ private struct SapphireHeroStage: UIViewRepresentable {
     let pulse: Int
     let taps: Int
     let tapPoint: CGPoint
-    let headphones: Bool
-    let exhibit: SapphireExhibit?
+    let kind: SapphireHeroKind
+
+    let cover: UIImage?
 
     func makeCoordinator() -> SapphireHeroCoordinator { SapphireHeroCoordinator() }
 
@@ -158,11 +439,12 @@ private struct SapphireHeroStage: UIViewRepresentable {
         view.isUserInteractionEnabled = false
         view.antialiasingMode = .multisampling4X
         view.rendersContinuously = false
-        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5, headphones: headphones,
-                                                    exhibit: exhibit, quality: quality)
+        view.scene = SapphireHeroBuilder.makeScene(particles: quality == .full ? 1 : 0.5,
+                                                    quality: quality, kind: kind)
         view.pointOfView = view.scene?.rootNode.childNode(withName: "camera", recursively: true)
         view.delegate = context.coordinator
         context.coordinator.view = view
+        context.coordinator.kind = kind
         context.coordinator.lastPulse = pulse
         context.coordinator.lastTap = taps
         return view
@@ -171,6 +453,18 @@ private struct SapphireHeroStage: UIViewRepresentable {
     func updateUIView(_ view: SCNView, context: Context) {
         let coordinator = context.coordinator
         let animate = running && quality.animates
+        if let root = view.scene?.rootNode {
+            if coordinator.kind != kind {
+                SapphireHeroBuilder.select(kind, in: root, quality: quality, animated: animate)
+                coordinator.kind = kind
+                if animate { coordinator.ripple(at: nil, strong: true, quality: quality) }
+            }
+            if kind == .cinema, let slot = root.childNode(withName: "hero-" + kind.rawValue, recursively: false),
+               let face = slot.childNode(withName: "cinemaScreen", recursively: true)?.geometry?.firstMaterial {
+                let art = cover ?? SapphireHeroBuilder.sunset
+                if (face.diffuse.contents as? UIImage) !== art { face.diffuse.contents = art }
+            }
+        }
         view.preferredFramesPerSecond = quality == .full ? 60 : 30
         view.scene?.isPaused = !animate
         view.isPlaying = animate
@@ -207,6 +501,7 @@ private struct SapphireHeroStage: UIViewRepresentable {
 /// so the shared ripple state is lock-protected.
 final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
     weak var view: SCNView?
+    var kind: SapphireHeroKind = .whale
     var lastPulse = 0
     var lastTap = 0
     private let motion = CMMotionManager()
@@ -314,7 +609,7 @@ enum SapphireHeroBuilder {
     private static let swimRate: Float = 1.05
 
     static func makeScene(particles: Float, headphones: Bool = false, exhibit: SapphireExhibit? = nil,
-                          quality: SapphireHeroQuality = .full) -> SCNScene {
+                          quality: SapphireHeroQuality = .full, kind: SapphireHeroKind? = nil) -> SCNScene {
         let scene = SCNScene()
         // The sky is drawn inside the scene so translucent clouds and glass composite against it correctly.
         if let exhibit {
@@ -358,7 +653,9 @@ enum SapphireHeroBuilder {
         let reflectWhale = breach && quality == .full
         addPlatform(to: root, particles: particles, breach: breach, bubbles: breach || exhibit == .ocean,
                     mirror: reflectWhale)
-        if let exhibit {
+        if let kind {
+            select(kind, in: root, quality: quality, animated: false)
+        } else if let exhibit {
             let model = exhibit.model()
             model.scale = SCNVector3(1.42, 1.42, 1.42)
             model.position = SCNVector3(0.2, 0.18, 0)
@@ -426,6 +723,9 @@ enum SapphireHeroBuilder {
             cup.eulerAngles.z = .pi / 2
             let pad = piece(SCNTorus(ringRadius: 0.41, pipeRadius: 0.135), .systemIndigo, SCNVector3(side * 0.81, -0.49, 0))
             pad.eulerAngles.z = .pi / 2
+            pad.geometry?.firstMaterial?.emission.contents = UIColor.systemCyan
+            pad.geometry?.firstMaterial?.emission.intensity = 0.46
+            cycle(pad, .scale(by: 1.055, duration: side > 0 ? 1.6 : 1.25))
             // Speaker cloth fills the cushion so the inner side reads as a solid cup, not an open ring (QF-UI-029).
             let cloth = piece(SCNSphere(radius: 0.36), UIColor(red: 0.3, green: 0.27, blue: 0.7, alpha: 1),
                               SCNVector3(side * 0.84, -0.49, 0))
@@ -436,6 +736,26 @@ enum SapphireHeroBuilder {
                 let ring = piece(SCNTorus(ringRadius: radius, pipeRadius: 0.025), ice, SCNVector3(side * 1.22, -0.49, 0))
                 ring.eulerAngles.z = .pi / 2
             }
+        }
+        // Web providers do not expose PCM. These bars are decorative, never a level meter.
+        for index in -5...5 {
+            let bar = glass(SCNCapsule(capRadius: 0.029, height: 0.24), .white,
+                            SCNVector3(Float(index) * 0.105, -0.34, 0.14), in: headset, lit: true)
+            bar.name = "ambientBar"
+            let height = Float(6 - abs(index)) * 0.52
+            bar.scale.y = 0.7 + height * 0.42
+            let rise = SCNAction.scale(by: 1.3, duration: 0.28)
+            cycle(bar, rise, delay: Double(index + 5) * 0.075)
+        }
+        for i in 0..<2 {
+            let wave = glass(SCNTorus(ringRadius: 0.71, pipeRadius: 0.012), .cyan,
+                             SCNVector3Zero, in: headset, lit: true)
+            wave.eulerAngles.z = .pi / 2
+            wave.opacity = 0
+            let glow = SCNAction.sequence([.fadeOpacity(to: 0.52, duration: 0.25), .fadeOut(duration: 1.25)])
+            let expand = SCNAction.scale(to: 1.8, duration: 1.5)
+            wave.runAction(.sequence([.wait(duration: Double(i) * 0.78),
+                                      .repeatForever(.sequence([.group([expand, glow]), .scale(to: 1, duration: 0.06)]))]))
         }
         return headset
     }
@@ -927,6 +1247,7 @@ enum SapphireHeroBuilder {
         bubbles.particleSizeVariation = 0.04
         bubbles.blendMode = .screen
         let bubbleNode = SCNNode()
+        bubbleNode.name = "whaleBubbles"
         bubbleNode.position = SCNVector3(-0.3, 0.6, 0.3)
         bubbleNode.addParticleSystem(bubbles)
         platform.addChildNode(bubbleNode)

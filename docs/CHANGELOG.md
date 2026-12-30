@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Home category holograms (2026-12-29)
+
+Kept the SceneKit environment mounted across Home category switches and matched the 3D preview to the selected sculpture. Added scene selection and interruption tests.
+
 ## Stalled interruption recovery (2026-12-29)
 
 Added a four-second deadline to each interruption play attempt. An unresolved request cannot trigger a duplicate automatic retry.

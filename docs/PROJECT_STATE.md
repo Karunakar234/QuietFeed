@@ -1,5 +1,9 @@
 # Project State
 
+## Home category holograms (2026-12-29)
+
+Home uses a whale, cinema screen, headphones and conversation bubbles for its four categories. Visual and performance checks on iPhone and iPad are pending.
+
 ## Stalled interruption recovery (2026-12-29)
 
 YouTube and YouTube Music stop waiting for unresolved play requests after four seconds of page timer time. A paused player falls back to manual Play. Buffering and replacement players retain control of their own status.

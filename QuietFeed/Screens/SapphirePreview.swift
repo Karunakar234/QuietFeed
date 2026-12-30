@@ -292,7 +292,10 @@ struct SapphirePreview: Identifiable {
     var headphones = false
     var exhibit: SapphireExhibit? = nil
 
+    var heroKind: SapphireHeroKind? = nil
+
     var modelName: String? {
+        if let heroKind { return heroKind.rawValue }
         if let exhibit { return exhibit.rawValue }
         if headphones { return "Headphones" }
         return whale ? "Whale" : nil
@@ -354,7 +357,8 @@ struct SapphirePreviewSheet: View {
                         .aspectRatio(1.18, contentMode: .fit)
                         .overlay {
                             SapphireStage(whale: useModel && preview.whale, headphones: useModel && preview.headphones,
-                                          sceneModel: useModel ? preview.exhibit : nil, artwork: cover ?? UIImage(named: preview.artwork),
+                                          sceneModel: useModel ? preview.exhibit : nil,
+                                          heroKind: useModel ? preview.heroKind : nil, artwork: cover ?? UIImage(named: preview.artwork),
                                           yaw: angle, pitch: pitch, spin: allowSpin && !paused && phase == .active)
                                 .id(useModel)
                                 .id(resetRevision)
@@ -428,6 +432,7 @@ private struct SapphireStage: UIViewRepresentable {
     let whale: Bool
     let headphones: Bool
     let sceneModel: SapphireExhibit?
+    let heroKind: SapphireHeroKind?
     let artwork: UIImage?
     let yaw: Double
     let pitch: Double
@@ -459,6 +464,12 @@ private struct SapphireStage: UIViewRepresentable {
         if let sceneModel {
             sceneModel.illuminate(scene)
             exhibit.addChildNode(sceneModel.model())
+        } else if heroKind == .cinema || heroKind == .conversation {
+            SapphireHeroArt.lightSky(scene)
+            heroModel = true
+            let model = heroKind == .cinema ? SapphireHeroBuilder.cinema() : SapphireHeroBuilder.conversation()
+            model.scale = SCNVector3(0.49, 0.49, 0.49)
+            exhibit.addChildNode(model)
         } else if headphones {
             SapphireHeroArt.lightSky(scene)
             heroModel = true
