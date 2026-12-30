@@ -1,5 +1,9 @@
 # Home
 
+## Sapphire Home framing (2026-12-30)
+
+Tap the arrow to open the selected app. Hold it for preview, animation and collapse options. Resume cards keep a separate menu. SapphireRimProjection shares the Home camera angle and aspect with the scrubber.
+
 ## Home category holograms (2026-12-29)
 
 HomeScreen maps each category to SapphireHeroKind independently of the provider. Watch uses the selected history thumbnail when available over HTTPS and a locally drawn sunset otherwise. Listen uses decorative bars. The shared stage replaces just the active sculpture and bounds outgoing nodes during rapid changes. Reduce Motion uses a frozen frame. Critical thermal state and disabled effects use static art. Provider cards keep their own previews.

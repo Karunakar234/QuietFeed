@@ -1,5 +1,9 @@
 # Next Task
 
+## Sapphire Home framing (2026-12-30)
+
+Compare all four Home categories with the design grid at phone and tablet widths. Verify launch on tap, options on hold, and scrubber alignment on resume cards.
+
 ## Instagram feed cards (2026-12-29)
 
 On iPhone (portrait and landscape) and iPad (both orientations and Split View), open the Instagram home feed signed in. In Web Inspector run `__quietfeedInstagramCards.audit()` after scrolling through single photos, portrait, landscape and square images, carousels, inline video, suggested and sponsored posts. Expect `[]`. Check carousel swipe, double-tap like, video play and fullscreen, the post menu, comments, share and save. Check that the last post scrolls fully above the footer and there is no horizontal scrolling. If the frame lands on the wrong element or a carousel scales wrongly, capture the sanitized post structure (no URLs or names) and adjust `frameFor`. Record results in TEST_STATUS.md.

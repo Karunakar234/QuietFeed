@@ -90,9 +90,9 @@ extension SapphireHeroBuilder {
             model = whale
         case .headphones:
             model = makeHeadphones()
-            model.scale = SCNVector3(1.48, 1.48, 1.48)
+            model.scale = SCNVector3(1.51, 1.51, 1.51)
             model.eulerAngles = SCNVector3(-0.13, -0.36, -0.12)
-            model.position = SCNVector3(0.2, 0.1, 0)
+            model.position = SCNVector3(0.2, -0.04, 0)
         case .cinema: model = cinema()
         case .conversation: model = conversation()
         }
@@ -147,8 +147,9 @@ extension SapphireHeroBuilder {
         return shape
     }
 
-    // Original landscape stays local when a history item has no artwork.
+    // Local mountain artwork with an offline procedural fallback.
     static let sunset: UIImage = {
+        if let image = UIImage(named: "SapphireCinemaSunset") { return image }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: 960, height: 540), format: format).image { renderer in
@@ -195,10 +196,13 @@ extension SapphireHeroBuilder {
         let group = SCNNode()
         group.name = "cinema"
         let frame = glass(SCNBox(width: 4.32, height: 2.53, length: 0.38, chamferRadius: 0.19),
-                          .systemBlue, SCNVector3(0, 0.22, 0), in: group)
-        frame.eulerAngles = SCNVector3(-0.06, -0.26, 0.10)
+                          .systemBlue, SCNVector3(0.18, 0.12, 0), in: group)
+        frame.eulerAngles = SCNVector3(-0.14, -0.32, 0.13)
         let screen = SCNPlane(width: 4, height: 2.25)
-        screen.cornerRadius = 0.14
+        screen.cornerRadius = 0.28
+        let bevel = SCNPlane(width: 4.09, height: 2.34)
+        bevel.cornerRadius = 0.32
+        _ = glass(bevel, .cyan, SCNVector3(0, 0, 0.195), in: frame)
         let display = glass(screen, .white, SCNVector3(0, 0, 0.2), in: frame, lit: true)
         display.name = "cinemaScreen"
         screen.firstMaterial?.diffuse.contents = sunset
@@ -209,21 +213,60 @@ extension SapphireHeroBuilder {
         path.close()
         let play = glass(relief(path, depth: 0.12), .white, SCNVector3(0, 0, 0.33), in: frame, lit: true)
         cycle(play, .scale(by: 1.12, duration: 1.1))
-        let tilt = SCNNode()
-        tilt.eulerAngles = SCNVector3(0.41, 0, -0.23)
-        tilt.scale.z = 0.67
-        group.addChildNode(tilt)
-        let strip = SCNTube(innerRadius: 2.81, outerRadius: 2.83, height: 0.48)
-        strip.radialSegmentCount = 96
-        let ribbon = glass(strip, .white, SCNVector3Zero, in: tilt, lit: true)
+        let strip = cinemaRibbon()
+        let ribbon = glass(strip, .white, SCNVector3Zero, in: group, lit: true)
+        ribbon.name = "cinemaRibbon"
         let surface = strip.firstMaterial
         surface?.diffuse.contents = film
         surface?.diffuse.wrapS = .repeat
-        surface?.diffuse.contentsTransform = SCNMatrix4MakeScale(18, 1, 1)
+        surface?.isDoubleSided = true
         surface?.writesToDepthBuffer = false
         ribbon.renderingOrder = 12
-        ribbon.runAction(.repeatForever(.rotateBy(x: 0, y: 2 * .pi, z: 0, duration: 34)))
+        // Advance the perforations along the mesh without sweeping the strip across the play control.
+        let travel = SCNAction.customAction(duration: 3.5) { node, t in
+            node.geometry?.firstMaterial?.diffuse.contentsTransform = SCNMatrix4MakeTranslation(Float(t) / 3.5, 0, 0)
+        }
+        ribbon.runAction(.repeatForever(travel), forKey: "filmTravel")
         return group
+    }
+
+    /// A continuous open strip. Each group of three controls extends the preceding cubic.
+    static func cinemaRibbon() -> SCNGeometry {
+        let controls: [SIMD3<Float>] = [
+            .init(0.7, 1.04, -1.3), .init(-0.3, 2.24, -1.1), .init(-1.8, 2.1, -0.7), .init(-1.8, 1.26, -0.5),
+            .init(-1.8, 0.7, -0.3), .init(-2.83, 1.34, -0.2), .init(-2.83, 0.53, 0),
+            .init(-2.83, -0.7, -0.2), .init(3.28, 0.36, -1.6), .init(3.21, -0.65, -0.3),
+            .init(3.14, -1.46, 0.35), .init(1.02, -1.03, 1.1), .init(1.04, -1.82, 1.22)
+        ]
+        var vertices: [SCNVector3] = []
+        var uv: [CGPoint] = []
+        var indices: [Int32] = []
+        var distance: Float = 0
+        var last = controls[0]
+        for i in 0...128 {
+            let segment = min(i / 32, 3)
+            let start = segment * 3
+            let t = Float(i - segment * 32) / 32
+            let u = 1 - t
+            let a = controls[start] * (u * u * u) + controls[start + 1] * (3 * t * u * u)
+            let b = controls[start + 2] * (3 * t * t * u) + controls[start + 3] * (t * t * t)
+            let point = a + b
+            let delta = point - last
+            distance += sqrt(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z)
+            last = point
+            let twist = sin(Float(i) * 0.09) * 0.95
+            for side in 0...1 {
+                let w: Float = side == 0 ? 0.24 : -0.24
+                vertices.append(SCNVector3(point.x + w * sin(twist), point.y + w * cos(twist), point.z + w * 0.35))
+                uv.append(CGPoint(x: CGFloat(distance), y: CGFloat(side)))
+            }
+            if i > 0 {
+                let k = Int32(i * 2)
+                indices += [k - 2, k - 1, k, k, k - 1, k + 1]
+            }
+        }
+        return SCNGeometry(sources: [SCNGeometrySource(vertices: vertices), SCNGeometrySource(textureCoordinates: uv)],
+                           elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
     }
 
     static func conversation() -> SCNNode {
@@ -240,10 +283,16 @@ extension SapphireHeroBuilder {
             path.close()
             let node = glass(relief(path, depth: 0.72), color, point, in: group)
             node.scale = SCNVector3(size, size, size)
-            node.opacity = 0.94
+            node.opacity = 0.91
+            // A rounded optical rim follows the silhouette and leaves the face clear.
+            let outline = path.cgPath.copy(strokingWithWidth: 0.034, lineCap: .round, lineJoin: .round,
+                                           miterLimit: 2)
+            let lip = relief(UIBezierPath(cgPath: outline), depth: 0.03)
+            let rim = glass(lip, .white, SCNVector3(0, 0, 0.37), in: node, lit: true)
+            rim.opacity = 0.74
             return node
         }
-        let chat = bubble(.systemBlue, at: SCNVector3(-0.59, 0.06, 0), size: 1.13)
+        let chat = bubble(.systemBlue, at: SCNVector3(-0.32, -0.06, 0), size: 1.04)
         chat.eulerAngles.y = 0.21
         cycle(chat, .moveBy(x: 0, y: 0.17, z: 0, duration: 2.2))
         for i in 0..<3 {
@@ -253,7 +302,7 @@ extension SapphireHeroBuilder {
             cycle(dot, .moveBy(x: 0, y: 0.16, z: 0, duration: 0.38), delay: Double(i) * 0.16)
         }
         let reply = bubble(UIColor(red: 1, green: 0.28, blue: 0.68, alpha: 1),
-                           at: SCNVector3(1.18, 1.04, 0.64), size: 0.74)
+                           at: SCNVector3(1.29, 0.96, 0.64), size: 0.68)
         reply.eulerAngles.y = -0.25
         cycle(reply, .moveBy(x: 0.08, y: -0.22, z: 0, duration: 1.7))
         let heart = UIBezierPath()
@@ -365,15 +414,18 @@ struct SapphireHeroScene: View {
 /// along it. Mirrors the resting camera and platform transforms in `SapphireHeroBuilder.makeScene`;
 /// device-tilt parallax moves the scene a few points away from this at most.
 enum SapphireRimProjection {
+    static let aspect: CGFloat = 1.57
+    static let fieldOfView: CGFloat = 35
+
     /// Normalized (0...1) points along the rim's top front edge, left to right, for a frame of `aspect`
     /// (width / height). Angles are around the platform, with 90° facing the camera.
     static func frontArc(aspect: CGFloat, from start: Double = 158, to end: Double = 38, samples: Int = 48) -> [CGPoint] {
         let center = SapphireHeroBuilder.platformCenter
         let radius = Double(SapphireHeroBuilder.platformRadius)
         let tilt = Double(SapphireHeroBuilder.platformTilt)
-        // Rig (0.2, -0.2, 0) plus camera (0, 1, 8.6), pitched down 0.12 rad, 40° vertical field of view.
+        // Rig (0.2, -0.2, 0) plus camera (0, 1, 8.6), pitched down 0.12 rad, shared vertical field of view.
         let eye = (x: 0.2, y: 0.8, z: 8.6), pitch = 0.12
-        let tanHalf = tan(20 * Double.pi / 180)
+        let tanHalf = tan(Double(fieldOfView) * Double.pi / 360)
         return (0...samples).map { index in
             let angle = (start + (end - start) * Double(index) / Double(samples)) * .pi / 180
             let local = (x: radius * cos(angle), y: 0.15, z: radius * sin(angle))
@@ -626,7 +678,7 @@ enum SapphireHeroBuilder {
         let camera = SCNNode()
         camera.name = "camera"
         camera.camera = SCNCamera()
-        camera.camera?.fieldOfView = 40
+        camera.camera?.fieldOfView = kind == nil ? 40 : SapphireRimProjection.fieldOfView
         camera.camera?.zNear = 0.1
         camera.camera?.zFar = 60
         // No HDR: tone mapping greys the pearl sky. Glow comes from emissive and additive materials instead.
@@ -740,10 +792,10 @@ enum SapphireHeroBuilder {
         // Web providers do not expose PCM. These bars are decorative, never a level meter.
         for index in -5...5 {
             let bar = glass(SCNCapsule(capRadius: 0.029, height: 0.24), .white,
-                            SCNVector3(Float(index) * 0.105, -0.34, 0.14), in: headset, lit: true)
+                            SCNVector3(Float(index) * 0.112, -0.22, 0.14), in: headset, lit: true)
             bar.name = "ambientBar"
-            let height = Float(6 - abs(index)) * 0.52
-            bar.scale.y = 0.7 + height * 0.42
+            let height = Float(6 - abs(index))
+            bar.scale.y = 0.58 + height * height * 0.088
             let rise = SCNAction.scale(by: 1.3, duration: 0.28)
             cycle(bar, rise, delay: Double(index + 5) * 0.075)
         }

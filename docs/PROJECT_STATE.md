@@ -1,5 +1,9 @@
 # Project State
 
+## Sapphire Home framing (2026-12-30)
+
+Sapphire Home uses a wider stage, a mountain sunset asset, a curved filmstrip and compact launch controls. Device comparison is pending.
+
 ## Instagram feed card containment (2026-12-29)
 
 RoundedContent marks Instagram feed posts and their media frames. It clips cards and fits media wider than the inset frame. Dialogs, nested posts, Reels, Stories, Direct and account routes are excluded. Only fixtures with stubbed bounding rects check this so far; live Instagram markup and device rendering are unverified.

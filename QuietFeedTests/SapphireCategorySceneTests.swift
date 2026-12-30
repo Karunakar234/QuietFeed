@@ -1,10 +1,22 @@
 #if os(iOS)
 import SceneKit
+import UIKit
 import Testing
 @testable import QuietFeed
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func cinemaUsesOpenFilmAndBundledLandscape() throws {
+        let model = SapphireHeroBuilder.cinema()
+        let strip = try #require(model.childNode(withName: "cinemaRibbon", recursively: true))
+        let mesh = try #require(strip.geometry)
+        #expect(mesh.sources(for: .vertex).first?.vectorCount == 258)
+        #expect(mesh.sources(for: .texcoord).first?.vectorCount == 258)
+        #expect(mesh.elements.first?.primitiveCount == 256)
+        #expect(strip.action(forKey: "filmTravel") != nil)
+        #expect(UIImage(named: "SapphireCinemaSunset") != nil)
+    }
+
     @Test func switchingKeepsEnvironmentAndRemovesOldHeroes() throws {
         let scene = SapphireHeroBuilder.makeScene(particles: 0, quality: .frozen, kind: .whale)
         let root = scene.rootNode

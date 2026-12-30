@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Sapphire Home framing (2026-12-30)
+
+Adjusted hero framing, launch controls, capsule colors, equalizer heights and speech bubble rims. Replaced the Watch tube with an open film mesh and bundled a sunset texture.
+
 ## Instagram feed card containment (2026-12-29)
 
 Instagram feed posts are now one clipped card: 12px gutters, 22px corners, 14px spacing, a sapphire hairline and a pearl surface on light pages. The post's media frame is found by geometry and inset 8px with 16px corners. Media that Instagram laid out at a wider pixel width is scaled to the frame with CSS zoom instead of bleeding or cropping. The generic card, tile and artwork rules no longer stack inside these posts, and `__quietfeedInstagramCards.audit()` reports card and media bounds.
