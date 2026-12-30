@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube comments and sharing (2026-12-30)
+
+61 focused Node checks passed. The broader Node run with --test-force-exit reported 1,575 passes. The new Swift share-link tests, live comment layouts and on-device share sheet remain unverified.
+
 ## YouTube full screen undo seek and screen lock (2026-12-30)
 
 Xcode build-for-testing passed; player and fullscreen Swift suites passed 28/28. Node with --test-force-exit passed 52/52, including the new jump and undo test. The lock overlay and the undo chip are not covered by tests and were not run on a simulator or device.

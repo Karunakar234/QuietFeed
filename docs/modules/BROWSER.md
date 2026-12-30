@@ -1,5 +1,9 @@
 # Browser
 
+## YouTube comments and sharing (2026-12-30)
+
+The YouTube Comments panel reads at most 50 rendered comments from the active watch page in the isolated WebKit world. Search text stays local and the panel does not persist comments. Timestamp buttons use the existing inspected player and seekable range. A provider modal can prevent jumps. Show comments on YouTube scrolls to loaded comments or tries a single comments entry point. Only YouTube handles replies and likes. Video share links omit page tracking and comment data.
+
 ## YouTube result filters (2026-12-30)
 
 Filter Results reads up to 100 rendered cards from the active mobile YouTube results page in an isolated WebKit world. For long pages the scan starts near the viewport. It strips tracking parameters and reconstructs eligible links. Upload age uses machine-readable dates or approximate English relative times. Duration and date filters exclude unknown values. Title and creator refinement stays local. A refresh or a change of session invalidates previous reads. Queue additions preserve the current results page.

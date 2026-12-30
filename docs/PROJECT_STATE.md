@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube comments and sharing (2026-12-30)
+
+YouTube watch pages offer a Comments panel with on-device text and author search, timestamp filtering, channel links and video sharing. Speed & Seek can share its selected time.
+
 ## YouTube full screen undo seek and screen lock (2026-12-30)
 
 iPhone YouTube full screen offers Undo Seek for three seconds after any jump of more than a minute. A lock button holds back every touch and the phone's rotation until Tap to Unlock. Device validation is pending.

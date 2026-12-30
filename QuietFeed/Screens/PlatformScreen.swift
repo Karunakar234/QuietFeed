@@ -105,6 +105,7 @@ struct PlatformScreen: View {
     @State private var showSpeed = false
     @State private var showWatchControls = false
     @State private var showResultFilters = false
+    @State private var showDiscussion = false
     @State private var showCreators = false
     @State private var showQueue = false
     #if os(iOS) && canImport(AVKit)
@@ -1067,6 +1068,13 @@ struct PlatformScreen: View {
                 }
             }
             .onChange(of: model?.currentURL) { _, _ in showResultFilters = false }
+            .sheet(isPresented: $showDiscussion) {
+                if let model, let owner = model.dataStoreID, let page = model.currentURL,
+                   let target = YouTubeShareTarget(page) {
+                    YouTubeDiscussion(model: model, owner: owner, page: page, target: target).id(owner)
+                }
+            }
+            .onChange(of: model?.currentURL) { _, _ in showDiscussion = false }
             .sheet(isPresented: $showCreators) {
                 if let model, let owner = model.dataStoreID {
                     YouTubeCreatorsPanel(model: model, owner: owner).id(owner)
@@ -1186,6 +1194,7 @@ struct PlatformScreen: View {
             personalizedQueue = false
             showWatchControls = false
             showCreators = false
+            showDiscussion = false
             showResultFilters = false
             autoAdvanceQueue = false
             queueRepeat = .off
@@ -1708,6 +1717,10 @@ struct PlatformScreen: View {
                                          subtitle: watch ? "Chapters and bookmarks" : nil, symbol: "speedometer") {
                 if watch { showWatchControls = true } else { showSpeed = true }
             })
+            if watch, YouTubeShareTarget(model?.currentURL) != nil {
+                entries.append(OverflowEntry(id: "comments", title: "Comments", subtitle: "Find and share timestamps",
+                                             symbol: "bubble.left.and.bubble.right") { showDiscussion = true })
+            }
             entries.append(OverflowEntry(id: "creators", title: "Creators", subtitle: "Pinned channels and subscriptions",
                                          symbol: "person.2") { showCreators = true })
             entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: videoQueue.isEmpty ? "Add videos from this page" : "\(videoQueue.count) queued",
@@ -1844,7 +1857,7 @@ struct PlatformScreen: View {
 
     private func canShowNext(_ request: QueueAdvance) -> Bool {
         guard autoAdvanceQueue, platform.id == "youtube", scenePhase == .active, connectivity.isOnline,
-              !showSearch, !showQueue, !showResultFilters, !showCreators, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
+              !showSearch, !showQueue, !showResultFilters, !showDiscussion, !showCreators, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
               !(focus.isActive && focus.blocksPlatforms), !session.cleanupPlatformIDs.contains(platform.id),
               session.platform?.id == platform.id, session.playbackSnapshot.generation == request.generation,
               let model, ObjectIdentifier(model) == request.owner, model.currentURL == request.page,
@@ -2856,6 +2869,11 @@ private struct YouTubeWatchControls: View {
                             Slider(value: $target, in: info.lower...info.upper, step: 1)
                                 .accessibilityLabel("Target time")
                                 .accessibilityValue(NowPlayingFormat.time(target))
+                            if let url = YouTubeShareTarget(model.currentURL)?.url(at: Int(target)) {
+                                ShareLink(item: url) {
+                                    Label("Share at \(NowPlayingFormat.time(target))", systemImage: "square.and.arrow.up")
+                                }
+                            }
                             Button("Jump to \(NowPlayingFormat.time(target))") {
                                 request = Request(action: .seek, value: target, token: info.token)
                             }

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube comments and sharing (2026-12-30)
+
+Added local search across rendered YouTube comments, guarded timestamp jumps, author channel navigation and video links containing only the video ID and optional time.
+
 ## Player feature triage (2026-12-30)
 
 Recorded the sleep timer audio fade as not possible (iOS page media volume is read-only). Deferred speed per channel until the watch page's channel reader is verified on a live page. No code changes.

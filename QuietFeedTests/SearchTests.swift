@@ -573,3 +573,15 @@ import UIKit
                                               creator: "", seconds: nil, days: nil)))
     }
 }
+
+@Suite struct YouTubeDiscussionTests {
+    @Test func sharingKeepsOnlyVideoAndChosenTime() throws {
+        let page = URL(string: "https://m.youtube.com/watch?v=a1234567890&list=abc&si=private&t=99")
+        let target = try #require(YouTubeShareTarget(page))
+        #expect(target.url()?.absoluteString == "https://www.youtube.com/watch?v=a1234567890")
+        #expect(target.url(at: 83)?.absoluteString == "https://www.youtube.com/watch?v=a1234567890&t=83s")
+        #expect(target.url(at: -1) == nil)
+        #expect(YouTubeShareTarget(URL(string: "https://example.com/watch?v=a1234567890")) == nil)
+        #expect(YouTubeShareTarget(URL(string: "https://m.youtube.com/watch?v=a1234567890&v=b1234567890")) == nil)
+    }
+}

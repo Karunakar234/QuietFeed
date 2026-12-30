@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube comments and sharing (2026-12-30)
+
+Run YouTubeDiscussionTests in Xcode. On iPhone verify loaded comments, expanding the YouTube discussion, replies, author links, timestamp jumps, sharing, switching videos and limited or disabled comments.
+
 ## Unit suite backlog (2026-12-30)
 
 Done: all 71 QuietFeedTests suites (458 tests) passed in Xcode at `da33421`, so the "run in Xcode" steps below were removed. The 5 UI tests (including FullscreenGestureTests) and every device check remain.

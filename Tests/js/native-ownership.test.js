@@ -546,3 +546,12 @@ test('saved playlists verify account ownership, require queue replacement consen
   assert.match(view,/WebModel.QueueCard.validID\(id\)[^]*https:\/\/m.youtube.com\/watch/);
   assert.match(platformScreen,/queueRepeat = .off\s+pendingNext = nil/);
 });
+
+test('comment jumps validate the active player before applying a timestamp',()=>{
+  const panel=read('QuietFeed/Screens/YouTubeDiscussion.swift');
+  const reader=body(webModel,'func youtubeDiscussion(', 'var youtubeResultsPage:');
+  assert.match(reader,/currentURL == page && webView.url == page[^]*contentWorld: .defaultClient[^]*guard current\(\)/);
+  assert.match(panel,/session.activeDataStoreID == owner && model.dataStoreID == owner/);
+  assert.match(panel,/await model.playerAction\(.inspect\)[^]*valid\(\), canInteract[^]*await model.playerAction\(.seek, value: Double\(second\), token: inspection.token\)/);
+  assert.doesNotMatch(panel,/UserDefaults|URLSession|modelContext|UIPasteboard/);
+});

@@ -2098,6 +2098,20 @@ final class WebModel: NSObject {
         return stillCurrent() && ready as? Bool == true
     }
 
+    func youtubeDiscussion(page: URL, reveal: Bool) async -> String? {
+        func current() -> Bool {
+            !Task.isCancelled && !hasShutdown && activeTab == nil && platform.id == "youtube" &&
+            currentURL == page && webView.url == page && isApplicationActive &&
+            !isVideoFullscreen && !isPictureInPictureActive
+        }
+        guard current(), let target = YouTubeShareTarget(page) else { return nil }
+        let result = try? await webView.callAsyncJavaScript(BundledScript.source("YouTubeComments"),
+            arguments: ["videoID": target.videoID, "reveal": reveal], in: nil, contentWorld: .defaultClient)
+        guard current() else { return nil }
+        if reveal { return (result as? Bool) == true ? "ok" : nil }
+        return result as? String
+    }
+
     var youtubeResultsPage: URL? {
         guard platform.id == "youtube", activeTab == nil, !hasShutdown, let page = currentURL,
               page.scheme == "https", page.host == "m.youtube.com", page.path == "/results",
