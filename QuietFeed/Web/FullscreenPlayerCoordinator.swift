@@ -556,14 +556,23 @@ final class FullscreenPlayerCoordinator {
     /// YouTube's Save opens its own playlist sheet in the page, so leave full screen first and press
     /// it once the page is back.
     func saveToPlaylist() {
-        guard machine.mode.isFullscreen, let model, info?.actions?.save == true else { return }
+        guard info?.actions?.save == true else { return }
+        leaveFullscreen { [weak self] model in
+            if await model.inWindowFullscreenCall("pressAction", argument: "save") as? Bool != true {
+                self?.show("Save unavailable")
+            }
+        }
+    }
+
+    /// Leaves full screen, waits up to two seconds for the page to confirm, then runs `action` on the
+    /// same page. Panels that read the watch page (Save's playlist sheet, comments) only work inline.
+    func leaveFullscreen(then action: @escaping @MainActor (WebModel) async -> Void) {
+        guard machine.mode.isFullscreen, let model else { return }
         collapse()
         Task { [weak self] in
             for _ in 0..<20 where model.isVideoFullscreen { try? await Task.sleep(for: .milliseconds(100)) }
             guard let self, self.model === model, !model.isVideoFullscreen else { return }
-            if await model.inWindowFullscreenCall("pressAction", argument: "save") as? Bool != true {
-                self.show("Save unavailable")
-            }
+            await action(model)
         }
     }
 

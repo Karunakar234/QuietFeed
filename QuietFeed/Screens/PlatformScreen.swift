@@ -710,7 +710,13 @@ struct PlatformScreen: View {
                             FullscreenInfoOverlay(coordinator: fullscreenPlayer,
                                                   isLandscape: geo.size.width > geo.size.height,
                                                   destinations: fullscreenDestinations(for: model),
-                                                  onComments: shareTarget == nil ? nil : { showDiscussion = true },
+                                                  // The discussion panel reads the inline watch page.
+                                                  onComments: shareTarget == nil ? nil : {
+                                                      let page = model.currentURL
+                                                      fullscreenPlayer.leaveFullscreen { model in
+                                                          if model.currentURL == page { showDiscussion = true }
+                                                      }
+                                                  },
                                                   shareURL: shareTarget?.url())
                                 .transition(.opacity)
                         }

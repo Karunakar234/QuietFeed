@@ -1,5 +1,9 @@
 # Next Task
 
+## Comment section unavailable (2026-12-30)
+
+In the Simulator (signed in, "iPhone 18 Pro Review", 8.6K comments), the comments panel's "Show comments on YouTube" reported "YouTube's comment section isn't available here." Refresh loaded no rows. Find out why `YouTubeComments.js` can't find or open the mobile watch page's comment section, using sanitized structure only, then fix the selectors. Also seen: the fullscreen action bar overlaps the left end of a caption line, and Home's Resume opened a different video than its label after a relaunch.
+
 ## 16:9 zoom on a device (2026-12-30)
 
 Landscape passed in the Simulator (1×, 3×, the left-most pan and reset; see TEST_STATUS.md). On a physical iPhone, pinch a 16:9 YouTube video in landscape full screen: the picture must stay inside the 16:9 box with black side bars, and panning must stop at the box's edges. Try a vertical video, which presents in portrait, so its bars are at the sides of a 9:16 box. Try Fill from the Playback panel, then zoom. The device checks below still apply.
@@ -20,7 +24,7 @@ Replace pinch fit and fill with continuous zoom from 1× to 8× around the pinch
 Follow-ups from Phase 2:
 - On a signed-in device, check Like and Dislike toggling and Save's playlist sheet.
 - Check that the bar hides Like, Dislike and Save when signed out.
-- The action bar's Comments opens `YouTubeDiscussion` over full screen. That panel only acts when `!model.isVideoFullscreen`, so "Show comments on YouTube" is disabled and reads time out. Comments should probably leave full screen first, the way Save does. This needs an owner decision, because the reference asked for a fullscreen panel.
+- Done 2026-12-30: the action bar's Comments now leaves full screen first, the way Save does.
 
 ## Fullscreen action bar (2026-12-30, Phase 2 of 3, done)
 

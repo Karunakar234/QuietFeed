@@ -1,5 +1,9 @@
 # Project State
 
+## Comments leaves full screen (2026-12-30)
+
+The fullscreen action bar's Comments leaves full screen and then opens the comments panel, checked in the Simulator. The panel's "Show comments on YouTube" still reports the comment section unavailable on that page, a separate open issue.
+
 ## 16:9 fullscreen zoom (2026-12-30)
 
 YouTube full screen shows the whole picture in both orientations, and pinch zoom stays inside the picture's own 16:9 box. Checked in the Simulator in landscape; real pinches still need a device.

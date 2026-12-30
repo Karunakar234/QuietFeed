@@ -1,5 +1,15 @@
 # Test Status
 
+## Comments leaves full screen (2026-12-30)
+
+The Xcode build succeeded. No unit test covers this change.
+
+iPhone 18 Pro Simulator, signed in, landscape YouTube full screen on a video with 8.6K comments:
+- **Comments in the action bar:** tapped twice, once on each of two runs, with temporary logging. Each time, full screen exited and the comments sheet opened by itself on the inline portrait watch page. "Show comments on YouTube" was enabled. The logging was removed before the commit.
+- **Show comments on YouTube:** pressing it left the sheet open and showed "YouTube's comment section isn't available here." Refresh returned it to the empty state, and no comment rows loaded. This happens inline in the panel's reveal script, separately from the fullscreen change. Not investigated.
+- **Harness:** action bar taps register only when chained right after a reveal tap (`t 437 200 w 0.5 t 144 296`), because YouTube hides its controls before a separate tap arrives.
+- **Other observations:** the action bar overlaps the left end of a caption line. Home's Resume opened a different video than its label after a relaunch. Neither was investigated.
+
 ## 16:9 fullscreen zoom (2026-12-30)
 
 The Xcode build succeeded. `GestureCoordinatorTests` and `FullscreenInfoTests` passed 15 of 15, including the new `zoomStaysInsideTheVideosOwnShape`. The JS in-window and bundled-script suites passed 126 of 126. 
