@@ -6,6 +6,23 @@ import Testing
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func snapshotsRequireVisibilityAndReuseMatchingPixels() throws {
+        let phone = CGSize(width: 390, height: 248)
+        #expect(SapphireSnapshotKey(size: phone, scale: 3, cover: nil, presented: false) == nil)
+        #expect(SapphireSnapshotKey(size: .zero, scale: 3, cover: nil, presented: true) == nil)
+        let visible = try #require(SapphireSnapshotKey(size: phone, scale: 3, cover: nil, presented: true))
+        #expect(visible.pixels == CGSize(width: 1170, height: 744))
+        let slightChange = CGSize(width: 390.01, height: 248.01)
+        let same = try #require(SapphireSnapshotKey(size: slightChange, scale: 3, cover: nil, presented: true))
+        #expect(same == visible)
+        let cover = try #require(UIImage(systemName: "play.fill"))
+        let updated = try #require(SapphireSnapshotKey(size: phone, scale: 3, cover: cover, presented: true))
+        #expect(updated != visible)
+        let tablet = CGSize(width: 1200, height: 750)
+        let large = try #require(SapphireSnapshotKey(size: tablet, scale: 2, cover: nil, presented: true))
+        #expect(large.pixels == CGSize(width: 1600, height: 1000))
+    }
+
     @Test func glassFinishesStayAttachedAcrossCategoryChanges() throws {
         let root = SapphireHeroBuilder.makeScene(particles: 0, quality: .frozen, kind: .whale).rootNode
         let finishes: [(SapphireHeroKind, String, String)] = [

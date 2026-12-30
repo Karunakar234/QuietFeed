@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Home scene lifecycle (2026-12-30)
+
+Avoided hidden frozen renders and stale camera resets. Added snapshot sizing and visibility test cases.
+
 ## Home transitions and frozen artwork (2026-12-30)
 
 Removed the gap between category fades, settled paused transitions and shared Watch artwork between animated and frozen scenes.

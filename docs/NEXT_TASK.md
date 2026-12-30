@@ -1,5 +1,9 @@
 # Next Task
 
+## Home scene lifecycle (2026-12-30)
+
+On iPhone and iPad, enable Reduce Motion, open a provider, rotate and return. Check artwork, repeated taps and app backgrounding. Run SapphireCategorySceneTests and compare glass lighting to the design grid.
+
 ## Home transitions and frozen artwork (2026-12-30)
 
 Rapidly switch Home categories on iPhone, interrupt a fade by opening a provider and return. Check Watch artwork with Reduce Motion and Low Power Mode. Run SapphireCategorySceneTests and inspect glass lighting on device.

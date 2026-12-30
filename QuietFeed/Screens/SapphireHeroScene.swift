@@ -390,16 +390,18 @@ struct SapphireHeroScene: View {
         .current(reducedEffects: reducedEffects, reduceMotion: reduceMotion, lowPower: lowPower, thermal: thermal)
     }
 
+    private var isPresented: Bool { active && visible && isActiveTab && phase == .active }
+
     var body: some View {
         Group {
             if quality == .still {
                 SapphireStillHero(kind: kind)
             } else if quality == .frozen {
-                SapphireHeroFrozenFrame(kind: kind, cover: coverURL == thumbnail ? cover : nil)
+                SapphireHeroFrozenFrame(kind: kind, presented: isPresented, cover: coverURL == thumbnail ? cover : nil)
                     .id(kind)
                     .id(thumbnail)
             } else {
-                SapphireHeroStage(quality: quality, running: active && visible && isActiveTab && phase == .active,
+                SapphireHeroStage(quality: quality, running: isPresented,
                                   pulse: pulse, taps: taps, tapPoint: tapPoint, kind: kind,
                                   cover: coverURL == thumbnail ? cover : nil)
                     .id(quality == .full)
@@ -414,7 +416,7 @@ struct SapphireHeroScene: View {
         }
         .background {
             if kind == .cinema, quality != .still, !lowPower, thermal != .serious,
-               visible, active, isActiveTab, phase == .active,
+               isPresented,
                let url = thumbnail, url.scheme?.lowercased() == "https", coverURL != url {
                 AsyncImage(url: url) { result in
                     if let image = result.image {
@@ -500,26 +502,54 @@ enum SapphireRimProjection {
 /// Reduce Motion, Low Power and serious thermal state: one offscreen render at a fixed scene time, shown as
 /// an image. A live SCNView redraws on layout and its shaders advance with scn_frame.time, so the whale kept
 /// moving under Reduce Motion even with the scene paused.
+struct SapphireSnapshotKey: Equatable {
+    let pixels: CGSize
+    let artwork: ObjectIdentifier?
+
+    init?(size: CGSize, scale: CGFloat, cover: UIImage?, presented: Bool) {
+        guard presented, size.width.isFinite, size.height.isFinite, size.width > 1, size.height > 1,
+              scale.isFinite, scale > 0 else { return nil }
+        let factor = min(scale, 1600 / max(size.width, size.height))
+        let target = CGSize(width: (size.width * factor).rounded(), height: (size.height * factor).rounded())
+        guard target.width > 1, target.height > 1 else { return nil }
+        pixels = target
+        artwork = cover.map { ObjectIdentifier($0) }
+    }
+}
+
 private struct SapphireHeroFrozenFrame: View {
     let kind: SapphireHeroKind
+    let presented: Bool
     let cover: UIImage?
-
-    private struct SnapshotKey: Equatable {
-        let size: CGSize
-        let scale: CGFloat
-        let artwork: ObjectIdentifier?
-    }
     @Environment(\.displayScale) private var displayScale
     @State private var frame: UIImage?
+    @State private var rendered: SapphireSnapshotKey?
 
     var body: some View {
         GeometryReader { proxy in
+            let request = SapphireSnapshotKey(size: proxy.size, scale: displayScale,
+                                              cover: cover, presented: presented)
             Color.clear
-                .overlay { if let frame { Image(uiImage: frame).resizable() } }
-                .task(id: SnapshotKey(size: proxy.size, scale: displayScale, artwork: cover.map { ObjectIdentifier($0) })) {
-                    guard !Task.isCancelled else { return }
-                    frame = render(size: proxy.size)
+                .overlay {
+                    if let frame { Image(uiImage: frame).resizable() }
+                    else { SapphireStillHero(kind: kind) }
                 }
+                .task(id: request) {
+                    guard let request, rendered != request else { return }
+                    // Coalesce window resizing without delaying the first frame or a new cover.
+                    if let rendered, rendered.artwork == request.artwork {
+                        try? await Task.sleep(for: .milliseconds(90))
+                    }
+                    guard !Task.isCancelled else { return }
+                    frame = render(size: request.pixels)
+                    rendered = frame == nil ? nil : request
+                }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            if !presented {
+                frame = nil
+                rendered = nil
+            }
         }
     }
 
@@ -531,8 +561,7 @@ private struct SapphireHeroFrozenFrame: View {
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = scene
         renderer.pointOfView = scene.rootNode.childNode(withName: "camera", recursively: true)
-        let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
-        return renderer.snapshot(atTime: 0, with: pixels, antialiasingMode: .multisampling4X)
+        return renderer.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X)
     }
 }
 
@@ -618,6 +647,8 @@ final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
     var lastPulse = 0
     var lastTap = 0
     private let motion = CMMotionManager()
+    private var leanReset: Task<Void, Never>?
+    private var motionGeneration = 0
     private var tilt = SIMD2<Double>(0, 0)
     private var touchLean = SIMD2<Double>(0, 0)
 
@@ -651,8 +682,11 @@ final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
         guard size.width > 0, size.height > 0 else { return }
         touchLean = SIMD2((point.x / size.width - 0.5) * 2, (point.y / size.height - 0.5) * 2)
         applyRig(duration: 0.35)
-        Task { @MainActor [weak self] in
+        leanReset?.cancel()
+        leanReset = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled else { return }
+            self?.leanReset = nil
             self?.touchLean = .zero
             self?.applyRig(duration: 0.9)
         }
@@ -660,18 +694,25 @@ final class SapphireHeroCoordinator: NSObject, SCNSceneRendererDelegate {
 
     func setMotion(enabled: Bool) {
         if enabled, motion.isDeviceMotionAvailable, !motion.isDeviceMotionActive {
+            motionGeneration &+= 1
+            let generation = motionGeneration
             motion.deviceMotionUpdateInterval = 1.0 / 30
             motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
-                guard let self, let gravity = data?.gravity else { return }
+                guard let self, self.motionGeneration == generation, let gravity = data?.gravity else { return }
                 // Low-pass filter removes hand jitter.
                 let target = SIMD2(max(-1, min(1, gravity.x * 2.2)), max(-1, min(1, (gravity.z + 0.55) * 2.2)))
                 self.tilt += (target - self.tilt) * 0.08
                 self.applyRig(duration: 0)
             }
-        } else if !enabled, motion.isDeviceMotionActive {
-            motion.stopDeviceMotionUpdates()
+        } else if !enabled {
+            motionGeneration &+= 1
+            if motion.isDeviceMotionActive { motion.stopDeviceMotionUpdates() }
+            leanReset?.cancel()
+            leanReset = nil
+            guard tilt != .zero || touchLean != .zero else { return }
             tilt = .zero
-            applyRig(duration: 0.6)
+            touchLean = .zero
+            applyRig(duration: 0)
         }
     }
 

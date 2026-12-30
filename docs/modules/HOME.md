@@ -1,5 +1,9 @@
 # Home
 
+## Home scene lifecycle (2026-12-30)
+
+Frozen frames use the visible Home state, rounded display pixels and cover identity. They coalesce resize updates, cap the longest edge at 1600 pixels and release hidden snapshots on memory warnings. Pausing invalidates queued motion updates and cancels tap resets.
+
 ## Home transitions and frozen artwork (2026-12-30)
 
 Home fades the two models together for 280 ms. Another selection during that fade settles immediately. Pausing clears outgoing nodes. Frozen Watch uses the same artwork material as live Watch. Low Power Mode and serious thermal pressure prevent new cover requests.

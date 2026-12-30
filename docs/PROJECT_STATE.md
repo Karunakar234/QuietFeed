@@ -1,5 +1,9 @@
 # Project State
 
+## Home scene lifecycle (2026-12-30)
+
+Frozen hero snapshots now follow Home visibility and reuse matching frames. Camera resets cancel on pause and subsequent taps. Device checks are pending.
+
 ## Home transitions and frozen artwork (2026-12-30)
 
 Home now overlaps category fades and settles interrupted selections. Frozen Watch frames use available artwork. Device verification remains pending.
