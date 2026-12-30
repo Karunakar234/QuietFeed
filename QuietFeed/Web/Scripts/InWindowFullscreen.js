@@ -520,6 +520,82 @@
       }
       return invalidatePanel();
     }
+    // Watch the direct children along the player path, not the entire feed.
+    // Only during an autoplay gap do we need to search the player subtree.
+    let trackedVideo = null, missingTimer = null;
+    const playerChanges = new MutationObserver(records => {
+      if (typeof document === 'undefined' || !activeElement) return;
+      if (!activeElement.isConnected || activeElement.ownerDocument !== document) {
+        exit();
+        return;
+      }
+      if (!trackedVideo || records.some(record => Array.from(record.removedNodes)
+          .some(node => node === trackedVideo || node.contains(trackedVideo)))) {
+        reconcilePlayer();
+      }
+    });
+
+    function stopTracking() {
+      playerChanges.disconnect();
+      clearTimeout(missingTimer);
+      missingTimer = null;
+      trackedVideo = null;
+    }
+
+    function reconcilePlayer() {
+      const root = activeElement;
+      if (!root) return;
+      const old = trackedVideo;
+      const next = old && root.contains(old) ? old : presentedVideo();
+      playerChanges.disconnect();
+      if (old && old !== next) {
+        cancelGestures();
+        clearJumps();
+        invalidatePanel();
+      }
+      trackedVideo = next;
+      if (!next) {
+        playerChanges.observe(root, {childList:true, subtree:true});
+        if (missingTimer === null) {
+          missingTimer = setTimeout(() => {
+            missingTimer = null;
+            if (activeElement !== root) return;
+            if (!root.isConnected || !root.querySelector('video')) exit();
+            // Several videos can coexist briefly. Never guess which one owns playback.
+          }, 1500);
+        }
+      } else {
+        clearTimeout(missingTimer);
+        missingTimer = null;
+        if (requestedElement?.tagName === 'VIDEO') requestedElement = next;
+        const wrappers = [];
+        for (let node = next.parentElement; node && node !== root; node = node.parentElement) {
+          wrappers.push(node);
+          playerChanges.observe(node, {childList:true});
+        }
+        for (const node of filled) {
+          if (!wrappers.includes(node)) node.classList.remove('quietfeed-in-window-fill');
+        }
+        for (const node of wrappers) node.classList.add('quietfeed-in-window-fill');
+        filled = wrappers;
+        root.classList.toggle('quietfeed-in-window-column', wrappers.length > 0);
+        if (old !== next) {
+          controlsReported = null;
+          reportSize();
+        }
+      }
+      for (let node = root; node; node = node.parentNode) {
+        if (node !== root || next) playerChanges.observe(node, {childList:true});
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      stopTracking();
+      if (!activeElement || activeElement.tagName === 'VIDEO') return;
+      trackedVideo = activeElement.querySelector('video');
+      if (trackedVideo) reconcilePlayer();
+    });
+
     // Only offer tracks exposed by the current HTML video. No page scraping or network requests.
     const trackIDs = new WeakMap();
     let trackSerial = 0;

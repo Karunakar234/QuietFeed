@@ -730,3 +730,125 @@ test('history traversal clears a delayed seek and restores an active hold', asyn
   p.window.dispatchEvent(new p.window.Event('popstate'));
   assert.equal(p.video.playbackRate,1);
 });
+
+test('removing the fullscreen player restores page layout and emits one exit', async t => {
+  const p = await watch(t);
+  p.player.remove();
+  await Promise.resolve();
+  assert.equal(p.doc.fullscreenElement,null);
+  assert.equal(p.doc.documentElement.classList.contains('quietfeed-fullscreen'),false);
+  assert.equal(p.player.style.position,'');
+  assert.equal(p.player.querySelector('.quietfeed-in-window-fill'),null);
+  assert.deepEqual(p.messages.filter(m=>m.type==='videoFullscreen').map(m=>m.active),[true,false]);
+});
+
+test('autoplay replaces video and wrappers in place without flashing the feed', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  const old = api.info(true);
+  const wrapper = p.doc.createElement('section');
+  const next = wrapper.appendChild(p.doc.createElement('video'));
+  Object.defineProperties(next,{
+    currentSrc:{value:'blob:two'},duration:{value:180},seekable:{value:p.video.seekable},
+    videoWidth:{value:720},videoHeight:{value:1280}
+  });
+  next.currentTime = 15;
+  p.movie.replaceWith(wrapper);
+  await Promise.resolve();
+  assert.equal(p.doc.fullscreenElement === next,true);
+  assert.equal(wrapper.classList.contains('quietfeed-in-window-fill'),true);
+  assert.equal(p.movie.classList.contains('quietfeed-in-window-fill'),false);
+  assert.equal(p.messages.filter(m=>m.type==='fullscreenVideoSize').at(-1).height,1280);
+  assert.equal(api.precisionSeek({id:old.timeline.id,page:old.page,time:90}),false);
+  assert.deepEqual(p.messages.filter(m=>m.type==='videoFullscreen').map(m=>m.active),[true]);
+  await next.webkitExitFullscreen();
+  assert.equal(p.doc.fullscreenElement,null);
+  assert.equal(wrapper.classList.contains('quietfeed-in-window-fill'),false);
+});
+
+test('a brief autoplay gap keeps fullscreen but a missing replacement releases the feed', async t => {
+  const p = await watch(t), parent = p.video.parentNode;
+  p.video.remove();
+  await Promise.resolve();
+  p.tick(400);
+  assert.ok(p.doc.fullscreenElement);
+  parent.append(p.video);
+  await Promise.resolve();
+  p.tick(2000);
+  assert.ok(p.video.webkitDisplayingFullscreen);
+  p.video.remove();
+  await Promise.resolve();
+  p.tick(2000);
+  assert.equal(p.doc.fullscreenElement === null,true);
+});
+
+test('a replacement cancels a hold and restores the original player rate', async t => {
+  const p = await watch(t);
+  Object.defineProperty(p.video,'paused',{value:false});
+  p.window.__quietfeedInWindowFullscreen.configure({skip:10,hold:true});
+  p.pointer('pointerdown',400); p.tick(600);
+  assert.equal(p.video.playbackRate,2);
+  p.video.replaceWith(p.doc.createElement('video'));
+  await Promise.resolve();
+  assert.equal(p.video.playbackRate,1);
+  assert.doesNotMatch(p.player.textContent,/2×/);
+});
+
+test('a delayed exit cannot close a different fullscreen presentation', async t => {
+  const p = await watch(t);
+  p.video.remove(); await Promise.resolve();
+  await p.doc.exitFullscreen();
+  const other = p.doc.createElement('section');
+  other.appendChild(p.doc.createElement('video'));
+  p.doc.body.appendChild(other);
+  await other.requestFullscreen();
+  p.tick(2000);
+  assert.equal(p.doc.fullscreenElement === other,true);
+});
+
+test('reparenting the player preserves fullscreen and follows the new ancestor', async t => {
+  const p = await watch(t), container = p.doc.createElement('div');
+  p.doc.body.appendChild(container); container.appendChild(p.player);
+  await Promise.resolve();
+  assert.ok(p.video.webkitDisplayingFullscreen);
+  container.remove();
+  await Promise.resolve();
+  assert.equal(p.doc.fullscreenElement === null,true);
+});
+
+test('multiple autoplay candidates do not receive transport until ownership is clear', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  const first = p.doc.createElement('video'), second = p.doc.createElement('video');
+  p.video.replaceWith(first,second);
+  await Promise.resolve();
+  p.tick(1600);
+  assert.equal(api.state(),null);
+  assert.equal(api.pause(),false);
+  assert.ok(p.player.classList.contains('quietfeed-in-window-fullscreen'));
+  first.remove();
+  await Promise.resolve();
+  assert.equal(p.doc.fullscreenElement === second,true);
+  await second.webkitExitFullscreen();
+  assert.equal(p.doc.fullscreenElement,null);
+});
+
+test('moving the same video to a new wrapper cleans old styles without a false exit', async t => {
+  const p = await watch(t), old = p.video.parentNode;
+  const wrapper = p.doc.createElement('section');
+  p.player.append(wrapper);
+  wrapper.append(p.video);
+  await Promise.resolve();
+  assert.ok(wrapper.classList.contains('quietfeed-in-window-fill'));
+  assert.ok(!old.classList.contains('quietfeed-in-window-fill'));
+  assert.equal(p.doc.fullscreenElement === p.video,true);
+  assert.deepEqual(p.messages.filter(m=>m.type==='videoFullscreen').map(m=>m.active),[true]);
+});
+
+test('unrelated page mutations leave a pending double tap alone', async t => {
+  const p = await watch(t);
+  p.tap(650); p.tap(650);
+  p.doc.querySelector('p').remove();
+  p.player.append(p.doc.createElement('aside'));
+  await Promise.resolve();
+  p.tick(400);
+  assert.equal(p.video.currentTime,60);
+});

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen autoplay recovery (2026-12-30)
+
+Rebound fullscreen sizing and controls during autoplay, released stale gestures and restored the feed after player removal. Added nine regression cases.
+
 ## Fullscreen panel lifetime (2026-12-30)
 
 Prevented stale fullscreen seek and track actions after reload or changes in media availability. History traversal also resets delayed gestures, speed holds and Undo Seek.

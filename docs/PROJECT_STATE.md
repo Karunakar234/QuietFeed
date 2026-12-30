@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen autoplay recovery (2026-12-30)
+
+The iPhone in-window player now follows a replacement video through autoplay and exits when its fullscreen container disappears. A missing video inside a surviving container gets 1.5 seconds to return. Device verification is pending.
+
 ## Fullscreen panel lifetime (2026-12-30)
 
 YouTube in-window playback rejects old panel commands across same-URL reloads, history traversal, loss of a valid player and disjoint DVR intervals. Overlapping live windows retain the current interaction.

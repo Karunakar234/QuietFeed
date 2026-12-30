@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen autoplay recovery (2026-12-30)
+
+During iPhone in-window presentation, a MutationObserver watches direct child changes along the player path. It follows reparenting and rebuilds wrapper sizing around a replacement video. If the player survives but video disappears, a 1.5-second grace period allows autoplay to replace it. During that gap the observer watches the player subtree. Ambiguous candidates keep transport unavailable until a single video remains. Exit disconnects the observer and cancels the timeout.
+
 ## Fullscreen panel lifetime (2026-12-30)
 
 Each timeline uses a positive JavaScript-safe integer identifier independent of URL and document counters. Panel requests require a matching identifier and page. A missing eligible video, unavailable range, change of live status or nonoverlapping interval invalidates it. Overlapping DVR updates preserve the binding and Go Live uses the latest edge.

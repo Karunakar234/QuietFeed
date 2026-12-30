@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen autoplay recovery (2026-12-30)
+
+On iPhone test autoplay from a wide to a vertical video, remove the player by navigating away, and check whether the 1.5-second replacement window is sufficient on a slow connection. Confirm that the feed scrolls after exit. Continue the native checks below.
+
 ## Fullscreen panel lifetime (2026-12-30)
 
 On iPhone, check precision seeking and track selection across reloads and Back navigation. Test a live window that advances while dragging and a separate DVR interval after a stream change. Run PlayerPresentationTests and continue the device checks below.
