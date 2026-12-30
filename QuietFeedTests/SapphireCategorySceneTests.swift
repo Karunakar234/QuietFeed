@@ -6,6 +6,25 @@ import Testing
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func glassFinishesStayAttachedAcrossCategoryChanges() throws {
+        let root = SapphireHeroBuilder.makeScene(particles: 0, quality: .frozen, kind: .whale).rootNode
+        let finishes: [(SapphireHeroKind, String, String)] = [
+            (.whale, "whaleGlassShell", SapphireHeroBuilder.shellSurface),
+            (.cinema, "cinemaScreen", SapphireHeroBuilder.cinemaFinish),
+            (.headphones, "sapphireCupLens", SapphireHeroBuilder.crystalSurface),
+            (.conversation, "sapphireSpeechGlass", SapphireHeroBuilder.crystalSurface)
+        ]
+        for (kind, name, shader) in finishes {
+            SapphireHeroBuilder.select(kind, in: root, quality: .frozen, animated: false)
+            let node = try #require(root.childNode(withName: name, recursively: true))
+            let material = try #require(node.geometry?.firstMaterial)
+            if kind == .cinema {
+                material.diffuse.contents = UIColor.indigo
+            }
+            #expect(material.shaderModifiers?[.surface] == shader)
+        }
+    }
+
     @Test func scrubTrackReservesPlayTargetAndPreservesSeeking() throws {
         for width: CGFloat in [260, 320, 375, 390, 430, 600, 820, 1024] {
             let size = CGSize(width: width, height: width / SapphireRimProjection.aspect)

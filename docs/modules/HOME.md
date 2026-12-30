@@ -1,5 +1,9 @@
 # Home
 
+## Cinematic glass (2026-12-30)
+
+The shared crystal shader uses directional highlights with cyan and rose edge tints. Watch applies a separate surface finish to the artwork face so changing the cover preserves the reflection.
+
 ## Home resume controls (2026-12-30)
 
 The track uses the displayed scene bounds and reserves 104 pt on the Play side. A visible arc shorter than 88 pt falls back to a compact track. Horizontal input interpolates between rim samples.

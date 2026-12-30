@@ -1,5 +1,9 @@
 # Project State
 
+## Cinematic glass (2026-12-30)
+
+The four Home scenes use revised crystal reflections. On-device lighting and shader validation are pending.
+
 ## Home resume controls (2026-12-30)
 
 Home resume controls reserve space for Play in both layout directions. Device testing remains pending.

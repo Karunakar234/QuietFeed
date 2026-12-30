@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Cinematic glass (2026-12-30)
+
+Deepened sapphire shading, refined glass highlights on all four models and added a category material regression test.
+
 ## Home resume controls (2026-12-30)
 
 Separated the Home scrubber from Play at compact widths and made dragging continuous between projected rim samples.

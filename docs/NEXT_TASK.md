@@ -1,5 +1,9 @@
 # Next Task
 
+## Cinematic glass (2026-12-30)
+
+On iPhone, compare all four live scenes and their frozen versions with the grid. Inspect the whale rim, Watch cover changes, headphone lenses and bubble highlights for clipping or white glare. Run SapphireCategorySceneTests.
+
 ## Home resume controls (2026-12-30)
 
 On iPhone and iPad, scrub to the end of a Home resume card in narrow and wide windows, including right-to-left layouts. Confirm dragging never launches the app and tapping Play opens the selected position. Compare each category against the design grid.

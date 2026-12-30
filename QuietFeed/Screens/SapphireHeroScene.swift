@@ -206,6 +206,7 @@ extension SapphireHeroBuilder {
         let display = glass(screen, .white, SCNVector3(0, 0, 0.2), in: frame, lit: true)
         display.name = "cinemaScreen"
         screen.firstMaterial?.diffuse.contents = sunset
+        screen.firstMaterial?.shaderModifiers = [.surface: cinemaFinish]
         let path = UIBezierPath()
         path.move(to: CGPoint(x: -0.24, y: 0.42))
         path.addLine(to: CGPoint(x: 0.42, y: 0))
@@ -281,7 +282,10 @@ extension SapphireHeroBuilder {
                           controlPoint2: CGPoint(x: 2.12, y: -1.18))
             path.addQuadCurve(to: CGPoint(x: -1.27, y: -1.46), controlPoint: CGPoint(x: -0.7, y: -1.42))
             path.close()
-            let node = glass(relief(path, depth: 0.72), color, point, in: group)
+            let shell = relief(path, depth: 0.72)
+            shell.chamferRadius = 0.20
+            let node = glass(shell, color, point, in: group)
+            node.name = "sapphireSpeechGlass"
             node.scale = SCNVector3(size, size, size)
             node.opacity = 0.91
             // A rounded optical rim follows the silhouette and leaves the face clear.
@@ -289,7 +293,10 @@ extension SapphireHeroBuilder {
                                            miterLimit: 2)
             let lip = relief(UIBezierPath(cgPath: outline), depth: 0.03)
             let rim = glass(lip, .white, SCNVector3(0, 0, 0.37), in: node, lit: true)
-            rim.opacity = 0.74
+            rim.opacity = 0.62
+            rim.name = "speechHighlight"
+            rim.geometry?.firstMaterial?.writesToDepthBuffer = false
+            rim.renderingOrder = 6
             return node
         }
         let chat = bubble(.systemBlue, at: SCNVector3(-0.32, -0.06, 0), size: 1.04)
@@ -796,8 +803,12 @@ enum SapphireHeroBuilder {
             let cloth = piece(SCNSphere(radius: 0.36), UIColor(red: 0.3, green: 0.27, blue: 0.7, alpha: 1),
                               SCNVector3(side * 0.84, -0.49, 0))
             cloth.scale.x = 0.16
-            let lens = piece(SCNSphere(radius: 0.47), .systemBlue, SCNVector3(side * 1.21, -0.49, 0))
+            let lens = piece(SCNSphere(radius: 0.47), UIColor(red: 0.06, green: 0.67, blue: 0.98, alpha: 1), SCNVector3(side * 1.21, -0.49, 0))
+            lens.name = "sapphireCupLens"
             lens.scale.x = 0.23
+            lens.geometry?.firstMaterial?.roughness.contents = 0.09
+            lens.geometry?.firstMaterial?.emission.contents = UIColor.cyan
+            lens.geometry?.firstMaterial?.emission.intensity = 0.19
             for radius: CGFloat in [0.48, 0.56] {
                 let ring = piece(SCNTorus(ringRadius: radius, pipeRadius: 0.025), ice, SCNVector3(side * 1.22, -0.49, 0))
                 ring.eulerAngles.z = .pi / 2
@@ -885,6 +896,20 @@ enum SapphireHeroBuilder {
     """
 
     /// Sapphire crystal: deep cobalt body, cyan internal glow, iridescent Fresnel rim and a slow caustic shimmer.
+    // Keep the artwork legible beneath a narrow, angled reflection in the front glass.
+    // Modify the existing face in place so swapping a cover never adds another draw call.
+    static let cinemaFinish = """
+    #pragma body
+    float2 paneUV = _surface.diffuseTexcoord;
+    float paneAxis = paneUV.x + 0.32 * paneUV.y;
+    float paneSweep = 0.19 + 0.065 * sin(scn_frame.time * 0.45);
+    float paneStrip = 1.0 - smoothstep(0.015, 0.16, abs(paneAxis - paneSweep));
+    float2 edgeUV = min(paneUV, 1.0 - paneUV);
+    float paneEdge = 1.0 - smoothstep(0.0, 0.034, min(edgeUV.x, edgeUV.y));
+    float3 paneLight = mix(float3(0.82, 0.69, 1.0), float3(0.45, 0.96, 1.0), paneUV.x);
+    _surface.diffuse.rgb = mix(_surface.diffuse.rgb, paneLight, 0.12 * paneStrip + 0.32 * paneEdge);
+    """
+
     static let crystalSurface = """
     #pragma arguments
     float glint;
@@ -896,7 +921,11 @@ enum SapphireHeroBuilder {
     float phase = _surface.normal.y * 3.0 + _surface.normal.x * 2.0 + scn_frame.time * 0.35;
     float3 spectral = 0.5 + 0.5 * cos(6.2831 * (float3(0.0, 0.33, 0.67) + phase * 0.25));
     spectral = mix(spectral, float3(0.75, 0.95, 1.0), 0.45);
-    _surface.emission.rgb += fres * spectral * 0.6;
+    // Retain a saturated core while the edge picks up the sky and the cyan pool below.
+    float3 poolTint = mix(float3(0.12, 0.86, 1.0), float3(1.0, 0.72, 0.97),
+                          smoothstep(-0.65, 0.75, crystalN.y));
+    _surface.diffuse.rgb *= mix(float3(0.80, 0.84, 0.96), float3(1.0), fres);
+    _surface.emission.rgb += fres * mix(spectral, poolTint, 0.55) * 0.76;
     _surface.emission.rgb += float3(0.02, 0.10, 0.34) * (1.0 - fres) * 0.6;
     float3 reflected = reflect(-crystalV, crystalN);
     // Sample three refracted directions against a narrow virtual light band.
@@ -907,12 +936,19 @@ enum SapphireHeroBuilder {
     float3 band = float3(redRay.y, greenRay.y, blueRay.y) + 0.23;
     float3 dispersion = exp(-band * band * 620.0);
     _surface.emission.rgb += dispersion * float3(0.16, 0.20, 0.26) * (0.3 + fres);
+    // Two off-axis studio strips roll across the curved surfaces as the model turns.
+    float stripAxis = reflected.x + 0.26 * reflected.y + 0.035 * sin(scn_frame.time * 0.48);
+    float keyStrip = 1.0 - smoothstep(0.014, 0.105, abs(stripAxis + 0.52));
+    float fillStrip = 1.0 - smoothstep(0.008, 0.056, abs(stripAxis - 0.73));
+    float falloff = smoothstep(-0.6, 0.48, reflected.y);
+    _surface.emission.rgb += float3(0.84, 0.94, 1.0) * keyStrip * falloff * 0.47;
+    _surface.emission.rgb += poolTint * fillStrip * (1.0 - 0.65 * falloff) * 0.34;
     float horizon = 1.0 - smoothstep(0.0, 0.085, abs(reflected.y - 0.24));
     float sun = pow(saturate(dot(reflected, normalize(float3(-0.48, 0.72, 0.48)))), 48.0);
     _surface.emission.rgb += spectral * horizon * 0.19 + float3(1.0, 0.86, 0.74) * sun * 0.48;
     float3 p = crystalN * 7.0 + float3(_surface.diffuseTexcoord * 12.0, 0.0);
     float caustic = sin(p.x + scn_frame.time * 0.55 + sin(p.y * 1.4 + scn_frame.time * 0.4)) * sin(p.z * 1.3 - scn_frame.time * 0.45);
-    _surface.emission.rgb += pow(saturate(caustic), 8.0) * float3(0.7, 0.92, 1.0) * glint;
+    _surface.emission.rgb += pow(saturate(caustic), 8.0) * float3(0.46, 0.65, 0.76) * glint;
     """
 
     /// Transparent outer shell: only the Fresnel edge is visible, giving the body a polished glass thickness.
@@ -998,6 +1034,7 @@ enum SapphireHeroBuilder {
                 shell.setValue(NSNumber(value: swimRate), forKey: "swim")
                 shellGeometry.materials = [shell]
                 let shellNode = SCNNode(geometry: shellGeometry)
+                shellNode.name = "whaleGlassShell"
                 shellNode.scale = SCNVector3(1.035, 1.06, 1.06)
                 shellNode.renderingOrder = 5
                 body.addChildNode(shellNode)
