@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube full screen labels (2026-12-30)
+
+Xcode: FullscreenInfoTests and the player rule suites passed 28/28 (console log confirms execution). Node with --test-force-exit: in-window-fullscreen, bundled-scripts and fullscreen-presentation passed 51/51. No simulator UI or device testing; band placement against live YouTube is unverified.
+
 ## Unit suite backlog (2026-12-30)
 
 At `da33421` in Xcode: all 71 QuietFeedTests suites passed, 458/458, and the console log confirms execution. This covers the previously unrun YouTubePlaylist, YouTubeResultFilter, YouTubeCreator, YouTubeMoment, LocalSearch, LoadFailurePolicy, MediaPlaybackEngine, UnifiedFooterMetrics, NavigationGuard and SapphireCategoryScene suites. The six earlier Sapphire Home failures did not recur. UI tests (QuietFeedUITests, 5) and device checks were not run.

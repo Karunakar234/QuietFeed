@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import QuietFeed
 
@@ -203,3 +204,45 @@ struct GestureCoordinatorTests {
         #expect(GestureCoordinator.pinchFill(scale: 1.0) == nil)
     }
 }
+
+#if os(iOS)
+struct FullscreenInfoTests {
+    private let page = URL(string: "https://m.youtube.com/watch?v=abcdefghijk")!
+
+    private func body(_ overrides: [String: Any] = [:]) -> [String: Any] {
+        var value: [String: Any] = ["page": page.absoluteString, "title": "A Talk - YouTube", "channel": "Some Channel",
+                                    "chapter": "Intro", "position": 65.4, "duration": 200.0, "live": false,
+                                    "topBand": 60.0, "bottomBand": 330.0, "height": 400.0]
+        value.merge(overrides) { $1 }
+        return value
+    }
+
+    @Test func readsOnlyWhatThePageShows() throws {
+        let info = try #require(FullscreenInfo(body(), currentPage: page))
+        #expect(info.title == "A Talk")
+        #expect(info.channel == "Some Channel")
+        #expect(info.chapter == "Intro")
+        #expect(info.timeLabel(remaining: false) == "1:05 / 3:20")
+        #expect(info.timeLabel(remaining: true) == "-2:14")
+        let bare = try #require(FullscreenInfo(body(["channel": NSNull(), "chapter": NSNull(), "title": "YouTube"]),
+                                               currentPage: page))
+        #expect(bare.title == nil && bare.channel == nil && bare.chapter == nil)
+    }
+
+    @Test func liveAndUnknownDurationsShowNoTime() throws {
+        #expect(try #require(FullscreenInfo(body(["live": true]), currentPage: page)).timeLabel(remaining: false) == nil)
+        #expect(try #require(FullscreenInfo(body(["duration": NSNull()]), currentPage: page)).timeLabel(remaining: true) == nil)
+        #expect(FullscreenInfo.clock(3725) == "1:02:05")
+    }
+
+    @Test func refusesStalePagesAndUnmeasuredControls() {
+        #expect(FullscreenInfo(body(), currentPage: URL(string: "https://m.youtube.com/watch?v=zzzzzzzzzzz")) == nil)
+        #expect(FullscreenInfo(body(), currentPage: nil) == nil)
+        #expect(FullscreenInfo(body(["topBand": NSNull()]), currentPage: page) == nil)
+        #expect(FullscreenInfo(body(["topBand": 300.0, "bottomBand": 200.0]), currentPage: page) == nil)
+        #expect(FullscreenInfo(body(["bottomBand": 900.0]), currentPage: page) == nil)
+        #expect(FullscreenInfo(body(["position": Double.nan]), currentPage: page) == nil)
+        #expect(FullscreenInfo(body(["title": String(repeating: "x", count: 121)]), currentPage: page)?.title == nil)
+    }
+}
+#endif

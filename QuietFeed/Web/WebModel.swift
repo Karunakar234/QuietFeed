@@ -1321,7 +1321,7 @@ final class WebModel: NSObject {
     /// iPhone YouTube only; the page answers with a plain value or nothing.
     func inWindowFullscreenCall(_ name: String, argument: Any? = nil) async -> Any? {
         guard Self.keepsVideoFullscreenInWindow(platformID: platform.id), !hasShutdown, activeTab == nil,
-              ["enter", "exit", "setFill", "state", "play", "pause", "seekBy"].contains(name),
+              ["enter", "exit", "setFill", "state", "info", "play", "pause", "seekBy"].contains(name),
               let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
         let script = "const api = window.__quietfeedInWindowFullscreen; return api ? api[name](value) : null;"
         let result = try? await webView.callAsyncJavaScript(

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube full screen labels (2026-12-30)
+
+Added `FullscreenInfo` and `FullscreenInfoOverlay` (`Web/FullscreenPlayerCoordinator.swift`) plus `info()` in InWindowFullscreen.js. Phase 4 was decided as native extras only; YouTube's controls are not replaced.
+
 ## Shape-aware YouTube full screen (2026-12-30)
 
 Added PlayerStateMachine, RotationPolicy, GestureCoordinator and PlayerEngine (`Web/PlayerPresentation.swift`), OrientationManager as the only orientation owner, and FullscreenPlayerCoordinator with the in-window engine and gesture bridge. InWindowFullscreen.js reports picture size and exposes enter, exit, fill and transport entry points. Replaced PlatformScreen's direct geometry requests. Fixed a pre-existing `UIColor.indigo` compile error in SapphireCategorySceneTests.

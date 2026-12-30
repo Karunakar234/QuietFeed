@@ -377,6 +377,45 @@
           root.classList.toggle('quietfeed-fit', !fill);
           return true;
         },
+        // What the app's own labels may show, read from what the page itself displays, plus the
+        // screen bands the provider's visible controls occupy so the app's labels never cover them.
+        // Missing values stay null and the app shows nothing for them.
+        info: function () {
+          var v = presentedVideo();
+          if (!v) return null;
+          var clean = function (text) {
+            var value = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+            return value || null;
+          };
+          var channelNode = document.querySelector(
+            'ytm-slim-owner-renderer .slim-owner-channel-name, ytm-slim-owner-renderer a[href^="/@"]');
+          var chapter = null;
+          try {
+            for (var t = 0; t < (v.textTracks || []).length && chapter === null; t++) {
+              var track = v.textTracks[t];
+              if (track.kind !== 'chapters' || !track.cues) continue;
+              for (var c = 0; c < track.cues.length; c++) {
+                var cue = track.cues[c];
+                if (cue.startTime <= v.currentTime && v.currentTime < cue.endTime) { chapter = clean(cue.text); break; }
+              }
+            }
+          } catch (e) { /* A missing chapter track leaves the chapter empty. */ }
+          var height = window.innerHeight || document.documentElement.clientHeight || 0;
+          var top = 0, bottom = height, measured = false;
+          var controls = activeElement.querySelectorAll('button,[role="button"],[role="slider"],' + seekControl);
+          for (var i = 0; i < controls.length; i++) {
+            if (!shows(controls[i])) continue;
+            var r = controls[i].getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            if (r.top < height * 0.35) { top = Math.max(top, r.bottom); measured = true; }
+            else if (r.bottom > height * 0.6) { bottom = Math.min(bottom, r.top); measured = true; }
+          }
+          return { title: clean(document.title.replace(/\s+-\s+YouTube$/, '')),
+            channel: channelNode ? clean(channelNode.textContent) : null, chapter: chapter,
+            position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
+            live: !!v.closest('.ytp-live'), page: location.href,
+            topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
+        },
         // Transport on the presented picture only, through the standard media element API.
         // Ads and live streams are left to the provider.
         state: function () {

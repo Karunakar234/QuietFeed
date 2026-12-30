@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube full screen labels (2026-12-30)
+
+iPhone YouTube full screen adds QuietFeed's collapse button, title and channel at the top and time and chapter at the bottom. Tapping the time switches to time remaining. YouTube's own controls remain the player UI. The labels sit only between the measured bands of YouTube's visible controls and hide with them. Any value the page does not show is left out, and nothing appears when the bands cannot be measured. Device validation is pending.
+
 ## Unit suite backlog (2026-12-30)
 
 The full native unit suite passes (458 tests). Remaining verification is UI tests and physical-device checks.

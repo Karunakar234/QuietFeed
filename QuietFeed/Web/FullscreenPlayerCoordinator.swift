@@ -48,6 +48,54 @@ final class InWindowVideoEngine: PlayerEngine {
     }
 }
 
+/// What QuietFeed's own full screen labels may show, all read from the page itself and validated.
+/// The bands are where the provider's visible controls sit; labels go only between them.
+struct FullscreenInfo: Equatable {
+    var title: String?
+    var channel: String?
+    var chapter: String?
+    var position: Double
+    var duration: Double?
+    var isLive: Bool
+    /// Bottom edge of the provider's top controls and top edge of its bottom controls, in points.
+    var topBand: CGFloat
+    var bottomBand: CGFloat
+
+    init?(_ body: [String: Any], currentPage: URL?) {
+        // A reply about a page the view has already left is discarded.
+        guard let page = body["page"] as? String, let currentPage, page == currentPage.absoluteString,
+              let top = body["topBand"] as? Double, let bottom = body["bottomBand"] as? Double,
+              let height = body["height"] as? Double, height > 0, top.isFinite, bottom.isFinite,
+              (0...height).contains(top), (0...height).contains(bottom), bottom > top,
+              let position = body["position"] as? Double, position.isFinite, position >= 0 else { return nil }
+        func text(_ key: String) -> String? {
+            guard let value = body[key] as? String, !value.isEmpty, value.count <= 120 else { return nil }
+            return value
+        }
+        title = SavedVideoTitle.pageTitle(text("title"), platformName: "YouTube")
+        channel = text("channel")
+        chapter = text("chapter")
+        self.position = position
+        duration = (body["duration"] as? Double).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        isLive = body["live"] as? Bool ?? false
+        topBand = top
+        bottomBand = bottom
+    }
+
+    /// "1:05 / 3:20", or the time left as "-2:15". Live and unknown durations show nothing.
+    func timeLabel(remaining: Bool) -> String? {
+        guard !isLive, let duration else { return nil }
+        if remaining { return "-" + Self.clock(max(0, duration - position)) }
+        return Self.clock(position) + " / " + Self.clock(duration)
+    }
+
+    static func clock(_ seconds: Double) -> String {
+        let total = Int(seconds.rounded(.down))
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
+
 /// Applies the pure player rules (PlayerPresentation.swift) to the one provider page: chooses
 /// landscape or portrait full screen from the picture's shape, follows the phone where allowed,
 /// and owns the full screen swipe and pinch. Orientation goes only through OrientationManager;
@@ -59,6 +107,8 @@ final class FullscreenPlayerCoordinator {
     private(set) var shape: VideoShape?
     /// A short label (fit or fill, rotation refused), shown over the video and announced.
     private(set) var notice: String?
+    /// The page's own title, channel, chapter and time for QuietFeed's labels; nil when unknown.
+    private(set) var info: FullscreenInfo?
 
     @ObservationIgnored let engine = InWindowVideoEngine()
     @ObservationIgnored private weak var model: WebModel?
@@ -120,6 +170,7 @@ final class FullscreenPlayerCoordinator {
             gestures.remove()
             entryIsAutomatic = false
             fillChoice = nil
+            info = nil
             if machine.mode.isFullscreen { machine.reconcile(to: .inline) }
             OrientationManager.shared.restore(in: scene, physical: UIDevice.current.orientation)
         }
@@ -175,6 +226,22 @@ final class FullscreenPlayerCoordinator {
     }
 
     // MARK: Controls
+
+    /// Reads the labels' values while they are on screen.
+    func refreshInfo() async {
+        guard machine.mode.isFullscreen, let model,
+              let body = await model.inWindowFullscreenCall("info") as? [String: Any] else {
+            if info != nil { info = nil }
+            return
+        }
+        let next = FullscreenInfo(body, currentPage: model.webView.url)
+        if next != info { info = next }
+    }
+
+    /// Collapse: leave full screen. The page's own exit runs, so YouTube's state stays consistent.
+    func collapse() {
+        Task { _ = await model?.inWindowFullscreenCall("exit") }
+    }
 
     /// The rotate button: landscape and portrait full screen for wide video. Works with rotation lock on.
     func toggleRotation() {
@@ -294,6 +361,108 @@ struct FullscreenPlayerEvents: ViewModifier {
                 .allowsHitTesting(false)
                 .animation(.easeOut(duration: 0.2), value: coordinator.notice)
             }
+    }
+}
+
+/// QuietFeed's additions to YouTube's full screen controls: collapse, title and channel at the top,
+/// time and chapter at the bottom. They sit only in the free space between the provider's measured
+/// control bands, appear and hide with those controls, and show nothing the page did not show.
+struct FullscreenInfoOverlay: View {
+    let coordinator: FullscreenPlayerCoordinator
+    let isLandscape: Bool
+    @AppStorage("fullscreenShowsRemainingTime") private var showsRemaining = false
+
+    var body: some View {
+        ZStack {
+            // Keeps the refresh task alive before the first reply; never takes touches.
+            Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+            if let info = coordinator.info {
+                GeometryReader { area in
+                    let maxWidth = area.size.width * (isLandscape ? 0.5 : 0.62)
+                    VStack(alignment: .leading, spacing: 0) {
+                        topRow(info, maxWidth: maxWidth)
+                            .padding(.top, info.topBand + Space.s8)
+                        Spacer(minLength: Space.s8)
+                        bottomRow(info, maxWidth: maxWidth)
+                            .padding(.bottom, max(0, area.size.height - info.bottomBand) + Space.s8)
+                    }
+                    .padding(.leading, isLandscape ? Space.s48 : Space.s12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                .ignoresSafeArea()
+            }
+        }
+        .task {
+            // Refresh about once a second while on screen; cancelled when the controls hide.
+            while !Task.isCancelled {
+                await coordinator.refreshInfo()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private func topRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
+        HStack(spacing: Space.s8) {
+            Button { coordinator.collapse() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 22, weight: .semibold))
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .background(.black.opacity(0.45), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Exit Full Screen")
+            if info.title != nil || info.channel != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let title = info.title {
+                        Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    }
+                    if let channel = info.channel {
+                        Text(channel).font(.caption).opacity(0.8).lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, Space.s12)
+                .padding(.vertical, Space.s4)
+                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: maxWidth, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func bottomRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
+        let time = info.timeLabel(remaining: showsRemaining)
+        if time != nil || info.chapter != nil {
+            HStack(spacing: Space.s8) {
+                if let time {
+                    Button { showsRemaining.toggle() } label: {
+                        Text(time)
+                            .font(.footnote.weight(.semibold).monospacedDigit())
+                            .padding(.horizontal, Space.s12)
+                            .frame(minHeight: Layout.minTap)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showsRemaining ? "Time remaining" : "Elapsed time")
+                    .accessibilityValue(time)
+                    .accessibilityHint(showsRemaining ? "Shows elapsed time" : "Shows time remaining")
+                }
+                if let chapter = info.chapter {
+                    Text(chapter)
+                        .font(.footnote)
+                        .lineLimit(1)
+                        .padding(.horizontal, Space.s12)
+                        .padding(.vertical, Space.s4)
+                        .background(.black.opacity(0.45), in: Capsule())
+                        .accessibilityLabel("Chapter: \(chapter)")
+                }
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: maxWidth, alignment: .leading)
+        }
     }
 }
 

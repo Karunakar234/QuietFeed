@@ -339,3 +339,28 @@ test('app API is absent outside iPhone and refuses non-watch pages', t => {
   Object.defineProperty(feed.video, 'currentSrc', {value:'blob:one'});
   assert.equal(feed.window.__quietfeedInWindowFullscreen.enter(), false);
 });
+
+test('info reports page-shown labels and the bands of visible provider controls only', async t => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  t.after(() => p.window.close());
+  const api = p.window.__quietfeedInWindowFullscreen;
+  assert.equal(api.info(), null, 'nothing before presentation');
+  p.doc.title = 'A Talk - YouTube';
+  await p.video.webkitEnterFullscreen();
+  Object.defineProperty(p.window, 'innerHeight', {value: 400});
+  const button = p.doc.querySelector('button.fullscreen-icon');
+  const bar = p.doc.querySelector('.ytm-progress-bar');
+  button.getBoundingClientRect = () => ({top:10, bottom:54, width:44, height:44});
+  bar.getBoundingClientRect = () => ({top:340, bottom:350, width:300, height:10});
+  button.getClientRects = bar.getClientRects = () => [{}];
+  const info = api.info();
+  assert.equal(info.title, 'A Talk');
+  assert.equal(info.channel, null);
+  assert.equal(info.chapter, null);
+  assert.equal(info.topBand, 54);
+  assert.equal(info.bottomBand, 340);
+  assert.equal(info.page, 'https://m.youtube.com/watch?v=xyz');
+  // Hidden controls are not measured, so nothing can be placed.
+  button.style.opacity = '0'; bar.style.opacity = '0';
+  assert.equal(api.info().topBand, null);
+});
