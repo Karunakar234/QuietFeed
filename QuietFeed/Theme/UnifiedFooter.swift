@@ -91,7 +91,13 @@ private struct UnifiedFooterButton: View {
             ))
         }
         .accessibilityLabel(item.localizedTitle == nil ? Text(item.accessibilityTitle) : item.labelText)
+        .accessibilityValue(spokenBadgeValue)
         .accessibilityAddTraits(item.isActive ? .isSelected : [])
+    }
+
+    private var spokenBadgeValue: String {
+        guard let badge = item.badge, badge > 0 else { return "" }
+        return badge > 99 ? "99 or more unread" : "\(badge) unread"
     }
 }
 

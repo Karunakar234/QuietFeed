@@ -1,5 +1,9 @@
 # Test Status
 
+## Accessible footer unread counts (2026-12-29)
+
+Unified footer buttons now announce visible notification badges as “N unread” (or “99 or more unread”) while keeping the badge artwork hidden from the accessibility tree to avoid duplicate announcements. The native-ownership JavaScript suite covers the source contract; native VoiceOver execution remains pending.
+
 ## RTL footer badge placement (2026-12-29)
 
 Unified footer badges now mirror to semantic top-leading in RTL while retaining top-trailing in LTR. Added metric and source-level coverage; native RTL visual verification remains pending.

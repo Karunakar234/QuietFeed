@@ -1,5 +1,9 @@
 # Project State
 
+## Accessible footer unread counts (2026-12-29)
+
+VoiceOver and Switch Control now hear unread counts from the same footer buttons that display the badge, without exposing duplicate decorative badge elements.
+
 ## RTL footer badge placement (2026-12-29)
 
 Notification badges in the shared footer now follow layout direction instead of being pinned to physical top-trailing. This keeps unread indicators attached to the semantic trailing edge in LTR and leading edge in RTL.

@@ -116,6 +116,11 @@ test('QF-LAYOUT footer badges follow semantic layout direction', () => {
   assert.match(footer, /badgeOffset\(\s*rightToLeft: layoutDirection == \.rightToLeft/);
 });
 
+test('QF-ACCESS footer badges are announced as unread counts', () => {
+  assert.match(footer, /accessibilityValue\(spokenBadgeValue\)/);
+  assert.match(footer, /return badge > 99 \? "99 or more unread" : "\\\(badge\) unread"/);
+});
+
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {
   const method = body(browserSessions, 'private func restore(_ summary:', '\n}\n\nprivate struct ObsidianSessionCard');
   const resolveAt = method.indexOf('AccountSelection.restorationAccount(');
