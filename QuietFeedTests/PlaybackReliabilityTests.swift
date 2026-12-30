@@ -17,6 +17,28 @@ import UIKit
         #expect(LoadFailurePolicy.outcome(domain: NSURLErrorDomain, code: code, attempt: 0) == .offline)
     }
 
+    @Test func droppedConnectionWithAnOnlinePathHasABoundedRetryBudget() {
+        func outcome(_ attempt: Int) -> LoadFailurePolicy.Outcome {
+            LoadFailurePolicy.outcome(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost,
+                                      attempt: attempt, pathOnline: true)
+        }
+        #expect(outcome(0) == .retry(after: .seconds(2)))
+        #expect(outcome(1) == .retry(after: .seconds(6)))
+        #expect(outcome(2) == .fail)
+    }
+
+    @Test(arguments: [NSURLErrorNetworkConnectionLost, NSURLErrorTimedOut, NSURLErrorDNSLookupFailed])
+    func disconnectedPathWaitsForReconnect(code: Int) {
+        #expect(LoadFailurePolicy.outcome(domain: NSURLErrorDomain, code: code,
+                                          attempt: 0, pathOnline: false) == .offline)
+    }
+
+    @Test(arguments: [NSURLErrorDataNotAllowed, NSURLErrorInternationalRoamingOff, NSURLErrorNotConnectedToInternet])
+    func pathAvailabilityDoesNotOverrideExplicitRestrictions(code: Int) {
+        #expect(LoadFailurePolicy.outcome(domain: NSURLErrorDomain, code: code,
+                                          attempt: 0, pathOnline: true) == .offline)
+    }
+
     @Test func transientErrorsRetryWithBackoffThenFail() {
         let code = NSURLErrorTimedOut
         #expect(LoadFailurePolicy.outcome(domain: NSURLErrorDomain, code: code, attempt: 0) == .retry(after: .seconds(2)))

@@ -1117,7 +1117,8 @@ struct PlatformScreen: View {
         .onChange(of: isEdgeToEdge, initial: true) { _, edgeToEdge in
             model?.setFacebookHeaderReplaced(edgeToEdge)
         }
-        .onChange(of: model == nil) { _, _ in
+        .onChange(of: model.map { ObjectIdentifier($0) }, initial: true) { _, _ in
+            model?.connectivityChanged(isOnline: connectivity.isOnline)
             model?.setFacebookHeaderReplaced(isEdgeToEdge)
             applyOverlayInsets()
         }

@@ -8,6 +8,10 @@ Separated preview rotation and scrolling, added tilt buttons, and preserved sepa
 
 Paused offscreen 3D previews, preserved manual rotation under motion restrictions and applied selected Watch artwork to the preview screen.
 
+## Dropped page connections (2026-12-30)
+
+Added automatic page recovery for a dropped connection while online. New navigation cancels delayed retries, and replacement players receive the current connectivity status.
+
 ## Home scene lifecycle (2026-12-30)
 
 Avoided hidden frozen renders and stale camera resets. Added snapshot sizing and visibility test cases.

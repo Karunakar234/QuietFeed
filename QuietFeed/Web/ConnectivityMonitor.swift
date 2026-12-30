@@ -65,19 +65,24 @@ enum LoadFailurePolicy {
         return isOwnSite && !isAccountsHost ? .other : .signIn
     }
 
-    static func outcome(domain: String, code: Int, attempt: Int) -> Outcome {
+    static func outcome(domain: String, code: Int, attempt: Int, pathOnline: Bool? = nil) -> Outcome {
         // Matched on the code alone, as before, whichever domain WebKit reports it in.
         if code == NSURLErrorCancelled { return .ignore }
         // 102: "frame load interrupted" is what WebKit reports when a load is cancelled on purpose.
         if domain == "WebKitErrorDomain" && code == 102 { return .ignore }
         switch code {
-        case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorDataNotAllowed,
+        case NSURLErrorNetworkConnectionLost where domain != NSURLErrorDomain || pathOnline != true:
+            return .offline
+        case NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed,
              NSURLErrorInternationalRoamingOff:
             return .offline
         case _ where domain != NSURLErrorDomain:
             return .fail
-        case NSURLErrorTimedOut, NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost,
+        // A dropped connection can leave the device path satisfied indefinitely.
+        // Waiting for an offline-to-online transition would strand the page.
+        case NSURLErrorNetworkConnectionLost, NSURLErrorTimedOut, NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost,
              NSURLErrorDNSLookupFailed:
+            if pathOnline == false { return .offline }
             guard attempt < maxRetries else { return .fail }
             // 2 s, then 6 s: long enough for a flaky connection to settle, short enough to feel automatic.
             return .retry(after: .seconds(attempt == 0 ? 2 : 6))

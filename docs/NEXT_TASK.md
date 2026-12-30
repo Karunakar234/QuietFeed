@@ -8,6 +8,10 @@ On iPhone and iPad, scroll vertically over 3D Preview and confirm motion continu
 
 On iPhone and iPad, open Watch 3D Preview from a resume card. Check the selected cover and Artwork picker, pause manually, scroll away and return, then toggle Low Power Mode and Reduce Motion. Verify manual rotation and run SapphireCategorySceneTests.
 
+## Dropped page connections (2026-12-30)
+
+Run LoadFailurePolicyTests in Xcode. On iPhone, drop a provider page request while Wi-Fi remains connected. Verify retries after two and six seconds, then manual recovery. Repeat with airplane mode during backoff and confirm one reload on reconnect. Navigate away during the delay and verify the new page stays put.
+
 ## Home scene lifecycle (2026-12-30)
 
 On iPhone and iPad, enable Reduce Motion, open a provider, rotate and return. Check artwork, repeated taps and app backgrounding. Run SapphireCategorySceneTests and compare glass lighting to the design grid.

@@ -1,5 +1,9 @@
 # Playback
 
+## Dropped page connections (2026-12-30)
+
+PlatformScreen supplies the current path when a WebModel attaches and on network changes. LoadFailurePolicy treats a lost URL connection with a known online path as transient, using the existing two- and six-second delays. An offline path suppresses transient retries. Explicit data restrictions retain offline handling. The pending task checks cancellation, generation, loading state and path before reloading. New provisional navigation invalidates old retries. This applies to failed page loads only.
+
 ## Foreground mini-video recovery (2026-12-30)
 
 WebModel requests PiP exit on foreground entry. PlatformScreen owns the only passive mini-video check, sampling once per second and expanding after two consecutive misses. A valid response resets the count. Scene inactivity, PiP, fullscreen, an active tab or a different player or generation invalidates the monitor. Manual transport actions remain separate.

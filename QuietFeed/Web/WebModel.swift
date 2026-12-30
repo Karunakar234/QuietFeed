@@ -629,6 +629,7 @@ final class WebModel: NSObject {
     private static let maxCrashReloads = 2
     /// Automatic retries used since the last successful load (see `LoadFailurePolicy`).
     @ObservationIgnored private var failedAttempts = 0
+    @ObservationIgnored private var pathOnline: Bool?
     @ObservationIgnored private var hasShutdown = false
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var recoveryGeneration = RecoveryGeneration()
@@ -3331,7 +3332,8 @@ final class WebModel: NSObject {
         #endif
         let nsError = error as NSError
         endLoadInterval("failed")
-        switch LoadFailurePolicy.outcome(domain: nsError.domain, code: nsError.code, attempt: failedAttempts) {
+        switch LoadFailurePolicy.outcome(domain: nsError.domain, code: nsError.code,
+                                         attempt: failedAttempts, pathOnline: pathOnline) {
         case .ignore:
             return
         case .offline:
@@ -3345,7 +3347,13 @@ final class WebModel: NSObject {
             let generation = recoveryGeneration.current
             retryTask = Task { [weak self] in
                 try? await Task.sleep(for: delay)
-                guard !Task.isCancelled, let self, self.recoveryGeneration.isCurrent(generation) else { return }
+                guard !Task.isCancelled, let self, !self.hasShutdown,
+                      self.recoveryGeneration.isCurrent(generation), case .loading = self.state else { return }
+                guard self.pathOnline != false else {
+                    self.diagnostics.record(.offline)
+                    self.state = .offline
+                    return
+                }
                 self.reload()
             }
         case .fail:
@@ -3362,6 +3370,8 @@ final class WebModel: NSObject {
 
     /// Reloads a page that couldn't load because the device was offline, once it's back online.
     func connectivityChanged(isOnline: Bool) {
+        guard !hasShutdown else { return }
+        pathOnline = isOnline
         diagnostics.isOnline = isOnline
         guard isOnline, state == .offline else { return }
         failedAttempts = 0
@@ -3445,6 +3455,10 @@ extension WebModel: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        // A link tap or back/forward navigation can bypass load(_:) during backoff.
+        recoveryGeneration.invalidate()
+        retryTask?.cancel()
+        retryTask = nil
         cancelWebsiteSearch()
         if requestedNavigation !== navigation {
             cancelProviderSuggestions(restorePage: false)

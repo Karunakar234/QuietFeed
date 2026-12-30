@@ -88,6 +88,23 @@ test('foreground mini video relies on one monitor and requires two consecutive m
   assert.match(monitor, /misses = valid \? 0 : misses \+ 1\s*if misses >= 2 \{ expand\(\); return \}/);
 });
 
+test('a replacement web model gets the current path before the next network change', () => {
+  assert.match(platformScreen, /\.onChange\(of: model\.map \{ ObjectIdentifier\(\$0\) \}, initial: true\) \{ _, _ in\s*model\?\.connectivityChanged\(isOnline: connectivity\.isOnline\)/);
+  const reconnect = body(webModel, 'func connectivityChanged(isOnline:', 'extension WebModel: WKNavigationDelegate');
+  assert.match(reconnect, /guard !hasShutdown else \{ return \}\s*pathOnline = isOnline/);
+  assert.match(reconnect, /guard isOnline, state == \.offline else \{ return \}\s*failedAttempts = 0\s*reload\(\)/);
+});
+
+test('page retry checks navigation ownership and connectivity again after backoff', () => {
+  const failure = body(webModel, 'private func fail(_ error:', 'func connectivityChanged(isOnline:');
+  assert.match(failure, /attempt: failedAttempts, pathOnline: pathOnline/);
+  const retry = body(failure, 'case .retry(let delay):', 'case .fail:');
+  assert.match(retry, /Task\.sleep\(for: delay\)\s*guard !Task\.isCancelled, let self, !self\.hasShutdown,\s*self\.recoveryGeneration\.isCurrent\(generation\), case \.loading = self\.state/);
+  assert.match(retry, /guard self\.pathOnline != false else \{[\s\S]*self\.state = \.offline\s*return\s*\}\s*self\.reload\(\)/);
+  const start = body(webModel, 'didStartProvisionalNavigation navigation:', 'didFinish navigation:');
+  assert.match(start, /recoveryGeneration\.invalidate\(\)\s*retryTask\?\.cancel\(\)\s*retryTask = nil/);
+});
+
 test('QF-247 background handoff resumes only one media owner', () => {
   const method = body(webModel, 'func continuePlaybackInBackground()', '\n    /// Called when a switch changes');
   const scriptAt = method.indexOf('var candidates = []');

@@ -1,5 +1,9 @@
 # Test Status
 
+## Dropped page connections (2026-12-30)
+
+67 checks passed across native ownership, playback continuity and bundled scripts. Source checks cover model attachment, retry cancellation and path checks after backoff. git diff --check passed. The added Swift policy cases and iPhone network scenarios remain unrun.
+
 ## Foreground mini-video recovery (2026-12-30)
 
 938 checks passed across native ownership, search and media bridge, playback continuity and bundled scripts. The new tests cover native source guards and simulated PiP return on the same video with no transport commands. git diff --check passed. Xcode and device tests remain pending.
