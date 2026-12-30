@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube chapters and bookmarks (2026-12-30)
+
+Speed & Seek reads up to 50 unique chapter starts from a loaded chapter track or same-video YouTube marker cards. No track is enabled and no link is opened. A bookmark refresh checks the previous player token, page and source. Jump actions use the current seekable range and preserve pause state.
+
 ## YouTube Speed & Seek (2026-12-30)
 
 The mobile watch sheet reads the current rate and seekable interval. Moving the slider or stepper changes only the preview. Jump submits a whole-second target inside the current interval. Each edit checks the inspected player, source, page and single-use token. Only inspection is retried after a jump. A four-second deadline discards late UI responses. Provider-handled gestures keep their own feedback. QuietFeed’s fullscreen fallback displays the signed skip and target time.

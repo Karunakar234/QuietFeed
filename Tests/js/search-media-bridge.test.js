@@ -4459,3 +4459,46 @@ for (const reason of ['early','gap','other range','nan','stale','missing','route
     assert.equal(v.currentTime,22.2);
   });
 }
+
+test('watch chapters prefer loaded cues, skip subtitles and sort unique in-range starts',async t=>{
+  const {v,run}=await watchPanel(t);
+  Object.defineProperty(v,'textTracks',{value:[
+    {kind:'subtitles',cues:[{startTime:5,text:'unrelated'}]},
+    {kind:'chapters',cues:[{startTime:35.7,text:' Part   two '},{startTime:0,text:'Intro'},
+      {startTime:35,text:'Duplicate'},{startTime:-1,text:'Bad'},{startTime:120,text:'End'}]}
+  ]});
+  assert.deepEqual(JSON.parse(await run('inspect')).chapters,[{second:0,title:'Intro'},{second:35,title:'Part two'}]);
+});
+
+test('watch chapters accept matching YouTube marker cards and ignore unsafe or unrelated links',async t=>{
+  const {w,run}=await watchPanel(t);
+  const card=(href,title)=>'<ytm-macro-markers-list-item-renderer><a href="'+href+'"><h3>'+title+'</h3></a></ytm-macro-markers-list-item-renderer>';
+  w.document.body.insertAdjacentHTML('beforeend',card('/watch?v=first&t=40s','Next')+
+    card('https://www.youtube.com/watch?v=first&t=0','Open')+
+    card('/watch?v=second&t=10','Other')+card('/watch?v=first&v=second&t=15','Ambiguous')+
+    card('/watch?v=first&t=15&t=20','Mixed')+card('https://example.org/watch?v=first&t=20','External')+
+    '<div hidden>'+card('/watch?v=first&t=11','Hidden')+'</div>'+
+    '<a href="/watch?v=first&t=21">Comment</a>');
+  assert.deepEqual(JSON.parse(await run('inspect')).chapters,[{second:0,title:'Open'},{second:40,title:'Next'}]);
+});
+
+test('bookmark inspection reads the fresh paused timestamp and rejects superseded snapshots',async t=>{
+  const {v,run,state}=await watchPanel(t);
+  v.currentTime=37.9;
+  const next=JSON.parse(await run('inspect',0,state.token));
+  assert.equal(next.position,37.9);
+  assert.equal(v.paused,true);
+  assert.equal(await run('inspect',0,state.token),null);
+  v.currentSrc='replacement';
+  assert.equal(await run('inspect',0,next.token),null);
+});
+
+test('watch chapter extraction caps list and title length without changing tracks',async t=>{
+  const {v,run}=await watchPanel(t);
+  const track={kind:'chapters',mode:'hidden',cues:Array.from({length:80},(_,startTime)=>({startTime,text:'a'.repeat(200)}))};
+  Object.defineProperty(v,'textTracks',{value:[track]});
+  const list=JSON.parse(await run('inspect')).chapters;
+  assert.equal(list.length,50);
+  assert.equal(list[0].title.length,96);
+  assert.equal(track.mode,'hidden');
+});

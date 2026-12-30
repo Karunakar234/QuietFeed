@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube chapters and bookmarks (2026-12-30)
+
+1,490 Node tests passed with --test-force-exit across the media bridge, fullscreen, playback metadata, YouTube, native source checks and bundled scripts. SwiftData tests, existing-store migration and device behavior remain unverified.
+
 ## YouTube Speed & Seek (2026-12-30)
 
 1,485 Node checks passed with --test-force-exit across the search and media bridge, fullscreen, ownership source checks, bundled scripts, playback metadata and YouTube suites. No Xcode build or device test ran.

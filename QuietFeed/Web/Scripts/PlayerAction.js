@@ -125,9 +125,51 @@ if (service==='youtube') {
       }
     }
     if (action==='inspect') {
+      // A bookmark refresh must still refer to the player shown in the sheet.
+      const previous=document[key];
+      if (token && (previous?.id!==token || previous.player.deref()!==video ||
+          previous.page!==location.href || previous.source!==video.currentSrc)) return null;
       const id=crypto.randomUUID();
       document[key]={id,player:new WeakRef(video),source:video.currentSrc,page:location.href};
-      return JSON.stringify({token:id,position:video.currentTime,rate:video.playbackRate,start,end});
+      const times=new Map();
+      const add=(seconds,text)=>{
+        const title=String(text || '').replace(/\s+/g,' ').trim().slice(0,96).replace(/[\uD800-\uDBFF]$/,'');
+        const second=Math.floor(seconds);
+        if (title && Number.isSafeInteger(second) && second>=0 && second<video.duration &&
+            times.size<50 && !times.has(second)) times.set(second,title);
+      };
+      // Read loaded cues only. Never enable a disabled track or follow a link.
+      try {
+        for (const track of Array.from(video.textTracks || [])) {
+          if (track.kind!=='chapters' || !track.cues) continue;
+          for (let i=0; i<Math.min(100,track.cues.length); i++) {
+            const cue=track.cues[i];
+            add(cue.startTime,cue.text);
+          }
+          if (times.size) break;
+        }
+        const ids=new URL(location.href).searchParams.getAll('v');
+        if (!times.size && ids.length===1 && /^[\w-]+$/.test(ids[0])) {
+          const cards=document.querySelectorAll('ytm-macro-markers-list-item-renderer,ytd-macro-markers-list-item-renderer,ytm-macro-markers-list-item-view-model');
+          for (const card of Array.from(cards).slice(0,100)) {
+            if (card.closest('[hidden],[inert],[aria-hidden="true"],[data-ad]')) continue;
+            const link=card.querySelector('a[href*="/watch?"]');
+            if (!link) continue;
+            let url;
+            try { url=new URL(link.href); } catch { continue; }
+            if (!['https://m.youtube.com','https://www.youtube.com','https://youtube.com'].includes(url.origin) ||
+                url.username || url.password || url.pathname!=='/watch' ||
+                url.searchParams.getAll('v').length!==1 || url.searchParams.get('v')!==ids[0] ||
+                url.searchParams.getAll('t').length!==1) continue;
+            const match=/^(\d{1,6})s?$/.exec(url.searchParams.get('t'));
+            const label=card.querySelector('#title,.macro-markers-list-item-title,[role="heading"],h3');
+            if (match) add(Number(match[1]),label?.textContent);
+          }
+        }
+      } catch { /* A missing chapter list must not disable playback controls. */ }
+      const chapters=Array.from(times,([second,title])=>({second,title})).sort((a,b)=>a.second-b.second);
+      return JSON.stringify({token:id,position:video.currentTime,rate:video.playbackRate,start,end,
+        ...(chapters.length ? {chapters} : {})});
     }
     const prior=document[key];
     if (!token || prior?.id!==token || prior.player.deref()!==video ||

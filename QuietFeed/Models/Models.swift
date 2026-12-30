@@ -62,6 +62,31 @@ final class Account {
     var isActive: Bool
     var createdAt: Date
 
+    /// Canonical video keys and whole seconds only. Removed with this account.
+    var youtubeMomentsData: Data?
+
+    func moments(for key: String) -> [Int] {
+        guard platformID == "youtube", let data = youtubeMomentsData,
+              let records = try? JSONDecoder().decode([String: [Int]].self, from: data) else { return [] }
+        return records[key] ?? []
+    }
+
+    enum MomentError: Error { case invalidMoment }
+
+    func setMoment(_ second: Int, for key: String, saved: Bool) throws {
+        guard platformID == "youtube", key.hasPrefix("youtube:video:"), (0...604800).contains(second) else {
+            throw MomentError.invalidMoment
+        }
+        var records = try youtubeMomentsData.map {
+            try JSONDecoder().decode([String: [Int]].self, from: $0)
+        } ?? [:]
+        var values = Set(records[key] ?? [])
+        if saved { values.insert(second) } else { values.remove(second) }
+        records[key] = values.isEmpty ? nil : values.sorted()
+        if records.isEmpty { youtubeMomentsData = nil }
+        else { youtubeMomentsData = try JSONEncoder().encode(records) }
+    }
+
     init(id: UUID = UUID(), platformID: String, label: String, isActive: Bool = true, createdAt: Date = .now) {
         self.id = id
         self.platformID = platformID

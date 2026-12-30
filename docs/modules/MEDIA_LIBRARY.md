@@ -1,5 +1,9 @@
 # Media Library
 
+## YouTube chapters and bookmarks (2026-12-30)
+
+Account.youtubeMomentsData is an optional SwiftData field containing canonical YouTube video keys and sorted whole-second offsets. Explicit bookmarks are independent of history and Watch Later. They leave with the account and are excluded from the Watch Later archive. Save failures restore just the previous bookmark data.
+
 ## QF-236 — Save Current Page async ownership (2026-12-20)
 
 Save Current Page captures the source WebModel and account before awaiting page metadata. The metadata reader verifies cancellation, teardown, native-tab absence and the exact WebView URL after the JavaScript result returns. Before duplicate lookup or insertion, PlatformScreen requires the same model to remain presented and the same data-store account to own the active platform session. A superseded request returns silently so it cannot save stale content or display feedback over the replacement session. Existing canonical-link/title checks, duplicate behavior, SwiftData persistence and user-edited data are unchanged.

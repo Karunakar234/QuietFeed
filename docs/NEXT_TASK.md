@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube chapters and bookmarks (2026-12-30)
+
+Run YouTubeMomentTests in Xcode. Upgrade an existing installation and verify accounts and history survive, then save a timestamp, relaunch, switch accounts, seek to a chapter and remove a bookmark. Check an ordinary video without chapters and VoiceOver.
+
 ## YouTube Speed & Seek (2026-12-30)
 
 On iPhone and iPad verify Speed & Seek on a paused and playing watch video. Check one-second edits, rate readback, VoiceOver, landscape, replacing the player, and double-tap feedback at the seekable edges.

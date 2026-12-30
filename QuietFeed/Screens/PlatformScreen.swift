@@ -1682,7 +1682,8 @@ struct PlatformScreen: View {
         }
         if platform.id == "youtube" {
             let watch = PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: model?.currentURL)
-            entries.append(OverflowEntry(id: "speed", title: watch ? "Speed & Seek" : "Playback Speed", symbol: "speedometer") {
+            entries.append(OverflowEntry(id: "speed", title: watch ? "Speed & Seek" : "Playback Speed",
+                                         subtitle: watch ? "Chapters and bookmarks" : nil, symbol: "speedometer") {
                 if watch { showWatchControls = true } else { showSpeed = true }
             })
             entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: videoQueue.isEmpty ? "Add videos from this page" : "\(videoQueue.count) queued",
@@ -2657,15 +2658,97 @@ private struct YouTubeWatchControls: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @Environment(PlayerSession.self) private var session
+    @Environment(\.modelContext) private var context
+    @Environment(RuleStore.self) private var rules
+    @Query private var accounts: [Account]
     @State private var info: Snapshot?
     @State private var target = 0.0
     @State private var request = Request()
     @State private var finished: UUID?
     @State private var message: String?
 
+    private struct Chapter: Decodable, Identifiable {
+        let second: Int
+        let title: String
+        var id: Int { second }
+    }
+
+    private var owner: Account? {
+        guard let id = model.dataStoreID, session.activeDataStoreID == id,
+              session.platform?.id == "youtube", !session.cleanupPlatformIDs.contains("youtube") else { return nil }
+        return accounts.first { $0.platformID == "youtube" && $0.isActive && $0.id == id }
+    }
+
+    private var videoKey: String? {
+        guard let page = model.currentURL, model.webView?.url == page,
+              PlatformTabs.isYouTubeWatchPage(platformID: "youtube", url: page),
+              let link = WatchLaterLinkValidator.validate(page, platforms: rules.platforms),
+              link.platformID == "youtube", link.hasStableContentID else { return nil }
+        return link.canonicalKey
+    }
+
+    private func updateMoment(_ second: Int, key: String, saved: Bool) {
+        guard let owner, videoKey == key, phase == .active, model.activeTab == nil else { return }
+        let previous = owner.youtubeMomentsData
+        do {
+            try owner.setMoment(second, for: key, saved: saved)
+            try context.save()
+            message = saved ? "Saved at " + NowPlayingFormat.time(Double(second)) + "." : "Bookmark removed."
+        } catch {
+            owner.youtubeMomentsData = previous
+            message = "Couldn’t update bookmarks. Try again."
+        }
+    }
+
+    private func jumpRow(_ second: Int, title: String, info: Snapshot) -> some View {
+        let time = Double(second)
+        let available = time >= info.lower && time <= info.upper
+        return Button {
+            request = Request(action: .seek, value: time, token: info.token)
+        } label: {
+            HStack {
+                Text(NowPlayingFormat.time(time)).monospacedDigit()
+                Text(title).lineLimit(2).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "play.circle").accessibilityHidden(true)
+            }
+        }
+        .disabled(!available)
+        .accessibilityHint(available ? "Jump to this time" : "Outside the current seekable range")
+    }
+
+    @ViewBuilder private func moments(_ info: Snapshot) -> some View {
+        if let key = videoKey, let owner {
+            Section("Bookmarks") {
+                Button("Save current time", systemImage: "bookmark") {
+                    request = Request(token: info.token, bookmarkKey: key)
+                }
+                ForEach(owner.moments(for: key), id: \.self) { second in
+                    jumpRow(second, title: "Saved moment", info: info)
+                        .swipeActions {
+                            Button("Remove", role: .destructive) {
+                                updateMoment(second, key: key, saved: false)
+                            }
+                        }
+                        .accessibilityAction(named: "Remove bookmark") {
+                            updateMoment(second, key: key, saved: false)
+                        }
+                }
+            }
+        }
+        if let chapters = info.chapters, !chapters.isEmpty {
+            Section("Chapters") {
+                ForEach(chapters) { chapter in
+                    jumpRow(chapter.second, title: chapter.title, info: info)
+                }
+            }
+        }
+    }
+
     private struct Snapshot: Decodable {
         let token: String
         let position, rate, start, end: Double
+        let chapters: [Chapter]?
         var lower: Double { start.rounded(.up) }
         var upper: Double { end.rounded(.up) - 1 }
     }
@@ -2675,6 +2758,7 @@ private struct YouTubeWatchControls: View {
         var action: WebModel.PlayerAction = .inspect
         var value = 0.0
         var token = ""
+        var bookmarkKey: String? = nil
     }
 
     var body: some View {
@@ -2717,6 +2801,7 @@ private struct YouTubeWatchControls: View {
                             Text("Seeking is unavailable for this video.")
                         }
                     }
+                    moments(info)
                 }
                 if finished == job.id {
                     Button("Refresh player") { request = Request() }
@@ -2739,12 +2824,13 @@ private struct YouTubeWatchControls: View {
     }
 
     private func run(_ job: Request) async {
+        let accountID = model.dataStoreID
         let page = model.currentURL
         let generation = session.playbackSnapshot.generation
         func current() -> Bool {
             !Task.isCancelled && request.id == job.id && finished != job.id && phase == .active &&
             session.playbackSnapshot.generation == generation && session.platform?.id == "youtube" &&
-            !session.isMinimized && model.currentURL == page && model.activeTab == nil &&
+            model.dataStoreID == accountID && !session.isMinimized && model.currentURL == page && model.activeTab == nil &&
             !model.isVideoFullscreen && !model.isPictureInPictureActive
         }
         guard current() else { return }
@@ -2769,20 +2855,26 @@ private struct YouTubeWatchControls: View {
                 do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
             }
             guard current() else { return }
-            json = await model.playerAction(.inspect)
+            json = await model.playerAction(.inspect, token: job.bookmarkKey == nil ? "" : job.token)
             if json != nil { break }
         }
         guard current() else { return }
-        guard let json, json.utf8.count < 1024,
+        guard let json, json.utf8.count < 32768,
               let snapshot = try? JSONDecoder().decode(Snapshot.self, from: Data(json.utf8)),
               UUID(uuidString: snapshot.token) != nil, (0...604800).contains(snapshot.position),
               snapshot.start >= 0, snapshot.start <= snapshot.end, snapshot.end <= 604800,
+              (snapshot.chapters?.count ?? 0) <= 50,
+              Set((snapshot.chapters ?? []).map { $0.second }).count == (snapshot.chapters?.count ?? 0),
+              (snapshot.chapters ?? []).allSatisfy({ (0...604800).contains($0.second) && $0.title.count <= 96 }),
               snapshot.rate > 0 else {
             if message == nil { message = "Open a regular YouTube video and wait for playback to load." }
             return
         }
         target = max(snapshot.lower, min(snapshot.position.rounded(), snapshot.upper))
         info = snapshot
+        if let key = job.bookmarkKey, owner?.id == accountID {
+            updateMoment(Int(snapshot.position), key: key, saved: true)
+        }
     }
 }
 

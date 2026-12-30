@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import SwiftUI
 import Testing
 #if canImport(UIKit)
@@ -260,5 +261,47 @@ import UIKit
         for label in ["Main", "Work", nil] {
             #expect(PlatformAccountSummary(platformName: "YouTube Music", label: label).status == .unknown)
         }
+    }
+}
+
+@Suite struct YouTubeMomentTests {
+    @MainActor @Test func bookmarksSurviveRefetchAndLeaveWithTheAccount() throws {
+        let container = try ModelContainer(for: Account.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let writer = ModelContext(container)
+        let account = Account(platformID: "youtube", label: "Main")
+        writer.insert(account)
+        try account.setMoment(42, for: "youtube:video:abc123", saved: true)
+        try writer.save()
+        let reader = ModelContext(container)
+        let rows = try reader.fetch(FetchDescriptor<Account>())
+        let restored = try #require(rows.first)
+        #expect(restored.moments(for: "youtube:video:abc123") == [42])
+        reader.delete(restored)
+        try reader.save()
+        let remaining = try ModelContext(container).fetchCount(FetchDescriptor<Account>())
+        #expect(remaining == 0)
+    }
+
+    @Test func bookmarksStaySortedUniqueAndScopedToAccountAndVideo() throws {
+        let first = Account(platformID: "youtube", label: "Main")
+        let other = Account(platformID: "youtube", label: "Work")
+        let key = "youtube:video:abc123"
+        for second in [23, 0, 23, 8] { try first.setMoment(second, for: key, saved: true) }
+        #expect(first.moments(for: key) == [0, 8, 23])
+        #expect(other.moments(for: key).isEmpty)
+        #expect(first.moments(for: "youtube:video:different").isEmpty)
+        for second in [0, 8, 23] { try first.setMoment(second, for: key, saved: false) }
+        #expect(first.youtubeMomentsData == nil)
+    }
+
+    @Test func undecodableBookmarksArePreserved() {
+        let account = Account(platformID: "youtube", label: "Main")
+        let original = Data([0, 1, 2])
+        account.youtubeMomentsData = original
+        #expect(throws: (any Error).self) {
+            try account.setMoment(10, for: "youtube:video:abc123", saved: true)
+        }
+        #expect(account.youtubeMomentsData == original)
     }
 }

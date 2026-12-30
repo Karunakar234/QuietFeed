@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube chapters and bookmarks (2026-12-30)
+
+Added chapter jumps and local timestamp bookmarks to YouTube watch controls. Saving reads a fresh position from the inspected video.
+
 ## YouTube Speed & Seek (2026-12-30)
 
 Added a YouTube watch panel for speed and precise jumps. Refresh the player after edits and show the landing time beside fullscreen skip feedback.

@@ -485,6 +485,16 @@ test('watch controls bind edits to the inspected player and retry only inspectio
   assert.match(panel, /model.currentURL == page && model.activeTab == nil/);
   assert.match(panel, /Task.sleep\(for: .seconds\(4\)\)/);
   const retries = panel.slice(panel.indexOf('for delay in'));
-  assert.match(retries, /guard current\(\) else \{ return \}\s+json = await model.playerAction\(\.inspect\)/);
+  assert.match(retries, /guard current\(\) else \{ return \}\s+json = await model.playerAction\(\.inspect, token: job.bookmarkKey == nil \? "" : job.token\)/);
   assert.doesNotMatch(retries, /playerAction\(job.action/);
+});
+
+test('bookmark saves revalidate the page, active account and fresh player time', () => {
+  const panel = body(platformScreen, 'private struct YouTubeWatchControls:', 'enum NowPlayingFormat');
+  assert.match(panel, /session.activeDataStoreID == id/);
+  assert.match(panel, /model.webView\?\.url == page/);
+  assert.match(panel, /guard let owner, videoKey == key, phase == .active/);
+  assert.match(panel, /owner\?\.id == accountID[^]*updateMoment\(Int\(snapshot.position\), key: key, saved: true\)/);
+  assert.match(panel, /try context.save\(\)[^]*owner.youtubeMomentsData = previous/);
+  assert.match(panel, /Request\(action: .seek, value: time, token: info.token\)/);
 });

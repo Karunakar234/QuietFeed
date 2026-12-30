@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube chapters and bookmarks (2026-12-30)
+
+The YouTube Speed & Seek panel now shows chapters when available and lets viewers save, revisit and remove timestamp bookmarks per account.
+
 ## YouTube Speed & Seek (2026-12-30)
 
 Regular mobile YouTube watch pages offer Speed & Seek with eight presets from 0.25× to 2×, a time slider, one-second adjustments and explicit Jump. Fullscreen fallback double taps show the target time.
