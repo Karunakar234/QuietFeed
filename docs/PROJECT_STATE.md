@@ -1,5 +1,9 @@
 # Project State
 
+## My Moments (2026-12-30)
+
+Library now includes My Moments for the active YouTube account. Search by title, label or time and tap a row to request playback from the saved second.
+
 ## YouTube chapters and bookmarks (2026-12-30)
 
 The YouTube Speed & Seek panel now shows chapters when available and lets viewers save, revisit and remove timestamp bookmarks per account.

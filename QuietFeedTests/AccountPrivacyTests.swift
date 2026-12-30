@@ -265,6 +265,32 @@ import UIKit
 }
 
 @Suite struct YouTubeMomentTests {
+    @Test func legacyTimestampsRemainSearchableAfterLabelEdits() throws {
+        let account = Account(platformID: "youtube", label: "Main")
+        let key = "youtube:video:abc123"
+        account.youtubeMomentsData = try JSONEncoder().encode([key: [61, 0, 61]])
+        #expect(account.moments(for: key) == [0, 61])
+        let id = try #require(account.savedMoments.last?.id)
+        try account.renameMoment(id, label: "  Café break  ")
+        try account.setMoment(61, for: key, saved: true, title: "Road Trip")
+        let mark = try #require(account.savedMoments.first { $0.id == id })
+        #expect(mark.label == "Café break")
+        #expect(mark.title == "Road Trip")
+        #expect(mark.matches("cafe TRIP 1:01", displayTitle: "Road Trip"))
+        #expect(!mark.matches("abc123", displayTitle: "Road Trip"))
+        #expect(mark.url?.absoluteString == "https://m.youtube.com/watch?v=abc123")
+        try account.renameMoment(id, label: " ")
+        #expect(account.savedMoments.last?.label == nil)
+        #expect(account.moments(for: key) == [0, 61])
+    }
+
+    @Test func momentsRejectUnsafeVideoKeysAndPositions() {
+        for key in ["youtube:video:", "youtube:video:abc&t=1", "youtube:video:../x", "other:video:abc"] {
+            #expect(YouTubeMoment(key: key, second: 12).url == nil)
+        }
+        #expect(YouTubeMoment(key: "youtube:video:a", second: -1).url == nil)
+    }
+
     @MainActor @Test func bookmarksSurviveRefetchAndLeaveWithTheAccount() throws {
         let container = try ModelContainer(for: Account.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))

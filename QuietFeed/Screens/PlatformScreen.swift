@@ -2691,7 +2691,8 @@ private struct YouTubeWatchControls: View {
         guard let owner, videoKey == key, phase == .active, model.activeTab == nil else { return }
         let previous = owner.youtubeMomentsData
         do {
-            try owner.setMoment(second, for: key, saved: saved)
+            let title = SavedVideoTitle.pageTitle(model.webView?.title, platformName: "YouTube")
+            try owner.setMoment(second, for: key, saved: saved, title: title)
             try context.save()
             message = saved ? "Saved at " + NowPlayingFormat.time(Double(second)) + "." : "Bookmark removed."
         } catch {
@@ -2723,8 +2724,10 @@ private struct YouTubeWatchControls: View {
                 Button("Save current time", systemImage: "bookmark") {
                     request = Request(token: info.token, bookmarkKey: key)
                 }
-                ForEach(owner.moments(for: key), id: \.self) { second in
-                    jumpRow(second, title: "Saved moment", info: info)
+                let marks = owner.savedMoments.filter { $0.key == key }.sorted { $0.second < $1.second }
+                ForEach(marks) { mark in
+                    let second = mark.second
+                    jumpRow(second, title: mark.label ?? "Saved moment", info: info)
                         .swipeActions {
                             Button("Remove", role: .destructive) {
                                 updateMoment(second, key: key, saved: false)

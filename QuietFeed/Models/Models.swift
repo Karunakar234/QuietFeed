@@ -52,6 +52,29 @@ final class PlatformSetting {
     }
 }
 
+struct YouTubeMoment: Codable, Identifiable {
+    let key: String
+    let second: Int
+    var title: String?
+    var label: String?
+    var id: String { key + "@" + String(second) }
+
+    var url: URL? {
+        guard key.hasPrefix("youtube:video:"), (0...604800).contains(second) else { return nil }
+        let video = String(key.dropFirst("youtube:video:".count))
+        guard video.wholeMatch(of: #/[a-zA-Z0-9_-]{1,128}/#) != nil else { return nil }
+        return URL(string: "https://m.youtube.com/watch?v=" + video)
+    }
+
+    func matches(_ query: String, displayTitle: String) -> Bool {
+        let clock = String(format: "%d:%02d", second / 60, second % 60)
+        let fields = [label ?? "", displayTitle, clock].joined(separator: " ")
+        return query.split(whereSeparator: { $0.isWhitespace }).allSatisfy {
+            fields.localizedStandardContains(String($0))
+        }
+    }
+}
+
 /// A signed-in session. `id` is also the identifier of its private website data store,
 /// so each account keeps its own cookies.
 @Model
@@ -62,29 +85,49 @@ final class Account {
     var isActive: Bool
     var createdAt: Date
 
-    /// Canonical video keys and whole seconds only. Removed with this account.
+    /// Explicit bookmarks stay on the account and are removed with it.
     var youtubeMomentsData: Data?
-
-    func moments(for key: String) -> [Int] {
-        guard platformID == "youtube", let data = youtubeMomentsData,
-              let records = try? JSONDecoder().decode([String: [Int]].self, from: data) else { return [] }
-        return records[key] ?? []
-    }
 
     enum MomentError: Error { case invalidMoment }
 
-    func setMoment(_ second: Int, for key: String, saved: Bool) throws {
-        guard platformID == "youtube", key.hasPrefix("youtube:video:"), (0...604800).contains(second) else {
-            throw MomentError.invalidMoment
+    private func readMoments() throws -> [YouTubeMoment] {
+        guard platformID == "youtube", let data = youtubeMomentsData else { return [] }
+        let decoder = JSONDecoder()
+        if let rows = try? decoder.decode([YouTubeMoment].self, from: data) { return rows }
+        // Before named bookmarks, the account stored a map of video keys to seconds.
+        let legacy = try decoder.decode([String: [Int]].self, from: data)
+        return legacy.keys.sorted().flatMap { key in
+            Set(legacy[key] ?? []).sorted().map { YouTubeMoment(key: key, second: $0) }
         }
-        var records = try youtubeMomentsData.map {
-            try JSONDecoder().decode([String: [Int]].self, from: $0)
-        } ?? [:]
-        var values = Set(records[key] ?? [])
-        if saved { values.insert(second) } else { values.remove(second) }
-        records[key] = values.isEmpty ? nil : values.sorted()
-        if records.isEmpty { youtubeMomentsData = nil }
-        else { youtubeMomentsData = try JSONEncoder().encode(records) }
+    }
+
+    var savedMoments: [YouTubeMoment] {
+        ((try? readMoments()) ?? []).filter { $0.url != nil }
+    }
+
+    func moments(for key: String) -> [Int] {
+        savedMoments.filter { $0.key == key }.map { $0.second }.sorted()
+    }
+
+    func setMoment(_ second: Int, for key: String, saved: Bool, title: String? = nil) throws {
+        let row = YouTubeMoment(key: key, second: second, title: title.map { String($0.prefix(180)) })
+        guard platformID == "youtube", row.url != nil else { throw MomentError.invalidMoment }
+        var rows = try readMoments()
+        if saved {
+            if let index = rows.firstIndex(where: { $0.id == row.id }) {
+                if let title = row.title { rows[index].title = title }
+            } else { rows.insert(row, at: 0) }
+        } else { rows.removeAll { $0.id == row.id } }
+        if rows.isEmpty { youtubeMomentsData = nil }
+        else { youtubeMomentsData = try JSONEncoder().encode(rows) }
+    }
+
+    func renameMoment(_ id: String, label: String) throws {
+        var rows = try readMoments()
+        guard let index = rows.firstIndex(where: { $0.id == id }) else { throw MomentError.invalidMoment }
+        let clean = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        rows[index].label = clean.isEmpty ? nil : String(clean.prefix(80))
+        youtubeMomentsData = try JSONEncoder().encode(rows)
     }
 
     init(id: UUID = UUID(), platformID: String, label: String, isActive: Bool = true, createdAt: Date = .now) {

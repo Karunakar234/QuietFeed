@@ -120,6 +120,7 @@ struct SavedLibraryScreen: View {
 }
 
 private struct LibraryQuickAccessSection: View {
+    @Query private var accounts: [Account]
     let continueCount: Int
     let watchLaterCount: Int
     let favoriteCount: Int
@@ -144,7 +145,152 @@ private struct LibraryQuickAccessSection: View {
             NavigationLink(destination: LibraryShelfScreen(scope: .smart(.recentlyPlayed))) {
                 LibraryQuickCard(title: "History", count: historyCount, symbol: "clock.arrow.circlepath")
             }.buttonStyle(.plain)
+            let owner = accounts.first { $0.platformID == "youtube" && $0.isActive }
+            NavigationLink(destination: MyMomentsScreen()) {
+                LibraryQuickCard(title: "My Moments", count: owner?.savedMoments.count ?? 0, symbol: "bookmark.square.fill")
+            }.buttonStyle(.plain)
         }
+    }
+}
+
+private struct MyMomentsScreen: View {
+    @Query private var accounts: [Account]
+    @Environment(PlayerSession.self) private var session
+
+    var body: some View {
+        Group {
+            if let owner = accounts.first(where: { $0.platformID == "youtube" && $0.isActive }),
+               !session.cleanupPlatformIDs.contains("youtube") {
+                MomentList(owner: owner).id(owner.id)
+            } else {
+                ContentUnavailableView("No YouTube account", systemImage: "bookmark",
+                    description: Text("Open YouTube and save a time in Speed & Seek."))
+            }
+        }
+        .navigationTitle("My Moments")
+    }
+}
+
+private struct MomentList: View {
+    let owner: Account
+    @Environment(\.modelContext) private var context
+    @Environment(RuleStore.self) private var rules
+    @Environment(PlayerSession.self) private var session
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(FocusSessionStore.self) private var focus
+    @AppStorage(PlatformSearchHistory.enabledKey) private var remember = true
+    @AppStorage(PlatformSearchHistory.preferenceKey("youtube")) private var rememberYouTube = true
+    @Query(filter: #Predicate<WatchLaterItem> { $0.platformID == "youtube" }) private var saved: [WatchLaterItem]
+    @Query private var history: [PlaybackHistoryItem]
+    @State private var query = ""
+    @State private var editing: YouTubeMoment?
+    @State private var draft = ""
+    @State private var notice: String?
+
+    init(owner: Account) {
+        self.owner = owner
+        let accountID: UUID? = owner.id
+        _history = Query(filter: #Predicate<PlaybackHistoryItem> {
+            $0.platformID == "youtube" && $0.accountID == accountID
+        })
+    }
+
+    private var titles: [String: String] {
+        var result: [String: String] = [:]
+        if remember && rememberYouTube {
+            for row in history where row.accountID == owner.id &&
+                row.canonicalKey == PlaybackHistoryItem.storageKey(content: row.contentKey, account: owner.id) {
+                result[row.contentKey] = SavedVideoTitle.pageTitle(row.title, platformName: "YouTube")
+            }
+        }
+        for item in saved { result[item.canonicalKey] = item.title }
+        return result
+    }
+
+    var body: some View {
+        let titles = self.titles
+        let all = owner.savedMoments
+        let matches = all.filter { $0.matches(query, displayTitle: $0.title ?? titles[$0.key] ?? "YouTube video") }
+        List {
+            if let notice { Text(notice).foregroundStyle(.secondary) }
+            ForEach(matches) { mark in
+                let title = mark.title ?? titles[mark.key] ?? "YouTube video"
+                HStack {
+                    Button { open(mark) } label: {
+                        HStack(spacing: Space.s12) {
+                            Text(NowPlayingFormat.time(Double(mark.second)))
+                                .font(.headline.monospacedDigit()).foregroundStyle(Color.accentColor)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(mark.label ?? title).font(.headline).lineLimit(2)
+                                if mark.label != nil { Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                            }
+                            Spacer()
+                        }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Play YouTube from this time")
+                    Menu {
+                        Button("Edit label", systemImage: "pencil") {
+                            draft = mark.label ?? ""
+                            editing = mark
+                        }
+                        Button("Remove bookmark", systemImage: "trash", role: .destructive) {
+                            change(mark, remove: true)
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Options for \(mark.label ?? title) at \(NowPlayingFormat.time(Double(mark.second)))")
+                }
+            }
+        }
+        .overlay {
+            if all.isEmpty {
+                ContentUnavailableView("No saved moments", systemImage: "bookmark",
+                    description: Text("In YouTube, open Speed & Seek and tap Save current time."))
+            } else if matches.isEmpty { ContentUnavailableView.search(text: query) }
+        }
+        .searchable(text: $query, prompt: "Title, label or time")
+        .alert("Edit label", isPresented: Binding(get: { editing != nil },
+               set: { if !$0 { editing = nil } }), presenting: editing) { mark in
+            TextField("Label", text: $draft)
+            Button("Save") { change(mark, remove: false) }
+                .disabled(draft.count > 80)
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("Use up to 80 characters. Clear the label to show the video title.") }
+    }
+
+    private func current(_ mark: YouTubeMoment) -> Bool {
+        owner.isActive && owner.platformID == "youtube" && !session.cleanupPlatformIDs.contains("youtube") &&
+        owner.savedMoments.contains { $0.id == mark.id }
+    }
+
+    private func change(_ mark: YouTubeMoment, remove: Bool) {
+        guard current(mark) else { return }
+        let previous = owner.youtubeMomentsData
+        do {
+            if remove { try owner.setMoment(mark.second, for: mark.key, saved: false) }
+            else { try owner.renameMoment(mark.id, label: draft) }
+            try context.save()
+            notice = nil
+        } catch {
+            owner.youtubeMomentsData = previous
+            notice = "Couldn’t update this moment. Try again."
+        }
+    }
+
+    private func open(_ mark: YouTubeMoment) {
+        guard current(mark), let platform = rules.platform(id: "youtube"), let url = mark.url,
+              let link = WatchLaterLinkValidator.validate(url, platforms: [platform]),
+              link.hasStableContentID, link.canonicalKey == mark.key else {
+            notice = "This moment is unavailable."
+            return
+        }
+        guard connectivity.isOnline else { notice = "Connect to play this moment."; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { notice = "Focus Mode is blocking playback."; return }
+        notice = nil
+        session.open(platform, at: url, resumePosition: Double(mark.second), resumeShouldPlay: true)
     }
 }
 

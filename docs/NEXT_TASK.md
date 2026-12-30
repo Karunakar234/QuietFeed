@@ -1,5 +1,9 @@
 # Next Task
 
+## My Moments (2026-12-30)
+
+Run YouTubeMomentTests in Xcode. Verify legacy bookmark upgrades, label editing across relaunch, switching accounts during search, offline use and playback from Library. Investigate the six pre-existing Sapphire Home test failures separately.
+
 ## YouTube chapters and bookmarks (2026-12-30)
 
 Run YouTubeMomentTests in Xcode. Upgrade an existing installation and verify accounts and history survive, then save a timestamp, relaunch, switch accounts, seek to a chapter and remove a bookmark. Check an ordinary video without chapters and VoiceOver.

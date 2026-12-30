@@ -1,5 +1,9 @@
 # Test Status
 
+## My Moments (2026-12-30)
+
+Node reported 1,463 passes and six failures across native source guards, Sapphire Home, search and media, playback metadata, YouTube and bundled scripts. The same six Sapphire Home failures reproduced on unchanged f1bbc72. All 46 native ownership source checks passed independently. SwiftData tests and device playback remain unverified.
+
 ## YouTube chapters and bookmarks (2026-12-30)
 
 1,490 Node tests passed with --test-force-exit across the media bridge, fullscreen, playback metadata, YouTube, native source checks and bundled scripts. SwiftData tests, existing-store migration and device behavior remain unverified.

@@ -498,3 +498,15 @@ test('bookmark saves revalidate the page, active account and fresh player time',
   assert.match(panel, /try context.save\(\)[^]*owner.youtubeMomentsData = previous/);
   assert.match(panel, /Request\(action: .seek, value: time, token: info.token\)/);
 });
+
+test('My Moments keeps edits and resume actions inside the active YouTube account', () => {
+  const library = read('QuietFeed/Screens/UniversalLibraryScreen.swift');
+  const screen = body(library, 'private struct MyMomentsScreen:', 'private struct LibraryQuickCard:');
+  assert.match(screen, /MomentList\(owner: owner\).id\(owner.id\)/);
+  assert.match(screen, /remember && rememberYouTube/);
+  assert.match(screen, /row.accountID == owner.id/);
+  assert.match(screen, /owner.isActive && owner.platformID == "youtube"/);
+  assert.match(screen, /guard current\(mark\) else[^]*try context.save\(\)[^]*owner.youtubeMomentsData = previous/);
+  assert.match(screen, /guard current\(mark\), let platform[^]*link.canonicalKey == mark.key[^]*connectivity.isOnline[^]*focus.blocksPlatforms[^]*resumePosition: Double\(mark.second\), resumeShouldPlay: true/);
+  assert.doesNotMatch(screen, /URLSession|callAsyncJavaScript|providerSuggestions/);
+});

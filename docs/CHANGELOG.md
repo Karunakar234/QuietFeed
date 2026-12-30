@@ -1,5 +1,9 @@
 # Development Changelog
 
+## My Moments (2026-12-30)
+
+Added My Moments, custom labels and timestamp search. Older timestamp-only bookmarks remain readable. Label changes appear in Speed & Seek.
+
 ## YouTube chapters and bookmarks (2026-12-30)
 
 Added chapter jumps and local timestamp bookmarks to YouTube watch controls. Saving reads a fresh position from the inspected video.

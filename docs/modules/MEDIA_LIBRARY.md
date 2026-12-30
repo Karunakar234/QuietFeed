@@ -1,5 +1,9 @@
 # Media Library
 
+## My Moments (2026-12-30)
+
+My Moments reads the active YouTube account’s existing data field. It accepts the legacy key-to-seconds map and writes an array of keys, seconds, optional titles and labels on edit. Older app versions cannot read the new format. Search stays local. Missing titles fall back to Watch Later and permitted active-account history. Playback rebuilds and validates a YouTube watch URL from the key before passing the saved second to PlayerSession.
+
 ## YouTube chapters and bookmarks (2026-12-30)
 
 Account.youtubeMomentsData is an optional SwiftData field containing canonical YouTube video keys and sorted whole-second offsets. Explicit bookmarks are independent of history and Watch Later. They leave with the account and are excluded from the Watch Later archive. Save failures restore just the previous bookmark data.
