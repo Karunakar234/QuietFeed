@@ -1,5 +1,9 @@
 # Project State
 
+## Unit suite backlog (2026-12-30)
+
+The full native unit suite passes (458 tests). Remaining verification is UI tests and physical-device checks.
+
 ## Shape-aware YouTube full screen (2026-12-30)
 
 iPhone YouTube full screen now chooses landscape for wide video and portrait for vertical or square video. Unmeasured video assumes 16:9 and corrects once the page measures it. Turning the phone sideways on a watch page enters landscape; turning it upright exits. The rotate button works with rotation lock on. Swipe to exit follows the finger, and pinch switches between fit and fill. YouTube's own controls remain the player UI. Device validation is pending.

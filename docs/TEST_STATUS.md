@@ -1,5 +1,9 @@
 # Test Status
 
+## Unit suite backlog (2026-12-30)
+
+At `da33421` in Xcode: all 71 QuietFeedTests suites passed, 458/458, and the console log confirms execution. This covers the previously unrun YouTubePlaylist, YouTubeResultFilter, YouTubeCreator, YouTubeMoment, LocalSearch, LoadFailurePolicy, MediaPlaybackEngine, UnifiedFooterMetrics, NavigationGuard and SapphireCategoryScene suites. The six earlier Sapphire Home failures did not recur. UI tests (QuietFeedUITests, 5) and device checks were not run.
+
 ## Shape-aware YouTube full screen (2026-12-30)
 
 Xcode build-for-testing passed. Swift: VideoShapeTests, PlayerStateMachineTests, RotationPolicyTests, GestureCoordinatorTests and FullscreenPresentationTests passed 25/25 (console log confirms execution). Node with --test-force-exit: in-window-fullscreen, bundled-scripts and fullscreen-presentation passed 50/50. No simulator UI, rotation, gesture or physical-device testing was run.

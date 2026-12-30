@@ -1,32 +1,36 @@
 # Next Task
 
+## Unit suite backlog (2026-12-30)
+
+Done: all 71 QuietFeedTests suites (458 tests) passed in Xcode at `da33421`, so the "run in Xcode" steps below were removed. The 5 UI tests (including FullscreenGestureTests) and every device check remain.
+
 ## Shape-aware YouTube full screen (2026-12-30)
 
 On a physical iPhone, with rotation lock off and then on, test 16:9, 21:9, 9:16, 1:1 and a live stream. Check YouTube's fullscreen button, the rotate button, turning sideways on a watch page and turning upright to exit. Test swipe-to-exit, including a slow drag that springs back, a fast flick, a second touch during the spring and a rotation mid-drag. Pinch fit and fill. Autoplay from wide to vertical. Close the provider while in landscape and confirm the app returns to portrait. Toggle full screen 50 times and watch memory in Instruments. Then decide on Phase 4 (native controls): which provider controls, if any, QuietFeed may replace.
 
 ## YouTube playlists and repeat (2026-12-30)
 
-Run YouTubePlaylistTests in Xcode and upgrade an existing installation. Check saved order, account switching, shuffle, repeat modes, countdown cancellation, sleep timer expiry and provider autoplay on iPhone and iPad.
+Upgrade an existing installation. Check saved order, account switching, shuffle, repeat modes, countdown cancellation, sleep timer expiry and provider autoplay on iPhone and iPad.
 
 ## YouTube result filters (2026-12-30)
 
-Run YouTubeResultFilterTests in Xcode. Verify Filter Results on live mobile YouTube with different languages, missing metadata, Hide Shorts, long scrolls, VoiceOver, Back, queue changes and account switching.
+Verify Filter Results on live mobile YouTube with different languages, missing metadata, Hide Shorts, long scrolls, VoiceOver, Back, queue changes and account switching.
 
 ## YouTube Creators (2026-12-30)
 
-Run YouTubeCreatorTests in Xcode. Upgrade an existing installation, verify account isolation and pin persistence, then check live channel links, subscription navigation, international handles and For You on iPhone and iPad.
+Upgrade an existing installation, verify account isolation and pin persistence, then check live channel links, subscription navigation, international handles and For You on iPhone and iPad.
 
 ## Sapphire preview consistency (2026-12-30)
 
-Run SapphireCategorySceneTests in Xcode. On iPhone and iPad, compare Watch with live scenes on and off. Check portrait artwork, VoiceOver, Reduce Motion, power changes and preview restoration after a memory warning.
+On iPhone and iPad, compare Watch with live scenes on and off. Check portrait artwork, VoiceOver, Reduce Motion, power changes and preview restoration after a memory warning.
 
 ## My Moments (2026-12-30)
 
-Run YouTubeMomentTests in Xcode. Verify legacy bookmark upgrades, label editing across relaunch, switching accounts during search, offline use and playback from Library. Investigate the six pre-existing Sapphire Home test failures separately.
+Verify legacy bookmark upgrades, label editing across relaunch, switching accounts during search, offline use and playback from Library.
 
 ## YouTube chapters and bookmarks (2026-12-30)
 
-Run YouTubeMomentTests in Xcode. Upgrade an existing installation and verify accounts and history survive, then save a timestamp, relaunch, switch accounts, seek to a chapter and remove a bookmark. Check an ordinary video without chapters and VoiceOver.
+Upgrade an existing installation and verify accounts and history survive, then save a timestamp, relaunch, switch accounts, seek to a chapter and remove a bookmark. Check an ordinary video without chapters and VoiceOver.
 
 ## YouTube Speed & Seek (2026-12-30)
 
@@ -34,11 +38,11 @@ On iPhone and iPad verify Speed & Seek on a paused and playing watch video. Chec
 
 ## YouTube Shorts transitions (2026-12-30)
 
-Run PlatformBehaviorTests and NavigationGuardTests in Xcode. On iPhone, turn off Hide Shorts and test fast vertical swipes, comments, scrubbing, rotation, fullscreen exit and Back. Verify the footer returns on Home. Re-enable Hide Shorts and confirm redirects.
+On iPhone, turn off Hide Shorts and test fast vertical swipes, comments, scrubbing, rotation, fullscreen exit and Back. Verify the footer returns on Home. Re-enable Hide Shorts and confirm redirects.
 
 ## YouTube For You picks (2026-12-30)
 
-Run LocalSearchTests in Xcode and try Up Next on iPhone with two accounts. Verify Page order, For You, disabled history, empty matches, VoiceOver, Play next and the countdown after the current video ends.
+Try Up Next on iPhone with two accounts. Verify Page order, For You, disabled history, empty matches, VoiceOver, Play next and the countdown after the current video ends.
 
 ## YouTube queue autoplay (2026-12-30)
 
@@ -46,7 +50,7 @@ On iPhone and iPad, queue two watch videos and verify opt-in, Play now, Cancel, 
 
 ## YouTube My Videos search (2026-12-30)
 
-Run LocalSearchTests in Xcode. On iPhone, switch YouTube search between My Videos and YouTube while typing and dictating. Verify the separate drafts, keyboard focus, active-account switching, Watch Later only with history disabled, offline browsing, and opening a resume match.
+On iPhone, switch YouTube search between My Videos and YouTube while typing and dictating. Verify the separate drafts, keyboard focus, active-account switching, Watch Later only with history disabled, offline browsing, and opening a resume match.
 
 ## Continue Watching (2026-12-30)
 
@@ -70,27 +74,27 @@ On iPhone, open YouTube Up Next on Home, Search, Subscriptions and Watch. Compar
 
 ## Accessible 3D Preview controls (2026-12-30)
 
-On iPhone and iPad, use the largest text size and a narrow window. Check Artwork selection and all preview controls. With VoiceOver, adjust rotation and use the tilt and reset actions. Run SapphireCategorySceneTests.
+On iPhone and iPad, use the largest text size and a narrow window. Check Artwork selection and all preview controls. With VoiceOver, adjust rotation and use the tilt and reset actions.
 
 ## 3D Preview gestures (2026-12-30)
 
-On iPhone and iPad, scroll vertically over 3D Preview and confirm motion continues. Rotate horizontally, tilt with the buttons, switch Artwork and Model, and reset one view. Check VoiceOver and run SapphireCategorySceneTests.
+On iPhone and iPad, scroll vertically over 3D Preview and confirm motion continues. Rotate horizontally, tilt with the buttons, switch Artwork and Model, and reset one view. Check VoiceOver.
 
 ## 3D Preview visibility and cover art (2026-12-30)
 
-On iPhone and iPad, open Watch 3D Preview from a resume card. Check the selected cover and Artwork picker, pause manually, scroll away and return, then toggle Low Power Mode and Reduce Motion. Verify manual rotation and run SapphireCategorySceneTests.
+On iPhone and iPad, open Watch 3D Preview from a resume card. Check the selected cover and Artwork picker, pause manually, scroll away and return, then toggle Low Power Mode and Reduce Motion. Verify manual rotation.
 
 ## Dropped page connections (2026-12-30)
 
-Run LoadFailurePolicyTests in Xcode. On iPhone, drop a provider page request while Wi-Fi remains connected. Verify retries after two and six seconds, then manual recovery. Repeat with airplane mode during backoff and confirm one reload on reconnect. Navigate away during the delay and verify the new page stays put.
+On iPhone, drop a provider page request while Wi-Fi remains connected. Verify retries after two and six seconds, then manual recovery. Repeat with airplane mode during backoff and confirm one reload on reconnect. Navigate away during the delay and verify the new page stays put.
 
 ## Home scene lifecycle (2026-12-30)
 
-On iPhone and iPad, enable Reduce Motion, open a provider, rotate and return. Check artwork, repeated taps and app backgrounding. Run SapphireCategorySceneTests and compare glass lighting to the design grid.
+On iPhone and iPad, enable Reduce Motion, open a provider, rotate and return. Check artwork, repeated taps and app backgrounding. Compare glass lighting to the design grid.
 
 ## Home transitions and frozen artwork (2026-12-30)
 
-Rapidly switch Home categories on iPhone, interrupt a fade by opening a provider and return. Check Watch artwork with Reduce Motion and Low Power Mode. Run SapphireCategorySceneTests and inspect glass lighting on device.
+Rapidly switch Home categories on iPhone, interrupt a fade by opening a provider and return. Check Watch artwork with Reduce Motion and Low Power Mode. Inspect glass lighting on device.
 
 ## Foreground mini-video recovery (2026-12-30)
 
@@ -98,7 +102,7 @@ On iPhone, minimize a playing video, lock and unlock, and repeat with Control Ce
 
 ## Cinematic glass (2026-12-30)
 
-On iPhone, compare all four live scenes and their frozen versions with the grid. Inspect the whale rim, Watch cover changes, headphone lenses and bubble highlights for clipping or white glare. Run SapphireCategorySceneTests.
+On iPhone, compare all four live scenes and their frozen versions with the grid. Inspect the whale rim, Watch cover changes, headphone lenses and bubble highlights for clipping or white glare.
 
 ## Home resume controls (2026-12-30)
 
@@ -114,7 +118,7 @@ On iPhone (portrait and landscape) and iPad (both orientations and Split View), 
 
 ## Home category holograms (2026-12-29)
 
-Verify Home on iPhone and iPad. Switch categories rapidly, open each 3D preview, rotate, toggle Reduce Motion and Low Power Mode, then launch a provider and return. Check artwork, scrolling, frame pacing and memory. Run SapphireCategorySceneTests in Xcode.
+Verify Home on iPhone and iPad. Switch categories rapidly, open each 3D preview, rotate, toggle Reduce Motion and Low Power Mode, then launch a provider and return. Check artwork, scrolling, frame pacing and memory.
 
 ## Stalled interruption recovery (2026-12-29)
 
@@ -142,9 +146,9 @@ On iPhone, drag the YouTube Music seek slider and use another finger to press Ne
 
 ## Compact music controls (2026-12-29)
 
-Check compact music playback with the keyboard open and VoiceOver enabled. Verify the 132 and 220 pt transitions, unavailable skips, and rotating during a seek. Run the new compactTransportPreservesFullTouchTargets test in Xcode.
+Check compact music playback with the keyboard open and VoiceOver enabled. Verify the 132 and 220 pt transitions, unavailable skips, and rotating during a seek.
 
-Run MediaPlaybackEngineTests and UnifiedFooterMetricsTests in Xcode. Drag video to both edges in LTR and RTL while resizing across 960 pt on iPad. Check sidebar clearance and the labeled footer in wide regular-height Split View.
+Drag video to both edges in LTR and RTL while resizing across 960 pt on iPad. Check sidebar clearance and the labeled footer in wide regular-height Split View.
 
 On iPhone and iPad with VoiceOver, expand via the dock and by reopening the provider from Home. Check Close receives focus once in standard, Facebook and immersive layouts. Confirm that rotating or refreshing metadata leaves focus alone.
 
