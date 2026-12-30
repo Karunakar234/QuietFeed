@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube feed cards (2026-12-30)
+
+122 checks passed across YouTube, native ownership, playback continuity and bundled scripts. Five new DOM tests cover route changes, three card variants and RTL metadata. git diff --check passed. The Chromium executable was missing, so rendered layout, live YouTube and iOS checks remain unverified.
+
 ## YouTube Up Next (2026-12-30)
 
 77 checks passed across YouTube queue, native ownership, bundled scripts and playback continuity. Nine fixture tests exercise the shipped reader. The Sapphire Home suite passed 33 of 39 with the same six failures reproduced separately on unmodified f71666a. No Xcode, device or live provider verification.

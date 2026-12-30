@@ -695,7 +695,7 @@ final class WebModel: NSObject {
     /// checked by `Tests/js/skin-rules.js`: inset feed cards, and the provider's top and bottom bars,
     /// which QuietFeed's capsule and navigation replace (QF-UNIFIED-HEADER-010). Sign-in, account, and
     /// consent pages keep YouTube's look.
-    static let youTubeStyleVersion = 14
+    static let youTubeStyleVersion = 15
     static let youTubeStyleSource = """
     (function () {
         var VERSION = '\(youTubeStyleVersion)';
@@ -773,6 +773,25 @@ final class WebModel: NSObject {
             '.ytp-load-progress, .ytProgressBarLineProgressBarLoaded { background: rgba(167, 178, 192, 0.45) !important; }',
             '.ytp-popup { background: var(--qf-sheet) !important; color: var(--qf-text) !important; border: 1px solid var(--qf-hairline); border-radius: var(--qf-radius) !important; }'
         ].join('\\n');
+        // Keep the original card, links and inline preview. Only the preview clips its corners.
+        // Mobile lockups ship with both camel-case and hyphenated class names.
+        var card = 'body:not([faux-fullscreen="true"]) :is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media)';
+        var feedCSS = [
+            card + ' :is(.yt-lockup-view-model__content-image,.ytThumbnailViewModelHost):not(:fullscreen):not(:has(:fullscreen)) { border-radius: 22px 22px 0 0 !important; overflow: hidden !important; max-width: 100% !important; }',
+            card + ' .yt-lockup-view-model__metadata { box-sizing: border-box !important; padding: 10px 12px 12px !important; margin: 0 !important; }',
+            card + ' :is(.yt-lockup-metadata-view-model__text-container,.ytLockupMetadataViewModelTextContainer,.media-item-metadata,:where(#meta)) { min-width: 0 !important; }',
+            card + ' :is(.yt-lockup-metadata-view-model,.ytLockupMetadataViewModelHost,.media-item-info) { column-gap: 10px !important; align-items: flex-start !important; }',
+            card + ' :is(.yt-lockup-metadata-view-model__title,.ytLockupMetadataViewModelTitle,.media-item-headline,:where(#video-title)) { font-size: max(16px, 1em) !important; font-weight: 650 !important; line-height: 1.32 !important; color: var(--qf-text) !important; white-space: normal !important; overflow-wrap: anywhere !important; text-wrap: pretty; }',
+            card + ' :is(.yt-content-metadata-view-model__metadata-row,.ytContentMetadataViewModelMetadataRow,.media-item-byline,:where(#metadata-line)) { font-size: max(13px, 0.875rem) !important; line-height: 1.45 !important; color: var(--qf-text2) !important; overflow-wrap: anywhere !important; }',
+            card + ' :is(.yt-lockup-metadata-view-model__avatar,.ytLockupMetadataViewModelAvatar,.media-item-avatar,:where(#avatar-link)) img { border-radius: 50% !important; box-shadow: 0 0 0 2px var(--qf-raised), 0 0 0 3px var(--qf-feed-edge) !important; }',
+            card + ' :is(.yt-lockup-metadata-view-model__menu-button,.ytLockupMetadataViewModelMenuButton,.media-item-menu) { flex-shrink: 0 !important; align-self: flex-start !important; }',
+            card + ' :is(.yt-lockup-metadata-view-model__menu-button,.ytLockupMetadataViewModelMenuButton,.media-item-menu) :is(button,[role="button"]):not([role="dialog"] *) { min-width: 44px !important; min-height: 44px !important; border-radius: 50% !important; color: var(--qf-text) !important; }',
+            card + ' :is(a,button,[role="button"]):focus-visible { outline: 3px solid var(--qf-blue) !important; outline-offset: -3px !important; }',
+            card + ' :is(.yt-badge-shape__text,.ytBadgeShapeText,.badge-shape-wiz__text,ytm-thumbnail-overlay-time-status-renderer) { font-variant-numeric: tabular-nums; font-weight: 600; }',
+            card + ' :is(.thumbnail-overlay-resume-playback-progress,.ytProgressBarLineProgressBarPlayed) { background: var(--qf-selected-chip) !important; }',
+            '@media (max-width: 360px) { ' + card + ' :is(.yt-lockup-metadata-view-model,.ytLockupMetadataViewModelHost,.media-item-info) { column-gap: 6px !important; } }',
+            '@media (prefers-contrast: more) { ' + card + ' :is(.yt-content-metadata-view-model__metadata-row,.ytContentMetadataViewModelMetadataRow,.media-item-byline) { color: var(--qf-text) !important; } }'
+        ].join('\\n');
         // Sign-in, account, and consent pages keep the provider's own appearance.
         var NOT_IN_SCOPE = new RegExp('^/(signin|ServiceLogin|accounts|consent)', 'i');
         function inScope(loc) {
@@ -785,18 +804,16 @@ final class WebModel: NSObject {
                 if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
                 return;
             }
-            if (existing) {
-                if (existing.getAttribute('data-version') !== VERSION) {
-                    existing.textContent = CSS;
-                    existing.setAttribute('data-version', VERSION);
-                }
-                return;
-            }
-            var style = document.createElement('style');
+            var feed = location.pathname === '/' || location.pathname === '/feed/subscriptions';
+            var scope = feed ? 'feed' : 'page';
+            if (existing && existing.getAttribute('data-version') === VERSION &&
+                existing.getAttribute('data-scope') === scope) return;
+            var style = existing || document.createElement('style');
             style.id = STYLE_ID;
             style.setAttribute('data-version', VERSION);
-            style.textContent = CSS;
-            (document.head || document.documentElement).appendChild(style);
+            style.setAttribute('data-scope', scope);
+            style.textContent = feed ? CSS + '\\n' + feedCSS : CSS;
+            if (!existing) (document.head || document.documentElement).appendChild(style);
         }
         // One set of listeners per document, however many times the script is evaluated.
         if (!window.__qfYouTubeStyle) {

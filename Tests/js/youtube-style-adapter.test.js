@@ -45,7 +45,16 @@ test('other hosts never receive the YouTube skin', () => {
 });
 
 // QF-OBSIDIAN-SKIN-003 allows exactly these layout changes; everything else stays YouTube's.
+const feedCard = 'body:not([faux-fullscreen="true"]) :is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media)';
+const menu = feedCard + ' :is(.yt-lockup-metadata-view-model__menu-button,.ytLockupMetadataViewModelMenuButton,.media-item-menu)';
 const ALLOWED_LAYOUT = {
+  [feedCard + ' :is(.yt-lockup-view-model__content-image,.ytThumbnailViewModelHost):not(:fullscreen):not(:has(:fullscreen))']: ['overflow', 'max-width'],
+  [feedCard + ' .yt-lockup-view-model__metadata']: ['padding', 'margin'],
+  [feedCard + ' :is(.yt-lockup-metadata-view-model__text-container,.ytLockupMetadataViewModelTextContainer,.media-item-metadata,:where(#meta))']: ['min-width'],
+  [feedCard + ' :is(.yt-lockup-metadata-view-model__title,.ytLockupMetadataViewModelTitle,.media-item-headline,:where(#video-title))']: ['overflow-wrap'],
+  [feedCard + ' :is(.yt-content-metadata-view-model__metadata-row,.ytContentMetadataViewModelMetadataRow,.media-item-byline,:where(#metadata-line))']: ['overflow-wrap'],
+  [menu]: ['flex-shrink'],
+  [menu + ' :is(button,[role="button"]):not([role="dialog"] *)']: ['min-width', 'min-height'],
   ':is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2,ytd-reel-item-renderer):active': ['scale'],
   ':is(ytm-rich-item-renderer,ytm-media-item,ytd-rich-grid-media):active:not(:has(ytm-media-item,button:active,:fullscreen))': ['scale'],
   'ytm-reel-shelf-renderer .reel-shelf-items:has(> :is(ytm-shorts-lockup-view-model,ytm-shorts-lockup-view-model-v2))': ['display','flex-wrap','overflow-x'],
@@ -205,6 +214,76 @@ test('rows already at or above the player edge, and other pages, are left alone'
   dom = watch(295, 'https://m.youtube.com/');
   assert.equal(dom.window.document.getElementById('row').style.top, '295px');
   dom.window.close();
+});
+
+test('feed styles follow same-document navigation and leave watch and search alone', t => {
+  const dom = open('https://m.youtube.com/');
+  const w = dom.window;
+  t.after(() => w.close());
+  const sheet = styles(dom)[0];
+  for (const [route, feed] of [['/', true], ['/watch?v=abc', false], ['/results?search_query=x', false],
+    ['/feed/subscriptions', true], ['/shorts/abc', false], ['/?app=m', true]]) {
+    w.history.replaceState({}, '', route);
+    assert.equal(styles(dom).length, 1);
+    assert.equal(styles(dom)[0], sheet);
+    assert.equal(css(dom).includes(feedCard), feed, route);
+    assert.deepEqual(layoutViolations(css(dom), ALLOWED_LAYOUT), []);
+  }
+});
+
+for (const [variant, title, text, menuClass] of [
+  ['modern', 'yt-lockup-metadata-view-model__title', 'yt-lockup-metadata-view-model__text-container', 'yt-lockup-metadata-view-model__menu-button'],
+  ['mobile', 'ytLockupMetadataViewModelTitle', 'ytLockupMetadataViewModelTextContainer', 'ytLockupMetadataViewModelMenuButton'],
+  ['legacy', 'media-item-headline', 'media-item-metadata', 'media-item-menu']
+]) {
+  test(variant + ' feed keeps long titles flexible and the original menu tappable', t => {
+    const dom = open('https://m.youtube.com/');
+    const w = dom.window;
+    t.after(() => w.close());
+    const main = w.document.querySelector('main');
+    main.innerHTML = '<ytm-rich-item-renderer><div class="' + text + '"><a class="' + title +
+      '" href="/watch?v=abc">LongUnbrokenTitle</a></div><div class="' + menuClass +
+      '"><button>More</button><div role="dialog"><button>Close</button></div></div></ytm-rich-item-renderer>';
+    const style = selector => w.getComputedStyle(main.querySelector(selector));
+    assert.equal(style('a').overflowWrap, 'anywhere');
+    assert.match(style('.' + text).minWidth, /^0(px)?$/);
+    assert.equal(style('button').minWidth, '44px');
+    assert.equal(style('button').minHeight, '44px');
+    assert.notEqual(style('[role="dialog"] button').minWidth, '44px');
+    let taps = 0;
+    main.querySelector('button').onclick = () => taps++;
+    w.history.pushState({}, '', '/watch?v=abc');
+    assert.notEqual(style('button').minHeight, '44px');
+    w.history.pushState({}, '', '/');
+    main.querySelector('button').click();
+    assert.equal(taps, 1);
+    assert.equal(main.querySelector('a').getAttribute('href'), '/watch?v=abc');
+    w.document.body.setAttribute('faux-fullscreen', 'true');
+    assert.notEqual(style('button').minHeight, '44px');
+  });
+}
+
+test('RTL subscription cards preserve duration, progress, channel links and menu order', t => {
+  const dom = open('https://m.youtube.com/feed/subscriptions');
+  const w = dom.window;
+  t.after(() => w.close());
+  const main = w.document.querySelector('main');
+  main.dir = 'rtl';
+  main.innerHTML = '<ytm-rich-item-renderer><div class="yt-lockup-view-model__content-image">' +
+    '<span class="yt-badge-shape__text">12:03</span><div class="thumbnail-overlay-resume-playback-progress" style="width:37%"></div></div>' +
+    '<div class="yt-lockup-view-model__metadata"><a class="yt-lockup-metadata-view-model__avatar" href="/@creator"><img></a>' +
+    '<h3 class="yt-lockup-metadata-view-model__title">فيديو</h3><div class="yt-lockup-metadata-view-model__menu-button"><button>⋮</button></div></div></ytm-rich-item-renderer>';
+  const before = main.innerHTML;
+  const style = selector => w.getComputedStyle(main.querySelector(selector));
+  assert.equal(style('img').borderRadius, '50%');
+  assert.equal(style('span').fontVariantNumeric, 'tabular-nums');
+  assert.equal(style('.thumbnail-overlay-resume-playback-progress').width, '37%');
+  assert.equal(style('.yt-lockup-view-model__metadata').padding, '10px 12px 12px');
+  assert.equal(style('button').minWidth, '44px');
+  assert.match(css(dom), /@media \(max-width: 360px\)[^\n]*column-gap: 6px/);
+  assert.match(css(dom), /@media \(prefers-contrast: more\)[^\n]*var\(--qf-text\)/);
+  w.eval(SOURCE);
+  assert.equal(main.innerHTML, before);
 });
 
 test('newly loaded cards keep their source, actions and a single outer surface', t => {

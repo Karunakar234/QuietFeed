@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube feed cards (2026-12-30)
+
+YouTube Home and Subscriptions now use feed-specific typography, menu sizing and avatar styling across three card layouts. Live iPhone and iPad layout checks remain pending.
+
 ## YouTube Up Next (2026-12-30)
 
 YouTube Up Next can queue videos from the current page without opening them. Queue entries support manual playback, moving to the top, reordering and removal. Live provider and device validation remain pending.

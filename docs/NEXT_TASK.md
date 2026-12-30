@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube feed cards (2026-12-30)
+
+Check YouTube Home and Subscriptions on iPhone and iPad with large text and RTL. Test long titles, menu taps, inline previews and fullscreen transitions. Then verify the fullscreen seek gesture against page movement.
+
 ## YouTube Up Next (2026-12-30)
 
 On iPhone, open YouTube Up Next on Home, Search, Subscriptions and Watch. Compare returned cards with the current scroll position. Add several while playing, reorder, remove and open one. Verify VoiceOver, large text, remote artwork off and account switching. Check the live mobile selectors if a list is empty.

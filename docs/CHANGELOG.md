@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube feed cards (2026-12-30)
+
+Updated the YouTube skin to v15. Long titles can wrap, card menus have a minimum 44 × 44 CSS pixel target, and modern previews share rounded top corners. Added focus outlines and stronger metadata contrast when requested.
+
 ## YouTube Up Next (2026-12-30)
 
 Added YouTube Up Next choices from Home, Watch, Search and Subscriptions with optional artwork, channel and duration, a queue count, pull to refresh and Move to top.

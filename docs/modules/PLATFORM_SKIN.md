@@ -1,5 +1,9 @@
 # Platform Skin (YouTube, YouTube Music)
 
+## YouTube feed cards (2026-12-30)
+
+YouTube v15 applies extra card styles on / and /feed/subscriptions. History navigation updates the existing stylesheet scope in place. Metadata text can shrink and wrap alongside the avatar and menu. Feed rules preserve the original anchors, duration, progress width and video fit. Watch, Search and Shorts retain the base skin.
+
 ## Facebook shared header correction (2026-12-27)
 
 Facebook's app-style layout now composes `browserTopBar`/`WebTopBar`, exactly like the other providers, with its Groups filter control below. The shared provider-button model carries Facebook's notification badge and profile artwork; create and photo actions keep their existing destinations. No runtime path mounts the legacy capsule header.
