@@ -1,5 +1,9 @@
 # Test Status
 
+## Accessible immersive corner state (2026-12-29)
+
+The edge-to-edge Close control now announces its current semantic corner in addition to exposing the “Move to next corner” action. Source-level coverage added; native VoiceOver execution remains pending.
+
 ## QF-247 background media eligibility recheck (2026-12-29)
 
 Background resume now rechecks that the retained media element is still connected to the current document and is not hidden, inert, preview-marked, or ad-marked before resuming. Added source-level coverage; physical background/provider testing remains pending.

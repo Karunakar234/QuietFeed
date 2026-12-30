@@ -375,6 +375,7 @@ struct PlatformScreen: View {
                 accent: PlatformAccentProvider.color(for: platform.id),
                 onClose: { close() },
                 onMove: { moveEdgeControls(to: edgeCorner.next) },
+                accessibilityValue: "Position: \(edgeCorner.accessibilityLabel)",
                 closeMenu: AnyView(edgePageActions)
             )
             .position(x: rest.x + edgeDrag.width, y: rest.y + edgeDrag.height)
@@ -3072,6 +3073,7 @@ private struct FloatingControls: View {
     var accent: Color? = nil
     let onClose: () -> Void
     var onMove: (() -> Void)? = nil
+    var accessibilityValue: String? = nil
     /// Offered as a long-press on Close when QuietFeed's capsule (and its page actions) is not shown.
     var closeMenu: AnyView? = nil
 
@@ -3081,6 +3083,7 @@ private struct FloatingControls: View {
                 button("xmark", label: "Close \(platformName)", action: onClose)
                     .contextMenu { if let closeMenu { closeMenu } }
                     .accessibilityHint(closeMenu == nil ? "" : "Touch and hold for page actions")
+                    .accessibilityValue(accessibilityValue ?? "")
                     .accessibilityAction(named: "Move to next corner") {
                         onMove?()
                     }
@@ -3138,6 +3141,9 @@ enum EdgeControlsPlacement {
             self.init(isTop: rawValue?.hasPrefix("bottom") != true, isLeading: rawValue?.hasSuffix("trailing") != true)
         }
         var rawValue: String { (isTop ? "top" : "bottom") + "-" + (isLeading ? "leading" : "trailing") }
+        var accessibilityLabel: String {
+            "\(isTop ? "Top" : "Bottom") \(isLeading ? "leading" : "trailing")"
+        }
         /// Clockwise, for the menu action and VoiceOver: top leading, top trailing, bottom trailing, bottom leading.
         var next: Corner {
             switch (isTop, isLeading) {

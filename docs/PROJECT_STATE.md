@@ -1,5 +1,9 @@
 # Project State
 
+## Accessible immersive corner state (2026-12-29)
+
+Immersive navigation now reports whether the Close control is at the top/bottom leading/trailing corner before a person repositions it with VoiceOver or Switch Control.
+
 ## QF-247 background media eligibility recheck (2026-12-29)
 
 The background handoff now fails closed for detached, hidden, inert, preview, and ad-marked media, preventing stale provider elements from being resumed after a transition.

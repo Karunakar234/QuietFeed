@@ -100,6 +100,8 @@ test('QF-ACCESS mini-player exposes an accessible corner reposition action', () 
   assert.match(platformScreen, /EdgeControlsPlacement\.center\(shownEdgeCorner, in: area\.size, rightToLeft: rtl\)/);
   assert.match(platformScreen, /EdgeControlsPlacement\.nearest\([\s\S]*rightToLeft: direction == \.rightToLeft/);
   assert.match(platformScreen, /onMove: \{ moveEdgeControls\(to: edgeCorner\.next\) \}/);
+  assert.ok(platformScreen.includes('accessibilityValue: "Position: \\(edgeCorner.accessibilityLabel)"'));
+  assert.match(platformScreen, /var accessibilityValue: String\? = nil/);
   assert.match(platformScreen, /accessibilityAction\(named: "Move to next corner"\)/);
 });
 
