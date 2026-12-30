@@ -174,6 +174,14 @@ enum SwipeOutcome: Equatable, Sendable {
 }
 
 enum GestureCoordinator {
+    /// Apply the current sensitivity only to new motion. A vertical move never changes the target.
+    static func scrubDelta(horizontal: CGFloat, vertical: CGFloat, width: CGFloat, duration: Double) -> Double {
+        guard width > 0, duration.isFinite, duration > 0, horizontal.isFinite, vertical.isFinite else { return 0 }
+        let distance = abs(vertical)
+        let factor = distance >= 144 ? 0.1 : distance >= 96 ? 0.25 : distance >= 48 ? 0.5 : 1.0
+        return Double(horizontal / width) * duration * factor
+    }
+
     /// The winning gesture when several recognise the same touch.
     static func resolve(_ candidates: Set<PlayerGesture>) -> PlayerGesture? { candidates.min() }
 

@@ -389,3 +389,96 @@ test('jumps over a minute report the time left; undo returns without a second re
   assert.equal(api.undoSeek(9999), false);
   assert.equal(api.undoSeek(Number.NaN), false);
 });
+
+test('rapid taps coalesce and the configured fallback can be disabled', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  assert.equal(api.configure({skip:5}), true);
+  p.tap(650); p.tap(650); p.tap(650); p.tap(650);
+  assert.equal(p.video.currentTime, 50);
+  p.tick(350);
+  assert.equal(p.video.currentTime, 65);
+  api.configure({skip:0});
+  p.tap(150); p.tap(150); p.tick(350);
+  assert.equal(p.video.currentTime, 65);
+  assert.equal(api.configure({skip:999}), false);
+});
+
+for (const end of ['pointerup','pointercancel','blur','fullscreenchange','pause']) {
+  test('opt-in hold restores playback rate on ' + end, async t => {
+    const p = await watch(t), v = p.video;
+    Object.defineProperty(v, 'paused', {value:false});
+    v.playbackRate = 1.25;
+    p.window.__quietfeedInWindowFullscreen.configure({skip:10, hold:true});
+    p.pointer('pointerdown', 400);
+    p.tick(550);
+    assert.equal(v.playbackRate, 2);
+    if (end === 'blur') p.window.dispatchEvent(new p.window.Event(end));
+    else p.pointer(end, 400);
+    assert.equal(v.playbackRate, 1.25);
+    assert.equal(v.currentTime, 50);
+  });
+}
+
+test('hold respects movement, provider speed changes and replacement sources', async t => {
+  const p = await watch(t), v = p.video;
+  Object.defineProperty(v, 'paused', {value:false});
+  p.window.__quietfeedInWindowFullscreen.configure({skip:15, hold:true});
+  p.pointer('pointerdown', 650); p.pointer('pointermove', 550); p.tick(600);
+  assert.equal(v.playbackRate, 1);
+  p.pointer('pointerdown', 650); p.tick(600);
+  v.playbackRate = 1.5;
+  p.pointer('pointerup', 650);
+  assert.equal(v.playbackRate, 1.5);
+  p.pointer('pointerdown', 650); p.tick(600);
+  v.currentSrc = 'blob:replacement';
+  p.pointer('pointercancel', 650);
+  assert.equal(v.playbackRate, 2);
+});
+
+test('precision seeks validate source, range, page and presentation without changing pause', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  const {timeline, page} = api.info();
+  const request = {page, id:timeline.id, time:83};
+  assert.equal(api.precisionSeek({...request, time:116}), false);
+  assert.equal(api.precisionSeek({...request, page:'wrong'}), false);
+  assert.equal(api.precisionSeek(request), true);
+  assert.equal(p.video.currentTime, 83);
+  assert.equal(p.video.paused, true);
+  api.exit();
+  assert.equal(api.precisionSeek(request), false);
+  await p.video.webkitEnterFullscreen();
+  assert.equal(api.precisionSeek(request), false);
+  request.id = api.info().timeline.id;
+  p.video.currentSrc = 'blob:replacement';
+  assert.equal(api.precisionSeek(request), false);
+  p.movie.classList.add('ad-showing');
+  assert.equal(api.info().timeline, null);
+});
+
+test('live edge follows the latest window and refuses gaps and expired targets', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  p.video.duration = Infinity;
+  let end = 100;
+  p.video.seekable = {length:2, start:i=>i ? 40 : 0, end:i=>i ? end : 30};
+  const {timeline, page} = api.info();
+  assert.equal(timeline.edge, true);
+  end = 120;
+  assert.equal(api.precisionSeek({id:timeline.id, page, time:35}), false);
+  assert.equal(api.precisionSeek({id:timeline.id, page, edge:true}), true);
+  assert.equal(p.video.currentTime, 119.75);
+  p.video.currentTime = 5;
+  assert.equal(api.info().timeline.edge, false);
+  assert.equal(api.precisionSeek({id:timeline.id, page, edge:true}), false);
+});
+
+test('50 presentation cycles invalidate old targets and keep the original player', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  for (let i=0; i<50; i++) {
+    const {timeline, page} = api.info();
+    api.exit();
+    await p.video.webkitEnterFullscreen();
+    assert.equal(api.precisionSeek({id:timeline.id, page, time:18}), false);
+    assert.equal(p.doc.querySelectorAll('video').length, 1);
+    assert.equal(p.doc.querySelector('video'), p.video);
+  }
+});

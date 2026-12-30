@@ -172,3 +172,32 @@ test('in-window fullscreen (iPhone YouTube) reads as HTML, protects seeks and sc
   assert.deepEqual(f.read(), {mode:'inline', seeking:false});
   assert.equal(f.styles.size, 0);
 });
+
+test('a cancelled secondary touch never releases the timeline owner', () => {
+  const f = fixture('example.org', false);
+  f.html(true);
+  f.send('touchstart', f.slider, {changedTouches:[{identifier:2}]});
+  f.send('touchcancel', f.body, {changedTouches:[{identifier:9}]});
+  assert.equal(f.read().seeking, true);
+  f.send('touchend', f.body, {changedTouches:[{identifier:2}]});
+  assert.equal(f.read().seeking, false);
+});
+
+test('provider sliders report seeks while in-window menu ownership stays distinct', () => {
+  const {JSDOM} = require('jsdom');
+  const {window:w} = new JSDOM('<div class="quietfeed-in-window-fullscreen"><video></video><div class="vjs-progress-holder"></div><button>More</button></div>',
+    {url:'https://m.youtube.com/watch?v=abc', runScripts:'outside-only'});
+  try {
+    w.PointerEvent = w.Event;
+    w.eval(bundledScript('FullscreenPresentation'));
+    const send = (selector,name) => w.document.querySelector(selector).dispatchEvent(new w.Event(name,{bubbles:true}));
+    send('.vjs-progress-holder','pointerdown');
+    assert.equal(w.__qfReadPresentation().seeking,true);
+    send('button','pointerup');
+    send('button','pointerdown');
+    assert.equal(w.__qfReadPresentation().control,true);
+    assert.equal(w.__qfReadPresentation().seeking,false);
+    send('button','pointercancel');
+    assert.equal(w.__qfReadPresentation().control,undefined);
+  } finally { w.close(); }
+});

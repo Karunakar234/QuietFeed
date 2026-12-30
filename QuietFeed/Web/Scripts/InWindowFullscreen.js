@@ -194,12 +194,23 @@
       exit();
     }, true);
 
+    let skipSeconds = 10, holdEnabled = false, cancelGestures = () => {};
     // Let YouTube see both taps. Only seek if the provider left the playhead alone.
     if (['m.youtube.com', 'www.youtube.com'].includes(location.hostname)) {
       const excluded = seekControl + ',button,a,input,select,textarea,[role="button"],[role="dialog"],' +
         '[role="menu"],[contenteditable],.ytp-chrome-bottom,.player-controls-top,.fullscreen-action-menu';
-      let down, first, pending, hint, hideHint;
+      let down, first, pending, hint, hideHint, holdTimer, boosted;
+      function releaseHold() {
+        clearTimeout(holdTimer);
+        const old = boosted;
+        boosted = null;
+        if (old && old.video.currentSrc === old.source && old.video.playbackRate === 2) {
+          try { old.video.playbackRate = old.rate; } catch {}
+        }
+      }
+      cancelGestures = resetTaps;
       function resetTaps() {
+        releaseHold();
         down = first = null;
         clearTimeout(pending);
         clearTimeout(hideHint);
@@ -223,7 +234,7 @@
         for (let i = 0; i < v.seekable.length; i++) {
           const start = v.seekable.start(i), end = v.seekable.end(i);
           if (v.currentTime < start || v.currentTime > end) continue;
-          const target = Math.max(start, Math.min(end, v.duration, v.currentTime + tap.side * 10));
+          const target = Math.max(start, Math.min(end, v.duration, v.currentTime + tap.side * skipSeconds * (tap.count - 1)));
           const delta = Math.round(target - v.currentTime);
           if (!delta) return;
           try { v.currentTime = target; } catch { return; }
@@ -251,11 +262,28 @@
         if (!v) return;
         const r = v.getBoundingClientRect();
         const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        if (!(y > 0.2 && y < 0.78 && x > 0.05 && x < 0.95) || (x >= 0.4 && x <= 0.6)) return;
+        if (!(y > 0.2 && y < 0.78 && x > 0.05 && x < 0.95)) return;
+        const center = x >= 0.4 && x <= 0.6;
+        if (center && !holdEnabled) return;
         const at = performance.now();
-        down = {id:e.pointerId, x:e.clientX, y:e.clientY, side:x < 0.5 ? -1 : 1,
+        down = {id:e.pointerId, x:e.clientX, y:e.clientY, side:center ? 0 : x < 0.5 ? -1 : 1, count:1,
           video:v, source:v.currentSrc, page:location.href, at, time:v.currentTime};
-        if (prior && at - prior.at <= 330 && prior.side === down.side && prior.video === v &&
+        if (holdEnabled && !v.paused && v.playbackRate > 0 && v.playbackRate < 2) {
+          const touch = down, rate = v.playbackRate;
+          holdTimer = setTimeout(() => {
+            if (touch !== down || currentVideo() !== v || touch.page !== location.href ||
+                touch.source !== v.currentSrc || v.paused || v.playbackRate !== rate) return;
+            try {
+              v.playbackRate = 2;
+              boosted = {video:v, source:v.currentSrc, rate};
+              hint = document.createElement('span');
+              hint.textContent = '2×';
+              hint.style.cssText = 'position:fixed;top:22%;left:48%;pointer-events:none;z-index:2147483646;background:#001633cc;color:white;padding:8px 14px;border-radius:22px';
+              activeElement.appendChild(hint);
+            } catch { releaseHold(); }
+          }, 550);
+        }
+        if (prior && at - (prior.last ?? prior.at) <= 330 && prior.side === down.side && prior.video === v &&
             prior.source === down.source && prior.page === down.page &&
             Math.hypot(prior.x - down.x, prior.y - down.y) <= 36) first = prior;
       });
@@ -263,16 +291,21 @@
       observe('pointermove', e => { if (down && (e.pointerId !== down.id || moved(e))) resetTaps(); });
       observe('pointerup', e => {
         if (!down) return;
+        if (boosted || !down.side) return resetTaps();
+        releaseHold();
         if (down.id !== e.pointerId || moved(e) || performance.now() - down.at > 220) return resetTaps();
         const tap = down;
         down = null;
         if (!first) { first = tap; return; }
         const origin = first;
-        first = null;
-        pending = setTimeout(() => seekIfUnclaimed(origin), 350);
+        origin.count++;
+        origin.last = tap.at;
+        pending = setTimeout(() => { first = null; seekIfUnclaimed(origin); }, 350);
       });
       for (const name of ['pointercancel','fullscreenchange','visibilitychange','enterpictureinpicture'])
         observe(name, resetTaps);
+      for (const name of ['pause','emptied','loadstart'])
+        observe(name, e => { if (e.target === boosted?.video || e.target === down?.video) resetTaps(); });
       for (const name of ['seeking','emptied','loadstart'])
         observe(name, e => { if (activeElement?.contains(e.target) && !hint) resetTaps(); });
       for (const name of ['blur','pagehide','orientationchange','resize']) window.addEventListener(name, resetTaps);
@@ -379,9 +412,47 @@
       var v = videos[0];
       return v.isConnected && v.currentSrc && !v.error ? v : null;
     }
+    // A scrub is bound to one presentation and media resource. Never pass a media URL to Swift.
+    let binding, serial = 0;
+    for (const name of ['fullscreenchange','emptied','loadstart','enterpictureinpicture','visibilitychange'])
+      document.addEventListener(name, () => { binding = null; }, true);
+    function timeline(v) {
+      if (!v || !v.currentSrc || !v.isConnected || v.error || document.hidden ||
+          document.pictureInPictureElement || location.pathname !== '/watch' ||
+          v.closest('.ad-showing,.ad-interrupting') || activeElement.querySelector('[aria-modal="true"],dialog[open]')) return null;
+      const live = !!v.closest('.ytp-live') || v.duration === Infinity;
+      const ranges = v.seekable;
+      for (let i = 0; i < ranges.length; i++) {
+        const start = ranges.start(i), end = live ? ranges.end(i) : Math.min(v.duration, ranges.end(i));
+        if (!(Number.isFinite(start) && Number.isFinite(end) && end > start &&
+              start >= 0 && start <= v.currentTime && v.currentTime <= end)) continue;
+        if (!binding || binding.video !== v || binding.source !== v.currentSrc || binding.page !== location.href)
+          binding = {video:v, source:v.currentSrc, page:location.href, id:++serial};
+        let buffered = v.currentTime;
+        for (let j = 0; j < v.buffered.length; j++)
+          if (v.buffered.start(j) <= v.currentTime && v.buffered.end(j) >= v.currentTime)
+            buffered = Math.min(end, v.buffered.end(j));
+        return {id:binding.id, start, end, buffered, live, edge:live && i === ranges.length - 1};
+      }
+      return null;
+    }
     Object.defineProperty(window, '__quietfeedInWindowFullscreen', {
       configurable: false, enumerable: false, writable: false,
       value: Object.freeze({
+        configure: function (options) {
+          if (!activeElement || !options || ![0,5,10,15,30].includes(options.skip)) return false;
+          cancelGestures();
+          skipSeconds = options.skip;
+          holdEnabled = options.hold === true;
+          return true;
+        },
+        precisionSeek: function (request) {
+          const v = presentedVideo(), range = timeline(v);
+          if (!range || range.id !== request?.id || (request.edge && !range.edge) || v.seeking || request.page !== location.href) return false;
+          const time = request.edge && range.edge ? Math.max(range.start, range.end - 0.25) : request.time;
+          if (!Number.isFinite(time) || time < range.start || time > range.end) return false;
+          try { v.currentTime = time; return true; } catch { return false; }
+        },
         enter: function () {
           if (activeElement) return true;
           var v = watchVideo();
@@ -404,7 +475,7 @@
         // What the app's own labels may show, read from what the page itself displays, plus the
         // screen bands the provider's visible controls occupy so the app's labels never cover them.
         // Missing values stay null and the app shows nothing for them.
-        info: function () {
+        info: function (panelOpen) {
           var v = presentedVideo();
           if (!v) return null;
           var clean = function (text) {
@@ -434,10 +505,13 @@
             if (r.top < height * 0.35) { top = Math.max(top, r.bottom); measured = true; }
             else if (r.bottom > height * 0.6) { bottom = Math.min(bottom, r.top); measured = true; }
           }
+          // The modal panel is independent of visibility of the underlying controls.
+          if (panelOpen === true) { top = 0; bottom = height; measured = true; }
           return { title: clean(document.title.replace(/\s+-\s+YouTube$/, '')),
             channel: channelNode ? clean(channelNode.textContent) : null, chapter: chapter,
             position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
-            live: !!v.closest('.ytp-live'), page: location.href,
+            live: !!v.closest('.ytp-live') || v.duration === Infinity, page: location.href,
+            timeline: timeline(v), pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
             topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
         },
         // Transport on the presented picture only, through the standard media element API.

@@ -1,5 +1,9 @@
 # Fullscreen verification
 
+## Fullscreen playback tools (2026-12-30)
+
+On iPhone YouTube, start a diagonal drag on a timeline above the usual bottom band. Add and remove a second finger. Confirm zero displacement and no dismissal. Repeat during a spring and with VoiceOver. Open Playback, wait for provider controls to fade and test all four precision levels, cancellation, buffered progress, paused seek, a moving DVR window and Go Live. Test 2× hold with interruptions and rate changes, repeated taps, orientation lock, brightness restoration and volume. Check Fit and Fill after relaunch. Exit to Mini Player, eligible PiP, AirPlay, chapters and queue. Switch page or account mid-exit and verify no stale handoff.
+
 Run from the repository root.
 
     node --test Tests/js/fullscreen-presentation.test.js Tests/js/bundled-scripts.test.js

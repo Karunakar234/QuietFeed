@@ -1,5 +1,9 @@
 # Fullscreen provider coverage
 
+## Fullscreen playback tools (2026-12-30)
+
+Only iPhone YouTube watch pages receive the new Playback panel and native gesture arbitration. Other HTML fullscreen pages get expanded seek-track recognition where the main frame exposes a matching control. System players and cross-origin controls keep their own interaction policy.
+
 This table describes code paths. All rows require live verification. System fullscreen is observed on iPhone. HTML indicates explicit element API enablement. CSS indicates an extra provider-specific signal. Outer gesture protection applies whenever fullscreen is recognized. Native controls, video zoom and orientation remain with the provider and OS. PiP and resume follow the existing capability registry.
 
 | Provider ID | HTML enabled | CSS signal | PiP policy | Resume policy |

@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen playback tools (2026-12-30)
+
+Ran both focused Node suites with --test-force-exit. All 60 tests passed, including 50 simulated fullscreen cycles. git diff --check passed. Swift tests, builds, CI and physical devices were not run in this session.
+
 ## YouTube comments and sharing (2026-12-30)
 
 61 focused Node checks passed. The broader Node run with --test-force-exit reported 1,575 passes. The new Swift share-link tests, live comment layouts and on-device share sheet remain unverified.

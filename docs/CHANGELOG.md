@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen playback tools (2026-12-30)
+
+Guard native gestures during provider interactions, add iPhone YouTube playback settings and precision seeking, and extend fullscreen regression coverage.
+
 ## YouTube comments and sharing (2026-12-30)
 
 Added local search across rendered YouTube comments, guarded timestamp jumps, author channel navigation and video links containing only the video ID and optional time.

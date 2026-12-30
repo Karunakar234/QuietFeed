@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen playback tools (2026-12-30)
+
+Run PlayerPresentationTests and the fullscreen suites in Xcode. On an iPhone, verify timeline stability and the Playback panel using docs/FULLSCREEN_TEST_PLAN.md. Confirm route changes preserve pause intent and never duplicate audio.
+
 ## YouTube comments and sharing (2026-12-30)
 
 Run YouTubeDiscussionTests in Xcode. On iPhone verify loaded comments, expanding the YouTube discussion, replies, author links, timestamp jumps, sharing, switching videos and limited or disabled comments.

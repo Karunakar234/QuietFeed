@@ -456,8 +456,16 @@ final class WebModel: NSObject {
     @ObservationIgnored private var presentation = FullscreenPresentation()
     private static let presentationWorld = WKContentWorld.world(name: "QuietFeed.Presentation")
 
+    @ObservationIgnored var onFullscreenControl: ((Bool) -> Void)?
+    private(set) var fullscreenControlActive = false {
+        didSet {
+            if oldValue != fullscreenControlActive { onFullscreenControl?(fullscreenControlActive) }
+        }
+    }
+
     private func resetFullscreen() {
         presentation.reset()
+        fullscreenControlActive = false
         isVideoFullscreen = false
     }
 
@@ -512,6 +520,7 @@ final class WebModel: NSObject {
             #if DEBUG
             if wasSeeking != seeking { print("[QF-SEEK] active=\(seeking)") }
             #endif
+            self.fullscreenControlActive = mode != .inline && (seeking || state["control"] as? Bool == true)
             self.reconcileFullscreen()
         }
     }
@@ -1325,7 +1334,7 @@ final class WebModel: NSObject {
     /// iPhone YouTube only; the page answers with a plain value or nothing.
     func inWindowFullscreenCall(_ name: String, argument: Any? = nil) async -> Any? {
         guard Self.keepsVideoFullscreenInWindow(platformID: platform.id), !hasShutdown, activeTab == nil,
-              ["enter", "exit", "setFill", "state", "info", "play", "pause", "seekBy", "undoSeek"].contains(name),
+              ["enter", "exit", "setFill", "state", "info", "play", "pause", "seekBy", "undoSeek", "configure", "precisionSeek"].contains(name),
               let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
         let script = "const api = window.__quietfeedInWindowFullscreen; return api ? api[name](value) : null;"
         let result = try? await webView.callAsyncJavaScript(

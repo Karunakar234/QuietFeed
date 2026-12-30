@@ -5,8 +5,12 @@
   const youtube = /(^|\.)youtube\.com$/.test(location.hostname);
   const slider = '.ytp-progress-bar,.ytp-scrubber-button,.ytProgressBarLineProgressBar,' +
     '.ytPlayerProgressBarHost,.ytProgressBarPlayheadProgressBarPlayheadDot,.ytm-progress-bar,' +
-    '[role="slider"][aria-label*="seek" i],input[type="range"][aria-label*="time" i]';
+    '[role="slider"][aria-label*="seek" i],input[type="range"][aria-label*="time" i],' +
+    '[role="slider"][aria-valuetext*=":"],input[type="range"][aria-label*="seek" i],' +
+    '.vjs-progress-holder,.plyr__progress,.shaka-range-container[data-shaka-controls="seek"],' +
+    '[data-uia="timeline"],[data-testid="seek-bar"],[data-testid="progress-bar"]';
   let native = null, root = null, mode = 'inline', owner = null, previous = '';
+  let control = false;
   let hidden = false, style = null, watchedBody = null, video = null;
   const notify = () => {
     const key = mode + ':' + (owner !== null);
@@ -21,15 +25,19 @@
   };
   const onStart = e => {
     if (owner !== null || !root || mode === 'native' || e.isPrimary === false) return;
-    const handle = e.target.closest?.(slider);
+    const track = e.target.closest?.(slider);
+    const handle = track ||
+      (root.classList?.contains('quietfeed-in-window-fullscreen') &&
+       e.target.closest?.('button,[role="button"],[role="dialog"],[role="menu"],[role="slider"],input,select,a'));
     if (!handle || !root.contains(handle)) return;
+    control = !track;
     owner = e.pointerId ?? e.changedTouches?.[0]?.identifier ?? 0;
     notify();
   };
   const onEnd = e => {
     if (owner === null) return;
     if (e.pointerId != null && owner !== e.pointerId) return;
-    if (e.changedTouches && !Array.from(e.changedTouches).some(t => t.identifier === owner)) return;
+    if (e.changedTouches?.length && !Array.from(e.changedTouches).some(t => t.identifier === owner)) return;
     stop();
   };
   const changes = new MutationObserver(() => {
@@ -78,7 +86,7 @@
   };
   window.__qfReadPresentation = () => {
     update();
-    return {mode, seeking:owner !== null};
+    return owner !== null && control ? {mode, seeking:false, control:true} : {mode, seeking:owner !== null};
   };
   const listen = (name, fn) => document.addEventListener(name, fn, {capture:true, passive:true});
   listen('webkitbeginfullscreen', e => {
@@ -115,7 +123,7 @@
   } else {
     listen('touchstart', onStart);
     listen('touchend', onEnd);
-    listen('touchcancel', stop);
+    listen('touchcancel', onEnd);
   }
   window.addEventListener('blur', stop);
   window.addEventListener('pagehide', () => { hidden = true; native = null; update(); });

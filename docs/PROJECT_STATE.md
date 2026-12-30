@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen playback tools (2026-12-30)
+
+iPhone YouTube now connects provider touch ownership to the native swipe and pinch recognizers. The playback panel adds a buffered precision timeline, conditional DVR controls, device controls and guarded exits to existing playback tools. Native validation is pending.
+
 ## YouTube comments and sharing (2026-12-30)
 
 YouTube watch pages offer a Comments panel with on-device text and author search, timestamp filtering, channel links and video sharing. Speed & Seek can share its selected time.

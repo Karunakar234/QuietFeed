@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen playback tools (2026-12-30)
+
+The sliders button opens a modal using the existing in-window player. Precision scrubbing previews locally and commits once to the same page, presentation, media source and seekable interval. Go Live uses the latest contiguous DVR range. The panel also exposes Fit, Fill, available playback tools, measured resolution and rate, screen brightness, system volume, gesture settings and orientation lock. Mini Player, eligible PiP and AirPlay, chapters and Up Next use existing actions after confirmed exit. Handoffs expire after two seconds and recheck session, page and active state. iPad and other providers keep system or site controls.
+
 ## Shape-aware YouTube full screen (2026-12-30)
 
 iPhone YouTube only (`WebModel.keepsVideoFullscreenInWindow`); iPad keeps WebKit's native fullscreen and never forces rotation. The player is always the same page video in the same WKWebView; modes only change presentation.
@@ -15,7 +19,7 @@ iPhone YouTube only (`WebModel.keepsVideoFullscreenInWindow`); iPad keeps WebKit
 - Screen lock: `FullscreenLockOverlay` takes every touch. The pan and pinch recognizers are disabled and physical rotation is ignored. Tap to Unlock shows on a tap for 2.5 s, or always with VoiceOver or Switch Control. Leaving full screen or dismissing the player clears the lock.
 - Sleep timer audio fade: not possible. iOS ignores scripted `volume` on page media, and Apple's Safari media guide states that volume is always under the user's physical control. Rerouting YouTube's audio through Web Audio would risk background playback and AirPlay, so the existing timer pauses without a fade.
 - Speed per channel: deferred until the watch page's channel reader (the full screen channel label) is verified live. A stale channel during same-document navigation would save speeds under the wrong creator.
-- Not provided: native duplicate controls (YouTube's in-page controls are the player UI and must not be covered), inline swipes on the page, swipe up for related videos, brightness and volume edges, stats and live DVR.
+- Not provided: native duplicate controls (YouTube's in-page controls are the player UI and must not be covered), inline swipes on the page, swipe up for related videos, right-edge volume swipes or frame stepping.
 
 ## YouTube playlists and repeat (2026-12-30)
 

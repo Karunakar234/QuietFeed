@@ -48,6 +48,31 @@ struct PlatformScreen: View {
     #if os(iOS)
     /// Shape-aware full screen, rotation and full screen gestures for iPhone YouTube (QF-PLAYER-001).
     @State private var fullscreenPlayer = FullscreenPlayerCoordinator()
+
+    private func fullscreenDestinations(for owner: WebModel) -> [FullscreenDestination] {
+        let generation = session.playbackSnapshot.generation
+        let page = owner.currentURL
+        func item(_ name: String, _ symbol: String, _ action: @escaping @MainActor () -> Void) -> FullscreenDestination {
+            FullscreenDestination(id: name, symbol: symbol) { [weak owner] in
+                guard let owner, model === owner, owner.currentURL == page, !owner.isVideoFullscreen,
+                      !owner.isPictureInPictureActive, owner.activeTab == nil, scenePhase == .active,
+                      session.playbackSnapshot.generation == generation, !session.isMinimized else { return }
+                action()
+            }
+        }
+        var destinations = [item("Mini Player", "rectangle.inset.filled", minimize)]
+        if let pip = pictureInPictureAction {
+            destinations.append(item("Picture in Picture", "pip.enter", pip))
+        }
+        #if canImport(AVKit)
+        if canOfferAirPlay { destinations.append(item("AirPlay", "airplay.video", chooseAirPlay)) }
+        #endif
+        if PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: page) {
+            destinations.append(item("Chapters and bookmarks", "bookmark") { showWatchControls = true })
+            destinations.append(item("Up Next and sleep timer", "list.bullet") { showQueue = true })
+        }
+        return destinations
+    }
     #endif
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -680,17 +705,18 @@ struct PlatformScreen: View {
                         // In-window fullscreen has no AVKit orientation control, so offer one. It shows
                         // on a tap, alongside the provider's controls, and hides with them.
                         // QuietFeed's labels and collapse follow the provider's controls, like the rotate button.
-                        if videoFullscreen && !minimized && showsRotateButton(model) && !fullscreenPlayer.isScreenLocked
+                        if videoFullscreen && !minimized && (showsRotateButton(model) || fullscreenPlayer.toolsVisible) && !fullscreenPlayer.isScreenLocked
                             && fullscreenPlayer.engine.capabilities.contains(.rotation) {
                             FullscreenInfoOverlay(coordinator: fullscreenPlayer,
-                                                  isLandscape: geo.size.width > geo.size.height)
+                                                  isLandscape: geo.size.width > geo.size.height,
+                                                  destinations: fullscreenDestinations(for: model))
                                 .transition(.opacity)
                         }
                         if videoFullscreen && !minimized && fullscreenPlayer.isScreenLocked {
                             FullscreenLockOverlay(coordinator: fullscreenPlayer)
                         }
                         if videoFullscreen && !minimized && !fullscreenPlayer.isScreenLocked
-                            && fullscreenPlayer.offersRotation && showsRotateButton(model) {
+                            && !fullscreenPlayer.toolsVisible && !fullscreenPlayer.orientationLocked && fullscreenPlayer.offersRotation && showsRotateButton(model) {
                             let landscape = fullscreenPlayer.mode == .landscapeFullscreen
                             Button {
                                 fullscreenPlayer.toggleRotation()

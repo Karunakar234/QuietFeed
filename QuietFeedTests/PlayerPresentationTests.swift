@@ -246,3 +246,15 @@ struct FullscreenInfoTests {
     }
 }
 #endif
+
+struct PrecisionScrubbingTests {
+    @Test func movementUsesOnlyNewHorizontalDistance() {
+        for (height, seconds) in [(0, 100.0), (48, 50.0), (96, 25.0), (144, 10.0)] {
+            #expect(GestureCoordinator.scrubDelta(horizontal: 100, vertical: CGFloat(-height),
+                                                   width: 200, duration: 200) == seconds)
+        }
+        #expect(GestureCoordinator.scrubDelta(horizontal: 0, vertical: 200, width: 200, duration: 500) == 0)
+        #expect(GestureCoordinator.scrubDelta(horizontal: 20, vertical: 10, width: 0, duration: 100) == 0)
+        #expect(GestureCoordinator.scrubDelta(horizontal: -20, vertical: 60, width: 100, duration: 100) == -10)
+    }
+}

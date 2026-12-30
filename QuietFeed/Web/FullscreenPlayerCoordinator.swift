@@ -1,5 +1,6 @@
 #if os(iOS)
 import Observation
+import MediaPlayer
 import SwiftUI
 import UIKit
 import WebKit
@@ -57,6 +58,14 @@ struct FullscreenInfo: Equatable {
     var position: Double
     var duration: Double?
     var isLive: Bool
+    struct Timeline: Equatable {
+        let id: Int
+        let page: String
+        let start, end, buffered: Double
+        let edge: Bool
+    }
+    var timeline: Timeline?
+    var stats: String?
     /// Bottom edge of the provider's top controls and top edge of its bottom controls, in points.
     var topBand: CGFloat
     var bottomBand: CGFloat
@@ -78,6 +87,17 @@ struct FullscreenInfo: Equatable {
         self.position = position
         duration = (body["duration"] as? Double).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         isLive = body["live"] as? Bool ?? false
+        if let range = body["timeline"] as? [String: Any], let id = range["id"] as? Int,
+           let start = range["start"] as? Double, let end = range["end"] as? Double,
+           let buffered = range["buffered"] as? Double, start >= 0, start <= position, position <= end,
+           end > start, end < 1e10, buffered >= position, buffered <= end {
+            timeline = Timeline(id: id, page: page, start: start, end: end, buffered: buffered,
+                                edge: range["edge"] as? Bool == true)
+        }
+        if let pixels = body["pixels"] as? [Int], pixels.count == 2, pixels.allSatisfy({ (1...65536).contains($0) }),
+           let rate = body["rate"] as? Double, rate.isFinite {
+            stats = "\(pixels[0]) × \(pixels[1]) · " + String(format: "%.2g×", rate)
+        }
         topBand = top
         bottomBand = bottom
     }
@@ -90,6 +110,7 @@ struct FullscreenInfo: Equatable {
     }
 
     static func clock(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0, seconds < 1e10 else { return "–" }
         let total = Int(seconds.rounded(.down))
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
@@ -125,6 +146,52 @@ final class FullscreenPlayerCoordinator {
     @ObservationIgnored private lazy var gestures = FullscreenGestureBridge(coordinator: self)
     @ObservationIgnored private var observing = false
 
+    @ObservationIgnored private var handoff: (deadline: ContinuousClock.Instant, action: @MainActor () -> Void)?
+
+    func leaveForPlaybackAction(_ action: @escaping @MainActor () -> Void) {
+        guard toolsVisible, let model, model.isVideoFullscreen else { return }
+        let deadline = ContinuousClock.Instant.now.advanced(by: .seconds(2))
+        handoff = (deadline, action)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            if self?.handoff?.deadline == deadline { self?.handoff = nil }
+        }
+        toolsVisible = false
+        collapse()
+    }
+
+    var toolsVisible = false {
+        didSet {
+            guard toolsVisible != oldValue else { return }
+            gestures.setEnabled(!toolsVisible && !isScreenLocked && model?.fullscreenControlActive != true)
+        }
+    }
+    var orientationLocked = false
+    @ObservationIgnored private var startingBrightness: CGFloat?
+
+    private func restoreBrightness() {
+        if let startingBrightness, UserDefaults.standard.bool(forKey: "fullscreenRestoreBrightness") {
+            scene?.screen.brightness = startingBrightness
+        }
+        startingBrightness = nil
+    }
+
+    var brightness: CGFloat {
+        get { scene?.screen.brightness ?? 0.5 }
+        set {
+            guard let screen = scene?.screen, abs(screen.brightness - newValue) > 0.001 else { return }
+            if startingBrightness == nil { startingBrightness = screen.brightness }
+            screen.brightness = min(1, max(0, newValue))
+        }
+    }
+
+    func changeSpeed(_ rate: Double) {
+        Task { [weak self] in
+            guard let self, self.toolsVisible else { return }
+            if await self.engine.setRate(rate) == false { self.show("Speed unavailable") }
+        }
+    }
+
     var mode: PlayerMode { machine.mode }
 
     /// The rotate button rotates wide (or not yet measured) video only.
@@ -141,13 +208,27 @@ final class FullscreenPlayerCoordinator {
         self.model = model
         engine.model = model
         guard let model, WebModel.keepsVideoFullscreenInWindow(platformID: model.platform.id) else { return }
+        model.onFullscreenControl = { [weak self] active in
+            guard let self else { return }
+            self.gestures.setEnabled(!active && !self.isScreenLocked && !self.toolsVisible)
+        }
         OrientationManager.shared.startObserving()
         observing = true
     }
 
     /// Dismissal: never leave the app locked sideways or the page carrying gestures.
     func detach() {
+        handoff = nil
+        restoreBrightness()
+        orientationLocked = false
+        model?.onFullscreenControl = nil
+        info = nil
+        undoTask?.cancel()
+        noticeTask?.cancel()
+        notice = nil
+        deferredPhysical = nil
         gestures.remove()
+        toolsVisible = false
         isScreenLocked = false
         undoTarget = nil
         if machine.mode.isFullscreen || OrientationManager.shared.mask != OrientationManager.defaultMask {
@@ -173,8 +254,15 @@ final class FullscreenPlayerCoordinator {
             applyOrientation(for: target, manual: !entryIsAutomatic)
             entryIsAutomatic = false
             gestures.install(on: model.webView)
+            gestures.setEnabled(!model.fullscreenControlActive && !isScreenLocked)
+            applyPreferences()
         } else {
+            restoreBrightness()
+            orientationLocked = false
+            let next = handoff
+            handoff = nil
             gestures.remove()
+            toolsVisible = false
             entryIsAutomatic = false
             fillChoice = nil
             info = nil
@@ -183,6 +271,7 @@ final class FullscreenPlayerCoordinator {
             isScreenLocked = false
             if machine.mode.isFullscreen { machine.reconcile(to: .inline) }
             OrientationManager.shared.restore(in: scene, physical: UIDevice.current.orientation)
+            if let next, next.deadline > .now { next.action() }
         }
     }
 
@@ -198,7 +287,7 @@ final class FullscreenPlayerCoordinator {
               let size, let measured = VideoShape.classify(width: size.width, height: size.height) else { return }
         shape = measured
         let target = PlayerMode.fullscreen(for: measured)
-        guard target != machine.mode, !machine.isTransitioning else { return }
+        guard !orientationLocked, !isScreenLocked, target != machine.mode, !machine.isTransitioning else { return }
         if orientationChosenByPerson && measured == .wide { return }
         guard machine.perform(target) else { return }
         applyOrientation(for: target, manual: false)
@@ -209,7 +298,7 @@ final class FullscreenPlayerCoordinator {
     func physicalChange(_ device: UIDeviceOrientation, isWatchPage: Bool) async {
         guard let model, engine.capabilities.contains(.rotation) else { return }
         // A locked screen holds its orientation as well as its touches.
-        guard !isScreenLocked else { return }
+        guard !isScreenLocked, !orientationLocked, !toolsVisible, model.fullscreenControlActive == false else { return }
         guard !machine.isTransitioning else { deferredPhysical = device; return }
         guard let orientation = OrientationManager.shared.physicalChange(device, holding: machine.mode, in: scene)
         else { return }
@@ -242,10 +331,11 @@ final class FullscreenPlayerCoordinator {
     /// Reads the labels' values while they are on screen.
     func refreshInfo() async {
         guard machine.mode.isFullscreen, let model,
-              let body = await model.inWindowFullscreenCall("info") as? [String: Any] else {
+              let body = await model.inWindowFullscreenCall("info", argument: toolsVisible) as? [String: Any] else {
             if info != nil { info = nil }
             return
         }
+        guard !Task.isCancelled, self.model === model, model.isVideoFullscreen, machine.mode.isFullscreen else { return }
         let next = FullscreenInfo(body, currentPage: model.webView.url)
         if next != info { info = next }
     }
@@ -272,6 +362,41 @@ final class FullscreenPlayerCoordinator {
         }
     }
 
+    var allowsMotion: Bool {
+        !toolsVisible && !isScreenLocked && model?.fullscreenControlActive == false &&
+        !UIAccessibility.isVoiceOverRunning && !UIAccessibility.isSwitchControlRunning
+    }
+
+    func applyPreferences() {
+        guard let model else { return }
+        let defaults = UserDefaults.standard
+        let skip = defaults.object(forKey: "fullscreenSkipSeconds") as? Int ?? 10
+        let hold = defaults.bool(forKey: "fullscreenHoldSpeed")
+        Task { [weak self, weak model] in
+            guard let self, let model, self.model === model, model.isVideoFullscreen else { return }
+            let options: [String: Any] = ["skip": skip, "hold": hold && !UIAccessibility.isVoiceOverRunning && !UIAccessibility.isSwitchControlRunning]
+            _ = await model.inWindowFullscreenCall("configure", argument: options)
+            if let fill = defaults.object(forKey: "fullscreenPreferredFill") as? Bool,
+               self.model === model, model.isVideoFullscreen, self.fillChoice == nil {
+                _ = await self.engine.setFill(fill)
+            }
+        }
+    }
+
+    func precisionSeek(_ range: FullscreenInfo.Timeline, to time: Double? = nil) {
+        guard let model, !isScreenLocked, time != nil || range.edge else { return }
+        var request: [String: Any] = ["id": range.id, "page": range.page, "edge": time == nil]
+        if let time { request["time"] = time }
+        Task { [weak self, weak model] in
+            guard let self, let model, self.model === model, model.isVideoFullscreen,
+                  !self.isScreenLocked, model.webView.url?.absoluteString == range.page else { return }
+            let result = await model.inWindowFullscreenCall("precisionSeek", argument: request)
+            guard self.model === model, model.isVideoFullscreen else { return }
+            if result as? Bool != true { self.show("Seek unavailable") }
+            await self.refreshInfo()
+        }
+    }
+
     func lockScreen() {
         guard machine.mode.isFullscreen, !isScreenLocked else { return }
         isScreenLocked = true
@@ -283,19 +408,26 @@ final class FullscreenPlayerCoordinator {
     func unlockScreen() {
         guard isScreenLocked else { return }
         isScreenLocked = false
-        gestures.setEnabled(true)
+        gestures.setEnabled(model?.fullscreenControlActive != true)
         UIAccessibility.post(notification: .announcement, argument: "Screen unlocked")
     }
 
     /// Collapse: leave full screen. The page's own exit runs, so YouTube's state stays consistent.
     func collapse() {
-        Task { _ = await model?.inWindowFullscreenCall("exit") }
+        guard let model else { return }
+        Task { [weak self, weak model] in
+            guard let self, let model, self.model === model, model.isVideoFullscreen else { return }
+            if await model.inWindowFullscreenCall("exit") as? Bool != true, self.model === model {
+                self.handoff = nil
+                if model.isVideoFullscreen { self.show("Use the video’s exit button") }
+            }
+        }
     }
 
     /// The rotate button: landscape and portrait full screen for wide video. Works with rotation lock on.
     func toggleRotation() {
         let target: PlayerMode = machine.mode == .landscapeFullscreen ? .portraitFullscreen : .landscapeFullscreen
-        guard offersRotation, machine.perform(target) else { return }
+        guard !orientationLocked, offersRotation, machine.perform(target) else { return }
         orientationChosenByPerson = true
         applyOrientation(for: target, manual: true)
     }
@@ -305,6 +437,7 @@ final class FullscreenPlayerCoordinator {
         fillChoice = fill
         Task {
             guard await engine.setFill(fill) else { fillChoice = nil; return }
+            UserDefaults.standard.set(fill, forKey: "fullscreenPreferredFill")
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             show(fill ? "Fill Screen" : "Fit to Screen")
         }
@@ -319,6 +452,10 @@ final class FullscreenPlayerCoordinator {
         // stays hidden in this presentation, so swipe up in landscape does nothing.
         guard case .transition(let target) = outcome, target == .inline, machine.canBegin(target) else { return nil }
         return outcome
+    }
+
+    func cancelPendingSwipe() {
+        if machine.isTransitioning { machine.reconcile(to: machine.mode) }
     }
 
     func beginSwipe(_ direction: SwipeDirection) -> PlayerStateMachine.Transition? {
@@ -422,15 +559,18 @@ struct FullscreenPlayerEvents: ViewModifier {
 struct FullscreenInfoOverlay: View {
     let coordinator: FullscreenPlayerCoordinator
     let isLandscape: Bool
+    let destinations: [FullscreenDestination]
     @AppStorage("fullscreenShowsRemainingTime") private var showsRemaining = false
 
     var body: some View {
         ZStack {
             // Keeps the refresh task alive before the first reply; never takes touches.
             Color.clear.allowsHitTesting(false).accessibilityHidden(true)
-            if let info = coordinator.info {
+            if coordinator.toolsVisible {
+                FullscreenTools(coordinator: coordinator, destinations: destinations)
+            } else if let info = coordinator.info {
                 GeometryReader { area in
-                    let maxWidth = area.size.width * (isLandscape ? 0.5 : 0.62)
+                    let maxWidth = area.size.width * (isLandscape ? 0.58 : 0.78)
                     VStack(alignment: .leading, spacing: 0) {
                         topRow(info, maxWidth: maxWidth)
                             .padding(.top, info.topBand + Space.s8)
@@ -474,7 +614,14 @@ struct FullscreenInfoOverlay: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Lock Screen")
             .accessibilityHint("Ignores touches until you tap Unlock")
-            if info.title != nil || info.channel != nil {
+            Button { coordinator.toolsVisible = true } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .background(.black.opacity(0.45), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Playback settings and precision seek")
+            if maxWidth > 230 && (info.title != nil || info.channel != nil) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let title = info.title {
                         Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -541,6 +688,176 @@ struct FullscreenInfoOverlay: View {
     }
 }
 
+/// The provider retains its timeline. This panel commits a single seek on release.
+struct FullscreenDestination: Identifiable {
+    let id: String
+    let symbol: String
+    let action: @MainActor () -> Void
+}
+
+private struct FullscreenTools: View {
+    let coordinator: FullscreenPlayerCoordinator
+    let destinations: [FullscreenDestination]
+    @AppStorage("fullscreenSkipSeconds") private var skip = 10
+    @AppStorage("fullscreenHoldSpeed") private var hold = false
+    @AppStorage("fullscreenDismissSwipe") private var swipe = true
+    @AppStorage("fullscreenPinch") private var pinch = true
+    @AppStorage("fullscreenRestoreBrightness") private var restore = false
+    @AppStorage("fullscreenBrightnessGesture") private var brightnessGesture = false
+    @State private var brightness: Double = 0.5
+
+    var body: some View {
+        GeometryReader { area in
+            ZStack {
+                Color.black.opacity(0.35).ignoresSafeArea()
+                    .onTapGesture { coordinator.toolsVisible = false }
+                    .accessibilityHidden(true)
+                VStack(spacing: 8) {
+                    HStack {
+                        Text("Playback").font(.headline)
+                        Spacer()
+                        Button { coordinator.toolsVisible = false } label: {
+                            Image(systemName: "xmark").frame(width: 44, height: 44)
+                        }.accessibilityLabel("Close playback settings")
+                    }
+                    if let info = coordinator.info, let range = info.timeline {
+                        PrecisionTimeline(coordinator: coordinator, info: info, range: range)
+                            .id(range.id)
+                    }
+                    ScrollView {
+                        VStack(spacing: 12) {
+                            ForEach(destinations) { item in
+                                Button {
+                                    coordinator.leaveForPlaybackAction(item.action)
+                                } label: {
+                                    Label(item.id, systemImage: item.symbol)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                }
+                            }
+                            if let stats = coordinator.info?.stats {
+                                Text(stats).font(.caption.monospacedDigit())
+                            }
+                            HStack {
+                                Button("Fit") { coordinator.pinch(fill: false) }
+                                Button("Fill") { coordinator.pinch(fill: true) }
+                                Spacer()
+                                Menu("Speed") {
+                                    ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { rate in
+                                        Button(String(format: "%.2f×", rate)) { coordinator.changeSpeed(rate) }
+                                    }
+                                }.disabled(coordinator.info?.isLive != false)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            HStack {
+                                Image(systemName: "sun.max")
+                                Slider(value: $brightness, in: 0...1) { Text("Screen brightness") }
+                                    .onChange(of: brightness) { _, value in coordinator.brightness = CGFloat(value) }
+                            }
+                            HStack {
+                                Image(systemName: "speaker.wave.2")
+                                PlaybackVolume().frame(height: 44)
+                            }
+                            Picker("Extra double-tap seek", selection: $skip) {
+                                Text("Off").tag(0)
+                                ForEach([5, 10, 15, 30], id: \.self) { Text("\($0) s").tag($0) }
+                            }
+                            .pickerStyle(.menu)
+                            .onChange(of: skip) { _, _ in coordinator.applyPreferences() }
+                            Toggle("Hold for 2×", isOn: $hold)
+                                .onChange(of: hold) { _, _ in coordinator.applyPreferences() }
+                            Toggle("Lock orientation", isOn: Binding(
+                                get: { coordinator.orientationLocked },
+                                set: { coordinator.orientationLocked = $0 }))
+                            Toggle("Swipe left edge for brightness", isOn: $brightnessGesture)
+                            Toggle("Restore brightness on exit", isOn: $restore)
+                            Toggle("Swipe to exit", isOn: $swipe)
+                            Toggle("Pinch to zoom", isOn: $pinch)
+                            Text("YouTube handles its own gestures first. These settings apply to QuietFeed gestures.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 12)
+                .frame(width: min(390, area.size.width * 0.92), height: min(570, area.size.height * 0.90))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
+                .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.25)))
+                .environment(\.colorScheme, .dark)
+                .tint(.cyan)
+                .accessibilityAction(.escape) { coordinator.toolsVisible = false }
+            }
+        }
+        .onAppear { brightness = Double(coordinator.brightness) }
+        .accessibilityAddTraits(.isModal)
+    }
+}
+
+private struct PlaybackVolume: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView { MPVolumeView(frame: .zero) }
+    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+}
+
+private struct PrecisionTimeline: View {
+    let coordinator: FullscreenPlayerCoordinator
+    let info: FullscreenInfo
+    let range: FullscreenInfo.Timeline
+    private struct Preview {
+        var position: Double
+        var x: CGFloat
+    }
+    @GestureState private var preview: Preview?
+
+    var body: some View {
+        let duration = range.end - range.start
+        let target = preview?.position ?? info.position
+        VStack(spacing: 0) {
+            HStack {
+                Text(info.isLive ? "−" + FullscreenInfo.clock(max(0, range.end - target)) :
+                        FullscreenInfo.clock(target) + " / " + FullscreenInfo.clock(range.end))
+                    .font(.footnote.monospacedDigit())
+                Spacer()
+                if range.edge {
+                    Button("Go Live") { coordinator.precisionSeek(range) }.frame(minHeight: 44)
+                }
+            }
+            GeometryReader { area in
+                let width = max(1, area.size.width)
+                let progress = min(1, max(0, (target - range.start) / duration))
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.18)).frame(height: 5)
+                    Capsule().fill(.white.opacity(0.42))
+                        .frame(width: width * CGFloat((range.buffered - range.start) / duration), height: 5)
+                    Capsule().fill(.cyan).frame(width: width * CGFloat(progress), height: 5)
+                    Circle().fill(.white).frame(width: 16, height: 16)
+                        .offset(x: (width - 16) * CGFloat(progress))
+                }
+                .frame(width: width, height: 44)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                    .updating($preview) { value, state, _ in
+                        let x = value.location.x
+                        let start = range.start + duration * Double(value.startLocation.x / width)
+                        let delta = GestureCoordinator.scrubDelta(horizontal: x - (state?.x ?? value.startLocation.x),
+                            vertical: value.translation.height, width: width, duration: duration)
+                        let position = min(range.end, max(range.start, (state?.position ?? start) + delta))
+                        state = Preview(position: position, x: x)
+                    }
+                    .onEnded { value in
+                        let tap = range.start + duration * Double(value.location.x / width)
+                        coordinator.precisionSeek(range, to: min(range.end, max(range.start, preview?.position ?? tap)))
+                    })
+                .accessibilityElement()
+                .accessibilityLabel("Seek")
+                .accessibilityValue(FullscreenInfo.clock(target))
+                .accessibilityAdjustableAction { direction in
+                    coordinator.precisionSeek(range, to: min(range.end, max(range.start, target + (direction == .increment ? 5 : -5))))
+                }
+            }.frame(height: 44)
+            Text("Drag up for finer control").font(.caption2)
+        }
+    }
+}
+
 /// Screen lock: a clear layer takes every touch so nothing reaches the video or QuietFeed's controls.
 /// A tap reveals Tap to Unlock for a few seconds; with VoiceOver or Switch Control it stays.
 struct FullscreenLockOverlay: View {
@@ -600,6 +917,7 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
     private var transition: PlayerStateMachine.Transition?
     private var direction: SwipeDirection?
     private var animator: UIViewPropertyAnimator?
+    private var brightnessStart: CGFloat?
     private var pinchSnapped = false
     private var startOffset: CGFloat = 0
 
@@ -612,8 +930,10 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
         remove()
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
         pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = false
         pan.delegate = self
         let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+        pinch.cancelsTouchesInView = false
         pinch.delegate = self
         view.addGestureRecognizer(pan)
         view.addGestureRecognizer(pinch)
@@ -623,6 +943,19 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
     }
 
     func setEnabled(_ enabled: Bool) {
+        if !enabled {
+            // WebKit can identify a control after UIKit has already started a pan.
+            if let transition { coordinator?.finishSwipe(transition, completed: false) }
+            transition = nil
+            direction = nil
+            if let view {
+                animator?.stopAnimation(true)
+                animator = nil
+                if pendingSettle != nil { coordinator?.cancelPendingSwipe() }
+                pendingSettle = nil
+                resetAppearance(of: view)
+            }
+        }
         pan?.isEnabled = enabled
         pinch?.isEnabled = enabled
     }
@@ -638,6 +971,7 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
             pan.map(view.removeGestureRecognizer)
             pinch.map(view.removeGestureRecognizer)
         }
+        brightnessStart = nil
         pan = nil
         pinch = nil
         view = nil
@@ -645,9 +979,19 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
 
     // MARK: UIGestureRecognizerDelegate
 
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let view, let coordinator, coordinator.allowsMotion else { return false }
+        let point = touch.location(in: view)
+        guard GestureCoordinator.protectedGesture(at: point, in: view.bounds.size) == nil else { return false }
+        if let info = coordinator.info, point.y <= info.topBand + 12 || point.y >= info.bottomBand - 22 { return false }
+        if gestureRecognizer === pan, coordinator.engine.model?.videoFullscreenControls == true,
+           coordinator.info == nil { return false }
+        return true
+    }
+
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        guard let view, let coordinator else { return false }
-        if recognizer === pinch { return true }
+        guard let view, let coordinator, coordinator.allowsMotion else { return false }
+        if recognizer === pinch { return UserDefaults.standard.object(forKey: "fullscreenPinch") as? Bool ?? true }
         guard recognizer === pan, let pan else { return false }
         let velocity = pan.velocity(in: view)
         let translation = pan.translation(in: view)
@@ -657,6 +1001,14 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
            GestureCoordinator.resolve([owner, .swipe]) != .swipe { return false }
         guard let direction = GestureCoordinator.direction(of: CGSize(width: velocity.x, height: velocity.y), minimum: 1)
         else { return false }
+        brightnessStart = nil
+        if start.x > 24, start.x < view.bounds.width * 0.2,
+           direction == .up || direction == .down,
+           UserDefaults.standard.bool(forKey: "fullscreenBrightnessGesture") {
+            brightnessStart = coordinator.brightness
+            return true
+        }
+        if UserDefaults.standard.object(forKey: "fullscreenDismissSwipe") as? Bool == false { return false }
         return coordinator.swipeOutcome(direction) != nil
     }
 
@@ -670,6 +1022,14 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
         guard let view, let coordinator else { return }
+        if let brightnessStart {
+            if pan.state == .changed {
+                coordinator.brightness = brightnessStart - pan.translation(in: view).y / max(1, view.bounds.height)
+            } else if pan.state != .began {
+                self.brightnessStart = nil
+            }
+            return
+        }
         switch pan.state {
         case .began:
             // Interrupt a spring in flight; continue from where the video is now.
