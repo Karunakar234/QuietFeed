@@ -78,12 +78,8 @@ struct FullscreenInfo: Equatable {
     var audio: [Track] = []
     var timeline: Timeline?
     var stats: String?
-    /// Rotate button's distance from the right edge before YouTube's top row is measured: that row
-    /// (autoplay, CC, settings) ends about 163 pt from the edge (seen on device).
-    static let defaultRotateTrailing: CGFloat = 175
-    /// Clear space between the rotate button and the first control of YouTube's top row.
-    static let rotateGap: CGFloat = 12
-    static let landscapeTop: CGFloat = 2
+    /// Clear space between QuietFeed's header and the first control of YouTube's top row.
+    static let rowGap: CGFloat = 12
     private var topControlLeft: CGFloat?
     private var viewportWidth: CGFloat?
     /// Left edge of the provider's leftmost visible control, so QuietFeed's rows share its margin.
@@ -150,21 +146,14 @@ struct FullscreenInfo: Equatable {
         bottomBand = bottom
     }
 
-    /// Landscape rotate button: a clear gap left of YouTube's top row when that row is right-anchored,
-    /// otherwise its usual spot.
-    var rotateTrailing: CGFloat {
-        guard let left = topControlLeft, let viewportWidth, left >= viewportWidth / 2 else {
-            return Self.defaultRotateTrailing
-        }
-        return viewportWidth - left + Self.rotateGap
-    }
-
-    // Use the top strip only when this measurement still matches the current landscape viewport.
-    func sharedRowWidth(width: CGFloat, leading: CGFloat, button: CGFloat, spacing: CGFloat) -> CGFloat? {
-        guard let left = topControlLeft, let viewportWidth, abs(width - viewportWidth) <= 2 else { return nil }
-        let available = min(left, width - rotateTrailing - button) - leading - spacing
-        guard available >= 3 * button + 2 * spacing else { return nil }
-        return available
+    /// Landscape header width in YouTube's top strip: from QuietFeed's leading margin to a clear gap
+    /// before YouTube's right-anchored top row. Nil when the measurement is stale (another viewport),
+    /// the row reaches the left half, or too little room is left for a readable title.
+    func headerWidth(width: CGFloat, leading: CGFloat) -> CGFloat? {
+        guard let left = topControlLeft, let viewportWidth, abs(width - viewportWidth) <= 2,
+              left >= viewportWidth / 2 else { return nil }
+        let available = left - Self.rowGap - leading
+        return available >= 160 ? available : nil
     }
 
     /// "1:05 / 3:20", or the time left as "-2:15". Live and unknown durations show nothing.
@@ -634,12 +623,11 @@ struct FullscreenPlayerEvents: ViewModifier {
     }
 }
 
-/// QuietFeed's additions to YouTube's full screen controls: collapse, title and channel at the top,
-/// chapter and undo above the timeline. Landscape leaves the clock to YouTube.
+/// QuietFeed's additions to YouTube's full screen controls: title and channel at the top, and
+/// chapter, undo and the ••• panel button above the timeline. Landscape leaves the clock to YouTube.
 struct FullscreenInfoOverlay: View {
     let coordinator: FullscreenPlayerCoordinator
     let isLandscape: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
     let destinations: [FullscreenDestination]
     @AppStorage("fullscreenShowsRemainingTime") private var showsRemaining = false
 
@@ -654,13 +642,13 @@ struct FullscreenInfoOverlay: View {
                     let maxWidth = area.size.width * (isLandscape ? 0.58 : 0.78)
                     // Share YouTube's left margin when measured.
                     let leading = max(Space.s8, info.margin ?? (isLandscape ? Space.s48 : Space.s12))
-                    let shared = isLandscape ? info.sharedRowWidth(width: area.size.width, leading: leading,
-                                                                  button: Layout.minTap, spacing: Space.s8) : nil
-                    let rowWidth = min(shared ?? maxWidth, maxWidth)
+                    let shared = isLandscape ? info.headerWidth(width: area.size.width, leading: leading) : nil
+                    let rowWidth = shared ?? maxWidth
                     VStack(alignment: .leading, spacing: 0) {
                         topRow(info, maxWidth: rowWidth)
-                            .frame(width: rowWidth, alignment: .leading)
-                            .padding(.top, shared == nil ? info.topBand + Space.s8 : FullscreenInfo.landscapeTop)
+                            // In YouTube's top strip, centre on its row; otherwise sit just below its controls.
+                            .frame(width: rowWidth, height: shared == nil ? nil : info.topBand, alignment: .leading)
+                            .padding(.top, shared == nil ? info.topBand + Space.s8 : 0)
                         Spacer(minLength: Space.s8)
                         bottomRow(info, maxWidth: maxWidth)
                             .padding(.bottom, max(0, area.size.height - info.bottomBand) + Space.s8)
@@ -680,98 +668,83 @@ struct FullscreenInfoOverlay: View {
         }
     }
 
+    /// YouTube-style header: bold title with the channel underneath, plain text over the video's own
+    /// top scrim. QuietFeed's extras live in the ••• panel instead of buttons here.
+    @ViewBuilder
     private func topRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
-        HStack(spacing: Space.s8) {
-            Button { coordinator.collapse() } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-                    .background(.black.opacity(0.45), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Exit Full Screen")
-            Button { coordinator.lockScreen() } label: {
-                Image(systemName: "lock")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-                    .background(.black.opacity(0.45), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Lock Screen")
-            .accessibilityHint("Ignores touches until you tap Unlock")
-            Button { coordinator.toolsVisible = true } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .frame(width: Layout.minTap, height: Layout.minTap)
-                    .background(.black.opacity(0.45), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Playback settings and precision seek")
-            if maxWidth > 230 && (!isLandscape || !typeSize.isAccessibilitySize) && (info.title != nil || info.channel != nil) {
-                VStack(alignment: .leading, spacing: 2) {
-                    if let title = info.title {
-                        Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    }
-                    if !isLandscape, let channel = info.channel {
-                        Text(channel).font(.caption).opacity(0.8).lineLimit(1)
-                    }
+        if maxWidth > 120 && (info.title != nil || info.channel != nil) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let title = info.title {
+                    Text(title).font(.headline.weight(.bold)).lineLimit(1)
                 }
-                .padding(.horizontal, Space.s12)
-                .padding(.vertical, Space.s4)
-                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityElement(children: .combine)
+                if let channel = info.channel {
+                    Text(channel).font(.caption).opacity(0.8).lineLimit(1)
+                }
             }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.6), radius: 3)
+            .frame(maxWidth: maxWidth, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
-        .foregroundStyle(.white)
-        .frame(maxWidth: maxWidth, alignment: .leading)
     }
 
     @ViewBuilder
     private func bottomRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
         let time = isLandscape ? nil : info.timeLabel(remaining: showsRemaining)
-        if time != nil || info.chapter != nil || coordinator.undoTarget != nil {
-            HStack(spacing: Space.s8) {
-                if let target = coordinator.undoTarget {
-                    Button { coordinator.undoSeek() } label: {
-                        Label("Undo Seek", systemImage: "arrow.uturn.backward")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, Space.s12)
-                            .frame(minHeight: Layout.minTap)
-                            .background(Theme.color.accent.opacity(0.85), in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Returns to \(FullscreenInfo.clock(target))")
-                    .transition(.opacity)
-                }
-                if let time {
-                    Button { showsRemaining.toggle() } label: {
-                        Text(time)
-                            .font(.footnote.weight(.semibold).monospacedDigit())
-                            .padding(.horizontal, Space.s12)
-                            .frame(minHeight: Layout.minTap)
-                            .background(.black.opacity(0.45), in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(showsRemaining ? "Time remaining" : "Elapsed time")
-                    .accessibilityValue(time)
-                    .accessibilityHint(showsRemaining ? "Shows elapsed time" : "Shows time remaining")
-                }
-                if let chapter = info.chapter {
-                    Text(chapter)
-                        .font(.footnote)
-                        .lineLimit(1)
-                        .padding(.horizontal, Space.s12)
-                        .padding(.vertical, Space.s4)
-                        .background(.black.opacity(0.45), in: Capsule())
-                        .accessibilityLabel("Chapter: \(chapter)")
-                }
+        HStack(spacing: Space.s8) {
+            // Floating translucent action capsule. ••• opens QuietFeed's panel: Lock Screen,
+            // Rotate, precision seek and playback settings.
+            Button { coordinator.toolsVisible = true } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.bold))
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .padding(.horizontal, Space.s4)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .environment(\.colorScheme, .dark)
+                    .contentShape(Capsule())
             }
-            .foregroundStyle(.white)
-            .frame(maxWidth: maxWidth, alignment: .leading)
+            .buttonStyle(.plain)
+            .accessibilityLabel("More options")
+            .accessibilityHint("Lock screen, rotate, precision seek and playback settings")
+            if let target = coordinator.undoTarget {
+                Button { coordinator.undoSeek() } label: {
+                    Label("Undo Seek", systemImage: "arrow.uturn.backward")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, Space.s12)
+                        .frame(minHeight: Layout.minTap)
+                        .background(Theme.color.accent.opacity(0.85), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Returns to \(FullscreenInfo.clock(target))")
+                .transition(.opacity)
+            }
+            if let time {
+                Button { showsRemaining.toggle() } label: {
+                    Text(time)
+                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .padding(.horizontal, Space.s12)
+                        .frame(minHeight: Layout.minTap)
+                        .background(.black.opacity(0.45), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showsRemaining ? "Time remaining" : "Elapsed time")
+                .accessibilityValue(time)
+                .accessibilityHint(showsRemaining ? "Shows elapsed time" : "Shows time remaining")
+            }
+            if let chapter = info.chapter {
+                Text(chapter)
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .padding(.horizontal, Space.s12)
+                    .padding(.vertical, Space.s4)
+                    .background(.black.opacity(0.45), in: Capsule())
+                    .accessibilityLabel("Chapter: \(chapter)")
+            }
         }
+        .foregroundStyle(.white)
+        .frame(maxWidth: maxWidth, alignment: .leading)
     }
 }
 
@@ -815,6 +788,27 @@ private struct FullscreenTools: View {
                     }
                     ScrollView {
                         VStack(spacing: 12) {
+                            // QuietFeed's extras that used to sit as separate buttons over the video.
+                            HStack {
+                                Button {
+                                    coordinator.toolsVisible = false
+                                    coordinator.lockScreen()
+                                } label: {
+                                    Label("Lock Screen", systemImage: "lock")
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .accessibilityHint("Ignores touches until you tap Unlock")
+                                if coordinator.offersRotation && !coordinator.orientationLocked {
+                                    let landscape = coordinator.mode == .landscapeFullscreen
+                                    Button { coordinator.toggleRotation() } label: {
+                                        Label("Rotate", systemImage: landscape ? "rectangle.portrait.rotate"
+                                                                               : "rectangle.landscape.rotate")
+                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                    }
+                                    .accessibilityLabel(landscape ? "Rotate to portrait" : "Rotate to landscape")
+                                }
+                            }
+                            .buttonStyle(.bordered)
                             if let info = coordinator.info, let range = info.timeline {
                                 PlaybackTrackMenus(coordinator: coordinator, info: info, range: range)
                             }

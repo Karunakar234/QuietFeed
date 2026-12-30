@@ -1,5 +1,16 @@
 # Test Status
 
+## YouTube-style fullscreen header (2026-12-30)
+
+The Xcode build succeeded. `FullscreenInfoTests` and `PrecisionScrubbingTests` passed 7 of 7, and the JS fullscreen suites passed 121 tests. iPhone Simulator (874 × 402, landscape, video playing):
+- The title and channel line ("Melody Munchkins") are centred at y 24 with YouTube's Autoplay, CC and Settings row.
+- The title truncates before Autoplay (x 706), and the leading edge is x 30, the same as the seek bar.
+- There is no rotate button, and only YouTube's time readout shows.
+- ••• sits at (30, 274) and clears YouTube's time and seek bar.
+- ••• opened the Playback panel, with Lock Screen and Rotate at the top. Lock Screen showed Tap to Unlock, and unlocking worked. Rotate switched the UI to portrait and the panel fit without clipping.
+
+In landscape, the panel's Fit, Fill and Speed row needs a scroll. Single taps sent by the test tool often arrived after YouTube's roughly 5-second auto-hide, which hides the overlay. A touch log showed those taps reaching the web view while the controls were hidden. Taps sent as one quick sequence worked. Not checked: a physical device, VoiceOver, and portrait fullscreen entered upright.
+
 ## Screen-reader-only controls ignored in fullscreen layout (2026-12-30)
 
 iPhone Simulator (874 × 402 landscape), YouTube watch page, video stuck loading at 0:00. Before the fix, YouTube's 12 pt "Hide player controls" button at (0, 0) made the page report the top-row edge and margin as 0. QuietFeed's row then sat below YouTube's (centre y 78 vs 24), the rotate button sat 55 pt before CC, and the left inset fell to 8 pt. After the fix, QuietFeed's row is centred at y 24 with YouTube's, the rotate button sits 12 pt before CC, the first button starts at x 30 like the seek bar, and only YouTube's time readout shows. Landscape left and right matched. Fullscreen entered while upright also renders in landscape. The JS suites passed 121 tests. Playback, auto-hide and a physical device were not checked.

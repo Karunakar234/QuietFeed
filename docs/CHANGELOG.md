@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube-style fullscreen header (2026-12-30)
+
+Phase 1 of the reference-style fullscreen. The header is now a plain bold title with the channel underneath, centred on YouTube's top row, with no capsule. The separate back, lock, adjustment and rotate buttons are gone. A translucent ••• capsule above the timeline opens the Playback panel, which now starts with Lock Screen and Rotate. The channel falls back to the page's media session when the owner row is absent.
+
 ## Screen-reader-only controls ignored in fullscreen layout (2026-12-30)
 
 The page no longer measures YouTube's hidden 12 pt accessibility button, which had pulled the top-row edge and margin to zero. In the Simulator, QuietFeed's landscape row now sits in YouTube's top row with a 12 pt rotate gap and a shared 30 pt margin.

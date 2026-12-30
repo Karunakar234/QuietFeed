@@ -702,9 +702,8 @@ struct PlatformScreen: View {
                             }
                         }
                         #if os(iOS)
-                        // In-window fullscreen has no AVKit orientation control, so offer one. It shows
-                        // on a tap, alongside the provider's controls, and hides with them.
-                        // QuietFeed's labels and collapse follow the provider's controls, like the rotate button.
+                        // QuietFeed's header and ••• panel button follow the provider's controls. In-window
+                        // fullscreen has no AVKit orientation control, so Rotate lives in the ••• panel.
                         if videoFullscreen && !minimized && (showsRotateButton(model) || fullscreenPlayer.toolsVisible) && !fullscreenPlayer.isScreenLocked
                             && fullscreenPlayer.engine.capabilities.contains(.rotation) {
                             FullscreenInfoOverlay(coordinator: fullscreenPlayer,
@@ -714,32 +713,6 @@ struct PlatformScreen: View {
                         }
                         if videoFullscreen && !minimized && fullscreenPlayer.isScreenLocked {
                             FullscreenLockOverlay(coordinator: fullscreenPlayer)
-                        }
-                        if videoFullscreen && !minimized && !fullscreenPlayer.isScreenLocked
-                            && !fullscreenPlayer.toolsVisible && !fullscreenPlayer.orientationLocked && fullscreenPlayer.offersRotation && showsRotateButton(model) {
-                            let landscape = fullscreenPlayer.mode == .landscapeFullscreen
-                            Button {
-                                fullscreenPlayer.toggleRotation()
-                                showRotateButton()
-                            } label: {
-                                Image(systemName: landscape ? "rectangle.portrait.rotate" : "rectangle.landscape.rotate")
-                                    .font(.body.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: Layout.minTap, height: Layout.minTap)
-                                    .background(.black.opacity(0.45), in: Circle())
-                                    .contentShape(Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(landscape ? "Rotate to portrait" : "Rotate to landscape")
-                            .transition(.opacity)
-                            // Landscape: top right, in line with YouTube's top row and just left of it. That
-                            // row (autoplay, CC, settings) is right-anchored and ends about 163 pt from the
-                            // right edge, centred 24 pt down (seen on device). Portrait: that spot is under
-                            // the status bar, which takes the touch (seen in Simulator), so the button sits
-                            // just below the status bar at the right edge instead.
-                            .padding(.trailing, landscape ? fullscreenPlayer.info?.rotateTrailing ?? FullscreenInfo.defaultRotateTrailing : Space.s8)
-                            .padding(.top, landscape ? FullscreenInfo.landscapeTop : (model.webView.window?.safeAreaInsets.top ?? statusBarHeight) + Space.s8)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         }
                         #endif
                     } else {

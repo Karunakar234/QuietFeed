@@ -217,32 +217,28 @@ struct FullscreenInfoTests {
         return value
     }
 
-    @Test func landscapeHeaderReservesRotationAndProviderButtons() throws {
+    @Test func landscapeHeaderEndsBeforeTheProviderTopRow() throws {
         func available(_ left: Double, width: CGFloat = 880) throws -> CGFloat? {
             let data = body(["viewportWidth": 880.0, "topControlLeft": left])
             let info = try #require(FullscreenInfo(data, currentPage: page))
-            return info.sharedRowWidth(width: width, leading: 48, button: 44, spacing: 8)
+            return info.headerWidth(width: width, leading: 30)
         }
-        // A right-anchored row: the rotate button sits a gap left of it, and the header ends before that.
-        #expect(try available(710) == 710 - 12 - 44 - 48 - 8)
-        // A row reaching the left half keeps the rotate button in its usual spot.
-        #expect(try available(420) == 364)
-        #expect(try available(120) == nil)
-        #expect(try available(710, width: 405) == nil)
+        // A right-anchored row: the header runs from the margin to a clear gap before it.
+        #expect(try available(754) == 754 - FullscreenInfo.rowGap - 30)
+        // A row reaching the left half, a stale viewport or no measurement leaves the header below the band.
+        #expect(try available(420) == nil)
+        #expect(try available(754, width: 405) == nil)
         #expect(try available(.nan) == nil)
     }
 
-    @Test func rotateButtonAndMarginFollowTheProviderRow() throws {
-        let right = try #require(FullscreenInfo(body(["viewportWidth": 880.0, "topControlLeft": 710.0, "margin": 28.0]),
-                                                currentPage: page))
-        #expect(right.rotateTrailing == 880 - 710 + FullscreenInfo.rotateGap)
-        #expect(right.margin == 28)
-        let left = try #require(FullscreenInfo(body(["viewportWidth": 880.0, "topControlLeft": 120.0, "margin": 400.0]),
+    @Test func marginFollowsTheProviderControls() throws {
+        let measured = try #require(FullscreenInfo(body(["viewportWidth": 880.0, "topControlLeft": 710.0, "margin": 28.0]),
+                                                   currentPage: page))
+        #expect(measured.margin == 28)
+        let wide = try #require(FullscreenInfo(body(["viewportWidth": 880.0, "topControlLeft": 710.0, "margin": 400.0]),
                                                currentPage: page))
-        #expect(left.rotateTrailing == FullscreenInfo.defaultRotateTrailing)
-        #expect(left.margin == nil, "a margin past a quarter of the width is not a margin")
-        let bare = try #require(FullscreenInfo(body(), currentPage: page))
-        #expect(bare.rotateTrailing == FullscreenInfo.defaultRotateTrailing && bare.margin == nil)
+        #expect(wide.margin == nil, "a margin past a quarter of the width is not a margin")
+        #expect(try #require(FullscreenInfo(body(), currentPage: page)).margin == nil)
     }
 
     @Test func readsOnlyWhatThePageShows() throws {

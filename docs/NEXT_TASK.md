@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen action bar (2026-12-30, Phase 2 of 3)
+
+Grow the ••• capsule into the reference's floating action bar: Like, Dislike, Comments, Save, Share and •••. Each button presses the matching control on the YouTube watch page and only appears when the page has that control. Like, Dislike and Save need a signed-in account. Comments opens QuietFeed's existing YouTube discussion panel, and Share uses the system share sheet. Phase 3 is continuous pinch zoom from 1× to 8× with panning, applied to the video picture only, with Reset Zoom in the ••• panel. On device, check that the new header and ••• track YouTube's controls without lag.
+
 ## Rotate gap and shared margin in fullscreen (2026-12-30)
 
 On iPhone in landscape YouTube full screen, check that the rotate button has a clear gap before autoplay and that QuietFeed's top and bottom rows line up with the left edge of YouTube's seek bar. Repeat after rotating to the other landscape side, where the Dynamic Island moves.

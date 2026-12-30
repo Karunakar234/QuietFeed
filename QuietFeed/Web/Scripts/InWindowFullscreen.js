@@ -743,6 +743,12 @@
             var value = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
             return value || null;
           };
+          // The fullscreen watch layout may leave the owner row out of the page; YouTube's media
+          // session (Now Playing) then carries the channel name as the artist.
+          var mediaArtist = function () {
+            try { return clean(navigator.mediaSession && navigator.mediaSession.metadata &&
+                               navigator.mediaSession.metadata.artist); } catch (e) { return null; }
+          };
           var channelNode = document.querySelector(
             'ytm-slim-owner-renderer .slim-owner-channel-name, ytm-slim-owner-renderer a[href^="/@"]');
           var chapter = null;
@@ -783,7 +789,7 @@
           if (panelOpen === true) { top = 0; bottom = height; measured = true; }
           const range = timeline(v);
           return { title: clean(document.title.replace(/\s+-\s+YouTube$/, '')),
-            channel: channelNode ? clean(channelNode.textContent) : null, chapter: chapter,
+            channel: channelNode ? clean(channelNode.textContent) : mediaArtist(), chapter: chapter,
             position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
             live: !!v.closest('.ytp-live') || v.duration === Infinity, page: location.href,
             timeline: range, extras: panelOpen === true ? extras(v,range) : null, pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
