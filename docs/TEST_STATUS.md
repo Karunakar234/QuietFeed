@@ -1,5 +1,9 @@
 # Test Status
 
+## Expansion focus (2026-12-29)
+
+Linux working changes based on `48b0e33`. Node ran native-ownership, sapphire-home, playback-continuity and bundled-scripts. All 81 passed with zero failures or skips. Focus checks inspect Swift source. Xcode and live VoiceOver checks remain pending.
+
 ## Accessible restored music focus (2026-12-29)
 
 Linux, working changes based on `3e57b34`. The native-ownership, playback-continuity and bundled-scripts Node suites passed 40/40 with zero failures or skips. The dock checks inspect Swift source. Native compilation and VoiceOver recovery remain pending.

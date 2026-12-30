@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Expanded provider navigation (2026-12-29)
+
+Target Close when returning from the mini-player through Home or the player controls, including immersive layouts.
+
 ## Music dock recovery (2026-12-29)
 
 Bound accessibility focus to the visible music controls and discarded stale restoration results after a session switch.

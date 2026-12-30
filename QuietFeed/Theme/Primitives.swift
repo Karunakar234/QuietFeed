@@ -520,6 +520,17 @@ struct PlatformAccountPanel: View {
     }
 }
 
+struct ProviderCloseFocus: ViewModifier {
+    let request: Int
+    @AccessibilityFocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityFocused($focused)
+            .onChange(of: request) { focused = true }
+    }
+}
+
 struct WebTopBar: View {
     let title: String
     var platformID = ""
@@ -535,6 +546,7 @@ struct WebTopBar: View {
     var hasProviderSignInRoute = false
     var showsForward = false
     var onClose: (() -> Void)? = nil
+    var closeFocusRequest = 0
     var onPost: (() -> Void)? = nil
     var onMinimize: (() -> Void)? = nil
     var onPictureInPicture: (() -> Void)? = nil
@@ -787,6 +799,7 @@ struct WebTopBar: View {
             }
             if let onClose {
                 crystalHeaderButton("Close \(title)", systemImage: "xmark", font: .body.weight(.semibold), action: onClose)
+                    .modifier(ProviderCloseFocus(request: closeFocusRequest))
             }
         }
         .padding(.horizontal, 4)

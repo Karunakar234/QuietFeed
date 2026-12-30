@@ -120,12 +120,8 @@ struct PlatformScreen: View {
     @State private var dockState: WebModel.MusicState?
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
-    @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
-
-    private enum BrowserAccessibilityFocus: Hashable {
-        case browserControls
-        case miniPlayer
-    }
+    @AccessibilityFocusState private var videoMiniFocused: Bool
+    @State private var closeFocusRequest = 0
 
     private struct SaveFeedback {
         let kind: BannerKind
@@ -374,6 +370,7 @@ struct PlatformScreen: View {
                 platformName: platform.name,
                 accent: PlatformAccentProvider.color(for: platform.id),
                 onClose: { close() },
+                closeFocusRequest: closeFocusRequest,
                 onMove: { moveEdgeControls(to: edgeCorner.next) },
                 accessibilityValue: "Position: \(edgeCorner.accessibilityLabel)",
                 closeMenu: AnyView(edgePageActions)
@@ -809,7 +806,6 @@ struct PlatformScreen: View {
                                 facebookHeaderStack(availableHeight: geo.size.height)
                             } else {
                                 browserTopBar(availableHeight: geo.size.height)
-                                    .accessibilityFocused($accessibilityFocus, equals: .browserControls)
                             }
                         }
                         .padding(.top, floatingHeaderTopInset)
@@ -1146,6 +1142,11 @@ struct PlatformScreen: View {
             if !minimized {
                 dockState = nil
                 if !musicProvider { model?.setMiniPlayerMode(false) }
+                // The expanded view is mounted now, including when Home reopened the provider.
+                if session.platform?.id == platform.id, scenePhase == .active,
+                   model?.isVideoFullscreen != true, !showSearch {
+                    closeFocusRequest &+= 1
+                }
             }
         }
         .onChange(of: scenePhase) { previous, phase in
@@ -1325,6 +1326,7 @@ struct PlatformScreen: View {
             hasProviderSignInRoute: ProviderSignInRoute.url(for: platform.id) != nil,
             showsForward: model?.canGoForward ?? false,
             onClose: { close() },
+            closeFocusRequest: closeFocusRequest,
             onPost: { showQuickPost = true },
             onMinimize: { minimize() },
             onPictureInPicture: pictureInPictureAction,
@@ -1733,7 +1735,7 @@ struct PlatformScreen: View {
                 showSearch = false
                 miniControlsShown = false
                 updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
-                accessibilityFocus = .miniPlayer
+                videoMiniFocused = true
             } else {
                 miniPlayerExplanation = "Start an eligible video before minimizing. The current page has stayed open."
             }
@@ -1777,7 +1779,6 @@ struct PlatformScreen: View {
     private func expand() {
         if !musicProvider { model?.setMiniPlayerMode(false) }
         updatePlayerPresentation { session.expand() }
-        accessibilityFocus = .browserControls
     }
 
     private func updatePlayerPresentation(_ update: () -> Void) {
@@ -1926,7 +1927,7 @@ struct PlatformScreen: View {
                     withAnimation(Motion.gentle, update)
                 }
             }
-            .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
+            .accessibilityFocused($videoMiniFocused)
 
             if miniControlsShown {
                 if size.width >= 148 {
@@ -3081,6 +3082,7 @@ private struct FloatingControls: View {
     /// The platform's own colour, tinted into the glass so each app's controls carry it.
     var accent: Color? = nil
     let onClose: () -> Void
+    var closeFocusRequest = 0
     var onMove: (() -> Void)? = nil
     var accessibilityValue: String? = nil
     /// Offered as a long-press on Close when QuietFeed's capsule (and its page actions) is not shown.
@@ -3093,6 +3095,7 @@ private struct FloatingControls: View {
                     .contextMenu { if let closeMenu { closeMenu } }
                     .accessibilityHint(closeMenu == nil ? "" : "Touch and hold for page actions")
                     .accessibilityValue(accessibilityValue ?? "")
+                    .modifier(ProviderCloseFocus(request: closeFocusRequest))
                     .accessibilityAction(named: "Move to next corner") {
                         onMove?()
                     }

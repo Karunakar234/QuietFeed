@@ -139,13 +139,30 @@ test('QF-ACCESS footer badges are announced as unread counts', () => {
   assert.match(footer, /return badge > 99 \? "99 or more unread" : "\\\(badge\) unread"/);
 });
 
+test('expansion from Home or the mini-player requests focus once on the active provider', () => {
+  const change = body(platformScreen, '.onChange(of: session.isMinimized)', '.onChange(of: scenePhase)');
+  assert.match(change, /if !minimized \{[\s\S]*session\.platform\?\.id == platform\.id, scenePhase == \.active,\s*model\?\.isVideoFullscreen != true, !showSearch \{\s*closeFocusRequest &\+= 1/);
+  assert.equal(platformScreen.split('closeFocusRequest &+= 1').length, 2);
+  assert.equal(platformScreen.split('closeFocusRequest: closeFocusRequest').length, 3);
+});
+
+test('standard and immersive controls attach expansion focus to Close', () => {
+  const primitives = read('QuietFeed/Theme/Primitives.swift');
+  const modifier = body(primitives, 'struct ProviderCloseFocus:', 'struct WebTopBar:');
+  assert.ok(modifier.includes('.accessibilityFocused($focused)'));
+  assert.ok(modifier.includes('.onChange(of: request) { focused = true }'));
+  assert.match(primitives, /crystalHeaderButton\("Close [^\n]*action: onClose\)\s*\.modifier\(ProviderCloseFocus\(request: closeFocusRequest\)\)/);
+  const floating = body(platformScreen, 'private struct FloatingControls:', 'private func button(');
+  assert.match(floating, /button\("xmark", label: "Close [\s\S]*\.modifier\(ProviderCloseFocus\(request: closeFocusRequest\)\)/);
+});
+
 test('QF-ACCESS restored music dock moves focus to recovered controls', () => {
   const method = body(platformScreen, 'private func adoptRestoredMusicDock()', '\n    private func expand()');
   const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
   assert.match(dock, /\.accessibilityLabel\("Music controls"\)\s*\.accessibilityFocused\(\$transportFocused\)/);
   assert.match(body(dock, 'private var playButton:', 'private var closeButton:'), /\.accessibilityFocused\(\$transportFocused\)/);
   assert.match(dock, /\.onAppear \{ transportFocused = true \}/);
-  assert.doesNotMatch(method, /accessibilityFocus = \.miniPlayer/);
+  assert.doesNotMatch(method, /videoMiniFocused|closeFocusRequest/);
 });
 
 test('restored music rejects stale results before showing controls or expanding', () => {

@@ -1,5 +1,9 @@
 # Project State
 
+## Provider focus after expansion (2026-12-29)
+
+Home and mini-player expansion now share a focus request on the visible provider Close button. On-device behavior remains unverified.
+
 ## Accessible restored music focus (2026-12-29)
 
 The music dock requests accessibility focus on Play/Pause or the narrow Music controls menu when it appears. The earlier focus request targeted only the video player. Device verification is pending.

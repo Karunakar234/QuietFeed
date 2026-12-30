@@ -10,6 +10,8 @@
 
 ## QF-248 — Restored music dock (2026-12-25)
 
+Leaving minimized mode requests focus on the mounted header or immersive Close button. The request counter changes only for the current provider while active and outside fullscreen and search. Initial page presentation and layout changes do not increment it.
+
 Recovery checks cancellation, session generation and model identity after inspection. The dock requests focus on appearance using Play/Pause or, at narrow widths, the Music controls menu. Ordinary metadata refreshes leave focus alone.
 
 Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives already minimized, without `dockState`. `PlatformScreen.adoptRestoredMusicDock` fetches it (5 tries, about 600 ms apart). While it waits, the dock is invisible. If no track is reported, the page expands. The docked `WebViewContainer` keeps its full-page size, but `isInteractive: false` sets `isUserInteractionEnabled = false`, so it can't take taps outside the dock.
