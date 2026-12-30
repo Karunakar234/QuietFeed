@@ -852,3 +852,85 @@ test('unrelated page mutations leave a pending double tap alone', async t => {
   p.tick(400);
   assert.equal(p.video.currentTime,60);
 });
+
+test('an explicitly busy player can replace the video after the short grace period', async t => {
+  const p = await watch(t);
+  p.player.setAttribute('aria-busy','true');
+  const parent = p.video.parentNode;
+  p.video.remove();
+  await Promise.resolve();
+  p.tick(2300);
+  assert.ok(p.doc.fullscreenElement);
+  const replacement = parent.appendChild(p.doc.createElement('video'));
+  p.player.removeAttribute('aria-busy');
+  await Promise.resolve();
+  p.tick(6000);
+  assert.equal(p.doc.fullscreenElement === replacement,true);
+  assert.deepEqual(p.messages.filter(m=>m.type==='videoFullscreen').map(m=>m.active),[true]);
+});
+
+for (const reason of ['ambiguous','busy','churn']) {
+  test('unresolved autoplay releases fullscreen by the hard deadline: '+reason, async t => {
+    const p = await watch(t);
+    if (reason === 'busy') {
+      p.player.setAttribute('aria-busy','true');
+      p.video.remove();
+    } else {
+      p.video.replaceWith(p.doc.createElement('video'),p.doc.createElement('video'));
+    }
+    await Promise.resolve();
+    p.tick(1600);
+    assert.ok(p.doc.fullscreenElement);
+    assert.equal(p.window.__quietfeedInWindowFullscreen.state(),null);
+    if (reason === 'churn') {
+      for (let i=0; i<3; i++) {
+        p.player.append(p.doc.createElement('aside'));
+        await Promise.resolve();
+        p.tick(1000);
+      }
+    }
+    p.tick(reason === 'churn' ? 400 : 3400);
+    assert.equal(p.doc.fullscreenElement === null,true);
+    assert.equal(p.doc.documentElement.classList.contains('quietfeed-fullscreen'),false);
+    assert.equal(p.player.querySelector('.quietfeed-in-window-fill'),null);
+    assert.deepEqual(p.messages.filter(m=>m.type==='videoFullscreen').map(m=>m.active),[true,false]);
+  });
+}
+
+test('an empty player with no loading signal retains the 1500 ms deadline', async t => {
+  const p = await watch(t);
+  p.video.remove(); await Promise.resolve();
+  p.tick(1499); assert.ok(p.doc.fullscreenElement);
+  p.tick(1); assert.equal(p.doc.fullscreenElement === null,true);
+});
+
+test('an old ambiguous replacement deadline cannot close a newer presentation', async t => {
+  const p = await watch(t);
+  p.video.replaceWith(p.doc.createElement('video'),p.doc.createElement('video'));
+  await Promise.resolve();
+  p.tick(1800);
+  await p.doc.exitFullscreen();
+  p.movie.replaceChildren(p.video);
+  await p.video.webkitEnterFullscreen();
+  p.tick(6000);
+  assert.ok(p.video.webkitDisplayingFullscreen);
+});
+
+test('redundant fullscreen signals cannot disarm the empty-player timeout', async t => {
+  const p = await watch(t);
+  p.video.remove(); await Promise.resolve();
+  p.tick(1000);
+  p.doc.dispatchEvent(new p.window.Event('fullscreenchange'));
+  p.tick(500);
+  assert.equal(p.doc.fullscreenElement === null,true);
+});
+
+test('a fullscreen notification cannot arbitrarily select a duplicate video', async t => {
+  const p = await watch(t);
+  p.video.replaceWith(p.doc.createElement('video'),p.doc.createElement('video'));
+  await Promise.resolve();
+  p.tick(2500);
+  p.doc.dispatchEvent(new p.window.Event('fullscreenchange'));
+  p.tick(2500);
+  assert.equal(p.doc.fullscreenElement === null,true);
+});

@@ -1,5 +1,9 @@
 # Playback
 
+## Bounded autoplay recovery (2026-12-30)
+
+The first loss of video starts both recovery timers. At 1.5 seconds an empty player exits unless the fullscreen root has aria-busy set to true. At five seconds an unresolved player exits even if it remains busy or multiple candidates remain. DOM churn and repeated fullscreenchange notifications do not extend the interval. A single replacement or an exit clears both timers. These thresholds are provisional until device testing.
+
 ## Fullscreen autoplay recovery (2026-12-30)
 
 During iPhone in-window presentation, a MutationObserver watches direct child changes along the player path. It follows reparenting and rebuilds wrapper sizing around a replacement video. If the player survives but video disappears, a 1.5-second grace period allows autoplay to replace it. During that gap the observer watches the player subtree. Ambiguous candidates keep transport unavailable until a single video remains. Exit disconnects the observer and cancels the timeout.

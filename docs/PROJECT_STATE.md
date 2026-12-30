@@ -1,5 +1,9 @@
 # Project State
 
+## Bounded autoplay recovery (2026-12-30)
+
+An empty fullscreen player exits after 1.5 seconds unless the player explicitly reports loading. A busy player or ambiguous replacement has up to five seconds total. Native verification is pending.
+
 ## Fullscreen autoplay recovery (2026-12-30)
 
 The iPhone in-window player now follows a replacement video through autoplay and exits when its fullscreen container disappears. A missing video inside a surviving container gets 1.5 seconds to return. Device verification is pending.

@@ -1,5 +1,9 @@
 # Next Task
 
+## Bounded autoplay recovery (2026-12-30)
+
+On iPhone test autoplay on slow Wi-Fi and cellular. Check whether the presenting container reports aria-busy during real gaps. Confirm that vanished players restore the feed, short gaps stay fullscreen and unresolved ambiguity releases the display by five seconds. Run the pending native checks below.
+
 ## Fullscreen autoplay recovery (2026-12-30)
 
 On iPhone test autoplay from a wide to a vertical video, remove the player by navigating away, and check whether the 1.5-second replacement window is sufficient on a slow connection. Confirm that the feed scrolls after exit. Continue the native checks below.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Bounded autoplay recovery (2026-12-30)
+
+Bounded autoplay recovery when multiple videos remain. Allowed explicitly busy players more time and kept duplicate fullscreen notifications from restarting or disabling the timers.
+
 ## Fullscreen autoplay recovery (2026-12-30)
 
 Rebound fullscreen sizing and controls during autoplay, released stale gestures and restored the feed after player removal. Added nine regression cases.

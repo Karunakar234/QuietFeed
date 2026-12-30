@@ -1,5 +1,9 @@
 # Test Status
 
+## Bounded autoplay recovery (2026-12-30)
+
+Ran node --test Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js. All 133 tests passed. Eight new cases exercise simulated timing, loading, ambiguous videos, presentation changes and duplicate events. Node syntax and whitespace checks passed. No native or network timing measurements.
+
 ## Fullscreen autoplay recovery (2026-12-30)
 
 Ran node --test Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js. All 125 tests passed. Five of the initial six new cases failed on the previous commit. Syntax and whitespace checks passed. No native build or device run.

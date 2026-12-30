@@ -522,7 +522,30 @@
     }
     // Watch the direct children along the player path, not the entire feed.
     // Only during an autoplay gap do we need to search the player subtree.
-    let trackedVideo = null, missingTimer = null;
+    let trackedRoot = null, trackedVideo = null, replacement = null;
+    function cancelReplacement() {
+      if (!replacement) return;
+      clearTimeout(replacement.grace);
+      clearTimeout(replacement.deadline);
+      replacement = null;
+    }
+
+    function awaitReplacement(root) {
+      // Anchor both timers to the first loss. Spinner updates and duplicate
+      // candidates must not keep the page locked indefinitely.
+      if (replacement) return;
+      const attempt = replacement = {};
+      function check(final) {
+        if (replacement !== attempt || activeElement !== root) return;
+        if (!root.isConnected || root.ownerDocument !== document) return exit();
+        // A video may have arrived before the mutation observer ran.
+        if (presentedVideo()) return reconcilePlayer();
+        if (final || (!root.querySelector('video') && root.getAttribute('aria-busy') !== 'true')) exit();
+      }
+      attempt.grace = setTimeout(() => check(false), 1500);
+      attempt.deadline = setTimeout(() => check(true), 5000);
+    }
+
     const playerChanges = new MutationObserver(records => {
       if (typeof document === 'undefined' || !activeElement) return;
       if (!activeElement.isConnected || activeElement.ownerDocument !== document) {
@@ -537,9 +560,8 @@
 
     function stopTracking() {
       playerChanges.disconnect();
-      clearTimeout(missingTimer);
-      missingTimer = null;
-      trackedVideo = null;
+      cancelReplacement();
+      trackedRoot = trackedVideo = null;
     }
 
     function reconcilePlayer() {
@@ -556,17 +578,9 @@
       trackedVideo = next;
       if (!next) {
         playerChanges.observe(root, {childList:true, subtree:true});
-        if (missingTimer === null) {
-          missingTimer = setTimeout(() => {
-            missingTimer = null;
-            if (activeElement !== root) return;
-            if (!root.isConnected || !root.querySelector('video')) exit();
-            // Several videos can coexist briefly. Never guess which one owns playback.
-          }, 1500);
-        }
+        awaitReplacement(root);
       } else {
-        clearTimeout(missingTimer);
-        missingTimer = null;
+        cancelReplacement();
         if (requestedElement?.tagName === 'VIDEO') requestedElement = next;
         const wrappers = [];
         for (let node = next.parentElement; node && node !== root; node = node.parentElement) {
@@ -590,10 +604,13 @@
     }
 
     document.addEventListener('fullscreenchange', () => {
+      // Providers can repeat fullscreenchange without changing the presentation.
+      if (activeElement && activeElement === trackedRoot) return;
       stopTracking();
-      if (!activeElement || activeElement.tagName === 'VIDEO') return;
-      trackedVideo = activeElement.querySelector('video');
-      if (trackedVideo) reconcilePlayer();
+      if (!activeElement || activeElement.tagName === 'VIDEO' || !activeElement.querySelector('video')) return;
+      trackedRoot = activeElement;
+      trackedVideo = requestedElement?.tagName === 'VIDEO' ? requestedElement : presentedVideo();
+      reconcilePlayer();
     });
 
     // Only offer tracks exposed by the current HTML video. No page scraping or network requests.
