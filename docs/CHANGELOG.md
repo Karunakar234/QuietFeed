@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Player feature triage (2026-12-30)
+
+Recorded the sleep timer audio fade as not possible (iOS page media volume is read-only). Deferred speed per channel until the watch page's channel reader is verified on a live page. No code changes.
+
 ## YouTube full screen undo seek and screen lock (2026-12-30)
 
 InWindowFullscreen.js reports jumps of more than 60 s (times only) and adds `undoSeek`, which does not report itself. FullscreenPlayerCoordinator holds the undo target and lock state. FullscreenInfoOverlay adds Lock and Undo Seek; FullscreenLockOverlay holds touches until Tap to Unlock.
