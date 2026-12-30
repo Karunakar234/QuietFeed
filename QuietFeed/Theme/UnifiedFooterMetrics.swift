@@ -27,6 +27,13 @@ enum UnifiedFooterMetrics {
         showsLabels ? labeledHeight : compactHeight
     }
 
+    /// Shared label policy for the rendered footer and every layout that reserves its height.
+    /// Keeping this in one place prevents Split View/landscape from measuring a different
+    /// footer mode than the visible navigation bar.
+    static func showsLabels(dynamicTypeIsAccessibilitySize: Bool, compactHeight: Bool) -> Bool {
+        !dynamicTypeIsAccessibilitySize && !compactHeight
+    }
+
     static func itemHeight(showsLabels: Bool) -> CGFloat {
         height(showsLabels: showsLabels) - internalPadding * 2
     }
@@ -52,5 +59,10 @@ enum UnifiedFooterMetrics {
         height(showsLabels: showsLabels)
             + bottomDistance(safeAreaBottom: safeAreaBottom)
             + (hasMiniPlayer ? miniPlayerGap : 0)
+    }
+
+    static func badgeOffset(rightToLeft: Bool) -> CGSize {
+        CGSize(width: rightToLeft ? -abs(badgeOffset.width) : abs(badgeOffset.width),
+               height: badgeOffset.height)
     }
 }

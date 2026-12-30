@@ -1,5 +1,25 @@
 # Playback
 
+## Stalled interruption recovery (2026-12-29)
+
+InterruptionResume.js races each play promise against a four-second page timer. It clears the timer and checks ownership before reporting a result. A still-paused timeout follows the existing manual Play fallback. An unpaused pending request leaves updates to provider events. Neither path arms a retry. The timer cannot cancel the original provider command and can be delayed by WebKit suspension.
+
+## Interruption retries (2026-12-29)
+
+WebModel passes one UUID per recovery and the attempt index to InterruptionResume.js. A rejected play permits only the next scheduled attempt on that element, source and page. Missing or competing players during a retry return superseded. The marker is held on the element and cleared on success or final rejection. A first attempt still selects the sole eligible player.
+
+## Stalled music skips (2026-12-29)
+
+One four-second foreground timer spans the skip and the following inspection. Returning to the foreground starts a fresh interval. A timeout checks request identity, player, session generation and minimized state before expanding. Late responses cannot update the expired dock. The original provider action may still finish.
+
+## Music dock refresh after skips (2026-12-29)
+
+The dock blocks token-bearing commands while sending a skip and awaiting the next successful inspection. A revision restarts the existing polling task after the result and discards older reads. Failed skips release the gate immediately. Expansion clears the gate. A provider may still report unchanged metadata.
+
+## Seeking across track changes (2026-12-29)
+
+A YouTube Music dock skip invalidates the current snapshot immediately before the provider click. This rejects outstanding commands until the next inspection. Missing or disabled skip controls leave the current token intact. The Swift slider displays and commits a drag only for its own token. A fresh inspection does not establish that the provider finished loading a new track.
+
 ## Playback ownership fixes (2026-12-28)
 
 `PlayerAction.js` distinguishes missing title nodes from competing title nodes: only missing metadata can use Media Session fallback. `InterruptionResume.js` is the shipped resume attempt; after play resolves or rejects it rechecks page/source/eligible-player ownership. A `superseded` result returns from WebModel recovery without retry, failure diagnostics or a paused callback. Initial unavailable-player and ordinary rejected-play handling remain unchanged. This does not establish physical-device interruption recovery or resolve QF-249 live inspection.
@@ -10,13 +30,17 @@
 
 ## QF-248 — Restored music dock (2026-12-25)
 
-Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives already minimized, without `dockState`. `PlatformScreen.adoptRestoredMusicDock` fetches it (5 tries, about 600 ms apart). While it waits, the dock is invisible. If no track is reported, the page expands. The docked `WebViewContainer` keeps its full-page size, but `isInteractive: false` sets `isUserInteractionEnabled = false`, so it can't take taps outside the dock.
+Leaving minimized mode requests focus on the mounted header or immersive Close button. The request counter changes only for the current provider while active and outside fullscreen and search. Initial page presentation and layout changes do not increment it.
+
+Recovery checks cancellation, session generation and model identity after inspection. The dock requests focus on appearance using Play/Pause or, at narrow widths, the Music controls menu. Ordinary metadata refreshes leave focus alone.
+
+Music restored by `PlayerSession.close(restorePreviousMusic:)` arrives minimized without `dockState`. The recovery panel offers Expand and Close while `PlatformScreen.adoptRestoredMusicDock` fetches the track (five attempts, 600 ms between requests). The page expands after the final miss or after four uninterrupted foreground seconds, whichever comes first. A separate task enforces the deadline even if WebKit never replies. Both tasks restart when the owner or playback generation changes and stop when the panel disappears or the scene becomes inactive. The full-size docked `WebViewContainer` has interaction disabled so it cannot take taps outside the dock.
 
 ## QF-247 — Playback continuity after interruptions (2026-12-24)
 
 **Ownership.** `WebModel` observes the audio session and resumes its own page; `PlayerSession` owns the retained-music stack (`suspendedMusic` → `close(restorePreviousMusic:)` → `unpark(resumeMusic:)`); `PlaybackStateMachine` holds phases. `PlaybackContinuity` (Web/PlaybackContinuity.swift) contains only the pure decisions and settings keys. No second coordinator was added.
 
-**Flow.** `didBecomeInactive` (system source) / legacy interruption began → latch, remember whether media was playing and on which page. `resumptionRecommendation` / legacy ended → `PlaybackContinuity.decision`, whose order is: was playing → system recommends resume → setting on → YouTube or YouTube Music → not parked or tab → same page. Then `resumeAfterInterruption` runs `interruptionResumeScript`, which returns `playing`, `rejected`, `unavailable` or `superseded`, up to 3 times. The native completion guard rechecks shutdown, parking, active-tab handoff, a new interruption, generation and URL after the asynchronous `play()` result, so a late success cannot be attributed to a replacement page. `didBecomeActive` clears a stale latch. Headphone removal (`oldDeviceUnavailable`) still pauses through `pauseForListeningBreak`, which invalidates every pending resume. Nothing resumes on the speaker by itself.
+**Flow.** `didBecomeInactive` (system source) / legacy interruption began → latch, remember whether media was playing and on which page. `resumptionRecommendation` / legacy ended → `PlaybackContinuity.decision`, whose order is: was playing → system recommends resume → setting on → YouTube or YouTube Music → not parked or tab → same page. Then `resumeAfterInterruption` runs `interruptionResumeScript`, up to three times. Only `rejected` permits another attempt. `playing`, `pending`, `timedOut`, `unavailable` and `superseded` end the loop. The native completion guard rechecks shutdown, parking, active-tab handoff, a new interruption, generation and URL after the asynchronous `play()` result, so a late success cannot be attributed to a replacement page. `didBecomeActive` clears a stale latch. Headphone removal (`oldDeviceUnavailable`) still pauses through `pauseForListeningBreak`, which invalidates every pending resume. Nothing resumes on the speaker by itself.
 
 **Limits (by design or platform).**
 - iOS does not report when another app merely closes. Without a resume recommendation, playback stays paused with the session intact (tap Play).

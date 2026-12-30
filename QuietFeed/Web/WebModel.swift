@@ -1500,6 +1500,7 @@ final class WebModel: NSObject {
     /// nothing reloads or restarts; on failure the session stays intact for one-tap resume.
     private func resumeAfterInterruption(at interruptedURL: URL, generation: Int) {
         Task { @MainActor [weak self] in
+            let recoveryID = UUID().uuidString
             for (attempt, delay) in PlaybackContinuity.resumeAttemptDelays.enumerated() {
                 if delay > .zero {
                     do { try await Task.sleep(for: delay) } catch { return }
@@ -1515,7 +1516,9 @@ final class WebModel: NSObject {
                 }
                 #endif
                 let raw = try? await self.webView.callAsyncJavaScript(Self.interruptionResumeScript,
-                    arguments: [:], in: nil, contentWorld: .page)
+                    arguments: ["recoveryID": recoveryID, "attempt": attempt,
+                                "hasRetry": attempt + 1 < PlaybackContinuity.resumeAttemptDelays.count],
+                    in: nil, contentWorld: .page)
                 // A tab can open while the page-side play promise is pending. Treat that
                 // handoff as superseded just like navigation or parking; the replacement
                 // page must own its own transport rather than inheriting a late success.
@@ -1524,13 +1527,16 @@ final class WebModel: NSObject {
                       !self.systemAudioInterruptionActive, self.webView.url == interruptedURL else { return }
                 let result = PlaybackContinuity.AttemptResult(scriptResult: raw)
                 guard result != .superseded else { return }
+                guard result != .pending else { return }
                 if result == .playing {
                     self.diagnostics.record(.resumeSucceeded)
                     return
                 }
                 guard result.shouldRetry else { break }
             }
-            guard let self, !self.hasShutdown, self.audioRecoveryGeneration == generation else { return }
+            guard let self, !self.hasShutdown, !self.isParkedForAudioRecovery,
+                  self.audioRecoveryGeneration == generation, self.activeTab == nil,
+                  !self.systemAudioInterruptionActive, self.webView.url == interruptedURL else { return }
             self.diagnostics.record(.resumeFailed)
             self.playbackStateHandler?(.paused, self.playbackPosition ?? 0, nil)
         }
@@ -2305,13 +2311,14 @@ final class WebModel: NSObject {
         guard !hasShutdown else { return }
         guard playsInBackground, !isApplicationActive, activeTab == nil,
               !systemAudioInterruptionActive else { return }
+        guard let backgroundPageURL = webView.url else { return }
         let generation = backgroundGeneration
         // Twitch and music sites outside YouTube own their transport. Keep their existing audio
         // session available only if they are still playing on background entry.
         let mayResume = platform.id == "youtube" || platform.id == "youtube_music"
         let source = """
         (function () {
-          var resumed = 0;
+          var candidates = [];
           document.querySelectorAll('video, audio').forEach(function (media) {
             var previous = media.__quietfeedWasPlaying;
             if (!previous || previous.generation !== \(generation)) return;
@@ -2319,20 +2326,27 @@ final class WebModel: NSObject {
             if (previous.mini !== window.__quietFeedMiniVideo || previous.mini?.invalidated) return;
             if (previous.twitchStream && (media.loop ||
                 media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'))) return;
+            if (!media.isConnected || media.ownerDocument !== document ||
+                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting')) return;
             if (previous.url !== location.href || previous.source !== media.currentSrc || media.ended || media.error ||
                 media.muted || media.volume <= 0) return;
-            if (media.paused) {
-              if (!\(mayResume ? "true" : "false")) return;
-              media.play().catch(function () {});
-            }
-            resumed++;
+            candidates.push({media: media, previous: previous});
           });
-          return resumed;
+          // Never resume competing media owners together. A hidden retained player can
+          // otherwise restart beside the visible page when the app backgrounds.
+          if (candidates.length !== 1) return 0;
+          var candidate = candidates[0], media = candidate.media;
+          if (media.paused) {
+            if (!\(mayResume ? "true" : "false")) return 0;
+            media.play().catch(function () {});
+          }
+          return 1;
         })();
         """
         webView.evaluateJavaScript(source) { [weak self] result, _ in
             guard let self, !self.hasShutdown, !self.isApplicationActive, self.activeTab == nil,
                   self.backgroundGeneration == generation, !self.systemAudioInterruptionActive,
+                  self.webView.url == backgroundPageURL,
                   let resumed = result as? Int, resumed > 0 else { return }
             #if canImport(AVFAudio) && !os(macOS)
             AVAudioSession.sharedInstance().activate { _, _ in }

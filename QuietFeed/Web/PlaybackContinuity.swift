@@ -95,6 +95,10 @@ enum PlaybackContinuity {
         case playing
         /// play() was rejected or the element is not ready yet; worth one more bounded try.
         case rejected
+        /// The request is unresolved and the same player still reports paused.
+        case timedOut
+        /// The request is unresolved but the player left paused. Wait for provider events.
+        case pending
         /// Zero or several eligible players, or the resource ended/errored: never guess.
         case unavailable
         /// Ownership changed while play() was pending. Stop without publishing a
@@ -113,6 +117,7 @@ enum PlaybackContinuity {
 /// Keeping the retry budget here makes the restore contract deterministic and testable instead
 /// of leaving timing and fallback rules embedded in the view.
 enum RestoredMusicDockPolicy {
+    static let foregroundTimeout: Duration = .seconds(4)
     static let maxAttempts = 5
     static let retryDelayMilliseconds = 600
 

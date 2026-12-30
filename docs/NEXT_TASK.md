@@ -20,6 +20,52 @@ On `feature/quiet-limits`:
 5. VoiceOver, large text and iPad for all three.
 6. Then decide on merging to `main`.
 
+## Sapphire Home framing (2026-12-30)
+
+Compare all four Home categories with the design grid at phone and tablet widths. Verify launch on tap, options on hold, and scrubber alignment on resume cards.
+
+## Instagram feed cards (2026-12-29)
+
+On iPhone (portrait and landscape) and iPad (both orientations and Split View), open the Instagram home feed signed in. In Web Inspector run `__quietfeedInstagramCards.audit()` after scrolling through single photos, portrait, landscape and square images, carousels, inline video, suggested and sponsored posts. Expect `[]`. Check carousel swipe, double-tap like, video play and fullscreen, the post menu, comments, share and save. Check that the last post scrolls fully above the footer and there is no horizontal scrolling. If the frame lands on the wrong element or a carousel scales wrongly, capture the sanitized post structure (no URLs or names) and adjust `frameFor`. Record results in TEST_STATUS.md.
+
+## Home category holograms (2026-12-29)
+
+Verify Home on iPhone and iPad. Switch categories rapidly, open each 3D preview, rotate, toggle Reduce Motion and Low Power Mode, then launch a provider and return. Check artwork, scrolling, frame pacing and memory. Run SapphireCategorySceneTests in Xcode.
+
+## Stalled interruption recovery (2026-12-29)
+
+On iPhone, delay a play promise after a call. Verify one request, a manual Play fallback when paused, and no false pause while buffering. Repeat with the screen locked and after returning to the app. Check how long WebKit suspends the page timer.
+
+## Interruption retries (2026-12-29)
+
+On iPhone, interrupt YouTube Music with a call or another app. After a rejected resume, switch tracks before the next attempt and confirm the replacement stays under user control. Repeat without switching to check normal recovery.
+
+## Music dock restoration (2026-12-29)
+
+Close a second provider over minimized music on iPhone. Hold the first track response beyond four seconds and verify one expansion. Repeat with early recovery, manual Close, manual Expand, account switching and backgrounding. Check VoiceOver and narrow widths. A late response must never reopen a closed player.
+
+## Stalled music skips (2026-12-29)
+
+In Xcode, delay the skip response and then the first inspection independently. Check expansion after four foreground seconds, no duplicate skip, and no late expansion after recovery, account change, or manual expansion. Repeat after backgrounding.
+
+## Music dock refresh after skips (2026-12-29)
+
+On iPhone, skip in the music dock and immediately tap Pause or Next. Verify no duplicate action or stale alert, then check Pause after refresh. Expand during a skip and verify the next minimization works.
+
+## Seeking across track changes (2026-12-29)
+
+On iPhone, drag the YouTube Music seek slider and use another finger to press Next or Previous. Release the slider and check the replacement track keeps its position. After the dock refreshes, verify a new seek works.
+
+## Compact music controls (2026-12-29)
+
+Check compact music playback with the keyboard open and VoiceOver enabled. Verify the 132 and 220 pt transitions, unavailable skips, and rotating during a seek. Run the new compactTransportPreservesFullTouchTargets test in Xcode.
+
+Run MediaPlaybackEngineTests and UnifiedFooterMetricsTests in Xcode. Drag video to both edges in LTR and RTL while resizing across 960 pt on iPad. Check sidebar clearance and the labeled footer in wide regular-height Split View.
+
+On iPhone and iPad with VoiceOver, expand via the dock and by reopening the provider from Home. Check Close receives focus once in standard, Facebook and immersive layouts. Confirm that rotating or refreshing metadata leaves focus alone.
+
+Verify music dock focus with VoiceOver on iPhone and iPad. Minimize manually and restore after closing another provider. Expect Play/Pause or the narrow Music controls menu. Move to Close and check that refreshes leave focus there. Switch providers during recovery and check that the new page stays in front.
+
 ## Verify the playback ownership fixes and current landscape release (2026-12-28)
 
 1. Done 2026-12-28 at `d08b302`: the five native suites passed 68/68 on the Xcode host (see TEST_STATUS.md).

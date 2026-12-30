@@ -25,7 +25,7 @@ function page(t, id, html, path = '/', { hidden = false } = {}) {
 
 for (const [id, tag] of [
   ['facebook', '<div data-type="vscroller"><div data-tracking-duration-id="2" id="post">'],
-  ['instagram', '<article id="post">'], ['threads', '<div role="article" id="post">'],
+  ['threads', '<div role="article" id="post">'],
   ['reddit', '<shreddit-post id="post">'], ['linkedin', '<div class="feed-shared-update-v2" id="post">'],
   ['x', '<article id="post">']
 ]) {
@@ -79,11 +79,13 @@ test('one stylesheet per document, no cross-host or account styling', t => {
 
 test('Instagram Reels stay edge to edge and recover feed margins on Back', t => {
   const {w,css} = page(t,'instagram','<article><video></video></article>', '/reels/77');
-  assert.notEqual(css('article').marginInline,'12px');
+  // Instagram feed cards are covered in instagram-cards.test.js; here only the Reel exclusion matters.
+  assert.notEqual(css('article').width,'calc(100% - 24px)');
   assert.ok(flush(css('video').borderRadius), 'QF-175: short video stays flush');
   w.history.replaceState({}, '', '/');
   w.dispatchEvent(new w.PopStateEvent('popstate'));
-  assert.equal(css('article').marginInline,'12px');
+  assert.equal(css('article').width,'calc(100% - 24px)');
+  assert.equal(css('article').marginBottom,'14px');
 });
 
 test('TikTok keeps the original player geometry', t => {

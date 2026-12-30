@@ -9,6 +9,8 @@ const platformScreen = read('QuietFeed/Screens/PlatformScreen.swift');
 const browserSessions = read('QuietFeed/Screens/BrowserSessionScreens.swift');
 const playerSession = read('QuietFeed/Web/PlayerSession.swift');
 const models = read('QuietFeed/Models/Models.swift');
+const footerMetrics = read('QuietFeed/Theme/UnifiedFooterMetrics.swift');
+const footer = read('QuietFeed/Theme/UnifiedFooter.swift');
 
 function body(source, anchor, nextAnchor) {
   const start = source.indexOf(anchor);
@@ -46,6 +48,216 @@ test('QF-236 playback status accepts events only from the owned main web view', 
   const mutationAt = branch.indexOf('playbackPosition =');
   assert.ok(guardAt >= 0 && mutationAt > guardAt);
   assert.match(branch.slice(guardAt, mutationAt), /message\.frameInfo\.isMainFrame/);
+});
+
+test('QF-247 interruption resume rechecks tab handoff after async play', () => {
+  const method = body(webModel, 'private func resumeAfterInterruption(', '\n    /// One resume attempt.');
+  assert.match(method, /let recoveryID = UUID\(\)\.uuidString\s*for \(attempt, delay\)/);
+  assert.match(method, /"recoveryID": recoveryID, "attempt": attempt,\s*"hasRetry": attempt \+ 1 < PlaybackContinuity\.resumeAttemptDelays\.count/);
+  assert.match(method, /guard result != \.superseded else \{ return \}/);
+  assert.match(method, /guard result != \.pending else \{ return \}\s*if result == \.playing/);
+  const awaitAt = method.indexOf('await self.webView.callAsyncJavaScript');
+  const resultAt = method.indexOf('let result = PlaybackContinuity.AttemptResult', awaitAt);
+  assert.ok(awaitAt >= 0 && resultAt > awaitAt);
+  const guard = method.slice(awaitAt, resultAt);
+  assert.match(guard, /!self\.isParkedForAudioRecovery/);
+  assert.match(guard, /self\.activeTab == nil/);
+  assert.match(guard, /!self\.systemAudioInterruptionActive/);
+  assert.match(guard, /self\.audioRecoveryGeneration == generation/);
+  assert.match(guard, /self\.webView\.url == interruptedURL/);
+  const failureAt = method.indexOf('self.diagnostics.record(.resumeFailed)');
+  assert.ok(failureAt > resultAt);
+  const failureGuard = method.slice(method.lastIndexOf('guard let self', failureAt), failureAt);
+  assert.match(failureGuard, /!self\.isParkedForAudioRecovery/);
+  assert.match(failureGuard, /self\.activeTab == nil/);
+  assert.match(failureGuard, /!self\.systemAudioInterruptionActive/);
+  assert.match(failureGuard, /self\.webView\.url == interruptedURL/);
+});
+
+test('QF-247 background handoff resumes only one media owner', () => {
+  const method = body(webModel, 'func continuePlaybackInBackground()', '\n    /// Called when a switch changes');
+  const scriptAt = method.indexOf('var candidates = []');
+  const guardAt = method.indexOf('if (candidates.length !== 1) return 0;', scriptAt);
+  const resumeAt = method.indexOf('media.play().catch', guardAt);
+  assert.ok(scriptAt >= 0 && guardAt > scriptAt && resumeAt > guardAt);
+  assert.match(method.slice(scriptAt, guardAt), /candidates\.push\(\{media: media, previous: previous\}\)/);
+  assert.match(method.slice(guardAt, resumeAt), /var candidate = candidates\[0\]/);
+  assert.match(method, /guard let backgroundPageURL = webView\.url/);
+  assert.match(method, /self\.webView\.url == backgroundPageURL/);
+  assert.match(method, /media\.isConnected/);
+  assert.match(method, /media\.ownerDocument !== document/);
+  assert.match(method, /data-preview="true"/);
+  assert.match(method, /\.ad-showing/);
+});
+
+test('QF-ACCESS mini-player exposes an accessible corner reposition action', () => {
+  const mini = body(platformScreen, 'private func miniControls(size:', '\n    private var miniControlBar');
+  assert.ok(mini.includes('.accessibilityValue("Position: \\(miniCorner.accessibilityLabel)")'));
+  assert.match(mini, /accessibilityAction\(named: "Move to next corner"\)/);
+  assert.match(platformScreen, /var next: MiniCorner/);
+  assert.match(platformScreen, /withAnimation\(Motion\.gentle, update\)/);
+  assert.match(platformScreen, /miniCornerDefaultsKey\(platform\.id\)/);
+  assert.match(platformScreen, /UserDefaults\.standard\.set\(corner\.rawValue, forKey: Self\.miniCornerDefaultsKey\(platform\.id\)\)/);
+  assert.match(platformScreen, /var rawValue: String/);
+  assert.match(platformScreen, /let leadingIsLeft = direction == \.leftToRight/);
+  assert.match(platformScreen, /isLeading: direction == \.leftToRight/);
+  assert.match(platformScreen, /EdgeControlsPlacement\.center\(shownEdgeCorner, in: area\.size, rightToLeft: rtl\)/);
+  assert.match(platformScreen, /EdgeControlsPlacement\.nearest\([\s\S]*rightToLeft: direction == \.rightToLeft/);
+  assert.match(platformScreen, /onMove: \{ moveEdgeControls\(to: edgeCorner\.next\) \}/);
+  assert.ok(platformScreen.includes('accessibilityValue: "Position: \\(edgeCorner.accessibilityLabel)"'));
+  assert.match(platformScreen, /var accessibilityValue: String\? = nil/);
+  assert.match(platformScreen, /accessibilityAction\(named: "Move to next corner"\)/);
+});
+
+test('QF-ACCESS music dock exposes current play state to assistive controls', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  const play = body(dock, 'private var playButton:', '\n    private var closeButton:');
+  assert.match(play, /accessibilityValue\(state\.playing \? "Playing" : "Paused"\)/);
+  assert.match(play, /accessibilityHint\(state\.playing \? "Double-tap to pause" : "Double-tap to play"\)/);
+});
+
+test('dock skips block overlapping commands and restart the existing inspection task', () => {
+  const send = body(platformScreen, 'private func playerCommand(', 'private func refreshDock()');
+  assert.match(send, /dockState\?\.token == token,[\s\S]*dockSkipPhase == \.ready[\s\S]*dockSkipPhase = \.sending[\s\S]*await model\.playerAction/);
+  assert.match(send, /dockSkipPhase = result == "ok" \? \.refreshing : \.ready\s*dockRefreshRevision &\+= 1/);
+  assert.ok(platformScreen.includes('.task(id: DockRefreshKey(phase: scenePhase, revision: dockRefreshRevision))'));
+  const poll = body(platformScreen, 'private func refreshDock()', 'private var queuePanel');
+  assert.match(poll, /await model\.musicState\(\)[\s\S]*revision == dockRefreshRevision, dockSkipPhase != \.sending[\s\S]*dockState = state\s*dockSkipPhase = \.ready/);
+  const expand = body(platformScreen, '.onChange(of: session.isMinimized)', '.onChange(of: scenePhase)');
+  assert.match(expand, /dockState = nil\s*dockSkipPhase = \.ready\s*dockRefreshRevision &\+= 1/);
+});
+
+test('stalled dock skips have a foreground deadline bound to the original request', () => {
+  const recovery = body(platformScreen, 'private func recoverStalledSkip(', 'private func refreshDock()');
+  assert.ok(platformScreen.includes('let request = scenePhase == .active ? pendingSkip : nil'));
+  assert.match(platformScreen, /\.task\(id: request\) \{\s*if let request \{ await recoverStalledSkip\(request\)/);
+  assert.ok(platformScreen.includes('DockSkipRequest(owner: ObjectIdentifier(model), generation: generation)'));
+  const checks = body(recovery, 'try await Task.sleep(for: .seconds(4))', 'dockRefreshRevision &+= 1');
+  for (const condition of ['!Task.isCancelled', 'pendingSkip == request', 'dockSkipPhase != .ready',
+    'scenePhase == .active', 'session.isMinimized', 'ObjectIdentifier(model) == request.owner',
+    'session.platform?.id == platform.id', 'session.playbackSnapshot.generation == request.generation']) {
+    assert.ok(checks.includes(condition), condition);
+  }
+  assert.match(recovery, /dockRefreshRevision &\+= 1\s*pendingSkip = nil\s*dockSkipPhase = \.ready\s*expand\(\)/);
+  assert.doesNotMatch(recovery, /playerAction|playerCommand/);
+});
+
+test('skip deadlines are cleared on failure, fresh state, expansion and account release', () => {
+  for (const [start, end] of [
+    ['private func playerCommand(', 'private func recoverStalledSkip('],
+    ['private func refreshDock()', 'private var queuePanel'],
+    ['.onChange(of: session.isMinimized)', '.onChange(of: scenePhase)'],
+    ['private func releaseAccountStore(', 'private var musicProvider']
+  ]) assert.ok(body(platformScreen, start, end).includes('pendingSkip = nil'), start);
+});
+
+test('compact music skips respect provider availability and track ownership', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  const compact = body(dock, 'if transport == .menu', 'let layout = window.stacked');
+  assert.match(compact, /Menu \{[\s\S]*skipActions[\s\S]*Button\("Close music player"/);
+  assert.match(compact, /transport == \.full[\s\S]*disabled\(!state.previous\)\s*playButton[\s\S]*disabled\(!state.next\)/);
+  assert.ok(compact.includes('.contextMenu { skipActions }'));
+  assert.ok(compact.includes('.accessibilityActions { skipActions }'));
+  for (const action of ['previous', 'next']) {
+    const branch = body(dock, 'if state.' + action + ' {', '\n        }');
+    assert.ok(branch.includes('command(.' + action + ', 0, state.token)'));
+  }
+});
+
+test('a retired music slider cannot display or commit a different track’s drag', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  assert.ok(dock.includes('dragToken == state.token ? (drag ?? state.position) : state.position'));
+  assert.match(dock, /if !editing, let drag, let dragToken, dragToken == state.token \{\s*command\(\.seek, drag, dragToken\)/);
+});
+
+test('hiding the music slider discards unfinished seeking', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  assert.match(dock, /\.onChange\(of: showsProgress && state.seekable\)[^{]*\{ _, visible in\s*if !visible \{ drag = nil; dragToken = nil \}/);
+});
+
+test('QF-ACCESS music seek control exposes a spoken time range', () => {
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  const seek = body(dock, 'Slider(value:', '\n                    } else {');
+  assert.match(seek, /accessibilityLabel\("Playback position"\)/);
+  assert.match(seek, /accessibilityValue\(/);
+  assert.match(seek, /NowPlayingFormat\.time\(min\(safePosition, state\.duration\)\)/);
+  assert.match(seek, /NowPlayingFormat\.time\(state\.duration\)/);
+});
+
+test('QF-LAYOUT footer label visibility is shared with platform reservations', () => {
+  assert.match(footerMetrics, /static func showsLabels\(dynamicTypeIsAccessibilitySize: Bool, compactHeight: Bool\)/);
+  assert.match(footer, /UnifiedFooterMetrics\.showsLabels\(/);
+  assert.match(platformScreen, /let footerShowsLabels = UnifiedFooterMetrics\.showsLabels\(/);
+  for (const view of [footer, platformScreen]) {
+    assert.match(view, /UnifiedFooterMetrics\.showsLabels\(\s*dynamicTypeIsAccessibilitySize: dynamicTypeSize\.isAccessibilitySize,\s*compactHeight: verticalSizeClass == \.compact/);
+  }
+});
+
+test('video drag and snap use the same content column on both sides of an iPad sidebar', () => {
+  const engine = read('QuietFeed/Web/MediaPlaybackEngine.swift');
+  assert.ok(engine.includes('leading: margin + (rightToLeft ? 0 : sidebar)'));
+  assert.ok(engine.includes('trailing: margin + (rightToLeft ? sidebar : 0)'));
+  assert.ok(platformScreen.includes('let midX = (window.insets.leading + bounds.width - window.insets.trailing) / 2'));
+  assert.match(platformScreen, /landing\.x < midX\s*:\s*landing\.x > midX/);
+});
+
+test('QF-LAYOUT footer badges follow semantic layout direction', () => {
+  const metrics = footerMetrics;
+  assert.match(metrics, /static func badgeOffset\(rightToLeft: Bool\)/);
+  assert.match(footer, /layoutDirection == \.rightToLeft \? \.topLeading : \.topTrailing/);
+  assert.match(footer, /badgeOffset\(\s*rightToLeft: layoutDirection == \.rightToLeft/);
+});
+
+test('QF-ACCESS footer badges are announced as unread counts', () => {
+  assert.match(footer, /accessibilityValue\(spokenBadgeValue\)/);
+  assert.match(footer, /return badge > 99 \? "99 or more unread" : "\\\(badge\) unread"/);
+});
+
+test('expansion from Home or the mini-player requests focus once on the active provider', () => {
+  const change = body(platformScreen, '.onChange(of: session.isMinimized)', '.onChange(of: scenePhase)');
+  assert.match(change, /if !minimized \{[\s\S]*session\.platform\?\.id == platform\.id, scenePhase == \.active,\s*model\?\.isVideoFullscreen != true, !showSearch \{\s*closeFocusRequest &\+= 1/);
+  assert.equal(platformScreen.split('closeFocusRequest &+= 1').length, 2);
+  assert.equal(platformScreen.split('closeFocusRequest: closeFocusRequest').length, 3);
+});
+
+test('standard and immersive controls attach expansion focus to Close', () => {
+  const primitives = read('QuietFeed/Theme/Primitives.swift');
+  const modifier = body(primitives, 'struct ProviderCloseFocus:', 'struct WebTopBar:');
+  assert.ok(modifier.includes('.accessibilityFocused($focused)'));
+  assert.ok(modifier.includes('.onChange(of: request) { focused = true }'));
+  assert.match(primitives, /crystalHeaderButton\("Close [^\n]*action: onClose\)\s*\.modifier\(ProviderCloseFocus\(request: closeFocusRequest\)\)/);
+  const floating = body(platformScreen, 'private struct FloatingControls:', 'private func button(');
+  assert.match(floating, /button\("xmark", label: "Close [\s\S]*\.modifier\(ProviderCloseFocus\(request: closeFocusRequest\)\)/);
+});
+
+test('QF-ACCESS restored music dock moves focus to recovered controls', () => {
+  const method = body(platformScreen, 'private func adoptRestoredMusicDock()', '\n    private func expand()');
+  const dock = body(platformScreen, 'private struct MusicDock: View', '\n/// Back for YouTube');
+  assert.match(dock, /\.accessibilityLabel\("Music controls"\)\s*\.accessibilityFocused\(\$transportFocused\)/);
+  assert.match(body(dock, 'private var playButton:', 'private var closeButton:'), /\.accessibilityFocused\(\$transportFocused\)/);
+  assert.match(dock, /\.onAppear \{ transportFocused = true \}/);
+  assert.doesNotMatch(method, /videoMiniFocused|closeFocusRequest/);
+});
+
+test('music restoration offers manual controls and an independent fallback for hung requests', () => {
+  const controls = body(platformScreen, 'private func restoringMusicControls(', 'private func expireMusicRestore()');
+  assert.match(controls, /Button\(action: expand\)/);
+  assert.match(controls, /Button\(action: close\)/);
+  assert.match(controls, /\.accessibilityAction\(named: "Close music player"\)/);
+  assert.match(platformScreen, /restoringMusicControls\(width: window\.dock\.width\)\s*\.task\(id: restoreKey\) \{ await adoptRestoredMusicDock\(\) \}\s*\.task\(id: restoreKey\) \{ await expireMusicRestore\(\) \}/);
+  const timeout = body(platformScreen, 'private func expireMusicRestore()', 'private func adoptRestoredMusicDock()');
+  assert.match(timeout, /guard let key = restoreKey[\s\S]*Task\.sleep\(for: RestoredMusicDockPolicy\.foregroundTimeout\)[\s\S]*guard !Task\.isCancelled, restoreKey == key else \{ return \}\s*expand\(\)/);
+  assert.doesNotMatch(timeout, /musicState\(|playerCommand\(/);
+});
+
+test('restored music rejects stale results before showing controls or expanding', () => {
+  const key = body(platformScreen, 'private var restoreKey:', 'private func restoringMusicControls(');
+  assert.match(key, /scenePhase == \.active, session\.isMinimized, dockState == nil,\s*session\.platform\?\.id == platform\.id/);
+  assert.match(key, /owner: model\.map \{ ObjectIdentifier\(\$0\) \},\s*generation: session\.playbackSnapshot\.generation/);
+  const method = body(platformScreen, 'private func adoptRestoredMusicDock()', '\n    private func expand()');
+  assert.match(method, /!Task\.isCancelled && restoreKey == key/);
+  assert.match(method, /await owner\.musicState\(\)\s*guard stillRestoring\(\), model === owner else \{ return \}\s*if let state \{\s*dockState = state/);
+  assert.match(method, /if stillRestoring\(\), RestoredMusicDockPolicy\.shouldExpand/);
 });
 
 test('QF-237 session restoration resolves and persists the exact account before opening', () => {

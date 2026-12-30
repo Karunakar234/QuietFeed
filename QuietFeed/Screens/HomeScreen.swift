@@ -202,7 +202,7 @@ struct HomeScreen: View {
     /// (Reduce Visual Effects), whose platform sits elsewhere; the track then keeps its shallow curve.
     private var heroRim: [CGPoint]? {
         #if os(iOS)
-        liveWhale && !reducedEffects ? SapphireRimProjection.frontArc(aspect: 1.3) : nil
+        liveWhale && !reducedEffects ? SapphireRimProjection.frontArc(aspect: SapphireRimProjection.aspect) : nil
         #else
         nil
         #endif
@@ -218,23 +218,29 @@ struct HomeScreen: View {
             .accessibilityAddTraits(.isHeader)
     }
 
+    #if os(iOS)
+    private var heroKind: SapphireHeroKind {
+        switch channel {
+        case .all: .whale
+        case .watch: .cinema
+        case .listen: .headphones
+        case .social: .conversation
+        }
+    }
+    #endif
+
     @ViewBuilder private func heroArtwork(_ item: PlaybackHistoryItem?) -> some View {
         #if os(iOS)
-        if liveWhale, channel == .watch,
-           let scene = SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") {
-            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse, exhibit: scene)
-                .aspectRatio(1.3, contentMode: .fit)
+        if liveWhale {
+            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse,
+                              kind: heroKind, thumbnail: channel == .watch ? item?.thumbnailURL : nil)
+                .aspectRatio(SapphireRimProjection.aspect, contentMode: .fit)
                 .clipped()
-        } else if liveWhale && channel == .listen {
-            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse, headphones: true)
-                .aspectRatio(1.3, contentMode: .fit)
-                .clipped()
-        } else if liveWhale {
-            SapphireHeroScene(active: session.platform == nil && preview3D == nil, pulse: heroPulse)
-                .aspectRatio(1.3, contentMode: .fit)
-                .clipped()
+                .sensoryFeedback(.selection, trigger: channel)
         } else {
-            cinematicWhale
+            SapphireStillHero(kind: heroKind)
+                .aspectRatio(SapphireRimProjection.aspect, contentMode: .fit)
+                .clipped()
         }
         #else
         cinematicWhale
@@ -244,10 +250,46 @@ struct HomeScreen: View {
     #if os(iOS)
     private func presentHeroPreview(_ item: PlaybackHistoryItem?) {
         preview3D = SapphirePreview(title: item?.title ?? "Sapphire", artwork: "SapphireHero",
-                                    thumbnail: item?.thumbnailURL, whale: true, headphones: channel == .listen,
-                                    exhibit: channel == .watch ? SapphireExhibit(item?.platformID ?? channelApps.first?.id ?? "") : nil)
+                                    thumbnail: item?.thumbnailURL, whale: channel == .all,
+                                    headphones: channel == .listen, heroKind: heroKind)
     }
     #endif
+
+    @ViewBuilder private func highlightOptions(_ item: PlaybackHistoryItem?) -> some View {
+        if let item, selectedTime(item) != nil {
+            Button("Reset resume position", systemImage: "arrow.counterclockwise") {
+                pendingResume = nil
+            }
+        }
+        #if os(iOS)
+        Button("3D Preview", systemImage: "cube.transparent") {
+            presentHeroPreview(item)
+        }
+        Toggle("Live 3D scenes", isOn: $liveWhale)
+        #endif
+        Button("Collapse highlights", systemImage: "chevron.up") { highlightsCollapsed = true }
+    }
+
+    private func launchHighlight(_ item: PlaybackHistoryItem?) {
+        heroPulse += 1
+        if let item {
+            openHistory(item, start: selectedTime(item))
+            pendingResume = nil
+        }
+        else if let first = channelApps.first { open(first) }
+        else { showPlatforms = true }
+    }
+
+    private func heroLaunchIcon(resuming: Bool) -> some View {
+        Image(systemName: resuming ? "play.fill" : "arrow.up.right")
+            .font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
+            .frame(width: 48, height: 48)
+            .background(LinearGradient(colors: [Color(red: 0.01, green: 0.42, blue: 1), Color(red: 0.02, green: 0.14, blue: 0.81)], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+            .background(.thinMaterial, in: Circle().inset(by: -5))
+            .overlay { Circle().inset(by: -5).stroke(AngularGradient(colors: [.white, .cyan, .white, .pink.opacity(0.55), .white], center: .center), lineWidth: 1.5) }
+            .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
+            .shadow(color: ObsidianGlass.restrainedShadow, radius: 6)
+    }
 
     private func heroContent(_ item: PlaybackHistoryItem?) -> some View {
         let arrangement = viewport.tablet
@@ -284,27 +326,24 @@ struct HomeScreen: View {
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {
-                    Button {
-                        heroPulse += 1
-                        if let item {
-                            openHistory(item, start: selectedTime(item))
-                            pendingResume = nil
+                    Group {
+                        if item == nil {
+                            Menu {
+                                highlightOptions(nil)
+                            } label: {
+                                heroLaunchIcon(resuming: false)
+                            } primaryAction: {
+                                launchHighlight(nil)
+                            }
+                            .menuIndicator(.hidden)
+                            .accessibilityHint("Touch and hold for highlight options")
+                        } else {
+                            Button { launchHighlight(item) } label: { heroLaunchIcon(resuming: true) }
                         }
-                        else if let first = channelApps.first { open(first) }
-                        else { showPlatforms = true }
-                    } label: {
-                        Image(systemName: item == nil ? "arrow.up.right" : "play.fill")
-                            .font(.system(size: 23, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: 54, height: 54)
-                            .background(LinearGradient(colors: [Color.blue, Color(red: 0.04, green: 0.18, blue: 0.86), ObsidianGlass.cyan], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
-                            .background(.thinMaterial, in: Circle().inset(by: -5))
-                            .overlay { Circle().inset(by: -5).stroke(AngularGradient(colors: [.white, .cyan, .white, .pink.opacity(0.55), .white], center: .center), lineWidth: 1.5) }
-                            .overlay { Circle().strokeBorder(.white, lineWidth: 2) }
-                            .shadow(color: ObsidianGlass.restrainedShadow, radius: 6)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(item.map { "Resume " + $0.title } ?? ("Open " + (channelApps.first?.name ?? "app settings"))))
-                    .padding(.trailing, 44).padding(.bottom, 16)
+                    .padding(.trailing, 24).padding(.bottom, 7)
                 }
                 .padding(.horizontal, viewport.mode == .stacked ? -homePadding : 0)
                 .padding(.top, isSearchPresented || viewport.mode != .stacked ? 0 : -14)
@@ -316,8 +355,8 @@ struct HomeScreen: View {
                     // steps down and the last resort wraps to two lines.
                     let title = item?.title ?? String(localized: "Sapphire")
                     ViewThatFits(in: .horizontal) {
-                        featuredTitle(title, .largeTitle, lines: 1)
-                        featuredTitle(title, .title, lines: 1)
+                        featuredTitle(title, item == nil ? .title : .largeTitle, lines: 1)
+                        if item != nil { featuredTitle(title, .title, lines: 1) }
                         featuredTitle(title, .title2, lines: 1)
                         featuredTitle(title, .title2, lines: 2)
                     }
@@ -342,7 +381,7 @@ struct HomeScreen: View {
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                Spacer(minLength: 2)
+                Spacer(minLength: item == nil ? 60 : 2)
                 if let item {
                     let saved = watchLaterItems.contains { $0.canonicalKey == item.contentKey }
                     Button {
@@ -357,29 +396,21 @@ struct HomeScreen: View {
                     }
                     .accessibilityLabel(saved ? "Open Watch Later" : "Add to Watch Later")
                 }
-                Menu {
-                    if let item, selectedTime(item) != nil {
-                        Button("Reset resume position", systemImage: "arrow.counterclockwise") {
-                            pendingResume = nil
-                        }
+                if item != nil {
+                    Menu {
+                        highlightOptions(item)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 19))
+                            .frame(width: Layout.minTap, height: Layout.minTap)
+                            .contentShape(Rectangle())
                     }
-                    #if os(iOS)
-                    Button("3D Preview", systemImage: "cube.transparent") {
-                        presentHeroPreview(item)
-                    }
-                    Toggle("Live 3D scenes", isOn: $liveWhale)
-                    #endif
-                    Button("Collapse highlights", systemImage: "chevron.up") { highlightsCollapsed = true }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 19))
-                        .frame(width: Layout.minTap, height: Layout.minTap)
-                        .contentShape(Rectangle())
+                    .accessibilityLabel("Highlight options")
                 }
-                .accessibilityLabel("Highlight options")
             }
             .foregroundStyle(ObsidianGlass.primaryText)
-            .padding(.leading, viewport.tablet ? 24 : 4).padding(.top, viewport.tablet ? 0 : -10)
+            .padding(.leading, viewport.tablet ? 24 : 7)
+            .padding(.top, viewport.tablet ? 0 : (item == nil && viewport.mode == .stacked ? -24 : -10))
             .padding(.trailing, viewport.tablet ? viewport.heroWidth : 0)
             .padding(.bottom, viewport.phoneWide ? 8 : 0)
         }
@@ -421,6 +452,7 @@ struct HomeScreen: View {
         }
         .padding(4)
         .obsidianGlassSurface(cornerRadius: 26)
+        .overlay { Capsule().strokeBorder(.white.opacity(0.72), lineWidth: 1).allowsHitTesting(false) }
         .contentShape(Rectangle())
         .padding(.bottom, 6)
     }
@@ -454,8 +486,9 @@ struct HomeScreen: View {
                                 Capsule().fill(ObsidianGlass.cyan)
                             } else {
                                 Capsule()
-                                    .fill(LinearGradient(colors: [ObsidianGlass.electricBlue, ObsidianGlass.cyan,
-                                                                ObsidianGlass.electricBlue],
+                                    .fill(LinearGradient(colors: [Color(red: 0.02, green: 0.42, blue: 1),
+                                                                Color(red: 0.02, green: 0.18, blue: 0.83),
+                                                                Color(red: 0, green: 0.35, blue: 0.98)],
                                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                                     .overlay {
                                         Capsule().strokeBorder(SpatialCard.spectrum, lineWidth: 1.2)

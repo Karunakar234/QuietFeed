@@ -66,6 +66,10 @@ import AVFAudio
         #expect(delays.reduce(.zero, +) < .seconds(5))
         #expect(PlaybackContinuity.AttemptResult(scriptResult: "playing") == .playing)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: "rejected").shouldRetry)
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "timedOut") == .timedOut)
+        #expect(PlaybackContinuity.AttemptResult(scriptResult: "pending") == .pending)
+        #expect(!PlaybackContinuity.AttemptResult.timedOut.shouldRetry)
+        #expect(!PlaybackContinuity.AttemptResult.pending.shouldRetry)
         #expect(!PlaybackContinuity.AttemptResult(scriptResult: "unavailable").shouldRetry)
         #expect(PlaybackContinuity.AttemptResult(scriptResult: "superseded") == .superseded)
         #expect(!PlaybackContinuity.AttemptResult(scriptResult: "superseded").shouldRetry)
@@ -94,6 +98,9 @@ import AVFAudio
 
     @Test func restoredMusicDockUsesABoundedPollAndSafeExpandFallback() {
         #expect(RestoredMusicDockPolicy.maxAttempts == 5)
+        let retryBudget = RestoredMusicDockPolicy.retryDelayMilliseconds * (RestoredMusicDockPolicy.maxAttempts - 1)
+        #expect(RestoredMusicDockPolicy.foregroundTimeout > Duration.milliseconds(retryBudget))
+        #expect(RestoredMusicDockPolicy.foregroundTimeout == .seconds(4))
         #expect(RestoredMusicDockPolicy.retryDelayMilliseconds == 600)
         #expect(RestoredMusicDockPolicy.shouldPoll(attempt: 0, minimized: true, hasState: false))
         #expect(RestoredMusicDockPolicy.shouldPoll(attempt: 4, minimized: true, hasState: false))

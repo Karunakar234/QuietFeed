@@ -16,7 +16,7 @@ function media(el, {paused = true, src = 'blob:https://music.youtube.com/1', end
                     playOutcome = 'resolve'} = {}) {
   const state = {paused, plays: 0};
   Object.defineProperty(el, 'paused', {get: () => state.paused});
-  Object.defineProperty(el, 'currentSrc', {get: () => src});
+  Object.defineProperty(el, 'currentSrc', {configurable: true, get: () => src});
   Object.defineProperty(el, 'ended', {get: () => ended});
   Object.defineProperty(el, 'muted', {get: () => muted});
   Object.defineProperty(el, 'error', {get: () => null});
@@ -27,7 +27,104 @@ function media(el, {paused = true, src = 'blob:https://music.youtube.com/1', end
   };
   return state;
 }
-const run = w => w.eval('(async function(){' + script + '})')();
+const run = (w, attempt = 0, recoveryID = 'first') =>
+  w.eval('(async function(recoveryID, attempt, hasRetry){' + script + '})')(recoveryID, attempt, attempt < 2);
+
+for (const [scenario, expected] of [
+  ['paused', 'timedOut'], ['buffering', 'pending'], ['changed source', 'superseded'],
+  ['navigation', 'superseded'], ['competing player', 'superseded']
+]) {
+  test(`unsettled play stops waiting without a retry when ${scenario}`, async () => {
+    const w = page('<audio></audio>');
+    try {
+      const el = w.document.querySelector('audio');
+      const state = media(el);
+      let expire, rejectLate, cleared;
+      w.setTimeout = (callback, delay) => {
+        assert.equal(delay, 4000);
+        expire = callback;
+        return 42;
+      };
+      w.clearTimeout = id => { cleared = id; };
+      el.play = () => new Promise((_, reject) => { state.plays++; rejectLate = reject; });
+      const result = run(w);
+      if (scenario === 'buffering') state.paused = false;
+      if (scenario === 'changed source') Object.defineProperty(el, 'currentSrc', {value: 'blob:new'});
+      if (scenario === 'navigation') w.history.pushState({}, '', '/watch?v=new');
+      if (scenario === 'competing player') media(w.document.body.appendChild(w.document.createElement('video')));
+      expire();
+      assert.equal(await result, expected);
+      assert.equal(cleared, 42);
+      rejectLate(new Error('late refusal'));
+      await Promise.resolve();
+      assert.equal(await run(w, 1), 'superseded');
+      assert.equal(state.plays, 1);
+    } finally { w.close(); }
+  });
+}
+
+test('prompt play success and rejection both cancel the deadline', async () => {
+  for (const playOutcome of ['resolve', 'reject']) {
+    const w = page('<video></video>');
+    try {
+      media(w.document.querySelector('video'), {playOutcome});
+      let cleared;
+      w.setTimeout = () => 12;
+      w.clearTimeout = id => { cleared = id; };
+      assert.equal(await run(w), playOutcome === 'resolve' ? 'playing' : 'rejected');
+      assert.equal(cleared, 12);
+    } finally { w.close(); }
+  }
+});
+
+test('the last rejection leaves no retry for a fourth play request', async () => {
+  const w = page('<audio></audio>');
+  try {
+    const state = media(w.document.querySelector('audio'), {playOutcome: 'reject'});
+    for (let i = 0; i < 3; i++) assert.equal(await run(w, i), 'rejected');
+    assert.equal(await run(w, 3), 'superseded');
+    assert.equal(state.plays, 3);
+  } finally { w.close(); }
+});
+
+for (const change of ['element', 'source', 'navigation', 'competing player', 'missing player', 'new recovery']) {
+  test(`never retries a rejected play after a change in ${change}`, async () => {
+    const w = page('<video></video>');
+    try {
+      const el = w.document.querySelector('video');
+      const original = media(el, {playOutcome: 'reject'});
+      assert.equal(await run(w), 'rejected');
+      let replacement;
+      if (change === 'element' || change === 'competing player') {
+        const other = w.document.createElement('video');
+        replacement = media(other);
+        w.document.body.append(other);
+      }
+      if (change === 'element' || change === 'missing player') el.remove();
+      if (change === 'source') Object.defineProperty(el, 'currentSrc', {value: 'blob:other'});
+      if (change === 'navigation') w.history.pushState({}, '', '/watch?v=new');
+      if (change === 'new recovery') assert.equal(await run(w, 0, 'second'), 'rejected');
+      assert.equal(await run(w, 1), 'superseded');
+      assert.equal(original.plays, change === 'new recovery' ? 2 : 1);
+      if (replacement) assert.equal(replacement.plays, 0);
+    } finally { w.close(); }
+  });
+}
+
+test('only consecutive retries can resume the original player', async () => {
+  const w = page('<audio></audio>');
+  try {
+    const el = w.document.querySelector('audio');
+    const state = media(el, {playOutcome: 'reject'});
+    assert.equal(await run(w), 'rejected');
+    assert.equal(await run(w, 2), 'superseded');
+    assert.equal(await run(w, 1), 'rejected');
+    el.play = async () => { state.paused = false; };
+    assert.equal(await run(w, 2), 'playing');
+    assert.equal(await run(w, 2), 'superseded');
+    assert.equal(state.plays, 2);
+  } finally { w.close(); }
+});
 
 for (const change of ['detach', 'replace source', 'navigate', 'add competing player', 'hide']) {
  for (const rejected of [false, true]) {

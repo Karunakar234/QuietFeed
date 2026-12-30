@@ -12,6 +12,114 @@
 - **Swift stores:** compiled with Swift 5.10. Their test files ran with the Testing macros replaced by plain functions: 41 functions, 165 checks, 0 failures. `everySupportedPlatformExistsAndHasAnHTTPSHome` was left out because it needs the app bundle.
 - **Not run:** Xcode build, SwiftUI/WebKit type-checking, the real Swift Testing suite, simulator, device, live sites.
 
+## Instagram feed card containment (2026-12-29)
+
+Full Node suite on macOS at working changes based on `33311f0`: 2136/2136 passed. The new `instagram-cards.test.js` covers card and frame styling, frame detection, pixel-width fitting without a loop, overflow resets, exclusions, dynamic insertion and the bounds audit. jsdom has no layout, so rects are stubbed. No Xcode build, simulator or device run.
+
+## Stalled interruption recovery (2026-12-29)
+
+All 2,137 JavaScript tests passed with no skips via npm test in Tests/js. The 103 focused checks also passed, including six new tests covering unresolved play promises, stale players and timer cleanup. git diff --check passed. Swift assertions and iPhone scenarios remain unrun.
+
+## Interruption retries (2026-12-29)
+
+97 checks passed across playback continuity, native ownership, bundled scripts and Sapphire Home. Eight new script tests exercise replacement, navigation, invalid retries and successful recovery. No iOS build or device test ran.
+
+## Music dock restoration (2026-12-29)
+
+89 checks passed across native ownership, playback continuity, Sapphire Home and bundled scripts. Source checks cover task independence, controls and session guards. The Swift timing assertions and device scenarios remain unrun.
+
+## Stalled music skips (2026-12-29)
+
+Linux working changes based on `2cddda7`. All 88 Node checks passed with zero skips across native-ownership, playback-continuity, sapphire-home and bundled-scripts. The timer checks inspect Swift source. Xcode and device timing checks remain pending.
+
+## Music dock refresh after skips (2026-12-29)
+
+Linux working changes based on `ce67b2c`. Node ran search-media-bridge, native-ownership, playback-continuity and bundled-scripts. All 919 passed with zero skips. Swift checks inspect source. Native execution and live playback remain pending.
+
+## Seeking across track changes (2026-12-29)
+
+Linux, working changes based on `00b6a26`. Both stale seek fixtures failed before the fix and passed afterward. Node ran search-media-bridge, native-ownership, playback-continuity and bundled-scripts with 918 passed, zero failed or skipped. Swift coverage is source-only. Live iPhone testing is pending.
+
+## Compact music controls (2026-12-29)
+
+Linux working changes based on `24c0499`. All 84 Node checks across native-ownership, sapphire-home, playback-continuity and bundled-scripts passed, with no skips. Dock checks inspect source. Swift boundary tests and device checks remain pending.
+
+## Mini-player navigation clearance (2026-12-29)
+
+Linux working changes based on `4223899`. All 82 Node checks in native-ownership, sapphire-home, playback-continuity and bundled-scripts passed with zero failures or skips. Layout checks inspect source. Swift geometry tests and iPad visual checks are pending.
+
+## Expansion focus (2026-12-29)
+
+Linux working changes based on `48b0e33`. Node ran native-ownership, sapphire-home, playback-continuity and bundled-scripts. All 81 passed with zero failures or skips. Focus checks inspect Swift source. Xcode and live VoiceOver checks remain pending.
+
+## Accessible restored music focus (2026-12-29)
+
+Linux, working changes based on `3e57b34`. The native-ownership, playback-continuity and bundled-scripts Node suites passed 40/40 with zero failures or skips. The dock checks inspect Swift source. Native compilation and VoiceOver recovery remain pending.
+
+## Accessible immersive corner state (2026-12-29)
+
+The edge-to-edge Close control now announces its current semantic corner in addition to exposing the “Move to next corner” action. Source-level coverage added; native VoiceOver execution remains pending.
+
+## QF-247 background media eligibility recheck (2026-12-29)
+
+Background resume now rechecks that the retained media element is still connected to the current document and is not hidden, inert, preview-marked, or ad-marked before resuming. Added source-level coverage; physical background/provider testing remains pending.
+
+## QF-247 background navigation ownership (2026-12-29)
+
+The background resume completion is now bound to the page URL captured at background entry. If navigation occurs while the page-side handoff is resolving, QuietFeed does not activate audio or unpause the replacement page. Source-level coverage added; physical background/navigation testing remains pending.
+
+## QF-247 single-owner background handoff (2026-12-29)
+
+Background playback now resumes only one validated media owner. If multiple retained media elements survive the background snapshot, the handoff fails closed instead of restarting competing or hidden players. Added source-level coverage; physical background/audio-route testing remains pending.
+
+## Accessible footer unread counts (2026-12-29)
+
+Unified footer buttons now announce visible notification badges as “N unread” (or “99 or more unread”) while keeping the badge artwork hidden from the accessibility tree to avoid duplicate announcements. The native-ownership JavaScript suite covers the source contract; native VoiceOver execution remains pending.
+
+## RTL footer badge placement (2026-12-29)
+
+Unified footer badges now mirror to semantic top-leading in RTL while retaining top-trailing in LTR. Added metric and source-level coverage; native RTL visual verification remains pending.
+
+## Shared footer label policy (2026-12-29)
+
+Footer rendering and PlatformScreen mini-player/layout reservations now use the same label-visibility policy for accessibility text size and compact-height windows. Added native metric coverage; native simulator/Split View visual verification remains pending.
+
+## Accessible immersive navigation repositioning (2026-12-29)
+
+The edge-to-edge Close control now exposes the same “Move to next corner” accessibility action as the mini-player, so VoiceOver and Switch Control can reposition immersive navigation without relying on drag or a context menu. The native-ownership JavaScript suite covers the source contract; device accessibility execution remains pending.
+
+## RTL immersive navigation controls (2026-12-29)
+
+Edge-to-edge Close/Back controls now map semantic leading/trailing positions to the correct physical side in RTL, including drag snapping and persisted corners. Added native geometry coverage and a source-level ownership assertion; device RTL verification remains pending.
+
+## RTL semantic mini-player corners (2026-12-29)
+
+Persisted mini-player corners now interpret leading/trailing according to the current layout direction. RTL placement and drag selection use the trailing physical side for “leading,” while LTR behavior is unchanged. The native-ownership JavaScript suite covers the source contract; RTL device verification remains pending.
+
+## Persistent accessible mini-player position (2026-12-29)
+
+Mini-player corner changes now persist per provider and restore on the next visit, for both drag and the VoiceOver “Move to next corner” action. The native-ownership JavaScript suite covers the persistence contract; native lifecycle and accessibility execution remain pending.
+
+## Accessible music seek time (2026-12-29)
+
+The music dock seek control now reports the current position and total duration as a spoken range while preserving the existing token-validated seek command. The native-ownership JavaScript suite covers the source contract; native VoiceOver/device execution remains pending.
+
+## QF-247 final failure ownership guard (2026-12-29)
+
+Interruption recovery now rechecks parking, active-tab handoff, interruption state, generation and URL before publishing the final resume failure/paused state. The native-ownership JavaScript suite covers both the post-play and final-failure guards; physical interruption testing remains pending.
+
+## Accessible music transport state (2026-12-29)
+
+The music dock Play/Pause control now reports Playing or Paused and gives the matching activation hint to assistive technologies. The native-ownership JavaScript suite covers the source contract; native VoiceOver execution remains pending.
+
+## Accessible mini-player corner control (2026-12-29)
+
+The floating video mini-player now exposes its current corner and a VoiceOver action to move clockwise through all four corners, preserving the existing drag behavior for touch users. The native-ownership JavaScript suite passed 14/14. Native UI execution and VoiceOver device verification remain pending.
+
+## QF-247 post-play tab-handoff guard (2026-12-29)
+
+Added a build-free native ownership regression asserting that asynchronous interruption recovery rechecks parking, active-tab handoff, a new interruption, generation and URL after page-side play returns. The native-ownership JavaScript suite passed 13/13. Native Swift/device execution remains pending.
+
 ## RTL sidebar mini-player geometry (2026-12-29)
 
 Added source-level coverage for the iPad/sidebar mini-player in both reading directions. RTL now keeps the mini-player inside the trailing content column instead of mirroring it across the sidebar. The new native test is not executed in this Linux workspace; git diff --check passed.

@@ -48,7 +48,12 @@ const press = button => {
   if (!shown(button) || button.closest('form') || button.form) return null;
   if (button.matches('a') && (button.origin!==location.origin || button.hasAttribute('download') ||
       (button.target && button.target!=='_self'))) return null;
-  if (button.getAttribute('aria-selected')!=='true' && button.getAttribute('aria-expanded')!=='true') button.click();
+  if (button.getAttribute('aria-selected')!=='true' && button.getAttribute('aria-expanded')!=='true') {
+    // The player can reuse its video and metadata during a skip. Retire the
+    // previous slider token before dispatching the provider click.
+    if (service==='youtube_music' && (action==='previous' || action==='next')) invalidate();
+    button.click();
+  }
   return 'ok';
 };
 // Navigation can discard a playlist edit. Some providers expose only a dialog

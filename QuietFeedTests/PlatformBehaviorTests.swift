@@ -885,6 +885,17 @@ import UIKit
         }
     }
 
+    @Test func rtlMapsSemanticLeadingToThePhysicalTrailingEdge() {
+        let rtlLeading = EdgeControlsPlacement.center(
+            .init(isTop: true, isLeading: true), in: bounds, rightToLeft: true
+        )
+        #expect(rtlLeading.x > bounds.width / 2)
+        let snapped = EdgeControlsPlacement.nearest(
+            to: CGPoint(x: 20, y: 100), in: bounds, rightToLeft: true
+        )
+        #expect(snapped == .init(isTop: true, isLeading: false))
+    }
+
     @Test func nextCornerCyclesClockwiseThroughAllFour() {
         var corner = EdgeControlsPlacement.Corner()
         var seen: [String] = []

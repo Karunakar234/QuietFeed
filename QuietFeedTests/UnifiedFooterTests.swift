@@ -12,6 +12,13 @@ import Testing
         #expect(UnifiedFooterMetrics.cornerRadius(showsLabels: false) == 27)
     }
 
+    @Test func labelPolicyIsSharedByFooterAndLayoutReservations() {
+        #expect(UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: false, compactHeight: false))
+        #expect(!UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: false, compactHeight: true))
+        #expect(!UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: true, compactHeight: false))
+        #expect(!UnifiedFooterMetrics.showsLabels(dynamicTypeIsAccessibilitySize: true, compactHeight: true))
+    }
+
     @Test func widthUsesSharedMarginsAndMaximumAcrossDeviceClasses() {
         #expect(UnifiedFooterMetrics.width(availableWidth: 320) == 296)
         #expect(UnifiedFooterMetrics.width(availableWidth: 393) == 369)
@@ -50,5 +57,11 @@ import Testing
         #expect(UnifiedFooterMetrics.badgeMinimumSize == 18)
         #expect(UnifiedFooterMetrics.badgeOffset.width == 12)
         #expect(UnifiedFooterMetrics.badgeOffset.height == -7)
+    }
+
+    @Test func badgeOffsetMirrorsForRtlWithoutChangingVerticalPlacement() {
+        #expect(UnifiedFooterMetrics.badgeOffset(rightToLeft: false).width == 12)
+        #expect(UnifiedFooterMetrics.badgeOffset(rightToLeft: true).width == -12)
+        #expect(UnifiedFooterMetrics.badgeOffset(rightToLeft: true).height == -7)
     }
 }

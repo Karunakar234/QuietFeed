@@ -48,6 +48,7 @@ struct PlatformScreen: View {
     /// Set when in-window fullscreen turned a portrait screen to landscape, so exit undoes only that.
     @State private var rotatedForFullscreen = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var miniCorner = MiniCorner()
     /// The edge-to-edge Back/Close pill's corner, remembered per platform (QF-SOCIAL-005).
     @State private var edgeCorner = EdgeControlsPlacement.Corner()
@@ -121,14 +122,23 @@ struct PlatformScreen: View {
     @State private var videoQueue: [QueuedVideo] = []
     @State private var playerNotice: String?
     @State private var dockState: WebModel.MusicState?
+    private enum DockSkipPhase { case ready, sending, refreshing }
+    @State private var dockSkipPhase = DockSkipPhase.ready
+    private struct DockSkipRequest: Equatable {
+        let id = UUID()
+        let owner: ObjectIdentifier
+        let generation: Int
+    }
+    @State private var pendingSkip: DockSkipRequest?
+    @State private var dockRefreshRevision = 0
+    private struct DockRefreshKey: Equatable {
+        let phase: ScenePhase
+        let revision: Int
+    }
     @State private var miniPlayerExplanation: String?
     @State private var showLoginMethods = false
-    @AccessibilityFocusState private var accessibilityFocus: BrowserAccessibilityFocus?
-
-    private enum BrowserAccessibilityFocus: Hashable {
-        case browserControls
-        case miniPlayer
-    }
+    @AccessibilityFocusState private var videoMiniFocused: Bool
+    @State private var closeFocusRequest = 0
 
     private struct SaveFeedback {
         let kind: BannerKind
@@ -140,6 +150,35 @@ struct PlatformScreen: View {
     private struct MiniCorner: Equatable {
         var isTop = false
         var isLeading = false
+
+        init(isTop: Bool = false, isLeading: Bool = false) {
+            self.isTop = isTop
+            self.isLeading = isLeading
+        }
+
+        init(rawValue: String?) {
+            self.init(
+                isTop: rawValue?.hasPrefix("top") == true,
+                isLeading: rawValue?.hasSuffix("leading") == true
+            )
+        }
+
+        var rawValue: String {
+            "\(isTop ? "top" : "bottom")-\(isLeading ? "leading" : "trailing")"
+        }
+
+        var next: MiniCorner {
+            switch (isTop, isLeading) {
+            case (true, true): return MiniCorner(isTop: true, isLeading: false)
+            case (true, false): return MiniCorner(isTop: false, isLeading: false)
+            case (false, false): return MiniCorner(isTop: false, isLeading: true)
+            case (false, true): return MiniCorner(isTop: true, isLeading: true)
+            }
+        }
+
+        var accessibilityLabel: String {
+            "\(isTop ? "Top" : "Bottom") \(isLeading ? "leading" : "trailing")"
+        }
     }
 
     /// The platform switches enabled on the Filters screen.
@@ -166,6 +205,9 @@ struct PlatformScreen: View {
     /// Hide header keeps its original meaning (the site's own top bar follows scrolling).
     static let edgeToEdgePlatformIDs: Set<String> = ["instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin"]
     static func immersiveDefaultsKey(_ platformID: String) -> String { "immersiveLayout.\(platformID)" }
+    private static func miniCornerDefaultsKey(_ platformID: String) -> String {
+        "miniPlayerCorner.\(platformID)"
+    }
     /// Immersive only where the provider offers it and the person chose it; otherwise the capsule.
     static func usesImmersiveLayout(platformID: String, prefersImmersive: Bool) -> Bool {
         prefersImmersive && edgeToEdgePlatformIDs.contains(platformID)
@@ -339,11 +381,15 @@ struct PlatformScreen: View {
     /// The draggable floating Close control for edge-to-edge sites (kept out of `body` so it type-checks quickly).
     private var edgeControls: some View {
         GeometryReader { area in
-            let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size)
+            let rtl = direction == .rightToLeft
+            let rest = EdgeControlsPlacement.center(shownEdgeCorner, in: area.size, rightToLeft: rtl)
             FloatingControls(
                 platformName: platform.name,
                 accent: PlatformAccentProvider.color(for: platform.id),
                 onClose: { close() },
+                closeFocusRequest: closeFocusRequest,
+                onMove: { moveEdgeControls(to: edgeCorner.next) },
+                accessibilityValue: "Position: \(edgeCorner.accessibilityLabel)",
                 closeMenu: AnyView(edgePageActions)
             )
             .position(x: rest.x + edgeDrag.width, y: rest.y + edgeDrag.height)
@@ -354,7 +400,9 @@ struct PlatformScreen: View {
                     .onEnded { value in
                         let landing = CGPoint(x: rest.x + value.predictedEndTranslation.width,
                                               y: rest.y + value.predictedEndTranslation.height)
-                        moveEdgeControls(to: EdgeControlsPlacement.nearest(to: landing, in: area.size))
+                        moveEdgeControls(to: EdgeControlsPlacement.nearest(
+                            to: landing, in: area.size, rightToLeft: direction == .rightToLeft
+                        ))
                     }
             )
         }
@@ -632,7 +680,10 @@ struct PlatformScreen: View {
             let reelControlsVisible = isFacebookReels && (reelControlsShown || voiceOverEnabled || switchControlEnabled)
                 && !minimized && !videoFullscreen && scenePhase == .active
             let docked = minimized && musicProvider
-            let footerShowsLabels = !dynamicTypeSize.isAccessibilitySize && geo.size.height >= geo.size.width
+            let footerShowsLabels = UnifiedFooterMetrics.showsLabels(
+                dynamicTypeIsAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
+                compactHeight: verticalSizeClass == .compact
+            )
             let window = MiniPlayerLayout.Window(
                 bounds: geo.size,
                 keyboard: isKeyboardVisible,
@@ -774,7 +825,6 @@ struct PlatformScreen: View {
                                 facebookHeaderStack(availableHeight: geo.size.height)
                             } else {
                                 browserTopBar(availableHeight: geo.size.height)
-                                    .accessibilityFocused($accessibilityFocus, equals: .browserControls)
                             }
                         }
                         .padding(.top, floatingHeaderTopInset)
@@ -951,8 +1001,14 @@ struct PlatformScreen: View {
                    height: docked ? window.dock.height : (minimized ? miniSize.height : geo.size.height))
             .overlay {
                 if docked, let dockState {
+                    let request = scenePhase == .active ? pendingSkip : nil
                     MusicDock(state: dockState, platformID: platform.id, window: window, expand: expand, close: close, command: playerCommand)
-                        .task(id: scenePhase) { await refreshDock() }
+                        .task(id: request) {
+                            if let request { await recoverStalledSkip(request) }
+                        }
+                        .task(id: DockRefreshKey(phase: scenePhase, revision: dockRefreshRevision)) {
+                            await refreshDock()
+                        }
                 }
             }
             .background(minimized ? Theme.color.bg : .clear)
@@ -964,9 +1020,15 @@ struct PlatformScreen: View {
                 } else if minimized { glassEdge(cornerRadius: Radius.md) }
             }
             .shadow(color: minimized ? Shadow.pop.color : .clear, radius: Shadow.pop.radius, y: Shadow.pop.y)
-            // A restored dock waits briefly for its track (adoptRestoredMusicDock). Until then show
-            // nothing rather than a clipped slice of the page; audio is unaffected.
+            // Hide the clipped provider page while keeping the recovery controls interactive.
             .opacity(docked && dockState == nil ? 0 : 1)
+            .overlay {
+                if docked && dockState == nil {
+                    restoringMusicControls(width: window.dock.width)
+                        .task(id: restoreKey) { await adoptRestoredMusicDock() }
+                        .task(id: restoreKey) { await expireMusicRestore() }
+                }
+            }
             .position(docked
                       ? window.dockCenter
                       : minimized
@@ -1028,6 +1090,8 @@ struct PlatformScreen: View {
             )
             edgeCorner = EdgeControlsPlacement.Corner(
                 rawValue: UserDefaults.standard.string(forKey: EdgeControlsPlacement.defaultsKey(platform.id)))
+            miniCorner = MiniCorner(
+                rawValue: UserDefaults.standard.string(forKey: Self.miniCornerDefaultsKey(platform.id)))
             // While the Time Promise door is open the page waits; it loads once a time is chosen.
             if !isHeldByPromise { start() }
             // A page kept from earlier still has the mode it loaded with; apply the current one now.
@@ -1060,6 +1124,9 @@ struct PlatformScreen: View {
             model?.updateRules(filtersPaused ? [] : ruleStore.enabledRules(for: platform.id, toggles: toggles))
         }, done: { close() }))
         .modifier(ApprovedChannelsPageModifier(model: model))
+        .onChange(of: miniCorner) { _, corner in
+            UserDefaults.standard.set(corner.rawValue, forKey: Self.miniCornerDefaultsKey(platform.id))
+        }
         // Facebook's own top bar is hidden only while QuietFeed's Facebook header replaces it.
         .onChange(of: isEdgeToEdge, initial: true) { _, edgeToEdge in
             model?.setFacebookHeaderReplaced(edgeToEdge)
@@ -1104,15 +1171,20 @@ struct PlatformScreen: View {
         .onChange(of: model?.isPictureInPictureActive ?? false) { _, active in
             session.setPictureInPicture(active)
         }
-        // Music restored into the dock after another provider closes (PlayerSession.close) arrives
-        // already minimized, without the track state the dock needs for its controls.
-        .task(id: session.isMinimized) { await adoptRestoredMusicDock() }
         .onChange(of: session.isMinimized) { _, minimized in
             // Reopening the active platform from Home expands through PlayerSession rather than
             // this view's tap handler. Always restore the page on every expansion path.
             if !minimized {
                 dockState = nil
+                dockSkipPhase = .ready
+                dockRefreshRevision &+= 1
+                pendingSkip = nil
                 if !musicProvider { model?.setMiniPlayerMode(false) }
+                // The expanded view is mounted now, including when Home reopened the provider.
+                if session.platform?.id == platform.id, scenePhase == .active,
+                   model?.isVideoFullscreen != true, !showSearch {
+                    closeFocusRequest &+= 1
+                }
             }
         }
         .onChange(of: scenePhase) { previous, phase in
@@ -1292,6 +1364,7 @@ struct PlatformScreen: View {
             hasProviderSignInRoute: ProviderSignInRoute.url(for: platform.id) != nil,
             showsForward: model?.canGoForward ?? false,
             onClose: { close() },
+            closeFocusRequest: closeFocusRequest,
             onPost: { showQuickPost = true },
             onMinimize: { minimize() },
             onPictureInPicture: pictureInPictureAction,
@@ -1513,6 +1586,10 @@ struct PlatformScreen: View {
 
     private func releaseAccountStore(_ id: UUID) {
         guard model?.dataStoreID == id else { return }
+        pendingSkip = nil
+        dockSkipPhase = .ready
+        dockRefreshRevision &+= 1
+        dockState = nil
         model?.shutdown()
         model = nil
         session.releaseActiveDataStore(id)
@@ -1586,26 +1663,67 @@ struct PlatformScreen: View {
     private func playerCommand(_ action: WebModel.PlayerAction, _ value: Double = 0, _ token: String = "") {
         guard let model else { return }
         let generation = session.playbackSnapshot.generation
+        let revision = dockRefreshRevision
+        let fromDock = !token.isEmpty
+        let skipsTrack = fromDock && (action == .previous || action == .next)
         Task { @MainActor in
             guard session.playbackSnapshot.generation == generation, self.model === model else { return }
+            if fromDock {
+                guard session.isMinimized, dockState?.token == token,
+                      revision == dockRefreshRevision, dockSkipPhase == .ready else { return }
+                if skipsTrack {
+                    dockSkipPhase = .sending
+                    pendingSkip = DockSkipRequest(owner: ObjectIdentifier(model), generation: generation)
+                }
+            }
             let result = await model.playerAction(action, value: value, token: token)
             guard session.playbackSnapshot.generation == generation, self.model === model else { return }
+            if fromDock {
+                guard session.isMinimized, revision == dockRefreshRevision else { return }
+                if skipsTrack {
+                    // Restart the existing poll immediately. Never replay an old tap on the new track.
+                    dockSkipPhase = result == "ok" ? .refreshing : .ready
+                    dockRefreshRevision &+= 1
+                    if result != "ok" { pendingSkip = nil }
+                }
+                guard dockState?.token == token else { return }
+            }
             if result != "ok" {
                 playerNotice = "This control is unavailable on the current page. Open the provider’s player or library and try again."
             }
         }
     }
 
+    // One foreground deadline covers both the provider click and the first fresh inspection.
+    // Neither WebKit call is guaranteed to return, so the poll's miss count alone is insufficient.
+    private func recoverStalledSkip(_ request: DockSkipRequest) async {
+        do { try await Task.sleep(for: .seconds(4)) } catch { return }
+        guard !Task.isCancelled, pendingSkip == request, dockSkipPhase != .ready,
+              scenePhase == .active, session.isMinimized,
+              let model, ObjectIdentifier(model) == request.owner,
+              session.platform?.id == platform.id,
+              session.playbackSnapshot.generation == request.generation else { return }
+        // Invalidate both outstanding callbacks before changing presentation.
+        dockRefreshRevision &+= 1
+        pendingSkip = nil
+        dockSkipPhase = .ready
+        expand()
+    }
+
     private func refreshDock() async {
         guard let model, scenePhase == .active else { return }
         let generation = session.playbackSnapshot.generation
+        let revision = dockRefreshRevision
         var misses = 0
         while !Task.isCancelled && session.isMinimized && scenePhase == .active {
             let state = await model.musicState()
             guard !Task.isCancelled, self.model === model, session.isMinimized,
+                  revision == dockRefreshRevision, dockSkipPhase != .sending, scenePhase == .active,
                   session.playbackSnapshot.generation == generation else { return }
             if let state {
                 dockState = state
+                dockSkipPhase = .ready
+                pendingSkip = nil
                 misses = 0
             } else {
                 misses += 1
@@ -1700,34 +1818,88 @@ struct PlatformScreen: View {
                 showSearch = false
                 miniControlsShown = false
                 updatePlayerPresentation { session.minimize(ifVideoEligible: true) }
-                accessibilityFocus = .miniPlayer
+                videoMiniFocused = true
             } else {
                 miniPlayerExplanation = "Start an eligible video before minimizing. The current page has stayed open."
             }
         }
     }
 
+    private struct RestoreKey: Equatable {
+        let owner: ObjectIdentifier?
+        let generation: Int
+    }
+
+    private var restoreKey: RestoreKey? {
+        guard scenePhase == .active, session.isMinimized, dockState == nil,
+              session.platform?.id == platform.id else { return nil }
+        return RestoreKey(owner: model.map { ObjectIdentifier($0) },
+                          generation: session.playbackSnapshot.generation)
+    }
+
+    private func restoringMusicControls(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            Button(action: expand) {
+                HStack {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").accessibilityHidden(true)
+                    if width >= 260 {
+                        Text("Opening music controls").font(.subheadline).lineLimit(2)
+                        ProgressView().accessibilityHidden(true)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Expand \(platform.name)")
+            .accessibilityValue("Opening music controls")
+            .accessibilityAction(named: "Close music player") { close() }
+            if width >= 2 * Layout.minTap {
+                Button(action: close) {
+                    Image(systemName: "xmark").frame(width: Layout.minTap, height: Layout.minTap)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Close music player")
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ObsidianGlass.primaryText)
+        .modifier(MusicDockSurface(accent: PlatformAccentProvider.color(for: platform.id)))
+    }
+
+    // A separate task can still expand the page if WebKit never returns from musicState().
+    private func expireMusicRestore() async {
+        guard let key = restoreKey else { return }
+        do { try await Task.sleep(for: RestoredMusicDockPolicy.foregroundTimeout) } catch { return }
+        guard !Task.isCancelled, restoreKey == key else { return }
+        expand()
+    }
+
     /// Fills in the dock for music that `PlayerSession` restored straight into the mini-player.
     /// Bounded: if the player never reports a track, open the page instead of leaving a dock
     /// with no controls, matching "Shrink to Mini Player", which also requires a track.
     private func adoptRestoredMusicDock() async {
-        guard musicProvider, session.isMinimized, dockState == nil else { return }
+        guard musicProvider, let key = restoreKey else { return }
+        func stillRestoring() -> Bool {
+            !Task.isCancelled && restoreKey == key
+        }
         for attempt in 0..<RestoredMusicDockPolicy.maxAttempts {
             if attempt > 0 {
                 do {
                     try await Task.sleep(for: .milliseconds(RestoredMusicDockPolicy.retryDelayMilliseconds))
                 } catch { return }
             }
-            guard RestoredMusicDockPolicy.shouldPoll(
+            guard stillRestoring(), RestoredMusicDockPolicy.shouldPoll(
                 attempt: attempt, minimized: session.isMinimized, hasState: dockState != nil
             ) else { return }
-            if let state = await model?.musicState() {
-                guard session.isMinimized, dockState == nil else { return }
+            guard let owner = model else { continue }
+            let state = await owner.musicState()
+            guard stillRestoring(), model === owner else { return }
+            if let state {
                 dockState = state
                 return
             }
         }
-        if RestoredMusicDockPolicy.shouldExpand(
+        if stillRestoring(), RestoredMusicDockPolicy.shouldExpand(
             minimized: session.isMinimized, hasState: dockState != nil, taskCancelled: Task.isCancelled
         ) {
             expand()
@@ -1737,7 +1909,6 @@ struct PlatformScreen: View {
     private func expand() {
         if !musicProvider { model?.setMiniPlayerMode(false) }
         updatePlayerPresentation { session.expand() }
-        accessibilityFocus = .browserControls
     }
 
     private func updatePlayerPresentation(_ update: () -> Void) {
@@ -1905,10 +2076,19 @@ struct PlatformScreen: View {
             .buttonStyle(.plain)
             .accessibilityElement()
             .accessibilityLabel("\(platform.name) video mini player")
-            .accessibilityHint("Double-tap to show controls. Drag to reposition.")
+            .accessibilityValue("Position: \(miniCorner.accessibilityLabel)")
+            .accessibilityHint("Double-tap to show controls. Use Move to next corner to reposition.")
             .accessibilityAction(named: "Expand") { expand() }
             .accessibilityAction(named: "Close") { close() }
-            .accessibilityFocused($accessibilityFocus, equals: .miniPlayer)
+            .accessibilityAction(named: "Move to next corner") {
+                let update = { miniCorner = miniCorner.next }
+                if reduceMotion {
+                    update()
+                } else {
+                    withAnimation(Motion.gentle, update)
+                }
+            }
+            .accessibilityFocused($videoMiniFocused)
 
             if miniControlsShown {
                 if size.width >= 148 {
@@ -1996,7 +2176,10 @@ struct PlatformScreen: View {
         let insets = window.insets
         let halfWidth = window.video.width / 2
         let halfHeight = window.video.height / 2
-        let x = miniCorner.isLeading ? insets.leading + halfWidth : bounds.width - insets.trailing - halfWidth
+        let leadingIsLeft = direction == .leftToRight
+        let x = miniCorner.isLeading == leadingIsLeft
+            ? insets.leading + halfWidth
+            : bounds.width - insets.trailing - halfWidth
         let y = miniCorner.isTop ? insets.top + halfHeight : bounds.height - insets.bottom - halfHeight
         return MiniPlayerLayout.clampedCenter(
             CGPoint(x: x + offset.width, y: y + offset.height),
@@ -2024,9 +2207,12 @@ struct PlatformScreen: View {
                     dragging: value.predictedEndTranslation
                 )
                 let settle = {
+                    let midX = (window.insets.leading + bounds.width - window.insets.trailing) / 2
                     let midY = (window.insets.top + bounds.height - window.insets.bottom) / 2
                     miniCorner = MiniCorner(isTop: landing.y < midY,
-                                            isLeading: landing.x < bounds.width / 2)
+                                            isLeading: direction == .leftToRight
+                                                ? landing.x < midX
+                                                : landing.x > midX)
                     miniDrag = .zero
                 }
                 if reduceMotion {
@@ -3059,6 +3245,9 @@ private struct FloatingControls: View {
     /// The platform's own colour, tinted into the glass so each app's controls carry it.
     var accent: Color? = nil
     let onClose: () -> Void
+    var closeFocusRequest = 0
+    var onMove: (() -> Void)? = nil
+    var accessibilityValue: String? = nil
     /// Offered as a long-press on Close when QuietFeed's capsule (and its page actions) is not shown.
     var closeMenu: AnyView? = nil
 
@@ -3068,6 +3257,11 @@ private struct FloatingControls: View {
                 button("xmark", label: "Close \(platformName)", action: onClose)
                     .contextMenu { if let closeMenu { closeMenu } }
                     .accessibilityHint(closeMenu == nil ? "" : "Touch and hold for page actions")
+                    .accessibilityValue(accessibilityValue ?? "")
+                    .modifier(ProviderCloseFocus(request: closeFocusRequest))
+                    .accessibilityAction(named: "Move to next corner") {
+                        onMove?()
+                    }
             }
         }
         .padding(.vertical, Space.s4)
@@ -3122,6 +3316,9 @@ enum EdgeControlsPlacement {
             self.init(isTop: rawValue?.hasPrefix("bottom") != true, isLeading: rawValue?.hasSuffix("trailing") != true)
         }
         var rawValue: String { (isTop ? "top" : "bottom") + "-" + (isLeading ? "leading" : "trailing") }
+        var accessibilityLabel: String {
+            "\(isTop ? "Top" : "Bottom") \(isLeading ? "leading" : "trailing")"
+        }
         /// Clockwise, for the menu action and VoiceOver: top leading, top trailing, bottom trailing, bottom leading.
         var next: Corner {
             switch (isTop, isLeading) {
@@ -3141,18 +3338,24 @@ enum EdgeControlsPlacement {
 
     static func defaultsKey(_ platformID: String) -> String { "edgeControlsCorner.\(platformID)" }
 
-    static func center(_ corner: Corner, in bounds: CGSize) -> CGPoint {
-        CGPoint(x: corner.isLeading ? margin + size.width / 2 : bounds.width - margin - size.width / 2,
-                y: corner.isTop ? size.height / 2 : bounds.height - bottomClearance - size.height / 2)
+    static func center(_ corner: Corner, in bounds: CGSize, rightToLeft: Bool = false) -> CGPoint {
+        let physicalLeading = rightToLeft ? !corner.isLeading : corner.isLeading
+        return CGPoint(x: physicalLeading ? margin + size.width / 2 : bounds.width - margin - size.width / 2,
+                       y: corner.isTop ? size.height / 2 : bounds.height - bottomClearance - size.height / 2)
     }
 
-    static func nearest(to point: CGPoint, in bounds: CGSize) -> Corner {
-        Corner(isTop: point.y < bounds.height / 2, isLeading: point.x < bounds.width / 2)
+    static func nearest(to point: CGPoint, in bounds: CGSize, rightToLeft: Bool = false) -> Corner {
+        let physicalLeading = point.x < bounds.width / 2
+        return Corner(
+            isTop: point.y < bounds.height / 2,
+            isLeading: rightToLeft ? !physicalLeading : physicalLeading
+        )
     }
 }
 
 /// A compact remote for the existing provider page. No alternate audio source.
 private struct MusicDock: View {
+    @AccessibilityFocusState private var transportFocused: Bool
     let state: WebModel.MusicState
     let platformID: String
     let window: MiniPlayerLayout.Window
@@ -3165,28 +3368,45 @@ private struct MusicDock: View {
     private var providerAccent: Color { PlatformAccentProvider.color(for: platformID) }
 
     private var safePosition: Double {
-        let value = drag ?? state.position
+        let value = dragToken == state.token ? (drag ?? state.position) : state.position
         return value.isFinite ? max(0, value) : 0
+    }
+
+    private var showsProgress: Bool {
+        state.duration.isFinite && state.duration > 0 && !window.compact && !window.besideFooter
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if window.dock.width < 3 * Layout.minTap {
+            let transport = MiniPlayerLayout.CompactTransport(width: window.dock.width)
+            if transport == .menu {
                 Menu {
                     Button("Expand music", action: expand)
                     Button(state.playing ? "Pause" : "Play") { command(.toggle, 0, state.token) }
+                    skipActions
                     Button("Close music player", action: close)
                 } label: {
                     Image(systemName: "ellipsis.circle").frame(width: Layout.minTap, height: Layout.minTap)
                 }
                 .accessibilityLabel("Music controls")
+                .accessibilityFocused($transportFocused)
             } else if window.compact {
                 HStack(spacing: 0) {
                     Button(action: expand) {
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
                             .frame(width: Layout.minTap, height: Layout.minTap)
                     }.accessibilityLabel("Expand \(state.title), \(state.artist)")
-                    playButton
+                    if transport == .full {
+                        control("backward.fill", "Previous track", .previous).disabled(!state.previous)
+                        playButton
+                        control("forward.fill", "Next track", .next).disabled(!state.next)
+                    } else if state.previous || state.next {
+                        playButton
+                            .contextMenu { skipActions }
+                            .accessibilityActions { skipActions }
+                    } else {
+                        playButton
+                    }
                     closeButton
                 }
             } else {
@@ -3209,14 +3429,14 @@ private struct MusicDock: View {
                     }
                 }
             }
-            if state.duration.isFinite && state.duration > 0 && !window.compact && !window.besideFooter {
+            if showsProgress {
                 HStack(spacing: 8) {
                     if window.showsTimes { Text(NowPlayingFormat.time(min(safePosition, state.duration))) }
                     if state.seekable {
                         Slider(value: Binding(get: { min(safePosition, state.duration) },
                                               set: { drag = $0; dragToken = state.token }),
                                in: 0...state.duration) { editing in
-                            if !editing, let drag, let dragToken {
+                            if !editing, let drag, let dragToken, dragToken == state.token {
                                 command(.seek, drag, dragToken)
                                 self.drag = nil
                                 self.dragToken = nil
@@ -3224,6 +3444,9 @@ private struct MusicDock: View {
                         }
                         .id(state.token)
                         .accessibilityLabel("Playback position")
+                        .accessibilityValue(
+                            "\(NowPlayingFormat.time(min(safePosition, state.duration))) of \(NowPlayingFormat.time(state.duration))"
+                        )
                     } else {
                         ProgressView(value: min(safePosition / state.duration, 1))
                     }
@@ -3237,8 +3460,20 @@ private struct MusicDock: View {
         .padding(.horizontal, window.compact ? 0 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(MusicDockSurface(accent: providerAccent))
+        .onAppear { transportFocused = true }
         .onChange(of: state.token) { _, _ in drag = nil; dragToken = nil }
-        .onChange(of: window.compact) { _, _ in drag = nil; dragToken = nil }
+        .onChange(of: showsProgress && state.seekable) { _, visible in
+            if !visible { drag = nil; dragToken = nil }
+        }
+    }
+
+    @ViewBuilder private var skipActions: some View {
+        if state.previous {
+            Button("Previous track") { command(.previous, 0, state.token) }
+        }
+        if state.next {
+            Button("Next track") { command(.next, 0, state.token) }
+        }
     }
 
     /// Single-row docks show the ribbon waveform: inline when wide, otherwise behind the track text so all
@@ -3298,6 +3533,9 @@ private struct MusicDock: View {
         control(state.playing ? "pause.fill" : "play.fill", state.playing ? "Pause" : "Play", .toggle)
             .foregroundStyle(.white)
             .background(ObsidianGlass.cyan.gradient, in: Circle())
+            .accessibilityValue(state.playing ? "Playing" : "Paused")
+            .accessibilityHint(state.playing ? "Double-tap to pause" : "Double-tap to play")
+            .accessibilityFocused($transportFocused)
     }
 
     private var closeButton: some View {
