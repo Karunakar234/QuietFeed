@@ -533,104 +533,7 @@ struct PlatformScreen: View {
 
     var body: some View {
         // Split into pieces so the compiler can type-check the long modifier chain.
-        withLifecycle(playerSurface)
-            .overlay { queueCountdown }
-            .onChange(of: model?.queueCompletion) { _, token in
-                pendingNext = nil
-                guard let token, let model, let page = model.currentURL,
-                      let link = WatchLaterLinkValidator.validate(page, platforms: [platform]),
-                      link.hasStableContentID else { return }
-                let current = WebModel.QueueCard(id: link.canonicalKey,
-                    title: SavedVideoTitle.pageTitle(model.webView?.title, platformName: "YouTube") ?? "Current video",
-                    url: link.url)
-                guard let next = queueRepeat.next(in: videoQueue, current: current) else { return }
-                let request = QueueAdvance(token: token, owner: ObjectIdentifier(model),
-                    generation: session.playbackSnapshot.generation, page: page, next: next,
-                    current: current, mode: queueRepeat)
-                guard canShowNext(request) else { return }
-                queueSeconds = 5
-                pendingNext = request
-            }
-            .onChange(of: pendingNext.map { canShowNext($0) } ?? false) { _, valid in
-                if !valid { pendingNext = nil }
-            }
-            .background(PlatformSheetsPresenter(
-                showQuickPost: $showQuickPost,
-                showAccounts: $showAccounts,
-                showDiagnostics: $showDiagnostics,
-                showFilters: $showFilters,
-                filtersPaused: filtersPaused,
-                platform: platform,
-                setting: settings.first { $0.platformID == platform.id },
-                diagnosticsSummary: diagnosticsSummary,
-                healthReport: healthReport,
-                healthModel: model,
-                recoveryHint: PlatformHealthReport.recoveryHint(online: connectivity.isOnline,
-                    entries: model?.diagnosticsSnapshot.entries ?? []),
-                releaseAccountStore: releaseAccountStore,
-                authStatus: model?.authStatus ?? .unknown,
-                onSignIn: { showLoginMethods = true },
-                onOpenInSafari: openInSafari
-            ))
-            .sheet(isPresented: $showResultFilters) {
-                if let model, let owner = model.dataStoreID, let page = model.youtubeResultsPage {
-                    YouTubeResultBrowser(model: model, platform: platform, owner: owner, page: page,
-                                         includeShorts: filtersPaused || toggles["hide_shorts"] == false,
-                                         queue: $videoQueue)
-                        .id(owner)
-                }
-            }
-            .onChange(of: model?.currentURL) { _, _ in showResultFilters = false }
-            .sheet(isPresented: $showCreators) {
-                if let model, let owner = model.dataStoreID {
-                    YouTubeCreatorsPanel(model: model, owner: owner).id(owner)
-                }
-            }
-            .sheet(isPresented: $showQueue, onDismiss: {
-                queueRequest = nil
-                queueCards = []
-                queueHint = nil
-            }) { queuePanel }
-            #if os(iOS) && canImport(AVKit)
-            .sheet(item: $airPlayRequest) { request in
-                NavigationStack {
-                    VStack(spacing: Space.s16) {
-                        if canOfferAirPlay, session.playbackSnapshot.generation == request.generation,
-                           model?.currentURL == request.url {
-                            QuietFeedVideoRoutePicker()
-                                .frame(width: 64, height: 64)
-                            Text("Choose an AirPlay display")
-                                .font(.headline)
-                            Text("Video requires a compatible receiver and provider permission. In a car, select a display only when safe to do so.")
-                                .font(.footnote)
-                                .foregroundStyle(Theme.color.textMuted)
-                                .multilineTextAlignment(.center)
-                        } else {
-                            Text("Playback changed. Reopen AirPlay from the current video.")
-                                .font(.footnote)
-                        }
-                    }
-                    .padding(Space.s24)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background { ObsidianGlassBackground() }
-                    .navigationTitle("AirPlay")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { airPlayRequest = nil }
-                    } }
-                }
-            }
-            .onChange(of: model?.currentURL) { _, _ in airPlayRequest = nil }
-            .onChange(of: session.playbackSnapshot.generation) { _, _ in airPlayRequest = nil }
-            #endif
-            .sheet(isPresented: $showWatchControls) {
-                if let model {
-                    YouTubeWatchControls(model: model)
-                        .presentationDetents([.medium, .large])
-                }
-            }
-            .onChange(of: model?.currentURL) { _, _ in showWatchControls = false }
-            .onChange(of: session.playbackSnapshot.generation) { _, _ in showWatchControls = false }
+        withYouTubeTools(withLifecycle(playerSurface).overlay { queueCountdown })
             .confirmationDialog("Playback Speed", isPresented: $showSpeed, titleVisibility: .visible) {
                 ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { speed in
                     Button(String(format: "%g×", speed)) { playerCommand(.speed, speed) }
@@ -1141,6 +1044,108 @@ struct PlatformScreen: View {
     }
 
     /// Loading, parking, and the playback and connectivity events the page reacts to.
+    /// Queue, result-browser, creator, AirPlay and watch-control presentation, split from `body`
+    /// so the compiler can type-check the long modifier chain. Modifier order is unchanged.
+    private func withYouTubeTools(_ content: some View) -> some View {
+        content
+            .onChange(of: model?.queueCompletion) { _, token in
+                pendingNext = nil
+                guard let token, let model, let page = model.currentURL,
+                      let link = WatchLaterLinkValidator.validate(page, platforms: [platform]),
+                      link.hasStableContentID else { return }
+                let current = WebModel.QueueCard(id: link.canonicalKey,
+                    title: SavedVideoTitle.pageTitle(model.webView?.title, platformName: "YouTube") ?? "Current video",
+                    url: link.url)
+                guard let next = queueRepeat.next(in: videoQueue, current: current) else { return }
+                let request = QueueAdvance(token: token, owner: ObjectIdentifier(model),
+                    generation: session.playbackSnapshot.generation, page: page, next: next,
+                    current: current, mode: queueRepeat)
+                guard canShowNext(request) else { return }
+                queueSeconds = 5
+                pendingNext = request
+            }
+            .onChange(of: pendingNext.map { canShowNext($0) } ?? false) { _, valid in
+                if !valid { pendingNext = nil }
+            }
+            .background(PlatformSheetsPresenter(
+                showQuickPost: $showQuickPost,
+                showAccounts: $showAccounts,
+                showDiagnostics: $showDiagnostics,
+                showFilters: $showFilters,
+                filtersPaused: filtersPaused,
+                platform: platform,
+                setting: settings.first { $0.platformID == platform.id },
+                diagnosticsSummary: diagnosticsSummary,
+                healthReport: healthReport,
+                healthModel: model,
+                recoveryHint: PlatformHealthReport.recoveryHint(online: connectivity.isOnline,
+                    entries: model?.diagnosticsSnapshot.entries ?? []),
+                releaseAccountStore: releaseAccountStore,
+                authStatus: model?.authStatus ?? .unknown,
+                onSignIn: { showLoginMethods = true },
+                onOpenInSafari: openInSafari
+            ))
+            .sheet(isPresented: $showResultFilters) {
+                if let model, let owner = model.dataStoreID, let page = model.youtubeResultsPage {
+                    YouTubeResultBrowser(model: model, platform: platform, owner: owner, page: page,
+                                         includeShorts: filtersPaused || toggles["hide_shorts"] == false,
+                                         queue: $videoQueue)
+                        .id(owner)
+                }
+            }
+            .onChange(of: model?.currentURL) { _, _ in showResultFilters = false }
+            .sheet(isPresented: $showCreators) {
+                if let model, let owner = model.dataStoreID {
+                    YouTubeCreatorsPanel(model: model, owner: owner).id(owner)
+                }
+            }
+            .sheet(isPresented: $showQueue, onDismiss: {
+                queueRequest = nil
+                queueCards = []
+                queueHint = nil
+            }) { queuePanel }
+            #if os(iOS) && canImport(AVKit)
+            .sheet(item: $airPlayRequest) { request in
+                NavigationStack {
+                    VStack(spacing: Space.s16) {
+                        if canOfferAirPlay, session.playbackSnapshot.generation == request.generation,
+                           model?.currentURL == request.url {
+                            QuietFeedVideoRoutePicker()
+                                .frame(width: 64, height: 64)
+                            Text("Choose an AirPlay display")
+                                .font(.headline)
+                            Text("Video requires a compatible receiver and provider permission. In a car, select a display only when safe to do so.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.color.textMuted)
+                                .multilineTextAlignment(.center)
+                        } else {
+                            Text("Playback changed. Reopen AirPlay from the current video.")
+                                .font(.footnote)
+                        }
+                    }
+                    .padding(Space.s24)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { ObsidianGlassBackground() }
+                    .navigationTitle("AirPlay")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { airPlayRequest = nil }
+                    } }
+                }
+            }
+            .onChange(of: model?.currentURL) { _, _ in airPlayRequest = nil }
+            .onChange(of: session.playbackSnapshot.generation) { _, _ in airPlayRequest = nil }
+            #endif
+            .sheet(isPresented: $showWatchControls) {
+                if let model {
+                    YouTubeWatchControls(model: model)
+                        .presentationDetents([.medium, .large])
+                }
+            }
+            .onChange(of: model?.currentURL) { _, _ in showWatchControls = false }
+            .onChange(of: session.playbackSnapshot.generation) { _, _ in showWatchControls = false }
+    }
+
     private func withLifecycle(_ content: some View) -> some View {
         content
         #if os(iOS)
