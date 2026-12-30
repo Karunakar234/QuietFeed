@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-247 background media eligibility recheck (2026-12-29)
+
+Background resume now rechecks that the retained media element is still connected to the current document and is not hidden, inert, preview-marked, or ad-marked before resuming. Added source-level coverage; physical background/provider testing remains pending.
+
 ## QF-247 background navigation ownership (2026-12-29)
 
 The background resume completion is now bound to the page URL captured at background entry. If navigation occurs while the page-side handoff is resolving, QuietFeed does not activate audio or unpause the replacement page. Source-level coverage added; physical background/navigation testing remains pending.

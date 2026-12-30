@@ -1,5 +1,9 @@
 # Project State
 
+## QF-247 background media eligibility recheck (2026-12-29)
+
+The background handoff now fails closed for detached, hidden, inert, preview, and ad-marked media, preventing stale provider elements from being resumed after a transition.
+
 ## QF-247 background navigation ownership (2026-12-29)
 
 Background resume now verifies the original page URL again in the native completion callback, preventing a successful old-page result from activating audio after navigation.

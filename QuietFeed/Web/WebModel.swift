@@ -2288,6 +2288,8 @@ final class WebModel: NSObject {
             if (previous.mini !== window.__quietFeedMiniVideo || previous.mini?.invalidated) return;
             if (previous.twitchStream && (media.loop ||
                 media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting'))) return;
+            if (!media.isConnected || media.ownerDocument !== document ||
+                media.closest('[hidden],[inert],[aria-hidden="true"],[data-preview="true"],[data-testid="preview"],.ad-showing,.ad-interrupting')) return;
             if (previous.url !== location.href || previous.source !== media.currentSrc || media.ended || media.error ||
                 media.muted || media.volume <= 0) return;
             candidates.push({media: media, previous: previous});
