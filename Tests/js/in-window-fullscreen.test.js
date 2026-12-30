@@ -602,3 +602,52 @@ test('implicit capture release after pointerup preserves the pending double tap'
   p.tick(400);
   assert.equal(p.video.currentTime,60);
 });
+
+for (const event of ['play','pause','seeking','ended','error']) {
+  test('a pending precision request yields to provider ' + event, async t => {
+    const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+    const {timeline, page} = api.info(true);
+    p.pointer(event,400);
+    assert.equal(api.precisionSeek({id:timeline.id, page, time:85}),false);
+    assert.equal(p.video.currentTime,50);
+    assert.equal(api.precisionSeek({id:api.info(true).timeline.id, page, time:65}),true);
+  });
+}
+
+test('precision commit consumes the snapshot before asynchronous seeking events', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  const {timeline, page} = api.info(true);
+  const request = {id:timeline.id, page, time:73};
+  assert.equal(api.precisionSeek(request),true);
+  assert.equal(api.precisionSeek({...request,time:40}),false);
+  assert.equal(p.video.currentTime,73);
+});
+
+for (const event of ['play','pause','ratechange','ended','error']) {
+  test('delayed YouTube double tap yields even if provider returns to same state after ' + event, async t => {
+    const p = await watch(t);
+    p.tap(650); p.tap(650); p.pointer(event,650); p.tick(400);
+    assert.equal(p.video.currentTime,50);
+  });
+}
+
+test('horizontal seek preserves fractional changes below half a second', async t => {
+  const p = await watch(t);
+  p.window.__quietfeedInWindowFullscreen.configure({skip:10,swipe:true});
+  p.pointer('pointerdown',400); p.pointer('pointermove',440);
+  p.pointer('pointermove',402); p.pointer('pointerup',402); p.tick(180);
+  assert.ok(Math.abs(p.video.currentTime - 50.275) < 0.001);
+  assert.match(p.player.textContent,/0\.3 s/);
+});
+
+test('a hold survives its own rate event and yields permanently to a provider override', async t => {
+  const p = await watch(t), v = p.video;
+  Object.defineProperty(v,'paused',{value:false});
+  p.window.__quietfeedInWindowFullscreen.configure({skip:10,hold:true});
+  p.pointer('pointerdown',400); p.tick(600); p.pointer('ratechange',400);
+  assert.equal(v.playbackRate,2);
+  v.playbackRate = 1.5; p.pointer('ratechange',400);
+  v.playbackRate = 2; p.pointer('ratechange',400);
+  p.pointer('pointerup',400);
+  assert.equal(v.playbackRate,2);
+});

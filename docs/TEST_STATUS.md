@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen playback changes during gestures (2026-12-30)
+
+Ran node --test Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js. All 106 tests passed after the 15 new cases reproduced the issues on the previous revision. Node syntax and whitespace checks passed. Native device and Swift checks remain pending.
+
 ## Fullscreen seek and hold recovery (2026-12-30)
 
 Ran node --test Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js with normal process exit. All 91 passed, including 12 new cases. Node syntax and whitespace checks passed. No Xcode or physical device run.

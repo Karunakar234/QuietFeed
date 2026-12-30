@@ -296,3 +296,18 @@ test('HTML hold releases on early capture loss but ignores another finger', t =>
   p.send('lostpointercapture');
   assert.equal(p.v.playbackRate,1);
 });
+
+test('HTML hold never restores an old rate after the provider takes over', t => {
+  const p = exposedVideo(t);
+  p.enable(); p.send('pointerdown'); p.advance(560); p.send('ratechange');
+  assert.equal(p.v.playbackRate,2);
+  p.v.playbackRate = 1.25; p.send('ratechange');
+  p.v.playbackRate = 2; p.send('ratechange'); p.send('pointerup');
+  assert.equal(p.v.playbackRate,2);
+});
+
+test('HTML fallback cancels a delayed seek on a transient media error', t => {
+  const p = exposedVideo(t);
+  p.enable(); p.tap(); p.tap(); p.send('error'); p.advance(400);
+  assert.equal(p.v.currentTime,60);
+});

@@ -54,7 +54,7 @@
     if (prefs.hold && !t.paused && t.rate > 0 && t.rate < 2) {
       timer = setTimeout(() => {
         if (press !== t || !same(t)) return;
-        try { video.playbackRate = 2; accelerated = t; } catch { clearInput(); }
+        try { accelerated = t; video.playbackRate = 2; } catch { clearInput(); }
       }, 550);
     }
   }
@@ -204,7 +204,11 @@
     });
     for (const name of ['pointercancel','visibilitychange','fullscreenchange','webkitfullscreenchange'])
       listen(name, clearInput);
-    for (const name of ['play','pause','seeking','loadstart','emptied','ended','enterpictureinpicture'])
+    listen('ratechange', e => {
+      if (e.target !== video || (accelerated?.video === video && video.playbackRate === 2)) return;
+      clearInput();
+    });
+    for (const name of ['play','pause','seeking','loadstart','emptied','ended','error','enterpictureinpicture'])
       listen(name, e => { if (e.target === video) clearInput(); });
     for (const name of ['blur','pagehide','orientationchange','resize']) window.addEventListener(name, clearInput);
     for (const name of ['pointerup','pointercancel','lostpointercapture']) listen(name, onEnd);

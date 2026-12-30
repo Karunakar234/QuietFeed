@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen playback changes during gestures (2026-12-30)
+
+Use a physical iPhone to seek while the provider pauses or changes position, adjust a horizontal seek by less than half a second and change speed during a hold. Confirm the newest action wins. Continue with the native checks below.
+
 ## Fullscreen seek and hold recovery (2026-12-30)
 
 On iPhone test Undo Seek after autoplay, navigation, a second seek, PiP and a source swap. Interrupt a 2× hold with another touch and check normal double taps after release. Run PlayerPresentationTests and the remaining device checks below in Xcode.

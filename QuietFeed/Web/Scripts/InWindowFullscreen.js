@@ -241,14 +241,16 @@
           const start = v.seekable.start(i), end = v.seekable.end(i);
           if (v.currentTime < start || v.currentTime > end) continue;
           const target = Math.max(start, Math.min(end, v.duration, tap.drag ? tap.goal : v.currentTime + tap.side * skipSeconds * (tap.count - 1)));
-          const delta = Math.round(target - v.currentTime);
-          if (!delta) return;
+          const delta = target - v.currentTime;
+          if (!Number.isFinite(delta) || Math.abs(delta) < 0.001) return;
+          const magnitude = Math.abs(delta);
+          const label = magnitude < 0.1 ? '<0.1' : String(Math.round(magnitude * 10) / 10);
           try { v.currentTime = target; } catch { return; }
           hint = document.createElement('span');
           hint.setAttribute('aria-hidden', 'true');
           const seconds = Math.floor(target);
           const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-          hint.textContent = (delta > 0 ? '+' : '−') + Math.abs(delta) + ' s · ' + clock;
+          hint.textContent = (delta > 0 ? '+' : '−') + label + ' s · ' + clock;
           hint.style.cssText = 'position:fixed;top:50%;transform:translate(-50%,-50%);pointer-events:none;' +
             'z-index:2147483646;padding:8px 14px;border-radius:24px;background:rgba(0,0,0,.72);' +
             'color:white;font:600 16px system-ui;left:' + (delta > 0 ? '78%' : '22%');
@@ -280,8 +282,10 @@
             if (touch !== down || currentVideo() !== v || touch.page !== location.href ||
                 touch.source !== v.currentSrc || v.paused || v.playbackRate !== rate) return;
             try {
-              v.playbackRate = 2;
+              // Claim first because a ratechange can fire during the assignment.
               boosted = {video:v, source:v.currentSrc, rate};
+              v.playbackRate = 2;
+              if (!boosted || v.playbackRate !== 2) return resetTaps();
               hint = document.createElement('span');
               hint.textContent = '2×';
               hint.style.cssText = 'position:fixed;top:22%;left:48%;pointer-events:none;z-index:2147483646;background:#001633cc;color:white;padding:8px 14px;border-radius:22px';
@@ -343,10 +347,15 @@
       });
       for (const name of ['pointercancel','fullscreenchange','visibilitychange','enterpictureinpicture'])
         observe(name, resetTaps);
-      for (const name of ['pause','emptied','loadstart'])
-        observe(name, e => { if (e.target === boosted?.video || e.target === down?.video) resetTaps(); });
-      for (const name of ['seeking','emptied','loadstart'])
-        observe(name, e => { if (activeElement?.contains(e.target) && (!hint || down?.drag || boosted)) resetTaps(); });
+      // A provider can pause and restart before the delayed fallback runs. The
+      // event itself takes priority even if the final media state looks unchanged.
+      for (const name of ['play','pause','ended','error','emptied','loadstart','seeking','ratechange'])
+        observe(name, e => {
+          if (!activeElement?.contains(e.target) || e.target.tagName !== 'VIDEO') return;
+          if (name === 'ratechange' && boosted?.video === e.target && e.target.playbackRate === 2) return;
+          if (name === 'seeking' && hint && !down && !first && !boosted) return;
+          resetTaps();
+        });
       for (const name of ['blur','pagehide','orientationchange','resize']) window.addEventListener(name, resetTaps);
     }
 
@@ -466,8 +475,14 @@
     let binding, serial = 0;
     for (const name of ['fullscreenchange','emptied','loadstart','enterpictureinpicture','visibilitychange'])
       document.addEventListener(name, () => { binding = null; }, true);
+    // A provider transport action supersedes the panel snapshot even when the
+    // source stays the same. Ignore unrelated media elsewhere on the page.
+    for (const name of ['play','pause','seeking','ended','error'])
+      document.addEventListener(name, e => {
+        if (binding?.video === e.target) binding = null;
+      }, true);
     function timeline(v) {
-      if (!v || !v.currentSrc || !v.isConnected || v.error || document.hidden ||
+      if (!v || !v.currentSrc || !v.isConnected || v.error || v.seeking || document.hidden ||
           document.pictureInPictureElement || location.pathname !== '/watch' ||
           v.closest('.ad-showing,.ad-interrupting') || activeElement.querySelector('[aria-modal="true"],dialog[open]')) return null;
       const live = !!v.closest('.ytp-live') || v.duration === Infinity;
@@ -552,6 +567,8 @@
           if (!range || range.id !== request?.id || (request.edge && !range.edge) || v.seeking || request.page !== location.href) return false;
           const time = request.edge && range.edge ? Math.max(range.start, range.end - 0.25) : request.time;
           if (!Number.isFinite(time) || time < range.start || time > range.end) return false;
+          // Consume before assigning. WebKit delivers seeking asynchronously.
+          binding = null;
           try { v.currentTime = time; return true; } catch { return false; }
         },
         enter: function () {

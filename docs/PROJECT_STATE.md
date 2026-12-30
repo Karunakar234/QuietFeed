@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen playback changes during gestures (2026-12-30)
+
+Fullscreen precision seeks now use a single request per snapshot. Provider transport events invalidate stale requests and delayed gestures. Both web adapters give up temporary speed ownership when the provider changes the rate.
+
 ## Fullscreen seek and hold recovery (2026-12-30)
 
 In-window Undo Seek is tied to one jump, page, media element and source for three seconds. Both web gesture adapters release temporary speed on early pointer capture loss. Device confirmation remains pending.

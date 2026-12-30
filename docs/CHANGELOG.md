@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen playback changes during gestures (2026-12-30)
+
+Preserved fractional horizontal seek adjustments and prevented stale fullscreen requests from overriding newer playback actions. Added 15 regression cases.
+
 ## Fullscreen seek and hold recovery (2026-12-30)
 
 Restricted Undo Seek to the active jump and fixed temporary speed restoration after lost pointer capture. Closed simulated windows after each test so the focused suites exit normally.

@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen playback changes during gestures (2026-12-30)
+
+The precision panel consumes the current timeline identifier before assigning currentTime. Playback transitions and seeks invalidate the identifier even if the same video remains open. Temporary speed holds claim ownership before setting the rate, accept their own 2× event and yield if a different speed arrives. Horizontal seek feedback retains fractional seconds.
+
 ## Fullscreen seek and hold recovery (2026-12-30)
 
 The in-window script retains the latest eligible jump for three seconds and accepts its original timestamp once. The video, resource and page must still match. A subsequent seek or presentation change invalidates the offer. Early pointer capture loss cancels an active hold. Implicit release after pointerup leaves completed taps intact.
