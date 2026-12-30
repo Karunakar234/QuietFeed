@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube My Videos search (2026-12-30)
+
+Added YouTube My Videos with separate local text and voice input, ranked title, creator and tag matches, duplicate removal and resume times.
+
 ## Continue Watching (2026-12-30)
 
 Fixed missing Continue Watching cards and saved positions lost during page startup. Cards distinguish remaining time from the resume timestamp. Added a VoiceOver restart action and a guarded YouTube watch restore.

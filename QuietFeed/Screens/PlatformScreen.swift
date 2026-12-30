@@ -2884,6 +2884,8 @@ private struct PlatformSearchBar: View {
     let open: (URL, String) -> Void
     let onClose: () -> Void
     @State private var query = ""
+    @State private var libraryQuery = ""
+    @State private var searchingLibrary = false
     @State private var recent: [PlatformSearchHistoryEntry] = []
     @AppStorage(PlatformSearchHistory.enabledKey) private var remember = true
     @AppStorage(PlatformSearchRoute.experimentalKey) private var experimental = false
@@ -2897,25 +2899,30 @@ private struct PlatformSearchBar: View {
     @FocusState private var focused: Bool
 
     var body: some View {
+        let field = searchingLibrary ? $libraryQuery : $query
         VStack(alignment: .leading, spacing: Space.s8) {
             HStack(spacing: Space.s8) {
                 #if os(iOS)
-                VoiceSearchButton(query: $query)
+                VoiceSearchButton(query: field)
+                    .id(searchingLibrary)
                 #else
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(ObsidianGlass.secondaryText)
                     .accessibilityHidden(true)
                 #endif
-                TextField("Search \(platform.name)", text: $query)
+                TextField(searchingLibrary ? "Search my videos" : "Search \(platform.name)", text: field)
+                    .id(searchingLibrary ? "library-field" : "provider-field")
                     .focused($focused)
-                    .submitLabel(.search)
+                    .submitLabel(searchingLibrary ? .done : .search)
                     .autocorrectionDisabled()
                     .foregroundStyle(ObsidianGlass.primaryText)
-                    .onSubmit { run(query) }
-                if !query.isEmpty {
+                    .onSubmit {
+                        if searchingLibrary { focused = false } else { run(query) }
+                    }
+                if !field.wrappedValue.isEmpty {
                     Button {
-                        query = ""
+                        field.wrappedValue = ""
                         focused = true
                     } label: {
                         Image(systemName: "xmark.circle.fill")
@@ -2940,9 +2947,27 @@ private struct PlatformSearchBar: View {
             .overlay { Capsule().strokeBorder(ObsidianGlass.cyan.opacity(0.4), lineWidth: 0.8) }
 
             ScrollView {
-                searchDetails
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailsHeight = $0 }
+                VStack(alignment: .leading, spacing: Space.s8) {
+                    if platform.id == "youtube", accountID != nil {
+                        Picker("Search in", selection: $searchingLibrary) {
+                            Text("YouTube").tag(false)
+                            Text("My Videos").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    if searchingLibrary, let accountID {
+                        YouTubeLibraryResults(platform: platform, accountID: accountID, query: libraryQuery,
+                                              remember: remember) {
+                            focused = false
+                            submittedSearch = true
+                            onClose()
+                        }
+                    } else {
+                        searchDetails
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { detailsHeight = $0 }
             }
             .frame(height: min(panelHeight, detailsHeight))
             .accessibilityHidden(panelHeight <= 0)
@@ -2973,10 +2998,19 @@ private struct PlatformSearchBar: View {
             recent = enabled ? (history?.entries(for: platform.id) ?? []) : []
         }
         .onChange(of: query) { _, text in
+            guard !searchingLibrary else { return }
             cancelHandoff(); notice = nil
             loader?.update(text, online: connectivity.isOnline)
         }
+        .onChange(of: searchingLibrary) { _, local in
+            cancelHandoff()
+            notice = nil
+            if local { loader?.cancel() }
+            else { loader?.update(query, online: connectivity.isOnline) }
+            focused = true
+        }
         .onChange(of: connectivity.isOnline) { _, online in
+            guard !searchingLibrary else { return }
             if !online { cancelHandoff() }
             loader?.update(query, online: online)
         }
@@ -3158,7 +3192,7 @@ private struct PlatformSearchBar: View {
     }
 
     private func handOffToProvider(_ text: String) {
-        guard !presentingWebsite else { return }
+        guard !searchingLibrary, !presentingWebsite else { return }
         guard connectivity.isOnline else { notice = "Connect to search this website."; return }
         guard text.count <= 200 else { notice = "Use 200 characters or fewer."; return }
         focused = false
@@ -3180,7 +3214,7 @@ private struct PlatformSearchBar: View {
 
     /// Validation and encoding stay in `PlatformSearchRoute`; blank or unsupported input does nothing.
     private func run(_ text: String) {
-        guard !submittedSearch else { return }
+        guard !searchingLibrary, !submittedSearch else { return }
         if presentingWebsite { cancelHandoff() }
         guard connectivity.isOnline else { notice = "Connect to search this website."; return }
         if usesWebsiteSearch { handOffToProvider(text); return }
@@ -3195,6 +3229,95 @@ private struct PlatformSearchBar: View {
         loader?.cancel(restorePage: false)
         open(url, text)
         onClose()
+    }
+}
+
+private struct YouTubeLibraryResults: View {
+    let platform: Platform
+    let accountID: UUID
+    let query: String
+    let remember: Bool
+    let onOpen: () -> Void
+    @Environment(PlayerSession.self) private var session
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(FocusSessionStore.self) private var focus
+    @AppStorage(PlatformSearchHistory.preferenceKey("youtube")) private var rememberYouTube = true
+    @Query(filter: #Predicate<WatchLaterItem> { $0.platformID == "youtube" },
+           sort: \WatchLaterItem.savedAt, order: .reverse) private var saved: [WatchLaterItem]
+    @Query private var history: [PlaybackHistoryItem]
+    @Query private var accounts: [Account]
+
+    init(platform: Platform, accountID: UUID, query: String, remember: Bool, onOpen: @escaping () -> Void) {
+        self.platform = platform
+        self.accountID = accountID
+        self.query = query
+        self.remember = remember
+        self.onOpen = onOpen
+        let owner: UUID? = accountID
+        _history = Query(filter: #Predicate<PlaybackHistoryItem> {
+            $0.platformID == "youtube" && $0.accountID == owner
+        }, sort: \PlaybackHistoryItem.updatedAt, order: .reverse)
+    }
+
+    private var active: Bool {
+        session.platform?.id == platform.id && session.activeDataStoreID == accountID &&
+        accounts.contains { $0.id == accountID && $0.platformID == platform.id && $0.isActive } &&
+        !session.cleanupPlatformIDs.contains(platform.id)
+    }
+
+    var body: some View {
+        let rows = active ? LocalSearch.youtubeVideos(matching: query, saved: saved,
+            history: remember && rememberYouTube ? history : [], accountID: accountID, platform: platform) : []
+        let blocked = focus.isActive && focus.blocksPlatforms
+        VStack(alignment: .leading, spacing: Space.s8) {
+            Label(remember && rememberYouTube ? "Watch Later and this account’s history" : "Watch Later only",
+                  systemImage: "iphone")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(ObsidianGlass.secondaryText)
+            if !connectivity.isOnline {
+                Text("Offline. Connect to play a video.").font(.footnote)
+            } else if blocked {
+                Text("Playback is blocked by Focus Mode.").font(.footnote)
+            }
+            if rows.isEmpty {
+                Text(query.isEmpty ? "Save a YouTube video to Watch Later to find it here." : "No matching videos on this device.")
+                    .font(.subheadline).padding(.vertical, Space.s8)
+            }
+            ForEach(rows.prefix(24)) { row in
+                Button {
+                    guard active, connectivity.isOnline, !(focus.isActive && focus.blocksPlatforms) else { return }
+                    onOpen()
+                    session.open(platform, at: row.url, resumePosition: row.resume, resumeShouldPlay: true)
+                } label: {
+                    HStack(spacing: Space.s12) {
+                        Image(systemName: row.saved ? "bookmark.fill" : "clock.arrow.circlepath")
+                            .foregroundStyle(ObsidianGlass.cyan).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Space.s4) {
+                            Text(row.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            if let creator = row.creator, !creator.isEmpty {
+                                Text(creator).font(.caption).lineLimit(1)
+                            }
+                            if let seconds = row.resume {
+                                Text("Resume at \(Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)))")
+                                    .font(.caption.monospacedDigit()).foregroundStyle(ObsidianGlass.secondaryText)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "play.circle.fill").font(.title2).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: Layout.minTap)
+                    .contentShape(Rectangle())
+                }
+                .disabled(!connectivity.isOnline || blocked)
+                .accessibilityHint(row.saved ? "Open saved video" : "Open video from history")
+            }
+            if rows.count > 24 {
+                Text("Showing 24 of \(rows.count) matches. Type more to narrow the list.").font(.caption)
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(Space.s12)
+        .background(ObsidianGlass.glassSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 

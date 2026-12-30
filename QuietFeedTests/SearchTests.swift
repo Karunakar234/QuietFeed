@@ -102,6 +102,56 @@ import UIKit
         #expect(LocalSearch.playback(matching: " ", in: [played], platforms: platforms).isEmpty)
     }
 
+    @Test func youtubeLibraryMergesSavedTagsWithOnlyTheActiveAccountsProgress() throws {
+        let platform = try #require(platforms.first { $0.id == "youtube" })
+        let account = UUID()
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=abc12345678"))
+        let link = try #require(WatchLaterLinkValidator.validate(url, platforms: [platform]))
+        let saved = WatchLaterItem(canonicalKey: link.canonicalKey, platformID: "youtube", url: url, title: "Road trip")
+        saved.tags = ["Weekend"]
+        saved.playbackPosition = 95
+        let played = PlaybackHistoryItem(canonicalKey: link.canonicalKey, platformID: "youtube", url: url,
+                                         title: "Original title", position: 47, wasPlaying: false, accountID: account)
+        played.creatorName = "Café Studio"
+        let other = PlaybackHistoryItem(canonicalKey: link.canonicalKey, platformID: "youtube", url: url,
+                                        title: "Private title", position: 90, wasPlaying: true, accountID: UUID())
+        func results(_ query: String, includeHistory: Bool = true) -> [LocalSearch.YouTubeMatch] {
+            LocalSearch.youtubeVideos(matching: query, saved: [saved], history: includeHistory ? [other, played] : [],
+                                      accountID: account, platform: platform)
+        }
+        for query in ["", "weekend cafe", "original", "road"] {
+            let matches = results(query)
+            #expect(matches.count == 1)
+            #expect(matches.first?.title == "Road trip")
+            #expect(matches.first?.resume == 47)
+        }
+        #expect(results("private").isEmpty)
+        #expect(results("abc12345678").isEmpty)
+        #expect(results("original", includeHistory: false).isEmpty)
+        #expect(results("weekend", includeHistory: false).first?.resume == nil)
+        played.totalDuration = 50
+        #expect(results("road").first?.resume == nil)
+    }
+
+    @Test func youtubeLibraryRanksMatchesAndRejectsMismatchedLinks() throws {
+        let platform = try #require(platforms.first { $0.id == "youtube" })
+        let account = UUID()
+        func row(_ id: String, _ title: String) throws -> PlaybackHistoryItem {
+            let url = try #require(URL(string: "https://m.youtube.com/watch?v=\(id)"))
+            let link = try #require(WatchLaterLinkValidator.validate(url, platforms: [platform]))
+            return PlaybackHistoryItem(canonicalKey: link.canonicalKey, platformID: "youtube", url: url,
+                                       title: title, position: 10, wasPlaying: true, accountID: account)
+        }
+        let partial = try row("a1234567890", "My mix")
+        let exact = try row("b1234567890", "Mix")
+        let prefix = try row("c1234567890", "Mix tape")
+        let wrong = try row("d1234567890", "Mix")
+        wrong.urlString = exact.urlString
+        let rows = LocalSearch.youtubeVideos(matching: "mix", saved: [], history: [wrong, partial, exact, prefix],
+                                             accountID: account, platform: platform)
+        #expect(rows.map(\.title) == ["Mix", "Mix tape", "My mix"])
+    }
+
     @Test func experimentalSearchIsExplicitAndRespectsEnabledPlatforms() {
         let baseline = LocalSearch.searchDestinations(for: "music", in: platforms)
         let expanded = LocalSearch.searchDestinations(for: "music", in: platforms, experimental: true)

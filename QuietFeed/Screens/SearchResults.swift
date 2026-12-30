@@ -103,6 +103,54 @@ enum LocalSearch {
         enabled.filter { PlatformSearchRoute.url(for: $0.id, query: query, includeCandidates: experimental) != nil }
     }
 
+    struct YouTubeMatch: Identifiable {
+        let id: String
+        let title: String
+        let creator: String?
+        let url: URL
+        let saved: Bool
+        let resume: Double?
+        let terms: [String]
+    }
+
+    /// Device-wide saved videos and the current account's playback history share one result per video.
+    /// The input arrays are newest first. Never index URLs, identifiers or another account's metadata.
+    static func youtubeVideos(matching query: String, saved: [WatchLaterItem], history: [PlaybackHistoryItem],
+                              accountID: UUID, platform: Platform) -> [YouTubeMatch] {
+        guard platform.id == "youtube" else { return [] }
+        let videos = saved.filter { $0.platformID == platform.id && $0.availability != .removed && $0.availability != .unavailable }
+        let savedByKey = Dictionary(videos.map { ($0.canonicalKey, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        var results: [YouTubeMatch] = []
+        func append(_ key: String, _ item: WatchLaterItem?, _ played: PlaybackHistoryItem?) {
+            guard !seen.contains(key), let url = item?.url ?? played?.url,
+                  let link = WatchLaterLinkValidator.validate(url, platforms: [platform]),
+                  link.hasStableContentID, link.canonicalKey == key else { return }
+            let title = item?.title ?? played?.title ?? ""
+            let creator = item?.creatorName ?? played?.creatorName
+            let terms = [title, creator ?? "", played?.title ?? "", played?.creatorName ?? ""] + (item?.tags ?? [])
+            var resume: Double?
+            if let played, played.position.isFinite, played.position > 0,
+               played.mediaType != .liveStream, (played.progress ?? 0) < 0.9 {
+                resume = played.position
+            }
+            seen.insert(key)
+            results.append(YouTubeMatch(id: key, title: title, creator: creator, url: link.url,
+                                        saved: item != nil, resume: resume, terms: terms))
+        }
+        for row in history where row.platformID == platform.id && row.accountID == accountID {
+            guard row.canonicalKey == PlaybackHistoryItem.storageKey(content: row.contentKey, account: accountID) else { continue }
+            append(row.contentKey, savedByKey[row.contentKey], row)
+        }
+        for item in videos { append(item.canonicalKey, item, nil) }
+        if normalized(query).isEmpty {
+            let unfinished = results.filter { $0.resume != nil }
+            let savedOnly = results.filter { $0.saved && $0.resume == nil }
+            return Array((unfinished + savedOnly).prefix(12))
+        }
+        return ranked(query, values: results) { $0.terms }
+    }
+
     private static func ranked<Value>(_ query: String, values: [Value], candidates: (Value) -> [String]) -> [Value] {
         let query = normalized(query)
         guard !query.isEmpty else { return [] }

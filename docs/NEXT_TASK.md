@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube My Videos search (2026-12-30)
+
+Run LocalSearchTests in Xcode. On iPhone, switch YouTube search between My Videos and YouTube while typing and dictating. Verify the separate drafts, keyboard focus, active-account switching, Watch Later only with history disabled, offline browsing, and opening a resume match.
+
 ## Continue Watching (2026-12-30)
 
 On iPhone, switch between two accounts with the same video. Try saved time, a custom time, and restart after parking a page. Verify late loading, ads, and manual takeover. Then review YouTube search suggestions and discovery.

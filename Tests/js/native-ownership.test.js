@@ -50,6 +50,27 @@ test('QF-236 playback status accepts events only from the owned main web view', 
   assert.match(branch.slice(guardAt, mutationAt), /message\.frameInfo\.isMainFrame/);
 });
 
+test('My Videos keeps typed and voice queries separate from YouTube submissions and suggestions', () => {
+  const bar = body(platformScreen, 'private struct PlatformSearchBar:', 'private struct YouTubeLibraryResults:');
+  assert.ok(bar.includes('let field = searchingLibrary ? $libraryQuery : $query'));
+  assert.match(bar, /VoiceSearchButton\(query: field\)\s*\.id\(searchingLibrary\)/);
+  assert.match(bar, /if searchingLibrary \{ focused = false \} else \{ run\(query\) \}/);
+  assert.match(bar, /if local \{ loader\?\.cancel\(\) \}/);
+  assert.equal(bar.match(/guard !searchingLibrary else \{ return \}/g).length, 2);
+  assert.doesNotMatch(bar, /(?:update|run|handOffToProvider|websiteSearch)\(libraryQuery/);
+  assert.match(bar, /guard !searchingLibrary, !submittedSearch/);
+});
+
+test('local YouTube matches require the active account and respect offline, focus and history controls', () => {
+  const local = body(platformScreen, 'private struct YouTubeLibraryResults:', 'private struct PlaybackDiagnosticsSheet:');
+  assert.match(local, /session\.activeDataStoreID == accountID/);
+  assert.match(local, /history: remember && rememberYouTube \? history : \[\]/);
+  assert.match(local, /\$0\.platformID == "youtube" && \$0\.accountID == owner/);
+  assert.match(local, /guard active, connectivity\.isOnline, !\(focus\.isActive && focus\.blocksPlatforms\)/);
+  assert.match(local, /session\.open\(platform, at: row\.url, resumePosition: row\.resume/);
+  assert.doesNotMatch(local, /trackSearchLaunch|providerSuggestions|AsyncImage|URLSession|\.record\(/);
+});
+
 test('Continue Watching applies account and provider scope before limiting and restarts explicitly', () => {
   const home = read('QuietFeed/Screens/HomeScreen.swift');
   const library = read('QuietFeed/Models/SavedLibrary.swift');

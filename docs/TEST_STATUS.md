@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube My Videos search (2026-12-30)
+
+887 search and media bridge checks and 139 YouTube, native ownership, bundled script and playback continuity checks passed. The new JS guards inspect source wiring. git diff --check passed. Swift ranking, account isolation and live device tests remain unrun.
+
 ## Continue Watching (2026-12-30)
 
 181 focused JS checks passed across YouTube, native ownership, bundled scripts, continuity and fullscreen. Two additional Sapphire Home resume checks passed. git diff --check passed. The Swift shelf selection test, Xcode build and live iPhone tests remain unrun.

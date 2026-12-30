@@ -1,5 +1,9 @@
 # Browser
 
+## YouTube My Videos search (2026-12-30)
+
+YouTube search maintains separate provider and My Videos drafts. The latter cancels suggestion handoff and uses LocalSearch on device-wide Watch Later and history belonging to the active account. Global or YouTube search history opt-out suppresses history matches. Empty searches offer up to 12 unfinished and saved videos. Typed searches rank exact, prefix and partial title, creator and tag matches and show up to 24. Open validates session, focus and connectivity and passes an eligible position to PlayerSession. No local search entry is recorded.
+
 Sapphire tab switcher (2026-12-26): each row in the Tabs sheet is a drawn glass card with the provider mark on a crystal tile. The tab being shown is the selected card, with a sapphire edge, a filled check and the `isSelected` trait. The tab-load error panel uses a crystal symbol on an opaque glass card. There are no page snapshots, so the switcher shows no previews. Swipe to close, Close All and the header and footer bars are unchanged.
 
 Facebook's rounded-feed styling suspends both clip-path on marked rows and overflow clipping on fixed-width cards while a descendant native dialog is open. Closing the dialog restores the usual clipping.

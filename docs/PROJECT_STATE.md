@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube My Videos search (2026-12-30)
+
+YouTube search has a My Videos tab for on-device discovery. It combines device-wide Watch Later with active-account history when search history is enabled. Offline results remain readable. Opening a video requires connectivity and respects Focus Mode.
+
 ## Continue Watching (2026-12-30)
 
 Continue Watching filters eligible providers before filling eight slots. Selected times are account-specific and restart requests use zero. Explicit resumes bypass cached playheads. YouTube watch restoration checks page and video ownership.
