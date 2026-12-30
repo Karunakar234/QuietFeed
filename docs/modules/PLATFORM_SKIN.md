@@ -678,3 +678,14 @@ Superseded by `UnifiedFooter`: the earlier duplicated `PlatformNavigationBar` an
 ## Header backdrop ownership (2026-12-27)
 
 `ProviderChromeLayout` (`Theme/ProviderChromeLayout.swift`) holds the header metrics and decides who paints the region above the header. Integrated headers get one full-width `IntegratedHeaderBackdrop`, sized to the status bar plus the measured toolbar; `HeaderSurface` paints nothing for them. The white status-bar scrim is used only for a floating header, and never together with a backdrop. See `docs/LAYOUT_REGRESSION_AUDIT.md`.
+
+## Instagram feed cards (2026-12-29)
+
+RoundedContent marks each top-level Instagram feed post (`main article`, `[role="feed"] > [role="article"]`) with `data-qf-ig-post`. It skips dialogs, nested posts, absolutely positioned rows and short-video routes. The media frame (`data-qf-ig-media`) is the tallest ancestor of the post's main photo or video whose height adds no header or action row. Avatars and images in header or button elements are skipped.
+
+- **Card:** `calc(100% - 24px)` width, auto inline margins, 14px bottom spacing, 22px radius, 1px translucent sapphire border, light shadow and `overflow: clip`. Pearl background only on light pages. Open menus, dialogs and editors release the clip.
+- **Media:** `calc(100% - 16px)` width, 16px radius and its own clip. Images and videos are block-level with square edges, so slides show no gaps and inline baselines leave no strip. Provider aspect boxes, carousel tracks and transforms are untouched.
+- **Fit:** when the main media is wider than the frame, the frame's child holding it gets `zoom: var(--qf-ig-media-scale)`, with a ratio of 0.7 to 0.995. The ratio is derived from the unscaled width, so re-measuring is stable. Ancestors between card and frame that extend past the card get `data-qf-ig-overflow` (auto width, 100% max-width, zero inline margins).
+- **Updates:** one childList MutationObserver re-checks only touched posts; a ResizeObserver re-checks posts whose width changes (rotation, Split View). Reads and writes are batched per animation frame. Attribute changes such as carousel transforms are not observed.
+- **Audit:** `window.__quietfeedInstagramCards.audit()` returns geometry issues only (`card-off-center`, `card-outside-viewport`, `media-outside-card`, `media-off-center`, `media-wider-than-frame`, `horizontal-page-overflow`) with 1px tolerance.
+- **Footer:** unchanged. `PlatformScreen.overlayInsets` already sets the bottom scroll inset to the measured footer top plus a gap, keeping both insets in Instagram's app-style layout.
