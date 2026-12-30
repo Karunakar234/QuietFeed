@@ -331,3 +331,31 @@ import UIKit
         #expect(account.youtubeMomentsData == original)
     }
 }
+
+@Suite struct YouTubeCreatorTests {
+    @Test func pinningUsesChannelIdentityAndStaysLocalToOneAccount() throws {
+        let first = Account(platformID: "youtube", label: "Main")
+        let other = Account(platformID: "youtube", label: "Work")
+        let creator = YouTubeCreator(path: "@QuietFeed", name: "Creator")
+        try first.setPinnedCreator(creator, pinned: true)
+        try first.setPinnedCreator(YouTubeCreator(path: "@quietfeed", name: "Updated"), pinned: true)
+        #expect(first.pinnedCreators.map { $0.name } == ["Updated"])
+        #expect(other.pinnedCreators.isEmpty)
+        #expect(creator.url(.videos)?.absoluteString == "https://m.youtube.com/@QuietFeed/videos")
+        #expect(YouTubeCreator(path: "@bad/checkout", name: "Unsafe").url() == nil)
+        try first.setPinnedCreator(creator, pinned: false)
+        #expect(first.pinnedCreatorsData == nil)
+    }
+
+    @MainActor @Test func forYouPromotesOnlyPinnedIdentityAndSkipsQueuedVideos() throws {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=a1234567890"))
+        let a = WebModel.QueueCard(id: "a", title: "First", url: url, channel: "Creator",
+                                  creator: YouTubeCreator(path: "@first", name: "Creator"))
+        let b = WebModel.QueueCard(id: "b", title: "Second", url: url, channel: "Creator",
+                                  creator: YouTubeCreator(path: "@second", name: "Creator"))
+        let picks = LocalSearch.queuePicks(cards: [a,b], queue: [], library: [], pinned: ["@second"])
+        #expect(picks.map { $0.id } == ["b"])
+        #expect(picks.first?.reason == "Pinned channel")
+        #expect(LocalSearch.queuePicks(cards: [b], queue: [b], library: [], pinned: ["@second"]).isEmpty)
+    }
+}

@@ -159,7 +159,7 @@ enum LocalSearch {
 
     /// Rank only rendered page cards. Keep page order on ties and avoid suggesting a restart.
     @MainActor static func queuePicks(cards: [WebModel.QueueCard], queue: [WebModel.QueueCard],
-                                      library: [YouTubeMatch]) -> [QueuePick] {
+                                      library: [YouTubeMatch], pinned: Set<String> = []) -> [QueuePick] {
         let ignored: Set<String> = ["the", "and", "for", "with", "from", "this", "that", "youtube",
                                     "video", "official", "full", "live", "music", "feat", "new"]
         func words(_ title: String) -> Set<String> {
@@ -171,6 +171,10 @@ enum LocalSearch {
             + library.map { (normalized($0.creator ?? ""), words($0.title), $0.saved ? "Watch Later" : "Continue Watching") }
         var ranked: [(pick: QueuePick, score: Int)] = []
         for card in cards where !known.contains(card.id) {
+            if let creator = card.creator, pinned.contains(creator.id) {
+                ranked.append((QueuePick(video: card, reason: "Pinned channel"), 10))
+                continue
+            }
             let channel = normalized(card.channel)
             let terms = words(card.title)
             var best = 0

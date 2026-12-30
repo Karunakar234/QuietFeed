@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube Creators (2026-12-30)
+
+64 focused Node checks passed. The broader run with --test-force-exit reported 1,504 passes, including creator discovery, identity, route validation and account source guards. Swift tests, existing-store migration and device rendering remain unverified.
+
 ## Sapphire preview consistency (2026-12-30)
 
 The wider Node run with --test-force-exit reported 1,544 passes. Both Sapphire suites passed all 56 checks without force exit after final preview changes. Six obsolete assertions were updated to check current scene routing, shared motion eligibility, clipping and branch-specific lighting. Swift tests and on-device rendering remain unverified.

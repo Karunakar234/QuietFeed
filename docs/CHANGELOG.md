@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube Creators (2026-12-30)
+
+Added creator search, pins, Videos and Playlists shortcuts, subscriptions access and channel-page support in Up Next. Pinning leaves provider subscriptions unchanged.
+
 ## Sapphire preview consistency (2026-12-30)
 
 Aligned Watch still artwork and cover cropping with the live cinema scene. Deferred unnecessary thumbnail loads and released hidden preview artwork on memory warnings. Updated six obsolete source checks for category scenes, lighting and motion.

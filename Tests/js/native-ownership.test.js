@@ -471,7 +471,7 @@ test('For You only uses active account history with both preferences enabled', (
   assert.match(picks, /\$0.id == owner && \$0.platformID == "youtube" && \$0.isActive/);
   assert.match(picks, /\$0.platformID == "youtube" && \$0.accountID == account/);
   assert.match(picks, /history: remember && rememberYouTube \? Array\(history.prefix\(40\)\) : \[\]/);
-  assert.match(picks, /LocalSearch.queuePicks\(cards: cards, queue: queue, library: library\)/);
+  assert.match(picks, /LocalSearch.queuePicks\(cards: cards, queue: queue, library: library, pinned: pins\)/);
   assert.doesNotMatch(picks, /URLSession|callAsyncJavaScript|providerSuggestions|\.open\(/);
 });
 
@@ -509,4 +509,16 @@ test('My Moments keeps edits and resume actions inside the active YouTube accoun
   assert.match(screen, /guard current\(mark\) else[^]*try context.save\(\)[^]*owner.youtubeMomentsData = previous/);
   assert.match(screen, /guard current\(mark\), let platform[^]*link.canonicalKey == mark.key[^]*connectivity.isOnline[^]*focus.blocksPlatforms[^]*resumePosition: Double\(mark.second\), resumeShouldPlay: true/);
   assert.doesNotMatch(screen, /URLSession|callAsyncJavaScript|providerSuggestions/);
+});
+
+test('Creators validates page ownership, isolates pins and only navigates on open', () => {
+  const panel = body(platformScreen, 'private struct YouTubeCreatorsPanel:', 'private struct YouTubeQueuePicks');
+  const reader = body(webModel, 'func youtubeCreators()', 'func youtubeQueueCards()');
+  assert.match(reader, /contentWorld: .defaultClient[^]*webView.url == page[^]*creator.url\(\) != nil/);
+  assert.match(panel, /model.dataStoreID == owner, session.activeDataStoreID == owner/);
+  assert.match(panel, /await model.youtubeCreators\(\)[^]*request == id, account != nil[^]*generation == generation/);
+  const toggle = body(panel, 'private func toggle(', 'private func open(');
+  assert.match(toggle, /try account.setPinnedCreator[^]*try context.save\(\)[^]*account.pinnedCreatorsData = previous/);
+  assert.doesNotMatch(toggle,/model.open|callAsyncJavaScript/);
+  assert.match(panel,/connectivity.isOnline[^]*focus.blocksPlatforms[^]*model.open\(url\)/);
 });

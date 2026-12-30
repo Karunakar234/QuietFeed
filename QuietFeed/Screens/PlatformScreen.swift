@@ -102,6 +102,7 @@ struct PlatformScreen: View {
     @State private var queueRequest: UUID?
     @State private var showSpeed = false
     @State private var showWatchControls = false
+    @State private var showCreators = false
     @State private var showQueue = false
     #if os(iOS) && canImport(AVKit)
     @State private var airPlayRequest: AirPlayRequest?
@@ -562,6 +563,11 @@ struct PlatformScreen: View {
                 onSignIn: { showLoginMethods = true },
                 onOpenInSafari: openInSafari
             ))
+            .sheet(isPresented: $showCreators) {
+                if let model, let owner = model.dataStoreID {
+                    YouTubeCreatorsPanel(model: model, owner: owner).id(owner)
+                }
+            }
             .sheet(isPresented: $showQueue, onDismiss: {
                 queueRequest = nil
                 queueCards = []
@@ -1176,6 +1182,7 @@ struct PlatformScreen: View {
             videoQueue = []
             personalizedQueue = false
             showWatchControls = false
+            showCreators = false
             autoAdvanceQueue = false
             pendingNext = nil
             queueCards = []
@@ -1686,6 +1693,8 @@ struct PlatformScreen: View {
                                          subtitle: watch ? "Chapters and bookmarks" : nil, symbol: "speedometer") {
                 if watch { showWatchControls = true } else { showSpeed = true }
             })
+            entries.append(OverflowEntry(id: "creators", title: "Creators", subtitle: "Pinned channels and subscriptions",
+                                         symbol: "person.2") { showCreators = true })
             entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: videoQueue.isEmpty ? "Add videos from this page" : "\(videoQueue.count) queued",
                                          symbol: "text.badge.plus") { showQueue = true })
         }
@@ -1820,7 +1829,7 @@ struct PlatformScreen: View {
 
     private func canShowNext(_ request: QueueAdvance) -> Bool {
         guard autoAdvanceQueue, platform.id == "youtube", scenePhase == .active, connectivity.isOnline,
-              !showSearch, !showQueue, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
+              !showSearch, !showQueue, !showCreators, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
               !(focus.isActive && focus.blocksPlatforms), !session.cleanupPlatformIDs.contains(platform.id),
               session.platform?.id == platform.id, session.playbackSnapshot.generation == request.generation,
               let model, ObjectIdentifier(model) == request.owner, model.currentURL == request.page,
@@ -3604,6 +3613,125 @@ private struct PlatformSearchBar: View {
     }
 }
 
+private struct YouTubeCreatorsPanel: View {
+    let model: WebModel
+    let owner: UUID
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(PlayerSession.self) private var session
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(FocusSessionStore.self) private var focus
+    @Query private var accounts: [Account]
+    @State private var query = ""
+    @State private var discovered: [YouTubeCreator] = []
+    @State private var notice: String?
+    @State private var request: UUID?
+
+    private var account: Account? {
+        guard model.dataStoreID == owner, session.activeDataStoreID == owner,
+              session.platform?.id == "youtube", !session.cleanupPlatformIDs.contains("youtube") else { return nil }
+        return accounts.first { $0.id == owner && $0.platformID == "youtube" && $0.isActive }
+    }
+
+    private func matches(_ creator: YouTubeCreator) -> Bool {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty || creator.name.localizedStandardContains(text) || creator.path.localizedStandardContains(text)
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let notice { Text(notice).foregroundStyle(.secondary) }
+                if let account {
+                    let pinned = account.pinnedCreators
+                    let ids = Set(pinned.map { $0.id })
+                    let results = discovered.filter { !ids.contains($0.id) && matches($0) }
+                    Button("Open YouTube subscriptions", systemImage: "play.square.stack") {
+                        open(URL(string: "https://m.youtube.com/feed/subscriptions"))
+                    }
+                    Section {
+                        ForEach(pinned.filter(matches)) { creator in row(creator, pinned: true) }
+                        if pinned.isEmpty { Text("Pin a channel to find it here.").foregroundStyle(.secondary) }
+                    } header: { Text("Pinned") } footer: {
+                        Text("Pins personalize Up Next → For You on this device. Your YouTube subscriptions stay unchanged.")
+                    }
+                    Section("From this page") {
+                        if request != nil { ProgressView("Finding creators") }
+                        else if results.isEmpty {
+                            Text(query.isEmpty ? "Open a channel or browse videos, then refresh." : "No other matching channels.")
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(results) { creator in row(creator, pinned: false) }
+                    }
+                } else { Text("Reopen Creators from the active YouTube account.") }
+            }
+            .navigationTitle("Creators")
+            .searchable(text: $query, prompt: "Name or handle")
+            .refreshable { await refresh() }
+            .task(id: model.currentURL) { await refresh() }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+
+    private func row(_ creator: YouTubeCreator, pinned: Bool) -> some View {
+        HStack {
+            Button { open(creator.url()) } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(creator.name).font(.headline).lineLimit(2)
+                    if creator.path != creator.name {
+                        Text(creator.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Button { toggle(creator, pinned: pinned) } label: {
+                Image(systemName: pinned ? "pin.fill" : "pin").frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel((pinned ? "Unpin " : "Pin ") + creator.name)
+            Menu {
+                Button("Videos", systemImage: "play.rectangle") { open(creator.url(.videos)) }
+                Button("Playlists", systemImage: "list.bullet.rectangle") { open(creator.url(.playlists)) }
+            } label: {
+                Image(systemName: "ellipsis.circle").frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+            }.buttonStyle(.borderless).accessibilityLabel("More from " + creator.name)
+        }
+    }
+
+    private func refresh() async {
+        guard account != nil else { return }
+        let id = UUID()
+        let generation = session.playbackSnapshot.generation
+        request = id
+        discovered = []
+        defer { if request == id { request = nil } }
+        let rows = await model.youtubeCreators()
+        guard !Task.isCancelled, request == id, account != nil,
+              session.playbackSnapshot.generation == generation else { return }
+        discovered = rows
+    }
+
+    private func toggle(_ creator: YouTubeCreator, pinned: Bool) {
+        guard let account else { return }
+        let previous = account.pinnedCreatorsData
+        do {
+            try account.setPinnedCreator(creator, pinned: !pinned)
+            try context.save()
+            notice = nil
+        } catch {
+            account.pinnedCreatorsData = previous
+            notice = "Couldn’t update pinned channels. Try again."
+        }
+    }
+
+    private func open(_ url: URL?) {
+        guard let url, account != nil, model.activeTab == nil, !session.isMinimized else { return }
+        guard connectivity.isOnline else { notice = "Connect to open YouTube."; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { notice = "Focus Mode is blocking playback."; return }
+        dismiss()
+        model.open(url)
+    }
+}
+
 private struct YouTubeQueuePicks<Row: View>: View {
     let platform: Platform
     let owner: UUID
@@ -3634,14 +3762,15 @@ private struct YouTubeQueuePicks<Row: View>: View {
     var body: some View {
         if session.platform?.id == "youtube", session.activeDataStoreID == owner,
            !session.cleanupPlatformIDs.contains("youtube"),
-           accounts.contains(where: { $0.id == owner && $0.platformID == "youtube" && $0.isActive }) {
+           let activeAccount = accounts.first(where: { $0.id == owner && $0.platformID == "youtube" && $0.isActive }) {
             let library = LocalSearch.youtubeVideos(matching: "", saved: Array(saved.prefix(40)),
                 history: remember && rememberYouTube ? Array(history.prefix(40)) : [],
                 accountID: owner, platform: platform)
-            let picks = LocalSearch.queuePicks(cards: cards, queue: queue, library: library)
+            let pins = Set(activeAccount.pinnedCreators.map { $0.id })
+            let picks = LocalSearch.queuePicks(cards: cards, queue: queue, library: library, pinned: pins)
             Text(remember && rememberYouTube
-                 ? "Matched on this device using your queue, Watch Later and Continue Watching."
-                 : "Matched on this device using your queue and Watch Later.")
+                 ? "Matched on this device using pins, your queue, Watch Later and Continue Watching."
+                 : "Matched on this device using pins, your queue and Watch Later.")
                 .font(.footnote).foregroundStyle(.secondary)
             if picks.isEmpty {
                 Text("No new matches here. Try Page order or refresh on another video.")

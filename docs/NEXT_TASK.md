@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube Creators (2026-12-30)
+
+Run YouTubeCreatorTests in Xcode. Upgrade an existing installation, verify account isolation and pin persistence, then check live channel links, subscription navigation, international handles and For You on iPhone and iPad.
+
 ## Sapphire preview consistency (2026-12-30)
 
 Run SapphireCategorySceneTests in Xcode. On iPhone and iPad, compare Watch with live scenes on and off. Check portrait artwork, VoiceOver, Reduce Motion, power changes and preview restoration after a memory warning.

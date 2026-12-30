@@ -75,6 +75,23 @@ struct YouTubeMoment: Codable, Identifiable {
     }
 }
 
+struct YouTubeCreator: Codable, Identifiable {
+    let path: String
+    let name: String
+    var id: String { path.hasPrefix("@") ? path.lowercased() : path }
+
+    enum Destination: String { case home = "", videos = "/videos", playlists = "/playlists" }
+
+    func url(_ destination: Destination = .home) -> URL? {
+        guard path.wholeMatch(of: #/@[\p{L}\p{N}\p{M}_.-]{1,64}|channel\/UC[A-Za-z0-9_-]{22}/#) != nil else { return nil }
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = "m.youtube.com"
+        parts.path = "/" + path + destination.rawValue
+        return parts.url
+    }
+}
+
 /// A signed-in session. `id` is also the identifier of its private website data store,
 /// so each account keeps its own cookies.
 @Model
@@ -84,6 +101,23 @@ final class Account {
     var label: String
     var isActive: Bool
     var createdAt: Date
+
+    var pinnedCreatorsData: Data?
+
+    var pinnedCreators: [YouTubeCreator] {
+        guard platformID == "youtube", let data = pinnedCreatorsData,
+              let rows = try? JSONDecoder().decode([YouTubeCreator].self, from: data) else { return [] }
+        return rows.filter { $0.url() != nil }
+    }
+
+    func setPinnedCreator(_ creator: YouTubeCreator, pinned: Bool) throws {
+        guard platformID == "youtube", creator.url() != nil else { return }
+        var rows = try pinnedCreatorsData.map { try JSONDecoder().decode([YouTubeCreator].self, from: $0) } ?? []
+        rows.removeAll { $0.id == creator.id }
+        if pinned { rows.insert(creator, at: 0) }
+        if rows.isEmpty { pinnedCreatorsData = nil }
+        else { pinnedCreatorsData = try JSONEncoder().encode(rows) }
+    }
 
     /// Explicit bookmarks stay on the account and are removed with it.
     var youtubeMomentsData: Data?

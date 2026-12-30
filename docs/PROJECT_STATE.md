@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube Creators (2026-12-30)
+
+YouTube’s Creators panel opens subscriptions, discovers channels from the current page and saves local pins per account. For You prioritizes cards with pinned channel identities.
+
 ## Sapphire preview consistency (2026-12-30)
 
 Watch uses the local cinema sunset in static Home and preview fallbacks. Home and 3D Preview share the same 16:9 cover renderer. All six previously failing Sapphire Home checks now pass.

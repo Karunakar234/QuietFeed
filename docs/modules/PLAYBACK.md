@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube Creators (2026-12-30)
+
+Creators reads rendered links on supported YouTube pages when opened or refreshed. Channel shortcuts rebuild mobile URLs from validated handles or channel IDs. Provider subscriptions open in the existing web view. Pins use the active account’s optional pinnedCreatorsData field and never issue subscription commands. For You promotes matches by handle or ID among the current page’s eligible videos. A handle and a channel ID for the same creator may remain distinct.
+
 ## YouTube chapters and bookmarks (2026-12-30)
 
 Speed & Seek reads up to 50 unique chapter starts from a loaded chapter track or same-video YouTube marker cards. No track is enabled and no link is opened. A bookmark refresh checks the previous player token, page and source. Jump actions use the current seekable range and preserve pause state.
