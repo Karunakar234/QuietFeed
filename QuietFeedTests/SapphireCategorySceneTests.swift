@@ -6,6 +6,27 @@ import Testing
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func scrubTrackReservesPlayTargetAndPreservesSeeking() throws {
+        for width: CGFloat in [260, 320, 375, 390, 430, 600, 820, 1024] {
+            let size = CGSize(width: width, height: width / SapphireRimProjection.aspect)
+            for left in [false, true] {
+                let arc = try #require(SapphireRimProjection.scrubArc(in: size, playOnLeft: left))
+                let points = arc.map { SapphireRimGeometry.place($0, in: CGRect(origin: .zero, size: size)) }
+                for point in points {
+                    let clearance = left ? point.x : width - point.x
+                    #expect(clearance >= 104)
+                }
+                for fraction: CGFloat in [0, 0.013, 0.4, 0.987, 1] {
+                    let pearl = SapphireRimGeometry.point(at: fraction, along: points)
+                    let result = SapphireRimGeometry.fraction(forX: pearl.x, along: points)
+                    #expect(abs(result - Double(fraction)) < 0.00001)
+                }
+            }
+        }
+        #expect(SapphireRimProjection.scrubArc(in: .zero, playOnLeft: false) == nil)
+        #expect(SapphireRimProjection.scrubArc(in: CGSize(width: 200, height: 127), playOnLeft: true) == nil)
+    }
+
     @Test func cinemaUsesOpenFilmAndBundledLandscape() throws {
         let model = SapphireHeroBuilder.cinema()
         let strip = try #require(model.childNode(withName: "cinemaRibbon", recursively: true))

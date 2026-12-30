@@ -1582,10 +1582,19 @@ enum SapphireRimGeometry {
 
     /// The length fraction of the rim point whose x is closest to `x` (the front arc runs left to right).
     static func fraction(forX x: CGFloat, along points: [CGPoint]) -> Double {
-        guard points.count > 1, let total = lengths(points).last, total > 0 else { return 0 }
+        guard points.count > 1 else { return 0 }
         let lengths = lengths(points)
-        let nearest = points.indices.min { abs(points[$0].x - x) < abs(points[$1].x - x) } ?? 0
-        return Double(lengths[nearest] / total)
+        guard let total = lengths.last, total > 0 else { return 0 }
+        guard x.isFinite, x > points[0].x else { return 0 }
+        for index in 1..<points.count where points[index].x >= x {
+            let left = points[index - 1].x
+            let width = points[index].x - left
+            guard width > 0 else { continue }
+            let t = (x - left) / width
+            let distance = lengths[index - 1] + t * (lengths[index] - lengths[index - 1])
+            return Double(distance / total)
+        }
+        return 1
     }
 }
 

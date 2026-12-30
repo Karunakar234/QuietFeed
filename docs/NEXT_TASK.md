@@ -1,5 +1,9 @@
 # Next Task
 
+## Home resume controls (2026-12-30)
+
+On iPhone and iPad, scrub to the end of a Home resume card in narrow and wide windows, including right-to-left layouts. Confirm dragging never launches the app and tapping Play opens the selected position. Compare each category against the design grid.
+
 ## Sapphire Home framing (2026-12-30)
 
 Compare all four Home categories with the design grid at phone and tablet widths. Verify launch on tap, options on hold, and scrubber alignment on resume cards.

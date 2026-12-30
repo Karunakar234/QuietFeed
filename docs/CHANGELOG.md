@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Home resume controls (2026-12-30)
+
+Separated the Home scrubber from Play at compact widths and made dragging continuous between projected rim samples.
+
 ## Sapphire Home framing (2026-12-30)
 
 Adjusted hero framing, launch controls, capsule colors, equalizer heights and speech bubble rims. Replaced the Watch tube with an open film mesh and bundled a sunset texture.

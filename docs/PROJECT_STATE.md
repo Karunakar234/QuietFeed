@@ -1,5 +1,9 @@
 # Project State
 
+## Home resume controls (2026-12-30)
+
+Home resume controls reserve space for Play in both layout directions. Device testing remains pending.
+
 ## Sapphire Home framing (2026-12-30)
 
 Sapphire Home uses a wider stage, a mountain sunset asset, a curved filmstrip and compact launch controls. Device comparison is pending.

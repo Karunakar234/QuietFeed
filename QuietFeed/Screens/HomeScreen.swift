@@ -192,13 +192,14 @@ struct HomeScreen: View {
         Image("SapphireHero").resizable().scaledToFit()
     }
 
-    /// The live scene's platform rim in the hero frame, for the progress track. Nil for the still artwork
-    /// (Reduce Visual Effects), whose platform sits elsewhere; the track then keeps its shallow curve.
-    private var heroRim: [CGPoint]? {
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    private func heroRim(in size: CGSize) -> [CGPoint]? {
         #if os(iOS)
-        liveWhale && !reducedEffects ? SapphireRimProjection.frontArc(aspect: SapphireRimProjection.aspect) : nil
+        guard liveWhale, !reducedEffects, ProcessInfo.processInfo.thermalState != .critical else { return nil }
+        return SapphireRimProjection.scrubArc(in: size, playOnLeft: layoutDirection == .rightToLeft)
         #else
-        nil
+        return nil
         #endif
     }
 
@@ -303,20 +304,26 @@ struct HomeScreen: View {
                 .accessibilityHidden(true)
                 .overlay(alignment: .bottom) {
                     if let item, let progress = item.progress, progress.isFinite {
-                        Group {
-                            if let total = item.totalDuration, total.isFinite, total > 1,
-                               item.position >= 0, item.position <= total {
-                                SapphireScrubber(value: (selectedTime(item) ?? item.position) / total,
-                                                 rim: heroRim) { fraction in
-                                    pendingResume = (item.contentKey, min(total - 0.5, fraction * total))
+                        GeometryReader { bounds in
+                            let rim = heroRim(in: bounds.size)
+                            Group {
+                                if let total = item.totalDuration, total.isFinite, total > 1,
+                                   item.position >= 0, item.position <= total {
+                                    SapphireScrubber(value: (selectedTime(item) ?? item.position) / total,
+                                                     rim: rim) { fraction in
+                                        pendingResume = (item.contentKey, min(total - 0.5, fraction * total))
+                                    }
+                                } else {
+                                    SapphireOrbit(progress: progress, rim: rim)
+                                        .frame(maxHeight: rim == nil ? 44 : .infinity)
                                 }
-                            } else {
-                                SapphireOrbit(progress: progress, rim: heroRim)
-                                    .frame(maxHeight: heroRim == nil ? 44 : .infinity)
                             }
+                            .environment(\.layoutDirection, .leftToRight)
+                            .padding(.leading, rim == nil ? min(58, max(8, bounds.size.width - 192)) : 0)
+                            .padding(.trailing, rim == nil ? 104 : 0)
+                            .padding(.bottom, rim != nil ? 0 : (liveWhale ? 9 : 15))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         }
-                        .padding(.leading, heroRim == nil ? 58 : 0).padding(.trailing, heroRim == nil ? 104 : 0)
-                        .padding(.bottom, heroRim != nil ? 0 : (liveWhale ? 9 : 15))
                     }
                 }
                 .overlay(alignment: .bottomTrailing) {

@@ -417,6 +417,20 @@ enum SapphireRimProjection {
     static let aspect: CGFloat = 1.57
     static let fieldOfView: CGFloat = 35
 
+    /// The play button sits 24 pt from the edge, with a 48 pt face and a 5 pt glass rim.
+    /// Reserve the scrubber's 22 pt touch radius plus a gap on the physical button side.
+    static func scrubArc(in size: CGSize, playOnLeft: Bool) -> [CGPoint]? {
+        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return nil }
+        let inset: CGFloat = 24 + 48 + 5 + 22 + 5
+        let points = frontArc(aspect: size.width / size.height).filter { point in
+            let edgeDistance = playOnLeft ? point.x : 1 - point.x
+            return edgeDistance * size.width >= inset
+        }
+        guard let start = points.first, let end = points.last,
+              (end.x - start.x) * size.width >= 88 else { return nil }
+        return points
+    }
+
     /// Normalized (0...1) points along the rim's top front edge, left to right, for a frame of `aspect`
     /// (width / height). Angles are around the platform, with 90° facing the camera.
     static func frontArc(aspect: CGFloat, from start: Double = 158, to end: Double = 38, samples: Int = 48) -> [CGPoint] {

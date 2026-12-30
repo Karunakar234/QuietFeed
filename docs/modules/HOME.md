@@ -1,5 +1,9 @@
 # Home
 
+## Home resume controls (2026-12-30)
+
+The track uses the displayed scene bounds and reserves 104 pt on the Play side. A visible arc shorter than 88 pt falls back to a compact track. Horizontal input interpolates between rim samples.
+
 ## Sapphire Home framing (2026-12-30)
 
 Tap the arrow to open the selected app. Hold it for preview, animation and collapse options. Resume cards keep a separate menu. SapphireRimProjection shares the Home camera angle and aspect with the scrubber.
