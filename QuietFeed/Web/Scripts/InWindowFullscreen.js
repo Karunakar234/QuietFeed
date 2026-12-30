@@ -757,13 +757,20 @@
             }
           } catch (e) { /* A missing chapter track leaves the chapter empty. */ }
           var height = window.innerHeight || document.documentElement.clientHeight || 0;
+          const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+          let topControlLeft = null;
           var top = 0, bottom = height, measured = false;
           var controls = activeElement.querySelectorAll('button,[role="button"],[role="slider"],' + seekControl);
           for (var i = 0; i < controls.length; i++) {
             if (!shows(controls[i])) continue;
             var r = controls[i].getBoundingClientRect();
             if (!r.width || !r.height) continue;
-            if (r.top < height * 0.35) { top = Math.max(top, r.bottom); measured = true; }
+            if (r.top < height * 0.35) {
+              top = Math.max(top, r.bottom);
+              measured = true;
+              if (r.bottom > 0 && r.left < viewportWidth && r.left + r.width > 0)
+                topControlLeft = Math.min(topControlLeft ?? viewportWidth, Math.max(0, r.left));
+            }
             else if (r.bottom > height * 0.6) { bottom = Math.min(bottom, r.top); measured = true; }
           }
           // The modal panel is independent of visibility of the underlying controls.
@@ -774,7 +781,7 @@
             position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
             live: !!v.closest('.ytp-live') || v.duration === Infinity, page: location.href,
             timeline: range, extras: panelOpen === true ? extras(v,range) : null, pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
-            topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
+            viewportWidth, topControlLeft, topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
         },
         // Transport on the presented picture only, through the standard media element API.
         // Ads and live streams are left to the provider.

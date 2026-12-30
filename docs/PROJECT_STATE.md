@@ -1,5 +1,9 @@
 # Project State
 
+## Landscape fullscreen controls (2026-12-30)
+
+The iPhone YouTube landscape overlay leaves the timer to the provider. QuietFeed shares the top row when measured controls and the rotation button leave enough room. Visual verification on device remains open.
+
 ## Shared autoplay deadline (2026-12-30)
 
 The iPhone in-window player uses one five-second limit across source loss, player changes and empty video placeholders. The shorter 1.5-second exit for an empty container without a loading signal remains in effect. Device checks are pending.

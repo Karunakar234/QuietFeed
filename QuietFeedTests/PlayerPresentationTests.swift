@@ -217,6 +217,19 @@ struct FullscreenInfoTests {
         return value
     }
 
+    @Test func landscapeHeaderReservesRotationAndProviderButtons() throws {
+        func available(_ left: Double, width: CGFloat = 880) throws -> CGFloat? {
+            let data = body(["viewportWidth": 880.0, "topControlLeft": left])
+            let info = try #require(FullscreenInfo(data, currentPage: page))
+            return info.sharedRowWidth(width: width, leading: 48, button: 44, spacing: 8)
+        }
+        #expect(try available(710) == 608)
+        #expect(try available(420) == 364)
+        #expect(try available(120) == nil)
+        #expect(try available(710, width: 405) == nil)
+        #expect(try available(.nan) == nil)
+    }
+
     @Test func readsOnlyWhatThePageShows() throws {
         let info = try #require(FullscreenInfo(body(), currentPage: page))
         #expect(info.title == "A Talk")

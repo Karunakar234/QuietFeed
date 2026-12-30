@@ -1,5 +1,9 @@
 # Next Task
 
+## Landscape fullscreen controls (2026-12-30)
+
+Compare iPhone YouTube landscape with the reported duplicate timer. Verify a single clock, top alignment on both rotations, title truncation and access to Rotate, captions and settings. Test large text, the fallback row and time toggling inside Playback. Run PlayerPresentationTests.
+
 ## Shared autoplay deadline (2026-12-30)
 
 On iPhone test slow autoplay where the existing source clears, the video is replaced and the next source arrives late. Verify one exit if the new source never arrives and continued fullscreen if it arrives in time. Run the remaining native tests below.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Landscape fullscreen controls (2026-12-30)
+
+Removed the duplicate landscape clock and aligned QuietFeed controls with the provider where space permits. Kept the remaining-time toggle in the playback panel and portrait overlay.
+
 ## Shared autoplay deadline (2026-12-30)
 
 Unified fullscreen autoplay deadlines across source and element replacement. Empty placeholders no longer cancel or extend the deadline. Added seven regression cases.

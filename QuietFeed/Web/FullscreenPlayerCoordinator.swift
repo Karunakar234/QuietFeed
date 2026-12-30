@@ -79,6 +79,10 @@ struct FullscreenInfo: Equatable {
     var timeline: Timeline?
     var stats: String?
     /// Bottom edge of the provider's top controls and top edge of its bottom controls, in points.
+    static let rotateTrailing: CGFloat = 172
+    static let landscapeTop: CGFloat = 2
+    private var topControlLeft: CGFloat?
+    private var viewportWidth: CGFloat?
     var topBand: CGFloat
     var bottomBand: CGFloat
 
@@ -128,8 +132,21 @@ struct FullscreenInfo: Equatable {
            let rate = body["rate"] as? Double, rate.isFinite {
             stats = "\(pixels[0]) × \(pixels[1]) · " + String(format: "%.2g×", rate)
         }
+        if let width = body["viewportWidth"] as? Double, width.isFinite, width > height,
+           let left = body["topControlLeft"] as? Double, left.isFinite, (0...width).contains(left) {
+            viewportWidth = CGFloat(width)
+            topControlLeft = CGFloat(left)
+        }
         topBand = top
         bottomBand = bottom
+    }
+
+    // Use the top strip only when this measurement still matches the current landscape viewport.
+    func sharedRowWidth(width: CGFloat, leading: CGFloat, button: CGFloat, spacing: CGFloat) -> CGFloat? {
+        guard let left = topControlLeft, let viewportWidth, abs(width - viewportWidth) <= 2 else { return nil }
+        let available = min(left, width - Self.rotateTrailing - button) - leading - spacing
+        guard available >= 3 * button + 2 * spacing else { return nil }
+        return available
     }
 
     /// "1:05 / 3:20", or the time left as "-2:15". Live and unknown durations show nothing.
@@ -600,11 +617,11 @@ struct FullscreenPlayerEvents: ViewModifier {
 }
 
 /// QuietFeed's additions to YouTube's full screen controls: collapse, title and channel at the top,
-/// time and chapter at the bottom. They sit only in the free space between the provider's measured
-/// control bands, appear and hide with those controls, and show nothing the page did not show.
+/// chapter and undo above the timeline. Landscape leaves the clock to YouTube.
 struct FullscreenInfoOverlay: View {
     let coordinator: FullscreenPlayerCoordinator
     let isLandscape: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
     let destinations: [FullscreenDestination]
     @AppStorage("fullscreenShowsRemainingTime") private var showsRemaining = false
 
@@ -617,14 +634,19 @@ struct FullscreenInfoOverlay: View {
             } else if let info = coordinator.info {
                 GeometryReader { area in
                     let maxWidth = area.size.width * (isLandscape ? 0.58 : 0.78)
+                    let leading = isLandscape ? Space.s48 : Space.s12
+                    let shared = isLandscape ? info.sharedRowWidth(width: area.size.width, leading: leading,
+                                                                  button: Layout.minTap, spacing: Space.s8) : nil
+                    let rowWidth = min(shared ?? maxWidth, maxWidth)
                     VStack(alignment: .leading, spacing: 0) {
-                        topRow(info, maxWidth: maxWidth)
-                            .padding(.top, info.topBand + Space.s8)
+                        topRow(info, maxWidth: rowWidth)
+                            .frame(width: rowWidth, alignment: .leading)
+                            .padding(.top, shared == nil ? info.topBand + Space.s8 : FullscreenInfo.landscapeTop)
                         Spacer(minLength: Space.s8)
                         bottomRow(info, maxWidth: maxWidth)
                             .padding(.bottom, max(0, area.size.height - info.bottomBand) + Space.s8)
                     }
-                    .padding(.leading, isLandscape ? Space.s48 : Space.s12)
+                    .padding(.leading, leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .ignoresSafeArea()
@@ -667,12 +689,12 @@ struct FullscreenInfoOverlay: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Playback settings and precision seek")
-            if maxWidth > 230 && (info.title != nil || info.channel != nil) {
+            if maxWidth > 230 && (!isLandscape || !typeSize.isAccessibilitySize) && (info.title != nil || info.channel != nil) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let title = info.title {
                         Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
                     }
-                    if let channel = info.channel {
+                    if !isLandscape, let channel = info.channel {
                         Text(channel).font(.caption).opacity(0.8).lineLimit(1)
                     }
                 }
@@ -688,7 +710,7 @@ struct FullscreenInfoOverlay: View {
 
     @ViewBuilder
     private func bottomRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
-        let time = info.timeLabel(remaining: showsRemaining)
+        let time = isLandscape ? nil : info.timeLabel(remaining: showsRemaining)
         if time != nil || info.chapter != nil || coordinator.undoTarget != nil {
             HStack(spacing: Space.s8) {
                 if let target = coordinator.undoTarget {
@@ -885,6 +907,7 @@ private struct PlaybackVolume: UIViewRepresentable {
 }
 
 private struct PrecisionTimeline: View {
+    @AppStorage("fullscreenShowsRemainingTime") private var showsRemaining = false
     let coordinator: FullscreenPlayerCoordinator
     let info: FullscreenInfo
     let range: FullscreenInfo.Timeline
@@ -899,9 +922,19 @@ private struct PrecisionTimeline: View {
         let target = preview?.position ?? info.position
         VStack(spacing: 0) {
             HStack {
-                Text(info.isLive ? "−" + FullscreenInfo.clock(max(0, range.end - target)) :
-                        FullscreenInfo.clock(target) + " / " + FullscreenInfo.clock(range.end))
-                    .font(.footnote.monospacedDigit())
+                if info.isLive {
+                    Text("−" + FullscreenInfo.clock(max(0, range.end - target)))
+                        .font(.footnote.monospacedDigit())
+                } else {
+                    Button { showsRemaining.toggle() } label: {
+                        Text(showsRemaining ? "−" + FullscreenInfo.clock(max(0, range.end - target)) :
+                            FullscreenInfo.clock(target) + " / " + FullscreenInfo.clock(range.end))
+                            .font(.footnote.monospacedDigit())
+                            .frame(minHeight: Layout.minTap)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(showsRemaining ? "Shows elapsed time" : "Shows time remaining")
+                }
                 Spacer()
                 if range.edge {
                     Button("Go Live") { coordinator.precisionSeek(range) }.frame(minHeight: 44)

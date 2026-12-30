@@ -1,5 +1,9 @@
 # Test Status
 
+## Landscape fullscreen controls (2026-12-30)
+
+Both focused Node suites passed 153 tests, including a new case measuring visible controls and ignoring the lower timeline. Node syntax and whitespace checks passed. Added Swift layout tests. Native execution and visual checks remain pending.
+
 ## Shared autoplay deadline (2026-12-30)
 
 Both focused Node suites passed 152 tests. Five new regression cases failed on the prior revision. The successful busy-player fixture now assigns a source to its replacement. Node syntax and whitespace checks passed. No native builds or device tests ran.

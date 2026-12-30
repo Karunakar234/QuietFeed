@@ -1,5 +1,9 @@
 # Playback
 
+## Landscape fullscreen controls (2026-12-30)
+
+The page reports viewport width and the left edge of the first visible top control. In landscape the overlay reserves the rotation button and uses the shared row only if all three controls fit. Stale width or missing measurements fall back to placement below the provider band. The provider owns the landscape clock. Elapsed and remaining time can be toggled inside the precision panel.
+
 ## Shared autoplay deadline (2026-12-30)
 
 An emptied source and a replacement element share the recovery interval starting at the first loss. An empty placeholder cannot stop the clock. A single replacement with currentSrc, srcObject, an assigned src or a source child clears the pending recovery. Each subsequent independent loss starts a new interval. The initial presentation can precede source selection.
