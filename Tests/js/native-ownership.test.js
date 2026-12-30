@@ -78,6 +78,8 @@ test('QF-247 background handoff resumes only one media owner', () => {
   assert.ok(scriptAt >= 0 && guardAt > scriptAt && resumeAt > guardAt);
   assert.match(method.slice(scriptAt, guardAt), /candidates\.push\(\{media: media, previous: previous\}\)/);
   assert.match(method.slice(guardAt, resumeAt), /var candidate = candidates\[0\]/);
+  assert.match(method, /guard let backgroundPageURL = webView\.url/);
+  assert.match(method, /self\.webView\.url == backgroundPageURL/);
 });
 
 test('QF-ACCESS mini-player exposes an accessible corner reposition action', () => {

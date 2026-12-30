@@ -1,5 +1,9 @@
 # Test Status
 
+## QF-247 background navigation ownership (2026-12-29)
+
+The background resume completion is now bound to the page URL captured at background entry. If navigation occurs while the page-side handoff is resolving, QuietFeed does not activate audio or unpause the replacement page. Source-level coverage added; physical background/navigation testing remains pending.
+
 ## QF-247 single-owner background handoff (2026-12-29)
 
 Background playback now resumes only one validated media owner. If multiple retained media elements survive the background snapshot, the handoff fails closed instead of restarting competing or hidden players. Added source-level coverage; physical background/audio-route testing remains pending.

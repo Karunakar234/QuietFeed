@@ -1,5 +1,9 @@
 # Project State
 
+## QF-247 background navigation ownership (2026-12-29)
+
+Background resume now verifies the original page URL again in the native completion callback, preventing a successful old-page result from activating audio after navigation.
+
 ## QF-247 single-owner background handoff (2026-12-29)
 
 Background entry now fails closed when more than one media element remains eligible, preventing a hidden retained player from restarting alongside the visible provider page. Single-owner resume behavior and physical route validation remain device checks.

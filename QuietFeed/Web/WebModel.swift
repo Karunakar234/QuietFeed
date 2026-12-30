@@ -2273,6 +2273,7 @@ final class WebModel: NSObject {
         guard !hasShutdown else { return }
         guard playsInBackground, !isApplicationActive, activeTab == nil,
               !systemAudioInterruptionActive else { return }
+        guard let backgroundPageURL = webView.url else { return }
         let generation = backgroundGeneration
         // Twitch and music sites outside YouTube own their transport. Keep their existing audio
         // session available only if they are still playing on background entry.
@@ -2305,6 +2306,7 @@ final class WebModel: NSObject {
         webView.evaluateJavaScript(source) { [weak self] result, _ in
             guard let self, !self.hasShutdown, !self.isApplicationActive, self.activeTab == nil,
                   self.backgroundGeneration == generation, !self.systemAudioInterruptionActive,
+                  self.webView.url == backgroundPageURL,
                   let resumed = result as? Int, resumed > 0 else { return }
             #if canImport(AVFAudio) && !os(macOS)
             AVAudioSession.sharedInstance().activate { _, _ in }
