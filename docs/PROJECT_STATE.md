@@ -1,5 +1,9 @@
 # Project State
 
+## Mini-player navigation clearance (2026-12-29)
+
+Video placement and drag snapping now exclude the tablet sidebar. Wide regular-height windows reserve labeled footer space when labels are visible. Native checks are pending.
+
 ## Provider focus after expansion (2026-12-29)
 
 Home and mini-player expansion now share a focus request on the visible provider Close button. On-device behavior remains unverified.

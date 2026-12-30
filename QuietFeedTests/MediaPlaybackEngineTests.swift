@@ -181,9 +181,7 @@ import Testing
             for rtl in [false, true] {
                 let window = MiniPlayerLayout.Window(bounds: size, keyboard: false, largeText: false,
                                                      viewport: viewport, rightToLeft: rtl)
-                let center = viewport.mode == .sidebar && rtl
-                    ? window.dockCenter.x
-                    : (rtl ? size.width - window.dockCenter.x : window.dockCenter.x)
+                let center = rtl ? size.width - window.dockCenter.x : window.dockCenter.x
                 #expect(center - window.dock.width / 2 >= viewport.sidebarWidth)
                 #expect(center + window.dock.width / 2 <= size.width)
                 #expect(window.dockCenter.y + window.dock.height / 2 <= size.height)
@@ -197,6 +195,27 @@ import Testing
                 let keyboard = MiniPlayerLayout.Window(bounds: size, keyboard: true, largeText: false,
                                                        viewport: viewport, rightToLeft: rtl)
                 #expect(!keyboard.besideFooter)
+            }
+        }
+    }
+
+    @Test func videoDragRespectsTheSidebarAcrossWindowResizes() {
+        for width: CGFloat in [834, 959, 960, 1194, 1366] {
+            let bounds = CGSize(width: width, height: 768)
+            let viewport = SapphireViewport(size: bounds, phone: false, accessible: false)
+            for rtl in [false, true] {
+                let window = MiniPlayerLayout.Window(bounds: bounds, keyboard: false, largeText: false,
+                                                     viewport: viewport, rightToLeft: rtl)
+                let left = rtl ? 0 : viewport.sidebarWidth
+                let right = width - (rtl ? viewport.sidebarWidth : 0)
+                for x in [-width, 2 * width] {
+                    let center = MiniPlayerLayout.clampedCenter(
+                        CGPoint(x: x, y: 300), size: window.video,
+                        in: CGRect(origin: .zero, size: bounds), insets: window.insets)
+                    let inset = 12 + window.video.width / 2
+                    let expected = x < 0 ? left + inset : right - inset
+                    #expect(abs(center.x - expected) < 0.001)
+                }
             }
         }
     }

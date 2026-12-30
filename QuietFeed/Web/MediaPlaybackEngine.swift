@@ -242,8 +242,10 @@ struct MiniPlayerLayout: Equatable, Sendable {
              viewport: SapphireViewport? = nil, rightToLeft: Bool = false) {
             let width = bounds.width.isFinite ? max(0, bounds.width) : 0
             let height = bounds.height.isFinite ? max(0, bounds.height) : 0
-            let margin = min(12, width / 12)
-            let available = max(0, width - 2 * margin)
+            let sidebar = min(width, viewport?.sidebarWidth ?? 0)
+            let contentWidth = width - sidebar
+            let margin = min(12, contentWidth / 12)
+            let available = max(0, contentWidth - 2 * margin)
             // Keep navigation clear whenever space permits. Release top clearance
             // first when a keyboard or a short multitasking window reduces height.
             let footerClearance = UnifiedFooterMetrics.contentClearance(
@@ -254,16 +256,16 @@ struct MiniPlayerLayout: Equatable, Sendable {
             let bottom = min(keyboard ? UnifiedFooterMetrics.miniPlayerGap : footerClearance,
                              max(0, height - 96))
             let top = min(110, max(0, height - bottom - 120))
-            insets = Insets(top: top, leading: margin, bottom: bottom, trailing: margin)
+            // clampedCenter uses physical minX/maxX, even in a right-to-left window.
+            insets = Insets(top: top, leading: margin + (rightToLeft ? 0 : sidebar),
+                            bottom: bottom, trailing: margin + (rightToLeft ? sidebar : 0))
             let preferred = min(240, max(184, width * 0.30))
             let room = max(0, height - top - bottom)
             video = MiniPlayerLayout.size(preferredWidth: preferred,
                                           availableWidth: min(available, room * MiniPlayerLayout.aspectRatio))
             // Music shares the phone's bottom row or occupies the tablet content column.
-            // Keep the floating video bounds independent of this placement.
-            let sidebar = viewport?.sidebarWidth ?? 0
             besideFooter = viewport?.phoneWide == true && !keyboard && width >= 640 && !largeText
-            let column = besideFooter ? width / 2 : max(0, width - sidebar)
+            let column = besideFooter ? width / 2 : contentWidth
             // RootView applies the sidebar as a leading inset. In RTL that inset is on
             // the physical trailing edge, so mirror the content column—not the whole window.
             let leadingSidebar = rightToLeft ? 0 : sidebar

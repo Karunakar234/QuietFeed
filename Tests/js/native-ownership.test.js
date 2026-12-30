@@ -125,6 +125,17 @@ test('QF-LAYOUT footer label visibility is shared with platform reservations', (
   assert.match(footerMetrics, /static func showsLabels\(dynamicTypeIsAccessibilitySize: Bool, compactHeight: Bool\)/);
   assert.match(footer, /UnifiedFooterMetrics\.showsLabels\(/);
   assert.match(platformScreen, /let footerShowsLabels = UnifiedFooterMetrics\.showsLabels\(/);
+  for (const view of [footer, platformScreen]) {
+    assert.match(view, /UnifiedFooterMetrics\.showsLabels\(\s*dynamicTypeIsAccessibilitySize: dynamicTypeSize\.isAccessibilitySize,\s*compactHeight: verticalSizeClass == \.compact/);
+  }
+});
+
+test('video drag and snap use the same content column on both sides of an iPad sidebar', () => {
+  const engine = read('QuietFeed/Web/MediaPlaybackEngine.swift');
+  assert.ok(engine.includes('leading: margin + (rightToLeft ? 0 : sidebar)'));
+  assert.ok(engine.includes('trailing: margin + (rightToLeft ? sidebar : 0)'));
+  assert.ok(platformScreen.includes('let midX = (window.insets.leading + bounds.width - window.insets.trailing) / 2'));
+  assert.match(platformScreen, /landing\.x < midX\s*:\s*landing\.x > midX/);
 });
 
 test('QF-LAYOUT footer badges follow semantic layout direction', () => {

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Adaptive mini-player (2026-12-29)
+
+Keep floating video clear of the iPad sidebar and match footer clearance to rendered label visibility.
+
 ## Expanded provider navigation (2026-12-29)
 
 Target Close when returning from the mini-player through Home or the player controls, including immersive layouts.

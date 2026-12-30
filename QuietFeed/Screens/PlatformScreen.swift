@@ -47,6 +47,7 @@ struct PlatformScreen: View {
     /// Set when in-window fullscreen turned a portrait screen to landscape, so exit undoes only that.
     @State private var rotatedForFullscreen = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var miniCorner = MiniCorner()
     /// The edge-to-edge Back/Close pill's corner, remembered per platform (QF-SOCIAL-005).
     @State private var edgeCorner = EdgeControlsPlacement.Corner()
@@ -663,7 +664,7 @@ struct PlatformScreen: View {
             let docked = minimized && musicProvider
             let footerShowsLabels = UnifiedFooterMetrics.showsLabels(
                 dynamicTypeIsAccessibilitySize: dynamicTypeSize.isAccessibilitySize,
-                compactHeight: geo.size.height < geo.size.width
+                compactHeight: verticalSizeClass == .compact
             )
             let window = MiniPlayerLayout.Window(
                 bounds: geo.size,
@@ -2046,11 +2047,12 @@ struct PlatformScreen: View {
                     dragging: value.predictedEndTranslation
                 )
                 let settle = {
+                    let midX = (window.insets.leading + bounds.width - window.insets.trailing) / 2
                     let midY = (window.insets.top + bounds.height - window.insets.bottom) / 2
                     miniCorner = MiniCorner(isTop: landing.y < midY,
                                             isLeading: direction == .leftToRight
-                                                ? landing.x < bounds.width / 2
-                                                : landing.x > bounds.width / 2)
+                                                ? landing.x < midX
+                                                : landing.x > midX)
                     miniDrag = .zero
                 }
                 if reduceMotion {

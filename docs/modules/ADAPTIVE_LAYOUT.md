@@ -1,5 +1,7 @@
 # Adaptive Layout
 
+The floating video reserves the sidebar on the physical left in LTR and right in RTL. Drag snapping uses the midpoint between the two inset edges. Footer clearance follows the same vertical size class and Dynamic Type as UnifiedFooter, including wide regular-height windows.
+
 **Purpose:** Keep QuietFeed usable on iPhone, iPad, configured Mac/vision variants, rotation, keyboard, Dynamic Type, and resizable windows.
 
 **Current implementation:** system SwiftUI layout, safe-area inset floating tab bar, lazy stacks/grids, Dynamic Type roles, and platform-specific WebView representables exist. `Layout` defines readable content and floating-bar widths. The tab bar is centered and width-bounded on regular-width windows; the library uses a centered maximum content width and an adaptive quick-access grid. Mini-player geometry derives from the live container and can shrink and center safely in constrained windows without replacing the active WebView.

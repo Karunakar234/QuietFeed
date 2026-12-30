@@ -1,5 +1,7 @@
 # Next Task
 
+Run MediaPlaybackEngineTests and UnifiedFooterMetricsTests in Xcode. Drag video to both edges in LTR and RTL while resizing across 960 pt on iPad. Check sidebar clearance and the labeled footer in wide regular-height Split View.
+
 On iPhone and iPad with VoiceOver, expand via the dock and by reopening the provider from Home. Check Close receives focus once in standard, Facebook and immersive layouts. Confirm that rotating or refreshing metadata leaves focus alone.
 
 Verify music dock focus with VoiceOver on iPhone and iPad. Minimize manually and restore after closing another provider. Expect Play/Pause or the narrow Music controls menu. Move to Close and check that refreshes leave focus there. Switch providers during recovery and check that the new page stays in front.

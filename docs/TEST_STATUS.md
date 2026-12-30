@@ -1,5 +1,9 @@
 # Test Status
 
+## Mini-player navigation clearance (2026-12-29)
+
+Linux working changes based on `4223899`. All 82 Node checks in native-ownership, sapphire-home, playback-continuity and bundled-scripts passed with zero failures or skips. Layout checks inspect source. Swift geometry tests and iPad visual checks are pending.
+
 ## Expansion focus (2026-12-29)
 
 Linux working changes based on `48b0e33`. Node ran native-ownership, sapphire-home, playback-continuity and bundled-scripts. All 81 passed with zero failures or skips. Focus checks inspect Swift source. Xcode and live VoiceOver checks remain pending.
