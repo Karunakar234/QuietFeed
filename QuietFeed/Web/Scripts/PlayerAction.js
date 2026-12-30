@@ -98,7 +98,8 @@ if (spotify && action==='playlists') return press(find('a[href="/collection/play
   Array.from(document.querySelectorAll('[data-testid="your-library"] button,nav button'))
     .find(el=>shown(el) && /^playlists$/i.test(el.textContent.trim())));
 if (service==='youtube') {
-  if (action!=='speed' || ![0.5,0.75,1,1.25,1.5,1.75,2].includes(value)) return null;
+  if (!['inspect','speed','seek'].includes(action)) return null;
+  if (action==='speed' && ![0.25,0.5,0.75,1,1.25,1.5,1.75,2].includes(value)) return null;
   // A feed card can precede the watch player during same-document navigation.
   // Same-document navigation can also leave duplicate watch-player IDs.
   // Query all of them, deduplicating nested roots, before choosing a target.
@@ -109,7 +110,34 @@ if (service==='youtube') {
   const targets=primary.length ? primary : candidates;
   if (targets.length!==1) return null;
   const video=targets[0];
-  if (!video || video.readyState<2 || video.ended || video.error || !Number.isFinite(video.duration)) return null;
+  if (!video || video.readyState<2 || video.ended || video.error || !Number.isFinite(video.duration) ||
+      video.duration<=0 || video.closest('.ytp-live')) return null;
+  // The watch sheet binds each edit to the last inspected player. Keep source and URL in the page.
+  if (action!=='speed' || token) {
+    if (location.pathname!=='/watch' || !video.currentSrc || !Number.isFinite(video.currentTime) ||
+        document.pictureInPictureElement || document.fullscreenElement || video.seeking) return null;
+    const key=Symbol.for('quietfeed.watchControls');
+    let start=0, end=0;
+    for (let i=0; i<video.seekable.length; i++) {
+      const a=video.seekable.start(i), b=Math.min(video.duration,video.seekable.end(i));
+      if (a>=0 && a<=video.currentTime && video.currentTime<=b && b>a) {
+        start=a; end=b; break;
+      }
+    }
+    if (action==='inspect') {
+      const id=crypto.randomUUID();
+      document[key]={id,player:new WeakRef(video),source:video.currentSrc,page:location.href};
+      return JSON.stringify({token:id,position:video.currentTime,rate:video.playbackRate,start,end});
+    }
+    const prior=document[key];
+    if (!token || prior?.id!==token || prior.player.deref()!==video ||
+        prior.source!==video.currentSrc || prior.page!==location.href) return null;
+    document[key]=null;
+    if (action==='seek') {
+      if (!Number.isFinite(value) || end<=start || value<start || value>end || value>=video.duration) return null;
+      try { video.currentTime=value; return 'ok'; } catch { return null; }
+    }
+  }
   try { video.playbackRate=value; return video.playbackRate===value ? 'ok' : null; } catch { return null; }
 }
 // Only read controls inside a provider player. A catalog card may also have a Play button.

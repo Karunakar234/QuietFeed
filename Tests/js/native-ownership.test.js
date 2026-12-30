@@ -474,3 +474,17 @@ test('For You only uses active account history with both preferences enabled', (
   assert.match(picks, /LocalSearch.queuePicks\(cards: cards, queue: queue, library: library\)/);
   assert.doesNotMatch(picks, /URLSession|callAsyncJavaScript|providerSuggestions|\.open\(/);
 });
+
+test('watch controls bind edits to the inspected player and retry only inspection', () => {
+  const panel = body(platformScreen, 'private struct YouTubeWatchControls:', 'enum NowPlayingFormat');
+  assert.match(panel, /Slider\(value: \$target, in: info.lower\.\.\.info.upper, step: 1\)/);
+  assert.match(panel, /Request\(action: \.seek, value: target, token: info.token\)/);
+  assert.match(panel, /Request\(action: \.speed, value: rate, token: info.token\)/);
+  assert.match(panel, /request.id == job.id && finished != job.id/);
+  assert.match(panel, /session.playbackSnapshot.generation == generation/);
+  assert.match(panel, /model.currentURL == page && model.activeTab == nil/);
+  assert.match(panel, /Task.sleep\(for: .seconds\(4\)\)/);
+  const retries = panel.slice(panel.indexOf('for delay in'));
+  assert.match(retries, /guard current\(\) else \{ return \}\s+json = await model.playerAction\(\.inspect\)/);
+  assert.doesNotMatch(retries, /playerAction\(job.action/);
+});

@@ -226,7 +226,9 @@
           try { v.currentTime = target; } catch { return; }
           hint = document.createElement('span');
           hint.setAttribute('aria-hidden', 'true');
-          hint.textContent = (delta > 0 ? '+' : '−') + Math.abs(delta) + ' s';
+          const seconds = Math.floor(target);
+          const clock = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+          hint.textContent = (delta > 0 ? '+' : '−') + Math.abs(delta) + ' s · ' + clock;
           hint.style.cssText = 'position:fixed;top:50%;transform:translate(-50%,-50%);pointer-events:none;' +
             'z-index:2147483646;padding:8px 14px;border-radius:24px;background:rgba(0,0,0,.72);' +
             'color:white;font:600 16px system-ui;left:' + (delta > 0 ? '78%' : '22%');

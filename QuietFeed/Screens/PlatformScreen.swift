@@ -101,6 +101,7 @@ struct PlatformScreen: View {
     @State private var queueCards: [WebModel.QueueCard] = []
     @State private var queueRequest: UUID?
     @State private var showSpeed = false
+    @State private var showWatchControls = false
     @State private var showQueue = false
     #if os(iOS) && canImport(AVKit)
     @State private var airPlayRequest: AirPlayRequest?
@@ -598,6 +599,14 @@ struct PlatformScreen: View {
             .onChange(of: model?.currentURL) { _, _ in airPlayRequest = nil }
             .onChange(of: session.playbackSnapshot.generation) { _, _ in airPlayRequest = nil }
             #endif
+            .sheet(isPresented: $showWatchControls) {
+                if let model {
+                    YouTubeWatchControls(model: model)
+                        .presentationDetents([.medium, .large])
+                }
+            }
+            .onChange(of: model?.currentURL) { _, _ in showWatchControls = false }
+            .onChange(of: session.playbackSnapshot.generation) { _, _ in showWatchControls = false }
             .confirmationDialog("Playback Speed", isPresented: $showSpeed, titleVisibility: .visible) {
                 ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { speed in
                     Button(String(format: "%g×", speed)) { playerCommand(.speed, speed) }
@@ -1166,6 +1175,7 @@ struct PlatformScreen: View {
             model?.connectivityChanged(isOnline: connectivity.isOnline)
             videoQueue = []
             personalizedQueue = false
+            showWatchControls = false
             autoAdvanceQueue = false
             pendingNext = nil
             queueCards = []
@@ -1671,8 +1681,9 @@ struct PlatformScreen: View {
             })
         }
         if platform.id == "youtube" {
-            entries.append(OverflowEntry(id: "speed", title: "Playback Speed", symbol: "speedometer") {
-                showSpeed = true
+            let watch = PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: model?.currentURL)
+            entries.append(OverflowEntry(id: "speed", title: watch ? "Speed & Seek" : "Playback Speed", symbol: "speedometer") {
+                if watch { showWatchControls = true } else { showSpeed = true }
             })
             entries.append(OverflowEntry(id: "up-next", title: "Up Next", subtitle: videoQueue.isEmpty ? "Add videos from this page" : "\(videoQueue.count) queued",
                                          symbol: "text.badge.plus") { showQueue = true })
@@ -1808,7 +1819,7 @@ struct PlatformScreen: View {
 
     private func canShowNext(_ request: QueueAdvance) -> Bool {
         guard autoAdvanceQueue, platform.id == "youtube", scenePhase == .active, connectivity.isOnline,
-              !showSearch, !showQueue, !session.isMinimized, !session.isVideoFullscreen,
+              !showSearch, !showQueue, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
               !(focus.isActive && focus.blocksPlatforms), !session.cleanupPlatformIDs.contains(platform.id),
               session.platform?.id == platform.id, session.playbackSnapshot.generation == request.generation,
               let model, ObjectIdentifier(model) == request.owner, model.currentURL == request.page,
@@ -2638,6 +2649,140 @@ struct PlatformScreen: View {
         // after the app relaunches. Credentials remain managed by the website.
         context.saveLoggingFailure()
         return created
+    }
+}
+
+private struct YouTubeWatchControls: View {
+    let model: WebModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(PlayerSession.self) private var session
+    @State private var info: Snapshot?
+    @State private var target = 0.0
+    @State private var request = Request()
+    @State private var finished: UUID?
+    @State private var message: String?
+
+    private struct Snapshot: Decodable {
+        let token: String
+        let position, rate, start, end: Double
+        var lower: Double { start.rounded(.up) }
+        var upper: Double { end.rounded(.up) - 1 }
+    }
+
+    private struct Request {
+        let id = UUID()
+        var action: WebModel.PlayerAction = .inspect
+        var value = 0.0
+        var token = ""
+    }
+
+    var body: some View {
+        let job = request
+        NavigationStack {
+            Form {
+                if let message { Text(message).foregroundStyle(.secondary) }
+                if finished != job.id {
+                    ProgressView("Checking player…")
+                } else if let info {
+                    Section("Playback speed") {
+                        Menu {
+                            ForEach([0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], id: \.self) { rate in
+                                Button(String(format: "%g×", rate)) {
+                                    request = Request(action: .speed, value: rate, token: info.token)
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Label(String(format: "%g×", info.rate), systemImage: "speedometer")
+                                Spacer()
+                                Image(systemName: "chevron.up.chevron.down")
+                            }
+                        }
+                    }
+                    Section("Jump to time") {
+                        if info.upper > info.lower {
+                            Stepper(value: $target, in: info.lower...info.upper, step: 1) {
+                                Text(NowPlayingFormat.time(target)).font(.title2.monospacedDigit())
+                            }
+                            .accessibilityLabel("Adjust by one second")
+                            .accessibilityValue(NowPlayingFormat.time(target))
+                            Slider(value: $target, in: info.lower...info.upper, step: 1)
+                                .accessibilityLabel("Target time")
+                                .accessibilityValue(NowPlayingFormat.time(target))
+                            Button("Jump to \(NowPlayingFormat.time(target))") {
+                                request = Request(action: .seek, value: target, token: info.token)
+                            }
+                        } else {
+                            Text("Seeking is unavailable for this video.")
+                        }
+                    }
+                }
+                if finished == job.id {
+                    Button("Refresh player") { request = Request() }
+                }
+            }
+            .navigationTitle("Speed & Seek")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .onChange(of: phase) { _, newPhase in if newPhase != .active { dismiss() } }
+        .task(id: job.id) {
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            guard request.id == job.id, finished != job.id else { return }
+            info = nil
+            message = "The player took too long to respond."
+            finished = job.id
+        }
+        .task(id: job.id) { await run(job) }
+    }
+
+    private func run(_ job: Request) async {
+        let page = model.currentURL
+        let generation = session.playbackSnapshot.generation
+        func current() -> Bool {
+            !Task.isCancelled && request.id == job.id && finished != job.id && phase == .active &&
+            session.playbackSnapshot.generation == generation && session.platform?.id == "youtube" &&
+            !session.isMinimized && model.currentURL == page && model.activeTab == nil &&
+            !model.isVideoFullscreen && !model.isPictureInPictureActive
+        }
+        guard current() else { return }
+        info = nil
+        message = nil
+        defer { if current() { finished = job.id } }
+        if job.action != .inspect {
+            let result = await model.playerAction(job.action, value: job.value, token: job.token)
+            guard current() else { return }
+            guard result == "ok" else {
+                message = "The player changed or declined the adjustment. Refresh to try again."
+                return
+            }
+            if job.action == .seek {
+                message = "Requested a jump to " + NowPlayingFormat.time(job.value) + "."
+            }
+        }
+        // WebKit can report seeking briefly. Retry only the read, never the command.
+        var json: String?
+        for delay in (job.action == .seek ? [150, 300, 600] : [0]) {
+            if delay > 0 {
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+            }
+            guard current() else { return }
+            json = await model.playerAction(.inspect)
+            if json != nil { break }
+        }
+        guard current() else { return }
+        guard let json, json.utf8.count < 1024,
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: Data(json.utf8)),
+              UUID(uuidString: snapshot.token) != nil, (0...604800).contains(snapshot.position),
+              snapshot.start >= 0, snapshot.start <= snapshot.end, snapshot.end <= 604800,
+              snapshot.rate > 0 else {
+            if message == nil { message = "Open a regular YouTube video and wait for playback to load." }
+            return
+        }
+        target = max(snapshot.lower, min(snapshot.position.rounded(), snapshot.upper))
+        info = snapshot
     }
 }
 

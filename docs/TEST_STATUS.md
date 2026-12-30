@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube Speed & Seek (2026-12-30)
+
+1,485 Node checks passed with --test-force-exit across the search and media bridge, fullscreen, ownership source checks, bundled scripts, playback metadata and YouTube suites. No Xcode build or device test ran.
+
 ## YouTube Shorts transitions (2026-12-30)
 
 424 playback metadata and 1,046 other Node tests passed. A separate three-test filter run included one new case for swipes with Hide Shorts disabled, bringing the total to 1,471 distinct checks. Native layout and navigation tests await Xcode.

@@ -68,7 +68,7 @@ test('iPhone YouTube seeks once after two unclaimed taps and removes feedback', 
   p.tick(350);
   assert.equal(taps, 2);
   assert.equal(p.video.currentTime, 60);
-  assert.match(p.player.textContent, /\+10 s/);
+  assert.match(p.player.textContent, /\+10 s · 1:00/);
   p.tick(600);
   assert.doesNotMatch(p.player.textContent, /\+10 s/);
   assert.equal(p.video.paused, true);
@@ -84,6 +84,7 @@ test('seeks stay inside the current seekable range', async t => {
   p.video.currentTime = 112;
   p.tap(650); p.tap(650); p.tick(350);
   assert.equal(p.video.currentTime, 115);
+  assert.match(p.player.textContent, /\+3 s · 1:55/);
 });
 
 for (const reason of ['provider seek','seeking event','rotation','exit','source','navigation','ad','live','competing video','PiP','cancel','no range']) {

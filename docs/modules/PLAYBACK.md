@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube Speed & Seek (2026-12-30)
+
+The mobile watch sheet reads the current rate and seekable interval. Moving the slider or stepper changes only the preview. Jump submits a whole-second target inside the current interval. Each edit checks the inspected player, source, page and single-use token. Only inspection is retried after a jump. A four-second deadline discards late UI responses. Provider-handled gestures keep their own feedback. QuietFeed’s fullscreen fallback displays the signed skip and target time.
+
 ## YouTube Shorts transitions (2026-12-30)
 
 With Hide Shorts off, the Shorts feed uses the fixed header and no app footer. The outer scroll view suppresses bounce while YouTube handles vertical swipes. After a recognized clip ID changes, stale progress and pause events wait for a fresh playing event. Native fullscreen recovery checks the original page path and source before replaying, and skips hidden Shorts or competing playback. Hide Shorts remains on by default.

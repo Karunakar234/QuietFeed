@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube Speed & Seek (2026-12-30)
+
+On iPhone and iPad verify Speed & Seek on a paused and playing watch video. Check one-second edits, rate readback, VoiceOver, landscape, replacing the player, and double-tap feedback at the seekable edges.
+
 ## YouTube Shorts transitions (2026-12-30)
 
 Run PlatformBehaviorTests and NavigationGuardTests in Xcode. On iPhone, turn off Hide Shorts and test fast vertical swipes, comments, scrubbing, rotation, fullscreen exit and Back. Verify the footer returns on Home. Re-enable Hide Shorts and confirm redirects.

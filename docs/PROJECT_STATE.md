@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube Speed & Seek (2026-12-30)
+
+Regular mobile YouTube watch pages offer Speed & Seek with eight presets from 0.25× to 2×, a time slider, one-second adjustments and explicit Jump. Fullscreen fallback double taps show the target time.
+
 ## YouTube Shorts transitions (2026-12-30)
 
 YouTube Shorts now use the full-height feed layout when Hide Shorts is off. The default redirect to regular watch pages is unchanged.

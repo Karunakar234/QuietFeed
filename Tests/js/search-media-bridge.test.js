@@ -4401,3 +4401,61 @@ test('QF-249 observed YouTube Music player-bar markup yields a stable dock state
   assert.ok(state.token);
   assert.equal(await command(w, 'youtube_music', 'toggle', 0, state.token), 'ok');
 });
+
+async function watchPanel(t) {
+  const w=page('<div id="movie_player"><video></video></div>','https://m.youtube.com/watch?v=first');
+  t.after(()=>w.close());
+  const v=media(w.document.querySelector('video'),true);
+  Object.defineProperties(v,{
+    duration:{value:120}, seeking:{value:false,writable:true},
+    seekable:{value:{length:2,start:i=>[5,80][i],end:i=>[60,120][i]},writable:true}
+  });
+  v.currentTime=22.2;
+  const run=(...args)=>command(w,'youtube',...args);
+  const state=JSON.parse(await run('inspect'));
+  assert.ok(state?.token);
+  return {w,v,run,state};
+}
+
+test('watch controls show speed and current interval, then seek once without starting playback',async t=>{
+  const {v,run,state}=await watchPanel(t);
+  assert.deepEqual(Object.keys(state).sort(),['end','position','rate','start','token']);
+  assert.deepEqual([state.start,state.end,state.rate,state.position],[5,60,1,22.2]);
+  assert.equal(await run('seek',23,state.token),'ok');
+  assert.equal(v.currentTime,23);
+  assert.equal(v.paused,true);
+  assert.equal(await run('seek',24,state.token),null);
+  assert.equal(v.currentTime,23);
+});
+
+test('watch controls permit quarter speed and refresh the displayed rate without a seekable range',async t=>{
+  const {v,run,state}=await watchPanel(t);
+  v.seekable={length:0};
+  assert.equal(await run('speed',0.25,state.token),'ok');
+  const next=JSON.parse(await run('inspect'));
+  assert.deepEqual([next.rate,next.start,next.end],[0.25,0,0]);
+  assert.equal(await run('seek',20,next.token),null);
+  assert.equal(v.currentTime,22.2);
+});
+
+for (const reason of ['early','gap','other range','nan','stale','missing','route','source','replacement','live','ad','dialog','seeking','PiP']) {
+  test('watch controls reject edits after '+reason,async t=>{
+    const {w,v,run,state}=await watchPanel(t);
+    if(reason==='stale') await run('inspect');
+    if(reason==='route') w.history.pushState({},'','/watch?v=second');
+    if(reason==='source') v.currentSrc='other';
+    if(reason==='replacement') {
+      const next=media(v.cloneNode(true));
+      Object.defineProperty(next,'duration',{value:120});
+      v.replaceWith(next);
+    }
+    if(reason==='live') v.parentElement.className='ytp-live';
+    if(reason==='ad') v.parentElement.className='ad-interrupting';
+    if(reason==='dialog') w.document.body.insertAdjacentHTML('beforeend','<div role="dialog" aria-modal="true">Settings</div>');
+    if(reason==='seeking') v.seeking=true;
+    if(reason==='PiP') w.document.pictureInPictureElement=v;
+    const target=({early:4,gap:61,'other range':90,nan:NaN})[reason] ?? 30;
+    assert.equal(await run('seek',target,reason==='missing'?'':state.token),null);
+    assert.equal(v.currentTime,22.2);
+  });
+}

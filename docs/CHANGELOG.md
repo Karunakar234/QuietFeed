@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube Speed & Seek (2026-12-30)
+
+Added a YouTube watch panel for speed and precise jumps. Refresh the player after edits and show the landing time beside fullscreen skip feedback.
+
 ## YouTube Shorts transitions (2026-12-30)
 
 Kept the Shorts player below the header, removed outer bounce and footer overlap, and guarded playback updates and fullscreen recovery across clip changes.
