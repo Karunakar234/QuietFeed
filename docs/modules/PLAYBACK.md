@@ -1,5 +1,9 @@
 # Playback
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+Library options on iOS let the user open one movie in Files. The local reader uses AVPlayer and AVAssetImageGenerator only for the selected file and releases security-scoped access at teardown. It refuses concurrent provider sessions and offline audio, pauses on scene inactivity and closes on Focus, app lock or another player. Frame controls follow the ready item’s capabilities. The user selects Inspect frames to scrub with a preview. Remote pages stay in WebKit. The YouTube panel uses available chapter cues and named media tracks. No media streams are extracted.
+
 ## Fullscreen playback tools (2026-12-30)
 
 The sliders button opens a modal using the existing in-window player. Precision scrubbing previews locally and commits once to the same page, presentation, media source and seekable interval. Go Live uses the latest contiguous DVR range. The panel also exposes Fit, Fill, available playback tools, measured resolution and rate, screen brightness, system volume, gesture settings and orientation lock. Mini Player, eligible PiP and AirPlay, chapters and Up Next use existing actions after confirmed exit. Handoffs expire after two seconds and recheck session, page and active state. iPad and other providers keep system or site controls.

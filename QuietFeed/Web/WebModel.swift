@@ -503,7 +503,17 @@ final class WebModel: NSObject {
               let url = view.url, url.scheme == "https", let host = url.host,
               navGuard.isTrustedMessageOrigin(host: host, isMainFrame: true) else { return }
         let revision = presentation.beginRead()
-        view.evaluateJavaScript("window.__qfReadPresentation?.()", in: nil, in: Self.presentationWorld) {
+        var options = "null"
+        #if os(iOS)
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "fullscreenHTMLGestures"), !Self.keepsVideoFullscreenInWindow(platformID: platform.id),
+           !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning {
+            let seconds = defaults.object(forKey: "fullscreenSkipSeconds") as? Int ?? 10
+            let hold = defaults.bool(forKey: "fullscreenHoldSpeed")
+            options = "{skip: \(seconds), hold: \(hold)}"
+        }
+        #endif
+        view.evaluateJavaScript("window.__qfReadPresentation?.(\(options))", in: nil, in: Self.presentationWorld) {
             [weak self, weak view] result in
             guard let self, let view, view === self.webView, !self.hasShutdown,
                   !self.isParkedForAudioRecovery else { return }
@@ -1334,7 +1344,7 @@ final class WebModel: NSObject {
     /// iPhone YouTube only; the page answers with a plain value or nothing.
     func inWindowFullscreenCall(_ name: String, argument: Any? = nil) async -> Any? {
         guard Self.keepsVideoFullscreenInWindow(platformID: platform.id), !hasShutdown, activeTab == nil,
-              ["enter", "exit", "setFill", "state", "info", "play", "pause", "seekBy", "undoSeek", "configure", "precisionSeek"].contains(name),
+              ["enter", "exit", "setFill", "state", "info", "play", "pause", "seekBy", "undoSeek", "configure", "precisionSeek", "selectTrack"].contains(name),
               let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
         let script = "const api = window.__quietfeedInWindowFullscreen; return api ? api[name](value) : null;"
         let result = try? await webView.callAsyncJavaScript(

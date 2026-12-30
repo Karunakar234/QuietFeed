@@ -482,3 +482,70 @@ test('50 presentation cycles invalidate old targets and keep the original player
     assert.equal(p.doc.querySelector('video'), p.video);
   }
 });
+
+test('panel uses exposed chapters, caption and audio tracks with stable identity', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  const en = {kind:'captions', label:'English',mode:'showing'};
+  const te = {kind:'subtitles', language:'te',mode:'disabled'};
+  const metadata = {kind:'metadata', label:'Internal',mode:'hidden'};
+  const chapter = {kind:'chapters',cues:[{startTime:0,text:'expired'},{startTime:15,text:'Intro'}]};
+  const audio = [{language:'en', enabled:true},{language:'te',enabled:false}];
+  Object.defineProperties(p.video,{textTracks:{value:[en,te,metadata,chapter]},audioTracks:{value:audio}});
+  const {extras, timeline, page} = api.info(true);
+  assert.equal(extras.chapters.length,1);
+  assert.equal(extras.chapters[0].title,'Intro');
+  assert.equal(extras.captions.length,2);
+  const request = {id:timeline.id, page, kind:'captions',track:extras.captions[1].id};
+  assert.equal(api.selectTrack(request),true);
+  assert.equal(te.mode,'showing');
+  assert.equal(en.mode,'disabled');
+  assert.equal(api.selectTrack({...request,track:0}),true);
+  assert.equal(te.mode,'disabled');
+  assert.equal(metadata.mode,'hidden');
+  assert.equal(api.selectTrack({...request,kind:'audio',track:extras.audio[1].id}),true);
+  assert.equal(audio[1].enabled,true);
+  p.video.textTracks.splice(1,1);
+  assert.equal(api.selectTrack(request),false);
+  p.video.currentSrc = 'blob:replacement';
+  assert.equal(api.selectTrack({...request,track:extras.captions[0].id}),false);
+});
+
+test('no custom track choices on protected or ambiguous video', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  Object.defineProperty(p.video,'mediaKeys',{value:{}});
+  assert.equal(api.info(true).extras,null);
+  p.player.append(p.doc.createElement('video'));
+  assert.equal(api.info(true),null);
+});
+
+test('optional horizontal seek previews locally, commits once and cancels on a competing seek', async t => {
+  const p = await watch(t), api = p.window.__quietfeedInWindowFullscreen;
+  api.configure({skip:10,swipe:true});
+  p.pointer('pointerdown',400); p.pointer('pointermove',560);
+  p.pointer('pointermove',640,p.video,{clientY:100});
+  assert.equal(p.video.currentTime,50);
+  p.pointer('pointerup',640);
+  p.tick(180);
+  assert.equal(p.video.currentTime,74.75);
+  p.pointer('pointerdown',400); p.pointer('pointermove',560);
+  p.pointer('pointerup',560); p.pointer('seeking',560); p.tick(180);
+  assert.equal(p.video.currentTime,74.75);
+  p.pointer('pointerdown',400); p.pointer('pointermove',560);
+  p.pointer('pointercancel',560); p.tick(180);
+  assert.equal(p.video.currentTime,74.75);
+});
+
+test('center tap fallback only runs when enabled and playback is unchanged', async t => {
+  const p = await watch(t);
+  let plays = 0;
+  p.video.play = () => { plays++; return Promise.resolve(); };
+  p.tap(400); p.tap(400); p.tick(400);
+  assert.equal(plays,0);
+  p.window.__quietfeedInWindowFullscreen.configure({skip:10,center:true});
+  p.tap(400); p.tap(400); p.tick(400);
+  assert.equal(plays,1);
+  p.tap(400); p.tap(400);
+  Object.defineProperty(p.video,'paused',{value:false});
+  p.tick(400);
+  assert.equal(plays,1);
+});

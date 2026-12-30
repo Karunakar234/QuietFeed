@@ -64,6 +64,18 @@ struct FullscreenInfo: Equatable {
         let start, end, buffered: Double
         let edge: Bool
     }
+    struct Chapter: Equatable {
+        let start: Double
+        let title: String
+    }
+    struct Track: Equatable, Identifiable {
+        let id: Int
+        let name: String
+        let selected: Bool
+    }
+    var chapters: [Chapter] = []
+    var captions: [Track] = []
+    var audio: [Track] = []
     var timeline: Timeline?
     var stats: String?
     /// Bottom edge of the provider's top controls and top edge of its bottom controls, in points.
@@ -93,6 +105,24 @@ struct FullscreenInfo: Equatable {
            end > start, end < 1e10, buffered >= position, buffered <= end {
             timeline = Timeline(id: id, page: page, start: start, end: end, buffered: buffered,
                                 edge: range["edge"] as? Bool == true)
+        }
+        if let range = timeline, let extras = body["extras"] as? [String: Any] {
+            func tracks(_ name: String) -> [Track] {
+                let rows = extras[name] as? [[String: Any]] ?? []
+                return rows.prefix(48).compactMap { row in
+                    guard let id = row["id"] as? Int, id > 0, let name = row["name"] as? String,
+                          !name.isEmpty, name.count <= 80 else { return nil }
+                    return Track(id: id, name: name, selected: row["selected"] as? Bool == true)
+                }
+            }
+            captions = tracks("captions")
+            audio = tracks("audio")
+            let rows = extras["chapters"] as? [[String: Any]] ?? []
+            chapters = rows.prefix(100).compactMap { row in
+                guard let start = row["start"] as? Double, start >= range.start, start < range.end,
+                      let title = row["title"] as? String, !title.isEmpty, title.count <= 80 else { return nil }
+                return Chapter(start: start, title: title)
+            }
         }
         if let pixels = body["pixels"] as? [Int], pixels.count == 2, pixels.allSatisfy({ (1...65536).contains($0) }),
            let rate = body["rate"] as? Double, rate.isFinite {
@@ -374,12 +404,28 @@ final class FullscreenPlayerCoordinator {
         let hold = defaults.bool(forKey: "fullscreenHoldSpeed")
         Task { [weak self, weak model] in
             guard let self, let model, self.model === model, model.isVideoFullscreen else { return }
-            let options: [String: Any] = ["skip": skip, "hold": hold && !UIAccessibility.isVoiceOverRunning && !UIAccessibility.isSwitchControlRunning]
+            let enabled = !UIAccessibility.isVoiceOverRunning && !UIAccessibility.isSwitchControlRunning
+            let options: [String: Any] = ["skip": enabled ? skip : 0, "hold": hold && enabled,
+                "center": enabled && defaults.bool(forKey: "fullscreenCenterTap"),
+                "swipe": enabled && defaults.bool(forKey: "fullscreenHorizontalSeek")]
             _ = await model.inWindowFullscreenCall("configure", argument: options)
             if let fill = defaults.object(forKey: "fullscreenPreferredFill") as? Bool,
                self.model === model, model.isVideoFullscreen, self.fillChoice == nil {
                 _ = await self.engine.setFill(fill)
             }
+        }
+    }
+
+    func selectTrack(_ range: FullscreenInfo.Timeline, kind: String, track: Int) {
+        guard let model else { return }
+        Task { [weak self, weak model] in
+            guard let self, let model, self.model === model, model.isVideoFullscreen,
+                  self.toolsVisible, model.webView.url?.absoluteString == range.page else { return }
+            let request: [String: Any] = ["page": range.page, "id": range.id, "kind": kind, "track": track]
+            let result = await model.inWindowFullscreenCall("selectTrack", argument: request)
+            guard self.model === model, self.toolsVisible else { return }
+            if result as? Bool != true { self.show("Track unavailable") }
+            await self.refreshInfo()
         }
     }
 
@@ -700,6 +746,8 @@ private struct FullscreenTools: View {
     let destinations: [FullscreenDestination]
     @AppStorage("fullscreenSkipSeconds") private var skip = 10
     @AppStorage("fullscreenHoldSpeed") private var hold = false
+    @AppStorage("fullscreenCenterTap") private var centerTap = false
+    @AppStorage("fullscreenHorizontalSeek") private var horizontalSeek = false
     @AppStorage("fullscreenDismissSwipe") private var swipe = true
     @AppStorage("fullscreenPinch") private var pinch = true
     @AppStorage("fullscreenRestoreBrightness") private var restore = false
@@ -726,6 +774,9 @@ private struct FullscreenTools: View {
                     }
                     ScrollView {
                         VStack(spacing: 12) {
+                            if let info = coordinator.info, let range = info.timeline {
+                                PlaybackTrackMenus(coordinator: coordinator, info: info, range: range)
+                            }
                             ForEach(destinations) { item in
                                 Button {
                                     coordinator.leaveForPlaybackAction(item.action)
@@ -766,6 +817,10 @@ private struct FullscreenTools: View {
                             .onChange(of: skip) { _, _ in coordinator.applyPreferences() }
                             Toggle("Hold for 2×", isOn: $hold)
                                 .onChange(of: hold) { _, _ in coordinator.applyPreferences() }
+                            Toggle("Double-tap center to play or pause", isOn: $centerTap)
+                                .onChange(of: centerTap) { _, _ in coordinator.applyPreferences() }
+                            Toggle("Swipe horizontally to seek", isOn: $horizontalSeek)
+                                .onChange(of: horizontalSeek) { _, _ in coordinator.applyPreferences() }
                             Toggle("Lock orientation", isOn: Binding(
                                 get: { coordinator.orientationLocked },
                                 set: { coordinator.orientationLocked = $0 }))
@@ -789,6 +844,38 @@ private struct FullscreenTools: View {
         }
         .onAppear { brightness = Double(coordinator.brightness) }
         .accessibilityAddTraits(.isModal)
+    }
+}
+
+private struct PlaybackTrackMenus: View {
+    let coordinator: FullscreenPlayerCoordinator
+    let info: FullscreenInfo
+    let range: FullscreenInfo.Timeline
+
+    var body: some View {
+        if !info.chapters.isEmpty {
+            Menu("Jump to chapter") {
+                ForEach(info.chapters.indices, id: \.self) { index in
+                    let chapter = info.chapters[index]
+                    Button(FullscreenInfo.clock(chapter.start) + "  " + chapter.title) {
+                        coordinator.precisionSeek(range, to: chapter.start)
+                    }
+                }
+            }.frame(minHeight: 44)
+        }
+        if !info.captions.isEmpty { tracks(info.captions, audio: false) }
+        if info.audio.count > 1 { tracks(info.audio, audio: true) }
+    }
+
+    private func tracks(_ options: [FullscreenInfo.Track], audio: Bool) -> some View {
+        Menu(audio ? "Audio language" : "Captions") {
+            if !audio { Button("Off") { coordinator.selectTrack(range, kind: "captions", track: 0) } }
+            ForEach(options) { track in
+                Button((track.selected ? "✓ " : "") + track.name) {
+                    coordinator.selectTrack(range, kind: audio ? "audio" : "captions", track: track.id)
+                }
+            }
+        }.frame(minHeight: 44)
     }
 }
 
@@ -828,6 +915,11 @@ private struct PrecisionTimeline: View {
                     Capsule().fill(.white.opacity(0.42))
                         .frame(width: width * CGFloat((range.buffered - range.start) / duration), height: 5)
                     Capsule().fill(.cyan).frame(width: width * CGFloat(progress), height: 5)
+                    ForEach(info.chapters.indices, id: \.self) { index in
+                        let fraction = (info.chapters[index].start - range.start) / duration
+                        Rectangle().fill(.black).frame(width: 2, height: 5)
+                            .offset(x: width * CGFloat(fraction))
+                    }
                     Circle().fill(.white).frame(width: 16, height: 16)
                         .offset(x: (width - 16) * CGFloat(progress))
                 }

@@ -1,5 +1,9 @@
 # Fullscreen interaction rules
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+Library → Library options → Fullscreen gestures enables optional HTML gestures, disabled by default for other sites. They apply on the next eligible presentation. Only a direct touch on a single accessible HTML video qualifies. The fallback yields to provider interaction and excludes native controls, protected media, dialogs, embedded frames and the separate YouTube adapter. In the iPhone YouTube panel, horizontal seeking and center double-tap are separate opt-ins. Horizontal seeking shows a local target, with finer sensitivity away from the origin. A competing seek cancels it.
+
 ## Fullscreen playback tools (2026-12-30)
 
 On iPhone YouTube, native pan and pinch reject protected starting regions and yield if the isolated document later identifies a timeline or control touch. The playback panel supports 1×, 0.5×, 0.25× and 0.1× horizontal sensitivity at vertical offsets of 0, 48, 96 and 144 points. Dragging updates a local preview. Only release commits. Extra taps accumulate the chosen interval. Hold for 2× and left-edge brightness are opt-in. Volume uses the system slider.

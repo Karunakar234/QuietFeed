@@ -12,6 +12,73 @@
   let native = null, root = null, mode = 'inline', owner = null, previous = '';
   let control = false;
   let hidden = false, style = null, watchedBody = null, video = null;
+  // Optional fallbacks for exposed, unprotected HTML video surfaces. WebKit, native
+  // controls, embedded frames and the YouTube in-window adapter retain their inputs.
+  let prefs = null, press = null, first = null, timer = null, pending = null, accelerated = null;
+  function clearInput() {
+    if (timer != null) clearTimeout(timer);
+    if (pending != null) clearTimeout(pending);
+    timer = pending = press = first = null;
+    const old = accelerated;
+    accelerated = null;
+    if (old && old.video.currentSrc === old.src && old.video.playbackRate === 2) {
+      try { old.video.playbackRate = old.rate; } catch {}
+    }
+  }
+  function eligible() {
+    return prefs && root && mode === 'html' && !hidden && !document.hidden && owner === null &&
+      !root.classList?.contains('quietfeed-in-window-fullscreen') && !document.pictureInPictureElement &&
+      video?.isConnected && !video.controls && !video.mediaKeys && !video.srcObject && video.currentSrc &&
+      !video.error && !video.seeking && !video.ended && Number.isFinite(video.duration) && video.duration > 0 &&
+      !video.closest('.ad-showing,.ad-interrupting,.ytp-live,[aria-hidden="true"],[inert]') &&
+      !root.querySelector('[role="dialog"],[role="menu"],dialog[open],iframe') &&
+      (video === root || root.querySelectorAll('video').length === 1);
+  }
+  function same(t) {
+    return eligible() && t.video === video && t.src === video.currentSrc && t.page === location.href &&
+      t.paused === video.paused && t.rate === video.playbackRate &&
+      Math.abs(video.currentTime - t.time) <= 0.4 + (performance.now() - t.at) / 1000 * Math.abs(t.rate);
+  }
+  function startInput(e) {
+    const prior = first;
+    clearInput();
+    if (!prefs || e.pointerType !== 'touch' || !e.isPrimary || e.target !== video || !eligible()) return;
+    const box = video.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
+    if (!(y > 0.2 && y < 0.75 && x > 0.07 && x < 0.93)) return;
+    const t = press = {video, id:e.pointerId, x:e.clientX, y:e.clientY, at:performance.now(),
+      src:video.currentSrc, page:location.href, rate:video.playbackRate, paused:video.paused,
+      side:x < 0.4 ? -1 : x > 0.6 ? 1 : 0, time:video.currentTime};
+    if (prior && t.at - prior.at <= 330 && t.side === prior.side &&
+        Math.hypot(prior.x - t.x, prior.y - t.y) <= 36 && same(prior)) first = prior;
+    if (prefs.hold && !t.paused && t.rate > 0 && t.rate < 2) {
+      timer = setTimeout(() => {
+        if (press !== t || !same(t)) return;
+        try { video.playbackRate = 2; accelerated = t; } catch { clearInput(); }
+      }, 550);
+    }
+  }
+  function moved(e) {
+    return press.id !== e.pointerId || Math.hypot(press.x - e.clientX, press.y - e.clientY) > 12;
+  }
+  function finishInput(e) {
+    if (!press) return;
+    const t = press, origin = first;
+    const valid = !accelerated && !moved(e) && performance.now() - t.at <= 220 && same(t);
+    clearInput();
+    if (!valid || !t.side || !prefs.skip) return;
+    if (!origin) { first = t; return; }
+    pending = setTimeout(() => {
+      if (!same(origin)) return;
+      const ranges = video.seekable;
+      for (let i = 0; i < ranges.length; i++) {
+        const start = ranges.start(i), end = Math.min(video.duration, ranges.end(i));
+        if (video.currentTime < start || video.currentTime > end) continue;
+        try { video.currentTime = Math.min(end, Math.max(start, video.currentTime + origin.side * prefs.skip)); } catch {}
+        return;
+      }
+    }, 350);
+  }
   const notify = () => {
     const key = mode + ':' + (owner !== null);
     if (previous === key) return;
@@ -62,6 +129,7 @@
     const media = next?.matches('video') ? next : next === document.body && faux ? faux : next?.querySelector('video') || null;
     const nextMode = !next ? 'inline' : native ? 'native' : html ? 'html' : 'provider';
     if (root !== next || mode !== nextMode || media !== video) {
+      clearInput();
       changes.disconnect();
       owner = null;
       style?.remove();
@@ -84,7 +152,15 @@
     }
     notify();
   };
-  window.__qfReadPresentation = () => {
+  window.__qfReadPresentation = options => {
+    if (options !== undefined) {
+      if (options && [0,5,10,15,30].includes(options.skip)) {
+        prefs = {skip:options.skip, hold:options.hold === true};
+      } else {
+        clearInput();
+        prefs = null;
+      }
+    }
     update();
     return owner !== null && control ? {mode, seeking:false, control:true} : {mode, seeking:owner !== null};
   };
@@ -119,6 +195,14 @@
   listen('visibilitychange', () => { stop(); update(); });
   if (window.PointerEvent) {
     listen('pointerdown', onStart);
+    listen('pointerdown', startInput);
+    listen('pointermove', e => { if (press && moved(e)) clearInput(); });
+    listen('pointerup', finishInput);
+    for (const name of ['pointercancel','visibilitychange','fullscreenchange','webkitfullscreenchange'])
+      listen(name, clearInput);
+    for (const name of ['play','pause','seeking','loadstart','emptied','ended','enterpictureinpicture'])
+      listen(name, e => { if (e.target === video) clearInput(); });
+    for (const name of ['blur','pagehide','orientationchange','resize']) window.addEventListener(name, clearInput);
     for (const name of ['pointerup','pointercancel','lostpointercapture']) listen(name, onEnd);
   } else {
     listen('touchstart', onStart);

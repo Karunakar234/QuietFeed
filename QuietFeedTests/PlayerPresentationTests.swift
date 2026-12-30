@@ -235,6 +235,18 @@ struct FullscreenInfoTests {
         #expect(FullscreenInfo.clock(3725) == "1:02:05")
     }
 
+    @Test func filtersTrackNamesAndOutOfWindowChapters() throws {
+        let range: [String: Any] = ["id": 1, "start": 20.0, "end": 80.0, "buffered": 75.0]
+        let extras: [String: Any] = [
+            "captions": [["name": "English", "id": 1], ["name": "", "id": 2]],
+            "chapters": [["start": 10.0, "title": "Expired"], ["start": 50.0, "title": "Part two"]]
+        ]
+        let value = body(["timeline": range, "extras": extras])
+        let info = try #require(FullscreenInfo(value, currentPage: page))
+        #expect(info.captions.map(\.name) == ["English"])
+        #expect(info.chapters.map(\.title) == ["Part two"])
+    }
+
     @Test func refusesStalePagesAndUnmeasuredControls() {
         #expect(FullscreenInfo(body(), currentPage: URL(string: "https://m.youtube.com/watch?v=zzzzzzzzzzz")) == nil)
         #expect(FullscreenInfo(body(), currentPage: nil) == nil)

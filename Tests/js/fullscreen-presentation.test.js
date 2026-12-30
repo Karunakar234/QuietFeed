@@ -201,3 +201,89 @@ test('provider sliders report seeks while in-window menu ownership stays distinc
     assert.equal(w.__qfReadPresentation().control,undefined);
   } finally { w.close(); }
 });
+
+function exposedVideo(t) {
+  const {JSDOM} = require('jsdom');
+  const {window:w} = new JSDOM('<main><video></video></main>', {
+    url:'https://example.org/watch', runScripts:'outside-only', pretendToBeVisual:true
+  });
+  t.after(() => w.close());
+  const d = w.document, root = d.querySelector('main'), v = d.querySelector('video');
+  Object.defineProperty(d, 'fullscreenElement', {value:root, writable:true});
+  Object.defineProperties(v, {
+    currentSrc:{value:'blob:test',writable:true}, paused:{value:false,writable:true},
+    duration:{value:100,writable:true}, seekable:{value:{length:1,start:()=>5,end:()=>90}}
+  });
+  v.getBoundingClientRect = () => ({left:0,top:0,width:800,height:400});
+  v.currentTime = 60;
+  w.PointerEvent = w.Event;
+  let now = 0, n = 0;
+  const timers = new Map();
+  w.performance.now = () => now;
+  w.setTimeout = (action,ms) => { timers.set(++n,{action,due:now+ms}); return n; };
+  w.clearTimeout = key => timers.delete(key);
+  function advance(ms) {
+    now += ms;
+    for (const [key,item] of timers) if (item.due <= now) { timers.delete(key); item.action(); }
+  }
+  function send(name, x = 650) {
+    const event = new w.Event(name, {bubbles:true,cancelable:true});
+    Object.assign(event,{pointerType:'touch',pointerId:1,isPrimary:true,clientX:x,clientY:190});
+    assert.equal(v.dispatchEvent(event),true);
+  }
+  function tap(x) { send('pointerdown',x); advance(30); send('pointerup',x); advance(50); }
+  w.eval(bundledScript('FullscreenPresentation'));
+  return {w,d,root,v,send,tap,advance,enable:()=>w.__qfReadPresentation({hold:true,skip:15})};
+}
+
+test('HTML fallback is opt-in, clamps to seekable range and leaves the event stream intact', t => {
+  const p = exposedVideo(t);
+  p.tap(); p.tap(); p.advance(400);
+  assert.equal(p.v.currentTime,60);
+  p.enable();
+  p.tap(); p.tap(); p.advance(400);
+  assert.equal(p.v.currentTime,75);
+  p.v.currentTime = 8;
+  p.tap(145); p.tap(145); p.advance(400);
+  assert.equal(p.v.currentTime,5);
+});
+
+for (const reason of ['provider seek','dialog','protected','native controls','swipe','second video',
+                       'replaced','exit','live','PiP','in-window','disabled','lost focus']) {
+  test('HTML player yields on ' + reason, t => {
+    const p = exposedVideo(t);
+    p.enable(); p.tap(); p.tap();
+    switch (reason) {
+      case 'provider seek': p.send('seeking'); break;
+      case 'dialog': p.root.insertAdjacentHTML('beforeend','<dialog open></dialog>'); break;
+      case 'protected': Object.defineProperty(p.v,'mediaKeys',{value:{}}); break;
+      case 'native controls': p.v.controls = true; break;
+      case 'swipe': p.send('pointerdown'); p.send('pointermove',450); p.send('pointerup',450); break;
+      case 'second video': p.root.append(p.d.createElement('video')); break;
+      case 'replaced': p.v.currentSrc = 'blob:new'; break;
+      case 'exit': p.d.fullscreenElement = null; p.send('fullscreenchange'); break;
+      case 'live': p.v.duration = Infinity; break;
+      case 'PiP': p.send('enterpictureinpicture'); break;
+      case 'in-window': p.root.classList.add('quietfeed-in-window-fullscreen'); break;
+      case 'disabled': p.w.__qfReadPresentation(null); break;
+      case 'lost focus': p.w.dispatchEvent(new p.w.Event('blur')); break;
+    }
+    p.advance(400);
+    assert.equal(p.v.currentTime,60);
+  });
+}
+
+test('HTML hold restores rate on cancel, keeps a later provider choice and ignores dragging', t => {
+  const p = exposedVideo(t);
+  p.enable();
+  p.v.playbackRate = 1.25;
+  p.send('pointerdown'); p.advance(560);
+  assert.equal(p.v.playbackRate,2);
+  p.send('pointercancel');
+  assert.equal(p.v.playbackRate,1.25);
+  p.send('pointerdown'); p.advance(560);
+  p.v.playbackRate = 1.5; p.send('pointerup');
+  assert.equal(p.v.playbackRate,1.5);
+  p.send('pointerdown'); p.send('pointermove',300); p.advance(560);
+  assert.equal(p.v.playbackRate,1.5);
+});

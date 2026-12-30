@@ -1,5 +1,9 @@
 # Next Task
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+On a Mac run PlayerPresentationTests, then verify the iOS Library movie workflow, the fullscreen device matrix and the new controls with real providers. Record actual results in TEST_STATUS.md. Check file access cleanup, interruption safety, navigation after exit and memory over 50 cycles.
+
 ## Fullscreen playback tools (2026-12-30)
 
 Run PlayerPresentationTests and the fullscreen suites in Xcode. On an iPhone, verify timeline stability and the Playback panel using docs/FULLSCREEN_TEST_PLAN.md. Confirm route changes preserve pause intent and never duplicate audio.

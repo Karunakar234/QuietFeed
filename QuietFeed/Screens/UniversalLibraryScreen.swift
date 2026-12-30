@@ -1,5 +1,10 @@
 import SwiftData
 import SwiftUI
+#if os(iOS)
+import AVKit
+@preconcurrency import AVFoundation
+import UniformTypeIdentifiers
+#endif
 
 struct SavedLibraryScreen: View {
     @Environment(RuleStore.self) private var ruleStore
@@ -19,6 +24,14 @@ struct SavedLibraryScreen: View {
     @State private var searchText = ""
     @State private var showSearch = false
     @State private var showOffline = false
+    #if os(iOS)
+    @AppStorage("fullscreenHTMLGestures") private var htmlGestures = false
+    @AppStorage("fullscreenHoldSpeed") private var holdSpeed = false
+    @AppStorage("fullscreenSkipSeconds") private var skipSeconds = 10
+    @State private var pickMovie = false
+    @State private var movie: LibraryMovie?
+    @State private var movieError: String?
+    #endif
     @State private var showFocusBlocked = false
     /// Library is a dock tab and is also presented as a sheet from Home links and deep links; only the sheet offers Done.
     @Environment(\.dismiss) private var dismiss
@@ -67,6 +80,22 @@ struct SavedLibraryScreen: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Search Library", systemImage: "magnifyingglass") { showSearch = true }
                 Menu("Library options", systemImage: "ellipsis.circle") {
+                    #if os(iOS)
+                    Menu("Fullscreen gestures", systemImage: "hand.tap") {
+                        Toggle("Other compatible web players", isOn: $htmlGestures)
+                        Toggle("Hold for 2×", isOn: $holdSpeed)
+                        Picker("Extra double-tap seek", selection: $skipSeconds) {
+                            Text("Off").tag(0)
+                            ForEach([5, 10, 15, 30], id: \.self) { Text("\($0) seconds").tag($0) }
+                        }
+                    }
+                    Button("Open Local Video", systemImage: "film") {
+                        if focus.isActive && focus.blocksPlatforms { showFocusBlocked = true }
+                        else if session.platform != nil || offlineAudio.isPlaying {
+                            movieError = "Close the provider player and pause offline audio before opening a file."
+                        } else { pickMovie = true }
+                    }
+                    #endif
                     NavigationLink("Manage Watch Later", destination: LegacySavedLibraryScreen())
                     ShareLink(item: libraryExportJSON, subject: Text("QuietFeed Library Export")) {
                         Label("Export Library JSON", systemImage: "square.and.arrow.up")
@@ -74,6 +103,21 @@ struct SavedLibraryScreen: View {
                 }
             }
         }
+        #if os(iOS)
+        .fileImporter(isPresented: $pickMovie, allowedContentTypes: [.movie]) { result in
+            switch result {
+            case .success(let url): movie = LibraryMovie(url: url)
+            case .failure: movieError = "The selected movie could not be opened."
+            }
+        }
+        .fullScreenCover(item: $movie) { selection in
+            LibraryMovieScreen(url: selection.url)
+        }
+        .alert("Local video", isPresented: Binding(get: { movieError != nil },
+                                                   set: { if !$0 { movieError = nil } })) {
+            Button("OK") { movieError = nil }
+        } message: { Text(movieError ?? "") }
+        #endif
         .sheet(isPresented: $showSearch) {
             NavigationStack {
                 LibrarySearchScreen(items: libraryItems, platforms: ruleStore.platforms,
@@ -831,5 +875,232 @@ struct LibraryShelfScreen: View {
     NavigationStack { SavedLibraryScreen() }
         .modelContainer(libraryPreviewContainer())
         .previewEnvironment()
+}
+#endif
+
+#if os(iOS)
+private struct LibraryMovie: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+/// Only user-selected files reach this player. Never hand a page or provider stream to AVFoundation.
+@MainActor
+private final class LibraryMovieReader: ObservableObject {
+    let player = AVPlayer()
+    @Published var duration: Double = 0
+    @Published var position: Double = 0
+    @Published var preview: CGImage?
+    @Published var failed = false
+    @Published var forward = false
+    @Published var backward = false
+    private var scopedURL: URL?
+    private var generator: AVAssetImageGenerator?
+    private var observation: Any?
+    private var status: NSKeyValueObservation?
+    private var previewTask: Task<Void, Never>?
+    private var target: Double?
+    private var seekRevision = 0
+    private var resume = false
+
+    func open(_ url: URL) async {
+        guard !Task.isCancelled else { return }
+        guard url.isFileURL else { failed = true; return }
+        if url.startAccessingSecurityScopedResource() { scopedURL = url }
+        let asset = AVURLAsset(url: url)
+        do {
+            let playable = try await asset.load(.isPlayable)
+            let protected = try await asset.load(.hasProtectedContent)
+            let tracks = try await asset.loadTracks(withMediaType: .video)
+            let length = try await asset.load(.duration)
+            guard !Task.isCancelled else { return }
+            guard playable, !protected, !tracks.isEmpty, length.seconds.isFinite,
+                  length.seconds > 0 else { failed = true; return }
+            let item = AVPlayerItem(asset: asset)
+            let images = AVAssetImageGenerator(asset: asset)
+            images.appliesPreferredTrackTransform = true
+            images.maximumSize = CGSize(width: 360, height: 204)
+            images.requestedTimeToleranceBefore = CMTime(seconds: 0.15, preferredTimescale: 600)
+            images.requestedTimeToleranceAfter = images.requestedTimeToleranceBefore
+            generator = images
+            duration = length.seconds
+            player.replaceCurrentItem(with: item)
+            status = item.observe(\.status, options: [.initial, .new]) { [weak self] _, _ in
+                Task { @MainActor [weak self] in
+                    guard let self, let current = self.player.currentItem else { return }
+                    self.failed = current.status == .failed
+                    self.forward = current.canStepForward
+                    self.backward = current.canStepBackward
+                }
+            }
+            observation = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 5),
+                                                         queue: .main) { [weak self] time in
+                MainActor.assumeIsolated {
+                    guard let self, self.target == nil, time.seconds.isFinite else { return }
+                    self.position = max(0, min(self.duration, time.seconds))
+                }
+            }
+            // The native play button starts playback explicitly, even after a slow file download.
+        } catch {
+            if !Task.isCancelled { failed = true }
+        }
+    }
+
+    func scrub(_ seconds: Double) {
+        guard let generator, duration > 0, seconds.isFinite else { return }
+        if target == nil { resume = player.rate > 0 }
+        seekRevision &+= 1
+        player.pause()
+        player.currentItem?.cancelPendingSeeks()
+        let value = min(duration, max(0, seconds))
+        target = value
+        position = value
+        previewTask?.cancel()
+        generator.cancelAllCGImageGeneration()
+        previewTask = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(65))
+                let frame = try await generator.image(at: CMTime(seconds: value, preferredTimescale: 600))
+                guard !Task.isCancelled, self?.target == value else { return }
+                self?.preview = frame.image
+            } catch {
+                if !Task.isCancelled { self?.preview = nil }
+            }
+        }
+    }
+
+    func commit() {
+        guard let target else { return }
+        clearPreview()
+        let revision = seekRevision
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            Task { @MainActor [weak self] in
+                guard let self, self.seekRevision == revision else { return }
+                self.target = nil
+                if finished && self.resume && target < self.duration { self.player.play() }
+                self.resume = false
+            }
+        }
+    }
+
+    func step(_ direction: Int) {
+        guard let item = player.currentItem, (direction == 1 ? item.canStepForward : item.canStepBackward) else { return }
+        suspend()
+        item.step(byCount: direction)
+    }
+
+    private func clearPreview() {
+        previewTask?.cancel()
+        previewTask = nil
+        generator?.cancelAllCGImageGeneration()
+        preview = nil
+    }
+
+    func suspend() {
+        seekRevision &+= 1
+        resume = false
+        target = nil
+        player.pause()
+        player.currentItem?.cancelPendingSeeks()
+        clearPreview()
+    }
+
+    func close() {
+        suspend()
+        if let observation { player.removeTimeObserver(observation) }
+        observation = nil
+        status = nil
+        generator = nil
+        player.replaceCurrentItem(with: nil)
+        scopedURL?.stopAccessingSecurityScopedResource()
+        scopedURL = nil
+    }
+}
+
+private struct LibraryMovieScreen: View {
+    let url: URL
+    @StateObject private var reader = LibraryMovieReader()
+    @Environment(PlayerSession.self) private var session
+    @Environment(OfflineAudioLibrary.self) private var audio
+    @Environment(FocusSessionStore.self) private var focus
+    @Environment(AppLock.self) private var lock
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    @State private var inspecting = false
+    @State private var editing = false
+
+    private var blocked: Bool {
+        session.platform != nil || audio.isPlaying || (focus.isActive && focus.blocksPlatforms) || lock.isLocked
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("Close", systemImage: "xmark") { reader.suspend(); dismiss() }
+                Spacer()
+                Button(inspecting ? "Done" : "Inspect frames", systemImage: "film") {
+                    if editing { reader.suspend(); editing = false }
+                    inspecting.toggle()
+                }.disabled(reader.duration == 0 || reader.failed)
+            }
+            .padding(.horizontal).frame(minHeight: 44)
+            ZStack(alignment: .bottom) {
+                if blocked || phase != .active {
+                    Color.black
+                } else if reader.failed {
+                    ContentUnavailableView("Cannot play this video", systemImage: "film",
+                        description: Text("Choose a compatible, unprotected movie in Files."))
+                } else if reader.duration > 0 {
+                    VideoPlayer(player: reader.player).allowsHitTesting(!editing)
+                } else {
+                    ProgressView("Opening movie").frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if let image = reader.preview, editing {
+                    Image(decorative: image, scale: 1)
+                        .resizable().scaledToFit().frame(maxWidth: 180, maxHeight: 100)
+                        .clipShape(RoundedRectangle(cornerRadius: 10)).padding(8)
+                        .allowsHitTesting(false)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if inspecting && reader.duration > 0 && !reader.failed {
+                HStack {
+                    if reader.backward { frameButton(-1) }
+                    VStack(spacing: 0) {
+                        Text(FullscreenInfo.clock(reader.position) + " / " + FullscreenInfo.clock(reader.duration))
+                            .font(.caption.monospacedDigit())
+                        Slider(value: Binding(get: { reader.position }, set: {
+                            reader.scrub($0)
+                            if !editing { reader.commit() }
+                        }), in: 0...reader.duration, onEditingChanged: { active in
+                            editing = active
+                            if !active { reader.commit() }
+                        })
+                        .accessibilityLabel("Movie position")
+                    }
+                    if reader.forward { frameButton(1) }
+                }.padding(.horizontal).padding(.vertical, 6).background(.ultraThinMaterial)
+            }
+        }
+        .background(.black).preferredColorScheme(.dark).tint(.cyan)
+        .interactiveDismissDisabled()
+        .task { if !blocked { await reader.open(url) } }
+        .onChange(of: blocked, initial: true) { _, value in
+            if value { reader.suspend(); dismiss() }
+        }
+        .onChange(of: phase) { _, value in
+            if value != .active { editing = false; reader.suspend() }
+        }
+        .onDisappear { reader.close() }
+    }
+
+    private func frameButton(_ direction: Int) -> some View {
+        Button { reader.step(direction) } label: {
+            Image(systemName: direction > 0 ? "forward.frame.fill" : "backward.frame.fill")
+                .frame(width: 44, height: 44)
+        }
+        .disabled(editing)
+        .accessibilityLabel(direction > 0 ? "Next frame" : "Previous frame")
+    }
 }
 #endif

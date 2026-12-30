@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+Added Library movie inspection with delayed, cancellable previews, capability-based frame stepping and file access cleanup. Added opt-in gestures for other exposed web videos and validated YouTube chapter, caption and audio choices against the active media.
+
 ## Fullscreen playback tools (2026-12-30)
 
 Guard native gestures during provider interactions, add iPhone YouTube playback settings and precision seeking, and extend fullscreen regression coverage.

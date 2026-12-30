@@ -1,5 +1,9 @@
 # Project State
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+Library options now open local movies for private frame inspection on iOS. Compatible HTML players can opt into hold and seek fallbacks. The iPhone YouTube panel adds chapter markers and available track menus, plus optional center double-tap and horizontal seeking. Native build and device validation remain open.
+
 ## Fullscreen playback tools (2026-12-30)
 
 iPhone YouTube now connects provider touch ownership to the native swipe and pinch recognizers. The playback panel adds a buffered precision timeline, conditional DVR controls, device controls and guarded exits to existing playback tools. Native validation is pending.

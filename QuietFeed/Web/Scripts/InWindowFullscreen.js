@@ -194,7 +194,7 @@
       exit();
     }, true);
 
-    let skipSeconds = 10, holdEnabled = false, cancelGestures = () => {};
+    let skipSeconds = 10, holdEnabled = false, centerEnabled = false, swipeEnabled = false, cancelGestures = () => {};
     // Let YouTube see both taps. Only seek if the provider left the playhead alone.
     if (['m.youtube.com', 'www.youtube.com'].includes(location.hostname)) {
       const excluded = seekControl + ',button,a,input,select,textarea,[role="button"],[role="dialog"],' +
@@ -231,10 +231,16 @@
         const v = currentVideo();
         if (!v || v !== tap.video || tap.page !== location.href || v.currentSrc !== tap.source ||
             Math.abs(v.currentTime - tap.time) > 0.4 + (performance.now() - tap.at) / 1000 * Math.abs(v.playbackRate)) return;
+        if (tap.paused !== v.paused) return;
+        if (!tap.side && !tap.drag) {
+          if (!centerEnabled) return;
+          try { if (v.paused) v.play()?.catch(() => {}); else v.pause(); } catch {}
+          return;
+        }
         for (let i = 0; i < v.seekable.length; i++) {
           const start = v.seekable.start(i), end = v.seekable.end(i);
           if (v.currentTime < start || v.currentTime > end) continue;
-          const target = Math.max(start, Math.min(end, v.duration, v.currentTime + tap.side * skipSeconds * (tap.count - 1)));
+          const target = Math.max(start, Math.min(end, v.duration, tap.drag ? tap.goal : v.currentTime + tap.side * skipSeconds * (tap.count - 1)));
           const delta = Math.round(target - v.currentTime);
           if (!delta) return;
           try { v.currentTime = target; } catch { return; }
@@ -264,10 +270,10 @@
         const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
         if (!(y > 0.2 && y < 0.78 && x > 0.05 && x < 0.95)) return;
         const center = x >= 0.4 && x <= 0.6;
-        if (center && !holdEnabled) return;
+        if (center && !holdEnabled && !centerEnabled && !swipeEnabled) return;
         const at = performance.now();
         down = {id:e.pointerId, x:e.clientX, y:e.clientY, side:center ? 0 : x < 0.5 ? -1 : 1, count:1,
-          video:v, source:v.currentSrc, page:location.href, at, time:v.currentTime};
+          video:v, source:v.currentSrc, page:location.href, at, paused:v.paused, width:r.width, time:v.currentTime};
         if (holdEnabled && !v.paused && v.playbackRate > 0 && v.playbackRate < 2) {
           const touch = down, rate = v.playbackRate;
           holdTimer = setTimeout(() => {
@@ -288,10 +294,39 @@
             Math.hypot(prior.x - down.x, prior.y - down.y) <= 36) first = prior;
       });
       const moved = e => Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12;
-      observe('pointermove', e => { if (down && (e.pointerId !== down.id || moved(e))) resetTaps(); });
+      observe('pointermove', e => {
+        if (!down) return;
+        if (e.pointerId !== down.id) return resetTaps();
+        if (!down.drag && !moved(e)) return;
+        const dx = e.clientX - down.x, dy = Math.abs(e.clientY - down.y);
+        if (!swipeEnabled || boosted || (!down.drag && Math.abs(dx) <= dy * 2) ||
+            currentVideo() !== down.video || down.video.currentSrc !== down.source) return resetTaps();
+        const range = timeline(down.video);
+        if (!range || range.live) return resetTaps();
+        releaseHold();
+        first = null;
+        down.drag = true;
+        const factor = dy >= 144 ? 0.1 : dy >= 96 ? 0.25 : dy >= 48 ? 0.5 : 1;
+        const change = (e.clientX - (down.previousX ?? down.x)) / down.width * Math.min(180,range.end-range.start);
+        down.goal = Math.max(range.start, Math.min(range.end,(down.goal ?? down.time) + change * factor));
+        down.previousX = e.clientX;
+        if (!hint) {
+          hint = document.createElement('span');
+          hint.style.cssText = 'position:fixed;top:28%;left:50%;transform:translateX(-50%);pointer-events:none;z-index:2147483646;background:#001633dd;color:white;padding:8px 14px;border-radius:22px';
+          activeElement.appendChild(hint);
+        }
+        const sec = Math.floor(down.goal);
+        hint.textContent = Math.floor(sec/60) + ':' + String(sec%60).padStart(2,'0') + ' · ' + factor + '×';
+      });
       observe('pointerup', e => {
         if (!down) return;
-        if (boosted || !down.side) return resetTaps();
+        if (down.drag && down.id === e.pointerId) {
+          const drag = down;
+          resetTaps();
+          pending = setTimeout(() => seekIfUnclaimed(drag), 160);
+          return;
+        }
+        if (boosted || (!down.side && !centerEnabled)) return resetTaps();
         releaseHold();
         if (down.id !== e.pointerId || moved(e) || performance.now() - down.at > 220) return resetTaps();
         const tap = down;
@@ -307,7 +342,7 @@
       for (const name of ['pause','emptied','loadstart'])
         observe(name, e => { if (e.target === boosted?.video || e.target === down?.video) resetTaps(); });
       for (const name of ['seeking','emptied','loadstart'])
-        observe(name, e => { if (activeElement?.contains(e.target) && !hint) resetTaps(); });
+        observe(name, e => { if (activeElement?.contains(e.target) && (!hint || down?.drag || boosted)) resetTaps(); });
       for (const name of ['blur','pagehide','orientationchange','resize']) window.addEventListener(name, resetTaps);
     }
 
@@ -436,6 +471,36 @@
       }
       return null;
     }
+    // Only offer tracks exposed by the current HTML video. No page scraping or network requests.
+    const trackIDs = new WeakMap();
+    let trackSerial = 0;
+    function choices(v, audio) {
+      const entries = [];
+      const list = audio ? v.audioTracks : v.textTracks;
+      for (const track of Array.from(list || []).slice(0, 48)) {
+        if (!audio && !['subtitles','captions'].includes(track.kind)) continue;
+        const name = String(track.label || track.language || '').trim().slice(0, 80);
+        if (!name) continue;
+        if (!trackIDs.has(track)) trackIDs.set(track, ++trackSerial);
+        entries.push({track, id:trackIDs.get(track), name, selected:audio ? !!track.enabled : track.mode === 'showing'});
+      }
+      return entries;
+    }
+    function extras(v, range) {
+      if (!range || v.mediaKeys) return null;
+      const chapters = [];
+      for (const track of Array.from(v.textTracks || [])) {
+        if (track.kind !== 'chapters' || !track.cues) continue;
+        for (let i = 0; i < track.cues.length && chapters.length < 100; i++) {
+          const cue = track.cues[i], start = cue.startTime;
+          const title = String(cue.text || '').trim().slice(0, 80);
+          if (title && start >= range.start && start < range.end) chapters.push({start, title});
+        }
+        break;
+      }
+      const describe = ({id,name,selected}) => ({id,name,selected});
+      return {chapters, captions:choices(v,false).map(describe), audio:choices(v,true).map(describe)};
+    }
     Object.defineProperty(window, '__quietfeedInWindowFullscreen', {
       configurable: false, enumerable: false, writable: false,
       value: Object.freeze({
@@ -444,7 +509,28 @@
           cancelGestures();
           skipSeconds = options.skip;
           holdEnabled = options.hold === true;
+          centerEnabled = options.center === true;
+          swipeEnabled = options.swipe === true;
           return true;
+        },
+        selectTrack: function (request) {
+          const v = presentedVideo(), range = timeline(v);
+          if (!range || v.mediaKeys || range.id !== request?.id || request.page !== location.href ||
+              !['audio','captions'].includes(request.kind)) return false;
+          const audio = request.kind === 'audio', entries = choices(v,audio);
+          const choice = entries.find(entry => entry.id === request.track);
+          if (!entries.length || (!choice && (audio || request.track !== 0))) return false;
+          try {
+            if (audio) {
+              choice.track.enabled = true;
+              return choice.track.enabled;
+            }
+            if (choice) choice.track.mode = 'showing';
+            for (const entry of entries) {
+              if (entry !== choice && entry.track.mode === 'showing') entry.track.mode = 'disabled';
+            }
+            return !choice || choice.track.mode === 'showing';
+          } catch { return false; }
         },
         precisionSeek: function (request) {
           const v = presentedVideo(), range = timeline(v);
@@ -507,11 +593,12 @@
           }
           // The modal panel is independent of visibility of the underlying controls.
           if (panelOpen === true) { top = 0; bottom = height; measured = true; }
+          const range = timeline(v);
           return { title: clean(document.title.replace(/\s+-\s+YouTube$/, '')),
             channel: channelNode ? clean(channelNode.textContent) : null, chapter: chapter,
             position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
             live: !!v.closest('.ytp-live') || v.duration === Infinity, page: location.href,
-            timeline: timeline(v), pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
+            timeline: range, extras: panelOpen === true ? extras(v,range) : null, pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
             topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
         },
         // Transport on the presented picture only, through the standard media element API.

@@ -1,5 +1,9 @@
 # Fullscreen provider coverage
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+The iPhone YouTube panel now shows chapters and labeled HTML caption and audio choices when exposed. Other iOS providers with standard HTML fullscreen can use opt-in side double-tap and hold on a directly touched, eligible video. This is capability-based coverage, pending device verification for each service. Local movie previews and frame stepping are limited to compatible user-selected files.
+
 ## Fullscreen playback tools (2026-12-30)
 
 Only iPhone YouTube watch pages receive the new Playback panel and native gesture arbitration. Other HTML fullscreen pages get expanded seek-track recognition where the main frame exposes a matching control. System players and cross-origin controls keep their own interaction policy.

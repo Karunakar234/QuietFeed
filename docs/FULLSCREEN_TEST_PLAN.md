@@ -1,5 +1,28 @@
 # Fullscreen verification
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+| Phase | What to exercise | Evidence still needed |
+| --- | --- | --- |
+| 1 | One active session, local file versus open provider and offline audio | Confirm no competing audio |
+| 2 | Diagonal, vertical, crossed and cancelled slider drags | Measure player and page displacement on iPhone |
+| 3 | Black surround, safe areas, bars restored on exit | Portrait, landscape, iPad and split view |
+| 4 | Provider controls plus measured native labels | Check overlap and Dynamic Type |
+| 5 | Window bounds, chapter ticks, precision drag and local preview | Paused and playing files, DVR and source changes |
+| 6 | Optional hold, center tap, side taps, horizontal seek and brightness | Check provider conflicts and system gestures |
+| 7 | Rotation and manual lock | Rotation refusal and square/vertical autoplay |
+| 8 | Spring interruption, background and return | Observe audio and frame continuity |
+| 9 | Lock and unlock | VoiceOver and Switch Control |
+| 10 | Track menus, captions off, speed, fit, volume and brightness | Missing tracks, provider refusal and stale choices |
+| 11 | Mini Player, PiP, AirPlay, queue and timer | Check generation changes mid-exit |
+| 12 | Calls, route loss, network recovery and app lock | Verify no unwanted restart |
+| 13 | Opt-in HTML gestures, protected and embedded controls | Record by provider and OS |
+| 14 | Reels and Shorts paging, mute and feed restoration | Real feeds in both orientations |
+| 15 | Fifty cycles, memory warning, preview cancellation | Profile memory, responsiveness and energy in Instruments |
+| 16 | Open Local Video, Inspect frames and forward/back step when supported | Test rotated, variable-rate, unsupported and inaccessible files |
+| 17 | Run Swift tests and UI suites with Xcode | Only the two JavaScript suites executed in this pass |
+| 18 | Review changes on main and record validation | Native release readiness remains unverified |
+
 ## Fullscreen playback tools (2026-12-30)
 
 On iPhone YouTube, start a diagonal drag on a timeline above the usual bottom band. Add and remove a second finger. Confirm zero displacement and no dismissal. Repeat during a spring and with VoiceOver. Open Playback, wait for provider controls to fade and test all four precision levels, cancellation, buffered progress, paused seek, a moving DVR window and Go Live. Test 2× hold with interruptions and rate changes, repeated taps, orientation lock, brightness restoration and volume. Check Fit and Fill after relaunch. Exit to Mini Player, eligible PiP, AirPlay, chapters and queue. Switch page or account mid-exit and verify no stale handoff.

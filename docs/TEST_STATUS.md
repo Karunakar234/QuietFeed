@@ -1,5 +1,9 @@
 # Test Status
 
+## Local movies and compatible web player gestures (2026-12-30)
+
+Ran node --test --test-force-exit Tests/js/fullscreen-presentation.test.js Tests/js/in-window-fullscreen.test.js. All 79 tests passed. Both shipped scripts passed node --check. git diff --check passed. No native builds, Swift test execution, CI invocation or device measurements in this pass.
+
 ## Fullscreen playback tools (2026-12-30)
 
 Ran both focused Node suites with --test-force-exit. All 60 tests passed, including 50 simulated fullscreen cycles. git diff --check passed. Swift tests, builds, CI and physical devices were not run in this session.
