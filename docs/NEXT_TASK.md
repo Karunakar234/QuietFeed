@@ -16,8 +16,7 @@ Replace pinch fit and fill with continuous zoom from 1× to 8× around the pinch
 Follow-ups from Phase 2:
 - On a signed-in device, check Like and Dislike toggling and Save's playlist sheet.
 - Check that the bar hides Like, Dislike and Save when signed out.
-- In landscape, the discussion sheet's search field overlaps its loading row.
-- The Playback panel's close button needs an accessibility element.
+- The action bar's Comments opens `YouTubeDiscussion` over full screen. That panel only acts when `!model.isVideoFullscreen`, so "Show comments on YouTube" is disabled and reads time out. Comments should probably leave full screen first, the way Save does. This needs an owner decision, because the reference asked for a fullscreen panel.
 
 ## Fullscreen action bar (2026-12-30, Phase 2 of 3, done)
 

@@ -927,9 +927,18 @@ private struct FullscreenTools: View {
                     HStack {
                         Text("Playback").font(.headline)
                         Spacer()
+                        // An explicit, labelled 44 pt target so VoiceOver and UI automation find it.
                         Button { coordinator.toolsVisible = false } label: {
-                            Image(systemName: "xmark").frame(width: 44, height: 44)
-                        }.accessibilityLabel("Close playback settings")
+                            Image(systemName: "xmark")
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.tint)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Close playback settings")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("fullscreen-tools-close")
                     }
                     if let info = coordinator.info, let range = info.timeline {
                         PrecisionTimeline(coordinator: coordinator, info: info, range: range)
@@ -1031,6 +1040,9 @@ private struct FullscreenTools: View {
                 .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.25)))
                 .environment(\.colorScheme, .dark)
                 .tint(.cyan)
+                // A container, not one element: the escape action alone hid the header row (the
+                // title and close button) from VoiceOver.
+                .accessibilityElement(children: .contain)
                 .accessibilityAction(.escape) { coordinator.toolsVisible = false }
             }
         }

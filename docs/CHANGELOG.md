@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Comments search and panel close button (2026-12-30)
+
+The comments sheet's search field is pinned under its title, so in landscape it no longer covers the loading and notice rows. The fullscreen Playback panel stays an accessibility container, so VoiceOver now reaches its "Playback" title and Close button, which has the identifier `fullscreen-tools-close`.
+
 ## Continuous fullscreen zoom (2026-12-30)
 
 Phase 3 of the reference-style fullscreen. Pinch now zooms the YouTube picture continuously from 1× to 8× around the midpoint between the fingers, and keeps the zoom on release. While zoomed, one finger pans, and the picture never shows empty space past its edges. A percentage appears briefly. Reset Zoom sits at the top of the ••• panel. Only the video element is transformed, and the page re-applies the zoom whenever YouTube rewrites the element's style. The zoom resets on exit, on a new picture and on rotation.

@@ -85,7 +85,9 @@ struct YouTubeDiscussion: View {
                 ForEach(matches, id: \.self) { index in comment(rows[index]) }
             }
             .navigationTitle("Comments")
-            .searchable(text: $query, prompt: "Find text or an author")
+            // Pinned under the title: in landscape the floating field covered the loading and notice rows.
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Find text or an author")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {

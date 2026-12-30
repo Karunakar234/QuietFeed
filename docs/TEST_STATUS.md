@@ -1,5 +1,15 @@
 # Test Status
 
+## Comments search and panel close button (2026-12-30)
+
+The Xcode build succeeded, and `YouTubeDiscussionTests` and `FullscreenInfoTests` passed 8 of 8.
+
+iPhone Simulator in landscape:
+- **Comments search:** the field sits at (78, 78, 718 × 44) inside the navigation bar. The spinner row, and the notice that replaces it, sit at y 370 with no overlap. The notice is cut off at the screen's bottom edge.
+- **Panel accessibility:** "Playback" and "Close playback settings" (identifier `fullscreen-tools-close`, frame 572, 20, 44 × 44) are now in the accessibility tree, and tapping the button closes the panel. Lock Screen, Rotate and the other rows are still listed. The panel container now reports as an Alert.
+
+VoiceOver itself was not run.
+
 ## Continuous fullscreen zoom (2026-12-30)
 
 The Xcode build succeeded. GestureCoordinator, FullscreenInfo, PlayerStateMachine and RotationPolicy tests passed 23 of 23, including new zoom tests for the anchor point, the 1×–8× limits and edge clamping. The JS suites (in-window, bundled, presentation) passed 162 tests, including video-only transforms, restoring the page's own transform, surviving style rewrites and the reported zoom.
