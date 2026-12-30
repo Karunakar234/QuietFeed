@@ -102,6 +102,7 @@ struct PlatformScreen: View {
     @State private var queueRequest: UUID?
     @State private var showSpeed = false
     @State private var showWatchControls = false
+    @State private var showResultFilters = false
     @State private var showCreators = false
     @State private var showQueue = false
     #if os(iOS) && canImport(AVKit)
@@ -563,6 +564,15 @@ struct PlatformScreen: View {
                 onSignIn: { showLoginMethods = true },
                 onOpenInSafari: openInSafari
             ))
+            .sheet(isPresented: $showResultFilters) {
+                if let model, let owner = model.dataStoreID, let page = model.youtubeResultsPage {
+                    YouTubeResultBrowser(model: model, platform: platform, owner: owner, page: page,
+                                         includeShorts: filtersPaused || toggles["hide_shorts"] == false,
+                                         queue: $videoQueue)
+                        .id(owner)
+                }
+            }
+            .onChange(of: model?.currentURL) { _, _ in showResultFilters = false }
             .sheet(isPresented: $showCreators) {
                 if let model, let owner = model.dataStoreID {
                     YouTubeCreatorsPanel(model: model, owner: owner).id(owner)
@@ -1183,6 +1193,7 @@ struct PlatformScreen: View {
             personalizedQueue = false
             showWatchControls = false
             showCreators = false
+            showResultFilters = false
             autoAdvanceQueue = false
             pendingNext = nil
             queueCards = []
@@ -1375,6 +1386,10 @@ struct PlatformScreen: View {
             if showSearch {
                 PlatformSearchBar(platform: platform, accountID: model?.dataStoreID,
                                   panelHeight: remaining,
+                                  filterResults: model?.youtubeResultsPage == nil ? nil : {
+                                      showSearch = false
+                                      showResultFilters = true
+                                  },
                                   cancelWebsite: { model?.cancelWebsiteSearch() },
                                   liveSuggestions: { text in
                     guard let model, !session.cleanupPlatformIDs.contains(platform.id) else { return .unavailable }
@@ -1688,6 +1703,12 @@ struct PlatformScreen: View {
             })
         }
         if platform.id == "youtube" {
+            if model?.youtubeResultsPage != nil {
+                entries.append(OverflowEntry(id: "filter-results", title: "Filter Results",
+                    subtitle: "Type, duration and upload date", symbol: "line.3.horizontal.decrease.circle") {
+                    showResultFilters = true
+                })
+            }
             let watch = PlatformTabs.isYouTubeWatchPage(platformID: platform.id, url: model?.currentURL)
             entries.append(OverflowEntry(id: "speed", title: watch ? "Speed & Seek" : "Playback Speed",
                                          subtitle: watch ? "Chapters and bookmarks" : nil, symbol: "speedometer") {
@@ -1829,7 +1850,7 @@ struct PlatformScreen: View {
 
     private func canShowNext(_ request: QueueAdvance) -> Bool {
         guard autoAdvanceQueue, platform.id == "youtube", scenePhase == .active, connectivity.isOnline,
-              !showSearch, !showQueue, !showCreators, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
+              !showSearch, !showQueue, !showResultFilters, !showCreators, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
               !(focus.isActive && focus.blocksPlatforms), !session.cleanupPlatformIDs.contains(platform.id),
               session.platform?.id == platform.id, session.playbackSnapshot.generation == request.generation,
               let model, ObjectIdentifier(model) == request.owner, model.currentURL == request.page,
@@ -3252,6 +3273,7 @@ private struct PlatformSearchBar: View {
     let platform: Platform
     let accountID: UUID?
     let panelHeight: CGFloat
+    let filterResults: (() -> Void)?
     @State private var detailsHeight: CGFloat = 100
     let cancelWebsite: () -> Void
     let liveSuggestions: @MainActor @Sendable (String) async -> ProviderSuggestionResult
@@ -3335,6 +3357,12 @@ private struct PlatformSearchBar: View {
                             Text("My Videos").tag(true)
                         }
                         .pickerStyle(.segmented)
+                    }
+                    if !searchingLibrary, let filterResults {
+                        Button("Filter current results", systemImage: "line.3.horizontal.decrease.circle") {
+                            focused = false
+                            filterResults()
+                        }.frame(minHeight: Layout.minTap)
                     }
                     if searchingLibrary, let accountID {
                         YouTubeLibraryResults(platform: platform, accountID: accountID, query: libraryQuery,

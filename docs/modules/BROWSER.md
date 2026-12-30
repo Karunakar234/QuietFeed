@@ -1,5 +1,9 @@
 # Browser
 
+## YouTube result filters (2026-12-30)
+
+Filter Results reads up to 100 rendered cards from the active mobile YouTube results page in an isolated WebKit world. For long pages the scan starts near the viewport. It strips tracking parameters and reconstructs eligible links. Upload age uses machine-readable dates or approximate English relative times. Duration and date filters exclude unknown values. Title and creator refinement stays local. A refresh or a change of session invalidates previous reads. Queue additions preserve the current results page.
+
 ## YouTube My Videos search (2026-12-30)
 
 YouTube search maintains separate provider and My Videos drafts. The latter cancels suggestion handoff and uses LocalSearch on device-wide Watch Later and history belonging to the active account. Global or YouTube search history opt-out suppresses history matches. Empty searches offer up to 12 unfinished and saved videos. Typed searches rank exact, prefix and partial title, creator and tag matches and show up to 24. Open validates session, focus and connectivity and passes an eligible position to PlayerSession. No local search entry is recorded.

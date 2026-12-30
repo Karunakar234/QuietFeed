@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube result filters (2026-12-30)
+
+Run YouTubeResultFilterTests in Xcode. Verify Filter Results on live mobile YouTube with different languages, missing metadata, Hide Shorts, long scrolls, VoiceOver, Back, queue changes and account switching.
+
 ## YouTube Creators (2026-12-30)
 
 Run YouTubeCreatorTests in Xcode. Upgrade an existing installation, verify account isolation and pin persistence, then check live channel links, subscription navigation, international handles and For You on iPhone and iPad.

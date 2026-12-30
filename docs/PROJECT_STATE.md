@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube result filters (2026-12-30)
+
+YouTube search result pages offer Filter Results through Search and the page menu. Viewers can narrow loaded results by type, duration, upload date, title or creator and queue regular videos without leaving results.
+
 ## YouTube Creators (2026-12-30)
 
 YouTube’s Creators panel opens subscriptions, discovers channels from the current page and saves local pins per account. For You prioritizes cards with pinned channel identities.

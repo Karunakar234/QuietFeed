@@ -546,3 +546,30 @@ import UIKit
 @MainActor private final class Recorder<Value> {
     var values: [Value] = []
 }
+
+@Suite struct YouTubeResultFilterTests {
+    @Test func durationAndDateBoundariesExcludeMissingMetadata() {
+        func video(_ seconds: Int?, _ days: Int?) -> YouTubeResult {
+            YouTubeResult(kind: .video, key: "a1234567890", title: "Clip", creator: "", seconds: seconds, days: days)
+        }
+        var filters = YouTubeResultFilters()
+        #expect(filters.matches(video(nil, nil)))
+        filters.length = .short
+        #expect(filters.matches(video(239, nil)))
+        #expect(!filters.matches(video(240, nil)))
+        filters.length = .medium
+        #expect(filters.matches(video(240, nil)))
+        #expect(filters.matches(video(1200, nil)))
+        #expect(!filters.matches(video(1201, nil)))
+        filters.length = .long
+        filters.age = .week
+        #expect(filters.matches(video(1201, 6)))
+        #expect(!filters.matches(video(1201, 7)))
+        #expect(!filters.matches(video(1201, nil)))
+        #expect(!filters.matches(video(nil, 5)))
+        filters.kind = .channel
+        #expect(!filters.matches(video(1201, 1)))
+        #expect(filters.matches(YouTubeResult(kind: .channel, key: "@example", title: "Creator",
+                                              creator: "", seconds: nil, days: nil)))
+    }
+}

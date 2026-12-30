@@ -2064,6 +2064,32 @@ final class WebModel: NSObject {
         return stillCurrent() && ready as? Bool == true
     }
 
+    var youtubeResultsPage: URL? {
+        guard platform.id == "youtube", activeTab == nil, !hasShutdown, let page = currentURL,
+              page.scheme == "https", page.host == "m.youtube.com", page.path == "/results",
+              let parts = URLComponents(url: page, resolvingAgainstBaseURL: false),
+              let queries = parts.queryItems?.filter({ $0.name == "search_query" }),
+              queries.count == 1, queries.first?.value?.isEmpty == false else { return nil }
+        return page
+    }
+
+    func youtubeSearchResults(page: URL, includeShorts: Bool) async -> [YouTubeResult] {
+        guard !Task.isCancelled, youtubeResultsPage == page, webView.url == page else { return [] }
+        let result = try? await webView.callAsyncJavaScript(BundledScript.source("YouTubeSearchResults"),
+            arguments: ["includeShorts": includeShorts], in: nil, contentWorld: .defaultClient)
+        guard !Task.isCancelled, youtubeResultsPage == page, webView.url == page,
+              let rows = result as? [[String: Any]], rows.count <= 100 else { return [] }
+        var seen = Set<String>()
+        return rows.compactMap { fields in
+            guard let data = try? JSONSerialization.data(withJSONObject: fields),
+                  let row = try? JSONDecoder().decode(YouTubeResult.self, from: data),
+                  row.url != nil, includeShorts || row.kind != .short,
+                  !row.title.isEmpty, row.title.count <= 180, row.creator.count <= 80,
+                  (0...604800).contains(row.seconds ?? 0), seen.insert(row.id).inserted else { return nil }
+            return row
+        }
+    }
+
     func youtubeCreators() async -> [YouTubeCreator] {
         guard platform.id == "youtube", !hasShutdown, activeTab == nil, let page = webView.url else { return [] }
         let result = try? await webView.callAsyncJavaScript(BundledScript.source("YouTubeQueueCards"),

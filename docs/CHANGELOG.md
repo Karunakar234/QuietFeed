@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube result filters (2026-12-30)
+
+Added local YouTube result filtering, refresh after scrolling, direct opening and Up Next actions. Hidden Shorts remain excluded.
+
 ## YouTube Creators (2026-12-30)
 
 Added creator search, pins, Videos and Playlists shortcuts, subscriptions access and channel-page support in Up Next. Pinning leaves provider subscriptions unchanged.

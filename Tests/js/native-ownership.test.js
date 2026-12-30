@@ -522,3 +522,15 @@ test('Creators validates page ownership, isolates pins and only navigates on ope
   assert.doesNotMatch(toggle,/model.open|callAsyncJavaScript/);
   assert.match(panel,/connectivity.isOnline[^]*focus.blocksPlatforms[^]*model.open\(url\)/);
 });
+
+test('YouTube result filtering uses the active results document and queues without opening another page',()=>{
+  const reader=body(webModel,'func youtubeSearchResults(', 'func youtubeCreators(');
+  assert.match(reader,/youtubeResultsPage == page[^]*contentWorld: .defaultClient[^]*!Task.isCancelled, youtubeResultsPage == page, webView.url == page/);
+  assert.match(reader,/row.url != nil, includeShorts \|\| row.kind != .short/);
+  const panel=read('QuietFeed/Screens/YouTubeResultBrowser.swift');
+  assert.match(panel,/model.dataStoreID == owner && session.activeDataStoreID == owner/);
+  assert.match(panel,/await model.youtubeSearchResults[^]*request == id, current, session.playbackSnapshot.generation == generation/);
+  assert.match(panel,/connectivity.isOnline[^]*focus.blocksPlatforms[^]*model.open\(url\)/);
+  assert.match(panel,/!queue.contains[^]*queue.append/);
+  assert.doesNotMatch(panel.slice(panel.indexOf('queue.append')), /model.open|trackSearchLaunch/);
+});

@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube result filters (2026-12-30)
+
+59 focused Node checks passed. The broader run with --test-force-exit reported 1,560 passes including search extraction, ownership, YouTube, playback and Sapphire suites. Swift filter tests and live iPhone behavior remain unverified.
+
 ## YouTube Creators (2026-12-30)
 
 64 focused Node checks passed. The broader run with --test-force-exit reported 1,504 passes, including creator discovery, identity, route validation and account source guards. Swift tests, existing-store migration and device rendering remain unverified.
