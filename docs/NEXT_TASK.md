@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube For You picks (2026-12-30)
+
+Run LocalSearchTests in Xcode and try Up Next on iPhone with two accounts. Verify Page order, For You, disabled history, empty matches, VoiceOver, Play next and the countdown after the current video ends.
+
 ## YouTube queue autoplay (2026-12-30)
 
 On iPhone and iPad, queue two watch videos and verify opt-in, Play now, Cancel, replay, timer expiry, switching accounts, fullscreen and PiP. Try YouTube autoplay both on and off. Check whether the next page needs a tap.

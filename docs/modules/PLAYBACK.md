@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube For You picks (2026-12-30)
+
+For You ranks only the current page’s validated cards. It compares up to 12 queued titles and 12 My Videos matches from the latest 40 saves and 40 eligible active-account history rows. Both history preferences must allow history. Exact normalized channel matches outrank title overlaps of two or more distinct filtered words. Ties retain page order. Queued and matched library items are excluded. Play next inserts at the front without changing autoplay.
+
 ## YouTube queue autoplay (2026-12-30)
 
 A completed YouTube watch player can supply a random token to the main-frame playback bridge. The page retains source and player identity. With autoplay enabled, the foreground inline view checks the same account session, queue head and page before and after WebKit validation. Cancel, timer expiry and a four-second validation timeout leave the entry queued. YouTube may navigate first or require a playback tap.

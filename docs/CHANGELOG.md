@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube For You picks (2026-12-30)
+
+Added on-device channel and title matches with reasons and a Play next action in YouTube Up Next.
+
 ## YouTube queue autoplay (2026-12-30)
 
 Added Play now and Cancel to the YouTube queue countdown. Recheck the current video and queue before opening the next watch page. Cancel on timeout and preserve the queued video.

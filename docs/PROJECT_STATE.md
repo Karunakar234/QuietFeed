@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube For You picks (2026-12-30)
+
+YouTube Up Next now offers Page order by default and an optional For You list. Play next inserts a video at the front without navigating.
+
 ## YouTube queue autoplay (2026-12-30)
 
 YouTube Up Next now offers session-only autoplay, off by default. An eligible video ending on the foreground watch page starts a five-second countdown. The sheet also exposes the existing sleep timer.

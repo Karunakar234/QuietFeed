@@ -11,6 +11,25 @@ import UIKit
     private let platforms = BundledRuleProvider.loadNow().platforms
     private let store = RuleStore(provider: BundledRuleProvider(), preloaded: BundledRuleProvider.loadNow())
 
+    @Test func queuePicksRequireEvidenceAndRespectPageOrderOnTies() throws {
+        let url = try #require(URL(string: "https://m.youtube.com/watch?v=abcdef12345"))
+        func card(_ id: String, _ title: String, _ channel: String = "") -> WebModel.QueueCard {
+            WebModel.QueueCard(id: id, title: title, url: url, channel: channel)
+        }
+        let seed = card("queued", "Official video Mountain biking", "Café")
+        let cards = [seed, card("weak", "Official video Mountain hikes"),
+                     card("topic", "Mountain biking basics"), card("creator", "New trails", "CAFE"),
+                     card("tie", "Biking the mountain"), card("known", "Weekend", "Cafe")]
+        let known = LocalSearch.YouTubeMatch(id: "known", title: "Weekend", creator: "Cafe",
+            url: url, saved: true, resume: nil, terms: [])
+        let picks = LocalSearch.queuePicks(cards: cards, queue: [seed], library: [known])
+        #expect(picks.map { $0.id } == ["creator", "topic", "tie"])
+        #expect(picks.first?.reason == "Channel in your queue")
+        #expect(LocalSearch.queuePicks(cards: cards, queue: [], library: []).isEmpty)
+        let saved = LocalSearch.queuePicks(cards: cards, queue: [], library: [known])
+        #expect(saved.first?.reason == "Channel in Watch Later")
+    }
+
     @Test func findsFiltersByTitleAndPlatformName() throws {
         let youtube = try #require(platforms.first { $0.id == "youtube" })
         let firstToggle = try #require(store.toggles(for: "youtube").first)

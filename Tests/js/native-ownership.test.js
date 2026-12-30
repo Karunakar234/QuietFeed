@@ -169,8 +169,9 @@ test('YouTube queue inspection stays on the original page and opens only validat
   assert.match(method, /QueueCard\.validID\(id\)[\s\S]*WatchLaterLinkValidator\.validate[\s\S]*link\.hasStableContentID/);
   const reader = body(platformScreen, 'private func readQueueCards()', 'private func queueLabel(');
   assert.match(reader, /await model\.youtubeQueueCards\(\)[\s\S]*queueRequest == request, showQueue, self\.model === model,\s*session\.playbackSnapshot\.generation == generation/);
-  const suggestions = body(platformScreen, 'ForEach(queueCards)', '.navigationTitle("Up Next")');
+  const suggestions = body(platformScreen, 'private func queueSuggestion(', 'private var queuePanel:');
   assert.match(suggestions, /!videoQueue\.contains[\s\S]*videoQueue\.append\(video\)/);
+  assert.match(suggestions, /!videoQueue\.contains[^]*videoQueue\.insert\(video, at: 0\)/);
   assert.doesNotMatch(suggestions, /model\.open|playerCommand|\.play\(/);
   assert.match(platformScreen, /if queueArtworkEnabled, connectivity\.isOnline,[\s\S]*SearchThumbnail\(url: url, platformID: "youtube"\)/);
 });
@@ -462,4 +463,14 @@ test('QF-240 restoring an evicted card consumes it before opening a fresh visit'
   const openAt = restore.indexOf('open(platform, at: summary.lastSafeURL', refreshAt);
   assert.ok(consumeAt >= 0 && refreshAt > consumeAt && openAt > refreshAt);
   assert.match(restore.slice(openAt), /forceNewVisit:\s*true/);
+});
+
+test('For You only uses active account history with both preferences enabled', () => {
+  const picks = body(platformScreen, 'private struct YouTubeQueuePicks', 'private struct YouTubeLibraryResults:');
+  assert.match(picks, /session.activeDataStoreID == owner/);
+  assert.match(picks, /\$0.id == owner && \$0.platformID == "youtube" && \$0.isActive/);
+  assert.match(picks, /\$0.platformID == "youtube" && \$0.accountID == account/);
+  assert.match(picks, /history: remember && rememberYouTube \? Array\(history.prefix\(40\)\) : \[\]/);
+  assert.match(picks, /LocalSearch.queuePicks\(cards: cards, queue: queue, library: library\)/);
+  assert.doesNotMatch(picks, /URLSession|callAsyncJavaScript|providerSuggestions|\.open\(/);
 });

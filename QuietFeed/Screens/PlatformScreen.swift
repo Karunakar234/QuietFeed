@@ -123,6 +123,7 @@ struct PlatformScreen: View {
     #endif
     @State private var queueHint: String?
     @State private var videoQueue: [WebModel.QueueCard] = []
+    @State private var personalizedQueue = false
     @State private var autoAdvanceQueue = false
     @State private var pendingNext: QueueAdvance?
     @State private var queueSeconds = 5
@@ -1164,6 +1165,7 @@ struct PlatformScreen: View {
         .onChange(of: model.map { ObjectIdentifier($0) }, initial: true) { _, _ in
             model?.connectivityChanged(isOnline: connectivity.isOnline)
             videoQueue = []
+            personalizedQueue = false
             autoAdvanceQueue = false
             pendingNext = nil
             queueCards = []
@@ -1863,6 +1865,43 @@ struct PlatformScreen: View {
         }
     }
 
+    private func queueSuggestion(_ video: WebModel.QueueCard, reason: String? = nil) -> some View {
+        let added = videoQueue.contains { $0.id == video.id }
+        return HStack {
+            Button {
+                guard !videoQueue.contains(where: { $0.id == video.id }) else { return }
+                videoQueue.append(video)
+                queueHint = nil
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let reason { Text(reason).font(.caption).foregroundStyle(.secondary) }
+                        queueLabel(video)
+                    }
+                    Image(systemName: added ? "checkmark.circle.fill" : "plus.circle")
+                        .font(.title2).foregroundStyle(added ? Color.green : Color.accentColor)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(added ? "\(video.title), queued" : "Add \(video.title) to Up Next")
+            .accessibilityHint(reason ?? "")
+            .disabled(added)
+            if !added {
+                Menu {
+                    Button("Play next", systemImage: "text.insert") {
+                        guard !videoQueue.contains(where: { $0.id == video.id }) else { return }
+                        videoQueue.insert(video, at: 0)
+                        queueHint = nil
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(minWidth: Layout.minTap, minHeight: Layout.minTap)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Queue options for \(video.title)")
+            }
+        }
+    }
+
     private var queuePanel: some View {
         NavigationStack {
             List {
@@ -1926,22 +1965,21 @@ struct PlatformScreen: View {
                         Text("Browse Home, search results or a video page, then pull to refresh.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(queueCards) { video in
-                        let added = videoQueue.contains { $0.id == video.id }
-                        Button {
-                            guard !videoQueue.contains(where: { $0.id == video.id }) else { return }
-                            videoQueue.append(video)
-                            queueHint = nil
-                        } label: {
-                            HStack {
-                                queueLabel(video)
-                                Image(systemName: added ? "checkmark.circle.fill" : "plus.circle")
-                                    .font(.title2).foregroundStyle(added ? Color.green : Color.accentColor)
-                            }
+                    if !queueCards.isEmpty {
+                        Picker("Video suggestions", selection: $personalizedQueue) {
+                            Text("Page order").tag(false)
+                            Text("For You").tag(true)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(added ? "\(video.title), queued" : "Add \(video.title) to Up Next")
-                        .disabled(added)
+                        .pickerStyle(.segmented)
+                        if personalizedQueue, let owner = model?.dataStoreID {
+                            YouTubeQueuePicks(platform: platform, owner: owner, cards: queueCards,
+                                             queue: videoQueue) { pick in
+                                queueSuggestion(pick.video, reason: pick.reason)
+                            }
+                            .id(owner)
+                        } else {
+                            ForEach(queueCards) { video in queueSuggestion(video) }
+                        }
                     }
                 }
             }
@@ -3323,6 +3361,54 @@ private struct PlatformSearchBar: View {
         loader?.cancel(restorePage: false)
         open(url, text)
         onClose()
+    }
+}
+
+private struct YouTubeQueuePicks<Row: View>: View {
+    let platform: Platform
+    let owner: UUID
+    let cards: [WebModel.QueueCard]
+    let queue: [WebModel.QueueCard]
+    let row: (LocalSearch.QueuePick) -> Row
+    @Environment(PlayerSession.self) private var session
+    @AppStorage(PlatformSearchHistory.enabledKey) private var remember = true
+    @AppStorage(PlatformSearchHistory.preferenceKey("youtube")) private var rememberYouTube = true
+    @Query private var accounts: [Account]
+    @Query(filter: #Predicate<WatchLaterItem> { $0.platformID == "youtube" },
+           sort: \WatchLaterItem.savedAt, order: .reverse) private var saved: [WatchLaterItem]
+    @Query private var history: [PlaybackHistoryItem]
+
+    init(platform: Platform, owner: UUID, cards: [WebModel.QueueCard], queue: [WebModel.QueueCard],
+         row: @escaping (LocalSearch.QueuePick) -> Row) {
+        self.platform = platform
+        self.owner = owner
+        self.cards = cards
+        self.queue = queue
+        self.row = row
+        let account: UUID? = owner
+        _history = Query(filter: #Predicate<PlaybackHistoryItem> {
+            $0.platformID == "youtube" && $0.accountID == account
+        }, sort: \PlaybackHistoryItem.updatedAt, order: .reverse)
+    }
+
+    var body: some View {
+        if session.platform?.id == "youtube", session.activeDataStoreID == owner,
+           !session.cleanupPlatformIDs.contains("youtube"),
+           accounts.contains(where: { $0.id == owner && $0.platformID == "youtube" && $0.isActive }) {
+            let library = LocalSearch.youtubeVideos(matching: "", saved: Array(saved.prefix(40)),
+                history: remember && rememberYouTube ? Array(history.prefix(40)) : [],
+                accountID: owner, platform: platform)
+            let picks = LocalSearch.queuePicks(cards: cards, queue: queue, library: library)
+            Text(remember && rememberYouTube
+                 ? "Matched on this device using your queue, Watch Later and Continue Watching."
+                 : "Matched on this device using your queue and Watch Later.")
+                .font(.footnote).foregroundStyle(.secondary)
+            if picks.isEmpty {
+                Text("No new matches here. Try Page order or refresh on another video.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(picks) { pick in row(pick) }
+        }
     }
 }
 

@@ -151,6 +151,45 @@ enum LocalSearch {
         return ranked(query, values: results) { $0.terms }
     }
 
+    struct QueuePick: Identifiable {
+        let video: WebModel.QueueCard
+        let reason: String
+        var id: String { video.id }
+    }
+
+    /// Rank only rendered page cards. Keep page order on ties and avoid suggesting a restart.
+    @MainActor static func queuePicks(cards: [WebModel.QueueCard], queue: [WebModel.QueueCard],
+                                      library: [YouTubeMatch]) -> [QueuePick] {
+        let ignored: Set<String> = ["the", "and", "for", "with", "from", "this", "that", "youtube",
+                                    "video", "official", "full", "live", "music", "feat", "new"]
+        func words(_ title: String) -> Set<String> {
+            Set(normalized(title).split { !$0.isLetter && !$0.isNumber }.map(String.init)
+                .filter { $0.count >= 3 && $0.contains(where: { $0.isLetter }) && !ignored.contains($0) })
+        }
+        let known = Set(queue.map { $0.id } + library.map { $0.id })
+        let seeds = queue.prefix(12).map { (normalized($0.channel), words($0.title), "your queue") }
+            + library.map { (normalized($0.creator ?? ""), words($0.title), $0.saved ? "Watch Later" : "Continue Watching") }
+        var ranked: [(pick: QueuePick, score: Int)] = []
+        for card in cards where !known.contains(card.id) {
+            let channel = normalized(card.channel)
+            let terms = words(card.title)
+            var best = 0
+            var reason = ""
+            for (creator, topics, source) in seeds {
+                let same = !channel.isEmpty && channel == creator
+                let overlap = terms.intersection(topics).count
+                guard same || overlap >= 2 else { continue }
+                let score = (same ? 5 : 0) + min(4, overlap)
+                if score > best {
+                    best = score
+                    reason = same ? "Channel in " + source : "Similar title in " + source
+                }
+            }
+            if best > 0 { ranked.append((QueuePick(video: card, reason: reason), best)) }
+        }
+        return ranked.sorted { $0.score > $1.score }.map { $0.pick }
+    }
+
     private static func ranked<Value>(_ query: String, values: [Value], candidates: (Value) -> [String]) -> [Value] {
         let query = normalized(query)
         guard !query.isEmpty else { return [] }

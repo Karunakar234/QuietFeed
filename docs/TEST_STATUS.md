@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube For You picks (2026-12-30)
+
+The Node playback, YouTube, bundled script, fullscreen and ownership run reported 599 passes with --test-force-exit. A separate native-ownership run passed all 43 checks including the For You source guard. Swift ranking tests and device playback remain pending.
+
 ## YouTube queue autoplay (2026-12-30)
 
 599 Node checks passed with --test-force-exit across playback metadata, native ownership source checks, YouTube, bundled scripts, continuity and fullscreen. The first run stayed open. Xcode build and device playback remain unverified.
