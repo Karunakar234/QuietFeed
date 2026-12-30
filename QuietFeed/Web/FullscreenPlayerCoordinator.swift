@@ -109,6 +109,11 @@ final class FullscreenPlayerCoordinator {
     private(set) var notice: String?
     /// The page's own title, channel, chapter and time for QuietFeed's labels; nil when unknown.
     private(set) var info: FullscreenInfo?
+    /// The time an undo returns to, offered for three seconds after a jump of more than a minute.
+    private(set) var undoTarget: Double?
+    /// Screen lock: every touch is held back except Tap to Unlock.
+    private(set) var isScreenLocked = false
+    @ObservationIgnored private var undoTask: Task<Void, Never>?
 
     @ObservationIgnored let engine = InWindowVideoEngine()
     @ObservationIgnored private weak var model: WebModel?
@@ -143,6 +148,8 @@ final class FullscreenPlayerCoordinator {
     /// Dismissal: never leave the app locked sideways or the page carrying gestures.
     func detach() {
         gestures.remove()
+        isScreenLocked = false
+        undoTarget = nil
         if machine.mode.isFullscreen || OrientationManager.shared.mask != OrientationManager.defaultMask {
             OrientationManager.shared.restore(in: scene, physical: UIDevice.current.orientation)
         }
@@ -171,6 +178,9 @@ final class FullscreenPlayerCoordinator {
             entryIsAutomatic = false
             fillChoice = nil
             info = nil
+            undoTask?.cancel()
+            undoTarget = nil
+            isScreenLocked = false
             if machine.mode.isFullscreen { machine.reconcile(to: .inline) }
             OrientationManager.shared.restore(in: scene, physical: UIDevice.current.orientation)
         }
@@ -198,6 +208,8 @@ final class FullscreenPlayerCoordinator {
     /// (re-evaluated when the drag settles).
     func physicalChange(_ device: UIDeviceOrientation, isWatchPage: Bool) async {
         guard let model, engine.capabilities.contains(.rotation) else { return }
+        // A locked screen holds its orientation as well as its touches.
+        guard !isScreenLocked else { return }
         guard !machine.isTransitioning else { deferredPhysical = device; return }
         guard let orientation = OrientationManager.shared.physicalChange(device, holding: machine.mode, in: scene)
         else { return }
@@ -236,6 +248,43 @@ final class FullscreenPlayerCoordinator {
         }
         let next = FullscreenInfo(body, currentPage: model.webView.url)
         if next != info { info = next }
+    }
+
+    func seekJumped(from time: Double) {
+        guard machine.mode.isFullscreen, !isScreenLocked else { return }
+        undoTask?.cancel()
+        undoTarget = time
+        undoTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self?.undoTarget = nil
+        }
+    }
+
+    func undoSeek() {
+        guard let target = undoTarget else { return }
+        undoTask?.cancel()
+        undoTarget = nil
+        Task {
+            if await model?.inWindowFullscreenCall("undoSeek", argument: target) as? Bool != true {
+                show("Can't return to that time")
+            }
+        }
+    }
+
+    func lockScreen() {
+        guard machine.mode.isFullscreen, !isScreenLocked else { return }
+        isScreenLocked = true
+        undoTarget = nil
+        gestures.setEnabled(false)
+        UIAccessibility.post(notification: .announcement, argument: "Screen locked")
+    }
+
+    func unlockScreen() {
+        guard isScreenLocked else { return }
+        isScreenLocked = false
+        gestures.setEnabled(true)
+        UIAccessibility.post(notification: .announcement, argument: "Screen unlocked")
     }
 
     /// Collapse: leave full screen. The page's own exit runs, so YouTube's state stays consistent.
@@ -337,6 +386,9 @@ struct FullscreenPlayerEvents: ViewModifier {
             .task(id: model.map(ObjectIdentifier.init)) { coordinator.attach(model) }
             .onDisappear { coordinator.detach() }
             .onChange(of: model?.fullscreenVideoSize) { _, size in coordinator.videoSizeChanged(size) }
+            .onChange(of: model?.fullscreenSeekJump?.sequence) { _, _ in
+                if let jump = model?.fullscreenSeekJump { coordinator.seekJumped(from: jump.from) }
+            }
             .onChange(of: isMinimized, initial: true) { _, minimized in coordinator.minimizedChanged(minimized) }
             // Physical rotation only while the app is in front on a watch page (full screen is always one).
             .task(id: isActive && isWatchPage) {
@@ -412,6 +464,16 @@ struct FullscreenInfoOverlay: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Exit Full Screen")
+            Button { coordinator.lockScreen() } label: {
+                Image(systemName: "lock")
+                    .font(.system(size: 22, weight: .semibold))
+                    .frame(width: Layout.minTap, height: Layout.minTap)
+                    .background(.black.opacity(0.45), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Lock Screen")
+            .accessibilityHint("Ignores touches until you tap Unlock")
             if info.title != nil || info.channel != nil {
                 VStack(alignment: .leading, spacing: 2) {
                     if let title = info.title {
@@ -434,8 +496,21 @@ struct FullscreenInfoOverlay: View {
     @ViewBuilder
     private func bottomRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
         let time = info.timeLabel(remaining: showsRemaining)
-        if time != nil || info.chapter != nil {
+        if time != nil || info.chapter != nil || coordinator.undoTarget != nil {
             HStack(spacing: Space.s8) {
+                if let target = coordinator.undoTarget {
+                    Button { coordinator.undoSeek() } label: {
+                        Label("Undo Seek", systemImage: "arrow.uturn.backward")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, Space.s12)
+                            .frame(minHeight: Layout.minTap)
+                            .background(Theme.color.accent.opacity(0.85), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Returns to \(FullscreenInfo.clock(target))")
+                    .transition(.opacity)
+                }
                 if let time {
                     Button { showsRemaining.toggle() } label: {
                         Text(time)
@@ -462,6 +537,52 @@ struct FullscreenInfoOverlay: View {
             }
             .foregroundStyle(.white)
             .frame(maxWidth: maxWidth, alignment: .leading)
+        }
+    }
+}
+
+/// Screen lock: a clear layer takes every touch so nothing reaches the video or QuietFeed's controls.
+/// A tap reveals Tap to Unlock for a few seconds; with VoiceOver or Switch Control it stays.
+struct FullscreenLockOverlay: View {
+    let coordinator: FullscreenPlayerCoordinator
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    @State private var showsUnlock = true
+    @State private var hideTask: Task<Void, Never>?
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(0.001)
+                .contentShape(Rectangle())
+                .onTapGesture { reveal() }
+                .accessibilityHidden(true)
+            if showsUnlock || voiceOver || switchControl {
+                Button { coordinator.unlockScreen() } label: {
+                    Label("Tap to Unlock", systemImage: "lock.open")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, Space.s16)
+                        .frame(minHeight: Layout.minTap)
+                        .background(.black.opacity(0.62), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, Space.s48)
+                .transition(.opacity)
+            }
+        }
+        .ignoresSafeArea()
+        .onAppear { reveal() }
+        .onDisappear { hideTask?.cancel() }
+    }
+
+    private func reveal() {
+        hideTask?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { showsUnlock = true }
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { showsUnlock = false }
         }
     }
 }
@@ -499,6 +620,11 @@ final class FullscreenGestureBridge: NSObject, UIGestureRecognizerDelegate {
         self.view = view
         self.pan = pan
         self.pinch = pinch
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        pan?.isEnabled = enabled
+        pinch?.isEnabled = enabled
     }
 
     func remove() {

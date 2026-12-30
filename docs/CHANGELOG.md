@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube full screen undo seek and screen lock (2026-12-30)
+
+InWindowFullscreen.js reports jumps of more than 60 s (times only) and adds `undoSeek`, which does not report itself. FullscreenPlayerCoordinator holds the undo target and lock state. FullscreenInfoOverlay adds Lock and Undo Seek; FullscreenLockOverlay holds touches until Tap to Unlock.
+
 ## YouTube full screen labels (2026-12-30)
 
 Added `FullscreenInfo` and `FullscreenInfoOverlay` (`Web/FullscreenPlayerCoordinator.swift`) plus `info()` in InWindowFullscreen.js. Phase 4 was decided as native extras only; YouTube's controls are not replaced.

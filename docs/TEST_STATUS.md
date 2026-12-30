@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube full screen undo seek and screen lock (2026-12-30)
+
+Xcode build-for-testing passed; player and fullscreen Swift suites passed 28/28. Node with --test-force-exit passed 52/52, including the new jump and undo test. The lock overlay and the undo chip are not covered by tests and were not run on a simulator or device.
+
 ## YouTube full screen labels (2026-12-30)
 
 Xcode: FullscreenInfoTests and the player rule suites passed 28/28 (console log confirms execution). Node with --test-force-exit: in-window-fullscreen, bundled-scripts and fullscreen-presentation passed 51/51. No simulator UI or device testing; band placement against live YouTube is unverified.

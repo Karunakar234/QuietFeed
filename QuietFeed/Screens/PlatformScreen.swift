@@ -679,13 +679,17 @@ struct PlatformScreen: View {
                         // In-window fullscreen has no AVKit orientation control, so offer one. It shows
                         // on a tap, alongside the provider's controls, and hides with them.
                         // QuietFeed's labels and collapse follow the provider's controls, like the rotate button.
-                        if videoFullscreen && !minimized && showsRotateButton(model)
+                        if videoFullscreen && !minimized && showsRotateButton(model) && !fullscreenPlayer.isScreenLocked
                             && fullscreenPlayer.engine.capabilities.contains(.rotation) {
                             FullscreenInfoOverlay(coordinator: fullscreenPlayer,
                                                   isLandscape: geo.size.width > geo.size.height)
                                 .transition(.opacity)
                         }
-                        if videoFullscreen && !minimized && fullscreenPlayer.offersRotation && showsRotateButton(model) {
+                        if videoFullscreen && !minimized && fullscreenPlayer.isScreenLocked {
+                            FullscreenLockOverlay(coordinator: fullscreenPlayer)
+                        }
+                        if videoFullscreen && !minimized && !fullscreenPlayer.isScreenLocked
+                            && fullscreenPlayer.offersRotation && showsRotateButton(model) {
                             let landscape = fullscreenPlayer.mode == .landscapeFullscreen
                             Button {
                                 fullscreenPlayer.toggleRotation()

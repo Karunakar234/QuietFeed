@@ -439,11 +439,15 @@ final class WebModel: NSObject {
             guard oldValue != isVideoFullscreen else { return }
             videoFullscreenControls = nil
             fullscreenVideoSize = nil
+            fullscreenSeekJump = nil
         }
     }
     /// The presented picture's size (after rotation) in iPhone in-window fullscreen, as the page
     /// reports it; nil until reported or when unknown. Drives landscape versus portrait full screen.
     private(set) var fullscreenVideoSize: CGSize?
+    /// The latest jump of more than a minute in in-window fullscreen (iPhone): the time it left.
+    /// `sequence` changes on every report so two jumps from the same time are both seen.
+    private(set) var fullscreenSeekJump: (from: Double, sequence: Int)?
     /// Whether the provider's own player controls show in in-window fullscreen (iPhone), as the page
     /// reports them; nil until reported, or when the page has no recognised control.
     private(set) var videoFullscreenControls: Bool?
@@ -1321,7 +1325,7 @@ final class WebModel: NSObject {
     /// iPhone YouTube only; the page answers with a plain value or nothing.
     func inWindowFullscreenCall(_ name: String, argument: Any? = nil) async -> Any? {
         guard Self.keepsVideoFullscreenInWindow(platformID: platform.id), !hasShutdown, activeTab == nil,
-              ["enter", "exit", "setFill", "state", "info", "play", "pause", "seekBy"].contains(name),
+              ["enter", "exit", "setFill", "state", "info", "play", "pause", "seekBy", "undoSeek"].contains(name),
               let url = webView.url, url.scheme == "https", url.host == platform.baseUrl.host else { return nil }
         let script = "const api = window.__quietfeedInWindowFullscreen; return api ? api[name](value) : null;"
         let result = try? await webView.callAsyncJavaScript(
@@ -3359,6 +3363,12 @@ final class WebModel: NSObject {
                   width.isFinite, height.isFinite, (0...16384).contains(width), (0...16384).contains(height) else { return }
             let size: CGSize? = width > 0 && height > 0 ? CGSize(width: width, height: height) : nil
             if fullscreenVideoSize != size { fullscreenVideoSize = size }
+        case "fullscreenSeekJump":
+            guard message.webView === webView, message.frameInfo.isMainFrame, isVideoFullscreen,
+                  let from = body["from"] as? Double, let to = body["to"] as? Double,
+                  from.isFinite, to.isFinite, (0...604800).contains(from), (0...604800).contains(to),
+                  abs(to - from) > 60 else { return }
+            fullscreenSeekJump = (from, (fullscreenSeekJump?.sequence ?? 0) &+ 1)
         case "fullscreenControls":
             guard message.webView === webView, message.frameInfo.isMainFrame, isVideoFullscreen,
                   let visible = body["visible"] as? Bool else { return }

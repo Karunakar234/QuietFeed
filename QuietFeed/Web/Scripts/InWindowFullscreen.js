@@ -345,6 +345,30 @@
       }, true);
     });
 
+    // A jump of more than a minute on the presented picture (YouTube's seek bar, a chapter, the app)
+    // is reported with the time it left, so the app can offer to go back. Times only.
+    var steadyTime = null, steadySource = null, ignoreNextJump = false;
+    document.addEventListener('timeupdate', function (event) {
+      var v = presentedVideo();
+      if (event.target !== v || v.seeking) return;
+      steadyTime = v.currentTime;
+      steadySource = v.currentSrc;
+    }, true);
+    document.addEventListener('seeked', function (event) {
+      var v = presentedVideo();
+      if (event.target !== v) return;
+      var from = steadyTime, sameSource = steadySource === v.currentSrc;
+      steadyTime = v.currentTime;
+      steadySource = v.currentSrc;
+      if (ignoreNextJump) { ignoreNextJump = false; return; }
+      if (from === null || !sameSource || Math.abs(v.currentTime - from) <= 60 ||
+          v.closest('.ad-showing,.ad-interrupting,.ytp-live')) return;
+      try {
+        window.webkit.messageHandlers.stillfeed.postMessage({ type: 'fullscreenSeekJump', from: from, to: v.currentTime });
+      } catch (error) { /* The native bridge may not be ready during teardown. */ }
+    }, true);
+    document.addEventListener('fullscreenchange', function () { steadyTime = steadySource = null; ignoreNextJump = false; });
+
     // The app's entry points: full screen from a rotation or swipe, exit, and pinch fit or fill.
     // They act on the watch page's own player only and return plain values.
     function watchVideo() {
@@ -437,6 +461,19 @@
           if (!v || v.closest('.ad-showing,.ad-interrupting')) return false;
           v.pause();
           return true;
+        },
+        // Undo seek: back to a reported time on the same picture, without offering undo again.
+        undoSeek: function (seconds) {
+          var v = presentedVideo();
+          if (!v || typeof seconds !== 'number' || !Number.isFinite(seconds) || !Number.isFinite(v.duration) ||
+              seconds < 0 || seconds >= v.duration || v.closest('.ad-showing,.ad-interrupting,.ytp-live')) return false;
+          for (var i = 0; i < v.seekable.length; i++) {
+            if (seconds < v.seekable.start(i) || seconds > v.seekable.end(i)) continue;
+            ignoreNextJump = true;
+            try { v.currentTime = seconds; } catch (e) { ignoreNextJump = false; return false; }
+            return true;
+          }
+          return false;
         },
         seekBy: function (seconds) {
           var v = presentedVideo();

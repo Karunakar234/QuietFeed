@@ -364,3 +364,28 @@ test('info reports page-shown labels and the bands of visible provider controls 
   button.style.opacity = '0'; bar.style.opacity = '0';
   assert.equal(api.info().topBand, null);
 });
+
+test('jumps over a minute report the time left; undo returns without a second report', async t => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  t.after(() => p.window.close());
+  const v = p.video;
+  Object.defineProperties(v, {
+    currentSrc:{value:'blob:one'}, duration:{value:600},
+    seekable:{value:{length:1, start:()=>0, end:()=>600}}
+  });
+  await v.webkitEnterFullscreen();
+  const fire = name => v.dispatchEvent(new p.window.Event(name));
+  const jumps = () => p.messages.filter(m => m.type === 'fullscreenSeekJump').map(m => ({...m}));
+  v.currentTime = 30; fire('timeupdate');
+  v.currentTime = 70; fire('seeked');
+  assert.equal(jumps().length, 0, 'a 40 s move is not a jump');
+  v.currentTime = 300; fire('seeked');
+  assert.deepEqual(jumps(), [{type:'fullscreenSeekJump', from:70, to:300}]);
+  const api = p.window.__quietfeedInWindowFullscreen;
+  assert.equal(api.undoSeek(70), true);
+  assert.equal(v.currentTime, 70);
+  fire('seeked');
+  assert.equal(jumps().length, 1, 'undo is not reported as a new jump');
+  assert.equal(api.undoSeek(9999), false);
+  assert.equal(api.undoSeek(Number.NaN), false);
+});
