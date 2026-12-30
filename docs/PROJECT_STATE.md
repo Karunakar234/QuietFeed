@@ -2,7 +2,7 @@
 
 ## 16:9 fullscreen zoom (2026-12-30)
 
-YouTube full screen shows the whole picture in both orientations, and pinch zoom stays inside the picture's own 16:9 box. Not yet checked visually.
+YouTube full screen shows the whole picture in both orientations, and pinch zoom stays inside the picture's own 16:9 box. Checked in the Simulator in landscape; real pinches still need a device.
 
 ## Landscape fullscreen controls (2026-12-30)
 

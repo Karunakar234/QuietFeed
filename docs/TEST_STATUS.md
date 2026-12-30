@@ -2,7 +2,13 @@
 
 ## 16:9 fullscreen zoom (2026-12-30)
 
-The Xcode build succeeded. `GestureCoordinatorTests` and `FullscreenInfoTests` passed 15 of 15, including the new `zoomStaysInsideTheVideosOwnShape`. The JS in-window and bundled-script suites passed 126 of 126. The clipped zoom was not yet checked visually in the Simulator or on a device.
+The Xcode build succeeded. `GestureCoordinatorTests` and `FullscreenInfoTests` passed 15 of 15, including the new `zoomStaysInsideTheVideosOwnShape`. The JS in-window and bundled-script suites passed 126 of 126. 
+iPhone 18 Pro Simulator, landscape YouTube full screen with a 16:9 video (874 × 402 pt screen; synthesized pinches don't reach the recognizers, so the zoom was applied through the page's `setZoom` from lldb):
+- **1×:** the picture spans x 80–793 over the full height (aspect 1.776), with pure black 80 pt bars at both sides and nothing cropped.
+- **3× at the centre:** the clip maps to x 79.67–794.33, y 0–402, exactly the 16:9 box. The bars stay black, the picture isn't stretched, and the zoom held during playback.
+- **Left-most pan (x −159.33, the Swift clamp's limit):** the picture's left edge sits on the box's left edge, with no gap inside the box.
+- **Reset:** back to the 1× layout, and every inline style is removed.
+- **Portrait:** not reachable. A 16:9 video always presents full screen in landscape, so the portrait bars and portrait zoom weren't checked. Captions weren't checked (the video had none).
 
 ## Comments search and panel close button (2026-12-30)
 
