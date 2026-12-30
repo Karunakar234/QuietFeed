@@ -337,6 +337,31 @@ struct SapphirePreviewActivity {
     var spins: Bool { presented && offersMotion && !paused }
 }
 
+struct SapphirePreviewPose: Equatable {
+    var yaw = 0.0
+    var pitch = -0.35
+
+    mutating func tilt(by delta: Double) {
+        pitch = min(0.9, max(-0.9, pitch + delta))
+    }
+}
+
+/// Choose once per touch so a scroll that curves sideways cannot start rotating the model.
+enum SapphirePreviewDrag {
+    case scroll
+    case rotate(SapphirePreviewPose)
+
+    init(translation: CGSize, origin: SapphirePreviewPose) {
+        self = abs(translation.width) > abs(translation.height) * 1.25 ? .rotate(origin) : .scroll
+    }
+
+    func pose(for translation: CGSize) -> SapphirePreviewPose? {
+        guard case .rotate(var origin) = self else { return nil }
+        origin.yaw += Double(translation.width) / 95
+        return origin
+    }
+}
+
 struct SapphirePreviewSheet: View {
     let preview: SapphirePreview
     @Environment(\.dismiss) private var dismiss
@@ -344,9 +369,29 @@ struct SapphirePreviewSheet: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage(HomeAppearance.reducedEffectsKey) private var reducedEffects = false
-    @State private var angle = 0.0
-    @State private var pitch = -0.35
-    @State private var start: CGPoint?
+    @State private var modelPose = SapphirePreviewPose()
+    @State private var artworkPose = SapphirePreviewPose(pitch: 0)
+    @State private var drag: SapphirePreviewDrag?
+    @GestureState private var dragging = false
+
+    private var useModel: Bool {
+        preview.modelName != nil && (preview.thumbnail == nil || showingModel)
+    }
+
+    private var pose: SapphirePreviewPose {
+        get { useModel ? modelPose : artworkPose }
+        nonmutating set {
+            if useModel { modelPose = newValue } else { artworkPose = newValue }
+        }
+    }
+
+    private func adjust(yaw: Double = 0, tilt: Double = 0) {
+        paused = true
+        var updated = pose
+        updated.yaw += yaw
+        updated.tilt(by: tilt)
+        pose = updated
+    }
     @State private var paused = false
     @State private var resetRevision = 0
     @State private var cover: UIImage?
@@ -375,14 +420,13 @@ struct SapphirePreviewSheet: View {
                             Text(name).tag(true)
                         }.pickerStyle(.segmented)
                     }
-                    let useModel = preview.modelName != nil && (preview.thumbnail == nil || showingModel)
                     Color.clear
                         .aspectRatio(1.18, contentMode: .fit)
                         .overlay {
                             SapphireStage(whale: useModel && preview.whale, headphones: useModel && preview.headphones,
                                           sceneModel: useModel ? preview.exhibit : nil,
                                           heroKind: useModel ? preview.heroKind : nil, artwork: cover ?? UIImage(named: preview.artwork),
-                                          cinemaCover: cinemaCover, yaw: angle, pitch: pitch, activity: activity)
+                                          cinemaCover: cinemaCover, yaw: pose.yaw, pitch: pose.pitch, activity: activity)
                                 .id(useModel)
                                 .id(resetRevision)
                         }
@@ -391,39 +435,51 @@ struct SapphirePreviewSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 28))
                         .onScrollVisibilityChange(threshold: 0.05) { visible = $0 }
                         .onChange(of: activity.presented) { _, presented in
-                            if !presented { start = nil }
+                            if !presented { drag = nil }
                         }
-                        .onChange(of: useModel) { _, _ in start = nil }
+                        .onChange(of: useModel) { _, _ in drag = nil }
                         .contentShape(Rectangle())
-                        .gesture(DragGesture(minimumDistance: 3)
+                        .onChange(of: dragging) { _, inProgress in
+                            if !inProgress { drag = nil }
+                        }
+                        .simultaneousGesture(DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                            .updating($dragging) { _, state, _ in state = true }
                             .onChanged { value in
+                                guard activity.presented else { return }
+                                let intent = drag ?? SapphirePreviewDrag(translation: value.translation, origin: pose)
+                                drag = intent
+                                guard let result = intent.pose(for: value.translation) else { return }
                                 paused = true
-                                let base = start ?? CGPoint(x: CGFloat(angle), y: CGFloat(pitch))
-                                start = base
-                                angle = Double(base.x + value.translation.width / 95)
-                                pitch = max(-0.9, min(0.9, Double(base.y + value.translation.height / 120)))
+                                pose = result
                             }
-                            .onEnded { _ in start = nil })
+                            .onEnded { _ in drag = nil })
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(useModel ? "3D " + (preview.modelName ?? "") : "Three dimensional artwork display"))
-                    Text("Drag to rotate").font(.subheadline)
+                    Text("Swipe sideways to rotate").font(.subheadline)
                     HStack(spacing: 20) {
-                        Button("Rotate left", systemImage: "rotate.left") { paused = true; angle -= .pi / 6 }
+                        Button("Rotate left", systemImage: "rotate.left") { adjust(yaw: -.pi / 6) }
                         if activity.offersMotion {
                             Button(paused ? "Animate" : "Pause motion", systemImage: paused ? "play.fill" : "pause.fill") {
                                 paused.toggle()
                             }
                         }
-                        Button("Rotate right", systemImage: "rotate.right") { paused = true; angle += .pi / 6 }
+                        Button("Rotate right", systemImage: "rotate.right") { adjust(yaw: .pi / 6) }
                     }
                     .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
-                    Button("Reset view") {
-                        start = nil
-                        angle = 0
-                        pitch = -0.35
-                        paused = true
-                        resetRevision += 1
+                    HStack(spacing: 16) {
+                        Button("Tilt up", systemImage: "chevron.up") { adjust(tilt: -.pi / 12) }
+                            .disabled(pose.pitch <= -0.9)
+                        Button("Reset view") {
+                            drag = nil
+                            pose = useModel ? SapphirePreviewPose() : SapphirePreviewPose(pitch: 0)
+                            paused = true
+                            resetRevision += 1
+                        }
+                        .labelStyle(.titleOnly)
+                        Button("Tilt down", systemImage: "chevron.down") { adjust(tilt: .pi / 12) }
+                            .disabled(pose.pitch >= 0.9)
                     }
+                    .labelStyle(.iconOnly).buttonStyle(.bordered).controlSize(.large)
                     if !useModel && cover == nil {
                         Text("Showing QuietFeed artwork").font(.caption)
                     }
@@ -467,7 +523,7 @@ struct SapphirePreviewSheet: View {
         }
         .onDisappear {
             visible = false
-            start = nil
+            drag = nil
         }
     }
 }

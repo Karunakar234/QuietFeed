@@ -1,5 +1,9 @@
 # Next Task
 
+## 3D Preview gestures (2026-12-30)
+
+On iPhone and iPad, scroll vertically over 3D Preview and confirm motion continues. Rotate horizontally, tilt with the buttons, switch Artwork and Model, and reset one view. Check VoiceOver and run SapphireCategorySceneTests.
+
 ## 3D Preview visibility and cover art (2026-12-30)
 
 On iPhone and iPad, open Watch 3D Preview from a resume card. Check the selected cover and Artwork picker, pause manually, scroll away and return, then toggle Low Power Mode and Reduce Motion. Verify manual rotation and run SapphireCategorySceneTests.

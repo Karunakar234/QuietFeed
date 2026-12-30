@@ -1,5 +1,9 @@
 # Project State
 
+## 3D Preview gestures (2026-12-30)
+
+3D Preview separates horizontal rotation from scrolling and stores independent viewing angles for artwork and sculpture. Device checks remain pending.
+
 ## 3D Preview visibility and cover art (2026-12-30)
 
 3D Preview now pauses automatic motion offscreen and uses selected Watch artwork. Device checks remain pending.

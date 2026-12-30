@@ -1,5 +1,9 @@
 # Development Changelog
 
+## 3D Preview gestures (2026-12-30)
+
+Separated preview rotation and scrolling, added tilt buttons, and preserved separate artwork and model angles. Added gesture and tilt regression cases.
+
 ## 3D Preview visibility and cover art (2026-12-30)
 
 Paused offscreen 3D previews, preserved manual rotation under motion restrictions and applied selected Watch artwork to the preview screen.

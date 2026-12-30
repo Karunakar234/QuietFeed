@@ -6,6 +6,36 @@ import Testing
 
 @MainActor
 @Suite struct SapphireCategorySceneTests {
+    @Test func verticalAndDiagonalSwipesRemainScrolls() {
+        let origin = SapphirePreviewPose(yaw: 0.6, pitch: -0.2)
+        for delta in [CGSize(width: 1, height: 12), CGSize(width: -12, height: 10),
+                      CGSize(width: 10, height: -10), CGSize(width: 0, height: -24)] {
+            let drag = SapphirePreviewDrag(translation: delta, origin: origin)
+            #expect(drag.pose(for: CGSize(width: 180, height: 80)) == nil)
+        }
+    }
+
+    @Test func rotationUsesInitialAngleAndPreservesTilt() throws {
+        let origin = SapphirePreviewPose(yaw: 0.5, pitch: 0.2)
+        let drag = SapphirePreviewDrag(translation: CGSize(width: -12, height: 2), origin: origin)
+        let left = try #require(drag.pose(for: CGSize(width: -95, height: 15)))
+        let right = try #require(drag.pose(for: CGSize(width: 95, height: -18)))
+        #expect(left.yaw == -0.5)
+        #expect(right.yaw == 1.5)
+        #expect(left.pitch == origin.pitch)
+        #expect(right.pitch == origin.pitch)
+    }
+
+    @Test func previewTiltStaysBoundedAndArtworkStartsFacingForward() {
+        var model = SapphirePreviewPose()
+        let artwork = SapphirePreviewPose(pitch: 0)
+        model.tilt(by: -10)
+        #expect(model.pitch == -0.9)
+        model.tilt(by: 10)
+        #expect(model.pitch == 0.9)
+        #expect(artwork.pitch == 0)
+    }
+
     @Test func previewMotionRespectsVisibilityPowerAndManualPause() {
         for quality in [SapphireHeroQuality.full, .balanced, .frozen, .still] {
             for flags in 0..<16 {

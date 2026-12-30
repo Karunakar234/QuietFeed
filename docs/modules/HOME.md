@@ -1,5 +1,9 @@
 # Home
 
+## 3D Preview gestures (2026-12-30)
+
+3D Preview locks the initial gesture direction. Horizontal swipes change yaw and pause motion. Vertical and diagonal scrolling leave rotation alone. Use the tilt buttons for pitch. Artwork starts facing forward and Reset applies to the current view.
+
 ## 3D Preview visibility and cover art (2026-12-30)
 
 3D Preview uses Home power and motion tiers. Automatic movement requires an active visible stage, permission for motion, VoiceOver off and no manual pause. Watch uses a 16:9 crop of the selected thumbnail and keeps the full image in Artwork mode.
