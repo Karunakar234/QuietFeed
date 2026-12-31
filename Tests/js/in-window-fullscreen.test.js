@@ -225,7 +225,9 @@ test('iPhone: presents the ancestor that holds the seek bar and stretches the wr
   assert.doesNotMatch(css, /@media \(orientation: landscape\)/);
   // The picture fills the screen; only the controls keep the bottom padding.
   assert.match(css, /\.quietfeed-in-window-column video \{[^}]*position: fixed !important[^}]*height: 100vh !important/);
-  assert.match(css, /\.quietfeed-in-window-column \{[^}]*padding-bottom: max\(env\(safe-area-inset-bottom, 0px\), 24px\)/);
+  assert.match(css, /\.quietfeed-in-window-column \{[^}]*padding-bottom: calc\(56px \+ max\(env\(safe-area-inset-bottom, 0px\), 12px\)\)/);
+  assert.match(css, /@media \(orientation: portrait\)\s*\{\s*\.quietfeed-in-window-column \{[^}]*padding-top: max\(env\(safe-area-inset-top, 0px\), 50px\)[^}]*padding-bottom: calc\(60px \+ max\(env\(safe-area-inset-bottom, 0px\), 24px\)\)/);
+  assert.match(css, /html\.quietfeed-fullscreen \.quietfeed-in-window-column :is\([^)]*\.ytProgressBarLineProgressBarPlayed[^)]*\.ytProgressBarPlayheadProgressBarPlayheadDot\s*\)\s*\{\s*background: #ff0033 !important/);
   await p.video.webkitExitFullscreen();
   assert.ok(!p.player.classList.contains('quietfeed-in-window-column'));
   assert.equal(p.doc.querySelectorAll('.quietfeed-in-window-fill').length, 0);

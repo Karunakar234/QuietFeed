@@ -1,5 +1,9 @@
 # Test Status
 
+## Portrait fullscreen header and footer (2026-12-30)
+
+158 passing Node tests across in-window-fullscreen and fullscreen-presentation. git diff --check passed. CSS assertions cover inset rules and fullscreen progress colors. Native build and on-device visual checks pending.
+
 ## Comments leaves full screen (2026-12-30)
 
 The Xcode build succeeded. No unit test covers this change.

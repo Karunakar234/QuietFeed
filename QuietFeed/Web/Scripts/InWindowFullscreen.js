@@ -27,9 +27,22 @@
       }
       .quietfeed-in-window-column {
         display: flex !important; flex-direction: column !important;
-        /* Keeps the provider's bottom controls and seek bar clear of the home indicator. */
-        padding-bottom: max(env(safe-area-inset-bottom, 0px), 24px) !important;
+        /* Reserve the native 44pt action row below the provider's draggable track.
+           The fixed video stays at viewport size, including during pinch and pan. */
+        padding-bottom: calc(56px + max(env(safe-area-inset-bottom, 0px), 12px)) !important;
         box-sizing: border-box !important;
+      }
+      @media (orientation: portrait) {
+        .quietfeed-in-window-column {
+          padding-top: max(env(safe-area-inset-top, 0px), 50px) !important;
+          padding-bottom: calc(60px + max(env(safe-area-inset-bottom, 0px), 24px)) !important;
+        }
+      }
+      html.quietfeed-fullscreen .quietfeed-in-window-column :is(
+        .ytp-play-progress, .ytp-scrubber-button, .ytp-swatch-background-color,
+        .ytProgressBarLineProgressBarPlayed, .ytProgressBarPlayheadProgressBarPlayheadDot
+      ) {
+        background: #ff0033 !important;
       }
       /* iPhone YouTube: its fullscreen action row (like, dislike, share, save, More videos) sat over
          the video and the seek bar's drag area (seen on device: 380+48 over 396+44). Hidden in this

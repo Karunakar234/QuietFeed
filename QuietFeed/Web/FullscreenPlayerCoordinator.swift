@@ -749,7 +749,7 @@ struct FullscreenPlayerEvents: ViewModifier {
 }
 
 /// QuietFeed's additions to YouTube's full screen controls: title and channel at the top, and
-/// chapter, undo and the ••• panel button above the timeline. Landscape leaves the clock to YouTube.
+/// actions below YouTube's clock, chapter and seek bar in both orientations.
 struct FullscreenInfoOverlay: View {
     let coordinator: FullscreenPlayerCoordinator
     let isLandscape: Bool
@@ -758,32 +758,47 @@ struct FullscreenInfoOverlay: View {
     var onComments: (() -> Void)?
     /// The watch page to share, when it can be shared.
     var shareURL: URL?
-    @AppStorage("fullscreenShowsRemainingTime") private var showsRemaining = false
 
     var body: some View {
         ZStack {
             // Keeps the refresh task alive before the first reply; never takes touches.
             Color.clear.allowsHitTesting(false).accessibilityHidden(true)
             if coordinator.toolsVisible {
-                FullscreenTools(coordinator: coordinator, destinations: destinations)
+                FullscreenTools(coordinator: coordinator, destinations: destinations, shareURL: isLandscape ? nil : shareURL)
             } else if let info = coordinator.info {
                 GeometryReader { area in
-                    let maxWidth = area.size.width * (isLandscape ? 0.58 : 0.78)
-                    // Share YouTube's left margin when measured.
-                    let leading = max(Space.s8, info.margin ?? (isLandscape ? Space.s48 : Space.s12))
+                    let leading = isLandscape ? max(Space.s8, info.margin ?? Space.s48) : 26
                     let shared = isLandscape ? info.headerWidth(width: area.size.width, leading: leading) : nil
-                    let rowWidth = shared ?? maxWidth
-                    VStack(alignment: .leading, spacing: 0) {
+                    let rowWidth = shared ?? (isLandscape ? area.size.width * 0.58 : max(0, area.size.width - leading - Space.s8))
+                    ZStack(alignment: .topLeading) {
                         topRow(info, maxWidth: rowWidth)
-                            // In YouTube's top strip, centre on its row; otherwise sit just below its controls.
                             .frame(width: rowWidth, height: shared == nil ? nil : info.topBand, alignment: .leading)
-                            .padding(.top, shared == nil ? info.topBand + Space.s8 : 0)
-                        Spacer(minLength: Space.s8)
-                        bottomRow(info, maxWidth: maxWidth)
+                            .padding(.top, shared == nil ? info.topBand + (isLandscape ? Space.s8 : Space.s4) : 0)
+                            .padding(.leading, leading)
+                            .allowsHitTesting(false)
+                        if let target = coordinator.undoTarget {
+                            Button { coordinator.undoSeek() } label: {
+                                Label("Undo Seek", systemImage: "arrow.uturn.backward")
+                                    .font(.footnote.weight(.semibold))
+                                    .padding(.horizontal, Space.s12)
+                                    .frame(minHeight: Layout.minTap)
+                                    .background(Theme.color.accent.opacity(0.85), in: Capsule())
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.white)
+                            .accessibilityHint("Returns to \(FullscreenInfo.clock(target))")
+                            .padding(.leading, leading)
                             .padding(.bottom, max(0, area.size.height - info.bottomBand) + Space.s8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        }
+                        // Matches the reserved space in InWindowFullscreen.js. Keep hit targets
+                        // below the timeline even while the provider is measuring its controls.
+                        actionBar(info.actions)
+                            .padding(.leading, isLandscape ? leading : 6)
+                            .padding(.bottom, isLandscape ? 12 : 24)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     }
-                    .padding(.leading, leading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .ignoresSafeArea()
             }
@@ -817,56 +832,6 @@ struct FullscreenInfoOverlay: View {
         }
     }
 
-    @ViewBuilder
-    private func bottomRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
-        let time = isLandscape ? nil : info.timeLabel(remaining: showsRemaining)
-        VStack(alignment: .leading, spacing: Space.s8) {
-            if time != nil || info.chapter != nil || coordinator.undoTarget != nil {
-                HStack(spacing: Space.s8) {
-                    if let target = coordinator.undoTarget {
-                        Button { coordinator.undoSeek() } label: {
-                            Label("Undo Seek", systemImage: "arrow.uturn.backward")
-                                .font(.footnote.weight(.semibold))
-                                .padding(.horizontal, Space.s12)
-                                .frame(minHeight: Layout.minTap)
-                                .background(Theme.color.accent.opacity(0.85), in: Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Returns to \(FullscreenInfo.clock(target))")
-                        .transition(.opacity)
-                    }
-                    if let time {
-                        Button { showsRemaining.toggle() } label: {
-                            Text(time)
-                                .font(.footnote.weight(.semibold).monospacedDigit())
-                                .padding(.horizontal, Space.s12)
-                                .frame(minHeight: Layout.minTap)
-                                .background(.black.opacity(0.45), in: Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(showsRemaining ? "Time remaining" : "Elapsed time")
-                        .accessibilityValue(time)
-                        .accessibilityHint(showsRemaining ? "Shows elapsed time" : "Shows time remaining")
-                    }
-                    if let chapter = info.chapter {
-                        Text(chapter)
-                            .font(.footnote)
-                            .lineLimit(1)
-                            .padding(.horizontal, Space.s12)
-                            .padding(.vertical, Space.s4)
-                            .background(.black.opacity(0.45), in: Capsule())
-                            .accessibilityLabel("Chapter: \(chapter)")
-                    }
-                }
-            }
-            actionBar(info.actions)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: maxWidth, alignment: .leading)
-    }
-
     /// The reference's floating translucent action bar. Each button appears only when it works here:
     /// like, dislike and save press YouTube's own buttons (signed in only), comments opens QuietFeed's
     /// panel, share uses the system sheet, and ••• opens QuietFeed's Playback panel.
@@ -889,14 +854,14 @@ struct FullscreenInfoOverlay: View {
                 barButton("bookmark", label: "Save to playlist") { coordinator.saveToPlaylist() }
                     .accessibilityHint("Leaves full screen and opens YouTube's playlist options")
             }
-            if let shareURL {
+            if isLandscape, let shareURL {
                 barButton("arrowshape.turn.up.right", label: "Share") { coordinator.share(shareURL) }
             }
             barButton("ellipsis", label: "More options") { coordinator.toolsVisible = true }
                 .accessibilityHint("Lock screen, rotate, precision seek and playback settings")
         }
         .padding(.horizontal, Space.s4)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(Color(white: 0.13).opacity(0.94), in: Capsule())
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
     }
@@ -925,6 +890,7 @@ struct FullscreenDestination: Identifiable {
 private struct FullscreenTools: View {
     let coordinator: FullscreenPlayerCoordinator
     let destinations: [FullscreenDestination]
+    let shareURL: URL?
     @AppStorage("fullscreenSkipSeconds") private var skip = 10
     @AppStorage("fullscreenHoldSpeed") private var hold = false
     @AppStorage("fullscreenCenterTap") private var centerTap = false
@@ -964,6 +930,12 @@ private struct FullscreenTools: View {
                     }
                     ScrollView {
                         VStack(spacing: 12) {
+                            if let shareURL {
+                                Button { coordinator.share(shareURL) } label: {
+                                    Label("Share", systemImage: "arrowshape.turn.up.right")
+                                        .frame(maxWidth: .infinity, minHeight: Layout.minTap)
+                                }
+                            }
                             // QuietFeed's extras that used to sit as separate buttons over the video.
                             HStack {
                                 Button {

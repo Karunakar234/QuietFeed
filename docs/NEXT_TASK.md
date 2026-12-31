@@ -1,5 +1,9 @@
 # Next Task
 
+## Portrait fullscreen header and footer (2026-12-30)
+
+Check the portrait reference on iPhone with controls visible. Verify one clock, red playhead, action capsule below the track, Share in More, safe dragging and rotation. Check landscape and zoom with controls hidden and shown.
+
 ## Comment section unavailable (2026-12-30)
 
 In the Simulator (signed in, "iPhone 18 Pro Review", 8.6K comments), the comments panel's "Show comments on YouTube" reported "YouTube's comment section isn't available here." Refresh loaded no rows. Find out why `YouTubeComments.js` can't find or open the mobile watch page's comment section, using sanitized structure only, then fix the selectors. Also seen: the fullscreen action bar overlaps the left end of a caption line, and Home's Resume opened a different video than its label after a relaunch.

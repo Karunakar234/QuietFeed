@@ -1,5 +1,9 @@
 # Playback
 
+## Portrait fullscreen header and footer (2026-12-30)
+
+InWindowFullscreen.js reserves a footer for the 44 pt SwiftUI action row in FullscreenInfoOverlay. Keep the picture viewport-fixed. Only YouTube shows the main timeline clock and chapter. Portrait Share lives inside Playback. Preserve the provider exit button and omit the recommendation thumbnail.
+
 ## Landscape fullscreen controls (2026-12-30)
 
 The page reports the viewport width, the left edge of the first visible top control and `margin`, the left edge of the leftmost visible control. Controls 16 pt or smaller in both dimensions are not counted, because YouTube's screen-reader-only "Hide player controls" button sits at (0, 0). In landscape, `headerWidth` places the header in YouTube's top strip, centred on its row and ending `rowGap` (12 pt) before it. This needs the row to be right-anchored, the measurement current, and at least 160 pt of width. Otherwise the header sits below the provider band. Both overlay rows use `margin` as their leading inset. The provider owns the landscape clock. Elapsed and remaining time can be toggled inside the precision panel.

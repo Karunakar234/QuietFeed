@@ -1,5 +1,9 @@
 # Project State
 
+## Portrait fullscreen header and footer (2026-12-30)
+
+YouTube in-window fullscreen reserves space below the seek bar for native actions. Portrait places the title and channel under the inset provider controls. YouTube owns the visible clock and chapter.
+
 ## Comments leaves full screen (2026-12-30)
 
 The fullscreen action bar's Comments leaves full screen and then opens the comments panel, checked in the Simulator. The panel's "Show comments on YouTube" still reports the comment section unavailable on that page, a separate open issue.

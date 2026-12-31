@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Portrait fullscreen header and footer (2026-12-30)
+
+Lowered the portrait YouTube header, removed the duplicate time and chapter overlay and placed the dark action capsule below the red seek bar. Share is in More in portrait.
+
 ## Comments leaves full screen (2026-12-30)
 
 The fullscreen action bar's Comments button now leaves full screen first, the way Save does, and opens the comments panel once the inline watch page is back. Over full screen the panel's "Show comments on YouTube" was disabled. Save and Comments share `FullscreenPlayerCoordinator.leaveFullscreen(then:)`, and the panel only opens if the page is still the same video.
