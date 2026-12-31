@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen control insets (2026-12-30)
+
+159 tests passed in the in-window-fullscreen and fullscreen-presentation Node suites. The new jsdom check inspects CSS rules and exit cleanup. git diff --check passed. No layout engine or iOS simulator verification.
+
 ## Portrait fullscreen header and footer (2026-12-30)
 
 158 passing Node tests across in-window-fullscreen and fullscreen-presentation. git diff --check passed. CSS assertions cover inset rules and fullscreen progress colors. Native build and on-device visual checks pending.

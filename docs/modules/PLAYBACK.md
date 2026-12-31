@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen control insets (2026-12-30)
+
+The in-window column uses transparent top and bottom borders inside its border-box. Absolute controls use the padding box as their containing block, so padding alone would let them occupy the area reserved for native actions. Video stays fixed to the viewport.
+
 ## Portrait fullscreen header and footer (2026-12-30)
 
 InWindowFullscreen.js reserves a footer for the 44 pt SwiftUI action row in FullscreenInfoOverlay. Keep the picture viewport-fixed. Only YouTube shows the main timeline clock and chapter. Portrait Share lives inside Playback. Preserve the provider exit button and omit the recommendation thumbnail.

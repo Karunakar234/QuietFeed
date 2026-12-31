@@ -223,15 +223,38 @@ test('iPhone: presents the ancestor that holds the seek bar and stretches the wr
   // Both orientations show the whole picture in its own shape; Fill is only a panel choice.
   assert.match(css, /\.quietfeed-in-window-column video \{ object-fit: contain !important; \}/);
   assert.doesNotMatch(css, /@media \(orientation: landscape\)/);
-  // The picture fills the screen; only the controls keep the bottom padding.
+  // The picture fills the screen; only the controls keep the bottom inset.
   assert.match(css, /\.quietfeed-in-window-column video \{[^}]*position: fixed !important[^}]*height: 100vh !important/);
-  assert.match(css, /\.quietfeed-in-window-column \{[^}]*padding-bottom: calc\(56px \+ max\(env\(safe-area-inset-bottom, 0px\), 12px\)\)/);
-  assert.match(css, /@media \(orientation: portrait\)\s*\{\s*\.quietfeed-in-window-column \{[^}]*padding-top: max\(env\(safe-area-inset-top, 0px\), 50px\)[^}]*padding-bottom: calc\(60px \+ max\(env\(safe-area-inset-bottom, 0px\), 24px\)\)/);
   assert.match(css, /html\.quietfeed-fullscreen \.quietfeed-in-window-column :is\([^)]*\.ytProgressBarLineProgressBarPlayed[^)]*\.ytProgressBarPlayheadProgressBarPlayheadDot\s*\)\s*\{\s*background: #ff0033 !important/);
   await p.video.webkitExitFullscreen();
   assert.ok(!p.player.classList.contains('quietfeed-in-window-column'));
   assert.equal(p.doc.querySelectorAll('.quietfeed-in-window-fill').length, 0);
   assert.equal(resized, 2);
+});
+
+test('absolute and flex controls share the fullscreen inset across rotation and exit', async () => {
+  const p = page({ iPhone: true });
+  const track = p.player.querySelector('.ytm-progress-bar');
+  track.style.cssText = 'position:absolute;bottom:0';
+  const original = track.style.cssText;
+  await p.video.webkitEnterFullscreen();
+  const rules = [...p.doc.getElementById('quietfeed-fullscreen-style').sheet.cssRules];
+  const column = '.quietfeed-in-window-column';
+  const base = rules.find(rule => rule.selectorText === column).style;
+  const portrait = rules.find(rule => rule.media?.mediaText === '(orientation: portrait)')
+    .cssRules[0];
+  assert.equal(portrait.selectorText, column);
+  assert.equal(base.getPropertyValue('box-sizing'), 'border-box');
+  assert.equal(base.getPropertyValue('padding-block'), '0');
+  assert.equal(base.getPropertyValue('border-top'), '0 solid transparent');
+  assert.equal(base.getPropertyValue('border-bottom'), '68px solid transparent');
+  assert.equal(base.getPropertyValue('border-bottom-width'), 'calc(56px + max(env(safe-area-inset-bottom, 0px), 12px))');
+  assert.equal(portrait.style.getPropertyValue('border-top-width'), 'max(env(safe-area-inset-top, 0px), 50px)');
+  assert.equal(portrait.style.getPropertyValue('border-bottom-width'), 'calc(60px + max(env(safe-area-inset-bottom, 0px), 24px))');
+  assert.ok(p.player.matches(column));
+  await p.video.webkitExitFullscreen();
+  assert.ok(!p.player.matches(column));
+  assert.equal(track.style.cssText, original);
 });
 
 test('Mac (no flag): requestFullscreen on the player stretches nothing', async () => {

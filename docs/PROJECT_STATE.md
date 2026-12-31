@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen control insets (2026-12-30)
+
+The fullscreen control area now reserves the same space for absolutely positioned controls and flex children. Native iPhone verification remains open.
+
 ## Portrait fullscreen header and footer (2026-12-30)
 
 YouTube in-window fullscreen reserves space below the seek bar for native actions. Portrait places the title and channel under the inset provider controls. YouTube owns the visible clock and chapter.

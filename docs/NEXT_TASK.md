@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen control insets (2026-12-30)
+
+On iPhone, check that the title sits below the provider controls and the action capsule clears both the track and captions. Test scrubbing after rotation with zoom active. Record any remaining overlap before adjusting offsets.
+
 ## Portrait fullscreen header and footer (2026-12-30)
 
 Check the portrait reference on iPhone with controls visible. Verify one clock, red playhead, action capsule below the track, Share in More, safe dragging and rotation. Check landscape and zoom with controls hidden and shown.

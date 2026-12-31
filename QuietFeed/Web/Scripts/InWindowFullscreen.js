@@ -27,15 +27,18 @@
       }
       .quietfeed-in-window-column {
         display: flex !important; flex-direction: column !important;
-        /* Reserve the native 44pt action row below the provider's draggable track.
-           The fixed video stays at viewport size, including during pinch and pan. */
-        padding-bottom: calc(56px + max(env(safe-area-inset-bottom, 0px), 12px)) !important;
+        /* Absolute controls anchor to the padding box. Transparent borders inset that
+           box and the flex children together, leaving the fixed picture viewport-sized. */
         box-sizing: border-box !important;
+        padding-block: 0 !important;
+        border-top: 0 solid transparent !important;
+        border-bottom: 68px solid transparent !important;
+        border-bottom-width: calc(56px + max(env(safe-area-inset-bottom, 0px), 12px)) !important;
       }
       @media (orientation: portrait) {
         .quietfeed-in-window-column {
-          padding-top: max(env(safe-area-inset-top, 0px), 50px) !important;
-          padding-bottom: calc(60px + max(env(safe-area-inset-bottom, 0px), 24px)) !important;
+          border-top-width: max(env(safe-area-inset-top, 0px), 50px) !important;
+          border-bottom-width: calc(60px + max(env(safe-area-inset-bottom, 0px), 24px)) !important;
         }
       }
       html.quietfeed-fullscreen .quietfeed-in-window-column :is(

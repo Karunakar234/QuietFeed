@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen control insets (2026-12-30)
+
+Inset the containing block for absolutely positioned YouTube controls so they respect the fullscreen header and footer space.
+
 ## Portrait fullscreen header and footer (2026-12-30)
 
 Lowered the portrait YouTube header, removed the duplicate time and chapter overlay and placed the dark action capsule below the red seek bar. Share is in More in portrait.
