@@ -3,7 +3,7 @@ const page = new URL(location.href);
 const allowed = u => !u.username && !u.password &&
     ['https://m.youtube.com','https://www.youtube.com','https://youtube.com'].includes(u.origin);
 if (!allowed(page) || page.pathname !== '/results' || page.searchParams.getAll('search_query').length !== 1 ||
-    !page.searchParams.get('search_query').trim() || document.querySelector('input[type=password],dialog[open],[aria-modal=true]')) return [];
+    !page.searchParams.get('search_query').trim() || document.querySelector('input[type=password]') || shownModal()) return [];
 const clean = node => (node?.textContent || '').replace(/\s+/g,' ').trim();
 const rows = [], seen = new Set();
 const roots = 'ytm-video-with-context-renderer, ytm-media-item, ytm-video-renderer, ytd-video-renderer, ' +

@@ -815,6 +815,15 @@
           binding = null;
           try { v.currentTime = time; return true; } catch { return false; }
         },
+        ownsQueueVideo: function (video) {
+          return !!activeElement && activeElement.isConnected && presentedVideo() === video &&
+            watchVideo() === video && document.fullscreenElement === requestedElement;
+        },
+        enterQueuedVideo: function (video) {
+          if (activeElement || !video || watchVideo() !== video) return false;
+          enter(video);
+          return !!activeElement;
+        },
         enter: function () {
           if (activeElement) return true;
           var v = watchVideo();

@@ -1,5 +1,9 @@
 # Browser
 
+## YouTube search and queue reliability (2026-12-30)
+
+YouTube Filter Results uses the shared shownModal check. A retained closed sheet no longer masks rendered cards. Visible dialogs and password fields still suppress results.
+
 ## YouTube comments and sharing (2026-12-30)
 
 The YouTube Comments panel reads at most 50 rendered comments from the active watch page in the isolated WebKit world. Search text stays local and the panel does not persist comments. Timestamp buttons use the existing inspected player and seekable range. A provider modal can prevent jumps. Show comments on YouTube scrolls to loaded comments or tries a single comments entry point. Only YouTube handles replies and likes. Video share links omit page tracking and comment data.

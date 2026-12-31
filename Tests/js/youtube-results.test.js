@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {JSDOM}=require('jsdom');
 const {bundledScript}=require('./bundled-script');
-const script=bundledScript('YouTubeSearchResults');
+const script=bundledScript('ClosedDialog')+'\n'+bundledScript('YouTubeSearchResults');
 const page='https://m.youtube.com/results?search_query=coffee';
 function read(html, includeShorts=false, url=page) {
   const {window:w}=new JSDOM(html,{url,runScripts:'outside-only'});
@@ -60,4 +60,13 @@ test('refreshing after scrolling a long results page reaches later cards',()=>{
   const rows=read(html);
   assert.equal(rows.length,9);
   assert.equal(rows[0].key,'00000000101');
+});
+
+test('retained YouTube sheets do not hide results, but visible sheets still block them',()=>{
+  const sheet='<bottom-sheet-container role="dialog" aria-modal="true"></bottom-sheet-container>';
+  for(const hidden of ['aria-hidden="true"','hidden','inert','style="display:none"']) {
+    const html='<div '+hidden+'>'+sheet+'</div>'+card();
+    assert.deepEqual(read(html),read(card()));
+    assert.deepEqual(read(html+sheet),[]);
+  }
 });

@@ -756,7 +756,7 @@ test('the closed-dialog rule has one source and every caller loads it',()=>{
   assert.ok(swift.includes('pageNavigationSource = closedDialogSource + "\\n" + BundledScript.source("PageDraft")'));
   for (const name of ['SiteShortcut','WebsiteSearch','PageCheck'])
     assert.ok(swift.includes('pageNavigationSource + "\\n" + BundledScript.source("'+name+'")'));
-  for (const name of ['PlayerAction','MiniVideoStatus'])
+  for (const name of ['PlayerAction','MiniVideoStatus','PlaybackStatus','YouTubeSearchResults'])
     assert.ok(swift.includes('closedDialogSource + "\\n" + BundledScript.source("'+name+'")'),name+' must load ClosedDialog first');
   const quotes='"'.repeat(3);
   for (const fn of ['func setMiniPlayerMode','func startPictureInPicture']) {

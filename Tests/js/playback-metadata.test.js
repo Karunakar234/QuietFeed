@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 
 // The shipped playback status script (QF-021), exactly as WebKit receives it.
 const { bundledScript } = require('./bundled-script');
-const SOURCE = bundledScript('PlaybackStatus');
+const SOURCE = '(() => {\n' + bundledScript('ClosedDialog') + '\n' + bundledScript('PlaybackStatus') + '\n})();';
 
 // Runs the script on `url` and returns the metadata sent with the first playing event.
 function firstMetadata({ url, title, session }) {
@@ -2078,5 +2078,75 @@ for (const reason of ['eligible','wrong token','navigation','source','ad','other
     const attempted=['eligible','denied'].includes(reason);
     assert.equal(calls,attempted?1:0);
     assert.equal(first.currentTime,attempted?0:90);
+  });
+}
+
+test('retained YouTube sheets allow completion, but an opened sheet stops advancement', t=>{
+  const {w,finish}=queueFixture(t);
+  const sheet=w.document.createElement('bottom-sheet-container');
+  sheet.setAttribute('aria-modal','true');
+  sheet.setAttribute('aria-hidden','true');
+  w.document.body.appendChild(sheet);
+  const token=finish();
+  assert.ok(token);
+  assert.equal(w.__quietfeedQueueReady(token),true);
+  sheet.setAttribute('aria-hidden','false');
+  assert.equal(w.__quietfeedQueueReady(token),false);
+});
+
+test('a visible YouTube sheet still prevents queue completion alongside a hidden one', t=>{
+  const {w,finish}=queueFixture(t);
+  w.document.body.insertAdjacentHTML('beforeend',
+    '<div hidden><div aria-modal="true"></div></div><div aria-modal="true"></div>');
+  assert.equal(finish(),undefined);
+});
+
+function fullscreenQueueFixture(t) {
+  const p=queueFixture(t), {w,first}=p;
+  first.parentElement.className='html5-video-player';
+  Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
+  w.__qfInWindowVideo=true;
+  w.eval(bundledScript('InWindowFullscreen'));
+  return {...p,api:w.__quietfeedInWindowFullscreen};
+}
+
+test('in-window queue accepts its ended player and invalidates on fullscreen exit and reentry',t=>{
+  const {w,api,finish}=fullscreenQueueFixture(t);
+  assert.equal(api.enter(),true);
+  const token=finish();
+  assert.ok(token);
+  assert.equal(w.__quietfeedQueueReady(token),true);
+  api.exit();
+  api.enter();
+  assert.equal(w.__quietfeedQueueReady(token),false);
+});
+
+test('unrelated fullscreen never advances the queue',async t=>{
+  const {w,second,finish}=fullscreenQueueFixture(t);
+  const other=w.document.createElement('section');
+  w.document.body.appendChild(other);
+  other.appendChild(second);
+  await other.requestFullscreen();
+  assert.equal(finish(),undefined);
+});
+
+for (const reason of ['playing','paused','modal','ad','stale page','PiP','competing media','hidden','ambiguous']) {
+  test('queued fullscreen restoration checks the new playing owner — '+reason,t=>{
+    const {w,first,second,api}=fullscreenQueueFixture(t);
+    const page=w.location.href;
+    let plays=0;
+    first.play=()=>{ plays++; };
+    if(reason==='paused') first.paused=true;
+    if(reason==='modal') w.document.body.insertAdjacentHTML('beforeend','<dialog open></dialog>');
+    if(reason==='ad') first.parentElement.classList.add('ad-showing');
+    if(reason==='stale page') w.history.pushState({},'', '/watch?v=another');
+    if(reason==='PiP') w.document.pictureInPictureElement=first;
+    if(reason==='competing media') second.paused=false;
+    if(reason==='hidden') Object.defineProperty(w.document,'hidden',{value:true});
+    if(reason==='ambiguous') first.parentElement.appendChild(second);
+    assert.equal(w.__quietfeedRestoreQueueFullscreen(page),reason==='playing');
+    assert.equal(api.ownsQueueVideo(first),reason==='playing');
+    assert.equal(w.__quietfeedRestoreQueueFullscreen(page),false);
+    assert.equal(plays,0);
   });
 }

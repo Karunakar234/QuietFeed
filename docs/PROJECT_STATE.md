@@ -1,5 +1,13 @@
 # Project State
 
+## iPhone fullscreen queue (2026-12-30)
+
+The five-second YouTube queue countdown now supports iPhone in-window fullscreen. Returning to fullscreen depends on the next page starting playback. Device verification pending.
+
+## YouTube search and queue reliability (2026-12-30)
+
+YouTube Filter Results and queue completion now ignore closed sheets retained on the page. Visible dialogs still block both operations.
+
 ## Dailymotion provider registration (2026-12-30)
 
 Dailymotion is registered as an open web video provider (`www.dailymotion.com`, `dai.ly`). It is in the Video category, Home, the provider switcher, Filters, the candidate search route, Share/Watch Later keys and search thumbnails, and it has a drawn mark. QuietFeed only presses the provider's own Skip control; ads in the player are not removed. The official Player SDK, Player ID, native catalog and native player are not integrated. No simulator or device run yet.

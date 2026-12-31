@@ -1,5 +1,13 @@
 # Next Task
 
+## iPhone fullscreen queue (2026-12-30)
+
+Verify iPhone fullscreen queue transitions on device. Check Cancel, Play now, expiry, repeat, provider autoplay, screen lock, interruption and PiP. Confirm the new playing video returns to fullscreen once and never reopens after manual exit. Inspect caption clearance and scrubbing after rotation.
+
+## YouTube search and queue reliability (2026-12-30)
+
+On iPhone, open and dismiss a YouTube sheet, then verify Filter Results and a two-video queue on the watch page. Reopen a sheet during the countdown and confirm the next video does not start. Next, add a cancellable fullscreen queue countdown with the same ownership checks. Keep the fullscreen device checks below outstanding until verified.
+
 ## Dailymotion integration, phase 3 onward (2026-12-30)
 
 Registration (phase 2) is done. Before the native work, the owner must decide:
