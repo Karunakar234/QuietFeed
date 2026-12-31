@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion ad servers blocked (2026-12-31)
+
+On owner request ("still ads are coming"), added `provider_network_blocks` to rules.json (`ProviderNetworkBlock` in `RuleSet`). `AdBlocker` emits these blocks with `if-top-url` set to the provider's own allowed hosts. For Dailymotion it now blocks `dmxleo.dailymotion.com` (its ad server) and `imasdk.googleapis.com` (Google IMA), but only on Dailymotion pages, so other providers keep IMA. Validation now also covers scoped blocks.
+
 ## Portrait and landscape fullscreen alignment (2026-12-31)
 
 Adjusted YouTube fullscreen margins, action sizes, title width and timeline spacing from portrait and landscape references. Added queue autoplay and supported AirPlay controls. Hide the fullscreen recommendation strip.

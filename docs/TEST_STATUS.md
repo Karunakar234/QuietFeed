@@ -1,5 +1,9 @@
 # Test Status
 
+## Dailymotion ad servers blocked (2026-12-31)
+
+Xcode build for testing passed. `AdBlockerTests` (2, including the new `dailymotionAdServersAreBlockedOnlyOnDailymotionPages`) and `SkipAdButtonRuleTests` (3) passed 5/5; the console log confirms they ran. JS `rules*`, `search-media-bridge` and `provider-parity-doc` passed 922/922. RunCodeSnippet (offscreen, non-persistent WKWebView, with and without the two blocks): the player loaded in both (`videoDuration` 343, no `playerError`). It has no window, so playback and ads never started: ad removal is UNVERIFIED in the app.
+
 ## Portrait and landscape fullscreen alignment (2026-12-31)
 
 659 passing Node tests across in-window-fullscreen, fullscreen-presentation and playback-metadata. New jsdom tests simulate rotation offsets, check drawer scope and verify owner handles. git diff --check passed. Swift tests, live provider and iPhone visuals remain unverified.

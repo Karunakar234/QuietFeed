@@ -134,6 +134,13 @@ struct FilterRule: Codable, Hashable {
     var labelMatches: [String]? = nil
 }
 
+/// A network block that applies only on one provider's pages (WebKit `if-top-url`), for ad servers that
+/// other providers may need for playback, such as Google's IMA SDK.
+struct ProviderNetworkBlock: Codable, Hashable {
+    let platformId: String
+    let urlFilters: [String]
+}
+
 struct RuleSet: Codable {
     let version: Int
     let platforms: [Platform]
@@ -141,6 +148,8 @@ struct RuleSet: Codable {
     /// URL filters for requests blocked natively before they download (`AdBlocker`, a WKContentRuleList).
     /// Only independently delivered ad resources belong here; a provider's own stream never does.
     var networkBlocks: [String]? = nil
+    /// Blocks applied only while a provider's own page is the top document (`AdBlocker`).
+    var providerNetworkBlocks: [ProviderNetworkBlock]? = nil
 
     static let empty = RuleSet(version: 0, platforms: [], rules: [])
 
@@ -157,7 +166,8 @@ struct RuleSet: Codable {
                        action: FilterRule.Action.skipAds, selectors: [], urlPatterns: [], textMatches: [],
                        redirectTo: nil, isPro: false, defaultOn: true, mediaUntouched: true)
         }
-        return RuleSet(version: version, platforms: platforms, rules: rules + added, networkBlocks: networkBlocks)
+        return RuleSet(version: version, platforms: platforms, rules: rules + added, networkBlocks: networkBlocks,
+                       providerNetworkBlocks: providerNetworkBlocks)
     }
 
     /// Structural release checks. DOM selectors are exercised by the JavaScript fixture suite.
@@ -170,7 +180,11 @@ struct RuleSet: Codable {
         let platformIDs = Set(platforms.map(\.id))
         var issues: [String] = []
         // A network block may never match a platform's own site, so pages, sign-in, and media stay reachable.
-        for filter in networkBlocks ?? [] {
+        let scoped = (providerNetworkBlocks ?? []).flatMap { block in
+            if !platformIDs.contains(block.platformId) { issues.append("provider network block \(block.platformId): unknown platform") }
+            return block.urlFilters
+        }
+        for filter in (networkBlocks ?? []) + scoped {
             guard filter.hasPrefix("^https?://"), let regex = try? NSRegularExpression(pattern: filter) else {
                 issues.append("network block \(filter): must be a valid ^https?:// URL filter")
                 continue

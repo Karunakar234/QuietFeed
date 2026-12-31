@@ -1,5 +1,9 @@
 # Next Task
 
+## Dailymotion ad servers blocked (2026-12-31)
+
+In the Simulator or on an iPhone, play several Dailymotion videos (including a long one with a mid-roll). Confirm that no ad plays, that content starts without a black screen or stall, and that Continue Watching records content time. If an ad still plays, list the player frame's hosts (as in TEST_STATUS) and add only ad hosts to the Dailymotion `provider_network_blocks`. Never add `geo.dailymotion.com` or the `dmcdn.net` content hosts.
+
 ## Portrait and landscape fullscreen alignment (2026-12-31)
 
 Compare iPhone portrait and landscape against the Dec 31 references. Confirm centered picture and transport, seek hit area above the capsule, no recommendations, correct channel handle and header controls, rotation and pinch. Check the Swift header anchor test. Prior device checks remain outstanding.

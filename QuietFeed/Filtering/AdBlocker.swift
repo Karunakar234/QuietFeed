@@ -18,12 +18,26 @@ enum AdBlocker {
     private(set) static var compiled: WKContentRuleList?
 
     /// Built from `network_blocks` in rules.json, so block rules are reviewed with the other bundled rules.
-    static let rules: String = {
-        let filters = BundledRuleProvider.loadNow().networkBlocks ?? []
-        let list = filters.map { ["trigger": ["url-filter": $0], "action": ["type": "block"]] }
+    static let rules: String = encode(BundledRuleProvider.loadNow())
+
+    /// Global blocks apply on every page. Provider blocks apply only while that provider's own page
+    /// (one of its allowed hosts) is the top document, so a shared ad SDK stays reachable elsewhere.
+    static func encode(_ set: RuleSet) -> String {
+        var list: [[String: Any]] = (set.networkBlocks ?? []).map {
+            ["trigger": ["url-filter": $0], "action": ["type": "block"]]
+        }
+        for block in set.providerNetworkBlocks ?? [] {
+            guard let platform = set.platforms.first(where: { $0.id == block.platformId }) else { continue }
+            let tops = platform.allowedHosts.map {
+                "^https?://([a-z0-9-]+\\.)*" + NSRegularExpression.escapedPattern(for: $0) + "/"
+            }
+            for filter in block.urlFilters {
+                list.append(["trigger": ["url-filter": filter, "if-top-url": tops], "action": ["type": "block"]])
+            }
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: list, options: [.sortedKeys]) else { return "[]" }
         return String(data: data, encoding: .utf8) ?? "[]"
-    }()
+    }
 
     /// Attaches the rules to a page's controller without holding up its load: at once when already
     /// compiled (the usual case, see `prepare`), otherwise as soon as they are, for the page's next requests.

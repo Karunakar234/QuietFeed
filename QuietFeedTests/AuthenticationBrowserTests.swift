@@ -266,7 +266,7 @@ private final class StubNavigationAction: WKNavigationAction {
         let list = await AdBlocker.ruleList()
         #expect(list != nil, "the bundled block rules compile")
         let rules = try #require(try JSONSerialization.jsonObject(with: Data(AdBlocker.rules.utf8)) as? [[String: Any]])
-        #expect(rules.count == 5)
+        #expect(rules.count == 7)
         #expect(BundledRuleProvider.loadNow().networkBlocks?.count == 5, "block rules come from rules.json")
         // A block that would cut off a platform's own site is rejected by validation.
         let set = BundledRuleProvider.loadNow()
@@ -283,6 +283,38 @@ private final class StubNavigationAction: WKNavigationAction {
         // install() attached it synchronously during init.
         #expect(AdBlocker.compiled != nil)
         _ = page
+    }
+
+    /// Dailymotion's own ad server and Google's IMA SDK are blocked only on Dailymotion pages (owner request,
+    /// 2026-12-31), so other providers that load IMA keep it. The player's content hosts stay reachable.
+    @Test func dailymotionAdServersAreBlockedOnlyOnDailymotionPages() throws {
+        let set = BundledRuleProvider.loadNow()
+        #expect(set.validationIssues.isEmpty)
+        let block = try #require(set.providerNetworkBlocks?.first { $0.platformId == "dailymotion" })
+        let rules = try #require(try JSONSerialization.jsonObject(with: Data(AdBlocker.rules.utf8)) as? [[String: Any]])
+        let scoped = rules.compactMap { $0["trigger"] as? [String: Any] }.filter { $0["if-top-url"] != nil }
+        #expect(scoped.count == block.urlFilters.count)
+        func matches(_ pattern: String, _ url: String) -> Bool {
+            (try? NSRegularExpression(pattern: pattern))?.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil
+        }
+        for trigger in scoped {
+            let tops = try #require(trigger["if-top-url"] as? [String])
+            #expect(tops.contains { matches($0, "https://www.dailymotion.com/video/xc97uz6") })
+            #expect(!tops.contains { matches($0, "https://tubitv.com/movies/1") })
+            #expect(!tops.contains { matches($0, "https://evil-dailymotion.com/") })
+        }
+        let filters = block.urlFilters
+        for blocked in ["https://dmxleo.dailymotion.com/cdn/manifest/video/x1", "https://imasdk.googleapis.com/js/sdkloader/ima3.js"] {
+            #expect(filters.contains { matches($0, blocked) }, "\(blocked)")
+        }
+        for content in ["https://www.dailymotion.com/video/x1", "https://geo.dailymotion.com/player/xtv3w.html",
+                        "https://s1.dmcdn.net/v/abc/x240", "https://static1.dmcdn.net/x.js", "https://cdn.privacy-mgmt.com/x.js"] {
+            #expect(!filters.contains { matches($0, content) }, "\(content)")
+        }
+        // A block for an unknown platform is rejected.
+        let unknown = RuleSet(version: 1, platforms: set.platforms, rules: [],
+                              providerNetworkBlocks: [ProviderNetworkBlock(platformId: "nope", urlFilters: ["^https?://ads\\.example\\.com/"])])
+        #expect(unknown.validationIssues.contains { $0.contains("unknown platform") })
     }
 }
 

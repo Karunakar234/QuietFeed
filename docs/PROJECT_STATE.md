@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion ad servers blocked (2026-12-31)
+
+Dailymotion player ads are now blocked at the network level, but only on Dailymotion pages. Built and unit-tested; an offscreen WebView with the blocks still loaded the player (duration read, no player error). Not yet confirmed in the app that ads stop and content plays.
+
 ## Portrait and landscape fullscreen alignment (2026-12-31)
 
 YouTube fullscreen aligns the picture and transport to the viewport, hides the recommendation drawer and uses inset landscape controls. The native header adds queue autoplay and the existing AirPlay picker for supported videos.
