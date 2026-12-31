@@ -1,5 +1,9 @@
 # Test Status
 
+## Queue stalls and watch navigation (2026-12-31)
+
+643 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Six new tests cover stalled progress, source changes and returning to a previous watch URL. git diff --check passed. No Swift or iPhone run.
+
 ## Queue fullscreen timing during pre-roll (2026-12-31)
 
 637 passing Node tests across playback-metadata, in-window-fullscreen and fullscreen-presentation. Simulated 45 seconds of pre-roll messages and nine exclusion cases. git diff --check passed. Three new Swift timing tests and iPhone playback checks have not run.

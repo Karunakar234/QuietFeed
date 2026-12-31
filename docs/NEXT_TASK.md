@@ -1,5 +1,9 @@
 # Next Task
 
+## Queue stalls and watch navigation (2026-12-31)
+
+On iPhone, check a stalled pre-roll, switching videos during the countdown, and returning through Back. Confirm normal long pre-roll playback still restores once. Run QueueFullscreenWindowTests on an Apple toolchain. Earlier device checks for comments and layout remain open.
+
 ## Queue fullscreen timing during pre-roll (2026-12-31)
 
 Run QueueFullscreenWindowTests on an Apple toolchain and verify a queued video with a 45-second pre-roll on iPhone. Check manual exit, PiP, interruptions and a stalled pre-roll. Earlier device checks for comments and layout remain open.

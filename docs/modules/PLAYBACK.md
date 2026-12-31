@@ -1,5 +1,9 @@
 # Playback
 
+## Queue stalls and watch navigation (2026-12-31)
+
+The first eligible pre-roll playing event establishes the source and position. Renewals require an increased playhead position for that source. A new source needs another playing event. Watch route changes invalidate the old return and completion, with WKWebView URL observation covering changes that do not start a navigation.
+
 ## Queue fullscreen timing during pre-roll (2026-12-31)
 
 QueueFullscreenWindow uses a monotonic clock. The initial 15-second timeout renews only on eligible queuePreRoll messages before content starts, never past 90 seconds from navigation. Renewal cannot revive expired requests or trigger fullscreen. The normal queueFullscreenReady and final ownership checks still apply.

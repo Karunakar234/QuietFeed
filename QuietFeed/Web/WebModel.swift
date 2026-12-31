@@ -1199,6 +1199,14 @@ final class WebModel: NSObject {
                 MainActor.assumeIsolated {
                     guard let self, !self.hasShutdown else { return }
                     if self.currentURL != value { self.clearAirPlayVideoStatus() }
+                    // YouTube can change watch pages without starting a new WKNavigation.
+                    // Returning to the old URL must not revive its countdown or restore.
+                    if self.currentURL != value, self.platform.id == "youtube" {
+                        self.queueCompletion = nil
+                        if let request = self.queueNavigation, request.committed, request.page != value {
+                            self.cancelQueueFullscreen()
+                        }
+                    }
                     self.currentURL = value
                     self.noteFacebookProfile(value)
                     self.urlChanged(value)

@@ -2301,3 +2301,63 @@ for (const reason of ['paused','hidden','manual exit','PiP','preview','other med
     assert.equal(messages.some(m=>m.queuePreRoll || m.queueFullscreenReady),false);
   });
 }
+
+test('stalled or repeated pre-roll events never renew the wait without forward progress',t=>{
+  const {w,first,messages,emit}=queuePreRollFixture(t);
+  let now=100000;
+  w.Date.now=()=>now;
+  function report(type,position) {
+    now+=5000;
+    first.currentTime=position;
+    emit(first,type);
+    return messages.at(-1).queuePreRoll===true;
+  }
+  assert.equal(report('playing',3),true);
+  assert.equal(report('timeupdate',3),false);
+  assert.equal(report('playing',3),false);
+  assert.equal(report('timeupdate',2),false);
+  assert.equal(report('timeupdate',3),false);
+  assert.equal(report('timeupdate',4),true);
+  assert.equal(report('timeupdate',4),false);
+  first.currentSrc='blob:second';
+  assert.equal(report('timeupdate',12),false);
+  assert.equal(report('playing',0),true);
+  assert.equal(report('timeupdate',5),true);
+});
+
+test('a pre-roll timeupdate without a playing event cannot start a wait',t=>{
+  const {first,messages,emit}=queuePreRollFixture(t);
+  emit(first,'timeupdate');
+  assert.equal(messages.at(-1).type,'playbackStatus');
+  assert.equal(messages.at(-1).queuePreRoll,undefined);
+});
+
+for (const event of ['popstate','yt-navigate-finish','playing']) {
+  test('switching watch videos permanently cancels pending return — '+event,t=>{
+    const {w,first,player,messages,emit}=queuePreRollFixture(t);
+    const original=w.location.href;
+    emit(first,'playing');
+    w.history.pushState({},'', '/watch?v=other');
+    if(event==='playing') emit(first,'playing');
+    else if(event==='popstate') w.dispatchEvent(new w.Event(event));
+    else w.document.dispatchEvent(new w.Event(event));
+    w.history.replaceState({},'',original);
+    messages.length=0;
+    player.className='';
+    first.currentSrc='blob:programme';
+    emit(first,'playing');
+    assert.equal(messages.at(-1).queueFullscreenReady,undefined);
+    assert.equal(w.__quietfeedRestoreQueueFullscreen(original),false);
+  });
+}
+
+test('leaving and returning to a watch URL cannot revive a completed queue token',t=>{
+  const {w,finish}=queueFixture(t);
+  const original=w.location.href;
+  const token=finish();
+  assert.equal(w.__quietfeedQueueReady(token),true);
+  w.history.pushState({},'', '/watch?v=next');
+  w.document.dispatchEvent(new w.Event('yt-navigate-finish'));
+  w.history.replaceState({},'',original);
+  assert.equal(w.__quietfeedQueueReady(token),false);
+});

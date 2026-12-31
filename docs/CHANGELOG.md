@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Queue stalls and watch navigation (2026-12-31)
+
+Stop duplicate or stalled playback events from prolonging a queue wait. Cancel stale countdowns and fullscreen returns across same-document video changes.
+
 ## Queue fullscreen timing during pre-roll (2026-12-31)
 
 Keep the one-shot queue fullscreen return available through active marked YouTube pre-rolls. Preserve the normal 15-second timeout and cap the total wait at 90 seconds.

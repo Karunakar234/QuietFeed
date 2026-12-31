@@ -1,5 +1,9 @@
 # Project State
 
+## Queue stalls and watch navigation (2026-12-31)
+
+Pending fullscreen return requires actual pre-roll progress for renewals. A same-document watch video change cancels stale queue actions, including when the previous URL is restored.
+
 ## Queue fullscreen timing during pre-roll (2026-12-31)
 
 Active marked YouTube pre-rolls can renew the pending queue fullscreen window for 15 seconds at a time up to 90 seconds after navigation. A playing content event is still required for restoration.

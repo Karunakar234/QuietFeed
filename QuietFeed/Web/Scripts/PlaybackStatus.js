@@ -164,6 +164,17 @@
   var queuePlaying = null;
   let restoreAllowed = false;
   let programmeStarted = false;
+  let restoreKey = null;
+  let preRollProgress = null;
+  function revokeQueuePresentation() {
+    restoreAllowed = false;
+    preRollProgress = null;
+    queueEnd = null;
+  }
+  function checkQueueRoute() {
+    if ((restoreAllowed && youtubeContentKey(location.href) !== restoreKey) ||
+        (queueEnd && queueEnd.page !== location.href)) revokeQueuePresentation();
+  }
   function matchesQueuePlayback(v) {
     return !!queuePlaying && queuePlaying.owner === activeMedia &&
       queuePlaying.source === v?.currentSrc && queuePlaying.key === activeYoutubeKey;
@@ -184,6 +195,19 @@
       !v.paused && !v.ended && !v.error && !v.seeking && !document.hidden &&
       youtubeContentKey(location.href) === activeYoutubeKey && !document.pictureInPictureElement &&
       !document.fullscreenElement && !shownModal() && !competingPlayback(v);
+  }
+  // A stalled player can emit repeated playing/timeupdate events. Only a real
+  // start can establish a source, then renew only beyond its previous position.
+  function advancingPreRoll(v, progress) {
+    if (!waitingForProgramme(v) || !Number.isFinite(v.currentTime) || v.currentTime < 0) return false;
+    if (!preRollProgress || preRollProgress.owner !== activeMedia || preRollProgress.source !== v.currentSrc) {
+      if (progress) return false;
+      preRollProgress = {owner:activeMedia, source:v.currentSrc, position:v.currentTime};
+      return true;
+    }
+    if (v.currentTime <= preRollProgress.position) return false;
+    preRollProgress.position = v.currentTime;
+    return true;
   }
   function competingPlayback(v) {
     return Array.from(document.querySelectorAll('video,audio')).some(other =>
@@ -206,11 +230,10 @@
   if (['m.youtube.com','www.youtube.com','youtube.com'].includes(location.hostname)) {
     // A queued WKNavigation commits a fresh document. Once the user has chosen
     // a presentation, a late native callback must never reopen fullscreen here.
-    restoreAllowed = true;
-    function revokeQueuePresentation() {
-      restoreAllowed = false;
-      queueEnd = null;
-    }
+    restoreKey = youtubeContentKey(location.href);
+    restoreAllowed = location.pathname === '/watch' && !!restoreKey;
+    window.addEventListener('popstate', checkQueueRoute);
+    document.addEventListener('yt-navigate-finish', checkQueueRoute, true);
     for (const event of ['fullscreenchange', 'webkitfullscreenchange', 'webkitbeginfullscreen',
                          'webkitendfullscreen', 'enterpictureinpicture', 'leavepictureinpicture'])
       document.addEventListener(event, revokeQueuePresentation, true);
@@ -568,7 +591,11 @@
       if (window.__quietfeedQueueReady && status === 'playing' && !progress && activeMedia?.deref() === media) {
         queuePlaying = queuePlayer(media) && !media.paused && !media.error && !media.ended
           ? {owner: activeMedia, source: media.currentSrc, key: activeYoutubeKey} : null;
-        if (queuePlaying) programmeStarted = true;
+        if (restoreAllowed && activeYoutubeKey !== restoreKey) revokeQueuePresentation();
+        if (queuePlaying) {
+          programmeStarted = true;
+          preRollProgress = null;
+        }
         queueFullscreenReady = restoreAllowed && window.__qfInWindowVideo === true && canRestoreQueue(media);
       }
       var errorCode = status === 'error' ? media.error?.code : 0;
@@ -578,7 +605,7 @@
       }
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'playbackStatus', status: status,
-        ...(status === 'playing' && waitingForProgramme(media) ? {queuePreRoll:true} : {}),
+        ...(status === 'playing' && advancingPreRoll(media, progress) ? {queuePreRoll:true} : {}),
         ...(queueFullscreenReady ? {queueFullscreenReady:true} : {}),
         ...(queueEnd ? {queueCompletion:queueEnd.id} : {}),
         position: media && isFinite(media.currentTime) ? media.currentTime : 0,
@@ -603,6 +630,7 @@
       if (activeMedia?.deref() === e.target && name !== 'ended') {
         queueEnd = null;
         queuePlaying = null;
+        preRollProgress = null;
         // Reused elements get a fresh reporting interval and metadata even if
         // the provider keeps the same page URL and title.
         lastTime = 0;
