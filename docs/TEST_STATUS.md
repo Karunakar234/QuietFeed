@@ -1,5 +1,9 @@
 # Test Status
 
+## Dailymotion catalog client (2026-12-30)
+
+Xcode build for testing passed. `DailymotionCatalogTests` passed 10/10 with a stubbed transport, and the console log confirms they ran. The same client then ran once against the live public API from RunCodeSnippet. Trending (news), search page 2, related, creator and 17 categories decoded, and a missing video returned `notFound`. No UI uses the client yet, and nothing was run in the Simulator or on a device.
+
 ## iPhone fullscreen queue (2026-12-30)
 
 1,683 Node checks passed across YouTube, playback, fullscreen, bundled scripts, native source guards and search/media bridge. After adding listening-break cancellation and a source guard, all 51 native ownership checks passed again. Both modified scripts passed node --check. No Swift build or iPhone run.

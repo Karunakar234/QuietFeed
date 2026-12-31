@@ -29,6 +29,7 @@ CarPlay audio: [CARPLAY](modules/CARPLAY.md), `QuietFeed/App/CarPlayIntegration.
 - `Web/WebModel.swift`, `WebViewContainer.swift` — WKWebView lifecycle and bridge.
 - `Web/Scripts/*.js`, `Web/BundledScript.swift` — page scripts shipped as bundle resources (loaded with `BundledScript.source`).
 - `Web/BrowserSessionEngine.swift`, `MediaPlaybackEngine.swift` — pure state/policy.
+- `Web/DailymotionCatalog.swift` — Dailymotion public Data API client (no UI yet).
 - `Web/PlatformCapabilities.swift`, `PlaybackDiagnostics.swift`, `ConnectivityMonitor.swift` — capability, diagnostics, recovery support.
 - `Filtering/rules.json`, `RuleStore.swift`, `RuleSet.swift`, `NavigationGuard.swift`, `FilterEngine.js` — registry and content controls.
 

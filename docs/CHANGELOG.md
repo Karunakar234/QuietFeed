@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion catalog client (2026-12-30)
+
+Added `Web/DailymotionCatalog.swift`, a native Data API client for Dailymotion. It uses validated request building, lossy page decoding, thumbnails limited to dmcdn.net, retry and backoff, a circuit breaker and cancellation. Added 10 Swift tests.
+
 ## iPhone fullscreen queue (2026-12-30)
 
 Added fullscreen queue countdown support, presentation ownership checks and a one-time fullscreen return for the next playing YouTube watch page.

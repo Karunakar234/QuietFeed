@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion catalog client (2026-12-30)
+
+`DailymotionCatalogClient` reads trending, category, search, related, creator, creator-playlist and playlist lists from the public Data API, without a key, cookies or credentials. It applies language, region and family filters, removes duplicates across pages, retries with bounded backoff, honours short `Retry-After` values, has a circuit breaker and supports cancellation. Nothing in the UI uses it yet. Playlist search needs sign-in, so it is not offered.
+
 ## iPhone fullscreen queue (2026-12-30)
 
 The five-second YouTube queue countdown now supports iPhone in-window fullscreen. Returning to fullscreen depends on the next page starting playback. Device verification pending.

@@ -1,5 +1,9 @@
 # Next Task
 
+## Dailymotion native home (2026-12-30)
+
+Build a native Dailymotion home on `DailymotionCatalogClient`: a featured carousel from trending, then rows for News, Sports, Music, Tech and Movies (`shortfilms`) and Continue watching from existing history. Use Sapphire glass cards and the existing search-artwork cache, with skeletons, offline and empty states, and a paused state when the breaker is open. Tapping a card opens `DailymotionVideo.watchURL` in the existing Dailymotion web session until the SDK player exists. Owner decisions still pending: whether to add `dailymotion/player-sdk-ios`, and a Player ID from their own Partner HQ account (ad-free only where their agreement allows). Still open from registration: in the Simulator, open Dailymotion from Home, play and minimize a video, try PiP and the candidate search, and share a `dai.ly` link to Watch Later.
+
 ## iPhone fullscreen queue (2026-12-30)
 
 Verify iPhone fullscreen queue transitions on device. Check Cancel, Play now, expiry, repeat, provider autoplay, screen lock, interruption and PiP. Confirm the new playing video returns to fullscreen once and never reopens after manual exit. Inspect caption clearance and scrubbing after rotation.
@@ -7,13 +11,6 @@ Verify iPhone fullscreen queue transitions on device. Check Cancel, Play now, ex
 ## YouTube search and queue reliability (2026-12-30)
 
 On iPhone, open and dismiss a YouTube sheet, then verify Filter Results and a two-video queue on the watch page. Reopen a sheet during the countdown and confirm the next video does not start. Next, add a cancellable fullscreen queue countdown with the same ownership checks. Keep the fullscreen device checks below outstanding until verified.
-
-## Dailymotion integration, phase 3 onward (2026-12-30)
-
-Registration (phase 2) is done. Before the native work, the owner must decide:
-1. Whether to add `https://github.com/dailymotion/player-sdk-ios` as a Swift package, and supply a Dailymotion Player ID from their own Partner HQ account. Ad-free playback (`enable_ads` off) applies only where the account agreement allows it.
-2. Native catalog: the public Data API (`api.dailymotion.com/videos`, no key needed for public fields) answered on 2026-12-30. Build a cancellable client with backoff, then a native Dailymotion home and search, before the SDK player coordinator and fullscreen work.
-Meanwhile, in the Simulator: open Dailymotion from Home, play a video, minimize it, try PiP and the candidate search, and share a `dai.ly` link to Watch Later.
 
 ## Fullscreen caption clearance (2026-12-30)
 
