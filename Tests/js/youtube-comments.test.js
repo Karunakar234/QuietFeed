@@ -61,3 +61,31 @@ test('only a unique comments entry point receives a reveal tap',()=>{
     assert.deepEqual(read(html,true),{result:false,actions:[]});
   }
 });
+test('the carousel comments entry point is tapped by structure, and hidden sheets do not block it',()=>{
+  const carousel='<yt-video-metadata-carousel-view-model role="button" aria-label="Comments"><h2>Comments</h2>'+
+    '<yt-comment-teaser-carousel-item-view-model><comments-entry-point-teaser-view-model>Preview</comments-entry-point-teaser-view-model>'+
+    '</yt-comment-teaser-carousel-item-view-model></yt-video-metadata-carousel-view-model>';
+  const sheet='<bottom-sheet-container role="dialog" aria-modal="true" aria-hidden="true"></bottom-sheet-container>';
+  assert.deepEqual(read(sheet+sheet+carousel,true).actions,
+    ['scroll yt-video-metadata-carousel-view-model','click yt-video-metadata-carousel-view-model']);
+  // Another carousel (chapters, for example) without the comments teaser is never tapped.
+  const other='<yt-video-metadata-carousel-view-model role="button"><h2>Chapters</h2></yt-video-metadata-carousel-view-model>';
+  assert.deepEqual(read(other,true),{result:false,actions:[]});
+  for(const html of [carousel+carousel,'<a href="/x">'+carousel+'</a>','<div aria-modal="true"></div>'+carousel,
+    carousel.replace('Preview','<textarea></textarea>')]) {
+    assert.deepEqual(read(html,true),{result:false,actions:[]});
+  }
+});
+test('the 2026 mobile comment renderer is read although it hides its own text from VoiceOver',()=>{
+  const modern=(text,hidden='')=>'<ytm-comment-thread-renderer'+hidden+'><ytm-comment-renderer>'+
+    '<a class="YtmCommentRendererIconContainer" href="/@maker?si=private"><img></a>'+
+    '<button class="YtmCommentRendererContent"><div class="YtmCommentRendererHeader">'+
+    '<span class="YtmCommentRendererTitle" aria-hidden="true"><span role="text">@maker</span></span>'+
+    '<span class="YtmCommentRendererPublishedTime">2 days ago</span></div>'+
+    '<p class="YtmCommentRendererText" aria-hidden="true"><span role="text">'+text+'</span></p></button>'+
+    '</ytm-comment-renderer></ytm-comment-thread-renderer>';
+  assert.deepEqual(read(modern('Great at 4:05')),[{author:'@maker',path:'@maker',text:'Great at 4:05',times:[245]}]);
+  // Anything else still hides it: a hidden thread, or hidden spans inside the text.
+  assert.deepEqual(read(modern('secret',' aria-hidden="true"')),[]);
+  assert.deepEqual(read(modern('shown<span aria-hidden="true"> secret</span>')).map(r=>r.text),['shown']);
+});
