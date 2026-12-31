@@ -1,5 +1,9 @@
 # Test Status
 
+## Dailymotion native home (2026-12-30)
+
+Xcode build for testing passed. `DailymotionHomeTests` (6) and `DailymotionCatalogTests` (10) passed 16/16, and the console log confirms they ran. The feed tests use a URL-routed stub transport. The sheet's layout, auto-presentation and artwork have not been seen in the Simulator or on a device.
+
 ## Dailymotion catalog client (2026-12-30)
 
 Xcode build for testing passed. `DailymotionCatalogTests` passed 10/10 with a stubbed transport, and the console log confirms they ran. The same client then ran once against the live public API from RunCodeSnippet. Trending (news), search page 2, related, creator and 17 categories decoded, and a missing video returned `notFound`. No UI uses the client yet, and nothing was run in the Simulator or on a device.

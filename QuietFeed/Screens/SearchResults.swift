@@ -864,7 +864,14 @@ private final class SearchArtworkRedirectGuard: NSObject, URLSessionTaskDelegate
 struct SearchThumbnail: View {
     let url: URL
     let platformID: String
+    /// Longest decoded edge in pixels. Large cards ask for more; the size is part of the cache key.
+    var maxPixelSize = 192
     @State private var image: UIImage?
+
+    /// The fragment never reaches the network; it keeps differently sized decodes apart in the cache.
+    private var cacheKey: URL {
+        maxPixelSize == 192 ? url : URL(string: url.absoluteString + "#qf-\(maxPixelSize)") ?? url
+    }
     private static let cache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
         cache.countLimit = 80
@@ -890,26 +897,26 @@ struct SearchThumbnail: View {
                 PlatformBrandIcon(platformID: platformID, size: 40)
             }
         }
-        .task(id: url) {
+        .task(id: cacheKey) {
             image = nil
             let generation = Self.cacheGeneration
-            if let cached = Self.cache.object(forKey: url as NSURL) {
+            if let cached = Self.cache.object(forKey: cacheKey as NSURL) {
                 image = cached
                 return
             }
             // Wait for an existing owner instead of starting a duplicate request.
-            while Self.inFlight.contains(url) || Self.inFlight.count >= Self.maximumConcurrentDownloads {
+            while Self.inFlight.contains(cacheKey) || Self.inFlight.count >= Self.maximumConcurrentDownloads {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                 guard !Task.isCancelled, generation == Self.cacheGeneration else { return }
-                if let cached = Self.cache.object(forKey: url as NSURL) {
+                if let cached = Self.cache.object(forKey: cacheKey as NSURL) {
                     image = cached
                     return
                 }
             }
             guard !Task.isCancelled, generation == Self.cacheGeneration else { return }
-            Self.inFlight.insert(url)
+            Self.inFlight.insert(cacheKey)
             defer {
-                if generation == Self.cacheGeneration { Self.inFlight.remove(url) }
+                if generation == Self.cacheGeneration { Self.inFlight.remove(cacheKey) }
             }
             let config = URLSessionConfiguration.ephemeral
             config.httpShouldSetCookies = false
@@ -932,13 +939,14 @@ struct SearchThumbnail: View {
                     data.append(byte)
                 }
                 let imageData = data
+                let maxPixel = maxPixelSize
                 let decoding = Task.detached(priority: .utility) { () -> CGImage? in
                     guard !Task.isCancelled,
                           let source = CGImageSourceCreateWithData(imageData as CFData, nil) else { return nil }
                     return CGImageSourceCreateThumbnailAtIndex(source, 0, [
                         kCGImageSourceCreateThumbnailFromImageAlways: true,
                         kCGImageSourceCreateThumbnailWithTransform: true,
-                        kCGImageSourceThumbnailMaxPixelSize: 192
+                        kCGImageSourceThumbnailMaxPixelSize: maxPixel
                     ] as CFDictionary)
                 }
                 let thumbnail = await withTaskCancellationHandler {
@@ -950,7 +958,7 @@ struct SearchThumbnail: View {
                 try Task.checkCancellation()
                 guard generation == Self.cacheGeneration else { return }
                 let decoded = UIImage(cgImage: thumbnail)
-                Self.cache.setObject(decoded, forKey: url as NSURL, cost: thumbnail.bytesPerRow * thumbnail.height)
+                Self.cache.setObject(decoded, forKey: cacheKey as NSURL, cost: thumbnail.bytesPerRow * thumbnail.height)
                 image = decoded
             } catch {
                 // Keep the local artwork on cancellation or network failure.

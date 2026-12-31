@@ -1,0 +1,423 @@
+import SwiftData
+import SwiftUI
+
+// Native Dailymotion home (Phase 5). Lists come from `DailymotionCatalogClient`; opening a video loads its
+// watch page in the existing Dailymotion web session, so playback, filters and history stay where they are.
+
+/// One row on the Dailymotion home. Category IDs are Dailymotion's own public category IDs.
+nonisolated struct DailymotionHomeSection: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let query: DailymotionQuery
+
+    static let featured = Self(id: "featured", title: "Featured", query: .trending())
+    /// Rows below the carousel. "Movies" is Dailymotion's `shortfilms` category.
+    static let rows: [Self] = [
+        Self(id: "news", title: "News", query: .category("news")),
+        Self(id: "sport", title: "Sports", query: .category("sport")),
+        Self(id: "music", title: "Music", query: .category("music")),
+        Self(id: "fun", title: "Entertainment", query: .category("fun")),
+        Self(id: "tech", title: "Technology", query: .category("tech")),
+        Self(id: "shortfilms", title: "Movies", query: .category("shortfilms"))
+    ]
+    static let all = [featured] + rows
+}
+
+/// What one row currently shows. Loaded rows keep their items while the next page loads.
+enum DailymotionRowState: Equatable {
+    case loading
+    case loaded(items: [DailymotionVideo], nextPage: Int?, loadingMore: Bool)
+    case empty
+    case failed(DailymotionCatalogError)
+
+    var items: [DailymotionVideo] {
+        if case .loaded(let items, _, _) = self { items } else { [] }
+    }
+}
+
+/// Loads every home row concurrently and pages each row on demand. Stale responses are dropped by generation.
+@Observable
+final class DailymotionHomeFeed {
+    private(set) var rows: [String: DailymotionRowState] = [:]
+    private(set) var isPaused = false
+    private let client: DailymotionCatalogClient
+    private let filters: DailymotionFilters
+    private let pageSize: Int
+    private var generation = 0
+
+    init(client: DailymotionCatalogClient, filters: DailymotionFilters = .current(), pageSize: Int = 12) {
+        self.client = client
+        self.filters = filters
+        self.pageSize = pageSize
+    }
+
+    func state(_ section: DailymotionHomeSection) -> DailymotionRowState { rows[section.id] ?? .loading }
+
+    /// Reloads every row. Cancelling the calling task cancels every row request.
+    func load() async {
+        generation += 1
+        let current = generation
+        for section in DailymotionHomeSection.all { rows[section.id] = .loading }
+        await withTaskGroup(of: Void.self) { group in
+            for section in DailymotionHomeSection.all {
+                group.addTask { await self.loadFirstPage(section, generation: current) }
+            }
+        }
+        if current == generation { isPaused = await client.isPaused() }
+    }
+
+    /// Fetches the next page of a row when its last card appears. Does nothing while a page is already loading.
+    func loadMore(_ section: DailymotionHomeSection) async {
+        guard case .loaded(let items, let next?, false) = rows[section.id] else { return }
+        let current = generation
+        rows[section.id] = .loaded(items: items, nextPage: next, loadingMore: true)
+        do {
+            let page = try await client.videos(section.query, page: next, limit: pageSize, filters: filters)
+            guard current == generation, case .loaded(let shown, _, _) = rows[section.id] else { return }
+            rows[section.id] = .loaded(items: page.appending(to: shown), nextPage: page.nextPage, loadingMore: false)
+        } catch {
+            // Keep what is shown; stop paging this row so a failing page is not requested in a loop.
+            guard current == generation, case .loaded(let shown, _, _) = rows[section.id] else { return }
+            rows[section.id] = .loaded(items: shown, nextPage: nil, loadingMore: false)
+        }
+    }
+
+    private func loadFirstPage(_ section: DailymotionHomeSection, generation current: Int) async {
+        let result: DailymotionRowState
+        do {
+            let page = try await client.videos(section.query, page: 1, limit: pageSize, filters: filters)
+            let unique = page.appending(to: [])
+            result = unique.isEmpty ? .empty : .loaded(items: unique, nextPage: page.nextPage, loadingMore: false)
+        } catch is CancellationError {
+            return
+        } catch let error as DailymotionCatalogError {
+            result = .failed(error)
+        } catch {
+            result = .failed(.unreadableResponse)
+        }
+        guard current == generation else { return }
+        rows[section.id] = result
+    }
+}
+
+extension DailymotionCatalogError {
+    /// Short, query-free text for a row or banner.
+    var message: String {
+        switch self {
+        case .offline: "You're offline. Connect to load Dailymotion."
+        case .rateLimited: "Dailymotion asked QuietFeed to slow down. Try again in a moment."
+        case .temporarilyUnavailable: "Dailymotion isn't responding. QuietFeed will try again shortly."
+        case .notFound, .invalidRequest: "This list isn't available."
+        case .requiresSignIn: "This list needs a Dailymotion account."
+        case .server, .unreadableResponse: "Dailymotion couldn't load this list."
+        }
+    }
+}
+
+/// The native Dailymotion home sheet, shown over the Dailymotion web session.
+struct DailymotionHomeScreen: View {
+    let accountID: UUID?
+    let onOpen: (URL) -> Void
+    @State private var feed: DailymotionHomeFeed
+    @State private var reload = UUID()
+    @State private var notice: String?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ConnectivityMonitor.self) private var connectivity
+    @Environment(FocusSessionStore.self) private var focus
+    @Query(filter: #Predicate<PlaybackHistoryItem> { $0.platformID == "dailymotion" },
+           sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var history: [PlaybackHistoryItem]
+    @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 220
+
+    init(accountID: UUID?, client: DailymotionCatalogClient, onOpen: @escaping (URL) -> Void) {
+        self.accountID = accountID
+        self.onOpen = onOpen
+        _feed = State(initialValue: DailymotionHomeFeed(client: client))
+    }
+
+    /// The person's own unfinished Dailymotion videos in this account, newest first.
+    private var continueWatching: [PlaybackHistoryItem] {
+        PlaybackHistoryItem.continueWatching(history.filter { $0.accountID == accountID }, platformIDs: ["dailymotion"])
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    if let banner { statusBanner(banner) }
+                    if let notice { statusBanner(notice) }
+                    featuredCarousel
+                    if !continueWatching.isEmpty { continueRow }
+                    ForEach(DailymotionHomeSection.rows) { section in videoRow(section) }
+                    Text("Lists come from Dailymotion's public catalog. Videos open on Dailymotion's website inside QuietFeed.")
+                        .font(.footnote)
+                        .foregroundStyle(ObsidianGlass.secondaryText)
+                        .padding(.horizontal)
+                }
+                .padding(.vertical)
+            }
+            .background(ObsidianGlass.background.ignoresSafeArea())
+            .navigationTitle("Dailymotion")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Website") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Refresh", systemImage: "arrow.clockwise") { reload = UUID() }
+                        .disabled(!connectivity.isOnline)
+                }
+            }
+            .refreshable { await feed.load() }
+        }
+        .task(id: reload) { await feed.load() }
+        .onChange(of: connectivity.isOnline) { _, online in if online { reload = UUID() } }
+    }
+
+    private var banner: String? {
+        if !connectivity.isOnline { return DailymotionCatalogError.offline.message }
+        if feed.isPaused { return DailymotionCatalogError.temporarilyUnavailable(until: .now).message }
+        return nil
+    }
+
+    private func statusBanner(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.circle")
+            .font(.subheadline)
+            .foregroundStyle(ObsidianGlass.primaryText)
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ObsidianGlass.highlight, in: RoundedRectangle(cornerRadius: 16))
+            .padding(.horizontal)
+            .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Featured
+
+    private var featuredCarousel: some View {
+        let state = feed.state(.featured)
+        return VStack(alignment: .leading, spacing: 10) {
+            sectionTitle(DailymotionHomeSection.featured.title)
+            switch state {
+            case .loading:
+                FeaturedCard(video: nil).padding(.horizontal)
+            case .failed(let error):
+                rowMessage(error.message)
+            case .empty:
+                rowMessage("Nothing is trending right now.")
+            case .loaded(let items, _, _):
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(items.prefix(8)) { video in
+                            Button { open(video.watchURL) } label: { FeaturedCard(video: video) }
+                                .buttonStyle(.plain)
+                                .containerRelativeFrame(.horizontal) { width, _ in max(0, width - 32) }
+                                .accessibilityLabel(Self.label(for: video))
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.horizontal, 16, for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+            }
+        }
+    }
+
+    // MARK: Rows
+
+    private var continueRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("Continue Watching")
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(continueWatching) { item in
+                        Button { open(item.url) } label: {
+                            VideoCard(title: item.title, detail: item.creatorName,
+                                      thumbnail: DailymotionRequest.thumbnail(item.thumbnailURLString),
+                                      progress: item.progress, width: cardWidth)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(item.title)
+                        .accessibilityHint("Resumes on Dailymotion")
+                    }
+                }
+                .padding(.horizontal)
+            }
+        }
+    }
+
+    private func videoRow(_ section: DailymotionHomeSection) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle(section.title)
+            switch feed.state(section) {
+            case .loading:
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(0..<3, id: \.self) { _ in VideoCard(title: nil, detail: nil, thumbnail: nil, width: cardWidth) }
+                    }
+                    .padding(.horizontal)
+                }
+                .disabled(true)
+                .accessibilityLabel("Loading \(section.title)")
+            case .failed(let error):
+                rowMessage(error.message)
+            case .empty:
+                rowMessage("No videos in \(section.title) right now.")
+            case .loaded(let items, _, let loadingMore):
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(items) { video in
+                            Button { open(video.watchURL) } label: {
+                                VideoCard(title: video.title, detail: Self.detail(for: video),
+                                          thumbnail: video.thumbnailURL, isLive: video.isLive, width: cardWidth)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Self.label(for: video))
+                            .onAppear {
+                                if video.id == items.last?.id { Task { await feed.loadMore(section) } }
+                            }
+                        }
+                        if loadingMore { ProgressView().frame(width: 60, height: cardWidth * 9 / 16) }
+                    }
+                    .padding(.horizontal)
+                }
+            }
+        }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(ObsidianGlass.primaryText)
+            .padding(.horizontal)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func rowMessage(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(ObsidianGlass.secondaryText)
+            .padding(.horizontal)
+    }
+
+    private func open(_ url: URL?) {
+        guard let url else { return }
+        guard connectivity.isOnline else { notice = "Connect to open a video."; return }
+        guard !(focus.isActive && focus.blocksPlatforms) else { notice = "Focus Mode is blocking playback."; return }
+        dismiss()
+        onOpen(url)
+    }
+
+    /// The website's own start page (or no page yet). Deep links and resumed videos never trigger the home.
+    static func isStartPage(_ url: URL?) -> Bool {
+        guard let url else { return false }
+        guard let host = url.host?.lowercased(), host == "dailymotion.com" || host.hasSuffix(".dailymotion.com") else { return false }
+        return url.path.isEmpty || url.path == "/"
+    }
+
+    static func detail(for video: DailymotionVideo) -> String {
+        var parts: [String] = []
+        if let owner = video.ownerName, !owner.isEmpty { parts.append(owner) }
+        if video.isLive { parts.append("Live") }
+        else if let duration = video.duration, duration > 0 { parts.append(NowPlayingFormat.time(duration)) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func label(for video: DailymotionVideo) -> String {
+        [video.title, detail(for: video)].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+/// A 16:9 media card with a title below. `nil` title draws a loading placeholder of the same size,
+/// so rows do not shift when content arrives.
+private struct VideoCard: View {
+    let title: String?
+    let detail: String?
+    let thumbnail: URL?
+    var progress: Double? = nil
+    var isLive = false
+    let width: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            DailymotionArtwork(url: thumbnail, maxPixelSize: 480)
+                .frame(width: width, height: width * 9 / 16)
+                .overlay(alignment: .topLeading) { if isLive { LiveBadge().padding(8) } }
+                .overlay(alignment: .bottom) {
+                    if let progress {
+                        ProgressView(value: progress).tint(ObsidianGlass.cyan).padding(.horizontal, 8).padding(.bottom, 6)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
+            Text(title ?? "Loading video title")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(ObsidianGlass.primaryText)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Text(detail ?? "Loading details")
+                .font(.caption)
+                .foregroundStyle(ObsidianGlass.secondaryText)
+                .lineLimit(1)
+        }
+        .frame(width: width, alignment: .leading)
+        .redacted(reason: title == nil ? .placeholder : [])
+        .contentShape(Rectangle())
+    }
+}
+
+/// The large carousel card: artwork with the title over a soft gradient.
+private struct FeaturedCard: View {
+    let video: DailymotionVideo?
+
+    var body: some View {
+        DailymotionArtwork(url: video?.thumbnailURL, maxPixelSize: 960)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if video?.isLive == true { LiveBadge() }
+                    Text(video?.title ?? "Loading featured video")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                    if let video {
+                        Text(DailymotionHomeScreen.detail(for: video)).font(.caption).foregroundStyle(.white.opacity(0.85))
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.4), lineWidth: 0.5))
+            .shadow(color: ObsidianGlass.cyan.opacity(0.18), radius: 16, y: 8)
+            .redacted(reason: video == nil ? .placeholder : [])
+    }
+}
+
+private struct LiveBadge: View {
+    var body: some View {
+        Text("LIVE")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(.red, in: Capsule())
+            .accessibilityLabel("Live")
+    }
+}
+
+/// Dailymotion artwork through the shared cookie-free thumbnail cache, with a brand tile while it loads.
+private struct DailymotionArtwork: View {
+    let url: URL?
+    let maxPixelSize: Int
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [PlatformAccentProvider.color(for: "dailymotion").opacity(0.35), ObsidianGlass.highlight],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let url {
+                SearchThumbnail(url: url, platformID: "dailymotion", maxPixelSize: maxPixelSize)
+            } else {
+                PlatformBrandIcon(platformID: "dailymotion", size: 36).opacity(0.6)
+            }
+        }
+        .clipped()
+        .accessibilityHidden(true)
+    }
+}

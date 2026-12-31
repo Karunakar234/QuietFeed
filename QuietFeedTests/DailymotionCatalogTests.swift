@@ -7,15 +7,19 @@ nonisolated private final class StubTransport: DailymotionTransport, @unchecked 
     enum Reply { case status(Int, String, [String: String] = [:]), failure(Error) }
     private let lock = NSLock()
     private var replies: [Reply]
+    private let route: (@Sendable (URL) -> Reply)?
     private(set) var requests: [URLRequest] = []
 
-    init(_ replies: [Reply]) { self.replies = replies }
+    init(_ replies: [Reply]) { self.replies = replies; route = nil }
+    /// Answers by URL, for concurrent requests whose order is not fixed.
+    init(route: @escaping @Sendable (URL) -> Reply) { replies = []; self.route = route }
 
     var count: Int { lock.withLock { requests.count } }
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let reply: Reply = lock.withLock {
             requests.append(request)
+            if let route, let url = request.url { return route(url) }
             return replies.isEmpty ? .status(500, "{}") : replies.removeFirst()
         }
         switch reply {
@@ -196,5 +200,102 @@ private extension DailymotionCircuitBreaker {
         var copy = self
         while !copy.isOpen(at: date) { copy.recordFailure(at: date) }
         return copy
+    }
+}
+
+private func page(_ ids: [String], page: Int = 1, hasMore: Bool) -> String {
+    let list = ids.map { #"{"id":"\#($0)","title":"Title \#($0)","duration":61}"# }.joined(separator: ",")
+    return #"{"page":\#(page),"has_more":\#(hasMore),"list":[\#(list)]}"#
+}
+
+private func parameter(_ name: String, _ url: URL) -> String? {
+    URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value
+}
+
+@MainActor @Suite struct DailymotionHomeTests {
+    private func feed(_ transport: StubTransport) -> DailymotionHomeFeed {
+        DailymotionHomeFeed(client: client(transport), filters: DailymotionFilters(), pageSize: 3)
+    }
+
+    @Test func sectionsUseDailymotionsPublicCategories() {
+        let ids = DailymotionHomeSection.all.map(\.id)
+        #expect(Set(ids).count == ids.count)
+        // The 17 public category IDs returned by /channels on 2026-12-30 include every row.
+        let live: Set = ["animals", "auto", "people", "fun", "creation", "school", "videogames", "kids", "lifestyle",
+                         "shortfilms", "music", "news", "sport", "tech", "travel", "tv", "webcam"]
+        for section in DailymotionHomeSection.rows {
+            guard case .category(let category, .trending) = section.query else { Issue.record("\(section.id)"); continue }
+            #expect(live.contains(category) && category == section.id)
+        }
+        #expect(DailymotionHomeSection.featured.query == .trending())
+    }
+
+    @Test func loadFillsEveryRowAndKeepsFailuresLocal() async {
+        let transport = StubTransport(route: { url in
+            switch parameter("channel", url) {
+            case nil: .status(200, page(["f1", "f2", "f1"], hasMore: true))
+            case "music": .status(200, page([], hasMore: false))
+            case "tech": .status(404, "{}")
+            case let id?: .status(200, page([id + "1", id + "2"], hasMore: false))
+            }
+        })
+        let home = feed(transport)
+        #expect(home.state(.featured) == .loading)
+        await home.load()
+        #expect(home.state(.featured).items.map(\.id) == ["f1", "f2"], "repeats inside a page are dropped")
+        #expect(home.state(.featured) == .loaded(items: home.state(.featured).items, nextPage: 2, loadingMore: false))
+        let rows = Dictionary(uniqueKeysWithValues: DailymotionHomeSection.rows.map { ($0.id, home.state($0)) })
+        #expect(rows["news"]?.items.map(\.id) == ["news1", "news2"])
+        #expect(rows["music"] == .empty)
+        #expect(rows["tech"] == .failed(.notFound))
+        #expect(transport.count == DailymotionHomeSection.all.count)
+        #expect(!home.isPaused)
+    }
+
+    @Test func loadMoreAppendsUniqueVideosAndStopsAtTheEnd() async {
+        let transport = StubTransport(route: { url in
+            parameter("page", url) == "2"
+                ? .status(200, page(["f2", "f3"], page: 2, hasMore: false))
+                : .status(200, page(["f1", "f2"], hasMore: true))
+        })
+        let home = feed(transport)
+        await home.load()
+        let before = transport.count
+        await home.loadMore(.featured)
+        #expect(home.state(.featured).items.map(\.id) == ["f1", "f2", "f3"])
+        #expect(home.state(.featured) == .loaded(items: home.state(.featured).items, nextPage: nil, loadingMore: false))
+        await home.loadMore(.featured)
+        #expect(transport.count == before + 1, "no request after the last page")
+    }
+
+    @Test func aFailedNextPageKeepsShownVideosAndStopsPaging() async {
+        let transport = StubTransport(route: { url in
+            parameter("page", url) == "2" ? .status(400, "{}") : .status(200, page(["f1"], hasMore: true))
+        })
+        let home = feed(transport)
+        await home.load()
+        await home.loadMore(.featured)
+        #expect(home.state(.featured) == .loaded(items: home.state(.featured).items, nextPage: nil, loadingMore: false))
+        #expect(home.state(.featured).items.map(\.id) == ["f1"])
+    }
+
+    @Test func onlyTheWebsiteStartPageOpensTheHome() throws {
+        for link in ["https://www.dailymotion.com/", "https://www.dailymotion.com", "https://dailymotion.com/"] {
+            #expect(DailymotionHomeScreen.isStartPage(URL(string: link)), "\(link)")
+        }
+        for link in ["https://www.dailymotion.com/video/xc97uz6", "https://www.dailymotion.com/search/news/videos",
+                     "https://dai.ly/xc97uz6", "https://evil-dailymotion.com/", "https://www.youtube.com/"] {
+            #expect(!DailymotionHomeScreen.isStartPage(URL(string: link)), "\(link)")
+        }
+        #expect(!DailymotionHomeScreen.isStartPage(nil))
+    }
+
+    @Test func cardTextUsesOnlyPublishedFields() {
+        let video = DailymotionVideo(id: "x1", title: "Title", duration: 125, ownerName: "Owner")
+        #expect(DailymotionHomeScreen.detail(for: video) == "Owner · 2:05")
+        #expect(DailymotionHomeScreen.label(for: video) == "Title, Owner · 2:05")
+        let live = DailymotionVideo(id: "x2", title: "Now", duration: 0, isLive: true)
+        #expect(DailymotionHomeScreen.detail(for: live) == "Live")
+        #expect(DailymotionHomeScreen.detail(for: DailymotionVideo(id: "x3", title: "Bare")) == "")
     }
 }

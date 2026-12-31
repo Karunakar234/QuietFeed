@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion native home (2026-12-30)
+
+Opening Dailymotion at its start page now shows a native Discover sheet once. It has a featured trending carousel, then Continue Watching (this account's unfinished Dailymotion history), then News, Sports, Music, Entertainment, Technology and Movies. Each row has placeholders, empty, error and offline states, and loads more as it scrolls. Discover is also in Page Actions. Choosing a video dismisses the sheet and opens the watch page in the existing web session. Deep links, resumed videos and the minimized player never open the sheet. No Simulator or device run yet.
+
 ## Dailymotion catalog client (2026-12-30)
 
 `DailymotionCatalogClient` reads trending, category, search, related, creator, creator-playlist and playlist lists from the public Data API, without a key, cookies or credentials. It applies language, region and family filters, removes duplicates across pages, retries with bounded backoff, honours short `Retry-After` values, has a circuit breaker and supports cancellation. Nothing in the UI uses it yet. Playlist search needs sign-in, so it is not offered.

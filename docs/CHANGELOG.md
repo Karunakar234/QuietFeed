@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion native home (2026-12-30)
+
+Added `Screens/DailymotionHome.swift` (`DailymotionHomeFeed` and `DailymotionHomeScreen`), a Discover entry and sheet in `PlatformScreen`, and `DailymotionCatalogClient.shared`. `SearchThumbnail` gains an optional `maxPixelSize`, which is part of its cache key. Added 6 tests.
+
 ## Dailymotion catalog client (2026-12-30)
 
 Added `Web/DailymotionCatalog.swift`, a native Data API client for Dailymotion. It uses validated request building, lossy page decoding, thumbnails limited to dmcdn.net, retry and backoff, a circuit breaker and cancellation. Added 10 Swift tests.

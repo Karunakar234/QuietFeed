@@ -1,8 +1,8 @@
 # Next Task
 
-## Dailymotion native home (2026-12-30)
+## Dailymotion native search (2026-12-30)
 
-Build a native Dailymotion home on `DailymotionCatalogClient`: a featured carousel from trending, then rows for News, Sports, Music, Tech and Movies (`shortfilms`) and Continue watching from existing history. Use Sapphire glass cards and the existing search-artwork cache, with skeletons, offline and empty states, and a paused state when the breaker is open. Tapping a card opens `DailymotionVideo.watchURL` in the existing Dailymotion web session until the SDK player exists. Owner decisions still pending: whether to add `dailymotion/player-sdk-ios`, and a Player ID from their own Partner HQ account (ad-free only where their agreement allows). Still open from registration: in the Simulator, open Dailymotion from Home, play and minimize a video, try PiP and the candidate search, and share a `dai.ly` link to Watch Later.
+Add native search to the Dailymotion Discover sheet using `DailymotionCatalogClient` `.search`. Debounce input, cancel outdated requests and page with `DailymotionPage.appending`. Reuse `PlatformSearchHistory` for recents, deleting individual entries and clearing. Show skeleton, empty and offline states. A result opens its `watchURL` in the web session. Keep the candidate website route as the fallback. Also do a Simulator pass, with the owner's OK: Discover appears once at the start page, never for a `dai.ly` deep link or while minimized; rows load and page; Dynamic Type at accessibility sizes; Continue Watching after a played video; a `dai.ly` link shared to Watch Later. Owner decisions still pending: `dailymotion/player-sdk-ios` and a Player ID.
 
 ## iPhone fullscreen queue (2026-12-30)
 

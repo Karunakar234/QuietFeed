@@ -109,6 +109,9 @@ struct PlatformScreen: View {
     @State private var showFilters = false
     @State private var showSessions = false
     @State private var showSearch = false
+    @State private var showDailymotionHome = false
+    /// The native Dailymotion home opens by itself once per screen, only at the website's start page.
+    @State private var dailymotionHomeOffered = false
     @State private var shortcutRequest = UUID()
     @State private var pageShortcuts: [WebModel.SiteShortcut] = []
     @State private var showShortcuts = false
@@ -1097,6 +1100,21 @@ struct PlatformScreen: View {
                     YouTubeCreatorsPanel(model: model, owner: owner).id(owner)
                 }
             }
+            .sheet(isPresented: $showDailymotionHome) {
+                if let model {
+                    DailymotionHomeScreen(accountID: model.dataStoreID, client: .shared) { url in
+                        guard self.model === model else { return }
+                        model.open(url)
+                    }
+                    .id(model.dataStoreID)
+                }
+            }
+            .onChange(of: model?.currentURL, initial: true) { _, url in
+                guard platform.id == "dailymotion", !dailymotionHomeOffered, model != nil, !session.isMinimized,
+                      DailymotionHomeScreen.isStartPage(url) else { return }
+                dailymotionHomeOffered = true
+                showDailymotionHome = true
+            }
             .sheet(isPresented: $showQueue, onDismiss: {
                 queueRequest = nil
                 queueCards = []
@@ -1721,6 +1739,10 @@ struct PlatformScreen: View {
                                          subtitle: "Find controls on this page", symbol: "list.bullet.rectangle") {
                 siteAction()
             })
+        }
+        if platform.id == "dailymotion" {
+            entries.append(OverflowEntry(id: "dailymotion-home", title: "Discover",
+                subtitle: "Trending and categories", symbol: "sparkles.tv") { showDailymotionHome = true })
         }
         if platform.id == "youtube" {
             if model?.youtubeResultsPage != nil {

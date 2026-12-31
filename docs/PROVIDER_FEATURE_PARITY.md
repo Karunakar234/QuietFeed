@@ -252,7 +252,7 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 - Search: candidate `tubitv.com/search/<query>` (query as one escaped path segment). Free, ad-supported: ad skipping is not claimed.
 
 ### dailymotion
-- Registered 2026-12-30 as open web video (`www.dailymotion.com`, `dai.ly`). Search: candidate `www.dailymotion.com/search/<query>/videos`. Share and Watch Later keys use the `x…` video ID from `/video/`, `/embed/video/`, `dai.ly/` and `player.html?video=`. Ad-supported: only the global press-only Skip rule and banner filters apply; player ads are not removed. Sign-in identity hosts are unverified, so third-party sign-in opens Safari. A native public Data API client (`DailymotionCatalogClient`) exists, but no screen uses it yet. The official Player SDK is not integrated.
+- Registered 2026-12-30 as open web video (`www.dailymotion.com`, `dai.ly`). Search: candidate `www.dailymotion.com/search/<query>/videos`. Share and Watch Later keys use the `x…` video ID from `/video/`, `/embed/video/`, `dai.ly/` and `player.html?video=`. Ad-supported: only the global press-only Skip rule and banner filters apply; player ads are not removed. Sign-in identity hosts are unverified, so third-party sign-in opens Safari. A native Discover sheet (`DailymotionHomeScreen`, built on the public Data API) opens once at the start page and from Page Actions. The official Player SDK is not integrated.
 
 ### pluto_tv
 - Search: website field only (route unknown). Live channels are the site's own guide.

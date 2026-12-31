@@ -368,6 +368,9 @@ nonisolated final class DailymotionURLSessionTransport: DailymotionTransport {
 /// Fetches catalog pages with cancellation, bounded retries, backoff and a circuit breaker.
 /// One shared instance is enough; concurrent calls are independent and each is cancelled with its own Task.
 actor DailymotionCatalogClient {
+    /// App-wide client, so the circuit breaker remembers failures across screens.
+    static let shared = DailymotionCatalogClient()
+
     private let transport: any DailymotionTransport
     private let policy: DailymotionRetryPolicy
     private let sleep: @Sendable (TimeInterval) async throws -> Void
