@@ -440,8 +440,53 @@
       for (var i = 0; i < controls.length; i++) if (shows(controls[i])) return true;
       return false;
     }
+    // Only move YouTube's rendered captions. Leave embedded subtitles, native tracks,
+    // the video transform and the provider's own caption positioning intact.
+    const youtubeCaptions = ['m.youtube.com', 'www.youtube.com'].includes(location.hostname);
+    const lifted = new Map();
+    function clearCaptionLift(node) {
+      const previous = lifted.get(node);
+      if (previous && node.style.getPropertyValue('translate') === previous.value)
+        node.style.removeProperty('translate');
+      lifted.delete(node);
+    }
+    function updateCaptions(visible) {
+      const windows = youtubeCaptions && visible && activeElement?.classList.contains('quietfeed-in-window-column')
+        ? activeElement.querySelectorAll('.caption-window') : [];
+      for (const node of lifted.keys()) {
+        if (!Array.prototype.includes.call(windows, node) || !shows(node)) clearCaptionLift(node);
+      }
+      if (!windows.length) return;
+      const height = window.innerHeight;
+      // The native capsule occupies the bottom border even when only the top controls show.
+      const inset = parseFloat(getComputedStyle(activeElement).borderBottomWidth) ||
+        (height >= window.innerWidth ? 84 : 68);
+      let limit = height - inset;
+      for (const control of activeElement.querySelectorAll(seekControl + ',button.fullscreen-icon,.ytp-chrome-bottom,.player-controls-bottom')) {
+        const box = control.getBoundingClientRect();
+        if (box.height > 0 && box.top > height * 0.55 && box.top < limit && shows(control))
+          limit = box.top;
+      }
+      for (const node of windows) {
+        if (!shows(node)) continue;
+        const old = lifted.get(node);
+        const current = node.style.getPropertyValue('translate');
+        if (old && current !== old.value) { lifted.delete(node); continue; }
+        if (!old && (current || !['', 'none'].includes(getComputedStyle(node).getPropertyValue('translate')))) continue;
+        const rect = node.getBoundingClientRect();
+        // Undo our previous offset in the measurement so repeated polls never accumulate it.
+        const offset = old?.offset || 0;
+        const lift = Math.max(0, Math.min(Math.ceil(rect.bottom + offset - limit + 8),
+                                         Math.floor(rect.top + offset - 8)));
+        if (lift === offset) continue;
+        if (!lift) { clearCaptionLift(node); continue; }
+        node.style.setProperty('translate', '0px -' + lift + 'px', 'important');
+        lifted.set(node, {offset: lift, value: node.style.getPropertyValue('translate')});
+      }
+    }
     function reportControls() {
       var visible = controlsVisible();
+      updateCaptions(visible);
       if (visible === null || visible === controlsReported) return;
       controlsReported = visible;
       try {
@@ -450,6 +495,7 @@
     }
     document.addEventListener('fullscreenchange', function () {
       clearInterval(controlsTimer);
+      for (const node of lifted.keys()) clearCaptionLift(node);
       controlsTimer = null;
       controlsReported = null;
       if (activeElement) controlsTimer = setInterval(reportControls, 200);

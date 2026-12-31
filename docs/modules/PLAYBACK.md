@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen caption clearance (2026-12-30)
+
+InWindowFullscreen.js checks YouTube .caption-window rectangles on the existing controls timer. The script accounts for its prior offset, leaves provider translations untouched and releases its own offset when controls hide or fullscreen ends. Embedded text and system caption tracks are unchanged.
+
 ## Fullscreen control insets (2026-12-30)
 
 The in-window column uses transparent top and bottom borders inside its border-box. Absolute controls use the padding box as their containing block, so padding alone would let them occupy the area reserved for native actions. Video stays fixed to the viewport.

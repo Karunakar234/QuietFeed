@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen caption clearance (2026-12-30)
+
+YouTube fullscreen captions can move clear of the visible timeline and native action row. Rotation and subsequent seek ownership have simulated regression coverage.
+
 ## Fullscreen control insets (2026-12-30)
 
 The fullscreen control area now reserves the same space for absolutely positioned controls and flex children. Native iPhone verification remains open.

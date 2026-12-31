@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen caption clearance (2026-12-30)
+
+On iPhone, check selectable captions with the controls open and closed. Rotate, zoom again and drag the seek bar. Verify header placement, caption clearance, and a stationary picture during scrubbing. Device checks remain open.
+
 ## Fullscreen control insets (2026-12-30)
 
 On iPhone, check that the title sits below the provider controls and the action capsule clears both the track and captions. Test scrubbing after rotation with zoom active. Record any remaining overlap before adjusting offsets.

@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen caption clearance (2026-12-30)
+
+Lift overlapping YouTube caption windows while controls show and release them on fade, replacement or exit. Added regression coverage for seeking after rotation with the picture zoomed.
+
 ## Fullscreen control insets (2026-12-30)
 
 Inset the containing block for absolutely positioned YouTube controls so they respect the fullscreen header and footer space.

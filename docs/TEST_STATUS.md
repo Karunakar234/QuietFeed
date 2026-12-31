@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen caption clearance (2026-12-30)
+
+161 tests passed in the in-window-fullscreen and fullscreen-presentation Node suites. New jsdom tests use simulated caption geometry and pointer events. node --check and git diff --check passed. iOS visual and gesture verification pending.
+
 ## Fullscreen control insets (2026-12-30)
 
 159 tests passed in the in-window-fullscreen and fullscreen-presentation Node suites. The new jsdom check inspects CSS rules and exit cleanup. git diff --check passed. No layout engine or iOS simulator verification.

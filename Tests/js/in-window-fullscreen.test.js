@@ -1264,3 +1264,80 @@ test('a zoom survives the page rewriting the video style and is reported in info
   api.setZoom({scale: 1, x: 0, y: 0});
   assert.equal(api.info().zoom, 1);
 });
+
+test('caption clearance follows actual controls, rotation, fade, replacement and exit without drift', async () => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const w = p.window;
+  w.Element.prototype.getClientRects = () => [{}];
+  let poll;
+  w.setInterval = (fn, ms) => { if (ms === 200) poll = fn; return 1; };
+  const exit = p.player.querySelector('.fullscreen-icon');
+  const track = p.player.querySelector('.ytm-progress-bar');
+  let top = 700;
+  exit.getBoundingClientRect = () => ({top, height:44});
+  track.getBoundingClientRect = () => ({top:top+44, height:24});
+  function caption(bottom) {
+    const node = p.movie.appendChild(p.doc.createElement('div'));
+    node.className = 'caption-window';
+    node.style.transform = 'translateX(-50%)';
+    node.getBoundingClientRect = () => {
+      const y = bottom + (parseFloat(node.style.translate.split(' ')[1]) || 0);
+      return {top:y-40, bottom:y, height:40};
+    };
+    return node;
+  }
+  w.innerWidth = 390; w.innerHeight = 844;
+  const low = caption(810), high = caption(140);
+  await p.video.webkitEnterFullscreen();
+  poll(); poll();
+  assert.equal(low.getBoundingClientRect().bottom, 692);
+  assert.equal(high.style.translate, '');
+  assert.equal(low.style.transform, 'translateX(-50%)');
+  exit.style.opacity = '0';
+  poll();
+  assert.equal(low.style.translate, '');
+  exit.style.opacity = '1';
+  poll();
+  low.remove();
+  w.innerWidth = 844; w.innerHeight = 390; top = 255;
+  const wide = caption(348);
+  const owned = caption(348);
+  owned.style.translate = '5px 6px';
+  w.dispatchEvent(new w.Event('orientationchange'));
+  poll();
+  assert.equal(low.style.translate, '');
+  assert.equal(wide.getBoundingClientRect().bottom, 247);
+  assert.equal(owned.style.translate, '5px 6px');
+  await p.video.webkitExitFullscreen();
+  assert.equal(wide.style.translate, '');
+});
+
+test('a zoomed player can scrub again after rotation without panning the video', async () => {
+  const p = page({iPhone:true, url:'https://m.youtube.com/watch?v=xyz'});
+  const w = p.window;
+  w.PointerEvent = w.Event;
+  // The isolated presentation world only sees the shared DOM marker, not page API overrides.
+  for (const key of ["fullscreenElement", "webkitFullscreenElement"])
+    Object.defineProperty(p.doc, key, {value:null});
+  w.eval(bundledScript('FullscreenPresentation'));
+  await p.video.webkitEnterFullscreen();
+  const track = p.player.querySelector('.ytm-progress-bar');
+  const drag = name => track.dispatchEvent(new w.Event(name, {bubbles:true}));
+  drag('pointerdown');
+  assert.equal(w.__qfReadPresentation().seeking, true);
+  w.dispatchEvent(new w.Event('orientationchange'));
+  assert.equal(w.__qfReadPresentation().seeking, false);
+  w.innerWidth = 900; w.innerHeight = 400;
+  Object.defineProperty(p.video, 'clientWidth', {value:900});
+  Object.defineProperty(p.video, 'clientHeight', {value:400});
+  assert.equal(w.__quietfeedInWindowFullscreen.setZoom({
+    scale:2, x:-300, y:-100, frame:{x:100, y:0, width:700, height:400}
+  }), true);
+  const transform = p.video.style.transform;
+  drag('pointerdown'); drag('pointermove');
+  assert.equal(w.__qfReadPresentation().seeking, true);
+  drag('pointerup');
+  assert.equal(w.__qfReadPresentation().seeking, false);
+  assert.equal(p.video.style.transform, transform);
+  await p.video.webkitExitFullscreen();
+});
