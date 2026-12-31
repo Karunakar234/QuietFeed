@@ -1,8 +1,8 @@
 # Next Task
 
-## Dailymotion native search (2026-12-30)
+## Dailymotion: Simulator pass, then the player (2026-12-30)
 
-Add native search to the Dailymotion Discover sheet using `DailymotionCatalogClient` `.search`. Debounce input, cancel outdated requests and page with `DailymotionPage.appending`. Reuse `PlatformSearchHistory` for recents, deleting individual entries and clearing. Show skeleton, empty and offline states. A result opens its `watchURL` in the web session. Keep the candidate website route as the fallback. Also do a Simulator pass, with the owner's OK: Discover appears once at the start page, never for a `dai.ly` deep link or while minimized; rows load and page; Dynamic Type at accessibility sizes; Continue Watching after a played video; a `dai.ly` link shared to Watch Later. Owner decisions still pending: `dailymotion/player-sdk-ios` and a Player ID.
+With the owner's OK, run Dailymotion in the Simulator. Check that Discover appears once at the start page, and never for a `dai.ly` deep link or while minimized. Check that rows load and page, and that search waits for typing, sorts, pages and opens the right video. Check that recent searches can be removed and cleared, Dynamic Type at accessibility sizes, Continue Watching after a played video, and a `dai.ly` link shared to Watch Later. Fix what fails. The player work (Phases 8–10) is blocked on the owner: whether to add `dailymotion/player-sdk-ios`, and a Player ID from their own Partner HQ account, ad-free only where their agreement allows. Without the SDK, the alternative is improving the existing web player path: mini-player, PiP and fullscreen gestures through `FullscreenPlayerCoordinator`.
 
 ## iPhone fullscreen queue (2026-12-30)
 

@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion native search (2026-12-30)
+
+Discover now searches Dailymotion's public catalog natively. Typing waits 350 ms before searching and each keystroke cancels the previous request. Results can be sorted by relevance, newest or most viewed, and they page as you scroll without duplicates. There are placeholder, empty, error and offline states. Recent searches are per account, can be removed one at a time or cleared, and follow the Settings history switch. Only submitted searches and searches whose result was opened are stored, never partial typing. No Simulator or device run yet.
+
 ## Dailymotion native home (2026-12-30)
 
 Opening Dailymotion at its start page now shows a native Discover sheet once. It has a featured trending carousel, then Continue Watching (this account's unfinished Dailymotion history), then News, Sports, Music, Entertainment, Technology and Movies. Each row has placeholders, empty, error and offline states, and loads more as it scrolls. Discover is also in Page Actions. Choosing a video dismisses the sheet and opens the watch page in the existing web session. Deep links, resumed videos and the minimized player never open the sheet. No Simulator or device run yet.

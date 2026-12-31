@@ -223,7 +223,10 @@ struct PlatformSearchHistory {
     /// Whether a query may be stored or reused for this platform.
     static func isStorable(_ query: String, platformID: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.contains("://") && PlatformSearchRoute.url(for: platformID, query: trimmed) != nil
+        guard !trimmed.contains("://") else { return false }
+        // Dailymotion searches run in QuietFeed's native catalog, not through a website route.
+        if platformID == "dailymotion" { return DailymotionRequest.url(for: .search(trimmed)) != nil }
+        return PlatformSearchRoute.url(for: platformID, query: trimmed) != nil
     }
 
     /// Stored queries, most recent first. Entries that no longer pass `isStorable` are dropped on read.

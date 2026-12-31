@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion native search (2026-12-30)
+
+Added `DailymotionSearchFeed` and a search panel in `DailymotionHomeScreen`. `PlatformSearchHistory.isStorable` accepts Dailymotion queries the native catalog accepts. The website's candidate search still never records. Added 7 tests.
+
 ## Dailymotion native home (2026-12-30)
 
 Added `Screens/DailymotionHome.swift` (`DailymotionHomeFeed` and `DailymotionHomeScreen`), a Discover entry and sheet in `PlatformScreen`, and `DailymotionCatalogClient.shared`. `SearchThumbnail` gains an optional `maxPixelSize`, which is part of its cache key. Added 6 tests.

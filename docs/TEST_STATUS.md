@@ -1,5 +1,9 @@
 # Test Status
 
+## Dailymotion native search (2026-12-30)
+
+Xcode build for testing passed. 40/40 passed across DailymotionSearchTests (7, new), DailymotionHomeTests, DailymotionCatalogTests, PlatformSearchHistoryTests, CandidateSearchRouteTests and PlatformSearchRouteTests, and the console log confirms they ran. The stale-response test took 0.234 s, which shows its delayed request completed and was discarded. No Simulator or device run.
+
 ## Dailymotion native home (2026-12-30)
 
 Xcode build for testing passed. `DailymotionHomeTests` (6) and `DailymotionCatalogTests` (10) passed 16/16, and the console log confirms they ran. The feed tests use a URL-routed stub transport. The sheet's layout, auto-presentation and artwork have not been seen in the Simulator or on a device.

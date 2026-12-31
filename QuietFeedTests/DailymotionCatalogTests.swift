@@ -299,3 +299,105 @@ private func parameter(_ name: String, _ url: URL) -> String? {
         #expect(DailymotionHomeScreen.detail(for: DailymotionVideo(id: "x3", title: "Bare")) == "")
     }
 }
+
+/// Delays any search for "slow", so a stale response can arrive after a newer one.
+nonisolated private final class SlowSearchTransport: DailymotionTransport {
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let url = request.url!
+        let text = parameter("search", url) ?? ""
+        if text == "slow" { try await Task.sleep(for: .milliseconds(200)) }
+        let ids = parameter("page", url) == "2" ? [text + "2", text + "3"] : [text + "1", text + "2", text + "1"]
+        let body = page(ids, page: Int(parameter("page", url) ?? "1") ?? 1, hasMore: parameter("page", url) != "2")
+        return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/2", headerFields: [:])!)
+    }
+}
+
+@MainActor @Suite struct DailymotionSearchTests {
+    private func searchFeed(_ transport: some DailymotionTransport) -> DailymotionSearchFeed {
+        DailymotionSearchFeed(client: DailymotionCatalogClient(transport: transport, sleep: { _ in }, random: { 0 }),
+                              filters: DailymotionFilters(), pageSize: 3)
+    }
+
+    @Test func onlyPlainBoundedTextIsSearched() {
+        #expect(DailymotionSearchFeed.isSearchable("  news  "))
+        #expect(DailymotionSearchFeed.isSearchable("café « ok » / ?#"))
+        for text in ["", "   ", "https://www.dailymotion.com/video/x1", String(repeating: "a", count: 201)] {
+            #expect(!DailymotionSearchFeed.isSearchable(text), "\(text.prefix(20))")
+        }
+    }
+
+    @Test func searchSendsTheSortAndDropsRepeats() async throws {
+        let transport = StubTransport(route: { url in .status(200, page(["a", "b", "a"], hasMore: true)) })
+        let feed = searchFeed(transport)
+        await feed.search("  news ", sort: .visited)
+        #expect(feed.query == "news" && feed.sort == .visited)
+        #expect(feed.state?.items.map(\.id) == ["a", "b"])
+        let url = try #require(transport.requests.first?.url)
+        #expect(parameter("search", url) == "news" && parameter("sort", url) == "visited")
+
+        await feed.search("https://example.com", sort: .relevance)
+        #expect(feed.state == nil && feed.query.isEmpty && transport.count == 1, "links are never sent")
+    }
+
+    @Test func emptyAndFailedSearchesAreReported() async {
+        let empty = searchFeed(StubTransport(route: { _ in .status(200, page([], hasMore: false)) }))
+        await empty.search("zzzz", sort: .relevance)
+        #expect(empty.state == .empty)
+        let failing = searchFeed(StubTransport(route: { _ in .status(403, "{}") }))
+        await failing.search("news", sort: .relevance)
+        #expect(failing.state == .failed(.requiresSignIn))
+    }
+
+    @Test func aSlowerOlderSearchNeverReplacesNewerResults() async {
+        let feed = searchFeed(SlowSearchTransport())
+        let stale = Task { await feed.search("slow", sort: .relevance) }
+        while feed.query != "slow" { await Task.yield() }
+        await feed.search("fast", sort: .relevance)
+        #expect(feed.state?.items.map(\.id) == ["fast1", "fast2"])
+        await stale.value
+        #expect(feed.query == "fast" && feed.state?.items.map(\.id) == ["fast1", "fast2"])
+    }
+
+    @Test func cancellingAnOutdatedSearchLeavesTheNewOne() async {
+        let feed = searchFeed(SlowSearchTransport())
+        let outdated = Task { await feed.search("slow", sort: .relevance) }
+        while feed.query != "slow" { await Task.yield() }
+        outdated.cancel()
+        await outdated.value
+        await feed.search("fast", sort: .recent)
+        #expect(feed.state?.items.map(\.id) == ["fast1", "fast2"] && feed.sort == .recent)
+    }
+
+    @Test func morePagesAppendWithoutDuplicates() async {
+        let feed = searchFeed(SlowSearchTransport())
+        await feed.search("news", sort: .relevance)
+        await feed.loadMore()
+        #expect(feed.state?.items.map(\.id) == ["news1", "news2", "news3"])
+        #expect(feed.state == .loaded(items: feed.state?.items ?? [], nextPage: nil, loadingMore: false))
+        feed.reset()
+        #expect(feed.state == nil)
+    }
+
+    @Test func nativeSearchesUseTheAccountScopedHistory() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let mine = PlatformSearchHistory(defaults: defaults, accountID: UUID())
+        let other = PlatformSearchHistory(defaults: defaults, accountID: UUID())
+        #expect(PlatformSearchHistory.isStorable("news", platformID: "dailymotion"))
+        #expect(!PlatformSearchHistory.isStorable("https://dai.ly/x1", platformID: "dailymotion"))
+        #expect(!PlatformSearchHistory.isStorable("quietfeed", platformID: "threads"), "other candidates stay unstored")
+        mine.record("news", platformID: "dailymotion")
+        mine.record("sport", platformID: "dailymotion")
+        mine.record("NEWS", platformID: "dailymotion")
+        #expect(mine.entries(for: "dailymotion").map(\.query) == ["NEWS", "sport"])
+        #expect(other.entries(for: "dailymotion").isEmpty)
+        mine.remove(mine.entries(for: "dailymotion")[1], platformID: "dailymotion")
+        #expect(mine.entries(for: "dailymotion").map(\.query) == ["NEWS"])
+        mine.clear(platformIDs: ["dailymotion"])
+        #expect(mine.entries(for: "dailymotion").isEmpty)
+        defaults.set(false, forKey: PlatformSearchHistory.preferenceKey("dailymotion"))
+        mine.record("hidden", platformID: "dailymotion")
+        #expect(mine.entries(for: "dailymotion").isEmpty)
+    }
+}

@@ -100,6 +100,78 @@ final class DailymotionHomeFeed {
     }
 }
 
+/// Native Dailymotion search (Phase 7). The view debounces typing with a cancellable task, so an outdated
+/// request is cancelled before it can replace newer results; the generation check covers the rest.
+@Observable
+final class DailymotionSearchFeed {
+    static let debounce: Duration = .milliseconds(350)
+    /// The trimmed query the current `state` belongs to.
+    private(set) var query = ""
+    private(set) var sort: DailymotionQuery.Sort = .relevance
+    /// `nil` until a valid query has been searched.
+    private(set) var state: DailymotionRowState?
+    private let client: DailymotionCatalogClient
+    private let filters: DailymotionFilters
+    private let pageSize: Int
+    private var generation = 0
+
+    init(client: DailymotionCatalogClient, filters: DailymotionFilters = .current(), pageSize: Int = 20) {
+        self.client = client
+        self.filters = filters
+        self.pageSize = pageSize
+    }
+
+    /// Whether `text` would be sent at all; empty, overlong and link-like text is never searched or stored.
+    static func isSearchable(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.contains("://") && DailymotionRequest.url(for: .search(trimmed)) != nil
+    }
+
+    func reset() {
+        generation += 1
+        query = ""
+        state = nil
+    }
+
+    func search(_ text: String, sort: DailymotionQuery.Sort) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isSearchable(trimmed) else { reset(); return }
+        generation += 1
+        let current = generation
+        query = trimmed
+        self.sort = sort
+        state = .loading
+        let result: DailymotionRowState
+        do {
+            let page = try await client.videos(.search(trimmed, sort: sort), page: 1, limit: pageSize, filters: filters)
+            let unique = page.appending(to: [])
+            result = unique.isEmpty ? .empty : .loaded(items: unique, nextPage: page.nextPage, loadingMore: false)
+        } catch is CancellationError {
+            return
+        } catch let error as DailymotionCatalogError {
+            result = .failed(error)
+        } catch {
+            result = .failed(.unreadableResponse)
+        }
+        guard current == generation, !Task.isCancelled else { return }
+        state = result
+    }
+
+    func loadMore() async {
+        guard case .loaded(let items, let next?, false) = state else { return }
+        let current = generation
+        state = .loaded(items: items, nextPage: next, loadingMore: true)
+        do {
+            let page = try await client.videos(.search(query, sort: sort), page: next, limit: pageSize, filters: filters)
+            guard current == generation, case .loaded(let shown, _, _) = state else { return }
+            state = .loaded(items: page.appending(to: shown), nextPage: page.nextPage, loadingMore: false)
+        } catch {
+            guard current == generation, case .loaded(let shown, _, _) = state else { return }
+            state = .loaded(items: shown, nextPage: nil, loadingMore: false)
+        }
+    }
+}
+
 extension DailymotionCatalogError {
     /// Short, query-free text for a row or banner.
     var message: String {
@@ -121,6 +193,10 @@ struct DailymotionHomeScreen: View {
     @State private var feed: DailymotionHomeFeed
     @State private var reload = UUID()
     @State private var notice: String?
+    @State private var search: DailymotionSearchFeed
+    @State private var searchText = ""
+    @State private var searchSort: DailymotionQuery.Sort = .relevance
+    @State private var recents: [PlatformSearchHistoryEntry] = []
     @Environment(\.dismiss) private var dismiss
     @Environment(ConnectivityMonitor.self) private var connectivity
     @Environment(FocusSessionStore.self) private var focus
@@ -132,7 +208,10 @@ struct DailymotionHomeScreen: View {
         self.accountID = accountID
         self.onOpen = onOpen
         _feed = State(initialValue: DailymotionHomeFeed(client: client))
+        _search = State(initialValue: DailymotionSearchFeed(client: client))
     }
+
+    private var searchHistory: PlatformSearchHistory { PlatformSearchHistory(accountID: accountID) }
 
     /// The person's own unfinished Dailymotion videos in this account, newest first.
     private var continueWatching: [PlaybackHistoryItem] {
@@ -141,6 +220,36 @@ struct DailymotionHomeScreen: View {
 
     var body: some View {
         NavigationStack {
+            SearchAware(text: searchText) { homeContent } search: { searchContent }
+            .background(ObsidianGlass.background.ignoresSafeArea())
+            .navigationTitle("Dailymotion")
+            .searchable(text: $searchText, prompt: "Search Dailymotion")
+            .onSubmit(of: .search) { remember(searchText) }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Website") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Refresh", systemImage: "arrow.clockwise") {
+                        if searchText.isEmpty { reload = UUID() } else { Task { await search.search(searchText, sort: searchSort) } }
+                    }
+                    .disabled(!connectivity.isOnline)
+                }
+            }
+        }
+        .task(id: reload) { await feed.load() }
+        .task(id: SearchKey(text: searchText, sort: searchSort, online: connectivity.isOnline)) {
+            // Typing restarts this task, which cancels the previous wait or request.
+            guard DailymotionSearchFeed.isSearchable(searchText) else { search.reset(); return }
+            guard connectivity.isOnline else { return }
+            do { try await Task.sleep(for: DailymotionSearchFeed.debounce) } catch { return }
+            await search.search(searchText, sort: searchSort)
+        }
+        .onAppear { recents = searchHistory.entries(for: "dailymotion") }
+        .onChange(of: connectivity.isOnline) { _, online in if online, searchText.isEmpty { reload = UUID() } }
+    }
+
+    private struct SearchKey: Equatable { let text: String; let sort: DailymotionQuery.Sort; let online: Bool }
+
+    private var homeContent: some View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     if let banner { statusBanner(banner) }
@@ -155,19 +264,106 @@ struct DailymotionHomeScreen: View {
                 }
                 .padding(.vertical)
             }
-            .background(ObsidianGlass.background.ignoresSafeArea())
-            .navigationTitle("Dailymotion")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Website") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Refresh", systemImage: "arrow.clockwise") { reload = UUID() }
-                        .disabled(!connectivity.isOnline)
+            .refreshable { await feed.load() }
+    }
+
+    // MARK: Search
+
+    private var searchContent: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                if !connectivity.isOnline { statusBanner(DailymotionCatalogError.offline.message) }
+                if let notice { statusBanner(notice) }
+                if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    recentSearches
+                } else {
+                    Picker("Sort", selection: $searchSort) {
+                        Text("Relevant").tag(DailymotionQuery.Sort.relevance)
+                        Text("Newest").tag(DailymotionQuery.Sort.recent)
+                        Text("Most viewed").tag(DailymotionQuery.Sort.visited)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    searchResults
                 }
             }
-            .refreshable { await feed.load() }
+            .padding(.vertical)
         }
-        .task(id: reload) { await feed.load() }
-        .onChange(of: connectivity.isOnline) { _, online in if online { reload = UUID() } }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    @ViewBuilder private var searchResults: some View {
+        if !DailymotionSearchFeed.isSearchable(searchText) {
+            rowMessage("Enter up to \(DailymotionRequest.maxQueryLength) characters, without a link.")
+        } else {
+            switch search.state {
+            case nil, .loading?:
+                ForEach(0..<5, id: \.self) { _ in SearchResultRow(video: nil) }
+                    .accessibilityHidden(true)
+                ProgressView().accessibilityLabel("Searching Dailymotion").frame(maxWidth: .infinity)
+            case .empty?:
+                rowMessage("No Dailymotion videos match “\(search.query)”.")
+            case .failed(let error)?:
+                rowMessage(error.message)
+            case .loaded(let items, _, let loadingMore)?:
+                ForEach(items) { video in
+                    Button { open(video.watchURL, remembering: search.query) } label: { SearchResultRow(video: video) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Self.label(for: video))
+                        .onAppear { if video.id == items.last?.id { Task { await search.loadMore() } } }
+                }
+                if loadingMore { ProgressView().frame(maxWidth: .infinity) }
+            }
+        }
+    }
+
+    @ViewBuilder private var recentSearches: some View {
+        if !searchHistory.enabled(for: "dailymotion") {
+            rowMessage("Search history is off for Dailymotion in Settings.")
+        } else if recents.isEmpty {
+            rowMessage("Your recent Dailymotion searches appear here.")
+        } else {
+            HStack {
+                sectionTitle("Recent Searches")
+                Spacer()
+                Button("Clear") {
+                    searchHistory.clear(platformIDs: ["dailymotion"])
+                    recents = []
+                }
+                .padding(.horizontal)
+                .accessibilityLabel("Clear recent Dailymotion searches")
+            }
+            ForEach(recents, id: \.query) { entry in
+                HStack {
+                    Button {
+                        searchText = entry.query
+                        remember(entry.query)
+                    } label: {
+                        Label(entry.query, systemImage: "clock.arrow.circlepath")
+                            .foregroundStyle(ObsidianGlass.primaryText)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        searchHistory.remove(entry, platformID: "dailymotion")
+                        recents = searchHistory.entries(for: "dailymotion")
+                    } label: {
+                        Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Remove \(entry.query) from recent searches")
+                }
+                .padding(.horizontal)
+            }
+        }
+    }
+
+    /// Stores a query the person chose (submitted, or opened a result for). Typing alone is never stored.
+    private func remember(_ query: String) {
+        guard DailymotionSearchFeed.isSearchable(query) else { return }
+        searchHistory.record(query, platformID: "dailymotion")
+        recents = searchHistory.entries(for: "dailymotion")
     }
 
     private var banner: String? {
@@ -295,8 +491,9 @@ struct DailymotionHomeScreen: View {
             .padding(.horizontal)
     }
 
-    private func open(_ url: URL?) {
+    private func open(_ url: URL?, remembering query: String? = nil) {
         guard let url else { return }
+        if let query { remember(query) }
         guard connectivity.isOnline else { notice = "Connect to open a video."; return }
         guard !(focus.isActive && focus.blocksPlatforms) else { notice = "Focus Mode is blocking playback."; return }
         dismiss()
@@ -419,5 +616,52 @@ private struct DailymotionArtwork: View {
         }
         .clipped()
         .accessibilityHidden(true)
+    }
+}
+
+/// Shows `search` while the search field is active or holds text, otherwise `home`. `isSearching` is only
+/// readable below `.searchable`, hence this small wrapper.
+private struct SearchAware<Home: View, Search: View>: View {
+    let text: String
+    @ViewBuilder let home: Home
+    @ViewBuilder let search: Search
+    @Environment(\.isSearching) private var isSearching
+
+    var body: some View {
+        if isSearching || !text.isEmpty { search } else { home }
+    }
+}
+
+/// A search result: artwork on the leading side and text beside it. Stacks vertically at accessibility sizes.
+private struct SearchResultRow: View {
+    let video: DailymotionVideo?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var artWidth: CGFloat = 140
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                  : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            DailymotionArtwork(url: video?.thumbnailURL, maxPixelSize: 320)
+                .frame(width: typeSize.isAccessibilitySize ? nil : artWidth)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay(alignment: .topLeading) { if video?.isLive == true { LiveBadge().padding(6) } }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(video?.title ?? "Loading video title")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(ObsidianGlass.primaryText)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                Text(video.map(DailymotionHomeScreen.detail(for:)) ?? "Loading details")
+                    .font(.caption)
+                    .foregroundStyle(ObsidianGlass.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal)
+        .contentShape(Rectangle())
+        .redacted(reason: video == nil ? .placeholder : [])
     }
 }
