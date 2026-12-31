@@ -89,3 +89,34 @@ test('the 2026 mobile comment renderer is read although it hides its own text fr
   assert.deepEqual(read(modern('secret',' aria-hidden="true"')),[]);
   assert.deepEqual(read(modern('shown<span aria-hidden="true"> secret</span>')).map(r=>r.text),['shown']);
 });
+
+test('a preview or placeholder cannot masquerade as the open thread',()=>{
+  const carousel='<yt-video-metadata-carousel-view-model role="button">'+
+    '<comments-entry-point-teaser-view-model>'+row('Preview')+'</comments-entry-point-teaser-view-model>'+
+    '</yt-video-metadata-carousel-view-model>';
+  const html='<ytm-comment-renderer></ytm-comment-renderer>'+carousel;
+  assert.deepEqual(read(html),[]);
+  assert.deepEqual(read(html,true).actions,
+    ['scroll yt-video-metadata-carousel-view-model','click yt-video-metadata-carousel-view-model']);
+  assert.deepEqual(read(html+row('Loaded')).map(r=>r.text),['Loaded']);
+  assert.deepEqual(read(html+row('Loaded'),true).actions,['scroll ytm-comment-renderer']);
+});
+
+test('one explicit reveal followed by read-only polls handles a delayed thread and changed video',()=>{
+  const {window:w}=new JSDOM('<ytm-comments-entry-point-header-renderer>Comments</ytm-comments-entry-point-header-renderer>',
+    {url:page,runScripts:'outside-only'});
+  try {
+    w.HTMLElement.prototype.getClientRects=()=>[{}];
+    w.HTMLElement.prototype.scrollIntoView=()=>{};
+    let taps=0;
+    w.document.addEventListener('click',()=>taps++);
+    const run=w.eval('(function(videoID,reveal){'+source+'})');
+    assert.equal(run(id,true),true);
+    assert.equal(run(id,false),'[]');
+    w.document.body.insertAdjacentHTML('beforeend',row('At 1:20'));
+    assert.deepEqual(JSON.parse(run(id,false))[0].times,[80]);
+    w.history.replaceState(null,'','/watch?v=b1234567890');
+    assert.equal(run(id,false),null);
+    assert.equal(taps,1);
+  } finally {w.close();}
+});

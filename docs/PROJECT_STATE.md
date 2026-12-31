@@ -1,5 +1,9 @@
 # Project State
 
+## Load YouTube comments in the panel (2026-12-31)
+
+The YouTube discussion panel offers Load comments when empty. It opens the thread once and retries reading while the panel stays open.
+
 ## Dailymotion native search (2026-12-30)
 
 Discover now searches Dailymotion's public catalog natively. Typing waits 350 ms before searching and each keystroke cancels the previous request. Results can be sorted by relevance, newest or most viewed, and they page as you scroll without duplicates. There are placeholder, empty, error and offline states. Recent searches are per account, can be removed one at a time or cleared, and follow the Settings history switch. Only submitted searches and searches whose result was opened are stored, never partial typing. No Simulator or device run yet.

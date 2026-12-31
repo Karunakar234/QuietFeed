@@ -27,8 +27,21 @@ function visibleText(node) {
     return visible(node);
 }
 const selector='ytm-comment-renderer,ytm-comment-view-model,ytd-comment-view-model,ytd-comment-renderer';
+// A watch-page preview can reuse the same renderer as a full comment. Treat
+// those previews as entry points only, even if a carousel is currently visible.
+const preview='comments-entry-point-teaser-view-model,ytm-comments-entry-point-header-renderer,ytm-comments-entry-point-header-view-model';
+const contentSelector='#content-text,.comment-text,.ytCommentViewModelText,.yt-comment-view-model__text,[id="comment-content"],.YtmCommentRendererText';
+function loadedText(root) {
+    if (root.closest(preview)) return '';
+    const content=root.querySelector(contentSelector);
+    if (!visibleText(content) || content.closest(selector)!==root ||
+        content.querySelector('textarea,input,[contenteditable]')) return '';
+    const copy=content.cloneNode(true);
+    copy.querySelectorAll(blocked+',script,style').forEach(node=>node.remove());
+    return copy.textContent.trim();
+}
 if (reveal) {
-    const list=Array.from(document.querySelectorAll(selector)).find(visible);
+    const list=Array.from(document.querySelectorAll(selector)).slice(0,160).find(loadedText);
     if (list) {
         list.scrollIntoView({block:'center',behavior:'instant'});
         return true;
@@ -75,12 +88,7 @@ function timestamps(text) {
 }
 const seen=new Set(), rows=[];
 for (const root of Array.from(document.querySelectorAll(selector)).slice(0,160)) {
-    const content=root.querySelector('#content-text,.comment-text,.ytCommentViewModelText,.yt-comment-view-model__text,[id="comment-content"],.YtmCommentRendererText');
-    if (!visibleText(content) || content.closest(selector)!==root) continue;
-    if (content.querySelector('textarea,input,[contenteditable]')) continue;
-    const copy=content.cloneNode(true);
-    copy.querySelectorAll(blocked+',script,style').forEach(node=>node.remove());
-    const text=clean(copy.textContent,1200);
+    const text=clean(loadedText(root),1200);
     if (!text) continue;
     const authorNode=root.querySelector('#author-text,.comment-author-text,.ytCommentViewModelAuthorButton,.yt-comment-view-model__author-button,.YtmCommentRendererTitle');
     const author=visibleText(authorNode) && authorNode.closest(selector)===root ? clean(authorNode.textContent,80) : '';

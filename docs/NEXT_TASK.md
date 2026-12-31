@@ -1,5 +1,9 @@
 # Next Task
 
+## Load YouTube comments in the panel (2026-12-31)
+
+On iPhone, open Comments from fullscreen, tap Load comments and verify searchable rows appear without reopening the panel. Check Refresh, Show comments on YouTube, a disabled thread and a video change while loading. Earlier device tasks remain pending.
+
 ## Dailymotion: Simulator pass, then the player (2026-12-30)
 
 With the owner's OK, run Dailymotion in the Simulator. Check that Discover appears once at the start page, and never for a `dai.ly` deep link or while minimized. Check that rows load and page, and that search waits for typing, sorts, pages and opens the right video. Check that recent searches can be removed and cleared, Dynamic Type at accessibility sizes, Continue Watching after a played video, and a `dai.ly` link shared to Watch Later. Fix what fails. The player work (Phases 8–10) is blocked on the owner: whether to add `dailymotion/player-sdk-ios`, and a Player ID from their own Partner HQ account, ad-free only where their agreement allows. Without the SDK, the alternative is improving the existing web player path: mini-player, PiP and fullscreen gestures through `FullscreenPlayerCoordinator`.

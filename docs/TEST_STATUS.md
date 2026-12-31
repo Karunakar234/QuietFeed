@@ -1,5 +1,9 @@
 # Test Status
 
+## Load YouTube comments in the panel (2026-12-31)
+
+172 passing Node tests across youtube-comments, in-window-fullscreen and fullscreen-presentation. Simulated delayed thread, preview and stale video covered. git diff --check passed. SwiftUI and live YouTube checks pending.
+
 ## Dailymotion native search (2026-12-30)
 
 Xcode build for testing passed. 40/40 passed across DailymotionSearchTests (7, new), DailymotionHomeTests, DailymotionCatalogTests, PlatformSearchHistoryTests, CandidateSearchRouteTests and PlatformSearchRouteTests, and the console log confirms they ran. The stale-response test took 0.234 s, which shows its delayed request completed and was discarded. No Simulator or device run.

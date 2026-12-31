@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Load YouTube comments in the panel (2026-12-31)
+
+Added in-panel YouTube comment loading. Ignore preview rows and empty placeholders when deciding whether a thread is open.
+
 ## Dailymotion native search (2026-12-30)
 
 Added `DailymotionSearchFeed` and a search panel in `DailymotionHomeScreen`. `PlatformSearchHistory.isStorable` accepts Dailymotion queries the native catalog accepts. The website's candidate search still never records. Added 7 tests.

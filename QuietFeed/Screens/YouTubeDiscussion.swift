@@ -39,7 +39,7 @@ struct YouTubeDiscussion: View {
     @State private var notice: String?
     @State private var job: Action? = .read
 
-    private enum Action: Equatable { case read, reveal, jump(Int) }
+    private enum Action: Equatable { case read, load, reveal, jump(Int) }
     private struct Inspection: Decodable { let token: String }
     private struct Comment: Decodable {
         let author: String
@@ -67,6 +67,11 @@ struct YouTubeDiscussion: View {
         NavigationStack {
             List {
                 Section {
+                    if rows.isEmpty && (job == nil || job == .load) {
+                        Button("Load comments", systemImage: "text.bubble") {
+                            job = .load
+                        }.disabled(!canInteract || job != nil)
+                    }
                     Button("Show comments on YouTube", systemImage: "bubble.left.and.bubble.right") {
                         job = .reveal
                     }.disabled(!canInteract || job != nil)
@@ -78,9 +83,10 @@ struct YouTubeDiscussion: View {
                     Text("Search up to 50 loaded comments on this device. Use YouTube to like or reply.")
                 }
                 if let notice { Text(notice).foregroundStyle(.secondary) }
-                if job != nil { ProgressView() }
-                if matches.isEmpty && job == nil {
-                    Text(rows.isEmpty ? "Open comments on YouTube, then return here to refresh." : "No matching comments.")
+                if job == .load { ProgressView("Loading comments…") }
+                else if job != nil { ProgressView() }
+                if matches.isEmpty && job == nil && notice == nil {
+                    Text(rows.isEmpty ? "Load comments to open the YouTube thread and search it here." : "No matching comments.")
                 }
                 ForEach(matches, id: \.self) { index in comment(rows[index]) }
             }
@@ -163,12 +169,33 @@ struct YouTubeDiscussion: View {
             return
         }
         guard action == .read || canInteract else { return }
-        let response = await model.youtubeDiscussion(page: page, reveal: action == .reveal)
+        if action == .load || action == .reveal {
+            // Open at most once. Retrying the tap can close a sheet still animating in.
+            let opened = await model.youtubeDiscussion(page: page, reveal: true)
+            guard valid(), canInteract else { return }
+            guard opened == "ok" else {
+                notice = "Couldn’t open comments. Close any YouTube pop-up or check whether comments are enabled."
+                return
+            }
+            if action == .reveal { dismiss(); return }
+        }
+        var response = await model.youtubeDiscussion(page: page, reveal: false)
         guard valid() else { return }
-        if action == .reveal {
-            if response == "ok" { dismiss() }
-            else { notice = "YouTube’s comment section isn’t available here." }
-        } else if let response, response.utf8.count <= 400000,
+        if action == .load {
+            // The script returns JSON.stringify([]) while the thread is mounting.
+            for delay in [200, 400, 800, 1200] {
+                guard response == "[]" else { break }
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                guard valid(), canInteract else { return }
+                response = await model.youtubeDiscussion(page: page, reveal: false)
+                guard valid(), canInteract else { return }
+            }
+            if response == "[]" {
+                notice = "No comments loaded yet. Try Refresh or view the thread on YouTube."
+                return
+            }
+        }
+        if let response, response.utf8.count <= 400000,
                   let decoded = try? JSONDecoder().decode([Comment].self, from: Data(response.utf8)), decoded.count <= 50 {
             rows = decoded.filter { $0.times.count <= 8 && $0.times.allSatisfy { (0...604800).contains($0) } }
         } else {

@@ -1,5 +1,9 @@
 # Playback
 
+## Load YouTube comments in the panel (2026-12-31)
+
+YouTubeDiscussion offers an explicit Load comments action when empty. It requests one reveal and up to five reads under the existing timeout, account, generation and watch-page checks. Refresh remains read-only. Show comments on YouTube still dismisses the panel on success.
+
 ## iPhone fullscreen queue (2026-12-30)
 
 The queue accepts an ended video only inside its own iPhone in-window presentation or inline. A fullscreen change invalidates completion. Cancel, Play now and repeat use the existing countdown. New-video navigation gets one fullscreen return attempt within 15 seconds, after a matching WKNavigation commits and playback starts on the exact URL. No forced play. Screen lock, tools, PiP and system fullscreen are excluded.
