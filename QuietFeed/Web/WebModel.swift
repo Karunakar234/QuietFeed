@@ -2640,6 +2640,7 @@ final class WebModel: NSObject {
     private static let appExperiencePromptSource = BundledScript.source("AppExperiencePrompt")
     /// Facebook Reels: one playing reel, comment-sheet position, provider-confirmed double-tap Like, state reports.
     static let facebookReelsSource = BundledScript.source("FacebookReels")
+    static let dailymotionPlayerSource = BundledScript.source("DailymotionPlayer")
 
     private static func tiktokPromotionSource(_ rules: [FilterRule]) -> String {
         let enabled = rules.contains { $0.key == "stay_in_quietfeed" }
@@ -2877,6 +2878,15 @@ final class WebModel: NSObject {
             controller.addUserScript(WKUserScript(
                 source: Self.playbackStatusSource,
                 injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
+        if installPlaybackBridge, platform.id == "dailymotion" {
+            // Dailymotion's media sits in a cross-origin player frame; its documented SDK in the main frame
+            // reports content progress (never ad time) through the same playbackStatus message.
+            controller.addUserScript(WKUserScript(
+                source: Self.dailymotionPlayerSource,
+                injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
             ))
         }
