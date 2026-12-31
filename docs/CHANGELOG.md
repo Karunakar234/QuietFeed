@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube comment availability (2026-12-31)
+
+Show an unavailable message for disabled comments and prevent taps on busy, replaced or stale comment controls.
+
 ## Load YouTube comments in the panel (2026-12-31)
 
 Added in-panel YouTube comment loading. Ignore preview rows and empty placeholders when deciding whether a thread is open.

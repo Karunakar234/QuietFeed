@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube comment availability (2026-12-31)
+
+Check Comments on an iPhone from fullscreen for both available and unavailable videos. Verify Refresh, a video change during loading and no repeated tap when YouTube opens a modal. The previous fullscreen device checks remain open.
+
 ## Load YouTube comments in the panel (2026-12-31)
 
 On iPhone, open Comments from fullscreen, tap Load comments and verify searchable rows appear without reopening the panel. Check Refresh, Show comments on YouTube, a disabled thread and a video change while loading. Earlier device tasks remain pending.

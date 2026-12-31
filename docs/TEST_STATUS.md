@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube comment availability (2026-12-31)
+
+175 passing Node tests across youtube-comments, in-window-fullscreen and fullscreen-presentation. Disabled and invalidated controls failed before the fix. Same-page Refresh recovery passed in jsdom. git diff --check passed. SwiftUI and live YouTube checks pending.
+
 ## Load YouTube comments in the panel (2026-12-31)
 
 172 passing Node tests across youtube-comments, in-window-fullscreen and fullscreen-presentation. Simulated delayed thread, preview and stale video covered. git diff --check passed. SwiftUI and live YouTube checks pending.

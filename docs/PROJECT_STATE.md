@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube comment availability (2026-12-31)
+
+The YouTube discussion panel recognizes an explicitly disabled thread and offers Refresh. The page script rechecks the video, visible entry and modal state after scrolling.
+
 ## Load YouTube comments in the panel (2026-12-31)
 
 The YouTube discussion panel offers Load comments when empty. It opens the thread once and retries reading while the panel stays open.

@@ -120,3 +120,57 @@ test('one explicit reveal followed by read-only polls handles a delayed thread a
     assert.equal(taps,1);
   } finally {w.close();}
 });
+
+test('disabled comment controls are reported without scrolling or tapping and recover on refresh',()=>{
+  const header='<ytm-comments-entry-point-header-renderer disabled>Comments</ytm-comments-entry-point-header-renderer>';
+  const carousel='<yt-video-metadata-carousel-view-model role="button"><comments-entry-point-teaser-view-model></comments-entry-point-teaser-view-model></yt-video-metadata-carousel-view-model>';
+  for (const html of [header, '<div aria-disabled="true">'+carousel+'</div>',carousel.replace('role=', 'aria-disabled="true" role=')]) {
+    assert.deepEqual(read(html,true),{result:false,actions:[]});
+    assert.deepEqual(read(html),{disabled:true});
+    assert.equal(read(html+row('Already open'))[0].text,'Already open');
+  }
+  assert.deepEqual(read('<div hidden>'+header+'</div>'),[]);
+  assert.deepEqual(read(header+carousel),[]);
+  assert.deepEqual(read(carousel),[]);
+  assert.equal(read(carousel,true).result,true);
+});
+
+test('never click a busy entry or a target invalidated during scrolling',()=>{
+  const html='<ytm-comments-entry-point-header-renderer>Comments</ytm-comments-entry-point-header-renderer>';
+  assert.deepEqual(read('<div aria-busy="true">'+html+'</div>',true),{result:false,actions:[]});
+  for (const change of ['navigate','disable','replace','dialog']) {
+    const {window:w}=new JSDOM(html,{url:page,runScripts:'outside-only'});
+    try {
+      const entry=w.document.body.firstElementChild;
+      let taps=0;
+      entry.addEventListener('click',()=>taps++);
+      w.HTMLElement.prototype.getClientRects=()=>[{}];
+      entry.scrollIntoView=()=>{
+        if(change==='navigate') w.history.replaceState(null,'','/watch?v=b1234567890');
+        if(change==='disable') entry.setAttribute('aria-disabled','true');
+        if(change==='replace') entry.replaceWith(entry.cloneNode(true));
+        if(change==='dialog') w.document.body.insertAdjacentHTML('beforeend','<dialog open></dialog>');
+      };
+      const run=w.eval('(function(videoID,reveal){'+source+'})');
+      assert.equal(run(id,true),false,change);
+      assert.equal(taps,0);
+    } finally {w.close();}
+  }
+});
+
+test('refresh detects comments becoming available on the same watch page without tapping',()=>{
+  const {window:w}=new JSDOM('<ytm-comments-entry-point-header-view-model aria-disabled="true"></ytm-comments-entry-point-header-view-model>',
+    {url:page,runScripts:'outside-only'});
+  try {
+    w.HTMLElement.prototype.getClientRects=()=>[{}];
+    let taps=0;
+    w.document.addEventListener('click',()=>taps++);
+    const run=w.eval('(function(videoID,reveal){'+source+'})');
+    assert.deepEqual(JSON.parse(run(id,false)),{disabled:true});
+    w.document.body.firstElementChild.removeAttribute('aria-disabled');
+    assert.deepEqual(JSON.parse(run(id,false)),[]);
+    w.document.body.insertAdjacentHTML('beforeend',row('Available'));
+    assert.equal(JSON.parse(run(id,false))[0].text,'Available');
+    assert.equal(taps,0);
+  } finally {w.close();}
+});

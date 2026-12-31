@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube comment availability (2026-12-31)
+
+When no rows are loaded and a unique visible entry explicitly reports disabled, YouTubeComments returns a JSON object with disabled set to true. A read after re-enabling returns an array again. Busy controls and ambiguous targets receive no click. The reveal path revalidates the same entry after scrolling.
+
 ## Load YouTube comments in the panel (2026-12-31)
 
 YouTubeDiscussion offers an explicit Load comments action when empty. It requests one reveal and up to five reads under the existing timeout, account, generation and watch-page checks. Refresh remains read-only. Show comments on YouTube still dismisses the panel on success.

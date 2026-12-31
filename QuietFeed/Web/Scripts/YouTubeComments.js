@@ -40,16 +40,13 @@ function loadedText(root) {
     copy.querySelectorAll(blocked+',script,style').forEach(node=>node.remove());
     return copy.textContent.trim();
 }
-if (reveal) {
-    const list=Array.from(document.querySelectorAll(selector)).slice(0,160).find(loadedText);
-    if (list) {
-        list.scrollIntoView({block:'center',behavior:'instant'});
-        return true;
-    }
+const disabledEntry='[disabled],[aria-disabled="true" i]';
+function commentEntry() {
+    if (location.href!==page.href || document.querySelector('input[type=password]')) return null;
     // Only activate YouTube's explicit comments entry point, never a composer or reply.
     // YouTube keeps empty bottom-sheet dialogs hidden in the page (seen in Simulator: two
     // aria-hidden bottom-sheet-container[aria-modal=true]), so only a visible dialog blocks.
-    if (Array.from(document.querySelectorAll('dialog[open],[aria-modal=true]')).some(visible)) return false;
+    if (Array.from(document.querySelectorAll('dialog[open],[aria-modal=true]')).some(visible)) return null;
     // The 2026 watch page shows comments as a carousel host with role=button that holds the
     // comments teaser (yt-video-metadata-carousel-view-model > … > comments-entry-point-teaser-view-model).
     // It is matched by that structure, not by its label.
@@ -57,12 +54,27 @@ if (reveal) {
         .filter(host=>host.querySelector('comments-entry-point-teaser-view-model'));
     const entries=Array.from(document.querySelectorAll('ytm-comments-entry-point-header-renderer,ytm-comments-entry-point-header-view-model'))
         .concat(carousels).filter(visible);
-    if (entries.length!==1) return false;
+    if (entries.length!==1) return null;
     const entry=entries[0];
     const outer=entry.parentElement && entry.parentElement.closest('a,button,form,[role=button]');
     if (outer || (!carousels.includes(entry) && entry.matches('[role=button]')) ||
-        entry.querySelector('input,textarea,[contenteditable],form')) return false;
+        entry.querySelector('input,textarea,[contenteditable],form')) return null;
+    return entry;
+}
+function availableEntry() {
+    const entry=commentEntry();
+    return entry && !entry.closest(disabledEntry+',[aria-busy="true" i]') ? entry : null;
+}
+if (reveal) {
+    const list=Array.from(document.querySelectorAll(selector)).slice(0,160).find(loadedText);
+    if (list) {
+        list.scrollIntoView({block:'center',behavior:'instant'});
+        return true;
+    }
+    const entry=availableEntry();
+    if (!entry) return false;
     entry.scrollIntoView({block:'center',behavior:'instant'});
+    if (availableEntry()!==entry) return false;
     entry.click();
     return true;
 }
@@ -102,4 +114,6 @@ for (const root of Array.from(document.querySelectorAll(selector)).slice(0,160))
     rows.push({author,path,text,times:timestamps(text)});
     if (rows.length===50) break;
 }
+// A missing teaser can still be loading. Only report explicit unavailability.
+if (!rows.length && commentEntry()?.closest(disabledEntry)) return JSON.stringify({disabled:true});
 return JSON.stringify(rows);

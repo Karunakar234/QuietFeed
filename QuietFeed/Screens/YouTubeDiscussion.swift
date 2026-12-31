@@ -33,6 +33,7 @@ struct YouTubeDiscussion: View {
     @Environment(PlayerSession.self) private var session
     @Environment(FocusSessionStore.self) private var focus
     @Environment(ConnectivityMonitor.self) private var connectivity
+    @State private var commentsDisabled = false
     @State private var rows: [Comment] = []
     @State private var query = ""
     @State private var timedOnly = false
@@ -40,6 +41,7 @@ struct YouTubeDiscussion: View {
     @State private var job: Action? = .read
 
     private enum Action: Equatable { case read, load, reveal, jump(Int) }
+    private struct CommentAvailability: Decodable { let disabled: Bool }
     private struct Inspection: Decodable { let token: String }
     private struct Comment: Decodable {
         let author: String
@@ -67,14 +69,14 @@ struct YouTubeDiscussion: View {
         NavigationStack {
             List {
                 Section {
-                    if rows.isEmpty && (job == nil || job == .load) {
+                    if !commentsDisabled && rows.isEmpty && (job == nil || job == .load) {
                         Button("Load comments", systemImage: "text.bubble") {
                             job = .load
                         }.disabled(!canInteract || job != nil)
                     }
                     Button("Show comments on YouTube", systemImage: "bubble.left.and.bubble.right") {
                         job = .reveal
-                    }.disabled(!canInteract || job != nil)
+                    }.disabled(commentsDisabled || !canInteract || job != nil)
                     if let url = target.url() {
                         ShareLink(item: url) { Label("Share video", systemImage: "square.and.arrow.up") }
                     }
@@ -82,10 +84,14 @@ struct YouTubeDiscussion: View {
                 } footer: {
                     Text("Search up to 50 loaded comments on this device. Use YouTube to like or reply.")
                 }
+                if commentsDisabled {
+                    Text("Comments are unavailable on YouTube right now. Tap Refresh to check again.")
+                        .foregroundStyle(.secondary)
+                }
                 if let notice { Text(notice).foregroundStyle(.secondary) }
                 if job == .load { ProgressView("Loading comments…") }
                 else if job != nil { ProgressView() }
-                if matches.isEmpty && job == nil && notice == nil {
+                if !commentsDisabled && matches.isEmpty && job == nil && notice == nil {
                     Text(rows.isEmpty ? "Load comments to open the YouTube thread and search it here." : "No matching comments.")
                 }
                 ForEach(matches, id: \.self) { index in comment(rows[index]) }
@@ -195,6 +201,14 @@ struct YouTubeDiscussion: View {
                 return
             }
         }
+        if let response, response.utf8.count <= 128,
+           let availability = try? JSONDecoder().decode(CommentAvailability.self, from: Data(response.utf8)),
+           availability.disabled {
+            rows = []
+            commentsDisabled = true
+            return
+        }
+        commentsDisabled = false
         if let response, response.utf8.count <= 400000,
                   let decoded = try? JSONDecoder().decode([Comment].self, from: Data(response.utf8)), decoded.count <= 50 {
             rows = decoded.filter { $0.times.count <= 8 && $0.times.allSatisfy { (0...604800).contains($0) } }
