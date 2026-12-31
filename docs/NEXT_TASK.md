@@ -1,5 +1,9 @@
 # Next Task
 
+## Queue fullscreen timing during pre-roll (2026-12-31)
+
+Run QueueFullscreenWindowTests on an Apple toolchain and verify a queued video with a 45-second pre-roll on iPhone. Check manual exit, PiP, interruptions and a stalled pre-roll. Earlier device checks for comments and layout remain open.
+
 ## Confirm queue playback before fullscreen return (2026-12-31)
 
 On iPhone, verify a queued video with pre-roll returns to fullscreen on content playback within the existing 15-second window. Test source replacement and repeat. Keep the earlier device checks for manual exit, interruption, PiP, comments and layout open.

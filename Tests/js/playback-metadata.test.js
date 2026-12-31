@@ -2237,3 +2237,67 @@ test('a secondary embedded player cannot request fullscreen or start the main qu
   assert.equal(messages.some(m=>m.queueFullscreenReady),false);
   assert.equal(finish(),undefined);
 });
+
+function queuePreRollFixture(t) {
+  const p=playbackPair(t,'https://m.youtube.com/watch?v=abc');
+  const {w,first,second}=p;
+  const player=w.document.body.appendChild(w.document.createElement('div'));
+  player.id='movie_player';
+  player.className='ad-showing';
+  player.appendChild(first);
+  second.paused=true;
+  Object.defineProperty(first,'currentSrc',{value:'blob:private',writable:true});
+  Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
+  w.__qfInWindowVideo=true;
+  w.eval(bundledScript('InWindowFullscreen'));
+  return {...p,player};
+}
+
+test('a long pre-roll sends only a wait signal until the queued programme plays',t=>{
+  const {w,first,player,messages,emit}=queuePreRollFixture(t);
+  let now=100000;
+  w.Date.now=()=>now;
+  emit(first,'playing');
+  for(let i=0;i<9;i++) {
+    now+=5000;
+    first.currentTime+=5;
+    emit(first,'timeupdate');
+  }
+  const updates=messages.filter(m=>m.type==='playbackStatus');
+  assert.equal(updates.length,10);
+  assert.ok(updates.every(m=>m.queuePreRoll===true && !m.queueFullscreenReady && !m.queueCompletion));
+  assert.equal(JSON.stringify(updates).includes('blob:private'),false);
+  player.className='';
+  first.currentSrc='blob:programme';
+  emit(first,'playing');
+  assert.equal(messages.at(-1).queueFullscreenReady,true);
+  assert.equal(messages.at(-1).queuePreRoll,undefined);
+  assert.equal(w.__quietfeedRestoreQueueFullscreen(w.location.href),true);
+  assert.equal(w.__quietfeedRestoreQueueFullscreen(w.location.href),false);
+});
+
+for (const reason of ['paused','hidden','manual exit','PiP','preview','other media','modal','mid-roll','detached player']) {
+  test('queue wait does not extend for '+reason,t=>{
+    const {w,first,second,player,emit,messages}=queuePreRollFixture(t);
+    if(reason==='paused') first.paused=true;
+    if(reason==='hidden') Object.defineProperty(w.document,'hidden',{value:true});
+    if(reason==='manual exit') {
+      const api=w.__quietfeedInWindowFullscreen;
+      assert.ok(api.enter());
+      api.exit();
+    }
+    if(reason==='PiP') w.document.pictureInPictureElement=first;
+    if(reason==='preview') first.dataset.preview='true';
+    if(reason==='other media') second.paused=false;
+    if(reason==='modal') w.document.body.insertAdjacentHTML('beforeend','<dialog open></dialog>');
+    if(reason==='mid-roll') {
+      player.className='';
+      emit(first,'playing');
+      player.className='ad-showing';
+    }
+    if(reason==='detached player') player.removeAttribute('id');
+    messages.length=0;
+    emit(first,'playing');
+    assert.equal(messages.some(m=>m.queuePreRoll || m.queueFullscreenReady),false);
+  });
+}

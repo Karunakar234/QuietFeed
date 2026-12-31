@@ -1,5 +1,9 @@
 # Playback
 
+## Queue fullscreen timing during pre-roll (2026-12-31)
+
+QueueFullscreenWindow uses a monotonic clock. The initial 15-second timeout renews only on eligible queuePreRoll messages before content starts, never past 90 seconds from navigation. Renewal cannot revive expired requests or trigger fullscreen. The normal queueFullscreenReady and final ownership checks still apply.
+
 ## Confirm queue playback before fullscreen return (2026-12-31)
 
 PlaybackStatus reports queueFullscreenReady only for an eligible playing event. WebModel requires this flag before scheduling the single restoration attempt. The document retains the media source, watch key and weak player identity for completion checks. No source URL is sent to Swift.

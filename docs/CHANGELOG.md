@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Queue fullscreen timing during pre-roll (2026-12-31)
+
+Keep the one-shot queue fullscreen return available through active marked YouTube pre-rolls. Preserve the normal 15-second timeout and cap the total wait at 90 seconds.
+
 ## Confirm queue playback before fullscreen return (2026-12-31)
 
 Keep progress and preview events from consuming the fullscreen return attempt. Reject queue completion for a reloaded or replaced source until playback is confirmed.

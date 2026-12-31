@@ -351,3 +351,33 @@ struct PrecisionScrubbingTests {
         #expect(GestureCoordinator.scrubDelta(horizontal: -20, vertical: 60, width: 100, duration: 100) == -10)
     }
 }
+
+struct QueueFullscreenWindowTests {
+    @Test func normalTimeoutCannotBeRevived() {
+        let start = ContinuousClock.now
+        var window = QueueFullscreenWindow(start: start)
+        #expect(window.isOpen(at: start.advanced(by: .seconds(14))))
+        window.observePreRoll(at: start.advanced(by: .seconds(15)))
+        #expect(!window.isOpen(at: start.advanced(by: .seconds(15))))
+    }
+
+    @Test func activePreRollRenewsOnlyUntilTheHardLimit() {
+        let start = ContinuousClock.now
+        var window = QueueFullscreenWindow(start: start)
+        for second in stride(from: 5, through: 85, by: 5) {
+            let now = start.advanced(by: .seconds(second))
+            #expect(window.isOpen(at: now))
+            window.observePreRoll(at: now)
+        }
+        #expect(window.isOpen(at: start.advanced(by: .seconds(89))))
+        #expect(!window.isOpen(at: start.advanced(by: .seconds(90))))
+    }
+
+    @Test func stalledPreRollDoesNotWaitForTheHardLimit() {
+        let start = ContinuousClock.now
+        var window = QueueFullscreenWindow(start: start)
+        window.observePreRoll(at: start.advanced(by: .seconds(10)))
+        #expect(window.isOpen(at: start.advanced(by: .seconds(24))))
+        #expect(!window.isOpen(at: start.advanced(by: .seconds(25))))
+    }
+}

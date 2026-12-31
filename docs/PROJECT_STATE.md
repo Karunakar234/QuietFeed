@@ -1,5 +1,9 @@
 # Project State
 
+## Queue fullscreen timing during pre-roll (2026-12-31)
+
+Active marked YouTube pre-rolls can renew the pending queue fullscreen window for 15 seconds at a time up to 90 seconds after navigation. A playing content event is still required for restoration.
+
 ## Confirm queue playback before fullscreen return (2026-12-31)
 
 YouTube queue fullscreen return waits for confirmed playback in the watch player. Progress, previews and marked pre-rolls cannot request a return. Countdown requires the source and player that actually played.

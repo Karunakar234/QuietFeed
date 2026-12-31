@@ -10,6 +10,27 @@ import AppKit
 #endif
 import WebKit
 
+/// Ordinary navigation gets 15 seconds. Active pre-roll updates can renew that
+/// window, but never revive an expired request or wait indefinitely.
+struct QueueFullscreenWindow {
+    private var deadline: ContinuousClock.Instant
+    private let limit: ContinuousClock.Instant
+
+    init(start: ContinuousClock.Instant = ContinuousClock.now) {
+        deadline = start.advanced(by: .seconds(15))
+        limit = start.advanced(by: .seconds(90))
+    }
+
+    func isOpen(at now: ContinuousClock.Instant = ContinuousClock.now) -> Bool {
+        now < deadline
+    }
+
+    mutating func observePreRoll(at now: ContinuousClock.Instant = ContinuousClock.now) {
+        guard isOpen(at: now) else { return }
+        deadline = min(limit, now.advanced(by: .seconds(15)))
+    }
+}
+
 /// Owns one filtered web view: one platform, one account, the rules that are switched on.
 @MainActor
 @Observable
@@ -29,7 +50,7 @@ final class WebModel: NSObject {
     private(set) var currentURL: URL?
     private(set) var queueCompletion: String?
     private(set) var queuedFullscreenPage: URL?
-    @ObservationIgnored private var queueNavigation: (navigation: WKNavigation, page: URL, deadline: Date, committed: Bool)?
+    @ObservationIgnored private var queueNavigation: (navigation: WKNavigation, page: URL, window: QueueFullscreenWindow, committed: Bool)?
     private(set) var airPlayVideoRouted = false
     private var airPlayVideoAvailable = false
 
@@ -2113,7 +2134,7 @@ final class WebModel: NSObject {
         open(url)
         if restoreFullscreen, let navigation = requestedNavigation,
            Self.keepsVideoFullscreenInWindow(platformID: platform.id) {
-            queueNavigation = (navigation, url, Date.now.addingTimeInterval(15), false)
+            queueNavigation = (navigation, url, QueueFullscreenWindow(), false)
         }
     }
 
@@ -2126,7 +2147,7 @@ final class WebModel: NSObject {
         guard queuedFullscreenPage == page else { return }
         let request = queueNavigation
         cancelQueueFullscreen()
-        guard let request, request.committed, request.deadline > Date.now,
+        guard let request, request.committed, request.window.isOpen(),
               request.page == page, webView.url == page, !isVideoFullscreen,
               !hasShutdown, !isParkedForAudioRecovery, isApplicationActive, !systemAudioInterruptionActive,
               activeTab == nil, !isPictureInPictureActive, !Task.isCancelled else { return }
@@ -3480,12 +3501,16 @@ final class WebModel: NSObject {
             }
             playbackWasPlaying = !((body["paused"] as? Bool) ?? true)
             if let request = queueNavigation, request.committed {
-                if request.deadline <= Date.now || webView.url != request.page || status == "error" {
+                if !request.window.isOpen() || webView.url != request.page || status == "error" {
                     cancelQueueFullscreen()
                 } else if status == "playing", playbackWasPlaying,
                           body["queueFullscreenReady"] as? Bool == true {
                     // The first timeupdate or pre-roll must not spend the one fullscreen attempt.
                     queuedFullscreenPage = request.page
+                } else if status == "playing", playbackWasPlaying, queuedFullscreenPage == nil,
+                          body["queuePreRoll"] as? Bool == true, isApplicationActive,
+                          !systemAudioInterruptionActive, !isPictureInPictureActive, !isVideoFullscreen {
+                    queueNavigation?.window.observePreRoll()
                 }
             }
             let durationValue = (body["duration"] as? NSNumber)?.doubleValue

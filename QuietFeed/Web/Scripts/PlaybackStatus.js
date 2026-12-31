@@ -162,15 +162,28 @@
   // Keep the media URL in this document. Progress alone cannot prove a new
   // source started, even when YouTube reuses the same element and watch URL.
   var queuePlaying = null;
+  let restoreAllowed = false;
+  let programmeStarted = false;
   function matchesQueuePlayback(v) {
     return !!queuePlaying && queuePlaying.owner === activeMedia &&
       queuePlaying.source === v?.currentSrc && queuePlaying.key === activeYoutubeKey;
   }
-  function queuePlayer(v) {
+  function watchPlayer(v) {
     return v?.isConnected && v.tagName === 'VIDEO' && v.currentSrc &&
       v.closest('#movie_player, #player, ytm-player') &&
-      location.pathname === '/watch' && activeYoutubeKey && !markedPreview(v) &&
-      !v.closest('.ad-showing,.ad-interrupting');
+      location.pathname === '/watch' && activeYoutubeKey && !markedPreview(v);
+  }
+  function queuePlayer(v) {
+    return watchPlayer(v) && !v.closest('.ad-showing,.ad-interrupting');
+  }
+  // This signal can only keep an existing native deadline alive. It never
+  // requests fullscreen, changes media playback or sends the source URL.
+  function waitingForProgramme(v) {
+    return restoreAllowed && !programmeStarted && window.__qfInWindowVideo === true &&
+      activeMedia?.deref() === v && watchPlayer(v) && !!v.closest('.ad-showing,.ad-interrupting') &&
+      !v.paused && !v.ended && !v.error && !v.seeking && !document.hidden &&
+      youtubeContentKey(location.href) === activeYoutubeKey && !document.pictureInPictureElement &&
+      !document.fullscreenElement && !shownModal() && !competingPlayback(v);
   }
   function competingPlayback(v) {
     return Array.from(document.querySelectorAll('video,audio')).some(other =>
@@ -193,7 +206,7 @@
   if (['m.youtube.com','www.youtube.com','youtube.com'].includes(location.hostname)) {
     // A queued WKNavigation commits a fresh document. Once the user has chosen
     // a presentation, a late native callback must never reopen fullscreen here.
-    let restoreAllowed = true;
+    restoreAllowed = true;
     function revokeQueuePresentation() {
       restoreAllowed = false;
       queueEnd = null;
@@ -555,7 +568,8 @@
       if (window.__quietfeedQueueReady && status === 'playing' && !progress && activeMedia?.deref() === media) {
         queuePlaying = queuePlayer(media) && !media.paused && !media.error && !media.ended
           ? {owner: activeMedia, source: media.currentSrc, key: activeYoutubeKey} : null;
-        queueFullscreenReady = window.__qfInWindowVideo === true && canRestoreQueue(media);
+        if (queuePlaying) programmeStarted = true;
+        queueFullscreenReady = restoreAllowed && window.__qfInWindowVideo === true && canRestoreQueue(media);
       }
       var errorCode = status === 'error' ? media.error?.code : 0;
       queueEnd = null;
@@ -564,6 +578,7 @@
       }
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'playbackStatus', status: status,
+        ...(status === 'playing' && waitingForProgramme(media) ? {queuePreRoll:true} : {}),
         ...(queueFullscreenReady ? {queueFullscreenReady:true} : {}),
         ...(queueEnd ? {queueCompletion:queueEnd.id} : {}),
         position: media && isFinite(media.currentTime) ? media.currentTime : 0,

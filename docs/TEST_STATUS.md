@@ -1,5 +1,9 @@
 # Test Status
 
+## Queue fullscreen timing during pre-roll (2026-12-31)
+
+637 passing Node tests across playback-metadata, in-window-fullscreen and fullscreen-presentation. Simulated 45 seconds of pre-roll messages and nine exclusion cases. git diff --check passed. Three new Swift timing tests and iPhone playback checks have not run.
+
 ## Confirm queue playback before fullscreen return (2026-12-31)
 
 627 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Ten new cases cover readiness, changed media and secondary players. git diff --check passed. Swift and live iPhone playback remain unverified.
