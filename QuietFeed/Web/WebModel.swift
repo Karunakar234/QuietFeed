@@ -554,6 +554,8 @@ final class WebModel: NSObject {
             #if DEBUG
             if wasSeeking != seeking { print("[QF-SEEK] active=\(seeking)") }
             #endif
+            // A video may end while the person is holding the timeline.
+            if seeking && self.platform.id == "youtube" { self.queueCompletion = nil }
             self.fullscreenControlActive = mode != .inline && (seeking || state["control"] as? Bool == true)
             self.reconcileFullscreen()
         }
@@ -3499,7 +3501,8 @@ final class WebModel: NSObject {
             guard message.webView === webView, message.frameInfo.isMainFrame,
                   let status = body["status"] as? String else { return }
             if platform.id == "youtube" {
-                if !systemAudioInterruptionActive, status == "paused", let token = body["queueCompletion"] as? String,
+                if !systemAudioInterruptionActive, !presentation.seeking, status == "paused",
+                   let token = body["queueCompletion"] as? String,
                    UUID(uuidString: token) != nil {
                     queueCompletion = token
                 } else {

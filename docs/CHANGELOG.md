@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Up Next and fullscreen scrubbing (2026-12-31)
+
+Cancel YouTube Up Next at the start of a fullscreen timeline drag and guard against a completion arriving mid-drag.
+
 ## Cancel Up Next when playback changes (2026-12-31)
 
 Cancel an old Up Next countdown on playback intent before the next video finishes buffering. Match cancellation to its original token.

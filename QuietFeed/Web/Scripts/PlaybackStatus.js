@@ -245,6 +245,11 @@
     // Stop the completed video's countdown without blocking a future
     // presentation requested by a different queued navigation.
     document.addEventListener('yt-navigate-start', cancelCountdown, true);
+    document.addEventListener('quietfeed-timeline-press', e => {
+      const owner = queueEnd?.owner.deref();
+      if (owner && queueEnd.fullscreen && owner.closest('.quietfeed-in-window-fullscreen') === e.target)
+        cancelCountdown();
+    }, true);
     document.addEventListener('seeking', e => {
       if (queueEnd?.owner.deref() === e.target) cancelCountdown();
     }, true);

@@ -1,5 +1,9 @@
 # Test Status
 
+## Up Next and fullscreen scrubbing (2026-12-31)
+
+656 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Two new timeline press tests failed before the fix and passed after it. A third covers unrelated input. git diff --check passed. Native UI and isolated WebKit worlds remain unverified on iPhone.
+
 ## Cancel Up Next when playback changes (2026-12-31)
 
 653 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Ten new cases include seven reproduced failures, ignored preview events, a fresh completion and bridge failure. git diff --check passed. Native UI and live iPhone playback checks pending.

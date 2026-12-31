@@ -99,6 +99,10 @@
     if (!handle || !root.contains(handle)) return;
     control = !track;
     owner = e.pointerId ?? e.changedTouches?.[0]?.identifier ?? 0;
+    // YouTube can defer seeking until release. Signal the page world through
+    // the shared player node before the native countdown gets another tick.
+    if (youtube && track && root.classList?.contains('quietfeed-in-window-fullscreen'))
+      root.dispatchEvent(new Event('quietfeed-timeline-press'));
     notify();
   };
   const onEnd = e => {

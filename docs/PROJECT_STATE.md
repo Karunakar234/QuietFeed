@@ -1,5 +1,9 @@
 # Project State
 
+## Up Next and fullscreen scrubbing (2026-12-31)
+
+YouTube fullscreen timeline presses now cancel the matching Up Next countdown before YouTube commits the seek. Native queue completion is ignored during active scrubbing.
+
 ## Cancel Up Next when playback changes (2026-12-31)
 
 The YouTube queue now cancels the matching Up Next countdown as soon as the player starts replay, autoplay, seeking or navigation. Unrelated previews do not cancel it.

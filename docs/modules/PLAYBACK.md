@@ -1,5 +1,9 @@
 # Playback
 
+## Up Next and fullscreen scrubbing (2026-12-31)
+
+FullscreenPresentation sends a payload-free quietfeed-timeline-press event on the shared in-window player for primary seek input. PlaybackStatus revokes the matching token before the provider emits seeking. WebModel also clears pending completion and ignores new completion while the presentation reports a seek.
+
 ## Cancel Up Next when playback changes (2026-12-31)
 
 PlaybackStatus revokes the completion locally before sending queueCancelled with the old token. WebModel clears only a matching YouTube completion from the same main-frame web view. Navigation start, owner seek or replay, same-player autoplay, resource reload and presentation changes can cancel the countdown without a new playbackStatus.

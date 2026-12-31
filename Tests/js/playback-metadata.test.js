@@ -2427,3 +2427,57 @@ test('an unavailable bridge cannot leave a cancelled completion eligible',t=>{
   emit(first,'seeking');
   assert.equal(w.__quietfeedQueueReady(id),false);
 });
+
+function queueTrackFixture(t,pointer) {
+  const p=fullscreenQueueFixture(t);
+  const {w,first}=p;
+  const player=first.parentElement;
+  // The isolated presentation script sees the shared DOM marker. Present the
+  // player itself so its root also matches in this single-world fixture.
+  Object.defineProperty(w,'PointerEvent',{value:pointer?w.Event:undefined});
+  w.eval(bundledScript('FullscreenPresentation'));
+  player.requestFullscreen();
+  const track=player.appendChild(w.document.createElement('div'));
+  track.className='ytPlayerProgressBarHost';
+  const dot=track.appendChild(w.document.createElement('span'));
+  const press=(node,primary=true)=>{
+    const event=new w.Event(pointer?'pointerdown':'touchstart',{bubbles:true,cancelable:true});
+    Object.defineProperty(event,'isPrimary',{value:primary});
+    return node.dispatchEvent(event);
+  };
+  return {...p,player,track,dot,press};
+}
+
+for(const pointer of [true,false]) {
+  test('timeline press cancels Up Next before media seeks and preserves the drag — '+(pointer?'pointer':'touch'),async t=>{
+    const {w,first,finish,press,dot,messages}=queueTrackFixture(t,pointer);
+    const id=finish();
+    assert.ok(id);
+    let received=0;
+    dot.addEventListener(pointer?'pointerdown':'touchstart',()=>received++);
+    assert.equal(press(dot),true);
+    assert.equal(received,1);
+    assert.equal(w.__qfReadPresentation().seeking,true);
+    assert.equal(first.currentTime,90);
+    assert.equal(w.__quietfeedQueueReady(id),false);
+    assert.equal(await w.__quietfeedReplayEnded(id),false);
+    dot.dispatchEvent(new w.Event(pointer?'pointercancel':'touchcancel',{bubbles:true}));
+    assert.equal(w.__qfReadPresentation().seeking,false);
+    assert.equal(w.__quietfeedQueueReady(id),false);
+    assert.deepEqual(messages.filter(m=>m.type==='queueCancelled').map(m=>m.token),[id]);
+  });
+}
+
+test('secondary fingers, unrelated tracks and non-seek controls leave Up Next alone',t=>{
+  const {w,finish,press,dot,track,player}=queueTrackFixture(t,true);
+  const id=finish();
+  assert.ok(id);
+  press(dot,false);
+  press(w.document.body.appendChild(track.cloneNode(true)));
+  const volume=player.appendChild(w.document.createElement('input'));
+  volume.type='range';
+  volume.setAttribute('aria-label','Volume');
+  press(volume);
+  assert.equal(w.__qfReadPresentation().seeking,false);
+  assert.equal(w.__quietfeedQueueReady(id),true);
+});
