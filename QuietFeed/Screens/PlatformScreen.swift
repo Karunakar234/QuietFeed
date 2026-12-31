@@ -112,6 +112,8 @@ struct PlatformScreen: View {
     @State private var showDailymotionHome = false
     /// The native Dailymotion home opens by itself once per screen, only at the website's start page.
     @State private var dailymotionHomeOffered = false
+    /// Kept across Discover presentations so reopening shows the loaded rows; public catalog, no account data.
+    @State private var dailymotionFeed: DailymotionHomeFeed?
     @State private var shortcutRequest = UUID()
     @State private var pageShortcuts: [WebModel.SiteShortcut] = []
     @State private var showShortcuts = false
@@ -1101,8 +1103,8 @@ struct PlatformScreen: View {
                 }
             }
             .sheet(isPresented: $showDailymotionHome) {
-                if let model {
-                    DailymotionHomeScreen(accountID: model.dataStoreID, client: .shared) { url in
+                if let model, let dailymotionFeed {
+                    DailymotionHomeScreen(accountID: model.dataStoreID, feed: dailymotionFeed, client: .shared) { url in
                         guard self.model === model else { return }
                         model.open(url)
                     }
@@ -1113,7 +1115,7 @@ struct PlatformScreen: View {
                 guard platform.id == "dailymotion", !dailymotionHomeOffered, model != nil, !session.isMinimized,
                       DailymotionHomeScreen.isStartPage(url) else { return }
                 dailymotionHomeOffered = true
-                showDailymotionHome = true
+                presentDailymotionHome()
             }
             .sheet(isPresented: $showQueue, onDismiss: {
                 queueRequest = nil
@@ -1413,6 +1415,11 @@ struct PlatformScreen: View {
                 }
             }
         }
+    }
+
+    private func presentDailymotionHome() {
+        if dailymotionFeed == nil { dailymotionFeed = DailymotionHomeFeed(client: .shared) }
+        showDailymotionHome = true
     }
 
     /// One compact platform toolbar. QuietFeed's own branding stays on Home, not inside a platform.
@@ -1742,7 +1749,7 @@ struct PlatformScreen: View {
         }
         if platform.id == "dailymotion" {
             entries.append(OverflowEntry(id: "dailymotion-home", title: "Discover",
-                subtitle: "Trending and categories", symbol: "sparkles.tv") { showDailymotionHome = true })
+                subtitle: "Trending and categories", symbol: "sparkles.tv") { presentDailymotionHome() })
         }
         if platform.id == "youtube" {
             if model?.youtubeResultsPage != nil {

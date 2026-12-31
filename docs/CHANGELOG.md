@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion Discover keeps its rows (2026-12-31)
+
+Added `DailymotionHomeFeed.loadedAt`, `freshness` (600 s) and `needsReload(at:)`. `DailymotionHomeScreen` now takes the feed from `PlatformScreen`. Added 2 tests.
+
 ## Dailymotion Simulator fixes (2026-12-31)
 
 `DailymotionHomeScreen.formattedDuration` (h:mm:ss from an hour). The search row's artwork sits in a fixed 16:9 box, and `DailymotionArtwork` lays its image out in an overlay with hit testing off. `SearchThumbnail` cache raised to 160 images / 48 MB.

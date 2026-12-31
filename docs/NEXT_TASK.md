@@ -34,7 +34,7 @@ On iPhone, open Comments from fullscreen, tap Load comments and verify searchabl
 
 ## Dailymotion: playback path (2026-12-31)
 
-Waiting on the owner. Choose between improving the web player (fullscreen gestures through `FullscreenPlayerCoordinator`, mini-player, PiP, no new dependency) and adding `dailymotion/player-sdk-ios` with a Player ID from their own Partner HQ account. Until then, finish the Simulator checks that remain open: Continue Watching after playing past a few seconds, a `dai.ly` link shared to Watch Later, accessibility text sizes in Discover and search, and that Discover stays closed for a deep link or while minimized. Optionally keep the `DailymotionHomeFeed` across presentations so reopening Discover does not fetch again.
+Waiting on the owner. Choose between improving the web player (fullscreen gestures through `FullscreenPlayerCoordinator`, mini-player, PiP, no new dependency) and adding `dailymotion/player-sdk-ios` with a Player ID from their own Partner HQ account. Until then, finish the Simulator checks that remain open: Continue Watching after playing past a few seconds, a `dai.ly` link shared to Watch Later, accessibility text sizes in Discover and search, and that Discover stays closed for a deep link or while minimized. With the owner's OK, also confirm in the Simulator that reopening Discover within 10 minutes shows rows without the loading state.
 
 ## iPhone fullscreen queue (2026-12-30)
 

@@ -1,5 +1,9 @@
 # Test Status
 
+## Dailymotion Discover keeps its rows (2026-12-31)
+
+Xcode build for testing passed. The Dailymotion Home, Search and Catalog suites passed 25/25, including the 2 new freshness tests, and the console log confirms they ran. No Simulator run.
+
 ## Dailymotion Simulator pass (2026-12-31)
 
 iOS Simulator, signed out, run by a device-interaction subagent. Steps 1–8 passed:

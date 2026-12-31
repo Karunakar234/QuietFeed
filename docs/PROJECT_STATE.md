@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion Discover keeps its rows (2026-12-31)
+
+`PlatformScreen` owns one `DailymotionHomeFeed` per Dailymotion screen. Reopening Discover within 10 minutes shows the loaded rows without fetching. A failed, unfinished or cancelled load, Refresh, pull-to-refresh, or coming back online fetches again. Not checked in the Simulator.
+
 ## Dailymotion Simulator pass (2026-12-31)
 
 Discover, its rows and paging, search (debounce, sort, paging), recent searches with removal, opening a result into the web session, and Page Actions → Discover all worked in the iOS Simulator, with no crash. Fixed: hour-long durations now read h:mm:ss, search thumbnails are a fixed 16:9, artwork takes no touches, and the shared thumbnail cache is larger so rows don't reload on return. Still open: rows fetch again when Discover is reopened (each presentation creates a new feed), the first Featured cards repeat the top News and Sports items, and the player question for the owner.

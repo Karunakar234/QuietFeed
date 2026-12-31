@@ -53,17 +53,36 @@ final class DailymotionHomeFeed {
 
     func state(_ section: DailymotionHomeSection) -> DailymotionRowState { rows[section.id] ?? .loading }
 
+    /// Rows younger than this are kept when Discover is reopened. Dailymotion's API marks lists cacheable for 15 minutes.
+    static let freshness: TimeInterval = 600
+    /// When every row last finished loading; `nil` until a load completes without being cancelled.
+    private(set) var loadedAt: Date?
+
+    /// True when Discover should fetch on appear: never loaded, older than `freshness`, or a row is unfinished or failed.
+    func needsReload(at now: Date) -> Bool {
+        guard let loadedAt, now.timeIntervalSince(loadedAt) < Self.freshness else { return true }
+        return DailymotionHomeSection.all.contains { section in
+            switch state(section) {
+            case .loading, .failed: true
+            case .loaded, .empty: false
+            }
+        }
+    }
+
     /// Reloads every row. Cancelling the calling task cancels every row request.
-    func load() async {
+    func load(now: @escaping () -> Date = { .now }) async {
         generation += 1
         let current = generation
+        loadedAt = nil
         for section in DailymotionHomeSection.all { rows[section.id] = .loading }
         await withTaskGroup(of: Void.self) { group in
             for section in DailymotionHomeSection.all {
                 group.addTask { await self.loadFirstPage(section, generation: current) }
             }
         }
-        if current == generation { isPaused = await client.isPaused() }
+        guard current == generation else { return }
+        isPaused = await client.isPaused()
+        if !Task.isCancelled, current == generation { loadedAt = now() }
     }
 
     /// Fetches the next page of a row when its last card appears. Does nothing while a page is already loading.
@@ -190,8 +209,10 @@ extension DailymotionCatalogError {
 struct DailymotionHomeScreen: View {
     let accountID: UUID?
     let onOpen: (URL) -> Void
-    @State private var feed: DailymotionHomeFeed
-    @State private var reload = UUID()
+    /// Owned by `PlatformScreen`, so loaded rows survive closing and reopening Discover.
+    private let feed: DailymotionHomeFeed
+    /// 0 is the first appearance, which loads only when `feed.needsReload`; any increase always reloads.
+    @State private var reload = 0
     @State private var notice: String?
     @State private var search: DailymotionSearchFeed
     @State private var searchText = ""
@@ -204,10 +225,10 @@ struct DailymotionHomeScreen: View {
            sort: \PlaybackHistoryItem.updatedAt, order: .reverse) private var history: [PlaybackHistoryItem]
     @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 220
 
-    init(accountID: UUID?, client: DailymotionCatalogClient, onOpen: @escaping (URL) -> Void) {
+    init(accountID: UUID?, feed: DailymotionHomeFeed, client: DailymotionCatalogClient, onOpen: @escaping (URL) -> Void) {
         self.accountID = accountID
         self.onOpen = onOpen
-        _feed = State(initialValue: DailymotionHomeFeed(client: client))
+        self.feed = feed
         _search = State(initialValue: DailymotionSearchFeed(client: client))
     }
 
@@ -229,13 +250,16 @@ struct DailymotionHomeScreen: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Website") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Refresh", systemImage: "arrow.clockwise") {
-                        if searchText.isEmpty { reload = UUID() } else { Task { await search.search(searchText, sort: searchSort) } }
+                        if searchText.isEmpty { reload += 1 } else { Task { await search.search(searchText, sort: searchSort) } }
                     }
                     .disabled(!connectivity.isOnline)
                 }
             }
         }
-        .task(id: reload) { await feed.load() }
+        .task(id: reload) {
+            guard reload > 0 || feed.needsReload(at: .now) else { return }
+            await feed.load()
+        }
         .task(id: SearchKey(text: searchText, sort: searchSort, online: connectivity.isOnline)) {
             // Typing restarts this task, which cancels the previous wait or request.
             guard DailymotionSearchFeed.isSearchable(searchText) else { search.reset(); return }
@@ -244,7 +268,7 @@ struct DailymotionHomeScreen: View {
             await search.search(searchText, sort: searchSort)
         }
         .onAppear { recents = searchHistory.entries(for: "dailymotion") }
-        .onChange(of: connectivity.isOnline) { _, online in if online, searchText.isEmpty { reload = UUID() } }
+        .onChange(of: connectivity.isOnline) { _, online in if online, searchText.isEmpty { reload += 1 } }
     }
 
     private struct SearchKey: Equatable { let text: String; let sort: DailymotionQuery.Sort; let online: Bool }

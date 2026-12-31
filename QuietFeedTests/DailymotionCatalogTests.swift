@@ -279,6 +279,32 @@ private func parameter(_ name: String, _ url: URL) -> String? {
         #expect(home.state(.featured).items.map(\.id) == ["f1"])
     }
 
+    @Test func reopeningKeepsFreshRowsAndReloadsStaleOrFailedOnes() async {
+        let healthy = feed(StubTransport(route: { _ in .status(200, page(["a1"], hasMore: false)) }))
+        let start = Date(timeIntervalSince1970: 5000)
+        #expect(healthy.needsReload(at: start), "never loaded")
+        await healthy.load(now: { start })
+        #expect(healthy.loadedAt == start)
+        #expect(!healthy.needsReload(at: start.addingTimeInterval(DailymotionHomeFeed.freshness - 1)))
+        #expect(healthy.needsReload(at: start.addingTimeInterval(DailymotionHomeFeed.freshness)))
+
+        let oneFailing = feed(StubTransport(route: { url in
+            parameter("channel", url) == "news" ? .status(404, "{}") : .status(200, page(["a1"], hasMore: false))
+        }))
+        await oneFailing.load(now: { start })
+        #expect(oneFailing.needsReload(at: start), "a failed row is retried on reopen")
+    }
+
+    @Test func aCancelledLoadIsNotTreatedAsFresh() async {
+        let home = feed(StubTransport(route: { _ in .status(200, page(["a1"], hasMore: false)) }))
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await home.load()
+        }
+        await task.value
+        #expect(home.loadedAt == nil && home.needsReload(at: .now))
+    }
+
     @Test func onlyTheWebsiteStartPageOpensTheHome() throws {
         for link in ["https://www.dailymotion.com/", "https://www.dailymotion.com", "https://dailymotion.com/"] {
             #expect(DailymotionHomeScreen.isStartPage(URL(string: link)), "\(link)")
