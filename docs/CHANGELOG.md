@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion playback bridge (2026-12-31)
+
+Added `DailymotionPlayer.js`, installed by `WebModel` for Dailymotion. It maps SDK events to `playbackStatus` (playing, paused, ended, error, throttled progress) and suppresses ad time. It attaches to players created later, including while the page is hidden. Added `Tests/js/dailymotion-player.test.js` (7 tests).
+
 ## Dailymotion PiP claim withdrawn (2026-12-31)
 
 Removed Dailymotion from the QuietFeed PiP providers: its video plays in a cross-origin player frame. Updated the parity grid (153 IVP, 1 M) and the capability tests.

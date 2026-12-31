@@ -32,9 +32,9 @@ Check Comments on an iPhone from fullscreen for both available and unavailable v
 
 On iPhone, open Comments from fullscreen, tap Load comments and verify searchable rows appear without reopening the panel. Check Refresh, Show comments on YouTube, a disabled thread and a video change while loading. Earlier device tasks remain pending.
 
-## Dailymotion player bridge (2026-12-31)
+## Dailymotion bridge: verify, then controls (2026-12-31)
 
-The owner gave no choice, so the default web path applies. The SDK stays optional and needs a Player ID. Add `Web/Scripts/DailymotionPlayer.js`, main frame only, using the documented `window.dailymotion.getPlayer()` API. Report content time and duration, playing and ended state, and ad start and end to the existing playback status path. Ad time must never count as watch position, and no ad event may be faked. Wire play/pause, seek ±10 s, mute, speed, quality and subtitles to `WebModel.playerAction` and the mini-player for Dailymotion. Confirm with the owner's OK in the Simulator that a played video appears in Continue Watching. System PiP stays off unless a frame-safe path is designed. Fullscreen gestures need the player frame and a separate design.
+With the owner's OK, run the Simulator. Play a Dailymotion video past a few seconds, then confirm it appears in Discover's Continue Watching and on Home with the right position. If an ad plays, confirm the saved position excludes it. Then add controls through the same SDK: play/pause, seek ±10 s, mute, speed, quality and subtitles. Route them through `WebModel.playerAction` and the mini-player's controls, because `checkMiniVideo` finds no main-frame video for Dailymotion. System PiP and fullscreen gestures stay out of scope (cross-origin frame).
 
 ## iPhone fullscreen queue (2026-12-30)
 

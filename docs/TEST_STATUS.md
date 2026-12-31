@@ -1,5 +1,11 @@
 # Test Status
 
+## Dailymotion playback bridge (2026-12-31)
+
+`dailymotion-player.test.js` passed 7/7, with `bundled-scripts.test.js` passing alongside it (11 total). The related suites (search-media-bridge, playback-metadata, native-ownership, playback-continuity) passed 1483/1484. The one failure, `native-ownership.test.js:561` "queued fullscreen handoff requires its own committed navigation and active playback", also fails without this change: it expects `request.deadline > Date.now` in `restoreQueueFullscreen`, which `HEAD` does not contain (YouTube Up Next work). Xcode build for testing passed.
+
+Live check (RunCodeSnippet, offscreen WKWebView): the shipped script attached to the watch page's player (`players: 1`). Earlier runs found two defects, now fixed: a visibility gate stopped scanning in hidden pages, and `getAllPlayers()` returns promises. The snippet has no window, so playback never started and no events were observed.
+
 ## Dailymotion player structure (2026-12-31)
 
 RunCodeSnippet loaded `https://www.dailymotion.com/video/xc97uz6` in a non-persistent offscreen WKWebView. Only hosts, counts and API key names were read; no page text or account data. Xcode build for testing passed. The three capability and registration tests passed 3/3, and `provider-parity-doc.test.js` passed 4/4.

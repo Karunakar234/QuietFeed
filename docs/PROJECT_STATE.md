@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion playback bridge (2026-12-31)
+
+`Web/Scripts/DailymotionPlayer.js` (main frame, Dailymotion only, installed with the playback bridge) listens to Dailymotion's documented Player SDK and reports content progress through the existing `playbackStatus` message. That should give Dailymotion history and Continue Watching. Nothing is sent while an ad plays (`AD_START` until `AD_END`/`AD_ERROR`, or `adIsPlaying`), so ad time never becomes watch position. Messages carry only status, position, duration and paused, never titles, IDs or URLs. The script only listens and never controls the player. On a live watch page it attached to Dailymotion's player. Events from real playback, and the history row they create, have not been seen yet (that needs the app). Controls (play/pause/seek, mini-player) are not wired yet.
+
 ## Dailymotion player structure (2026-12-31)
 
 An offscreen WKWebView probe of a Dailymotion watch page (iPhone user agent, no account) found no `<video>` in the main document. The player is a cross-origin iframe, `geo.dailymotion.com/player/xtv3w.html`. The main frame exposes Dailymotion's official Player SDK as `window.dailymotion` (`getPlayer`, `getState`, `events`). Its state includes `videoTime`, `videoDuration`, `playerIsPlaying`, `adIsPlaying`, qualities, subtitles and speed. Its events include `AD_START`/`AD_END`, `VIDEO_TIMECHANGE` and `VIDEO_END`. QuietFeed therefore no longer claims system PiP for Dailymotion (parity: M). Playback progress, history and Continue Watching probably never record there, because `PlaybackStatus.js` reads main-frame media; this has not been checked in the app.
