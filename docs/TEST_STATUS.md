@@ -1,5 +1,9 @@
 # Test Status
 
+## Resume label matches the video it opens (2026-12-31)
+
+Full JS suite (`npm test` in Tests/js) passed 2495/2495, 0 skipped. The new `playback-metadata` test "Resume label: a lagging YouTube title or artwork is not saved under the next video" failed against the previous `PlaybackStatus.js` and passes with the fix. `native-ownership.test.js:561` now passes after its assertion was aligned with `request.window.isOpen()`. No Swift changed, so no Xcode build ran. Not verified in the app: whether live mobile YouTube's lag matches this cause, and whether Home's Resume now opens the labelled video after a relaunch.
+
 ## Dailymotion ad servers blocked (2026-12-31)
 
 Xcode build for testing passed. `AdBlockerTests` (2, including the new `dailymotionAdServersAreBlockedOnlyOnDailymotionPages`) and `SkipAdButtonRuleTests` (3) passed 5/5; the console log confirms they ran. JS `rules*`, `search-media-bridge` and `provider-parity-doc` passed 922/922. RunCodeSnippet (offscreen, non-persistent WKWebView, with and without the two blocks): the player loaded in both (`videoDuration` 343, no `playerError`). It has no window, so playback and ads never started: ad removal is UNVERIFIED in the app.

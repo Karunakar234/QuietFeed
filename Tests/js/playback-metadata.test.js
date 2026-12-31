@@ -1075,6 +1075,36 @@ test('QF-160 YouTube with explicitly stale watch Open Graph identity does not pu
   assert.deepEqual([current.title,current.creator,current.thumbnail],['Current video','Current creator','https://img.example/current.jpg']);
 });
 
+test('Resume label: a lagging YouTube title or artwork is not saved under the next video',t=>{
+  // Home's Resume showed one video's title and opened another after the URL changed first.
+  const {w,messages,emit}=metadataPage(t,'https://m.youtube.com/watch?v=one',null,priorPage);
+  emit();
+  assert.deepEqual([messages.at(-1).metadata.title,messages.at(-1).metadata.thumbnail],
+    ['Old track','https://img.example/old.jpg']);
+  w.history.pushState({},'','/watch?v=two');
+  emit();
+  const lagging=messages.at(-1).metadata;
+  assert.equal(lagging.url,'https://m.youtube.com/watch?v=two');
+  assert.deepEqual([lagging.title,lagging.thumbnail],['',''],'the previous video still described the page');
+  w.document.querySelector('meta[property="og:title"]').content='Second video';
+  emit();
+  const titled=messages.at(-1).metadata;
+  assert.deepEqual([titled.title,titled.thumbnail],['Second video',''],'the artwork is withheld until it changes too');
+  w.document.querySelector('meta[property="og:image"]').content='https://img.example/two.jpg';
+  emit();
+  assert.equal(messages.at(-1).metadata.thumbnail,'https://img.example/two.jpg');
+  w.history.pushState({},'','/watch?v=one');
+  emit();
+  assert.deepEqual([messages.at(-1).metadata.title,messages.at(-1).metadata.thumbnail],['',''],
+    'returning to the first video waits for its own details');
+});
+
+test('Resume label: the first described YouTube video keeps its title',t=>{
+  const {messages,emit}=metadataPage(t,'https://m.youtube.com/watch?v=one',null,priorPage);
+  emit();
+  assert.equal(messages.at(-1).metadata.title,'Old track');
+});
+
 test('QF-160 YouTube accepts same explicit watch ID with different host and tracking parameters',t=>{
   const {messages,emit}=metadataPage(t,'https://m.youtube.com/watch?v=one&list=playlist#details',null,
     '<meta property="og:url" content="https://www.youtube.com/watch?v=one&feature=share">'+priorPage);

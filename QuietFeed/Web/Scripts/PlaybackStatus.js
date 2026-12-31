@@ -3,6 +3,8 @@
   window.__quietfeedPlaybackStatus = true;
   var lastTime = 0;
   var lastMetadataSignature = '';
+  // The YouTube video whose title and artwork were last published.
+  var describedVideo = null;
   var lastCompletionPosition = null;
   function validID(id) {
     return !!id && id.length <= 256 && id !== '.' && id !== '..' && /^[\p{L}\p{N}_.-]+$/u.test(id);
@@ -82,6 +84,25 @@
       (stalePage ? '' : document.querySelector('meta[name="author"]')?.content || '');
     // Album is shown only in the transient now-playing state.
     var album = sessionTitle && typeof session.album === 'string' ? session.album.trim().slice(0, 180) : '';
+    // Same-document YouTube navigation changes the URL before the title and
+    // artwork. Without contradicting Open Graph evidence, the previous video's
+    // title could be saved under the new video, so Resume would open a
+    // different video than its label. Withhold a title or artwork that still
+    // belongs to the last video until the page replaces it.
+    if (youtubeHost && !sessionTitle) {
+      var titleKey = youtubeContentKey(location.href);
+      if (titleKey) {
+        // Each field is checked on its own: the title can update before the artwork.
+        if (describedVideo?.key !== titleKey) {
+          describedVideo = { key: titleKey, title: '', thumbnail: '',
+            staleTitle: describedVideo?.title || '', staleThumbnail: describedVideo?.thumbnail || '' };
+        }
+        if (title === describedVideo.staleTitle) title = '';
+        if (thumbnail === describedVideo.staleThumbnail) thumbnail = '';
+        if (title) describedVideo.title = title;
+        if (thumbnail) describedVideo.thumbnail = thumbnail;
+      }
+    }
     var duration = media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0;
     var type = media && media.tagName === 'AUDIO' ? 'audio' : 'video';
     var signature = JSON.stringify([location.href, title, thumbnail, creator, album, Math.round(duration), type]);

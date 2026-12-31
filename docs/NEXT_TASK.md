@@ -1,5 +1,9 @@
 # Next Task
 
+## Resume label after a relaunch (2026-12-31)
+
+In the Simulator or on iPhone, signed in to YouTube, play video A, then open video B from its related list and let it play for a few seconds. Relaunch QuietFeed. Home's Resume and Continue Watching must show B's title and artwork and open B. Repeat with autoplay advancing to B, and with the queue's Play Now. If a mismatch remains, record the history row's title and URL (no account data) before changing anything else.
+
 ## Dailymotion ad servers blocked (2026-12-31)
 
 In the Simulator or on an iPhone, play several Dailymotion videos (including a long one with a mid-roll). Confirm that no ad plays, that content starts without a black screen or stall, and that Continue Watching records content time. If an ad still plays, list the player frame's hosts (as in TEST_STATUS) and add only ad hosts to the Dailymotion `provider_network_blocks`. Never add `geo.dailymotion.com` or the `dmcdn.net` content hosts.

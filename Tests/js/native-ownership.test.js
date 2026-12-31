@@ -560,7 +560,7 @@ test('comment jumps validate the active player before applying a timestamp',()=>
 
 test('queued fullscreen handoff requires its own committed navigation and active playback',()=>{
   const restore=body(webModel,'func restoreQueueFullscreen(', 'func replayEndedYouTubeVideo(');
-  assert.match(restore,/cancelQueueFullscreen\(\)[^]*request.committed[^]*request.deadline > Date.now[^]*webView.url == page[^]*!isPictureInPictureActive[^]*await webView.callAsyncJavaScript/);
+  assert.match(restore,/cancelQueueFullscreen\(\)[^]*request.committed[^]*request.window.isOpen\(\)[^]*webView.url == page[^]*!isPictureInPictureActive[^]*await webView.callAsyncJavaScript/);
   assert.match(webModel,/request.navigation === navigation, request.page == webView.url[^]*queueNavigation\?\.committed = true/);
   assert.match(webModel,/status == "playing", playbackWasPlaying[^]*queuedFullscreenPage = request.page/);
   assert.match(platformScreen,/guard allowsQueuePresentation else [^]*await model.restoreQueueFullscreen\(page\)/);

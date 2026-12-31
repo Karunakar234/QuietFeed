@@ -1,5 +1,9 @@
 # Playback
 
+## History metadata during YouTube navigation (2026-12-31)
+
+`PlaybackStatus.js` remembers the YouTube video whose title and artwork it last sent. After the URL moves to another video, a title or artwork equal to the previous video's is sent empty until the page replaces it (checked per field). The native side already ignores an empty title, so a new history row keeps the platform name until a real title arrives. This complements the existing `og:url` staleness check, which only applies when the page declares a contradicting `og:url`.
+
 ## Portrait and landscape fullscreen alignment (2026-12-31)
 
 InWindowFullscreen measures unzoomed viewport video and transport alignment, restoring offsets on exit. The native header reserves space before measured provider controls for QuietFeed queue autoplay and optional QuietFeedVideoRoutePicker. No recommendation preview. The CSS hides the separate fullscreen drawer while retaining primary controls.
