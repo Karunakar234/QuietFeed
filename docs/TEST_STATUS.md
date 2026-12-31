@@ -1,5 +1,9 @@
 # Test Status
 
+## Cancel Up Next when playback changes (2026-12-31)
+
+653 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Ten new cases include seven reproduced failures, ignored preview events, a fresh completion and bridge failure. git diff --check passed. Native UI and live iPhone playback checks pending.
+
 ## Queue stalls and watch navigation (2026-12-31)
 
 643 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Six new tests cover stalled progress, source changes and returning to a previous watch URL. git diff --check passed. No Swift or iPhone run.

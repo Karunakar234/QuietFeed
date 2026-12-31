@@ -1,5 +1,9 @@
 # Next Task
 
+## Cancel Up Next when playback changes (2026-12-31)
+
+On iPhone, start a two-item fullscreen queue with provider autoplay enabled. Check that Up Next disappears promptly when YouTube starts another video, when replaying and when dragging the timeline. Verify a later completion still offers the next item. Earlier timing, comments and layout checks remain open.
+
 ## Queue stalls and watch navigation (2026-12-31)
 
 On iPhone, check a stalled pre-roll, switching videos during the countdown, and returning through Back. Confirm normal long pre-roll playback still restores once. Run QueueFullscreenWindowTests on an Apple toolchain. Earlier device checks for comments and layout remain open.

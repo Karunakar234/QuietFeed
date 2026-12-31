@@ -2361,3 +2361,69 @@ test('leaving and returning to a watch URL cannot revive a completed queue token
   w.history.replaceState({},'',original);
   assert.equal(w.__quietfeedQueueReady(token),false);
 });
+
+for (const reason of ['autoplay','navigation start','replay','seek','reload','fullscreen exit','PiP']) {
+  test('cancel Up Next immediately without waiting for a new playback status — '+reason,async t=>{
+    const {w,first,second,emit,finish,messages,api}=fullscreenQueueFixture(t);
+    api.enter();
+    const id=finish();
+    assert.ok(id);
+    if(reason==='autoplay') {
+      first.parentElement.appendChild(second);
+      second.paused=false;
+      emit(second,'play');
+      second.paused=true;
+      w.document.body.appendChild(second);
+    }
+    if(reason==='navigation start') w.document.dispatchEvent(new w.Event('yt-navigate-start'));
+    if(reason==='replay') emit(first,'play');
+    if(reason==='seek') emit(first,'seeking');
+    if(reason==='reload') emit(first,'emptied');
+    if(reason==='fullscreen exit') api.exit();
+    if(reason==='PiP') emit(first,'enterpictureinpicture');
+    assert.equal(w.__quietfeedQueueReady(id),false);
+    assert.equal(await w.__quietfeedReplayEnded(id),false);
+    emit(first,'seeking');
+    const notices=messages.filter(m=>m.type==='queueCancelled');
+    assert.deepEqual(JSON.parse(JSON.stringify(notices)),[{type:'queueCancelled',token:id}]);
+  });
+}
+
+test('an unrelated preview or a sibling seek leaves the current countdown alone',t=>{
+  const {w,first,second,emit,finish,messages}=queueFixture(t);
+  const id=finish();
+  first.parentElement.appendChild(second);
+  emit(second,'seeking');
+  second.dataset.preview='true';
+  emit(second,'play');
+  w.document.body.appendChild(second);
+  delete second.dataset.preview;
+  emit(second,'play');
+  assert.equal(w.__quietfeedQueueReady(id),true);
+  assert.equal(messages.some(m=>m.type==='queueCancelled'),false);
+});
+
+test('a cancelled countdown does not suppress a later completion of the same player',t=>{
+  const {w,first,emit,finish,messages}=queueFixture(t);
+  const old=finish();
+  emit(first,'play');
+  first.ended=false;
+  first.currentTime=0;
+  emit(first,'playing');
+  first.currentTime=90;
+  first.ended=true;
+  emit(first,'ended');
+  const next=messages.filter(m=>m.queueCompletion).at(-1).queueCompletion;
+  assert.notEqual(old,next);
+  assert.equal(w.__quietfeedQueueReady(old),false);
+  assert.equal(w.__quietfeedQueueReady(next),true);
+  assert.deepEqual(messages.filter(m=>m.type==='queueCancelled').map(m=>m.token),[old]);
+});
+
+test('an unavailable bridge cannot leave a cancelled completion eligible',t=>{
+  const {w,first,emit,finish}=queueFixture(t);
+  const id=finish();
+  w.webkit.messageHandlers.stillfeed.postMessage=()=>{throw Error('detached');};
+  emit(first,'seeking');
+  assert.equal(w.__quietfeedQueueReady(id),false);
+});

@@ -3490,6 +3490,11 @@ final class WebModel: NSObject {
             guard message.webView === webView, message.frameInfo.isMainFrame else { return }
             airPlayVideoAvailable = isAirPlayVideoPage && (body["available"] as? Bool == true)
             airPlayVideoRouted = airPlayVideoAvailable && (body["routed"] as? Bool == true)
+        case "queueCancelled":
+            // A delayed notice from the previous video cannot cancel a newer countdown.
+            guard platform.id == "youtube", message.webView === webView, message.frameInfo.isMainFrame,
+                  let token = body["token"] as? String, queueCompletion == token else { return }
+            queueCompletion = nil
         case "playbackStatus":
             guard message.webView === webView, message.frameInfo.isMainFrame,
                   let status = body["status"] as? String else { return }

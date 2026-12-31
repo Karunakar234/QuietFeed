@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Cancel Up Next when playback changes (2026-12-31)
+
+Cancel an old Up Next countdown on playback intent before the next video finishes buffering. Match cancellation to its original token.
+
 ## Queue stalls and watch navigation (2026-12-31)
 
 Stop duplicate or stalled playback events from prolonging a queue wait. Cancel stale countdowns and fullscreen returns across same-document video changes.

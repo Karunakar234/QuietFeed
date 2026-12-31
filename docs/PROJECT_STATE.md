@@ -1,5 +1,9 @@
 # Project State
 
+## Cancel Up Next when playback changes (2026-12-31)
+
+The YouTube queue now cancels the matching Up Next countdown as soon as the player starts replay, autoplay, seeking or navigation. Unrelated previews do not cancel it.
+
 ## Queue stalls and watch navigation (2026-12-31)
 
 Pending fullscreen return requires actual pre-roll progress for renewals. A same-document watch video change cancels stale queue actions, including when the previous URL is restored.

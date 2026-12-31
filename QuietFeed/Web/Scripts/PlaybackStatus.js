@@ -166,10 +166,20 @@
   let programmeStarted = false;
   let restoreKey = null;
   let preRollProgress = null;
+  // A play request may buffer, fail or be cancelled before another playing
+  // event arrives. Invalidate the old token first, even if the bridge is gone.
+  function cancelCountdown() {
+    if (!queueEnd) return;
+    const token = queueEnd.id;
+    queueEnd = null;
+    try {
+      window.webkit.messageHandlers.stillfeed.postMessage({type:'queueCancelled', token});
+    } catch (_) { /* Native readiness still checks the revoked token. */ }
+  }
   function revokeQueuePresentation() {
     restoreAllowed = false;
     preRollProgress = null;
-    queueEnd = null;
+    cancelCountdown();
   }
   function checkQueueRoute() {
     if ((restoreAllowed && youtubeContentKey(location.href) !== restoreKey) ||
@@ -232,6 +242,22 @@
     // a presentation, a late native callback must never reopen fullscreen here.
     restoreKey = youtubeContentKey(location.href);
     restoreAllowed = location.pathname === '/watch' && !!restoreKey;
+    // Stop the completed video's countdown without blocking a future
+    // presentation requested by a different queued navigation.
+    document.addEventListener('yt-navigate-start', cancelCountdown, true);
+    document.addEventListener('seeking', e => {
+      if (queueEnd?.owner.deref() === e.target) cancelCountdown();
+    }, true);
+    document.addEventListener('play', e => {
+      if (!queueEnd) return;
+      const owner = queueEnd.owner.deref();
+      const next = e.target;
+      const player = owner?.closest('#movie_player, #player, ytm-player');
+      if (next === owner || (player?.contains(next) && next.tagName === 'VIDEO' &&
+          !markedPreview(next) && !next.closest('[hidden],[inert],[aria-hidden="true"]'))) {
+        cancelCountdown();
+      }
+    }, true);
     window.addEventListener('popstate', checkQueueRoute);
     document.addEventListener('yt-navigate-finish', checkQueueRoute, true);
     for (const event of ['fullscreenchange', 'webkitfullscreenchange', 'webkitbeginfullscreen',
@@ -628,7 +654,7 @@
   ['loadstart', 'emptied', 'ended'].forEach(function (name) {
     document.addEventListener(name, function (e) {
       if (activeMedia?.deref() === e.target && name !== 'ended') {
-        queueEnd = null;
+        cancelCountdown();
         queuePlaying = null;
         preRollProgress = null;
         // Reused elements get a fresh reporting interval and metadata even if

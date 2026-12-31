@@ -1,5 +1,9 @@
 # Playback
 
+## Cancel Up Next when playback changes (2026-12-31)
+
+PlaybackStatus revokes the completion locally before sending queueCancelled with the old token. WebModel clears only a matching YouTube completion from the same main-frame web view. Navigation start, owner seek or replay, same-player autoplay, resource reload and presentation changes can cancel the countdown without a new playbackStatus.
+
 ## Queue stalls and watch navigation (2026-12-31)
 
 The first eligible pre-roll playing event establishes the source and position. Renewals require an increased playhead position for that source. A new source needs another playing event. Watch route changes invalidate the old return and completion, with WKWebView URL observation covering changes that do not start a navigation.
