@@ -159,6 +159,7 @@
   // A completion can authorize one queue countdown. Keep page and media identity
   // in the document. Only an opaque request ID crosses the bridge.
   var queueEnd = null;
+  var queuePlayingSource = null;
   function queueEligible(v) {
     return v?.isConnected && v.tagName === 'VIDEO' && v.ended && !v.error && !v.loop &&
       !v.seeking && v.currentSrc && v.closest('#movie_player, #player, ytm-player') &&
@@ -173,10 +174,25 @@
         other !== v && !other.paused && !other.ended && !other.error);
   }
   if (['m.youtube.com','www.youtube.com','youtube.com'].includes(location.hostname)) {
-    // A change of presentation cancels the countdown, even if the same video re-enters.
-    document.addEventListener('fullscreenchange', () => { queueEnd = null; }, true);
+    // A queued WKNavigation commits a fresh document. Once the user has chosen
+    // a presentation, a late native callback must never reopen fullscreen here.
+    let restoreAllowed = true;
+    function revokeQueuePresentation() {
+      restoreAllowed = false;
+      queueEnd = null;
+    }
+    for (const event of ['fullscreenchange', 'webkitfullscreenchange', 'webkitbeginfullscreen',
+                         'webkitendfullscreen', 'enterpictureinpicture', 'leavepictureinpicture'])
+      document.addEventListener(event, revokeQueuePresentation, true);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) revokeQueuePresentation();
+    }, true);
+    window.addEventListener('pagehide', revokeQueuePresentation);
     window.__quietfeedRestoreQueueFullscreen = function (page) {
+      if (!restoreAllowed) return false;
+      restoreAllowed = false;
       const v = activeMedia?.deref();
+      if (!queuePlayingSource || v?.currentSrc !== queuePlayingSource) return false;
       if (!v || !v.isConnected || v.paused || v.ended || v.error || v.seeking || document.hidden ||
           location.href !== page || location.pathname !== '/watch' || !activeYoutubeKey ||
           youtubeContentKey(page) !== activeYoutubeKey || document.pictureInPictureElement ||
@@ -525,6 +541,8 @@
     if (routeOwnedHost && activeRouteKey === null) activeRouteKey = currentRouteKey;
     try {
       var pageMetadata = metadata(media);
+      if (window.__quietfeedQueueReady && status === 'playing' && !progress && activeMedia?.deref() === media)
+        queuePlayingSource = media.currentSrc;
       var errorCode = status === 'error' ? media.error?.code : 0;
       queueEnd = null;
       if (completion && window.__quietfeedQueueReady && queueEligible(media) && window.crypto?.randomUUID) {
@@ -554,6 +572,7 @@
     document.addEventListener(name, function (e) {
       if (activeMedia?.deref() === e.target && name !== 'ended') {
         queueEnd = null;
+        queuePlayingSource = null;
         // Reused elements get a fresh reporting interval and metadata even if
         // the provider keeps the same page URL and title.
         lastTime = 0;

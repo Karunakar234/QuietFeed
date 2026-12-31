@@ -2150,3 +2150,40 @@ for (const reason of ['playing','paused','modal','ad','stale page','PiP','compet
     assert.equal(plays,0);
   });
 }
+
+for (const change of ['manual exit','restored then exited','PiP round trip','pagehide','background','source replaced','native exit']) {
+  test('late queue restore respects a changed presentation — '+change,t=>{
+    const {w,first,api,emit}=fullscreenQueueFixture(t);
+    const page=w.location.href;
+    if (change==='manual exit') { assert.equal(api.enter(),true); api.exit(); }
+    if (change==='restored then exited') {
+      assert.equal(w.__quietfeedRestoreQueueFullscreen(page),true);
+      api.exit();
+    }
+    if (change==='PiP round trip') {
+      emit(first,'enterpictureinpicture');
+      emit(first,'leavepictureinpicture');
+    }
+    if (change==='pagehide') w.dispatchEvent(new w.Event('pagehide'));
+    if (change==='background') {
+      Object.defineProperty(w.document,'hidden',{value:true,configurable:true});
+      w.document.dispatchEvent(new w.Event('visibilitychange'));
+      Object.defineProperty(w.document,'hidden',{value:false});
+    }
+    if (change==='source replaced') first.currentSrc='blob:replacement';
+    if (change==='native exit') emit(first,'webkitendfullscreen');
+    assert.equal(w.__quietfeedRestoreQueueFullscreen(page),false);
+    assert.equal(api.ownsQueueVideo(first),false);
+  });
+}
+
+test('PiP during a fullscreen countdown revokes the old token even after returning',async t=>{
+  const {w,first,api,finish,emit}=fullscreenQueueFixture(t);
+  api.enter();
+  const token=finish();
+  assert.ok(token);
+  emit(first,'enterpictureinpicture');
+  emit(first,'leavepictureinpicture');
+  assert.equal(w.__quietfeedQueueReady(token),false);
+  assert.equal(await w.__quietfeedReplayEnded(token),false);
+});

@@ -685,7 +685,15 @@ final class WebModel: NSObject {
     @ObservationIgnored private var interruptedPageURL: URL?
     @ObservationIgnored private var audioRecoveryGeneration = 0
     @ObservationIgnored private var isParkedForAudioRecovery = false
-    @ObservationIgnored private var systemAudioInterruptionActive = false
+    @ObservationIgnored private var systemAudioInterruptionActive = false {
+        didSet {
+            // Even a short interruption ends the countdown and any pending return.
+            if systemAudioInterruptionActive {
+                queueCompletion = nil
+                cancelQueueFullscreen()
+            }
+        }
+    }
     @ObservationIgnored private var loadStartedAt: ContinuousClock.Instant?
     @ObservationIgnored private var diagnostics: PlaybackDiagnostics {
         didSet { persistNewestHealthEvent(previous: oldValue) }
@@ -3457,7 +3465,7 @@ final class WebModel: NSObject {
             guard message.webView === webView, message.frameInfo.isMainFrame,
                   let status = body["status"] as? String else { return }
             if platform.id == "youtube" {
-                if status == "paused", let token = body["queueCompletion"] as? String,
+                if !systemAudioInterruptionActive, status == "paused", let token = body["queueCompletion"] as? String,
                    UUID(uuidString: token) != nil {
                     queueCompletion = token
                 } else {

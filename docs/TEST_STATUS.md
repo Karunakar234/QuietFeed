@@ -1,5 +1,9 @@
 # Test Status
 
+## Fullscreen queue cancellation (2026-12-31)
+
+617 passing Node tests across playback-metadata, in-window-fullscreen and fullscreen-presentation. Eight new simulated regressions failed before the fix and passed after it. git diff --check passed. Native audio interruption handling and iPhone transitions remain unverified.
+
 ## YouTube comment availability (2026-12-31)
 
 175 passing Node tests across youtube-comments, in-window-fullscreen and fullscreen-presentation. Disabled and invalidated controls failed before the fix. Same-page Refresh recovery passed in jsdom. git diff --check passed. SwiftUI and live YouTube checks pending.

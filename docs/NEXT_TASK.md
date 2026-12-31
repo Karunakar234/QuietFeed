@@ -1,5 +1,9 @@
 # Next Task
 
+## Fullscreen queue cancellation (2026-12-31)
+
+On iPhone, play a two-video queue. Check uninterrupted automatic fullscreen return, cancel, repeat and manual exit. Interrupt the countdown with a call or PiP, then verify the earlier request stays cancelled. Earlier comments and layout checks remain pending.
+
 ## YouTube comment availability (2026-12-31)
 
 Check Comments on an iPhone from fullscreen for both available and unavailable videos. Verify Refresh, a video change during loading and no repeated tap when YouTube opens a modal. The previous fullscreen device checks remain open.

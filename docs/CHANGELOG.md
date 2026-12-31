@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Fullscreen queue cancellation (2026-12-31)
+
+Prevent delayed queue requests from reopening fullscreen after manual exit, PiP or a page change. Cancel pending queue actions during system audio interruptions.
+
 ## YouTube comment availability (2026-12-31)
 
 Show an unavailable message for disabled comments and prevent taps on busy, replaced or stale comment controls.

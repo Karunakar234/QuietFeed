@@ -1,5 +1,9 @@
 # Project State
 
+## Fullscreen queue cancellation (2026-12-31)
+
+A queued YouTube video gets at most one automatic fullscreen attempt per new document. Leaving fullscreen, switching to PiP or backgrounding cancels stale requests. Audio interruption cancels the native countdown and pending return.
+
 ## YouTube comment availability (2026-12-31)
 
 The YouTube discussion panel recognizes an explicitly disabled thread and offers Refresh. The page script rechecks the video, visible entry and modal state after scrolling.

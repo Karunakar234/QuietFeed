@@ -1,5 +1,9 @@
 # Playback
 
+## Fullscreen queue cancellation (2026-12-31)
+
+The queue restore bridge permits one attempt per freshly navigated YouTube document and checks the source from actual playback. Fullscreen changes, PiP transitions, page hiding or backgrounding revoke restoration and the prior completion token. System audio interruption clears the native token and pending navigation restore. Normal manual fullscreen controls remain independent.
+
 ## YouTube comment availability (2026-12-31)
 
 When no rows are loaded and a unique visible entry explicitly reports disabled, YouTubeComments returns a JSON object with disabled set to true. A read after re-enabling returns an array again. Busy controls and ambiguous targets receive no click. The reveal path revalidates the same entry after scrolling.
