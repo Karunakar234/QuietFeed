@@ -175,7 +175,9 @@ struct PlatformPlaybackCapabilities: Equatable, Sendable {
                          externalControls: .providerControlled, airPlay: .providerControlled,
                          restoration: .providerControlled)
         case let service where streamingVideoIDs.contains(service):
-            let supportsPiP = ["twitch", "tubi", "pluto_tv", "dailymotion"].contains(service)
+            // Dailymotion plays in a cross-origin player frame (geo.dailymotion.com, seen 2026-12-31), out of reach
+            // of the main-frame PiP request, so QuietFeed does not offer system PiP there.
+            let supportsPiP = ["twitch", "tubi", "pluto_tv"].contains(service)
             return .init(inlinePlayback: .providerControlled, fullscreen: .providerControlled,
                          inAppMiniPlayer: .providerControlled,
                          pictureInPicture: supportsPiP ? .providerControlled : .unavailable,

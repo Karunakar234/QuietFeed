@@ -41,7 +41,7 @@ import UIKit
         for platform in platforms {
             let availability = PlatformCapabilities(platform: platform, filterCount: 0)
                 .features.first { $0.title == "Picture in Picture" }?.availability
-            let expected: PlatformCapabilities.Availability = ["youtube", "youtube_music", "twitch", "tubi", "pluto_tv", "dailymotion"].contains(platform.id) ? .dependsOnSite : .unavailable
+            let expected: PlatformCapabilities.Availability = ["youtube", "youtube_music", "twitch", "tubi", "pluto_tv"].contains(platform.id) ? .dependsOnSite : .unavailable
             #expect(availability == expected, "Unexpected Picture in Picture claim for \(platform.id)")
         }
         #endif

@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion player structure (2026-12-31)
+
+An offscreen WKWebView probe of a Dailymotion watch page (iPhone user agent, no account) found no `<video>` in the main document. The player is a cross-origin iframe, `geo.dailymotion.com/player/xtv3w.html`. The main frame exposes Dailymotion's official Player SDK as `window.dailymotion` (`getPlayer`, `getState`, `events`). Its state includes `videoTime`, `videoDuration`, `playerIsPlaying`, `adIsPlaying`, qualities, subtitles and speed. Its events include `AD_START`/`AD_END`, `VIDEO_TIMECHANGE` and `VIDEO_END`. QuietFeed therefore no longer claims system PiP for Dailymotion (parity: M). Playback progress, history and Continue Watching probably never record there, because `PlaybackStatus.js` reads main-frame media; this has not been checked in the app.
+
 ## Dailymotion Discover keeps its rows (2026-12-31)
 
 `PlatformScreen` owns one `DailymotionHomeFeed` per Dailymotion screen. Reopening Discover within 10 minutes shows the loaded rows without fetching. A failed, unfinished or cancelled load, Refresh, pull-to-refresh, or coming back online fetches again. Not checked in the Simulator.

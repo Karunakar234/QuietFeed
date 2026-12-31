@@ -1,5 +1,9 @@
 # Test Status
 
+## Dailymotion player structure (2026-12-31)
+
+RunCodeSnippet loaded `https://www.dailymotion.com/video/xc97uz6` in a non-persistent offscreen WKWebView. Only hosts, counts and API key names were read; no page text or account data. Xcode build for testing passed. The three capability and registration tests passed 3/3, and `provider-parity-doc.test.js` passed 4/4.
+
 ## Dailymotion Discover keeps its rows (2026-12-31)
 
 Xcode build for testing passed. The Dailymotion Home, Search and Catalog suites passed 25/25, including the 2 new freshness tests, and the console log confirms they ran. No Simulator run.

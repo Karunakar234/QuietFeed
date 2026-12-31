@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion PiP claim withdrawn (2026-12-31)
+
+Removed Dailymotion from the QuietFeed PiP providers: its video plays in a cross-origin player frame. Updated the parity grid (153 IVP, 1 M) and the capability tests.
+
 ## Dailymotion Discover keeps its rows (2026-12-31)
 
 Added `DailymotionHomeFeed.loadedAt`, `freshness` (600 s) and `needsReload(at:)`. `DailymotionHomeScreen` now takes the feed from `PlatformScreen`. Added 2 tests.
