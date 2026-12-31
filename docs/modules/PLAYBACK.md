@@ -1,5 +1,9 @@
 # Playback
 
+## Confirm queue playback before fullscreen return (2026-12-31)
+
+PlaybackStatus reports queueFullscreenReady only for an eligible playing event. WebModel requires this flag before scheduling the single restoration attempt. The document retains the media source, watch key and weak player identity for completion checks. No source URL is sent to Swift.
+
 ## Fullscreen queue cancellation (2026-12-31)
 
 The queue restore bridge permits one attempt per freshly navigated YouTube document and checks the source from actual playback. Fullscreen changes, PiP transitions, page hiding or backgrounding revoke restoration and the prior completion token. System audio interruption clears the native token and pending navigation restore. Normal manual fullscreen controls remain independent.

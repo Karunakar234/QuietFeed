@@ -3482,7 +3482,9 @@ final class WebModel: NSObject {
             if let request = queueNavigation, request.committed {
                 if request.deadline <= Date.now || webView.url != request.page || status == "error" {
                     cancelQueueFullscreen()
-                } else if status == "playing", playbackWasPlaying {
+                } else if status == "playing", playbackWasPlaying,
+                          body["queueFullscreenReady"] as? Bool == true {
+                    // The first timeupdate or pre-roll must not spend the one fullscreen attempt.
                     queuedFullscreenPage = request.page
                 }
             }

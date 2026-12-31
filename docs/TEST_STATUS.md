@@ -1,5 +1,9 @@
 # Test Status
 
+## Confirm queue playback before fullscreen return (2026-12-31)
+
+627 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Ten new cases cover readiness, changed media and secondary players. git diff --check passed. Swift and live iPhone playback remain unverified.
+
 ## Fullscreen queue cancellation (2026-12-31)
 
 617 passing Node tests across playback-metadata, in-window-fullscreen and fullscreen-presentation. Eight new simulated regressions failed before the fix and passed after it. git diff --check passed. Native audio interruption handling and iPhone transitions remain unverified.

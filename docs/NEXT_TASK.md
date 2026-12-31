@@ -1,5 +1,9 @@
 # Next Task
 
+## Confirm queue playback before fullscreen return (2026-12-31)
+
+On iPhone, verify a queued video with pre-roll returns to fullscreen on content playback within the existing 15-second window. Test source replacement and repeat. Keep the earlier device checks for manual exit, interruption, PiP, comments and layout open.
+
 ## Fullscreen queue cancellation (2026-12-31)
 
 On iPhone, play a two-video queue. Check uninterrupted automatic fullscreen return, cancel, repeat and manual exit. Interrupt the countdown with a call or PiP, then verify the earlier request stays cancelled. Earlier comments and layout checks remain pending.

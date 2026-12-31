@@ -159,19 +159,36 @@
   // A completion can authorize one queue countdown. Keep page and media identity
   // in the document. Only an opaque request ID crosses the bridge.
   var queueEnd = null;
-  var queuePlayingSource = null;
+  // Keep the media URL in this document. Progress alone cannot prove a new
+  // source started, even when YouTube reuses the same element and watch URL.
+  var queuePlaying = null;
+  function matchesQueuePlayback(v) {
+    return !!queuePlaying && queuePlaying.owner === activeMedia &&
+      queuePlaying.source === v?.currentSrc && queuePlaying.key === activeYoutubeKey;
+  }
+  function queuePlayer(v) {
+    return v?.isConnected && v.tagName === 'VIDEO' && v.currentSrc &&
+      v.closest('#movie_player, #player, ytm-player') &&
+      location.pathname === '/watch' && activeYoutubeKey && !markedPreview(v) &&
+      !v.closest('.ad-showing,.ad-interrupting');
+  }
+  function competingPlayback(v) {
+    return Array.from(document.querySelectorAll('video,audio')).some(other =>
+      other !== v && !other.paused && !other.ended && !other.error);
+  }
   function queueEligible(v) {
-    return v?.isConnected && v.tagName === 'VIDEO' && v.ended && !v.error && !v.loop &&
-      !v.seeking && v.currentSrc && v.closest('#movie_player, #player, ytm-player') &&
-      Number.isFinite(v.duration) && v.duration > 0 &&
-      Math.abs(v.duration - v.currentTime) <= 1 && location.pathname === '/watch' &&
-      activeYoutubeKey && youtubeContentKey(location.href) === activeYoutubeKey &&
-      !v.closest('.ad-showing,.ad-interrupting,.ytp-live') && !markedPreview(v) &&
-      !document.pictureInPictureElement && (!document.fullscreenElement ||
+    return matchesQueuePlayback(v) && queuePlayer(v) && v.ended && !v.error && !v.loop &&
+      !v.seeking && Number.isFinite(v.duration) && v.duration > 0 &&
+      Math.abs(v.duration - v.currentTime) <= 1 && youtubeContentKey(location.href) === activeYoutubeKey &&
+      !v.closest('.ytp-live') && !document.pictureInPictureElement && (!document.fullscreenElement ||
         window.__quietfeedInWindowFullscreen?.ownsQueueVideo?.(v) === true) &&
-      !shownModal() &&
-      !Array.from(document.querySelectorAll('video,audio')).some(other =>
-        other !== v && !other.paused && !other.ended && !other.error);
+      !shownModal() && !competingPlayback(v);
+  }
+  function canRestoreQueue(v) {
+    return matchesQueuePlayback(v) && queuePlayer(v) && !v.paused && !v.ended && !v.error &&
+      !v.seeking && !document.hidden && youtubeContentKey(location.href) === activeYoutubeKey &&
+      !document.pictureInPictureElement && !document.fullscreenElement && !shownModal() &&
+      !competingPlayback(v);
   }
   if (['m.youtube.com','www.youtube.com','youtube.com'].includes(location.hostname)) {
     // A queued WKNavigation commits a fresh document. Once the user has chosen
@@ -192,14 +209,7 @@
       if (!restoreAllowed) return false;
       restoreAllowed = false;
       const v = activeMedia?.deref();
-      if (!queuePlayingSource || v?.currentSrc !== queuePlayingSource) return false;
-      if (!v || !v.isConnected || v.paused || v.ended || v.error || v.seeking || document.hidden ||
-          location.href !== page || location.pathname !== '/watch' || !activeYoutubeKey ||
-          youtubeContentKey(page) !== activeYoutubeKey || document.pictureInPictureElement ||
-          document.fullscreenElement || shownModal() || markedPreview(v) ||
-          v.closest('.ad-showing,.ad-interrupting') ||
-          Array.from(document.querySelectorAll('video,audio')).some(other =>
-            other !== v && !other.paused && !other.ended && !other.error)) return false;
+      if (location.href !== page || !canRestoreQueue(v)) return false;
       return window.__quietfeedInWindowFullscreen?.enterQueuedVideo?.(v) === true;
     };
     window.__quietfeedQueueReady = function (id) {
@@ -541,8 +551,12 @@
     if (routeOwnedHost && activeRouteKey === null) activeRouteKey = currentRouteKey;
     try {
       var pageMetadata = metadata(media);
-      if (window.__quietfeedQueueReady && status === 'playing' && !progress && activeMedia?.deref() === media)
-        queuePlayingSource = media.currentSrc;
+      var queueFullscreenReady = false;
+      if (window.__quietfeedQueueReady && status === 'playing' && !progress && activeMedia?.deref() === media) {
+        queuePlaying = queuePlayer(media) && !media.paused && !media.error && !media.ended
+          ? {owner: activeMedia, source: media.currentSrc, key: activeYoutubeKey} : null;
+        queueFullscreenReady = window.__qfInWindowVideo === true && canRestoreQueue(media);
+      }
       var errorCode = status === 'error' ? media.error?.code : 0;
       queueEnd = null;
       if (completion && window.__quietfeedQueueReady && queueEligible(media) && window.crypto?.randomUUID) {
@@ -550,6 +564,7 @@
       }
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'playbackStatus', status: status,
+        ...(queueFullscreenReady ? {queueFullscreenReady:true} : {}),
         ...(queueEnd ? {queueCompletion:queueEnd.id} : {}),
         position: media && isFinite(media.currentTime) ? media.currentTime : 0,
         duration: media && isFinite(media.duration) && media.duration > 0 ? media.duration : 0,
@@ -572,7 +587,7 @@
     document.addEventListener(name, function (e) {
       if (activeMedia?.deref() === e.target && name !== 'ended') {
         queueEnd = null;
-        queuePlayingSource = null;
+        queuePlaying = null;
         // Reused elements get a fresh reporting interval and metadata even if
         // the provider keeps the same page URL and title.
         lastTime = 0;

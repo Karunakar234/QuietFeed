@@ -2187,3 +2187,53 @@ test('PiP during a fullscreen countdown revokes the old token even after returni
   assert.equal(w.__quietfeedQueueReady(token),false);
   assert.equal(await w.__quietfeedReplayEnded(token),false);
 });
+
+for (const stage of ['progress','pre-roll','no source','another player','preview']) {
+  test('queued fullscreen waits for the main playing event after '+stage,t=>{
+    const {w,first,second,emit,messages,api}=fullscreenQueueFixture(t);
+    messages.length=0;
+    if(stage==='pre-roll') first.parentElement.classList.add('ad-showing');
+    if(stage==='no source') first.currentSrc='';
+    if(stage==='another player') second.paused=false;
+    if(stage==='preview') first.dataset.preview='true';
+    emit(first,stage==='progress'?'timeupdate':'playing');
+    assert.equal(messages.some(m=>m.queueFullscreenReady),false);
+    first.parentElement.classList.remove('ad-showing');
+    second.paused=true;
+    delete first.dataset.preview;
+    first.currentSrc='blob:programme';
+    emit(first,'playing');
+    const ready=messages.filter(m=>m.queueFullscreenReady===true);
+    assert.equal(ready.length,1);
+    assert.equal(JSON.stringify(ready).includes('blob:programme'),false);
+    assert.equal(w.__quietfeedRestoreQueueFullscreen(w.location.href),true);
+    assert.equal(api.ownsQueueVideo(first),true);
+  });
+}
+
+for (const reason of ['source swap','reload','pre-roll','preview']) {
+  test('an ended event needs matching programme playback before countdown — '+reason,t=>{
+    const {first,emit,finish}=queueFixture(t);
+    if(reason==='source swap') first.currentSrc='blob:replacement';
+    if(reason==='reload') emit(first,'loadstart');
+    if(reason==='pre-roll') first.parentElement.classList.add('ad-showing');
+    if(reason==='preview') first.dataset.preview='true';
+    if(reason==='pre-roll'||reason==='preview') emit(first,'playing');
+    first.parentElement.classList.remove('ad-showing');
+    delete first.dataset.preview;
+    assert.equal(finish(),undefined);
+    first.ended=false;
+    first.currentTime=1;
+    emit(first,'playing');
+    assert.ok(finish());
+  });
+}
+
+test('a secondary embedded player cannot request fullscreen or start the main queue',t=>{
+  const {first,emit,finish,messages}=fullscreenQueueFixture(t);
+  first.parentElement.removeAttribute('id');
+  messages.length=0;
+  emit(first,'playing');
+  assert.equal(messages.some(m=>m.queueFullscreenReady),false);
+  assert.equal(finish(),undefined);
+});

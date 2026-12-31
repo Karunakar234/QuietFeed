@@ -1,5 +1,9 @@
 # Project State
 
+## Confirm queue playback before fullscreen return (2026-12-31)
+
+YouTube queue fullscreen return waits for confirmed playback in the watch player. Progress, previews and marked pre-rolls cannot request a return. Countdown requires the source and player that actually played.
+
 ## Fullscreen queue cancellation (2026-12-31)
 
 A queued YouTube video gets at most one automatic fullscreen attempt per new document. Leaving fullscreen, switching to PiP or backgrounding cancels stale requests. Audio interruption cancels the native countdown and pending return.

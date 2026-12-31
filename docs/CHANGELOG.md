@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Confirm queue playback before fullscreen return (2026-12-31)
+
+Keep progress and preview events from consuming the fullscreen return attempt. Reject queue completion for a reloaded or replaced source until playback is confirmed.
+
 ## Fullscreen queue cancellation (2026-12-31)
 
 Prevent delayed queue requests from reopening fullscreen after manual exit, PiP or a page change. Cancel pending queue actions during system audio interruptions.
