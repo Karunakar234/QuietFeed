@@ -6,7 +6,7 @@ In the Simulator or on iPhone, signed in to YouTube, play video A, then open vid
 
 ## Dailymotion ad servers blocked (2026-12-31)
 
-In the Simulator or on an iPhone, play several Dailymotion videos (including a long one with a mid-roll). Confirm that no ad plays, that content starts without a black screen or stall, and that Continue Watching records content time. If an ad still plays, list the player frame's hosts (as in TEST_STATUS) and add only ad hosts to the Dailymotion `provider_network_blocks`. Never add `geo.dailymotion.com` or the `dmcdn.net` content hosts.
+Ad removal is verified in a windowed WebView (TEST_STATUS). In the app (Simulator or iPhone), play a Dailymotion video for a minute. Confirm it starts without an ad, black screen or stall, and that Home's Continue Watching shows it at the content position. If an ad still plays, list the player frame's hosts and add only ad hosts to the Dailymotion `provider_network_blocks`. Never add `geo.dailymotion.com` or the `dmcdn.net` content hosts.
 
 ## Portrait and landscape fullscreen alignment (2026-12-31)
 

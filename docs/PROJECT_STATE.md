@@ -4,6 +4,10 @@
 
 YouTube history no longer pairs the next video's URL with the previous video's title or artwork during same-document navigation, the likely cause of Home's Resume opening a different video than its label. Rows already saved with a wrong title correct themselves the next time that video reports its own title. A new video whose title is exactly the previous video's keeps the platform name until it changes. Not checked in the app yet.
 
+## Dailymotion ad blocking verified in a WebView (2026-12-31)
+
+In a windowed WebView, Dailymotion played no ads with the blocks: before, one or two pre-rolls played. Content started at once and seeking worked. Still to check in the app: playback and Continue Watching.
+
 ## Dailymotion ad servers blocked (2026-12-31)
 
 Dailymotion player ads are now blocked at the network level, but only on Dailymotion pages. Built and unit-tested; an offscreen WebView with the blocks still loaded the player (duration read, no player error). Not yet confirmed in the app that ads stop and content plays.

@@ -4,6 +4,10 @@
 
 `PlaybackStatus.js` no longer saves the previous YouTube video's title or artwork under the next video when YouTube changes the URL before updating those details. Each field is withheld until the page replaces it, then sent normally. This is the likely cause of Home's Resume showing one title and opening another (Simulator observation, 2026-12-30). Also aligned the stale `native-ownership` assertion with the bounded queue window from `1f96a14`.
 
+## Dailymotion ad blocking verified in a WebView (2026-12-31)
+
+Verified in a windowed WebView on three videos: the blocks remove Dailymotion pre-rolls, content still plays, seeking works and no mid-roll appeared.
+
 ## Dailymotion ad servers blocked (2026-12-31)
 
 On owner request ("still ads are coming"), added `provider_network_blocks` to rules.json (`ProviderNetworkBlock` in `RuleSet`). `AdBlocker` emits these blocks with `if-top-url` set to the provider's own allowed hosts. For Dailymotion it now blocks `dmxleo.dailymotion.com` (its ad server) and `imasdk.googleapis.com` (Google IMA), but only on Dailymotion pages, so other providers keep IMA. Validation now also covers scoped blocks.

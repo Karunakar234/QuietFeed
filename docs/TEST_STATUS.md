@@ -4,6 +4,15 @@
 
 Full JS suite (`npm test` in Tests/js) passed 2495/2495, 0 skipped. The new `playback-metadata` test "Resume label: a lagging YouTube title or artwork is not saved under the next video" failed against the previous `PlaybackStatus.js` and passes with the fix. `native-ownership.test.js:561` now passes after its assertion was aligned with `request.window.isOpen()`. No Swift changed, so no Xcode build ran. Not verified in the app: whether live mobile YouTube's lag matches this cause, and whether Home's Resume now opens the labelled video after a relaunch.
 
+## Dailymotion ad blocking verified in a WebView (2026-12-31)
+
+RunCodeSnippet, non-persistent WKWebView attached to a window, muted, the same two `if-top-url` blocks written by hand (equal to what `AdBlocker` emits). Only player state and SDK event names were read.
+- `xc97uz6`, no blocks: one ad played (`AD_START` → `AD_END`); content started after about 30 s. With the blocks: no ad events; content played from 14 s to 45 s, no player error.
+- `xc9vn22` (60 min), no blocks: two pre-rolls, so content started after about 70 s. With the blocks: only `VIDEO_START`; content played 14 → 39 s; after a seek to 1900 s it played 1908 → 1942 s, with no mid-roll and no error.
+- `xca0sf6` (21 min) with the blocks: no ad events; content played normally.
+
+Not covered: the app's own page (`WebModel`), Continue Watching from `DailymotionPlayer.js` during real playback, and a mid-roll reached by playing rather than seeking.
+
 ## Dailymotion ad servers blocked (2026-12-31)
 
 Xcode build for testing passed. `AdBlockerTests` (2, including the new `dailymotionAdServersAreBlockedOnlyOnDailymotionPages`) and `SkipAdButtonRuleTests` (3) passed 5/5; the console log confirms they ran. JS `rules*`, `search-media-bridge` and `provider-parity-doc` passed 922/922. RunCodeSnippet (offscreen, non-persistent WKWebView, with and without the two blocks): the player loaded in both (`videoDuration` 343, no `playerError`). It has no window, so playback and ads never started: ad removal is UNVERIFIED in the app.
