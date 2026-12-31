@@ -1,5 +1,9 @@
 # Test Status
 
+## Portrait and landscape fullscreen alignment (2026-12-31)
+
+659 passing Node tests across in-window-fullscreen, fullscreen-presentation and playback-metadata. New jsdom tests simulate rotation offsets, check drawer scope and verify owner handles. git diff --check passed. Swift tests, live provider and iPhone visuals remain unverified.
+
 ## Dailymotion playback bridge (2026-12-31)
 
 `dailymotion-player.test.js` passed 7/7, with `bundled-scripts.test.js` passing alongside it (11 total). The related suites (search-media-bridge, playback-metadata, native-ownership, playback-continuity) passed 1483/1484. The one failure, `native-ownership.test.js:561` "queued fullscreen handoff requires its own committed navigation and active playback", also fails without this change: it expects `request.deadline > Date.now` in `restoreQueueFullscreen`, which `HEAD` does not contain (YouTube Up Next work). Xcode build for testing passed.

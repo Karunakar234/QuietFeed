@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Portrait and landscape fullscreen alignment (2026-12-31)
+
+Adjusted YouTube fullscreen margins, action sizes, title width and timeline spacing from portrait and landscape references. Added queue autoplay and supported AirPlay controls. Hide the fullscreen recommendation strip.
+
 ## Dailymotion playback bridge (2026-12-31)
 
 Added `DailymotionPlayer.js`, installed by `WebModel` for Dailymotion. It maps SDK events to `playbackStatus` (playing, paused, ended, error, throttled progress) and suppresses ad time. It attaches to players created later, including while the page is hidden. Added `Tests/js/dailymotion-player.test.js` (7 tests).

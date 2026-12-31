@@ -259,6 +259,17 @@ struct FullscreenInfoTests {
         return value
     }
 
+    @Test func fullscreenExtrasRespectTheMeasuredTopRowAndRotation() throws {
+        let portrait = try #require(FullscreenInfo(body(["viewportWidth": 390.0, "height": 844.0,
+            "topControlLeft": 288.0, "topControlY": 72.0, "topBand": 94.0]), currentPage: page))
+        #expect(portrait.headerAnchor(width: 390, controlsWidth: 96) == CGPoint(x: 192, y: 72))
+        #expect(portrait.headerAnchor(width: 844, controlsWidth: 96) == nil)
+        let wide = try #require(FullscreenInfo(body(["viewportWidth": 844.0, "topControlLeft": 694.0,
+            "topControlY": 21.0]), currentPage: page))
+        #expect(wide.headerAnchor(width: 844, controlsWidth: 52) == CGPoint(x: 642, y: 22))
+        #expect(try #require(FullscreenInfo(body(), currentPage: page)).headerAnchor(width: 844, controlsWidth: 52) == nil)
+    }
+
     @Test func landscapeHeaderEndsBeforeTheProviderTopRow() throws {
         func available(_ left: Double, width: CGFloat = 880) throws -> CGFloat? {
             let data = body(["viewportWidth": 880.0, "topControlLeft": left])

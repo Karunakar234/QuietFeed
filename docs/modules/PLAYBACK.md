@@ -1,5 +1,9 @@
 # Playback
 
+## Portrait and landscape fullscreen alignment (2026-12-31)
+
+InWindowFullscreen measures unzoomed viewport video and transport alignment, restoring offsets on exit. The native header reserves space before measured provider controls for QuietFeed queue autoplay and optional QuietFeedVideoRoutePicker. No recommendation preview. The CSS hides the separate fullscreen drawer while retaining primary controls.
+
 ## Up Next and fullscreen scrubbing (2026-12-31)
 
 FullscreenPresentation sends a payload-free quietfeed-timeline-press event on the shared in-window player for primary seek input. PlaybackStatus revokes the matching token before the provider emits seeking. WebModel also clears pending completion and ignores new completion while the presentation reports a seek.

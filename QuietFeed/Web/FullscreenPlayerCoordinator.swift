@@ -81,6 +81,7 @@ struct FullscreenInfo: Equatable {
     /// Clear space between QuietFeed's header and the first control of YouTube's top row.
     static let rowGap: CGFloat = 12
     private var topControlLeft: CGFloat?
+    private var topControlY: CGFloat?
     private var viewportWidth: CGFloat?
     /// Left edge of the provider's leftmost visible control, so QuietFeed's rows share its margin.
     var margin: CGFloat?
@@ -143,10 +144,13 @@ struct FullscreenInfo: Equatable {
            let rate = body["rate"] as? Double, rate.isFinite {
             stats = "\(pixels[0]) × \(pixels[1]) · " + String(format: "%.2g×", rate)
         }
-        if let width = body["viewportWidth"] as? Double, width.isFinite, width > height,
+        if let width = body["viewportWidth"] as? Double, width.isFinite, width > 0,
            let left = body["topControlLeft"] as? Double, left.isFinite, (0...width).contains(left) {
             viewportWidth = CGFloat(width)
             topControlLeft = CGFloat(left)
+            if let y = body["topControlY"] as? Double, y.isFinite, y >= 0, y <= top {
+                topControlY = CGFloat(y)
+            }
             if let margin = body["margin"] as? Double, margin.isFinite, margin >= 0, margin < width / 4 {
                 self.margin = CGFloat(margin)
             }
@@ -157,6 +161,15 @@ struct FullscreenInfo: Equatable {
             actions = PageActions(like: row["like"] as? Bool, dislike: row["dislike"] as? Bool,
                                   save: row["save"] as? Bool == true)
         }
+    }
+
+    /// Anchor extra controls to the measured provider row. During rotation wait
+    /// for the next viewport sample so they never cover CC or Settings.
+    func headerAnchor(width: CGFloat, controlsWidth: CGFloat) -> CGPoint? {
+        guard let left = topControlLeft, let y = topControlY, let viewportWidth,
+              abs(width - viewportWidth) <= 2, left >= width / 2,
+              left >= controlsWidth + Self.rowGap else { return nil }
+        return CGPoint(x: left - controlsWidth, y: max(22, y))
     }
 
     /// Landscape header width in YouTube's top strip: from QuietFeed's leading margin to a clear gap
@@ -754,6 +767,8 @@ struct FullscreenInfoOverlay: View {
     let coordinator: FullscreenPlayerCoordinator
     let isLandscape: Bool
     let destinations: [FullscreenDestination]
+    @Binding var queueAutoplay: Bool
+    let offersAirPlay: Bool
     /// QuietFeed's comments panel for this watch page, when it has one.
     var onComments: (() -> Void)?
     /// The watch page to share, when it can be shared.
@@ -767,13 +782,26 @@ struct FullscreenInfoOverlay: View {
                 FullscreenTools(coordinator: coordinator, destinations: destinations, shareURL: isLandscape ? nil : shareURL)
             } else if let info = coordinator.info {
                 GeometryReader { area in
-                    let leading = isLandscape ? max(Space.s8, info.margin ?? Space.s48) : 26
-                    let shared = isLandscape ? info.headerWidth(width: area.size.width, leading: leading) : nil
-                    let rowWidth = shared ?? (isLandscape ? area.size.width * 0.58 : max(0, area.size.width - leading - Space.s8))
+                    let width = area.size.width
+                    let leading: CGFloat = isLandscape ? min(88, width * 0.075) : 28
+                    let extraWidth: CGFloat = offersAirPlay ? 96 : 52
+                    let anchor = info.headerAnchor(width: width, controlsWidth: extraWidth)
+                    let available = info.headerWidth(width: width, leading: leading)
+                    let reserved = anchor == nil ? 0 : extraWidth
+                    let shared = isLandscape ? available.map { $0 - reserved }.flatMap { $0 >= 160 ? $0 : nil } : nil
+                    let rowWidth = isLandscape ? min(shared ?? width * 0.58, width * 0.58) : max(0, width - leading - Space.s8)
                     ZStack(alignment: .topLeading) {
+                        LinearGradient(colors: [.black.opacity(0.4), .black.opacity(0.16), .black.opacity(0.32)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        if let anchor {
+                            headerControls
+                                .offset(x: anchor.x, y: anchor.y - 22)
+                        }
                         topRow(info, maxWidth: rowWidth)
                             .frame(width: rowWidth, height: shared == nil ? nil : info.topBand, alignment: .leading)
-                            .padding(.top, shared == nil ? info.topBand + (isLandscape ? Space.s8 : Space.s4) : 0)
+                            .padding(.top, shared == nil ? info.topBand + (isLandscape ? Space.s8 : 0) : Space.s4)
                             .padding(.leading, leading)
                             .allowsHitTesting(false)
                         if let target = coordinator.undoTarget {
@@ -795,8 +823,8 @@ struct FullscreenInfoOverlay: View {
                         // Matches the reserved space in InWindowFullscreen.js. Keep hit targets
                         // below the timeline even while the provider is measuring its controls.
                         actionBar(info.actions)
-                            .padding(.leading, isLandscape ? leading : 6)
-                            .padding(.bottom, isLandscape ? 12 : 24)
+                            .padding(.leading, isLandscape ? min(96, width * 0.085) : 6)
+                            .padding(.bottom, isLandscape ? 12 : 28)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     }
                 }
@@ -812,12 +840,40 @@ struct FullscreenInfoOverlay: View {
         }
     }
 
+    private var headerControls: some View {
+        HStack(spacing: 0) {
+            Button {
+                queueAutoplay.toggle()
+            } label: {
+                Capsule()
+                    .fill(.white.opacity(0.34))
+                    .frame(width: 36, height: 20)
+                    .overlay(alignment: queueAutoplay ? .trailing : .leading) {
+                        Image(systemName: queueAutoplay ? "play.fill" : "pause.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.black)
+                            .frame(width: 20, height: 20)
+                            .background(.white, in: Circle())
+                    }
+                    .frame(width: 52, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Autoplay queued videos")
+            .accessibilityValue(queueAutoplay ? "On" : "Off")
+            .accessibilityHint("Plays the next video in your QuietFeed queue.")
+            if offersAirPlay {
+                QuietFeedVideoRoutePicker().frame(width: 44, height: 44)
+            }
+        }
+    }
+
     /// YouTube-style header: bold title with the channel underneath, plain text over the video's own
     /// top scrim. QuietFeed's extras live in the ••• panel instead of buttons here.
     @ViewBuilder
     private func topRow(_ info: FullscreenInfo, maxWidth: CGFloat) -> some View {
         if maxWidth > 120 && (info.title != nil || info.channel != nil) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 if let title = info.title {
                     Text(title).font(.headline.weight(.bold)).lineLimit(1)
                 }
@@ -870,8 +926,8 @@ struct FullscreenInfoOverlay: View {
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
-                .frame(width: Layout.minTap, height: Layout.minTap)
+                .font(.system(size: 20, weight: .medium))
+                .frame(width: isLandscape ? 48 : 46, height: 46)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

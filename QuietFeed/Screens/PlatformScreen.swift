@@ -716,6 +716,8 @@ struct PlatformScreen: View {
                             FullscreenInfoOverlay(coordinator: fullscreenPlayer,
                                                   isLandscape: geo.size.width > geo.size.height,
                                                   destinations: fullscreenDestinations(for: model),
+                                                  queueAutoplay: $autoAdvanceQueue,
+                                                  offersAirPlay: canOfferAirPlay,
                                                   // The discussion panel reads the inline watch page.
                                                   onComments: shareTarget == nil ? nil : {
                                                       let page = model.currentURL
@@ -4560,7 +4562,7 @@ private struct MusicDockSurface: ViewModifier {
 #if os(iOS) && canImport(AVKit)
 /// Apple's route picker presents only OS-discovered destinations. Never choose
 /// a receiver for the user or override a provider or vehicle restriction.
-private struct QuietFeedVideoRoutePicker: UIViewRepresentable {
+struct QuietFeedVideoRoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let picker = AVRoutePickerView()
         picker.prioritizesVideoDevices = true

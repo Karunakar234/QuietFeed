@@ -1,5 +1,9 @@
 # Next Task
 
+## Portrait and landscape fullscreen alignment (2026-12-31)
+
+Compare iPhone portrait and landscape against the Dec 31 references. Confirm centered picture and transport, seek hit area above the capsule, no recommendations, correct channel handle and header controls, rotation and pinch. Check the Swift header anchor test. Prior device checks remain outstanding.
+
 ## Up Next and fullscreen scrubbing (2026-12-31)
 
 On iPhone, press and hold the fullscreen timeline during the last second of Up Next. Check that the countdown disappears, the drag stays with the player, and a later genuine completion starts a fresh countdown. Verify the case where playback ends during an existing drag. Earlier timing, comments and layout checks remain open.

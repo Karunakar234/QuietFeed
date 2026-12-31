@@ -32,13 +32,15 @@
         box-sizing: border-box !important;
         padding-block: 0 !important;
         border-top: 0 solid transparent !important;
-        border-bottom: 68px solid transparent !important;
-        border-bottom-width: calc(56px + max(env(safe-area-inset-bottom, 0px), 12px)) !important;
+        border-inline: clamp(24px, 5.2vw, 56px) solid transparent !important;
+        border-bottom: 48px solid transparent !important;
+        border-bottom-width: calc(36px + max(env(safe-area-inset-bottom, 0px), 12px)) !important;
       }
       @media (orientation: portrait) {
         .quietfeed-in-window-column {
+          border-inline-width: 0 !important;
           border-top-width: max(env(safe-area-inset-top, 0px), 50px) !important;
-          border-bottom-width: calc(60px + max(env(safe-area-inset-bottom, 0px), 24px)) !important;
+          border-bottom-width: calc(40px + max(env(safe-area-inset-bottom, 0px), 24px)) !important;
         }
       }
       html.quietfeed-fullscreen .quietfeed-in-window-column :is(
@@ -53,6 +55,20 @@
       .quietfeed-in-window-column .fullscreen-action-menu {
         display: none !important;
       }
+      /* Mobile YouTube mounts the horizontal recommendation drawer separately
+         from the action menu. Never discard a wrapper holding the actual player. */
+      .quietfeed-in-window-column :is(.fullscreen-controls, .fullscreen-watch-next,
+        ytm-fullscreen-watch-next-renderer, .ytp-videowall-still, .ytp-pause-overlay)
+        :is(ytm-compact-video-renderer, ytm-video-with-context-renderer, ytm-media-item, a[href^="/watch?"]),
+      .quietfeed-in-window-column :is(.fullscreen-controls, .fullscreen-watch-next,
+        ytm-fullscreen-watch-next-renderer, .ytp-videowall-still, .ytp-pause-overlay):not(:has(
+          video, .ytPlayerProgressBarHost, .ytm-progress-bar, [role="slider"], .player-controls-top,
+          .player-control-play-pause-icon, .fullscreen-icon, .ytp-progress-bar, input[type="range"])) {
+        display: none !important;
+      }
+      .quietfeed-in-window-column .qf-transport-row {
+        translate: 0 var(--qf-transport-y, 0px) !important;
+      }
       .quietfeed-in-window-column .ytPlayerProgressBarHost {
         z-index: 2147483646 !important;
       }
@@ -63,7 +79,8 @@
          The column's padding left a 24 pt black strip below a shrunken picture (seen in Simulator:
          672x378 on an 874x402 screen). The controls come later in the player, so they stay on top. */
       .quietfeed-in-window-column video {
-        position: fixed !important; left: 0 !important; top: 0 !important;
+        position: fixed !important;
+        left: var(--qf-picture-x, 0px) !important; top: var(--qf-picture-y, 0px) !important;
         width: 100vw !important; height: 100vh !important;
         max-width: none !important; max-height: none !important; transform: none !important;
       }
@@ -106,6 +123,47 @@
       video.parentElement || video;
   }
   var filled = [];
+  let transportRow = null;
+  function clearTransport() {
+    transportRow?.classList.remove('qf-transport-row');
+    transportRow = null;
+  }
+  // Some WebKit player wrappers establish a containing block even for fixed
+  // descendants. Measure the rendered box, never the aspect-fitted content.
+  function alignPlayer() {
+    if (!activeElement || !filled.length) return;
+    const width = window.innerWidth, height = window.innerHeight;
+    const style = activeElement.style;
+    function correct(name, delta) {
+      if (!Number.isFinite(delta) || Math.abs(delta) < 0.75) return;
+      const next = (parseFloat(style.getPropertyValue(name)) || 0) + delta;
+      if (Math.abs(next) <= 120) style.setProperty(name, next + 'px');
+    }
+    const v = activeElement.querySelector('video');
+    if (v && !zoomedVideo) {
+      const r = v.getBoundingClientRect();
+      if (Math.abs(r.width - width) < 2 && Math.abs(r.height - height) < 2) {
+        correct('--qf-picture-x', -r.left);
+        correct('--qf-picture-y', -r.top);
+      }
+    }
+    const play = activeElement.querySelector('.player-control-play-pause-icon');
+    const button = play?.closest('button,[role="button"]') || play;
+    const row = play?.closest('.player-controls-middle,.player-controls-center') || button?.parentElement;
+    if (row !== transportRow) {
+      clearTransport();
+      style.removeProperty('--qf-transport-y');
+    }
+    if (!row || row === activeElement || row.querySelector('video,' + seekControl + ',.player-controls-top,.fullscreen-icon')) return;
+    const box = button.getBoundingClientRect();
+    if (!box.height || Math.abs(box.left + box.width / 2 - width / 2) > 48 ||
+        row.getBoundingClientRect().height > height * 0.45) return;
+    if (!transportRow) {
+      transportRow = row;
+      row.classList.add('qf-transport-row');
+    }
+    correct('--qf-transport-y', height / 2 - box.top - box.height / 2);
+  }
 
   function enter(element) {
     // iPhone: a request for the bare video would leave the provider sizing it in pixels
@@ -138,7 +196,7 @@
     }
     if (filled.length) element.classList.add('quietfeed-in-window-column');
     notify();
-    if (filled.length) window.dispatchEvent(new Event('resize'));
+    if (filled.length) { window.dispatchEvent(new Event('resize')); alignPlayer(); }
     return Promise.resolve();
   }
 
@@ -186,6 +244,7 @@
   function exit() {
     if (!activeElement) return Promise.resolve();
     clearZoom();
+    clearTransport();
     activeElement.classList.remove('quietfeed-in-window-fullscreen', 'quietfeed-in-window-column');
     if (savedStyle === null) activeElement.removeAttribute('style');
     else activeElement.setAttribute('style', savedStyle);
@@ -485,6 +544,7 @@
       }
     }
     function reportControls() {
+      alignPlayer();
       var visible = controlsVisible();
       updateCaptions(visible);
       if (visible === null || visible === controlsReported) return;
@@ -926,6 +986,16 @@
           };
           var channelNode = document.querySelector(
             'ytm-slim-owner-renderer .slim-owner-channel-name, ytm-slim-owner-renderer a[href^="/@"]');
+          // A display name is not necessarily a handle. Only show @ when the
+          // owner link supplies one, without its tracking query or fragment.
+          let handle = null;
+          const ownerLink = document.querySelector('ytm-slim-owner-renderer a[href^="/@"]');
+          if (ownerLink) {
+            try {
+              const name = decodeURIComponent(ownerLink.pathname.slice(1)).replace(/\/$/, '');
+              if (/^@[\p{L}\p{M}\p{N}_.-]{1,64}$/u.test(name)) handle = name;
+            } catch (_) { /* Use the visible owner name. */ }
+          }
           var chapter = null;
           try {
             for (var t = 0; t < (v.textTracks || []).length && chapter === null; t++) {
@@ -939,7 +1009,7 @@
           } catch (e) { /* A missing chapter track leaves the chapter empty. */ }
           var height = window.innerHeight || document.documentElement.clientHeight || 0;
           const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
-          let topControlLeft = null;
+          let topControlLeft = null, topControlY = null;
           // Leftmost visible control, so the app's rows can share the provider's margin.
           let margin = null;
           var top = 0, bottom = height, measured = false;
@@ -955,8 +1025,10 @@
             if (r.top < height * 0.35) {
               top = Math.max(top, r.bottom);
               measured = true;
-              if (r.bottom > 0 && r.left < viewportWidth && r.left + r.width > 0)
-                topControlLeft = Math.min(topControlLeft ?? viewportWidth, Math.max(0, r.left));
+              if (r.bottom > 0 && r.left < (topControlLeft ?? viewportWidth) && r.left + r.width > 0) {
+                topControlLeft = Math.max(0, r.left);
+                topControlY = r.top + r.height / 2;
+              }
             }
             else if (r.bottom > height * 0.6) { bottom = Math.min(bottom, r.top); measured = true; }
           }
@@ -964,7 +1036,7 @@
           if (panelOpen === true) { top = 0; bottom = height; measured = true; }
           const range = timeline(v);
           return { title: clean(document.title.replace(/\s+-\s+YouTube$/, '')),
-            channel: channelNode ? clean(channelNode.textContent) : mediaArtist(), chapter: chapter,
+            channel: handle || clean(channelNode?.textContent) || mediaArtist(), chapter: chapter,
             position: v.currentTime, duration: Number.isFinite(v.duration) ? v.duration : null,
             live: !!v.closest('.ytp-live') || v.duration === Infinity, page: location.href,
             timeline: range, extras: panelOpen === true ? extras(v,range) : null, pixels: [v.videoWidth, v.videoHeight], rate: v.playbackRate,
@@ -978,7 +1050,7 @@
             })(this),
             // The zoom actually on the presented picture, so the app notices a replaced video element.
             zoom: zoomedVideo && zoomedVideo === v ? zoomScale : 1,
-            viewportWidth, topControlLeft, margin, topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
+            viewportWidth, topControlLeft, topControlY, margin, topBand: measured ? top : null, bottomBand: measured ? bottom : null, height: height };
         },
         // Transport on the presented picture only, through the standard media element API.
         // Ads and live streams are left to the provider.

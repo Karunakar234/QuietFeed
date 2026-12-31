@@ -218,7 +218,7 @@ test('iPhone: presents the ancestor that holds the seek bar and stretches the wr
   const css = p.doc.getElementById('quietfeed-fullscreen-style').textContent;
   assert.match(css, /\.quietfeed-in-window-fill \{[^}]*padding: 0 !important/);
   assert.match(css, /\.quietfeed-in-window-column \.fullscreen-action-menu \{\s*display: none !important/);
-  assert.doesNotMatch(css, /translate:/);
+  assert.doesNotMatch(css, /\.quietfeed-in-window-column video \{[^}]*translate:/);
   assert.match(css, /\.quietfeed-in-window-column \.ytPlayerProgressBarHost \{\s*z-index/);
   // Both orientations show the whole picture in its own shape; Fill is only a panel choice.
   assert.match(css, /\.quietfeed-in-window-column video \{ object-fit: contain !important; \}/);
@@ -247,10 +247,10 @@ test('absolute and flex controls share the fullscreen inset across rotation and 
   assert.equal(base.getPropertyValue('box-sizing'), 'border-box');
   assert.equal(base.getPropertyValue('padding-block'), '0');
   assert.equal(base.getPropertyValue('border-top'), '0 solid transparent');
-  assert.equal(base.getPropertyValue('border-bottom'), '68px solid transparent');
-  assert.equal(base.getPropertyValue('border-bottom-width'), 'calc(56px + max(env(safe-area-inset-bottom, 0px), 12px))');
+  assert.equal(base.getPropertyValue('border-bottom'), '48px solid transparent');
+  assert.equal(base.getPropertyValue('border-bottom-width'), 'calc(36px + max(env(safe-area-inset-bottom, 0px), 12px))');
   assert.equal(portrait.style.getPropertyValue('border-top-width'), 'max(env(safe-area-inset-top, 0px), 50px)');
-  assert.equal(portrait.style.getPropertyValue('border-bottom-width'), 'calc(60px + max(env(safe-area-inset-bottom, 0px), 24px))');
+  assert.equal(portrait.style.getPropertyValue('border-bottom-width'), 'calc(40px + max(env(safe-area-inset-bottom, 0px), 24px))');
   assert.ok(p.player.matches(column));
   await p.video.webkitExitFullscreen();
   assert.ok(!p.player.matches(column));
@@ -1139,6 +1139,7 @@ test('landscape top row respects the first visible provider control and ignores 
   assert.equal(api.info().margin,12);
   left.style.opacity='0';
   assert.equal(api.info().topControlLeft,710);
+  assert.equal(api.info().topControlY,24);
   assert.equal(api.info().margin,20,'the margin follows the leftmost visible control');
   assert.equal(api.info().viewportWidth,880);
   assert.equal(api.info().bottomBand,375);
@@ -1151,6 +1152,7 @@ test('landscape top row respects the first visible provider control and ignores 
   hidden.remove();
   button.style.display='none';
   assert.equal(api.info().topControlLeft,null);
+  assert.equal(api.info().topControlY,null);
 });
 
 // YouTube's fullscreen action row, as seen in Simulator: two toggle renderers (like, dislike), then
@@ -1340,4 +1342,65 @@ test('a zoomed player can scrub again after rotation without panning the video',
   assert.equal(w.__qfReadPresentation().seeking, false);
   assert.equal(p.video.style.transform, transform);
   await p.video.webkitExitFullscreen();
+});
+
+test('portrait and landscape keep the fixed picture and transport centered after insets and rotation', async () => {
+  const p=page({iPhone:true,url:'https://m.youtube.com/watch?v=xyz'});
+  const w=p.window;
+  let poll;
+  w.setInterval=(fn,ms)=>{ if(ms===200) poll=fn; return 1; };
+  const row=p.player.appendChild(p.doc.createElement('div'));
+  row.className='player-controls-middle';
+  const play=row.appendChild(p.doc.createElement('button'));
+  play.className='player-control-play-pause-icon';
+  const value=name=>parseFloat(p.player.style.getPropertyValue('--qf-'+name)) || 0;
+  function landscape(){ return w.innerWidth>w.innerHeight; }
+  p.video.getBoundingClientRect=()=>({
+    width:w.innerWidth,height:w.innerHeight,
+    top:(landscape()?0:50)+value('picture-y'),left:(landscape()?44:0)+value('picture-x')
+  });
+  play.getBoundingClientRect=()=>({height:50,width:50,left:w.innerWidth/2-25,
+    top:w.innerHeight/2-25-(landscape()?34:14)+value('transport-y')});
+  w.innerWidth=390; w.innerHeight=844;
+  await p.video.webkitEnterFullscreen();
+  for (const [width,height] of [[390,844],[844,390],[390,844]]) {
+    w.innerWidth=width; w.innerHeight=height;
+    w.dispatchEvent(new w.Event('resize'));
+    poll(); poll();
+    assert.equal(play.getBoundingClientRect().top+25,height/2);
+    assert.ok(row.classList.contains('qf-transport-row'));
+    assert.equal(p.video.getBoundingClientRect().top,0);
+    assert.equal(p.video.getBoundingClientRect().left,0);
+    assert.equal(p.video.style.transform,'');
+  }
+  await p.video.webkitExitFullscreen();
+  assert.equal(row.className,'player-controls-middle');
+  assert.equal(p.player.style.getPropertyValue('--qf-picture-y'),'');
+  assert.equal(p.player.style.getPropertyValue('--qf-transport-y'),'');
+});
+
+test('fullscreen drawer styling is scoped to the player and keeps the original menu accessible on exit',async()=>{
+  const p=page({iPhone:true,url:'https://m.youtube.com/watch?v=xyz'});
+  const drawer=p.player.appendChild(p.doc.createElement('div'));
+  drawer.className='fullscreen-controls';
+  drawer.innerHTML='<ytm-media-item><a href="/watch?v=other">Next</a></ytm-media-item>';
+  const outside=p.doc.body.appendChild(drawer.cloneNode(true));
+  await p.video.webkitEnterFullscreen();
+  const css=p.doc.getElementById('quietfeed-fullscreen-style').textContent;
+  assert.match(css,/\.quietfeed-in-window-column :is\(\.fullscreen-controls,[^{}]*:not\(:has\([^{}]*\.ytPlayerProgressBarHost[^{}]*[{]\s*display: none !important/);
+  assert.equal(p.window.getComputedStyle(drawer.querySelector('a')).display,'none');
+  assert.notEqual(p.window.getComputedStyle(outside.querySelector('a')).display,'none');
+  await p.video.webkitExitFullscreen();
+  assert.notEqual(p.window.getComputedStyle(drawer.querySelector('a')).display,'none');
+});
+
+test('header uses a real owner handle and falls back to the display name',async t=>{
+  const p=await watch(t), api=p.window.__quietfeedInWindowFullscreen;
+  const owner=p.doc.body.appendChild(p.doc.createElement('ytm-slim-owner-renderer'));
+  owner.innerHTML='<span class="slim-owner-channel-name">Channel Name</span><a href="/@real.handle?si=private"></a>';
+  assert.equal(api.info().channel,'@real.handle');
+  owner.querySelector('a').href='/@wrong/videos';
+  assert.equal(api.info().channel,'Channel Name');
+  owner.querySelector('a').href='/@%FF';
+  assert.equal(api.info().channel,'Channel Name');
 });

@@ -1,5 +1,9 @@
 # Project State
 
+## Portrait and landscape fullscreen alignment (2026-12-31)
+
+YouTube fullscreen aligns the picture and transport to the viewport, hides the recommendation drawer and uses inset landscape controls. The native header adds queue autoplay and the existing AirPlay picker for supported videos.
+
 ## Dailymotion playback bridge (2026-12-31)
 
 `Web/Scripts/DailymotionPlayer.js` (main frame, Dailymotion only, installed with the playback bridge) listens to Dailymotion's documented Player SDK and reports content progress through the existing `playbackStatus` message. That should give Dailymotion history and Continue Watching. Nothing is sent while an ad plays (`AD_START` until `AD_END`/`AD_ERROR`, or `adIsPlaying`), so ad time never becomes watch position. Messages carry only status, position, duration and paused, never titles, IDs or URLs. The script only listens and never controls the player. On a live watch page it attached to Dailymotion's player. Events from real playback, and the history row they create, have not been seen yet (that needs the app). Controls (play/pause/seek, mini-player) are not wired yet.
