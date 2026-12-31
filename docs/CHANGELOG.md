@@ -1,5 +1,9 @@
 # Development Changelog
 
+## Dailymotion provider registration (2026-12-30)
+
+Added Dailymotion to the provider registry with banner, recommendation and app-prompt filters. Also added a `/search/<query>/videos` candidate route, video-ID keys for share and Watch Later, a `dmcdn.net` thumbnail allowlist, PiP and mini-player capability entries, and a brand mark.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 Lift overlapping YouTube caption windows while controls show and release them on fade, replacement or exit. Added regression coverage for seeking after rotation with the picture zoomed.

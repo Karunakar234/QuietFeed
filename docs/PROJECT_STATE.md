@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion provider registration (2026-12-30)
+
+Dailymotion is registered as an open web video provider (`www.dailymotion.com`, `dai.ly`). It is in the Video category, Home, the provider switcher, Filters, the candidate search route, Share/Watch Later keys and search thumbnails, and it has a drawn mark. QuietFeed only presses the provider's own Skip control; ads in the player are not removed. The official Player SDK, Player ID, native catalog and native player are not integrated. No simulator or device run yet.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 YouTube fullscreen captions can move clear of the visible timeline and native action row. Rotation and subsequent seek ownership have simulated regression coverage.

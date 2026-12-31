@@ -70,7 +70,7 @@ enum PlatformCategory: String, CaseIterable, Identifiable {
     static func of(_ platformID: String) -> PlatformCategory {
         switch platformID {
         case "instagram", "facebook", "x", "reddit", "threads", "tiktok", "linkedin": .social
-        case "youtube", "tubi": .video
+        case "youtube", "tubi", "dailymotion": .video
         // Live channels and streams.
         case "twitch", "pluto_tv": .live
         case "netflix", "amazon_prime", "hbo_max", "disney_plus", "hulu", "paramount_plus", "peacock",

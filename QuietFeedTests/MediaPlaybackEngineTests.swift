@@ -135,12 +135,12 @@ import Testing
 
     @MainActor @Test func streamingMiniPlayerIsSeparateFromSystemPiP() throws {
         let ids = PlatformPlaybackCapabilities.streamingVideoIDs
-        #expect(ids.count == 16)
+        #expect(ids.count == 17)
         #expect(ids.isDisjoint(with: PlatformPlaybackCapabilities.musicDockIDs))
         for id in ids {
             let features = PlatformPlaybackCapabilities.forPlatform(id)
             #expect(features.inAppMiniPlayer == .providerControlled)
-            #expect(features.pictureInPicture.isAvailable == ["twitch", "tubi", "pluto_tv"].contains(id))
+            #expect(features.pictureInPicture.isAvailable == ["twitch", "tubi", "pluto_tv", "dailymotion"].contains(id))
         }
         let channel = try #require(URL(string: "https://www.twitch.tv/channel_7"))
         #expect(WebModel.isLiveChannel(platformID: "twitch", url: channel))

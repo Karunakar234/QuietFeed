@@ -1,5 +1,9 @@
 # Test Status
 
+## Dailymotion provider registration (2026-12-30)
+
+Xcode build for testing passed. 54 Swift tests passed in LauncherLinkTests, WatchLaterLinkTests, PlatformSearchRouteTests, CandidateSearchRouteTests, MediaPlaybackEngineTests and PlatformCapabilitiesTests, including the new `dailymotionIsRegisteredAsOpenWebVideo`. The console log confirms they executed. The full Node suite passed 2416/2416. Base, search and `dai.ly` URLs answered from the command line. No simulator or device run.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 161 tests passed in the in-window-fullscreen and fullscreen-presentation Node suites. New jsdom tests use simulated caption geometry and pointer events. node --check and git diff --check passed. iOS visual and gesture verification pending.

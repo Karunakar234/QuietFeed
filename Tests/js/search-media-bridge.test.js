@@ -805,7 +805,7 @@ test('shortcuts, the mini-player, Picture in Picture and music controls agree on
 test('page checks return only fixed boolean flags across the provider registry without changing the page',()=>{
   const registry=JSON.parse(require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../QuietFeed/Filtering/rules.json'),'utf8'));
   const keys=['audio','banner','launcher','pip','playing','search','shelf','style','video','videoEnded','videoError','videoNotReady','videoPaused'];
-  assert.equal(registry.platforms.length,28);
+  assert.equal(registry.platforms.length,29);
   for(const p of registry.platforms){
     const w=page('<title>private title</title><input type="search" value="personal query">'+
       '<a href="/search">Search</a><style id="stillfeed-style">[data-stillfeed-hidden]{display:none!important}</style><aside data-stillfeed-hidden="block_ad_banners">private</aside>'+

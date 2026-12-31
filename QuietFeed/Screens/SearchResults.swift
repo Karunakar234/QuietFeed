@@ -566,6 +566,7 @@ private struct SearchResultButton: View {
             "disney_plus": ["disneyplus.com", "disney-plus.net"],
             "apple_tv": ["mzstatic.com"],
             "twitch": ["ttvnw.net", "jtvnw.net"],
+            "dailymotion": ["dmcdn.net"],
             "reddit": ["redd.it", "redditmedia.com"],
             "x": ["twimg.com"],
             "facebook": ["fbcdn.net"],

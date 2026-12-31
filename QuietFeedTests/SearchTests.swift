@@ -268,7 +268,8 @@ import UIKit
             "facebook": "m.facebook.com", "x": "x.com", "threads": "www.threads.com",
             "tiktok": "www.tiktok.com", "linkedin": "www.linkedin.com", "twitch": "www.twitch.tv",
             "netflix": "www.netflix.com", "apple_tv": "tv.apple.com", "tubi": "tubitv.com",
-            "crunchyroll": "www.crunchyroll.com", "amazon_music": "music.amazon.com"
+            "crunchyroll": "www.crunchyroll.com", "amazon_music": "music.amazon.com",
+            "dailymotion": "www.dailymotion.com"
         ]
         #expect(Set(hosts.keys) == Set(PlatformSearchRoute.candidatePlatformIDs))
         for (id, host) in hosts {
@@ -278,6 +279,8 @@ import UIKit
         }
         #expect(PlatformSearchRoute.candidateURL(for: "tubi", query: "a/b?c#d")?.absoluteString
             == "https://tubitv.com/search/a%2Fb%3Fc%23d")
+        #expect(PlatformSearchRoute.candidateURL(for: "dailymotion", query: "quiet feed")?.absoluteString
+            == "https://www.dailymotion.com/search/quiet%20feed/videos")
         #expect(PlatformSearchRoute.candidateURL(for: "threads", query: " quiet feed ")?.absoluteString
             == "https://www.threads.com/search?q=quiet%20feed")
         #expect(PlatformSearchRoute.candidateURL(for: "x", query: "quiet")?.absoluteString

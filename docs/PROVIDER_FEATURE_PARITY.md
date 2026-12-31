@@ -1,7 +1,7 @@
 # Provider Feature Parity
 
 Central capability inventory for every provider registered in `QuietFeed/Filtering/rules.json`
-(28 providers). `Tests/js/provider-parity-doc.test.js` fails when a registered provider has no section here.
+(29 providers). `Tests/js/provider-parity-doc.test.js` fails when a registered provider has no section here.
 Last full review: 2026-12-12, from source at `f5e9d60` plus QF-SEARCH-001; re-checked after merging local QF-SOCIAL-036…074 (Reddit search promoted, Stay in QuietFeed on every provider). No runtime evidence was added in that
 review, so nothing was promoted to VERIFIED.
 
@@ -42,6 +42,7 @@ the provider's start page renders inside QuietFeed; the signed-in state is unver
 | Sun NXT (`sun_nxt`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
 | Apple TV (`apple_tv`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
 | Tubi (`tubi`) | IVP | IVP | NA | IVP | IVP | IVP | IVP | NA | NA |
+| Dailymotion (`dailymotion`) | IVP | IVP | NA | IVP | IVP | IVP | IVP | NA | NA |
 | Pluto TV (`pluto_tv`) | IVP | IVP | NA | IVP | IVP | IVP | IVP | NA | NA |
 | ZEE5 (`zee5`) | IVP | IVP | NA | IVP | IVP | IVP | PR | NA | NA |
 | Pandora (`pandora`) | IVP | IVP | NA | IVP | IVP | IVP | NA | IVP | IVP |
@@ -60,8 +61,8 @@ Search includes explicit handoff to a compatible field on the provider’s base 
 `AuthenticationRoutes` / `allowed_hosts`; Filters `rules.json` plus the global press-only ad rule and network blocks
 for every provider; playback columns `PlatformPlaybackCapabilities` and `WebModel.playerActionScript`.
 
-**Counted from this grid (2026-12-13):** 168 applicable cells (84 NA excluded): 7 V, 148 IVP, 0 P, 0 M, 13 PR,
-0 B. Verified parity is **4.2%** (7/168); implemented including validation pending is **92.3%** (155/168). The low
+**Counted from this grid (2026-12-30):** 174 applicable cells (87 NA excluded): 7 V, 154 IVP, 0 P, 0 M, 13 PR,
+0 B. Verified parity is **4.0%** (7/174); implemented including validation pending is **92.5%** (161/174). The low
 verified figure reflects missing signed-in device runs, not known failures.
 
 ## What every provider shares
@@ -249,6 +250,9 @@ Each section lists the official-app behavior QuietFeed lacks, the required chang
 
 ### tubi
 - Search: candidate `tubitv.com/search/<query>` (query as one escaped path segment). Free, ad-supported: ad skipping is not claimed.
+
+### dailymotion
+- Registered 2026-12-30 as open web video (`www.dailymotion.com`, `dai.ly`). Search: candidate `www.dailymotion.com/search/<query>/videos`. Share and Watch Later keys use the `x…` video ID from `/video/`, `/embed/video/`, `dai.ly/` and `player.html?video=`. Ad-supported: only the global press-only Skip rule and banner filters apply; player ads are not removed. Sign-in identity hosts are unverified, so third-party sign-in opens Safari. The official Player SDK is not integrated yet.
 
 ### pluto_tv
 - Search: website field only (route unknown). Live channels are the site's own guide.

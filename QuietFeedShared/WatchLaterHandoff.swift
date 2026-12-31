@@ -38,6 +38,7 @@ enum SharedWatchLaterValidator {
         SharedWatchLaterProvider(id: "amazon_music", name: "Amazon Music", allowedHosts: ["music.amazon.com"]),
         SharedWatchLaterProvider(id: "twitch", name: "Twitch", allowedHosts: ["twitch.tv"]),
         SharedWatchLaterProvider(id: "crunchyroll", name: "Crunchyroll", allowedHosts: ["crunchyroll.com"]),
+        SharedWatchLaterProvider(id: "dailymotion", name: "Dailymotion", allowedHosts: ["dailymotion.com", "dai.ly"]),
         SharedWatchLaterProvider(id: "facebook", name: "Facebook", allowedHosts: ["facebook.com", "fb.watch", "fb.me"]),
         SharedWatchLaterProvider(id: "x", name: "X", allowedHosts: ["x.com", "twitter.com"]),
         SharedWatchLaterProvider(id: "reddit", name: "Reddit", allowedHosts: ["reddit.com", "redd.it"]),
@@ -146,6 +147,10 @@ enum SharedWatchLaterValidator {
         case "pluto_tv": return after(["live-tv", "movies", "episodes"])
         case "twitch": return host == "clips.twitch.tv" ? key("clip", parts.first) : after(["videos", "clip"])
         case "crunchyroll": return after(["watch", "series"])
+        case "dailymotion":
+            // dai.ly/<id> redirects to /video/<id>; the embed player is /embed/video/<id> or player.html?video=<id>.
+            if host == "dai.ly" { return key("video", parts.first) }
+            return after(["video"]) ?? key("video", query("video"))
         case "pandora": return tail(["track", "station", "podcast", "artist"])
         case "amazon_music":
             if let track = query("trackAsin") { return key("tracks", track) }

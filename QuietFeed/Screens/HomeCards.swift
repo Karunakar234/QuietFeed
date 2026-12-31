@@ -382,6 +382,9 @@ struct PlatformArt {
         case "crunchyroll":
             return PlatformArt(highlights: "Anime", iconColor: Neon.orange,
                                artColors: [Neon.orange, Neon.navy])
+        case "dailymotion":
+            return PlatformArt(highlights: "News\u{00A0}• Sports\u{00A0}• Music", iconColor: Neon.blue,
+                               artColors: [Neon.blue, Neon.navy])
         default:
             return PlatformArt(highlights: "", iconColor: Neon.glow,
                                artColors: [Neon.violet, Neon.blue])

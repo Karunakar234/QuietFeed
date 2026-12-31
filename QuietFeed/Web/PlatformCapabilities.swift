@@ -146,7 +146,7 @@ enum PlatformSearchRoute {
     /// pattern is unknown (aha, ETV Win, Sun NXT, ZEE5, Pluto TV, Pandora).
     static let candidatePlatformIDs: [String] = [
         "facebook", "x", "threads", "tiktok", "linkedin",
-        "twitch", "netflix", "apple_tv", "tubi", "crunchyroll", "amazon_music"
+        "twitch", "netflix", "apple_tv", "tubi", "crunchyroll", "amazon_music", "dailymotion"
     ]
 
     /// A candidate route, validated exactly like a verified one. `nil` for any other platform.
@@ -178,6 +178,8 @@ enum PlatformSearchRoute {
         case "crunchyroll": return queryRoute("https://www.crunchyroll.com/search", "q")
         case "tubi": return pathRoute("https://tubitv.com/search/")
         case "amazon_music": return pathRoute("https://music.amazon.com/search/")
+        // Dailymotion's video results live at /search/<query>/videos (fetched 2026-12-30).
+        case "dailymotion": return pathRoute("https://www.dailymotion.com/search/").flatMap { URL(string: $0.absoluteString + "/videos") }
         default: return nil
         }
     }

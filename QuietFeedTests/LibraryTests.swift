@@ -68,6 +68,32 @@ import UIKit
         }
     }
 
+    /// Dailymotion, added 2026-12-30. Its home, search page and dai.ly redirect answered before registration.
+    @Test func dailymotionIsRegisteredAsOpenWebVideo() throws {
+        let set = BundledRuleProvider.loadNow()
+        let platform = try #require(set.platforms.first { $0.id == "dailymotion" })
+        #expect(platform.baseUrl.absoluteString == "https://www.dailymotion.com/")
+        #expect(set.platforms.filter { $0.id == "dailymotion" }.count == 1 && !platform.isPro)
+        #expect(platform.preferredLaunchMethod == .embeddedWebsite)
+        #expect(PlatformCategory.of("dailymotion") == .video)
+        #expect(WebModel.videoPlatformIDs.contains("dailymotion"))
+        let own = set.rules.filter { $0.platformId == "dailymotion" }
+        #expect(own.filter { $0.key == "block_ad_banners" && $0.defaultOn }.count == 1)
+        #expect(own.filter { $0.key == "hide_recommendation_rows" && !$0.defaultOn }.count == 1)
+        // Only the provider's own Skip control is pressed; the player's ads are never removed.
+        #expect(own.filter { $0.action == FilterRule.Action.skipAds }.allSatisfy { $0.mediaUntouched == true })
+
+        let providers = SharedWatchLaterValidator.defaultProviders
+        func key(_ link: String) throws -> String? {
+            SharedWatchLaterValidator.validate(try #require(URL(string: link)), providers: providers)?.canonicalKey
+        }
+        #expect(try key("https://www.dailymotion.com/video/x8j7k6a") == "dailymotion:video:x8j7k6a")
+        #expect(try key("https://dai.ly/x8j7k6a") == "dailymotion:video:x8j7k6a")
+        #expect(try key("https://www.dailymotion.com/embed/video/x8j7k6a") == "dailymotion:video:x8j7k6a")
+        #expect(try key("https://geo.dailymotion.com/player.html?video=x8j7k6a") == "dailymotion:video:x8j7k6a")
+        #expect(try key("https://www.dailymotion.com/video/x8j7k6a?utm_source=share") == "dailymotion:video:x8j7k6a")
+    }
+
     /// Social platforms added 2026-12-10. Each base URL answered 200 before it was registered. Their sponsored-post
     /// rules are experimental: off by default, exact-label only, and every one still gets the global ad rule.
     @Test func socialPlatformsAreRegisteredWithExperimentalSponsoredRules() throws {

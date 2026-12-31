@@ -1,5 +1,12 @@
 # Next Task
 
+## Dailymotion integration, phase 3 onward (2026-12-30)
+
+Registration (phase 2) is done. Before the native work, the owner must decide:
+1. Whether to add `https://github.com/dailymotion/player-sdk-ios` as a Swift package, and supply a Dailymotion Player ID from their own Partner HQ account. Ad-free playback (`enable_ads` off) applies only where the account agreement allows it.
+2. Native catalog: the public Data API (`api.dailymotion.com/videos`, no key needed for public fields) answered on 2026-12-30. Build a cancellable client with backoff, then a native Dailymotion home and search, before the SDK player coordinator and fullscreen work.
+Meanwhile, in the Simulator: open Dailymotion from Home, play a video, minimize it, try PiP and the candidate search, and share a `dai.ly` link to Watch Later.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 On iPhone, check selectable captions with the controls open and closed. Rotate, zoom again and drag the seek bar. Verify header placement, caption clearance, and a stationary picture during scrubbing. Device checks remain open.

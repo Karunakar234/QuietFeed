@@ -165,6 +165,7 @@ enum PlatformAccentProvider {
         case "amazon_music": return Color(red: 0.15, green: 0.85, blue: 0.85)
         case "twitch": return Color(red: 0.57, green: 0.27, blue: 1)
         case "crunchyroll": return Color(red: 0.96, green: 0.46, blue: 0.13)
+        case "dailymotion": return Color(red: 0.0, green: 0.40, blue: 0.86)
         default: return ObsidianGlass.cyan
         }
     }
@@ -299,7 +300,7 @@ enum ProviderLogoRegistry {
         "youtube", "youtube_music", "spotify", "instagram", "reddit", "facebook", "x", "threads", "tiktok",
         "linkedin", "pandora", "netflix", "amazon_prime", "hbo_max", "disney_plus", "hulu", "paramount_plus",
         "peacock", "aha", "etv_win", "sun_nxt", "apple_tv", "tubi", "pluto_tv", "zee5", "amazon_music",
-        "twitch", "crunchyroll"
+        "twitch", "crunchyroll", "dailymotion"
     ]
 
     static func hasBundledAsset(_ platformID: String) -> Bool {
@@ -484,6 +485,8 @@ struct PlatformBrandIcon: View {
             }
         case "crunchyroll":
             brandLetter("CR", color: .white, background: Color(red: 0.96, green: 0.46, blue: 0.13), fontScale: 0.42)
+        case "dailymotion":
+            brandLetter("d", color: .white, background: Color(red: 0.0, green: 0.40, blue: 0.86), fontScale: 0.56)
         default:
             // Neutral fallback for a provider without a mark or bundled logo.
             ZStack {
