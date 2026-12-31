@@ -1,5 +1,9 @@
 # Playback
 
+## iPhone fullscreen queue (2026-12-30)
+
+The queue accepts an ended video only inside its own iPhone in-window presentation or inline. A fullscreen change invalidates completion. Cancel, Play now and repeat use the existing countdown. New-video navigation gets one fullscreen return attempt within 15 seconds, after a matching WKNavigation commits and playback starts on the exact URL. No forced play. Screen lock, tools, PiP and system fullscreen are excluded.
+
 ## YouTube search and queue reliability (2026-12-30)
 
 YouTube queue completion and the final readiness check both use shownModal. A closed sheet permits eligible completion. Opening a sheet during the countdown prevents advancement. The document-start wrapper scopes the shared helpers to the bridge.

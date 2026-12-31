@@ -1,5 +1,9 @@
 # Project State
 
+## iPhone fullscreen queue (2026-12-30)
+
+The five-second YouTube queue countdown now supports iPhone in-window fullscreen. Returning to fullscreen depends on the next page starting playback. Device verification pending.
+
 ## YouTube search and queue reliability (2026-12-30)
 
 YouTube Filter Results and queue completion now ignore closed sheets retained on the page. Visible dialogs still block both operations.

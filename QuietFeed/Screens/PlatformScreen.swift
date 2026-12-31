@@ -168,6 +168,7 @@ struct PlatformScreen: View {
         let next: WebModel.QueueCard
         let current: WebModel.QueueCard
         let mode: YouTubeRepeat
+        let fullscreen: Bool
     }
     @State private var playerNotice: String?
     @State private var dockState: WebModel.MusicState?
@@ -1030,6 +1031,14 @@ struct PlatformScreen: View {
     /// so the compiler can type-check the long modifier chain. Modifier order is unchanged.
     private func withYouTubeTools(_ content: some View) -> some View {
         content
+            .onChange(of: allowsQueuePresentation) { _, allowed in
+                if !allowed { model?.cancelQueueFullscreen() }
+            }
+            .task(id: model?.queuedFullscreenPage) {
+                guard let model, let page = model.queuedFullscreenPage else { return }
+                guard allowsQueuePresentation else { model.cancelQueueFullscreen(); return }
+                await model.restoreQueueFullscreen(page)
+            }
             .onChange(of: model?.queueCompletion) { _, token in
                 pendingNext = nil
                 guard let token, let model, let page = model.currentURL,
@@ -1041,7 +1050,7 @@ struct PlatformScreen: View {
                 guard let next = queueRepeat.next(in: videoQueue, current: current) else { return }
                 let request = QueueAdvance(token: token, owner: ObjectIdentifier(model),
                     generation: session.playbackSnapshot.generation, page: page, next: next,
-                    current: current, mode: queueRepeat)
+                    current: current, mode: queueRepeat, fullscreen: model.isVideoFullscreen)
                 guard canShowNext(request) else { return }
                 queueSeconds = 5
                 pendingNext = request
@@ -1863,17 +1872,29 @@ struct PlatformScreen: View {
         .contentShape(Rectangle())
     }
 
-    private func canShowNext(_ request: QueueAdvance) -> Bool {
+    private var allowsQueuePresentation: Bool {
         guard autoAdvanceQueue, platform.id == "youtube", scenePhase == .active, connectivity.isOnline,
-              !showSearch, !showQueue, !showResultFilters, !showDiscussion, !showCreators, !showWatchControls, !session.isMinimized, !session.isVideoFullscreen,
-              !(focus.isActive && focus.blocksPlatforms), !session.cleanupPlatformIDs.contains(platform.id),
-              session.platform?.id == platform.id, session.playbackSnapshot.generation == request.generation,
+              !showSearch, !showQueue, !showResultFilters, !showDiscussion, !showCreators, !showWatchControls,
+              !showAccounts, !session.isMinimized, !(focus.isActive && focus.blocksPlatforms),
+              !session.cleanupPlatformIDs.contains(platform.id), session.platform?.id == platform.id,
+              model?.isPictureInPictureActive == false, session.sleepDeadline.map({ $0 > Date.now }) ?? true
+        else { return false }
+        #if os(iOS)
+        if fullscreenPlayer.isScreenLocked || fullscreenPlayer.toolsVisible { return false }
+        #endif
+        return true
+    }
+
+    private func canShowNext(_ request: QueueAdvance) -> Bool {
+        guard allowsQueuePresentation, session.playbackSnapshot.generation == request.generation,
+              session.isVideoFullscreen == request.fullscreen,
+              !request.fullscreen || WebModel.keepsVideoFullscreenInWindow(platformID: platform.id),
               let model, ObjectIdentifier(model) == request.owner, model.currentURL == request.page,
               model.queueCompletion == request.token, model.activeTab == nil,
-              !model.isPictureInPictureActive, !model.isVideoFullscreen,
+              model.isVideoFullscreen == request.fullscreen,
               request.mode == queueRepeat,
               queueRepeat.next(in: videoQueue, current: request.current)?.id == request.next.id else { return false }
-        return session.sleepDeadline.map { $0 > Date.now } ?? true
+        return true
     }
 
     @ViewBuilder private var queueCountdown: some View {
@@ -1928,7 +1949,7 @@ struct PlatformScreen: View {
                 }
                 pendingNext = nil
                 videoQueue = queueRepeat.consuming(request.next, in: videoQueue, completed: request.current.id)
-                model.open(request.next.url)
+                model.openQueuedVideo(request.next.url, restoreFullscreen: request.fullscreen)
             }
         }
     }

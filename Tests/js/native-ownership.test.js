@@ -21,9 +21,11 @@ function body(source, anchor, nextAnchor) {
 }
 
 test('YouTube countdown rechecks ownership after WebKit and preserves the queue on cancellation', () => {
-  const ui = body(platformScreen, 'private func canShowNext(', 'private var queuePanel:');
+  const ui = body(platformScreen, 'private var allowsQueuePresentation: Bool', 'private var queuePanel:');
   for (const guard of ['autoAdvanceQueue', 'scenePhase == .active', 'connectivity.isOnline',
-    '!session.isMinimized', '!model.isPictureInPictureActive', '!model.isVideoFullscreen',
+    '!session.isMinimized', 'model?.isPictureInPictureActive == false', 'model.isVideoFullscreen == request.fullscreen',
+    'session.isVideoFullscreen == request.fullscreen', 'WebModel.keepsVideoFullscreenInWindow',
+    'fullscreenPlayer.isScreenLocked', 'fullscreenPlayer.toolsVisible',
     'session.sleepDeadline', 'focus.blocksPlatforms', 'ObjectIdentifier(model) == request.owner',
     'queueRepeat.next(in: videoQueue, current: request.current)?.id == request.next.id', 'request.mode == queueRepeat', 'session.playbackSnapshot.generation == request.generation']) {
     assert.ok(ui.includes(guard), guard);
@@ -31,7 +33,7 @@ test('YouTube countdown rechecks ownership after WebKit and preserves the queue 
   assert.match(ui, /Button\("Cancel"\) \{ pendingNext = nil \}/);
   assert.match(ui, /seconds\(4\)[^]*pendingNext = nil/);
   assert.match(ui, /await model.canAdvanceYouTubeQueue[^]*!Task.isCancelled, pendingNext\?\.token == request.token[^]*guard ready, canShowNext\(request\) else \{ pendingNext = nil; return \}/);
-  assert.match(ui, /guard ready, canShowNext[^]*if request.next.id == request.current.id[^]*await model.replayEndedYouTubeVideo[^]*return\s+\}\s+pendingNext = nil\s+videoQueue = queueRepeat.consuming[^]*model.open\(request.next.url\)/);
+  assert.match(ui, /guard ready, canShowNext[^]*if request.next.id == request.current.id[^]*await model.replayEndedYouTubeVideo[^]*return\s+\}\s+pendingNext = nil\s+videoQueue = queueRepeat.consuming[^]*model.openQueuedVideo\(request.next.url, restoreFullscreen: request.fullscreen\)/);
   assert.equal(ui.match(/videoQueue = queueRepeat.consuming/g).length, 1);
   const bridge = body(webModel, 'func canAdvanceYouTubeQueue(', 'func youtubeQueueCards(');
   assert.match(bridge, /guard stillCurrent\(\)[^]*await webView.callAsyncJavaScript[^]*return stillCurrent\(\)/);
@@ -554,4 +556,13 @@ test('comment jumps validate the active player before applying a timestamp',()=>
   assert.match(panel,/session.activeDataStoreID == owner && model.dataStoreID == owner/);
   assert.match(panel,/await model.playerAction\(.inspect\)[^]*valid\(\), canInteract[^]*await model.playerAction\(.seek, value: Double\(second\), token: inspection.token\)/);
   assert.doesNotMatch(panel,/UserDefaults|URLSession|modelContext|UIPasteboard/);
+});
+
+test('queued fullscreen handoff requires its own committed navigation and active playback',()=>{
+  const restore=body(webModel,'func restoreQueueFullscreen(', 'func replayEndedYouTubeVideo(');
+  assert.match(restore,/cancelQueueFullscreen\(\)[^]*request.committed[^]*request.deadline > Date.now[^]*webView.url == page[^]*!isPictureInPictureActive[^]*await webView.callAsyncJavaScript/);
+  assert.match(webModel,/request.navigation === navigation, request.page == webView.url[^]*queueNavigation\?\.committed = true/);
+  assert.match(webModel,/status == "playing", playbackWasPlaying[^]*queuedFullscreenPage = request.page/);
+  assert.match(platformScreen,/guard allowsQueuePresentation else [^]*await model.restoreQueueFullscreen\(page\)/);
+  assert.match(body(webModel,'func pauseForListeningBreak()', 'func park('), /cancelQueueFullscreen\(\)/);
 });

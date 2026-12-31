@@ -28,6 +28,8 @@ final class WebModel: NSObject {
     private(set) var canGoForward = false
     private(set) var currentURL: URL?
     private(set) var queueCompletion: String?
+    private(set) var queuedFullscreenPage: URL?
+    @ObservationIgnored private var queueNavigation: (navigation: WKNavigation, page: URL, deadline: Date, committed: Bool)?
     private(set) var airPlayVideoRouted = false
     private var airPlayVideoAvailable = false
 
@@ -437,6 +439,7 @@ final class WebModel: NSObject {
     private(set) var isVideoFullscreen = false {
         didSet {
             guard oldValue != isVideoFullscreen else { return }
+            if isVideoFullscreen { cancelQueueFullscreen() }
             videoFullscreenControls = nil
             fullscreenVideoSize = nil
             fullscreenSeekJump = nil
@@ -1404,6 +1407,7 @@ final class WebModel: NSObject {
     }
 
     private func load(_ url: URL) {
+        cancelQueueFullscreen()
         audioRecoveryGeneration += 1
         interruptedPageURL = nil
         wasPlayingBeforeAudioInterruption = false
@@ -1600,6 +1604,7 @@ final class WebModel: NSObject {
     func pauseForListeningBreak() {
         guard !hasShutdown else { return }
         queueCompletion = nil
+        cancelQueueFullscreen()
         initialResume?.play = false
         backgroundGeneration += 1
         audioRecoveryGeneration += 1
@@ -1614,6 +1619,7 @@ final class WebModel: NSObject {
     /// Closing keeps the page for an instant reopen: playback stops as it would on close, but
     /// the page stays loaded in the background.
     func park(preserveMusicIntent: Bool = false) {
+        cancelQueueFullscreen()
         guard !hasShutdown else { return }
         cancelWebsiteSearch()
         if platform.id == "youtube" || platform.id == "youtube_music" {
@@ -2094,10 +2100,37 @@ final class WebModel: NSObject {
         }
     }
 
+    func openQueuedVideo(_ url: URL, restoreFullscreen: Bool) {
+        guard !hasShutdown else { return }
+        open(url)
+        if restoreFullscreen, let navigation = requestedNavigation,
+           Self.keepsVideoFullscreenInWindow(platformID: platform.id) {
+            queueNavigation = (navigation, url, Date.now.addingTimeInterval(15), false)
+        }
+    }
+
+    func cancelQueueFullscreen() {
+        queueNavigation = nil
+        queuedFullscreenPage = nil
+    }
+
+    func restoreQueueFullscreen(_ page: URL) async {
+        guard queuedFullscreenPage == page else { return }
+        let request = queueNavigation
+        cancelQueueFullscreen()
+        guard let request, request.committed, request.deadline > Date.now,
+              request.page == page, webView.url == page, !isVideoFullscreen,
+              !hasShutdown, !isParkedForAudioRecovery, isApplicationActive, !systemAudioInterruptionActive,
+              activeTab == nil, !isPictureInPictureActive, !Task.isCancelled else { return }
+        _ = try? await webView.callAsyncJavaScript(
+            "return window.__quietfeedRestoreQueueFullscreen?.(page) === true;",
+            arguments: ["page": page.absoluteString], in: nil, contentWorld: .page)
+    }
+
     func replayEndedYouTubeVideo(_ token: String, page: URL) async -> Bool {
         guard platform.id == "youtube", queueCompletion == token, webView.url == page,
               !hasShutdown, !isParkedForAudioRecovery, isApplicationActive, !systemAudioInterruptionActive,
-              activeTab == nil, !isVideoFullscreen, !isPictureInPictureActive, !Task.isCancelled else { return false }
+              activeTab == nil, (!isVideoFullscreen || Self.keepsVideoFullscreenInWindow(platformID: platform.id)), !isPictureInPictureActive, !Task.isCancelled else { return false }
         let result = try? await webView.callAsyncJavaScript(
             "return await window.__quietfeedReplayEnded?.(token);",
             arguments: ["token": token], in: nil, contentWorld: .page)
@@ -2108,7 +2141,7 @@ final class WebModel: NSObject {
         func stillCurrent() -> Bool {
             platform.id == "youtube" && queueCompletion == token && webView.url == page &&
             !hasShutdown && !isParkedForAudioRecovery && isApplicationActive && !systemAudioInterruptionActive &&
-            activeTab == nil && !isVideoFullscreen && !isPictureInPictureActive && !Task.isCancelled
+            activeTab == nil && (!isVideoFullscreen || Self.keepsVideoFullscreenInWindow(platformID: platform.id)) && !isPictureInPictureActive && !Task.isCancelled
         }
         guard stillCurrent() else { return false }
         let ready = try? await webView.callAsyncJavaScript(
@@ -2323,6 +2356,7 @@ final class WebModel: NSObject {
         logPrimeLifecycle("app-inactive")
         backgroundGeneration += 1
         isApplicationActive = false
+        cancelQueueFullscreen()
         notePlaybackBeforeBackground()
     }
 
@@ -3437,6 +3471,13 @@ final class WebModel: NSObject {
                 playbackPosition = max(0, position.doubleValue)
             }
             playbackWasPlaying = !((body["paused"] as? Bool) ?? true)
+            if let request = queueNavigation, request.committed {
+                if request.deadline <= Date.now || webView.url != request.page || status == "error" {
+                    cancelQueueFullscreen()
+                } else if status == "playing", playbackWasPlaying {
+                    queuedFullscreenPage = request.page
+                }
+            }
             let durationValue = (body["duration"] as? NSNumber)?.doubleValue
             let duration = durationValue.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
             if let url = webView.url, let position = playbackPosition {
@@ -3630,6 +3671,11 @@ extension WebModel: WKNavigationDelegate {
         guard !hasShutdown else { return }
         clearAirPlayVideoStatus()
         resetFullscreen()
+        if let request = queueNavigation, request.navigation === navigation, request.page == webView.url {
+            queueNavigation?.committed = true
+        } else {
+            cancelQueueFullscreen()
+        }
         refreshFullscreen()
         resetPictureInPicture()
         // A new document has no ad in progress; never leave a cover or stop from the previous page.
@@ -3661,6 +3707,7 @@ extension WebModel: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         queueCompletion = nil
+        if queueNavigation?.navigation !== navigation { cancelQueueFullscreen() }
         // A link tap or back/forward navigation can bypass load(_:) during backoff.
         recoveryGeneration.invalidate()
         retryTask?.cancel()

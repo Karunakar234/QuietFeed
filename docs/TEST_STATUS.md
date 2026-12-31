@@ -1,5 +1,9 @@
 # Test Status
 
+## iPhone fullscreen queue (2026-12-30)
+
+1,683 Node checks passed across YouTube, playback, fullscreen, bundled scripts, native source guards and search/media bridge. After adding listening-break cancellation and a source guard, all 51 native ownership checks passed again. Both modified scripts passed node --check. No Swift build or iPhone run.
+
 ## YouTube search and queue reliability (2026-12-30)
 
 Two new regression cases failed before the fix. After the fix, 1,672 Node tests passed across YouTube, playback metadata and continuity, bundled scripts, fullscreen, search/media bridge and native ownership suites. Both modified scripts passed node --check. No Xcode or physical iPhone test was run.

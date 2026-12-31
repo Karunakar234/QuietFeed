@@ -1,5 +1,9 @@
 # Development Changelog
 
+## iPhone fullscreen queue (2026-12-30)
+
+Added fullscreen queue countdown support, presentation ownership checks and a one-time fullscreen return for the next playing YouTube watch page.
+
 ## YouTube search and queue reliability (2026-12-30)
 
 Fixed empty filtered results and stalled queue completion caused by hidden YouTube sheets. Added regression tests for hidden, visible and reopened sheets.

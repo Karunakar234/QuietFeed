@@ -166,17 +166,31 @@
       Math.abs(v.duration - v.currentTime) <= 1 && location.pathname === '/watch' &&
       activeYoutubeKey && youtubeContentKey(location.href) === activeYoutubeKey &&
       !v.closest('.ad-showing,.ad-interrupting,.ytp-live') && !markedPreview(v) &&
-      !document.pictureInPictureElement && !document.fullscreenElement &&
+      !document.pictureInPictureElement && (!document.fullscreenElement ||
+        window.__quietfeedInWindowFullscreen?.ownsQueueVideo?.(v) === true) &&
       !shownModal() &&
       !Array.from(document.querySelectorAll('video,audio')).some(other =>
         other !== v && !other.paused && !other.ended && !other.error);
   }
   if (['m.youtube.com','www.youtube.com','youtube.com'].includes(location.hostname)) {
+    // A change of presentation cancels the countdown, even if the same video re-enters.
+    document.addEventListener('fullscreenchange', () => { queueEnd = null; }, true);
+    window.__quietfeedRestoreQueueFullscreen = function (page) {
+      const v = activeMedia?.deref();
+      if (!v || !v.isConnected || v.paused || v.ended || v.error || v.seeking || document.hidden ||
+          location.href !== page || location.pathname !== '/watch' || !activeYoutubeKey ||
+          youtubeContentKey(page) !== activeYoutubeKey || document.pictureInPictureElement ||
+          document.fullscreenElement || shownModal() || markedPreview(v) ||
+          v.closest('.ad-showing,.ad-interrupting') ||
+          Array.from(document.querySelectorAll('video,audio')).some(other =>
+            other !== v && !other.paused && !other.ended && !other.error)) return false;
+      return window.__quietfeedInWindowFullscreen?.enterQueuedVideo?.(v) === true;
+    };
     window.__quietfeedQueueReady = function (id) {
       const end = queueEnd;
       const video = activeMedia?.deref();
       return !!end && end.id === id && end.page === location.href && video &&
-        end.owner === activeMedia && end.source === video.currentSrc && !!queueEligible(video);
+        end.fullscreen === document.fullscreenElement && end.owner === activeMedia && end.source === video.currentSrc && !!queueEligible(video);
     };
     window.__quietfeedReplayEnded = async function (id) {
       if (!window.__quietfeedQueueReady(id) || document.hidden) return false;
@@ -514,7 +528,7 @@
       var errorCode = status === 'error' ? media.error?.code : 0;
       queueEnd = null;
       if (completion && window.__quietfeedQueueReady && queueEligible(media) && window.crypto?.randomUUID) {
-        queueEnd = {id: window.crypto.randomUUID(), owner: activeMedia, source: media.currentSrc, page: location.href};
+        queueEnd = {id: window.crypto.randomUUID(), owner: activeMedia, fullscreen: document.fullscreenElement, source: media.currentSrc, page: location.href};
       }
       window.webkit.messageHandlers.stillfeed.postMessage({
         type: 'playbackStatus', status: status,
