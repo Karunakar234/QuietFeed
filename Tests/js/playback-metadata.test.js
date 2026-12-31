@@ -6,7 +6,7 @@ const { JSDOM } = require('jsdom');
 
 // The shipped playback status script (QF-021), exactly as WebKit receives it.
 const { bundledScript } = require('./bundled-script');
-const SOURCE = bundledScript('PlaybackStatus');
+const SOURCE = '(() => {\n' + bundledScript('ClosedDialog') + '\n' + bundledScript('PlaybackStatus') + '\n})();';
 
 // Runs the script on `url` and returns the metadata sent with the first playing event.
 function firstMetadata({ url, title, session }) {
@@ -2080,3 +2080,23 @@ for (const reason of ['eligible','wrong token','navigation','source','ad','other
     assert.equal(first.currentTime,attempted?0:90);
   });
 }
+
+test('retained YouTube sheets allow completion, but an opened sheet stops advancement', t=>{
+  const {w,finish}=queueFixture(t);
+  const sheet=w.document.createElement('bottom-sheet-container');
+  sheet.setAttribute('aria-modal','true');
+  sheet.setAttribute('aria-hidden','true');
+  w.document.body.appendChild(sheet);
+  const token=finish();
+  assert.ok(token);
+  assert.equal(w.__quietfeedQueueReady(token),true);
+  sheet.setAttribute('aria-hidden','false');
+  assert.equal(w.__quietfeedQueueReady(token),false);
+});
+
+test('a visible YouTube sheet still prevents queue completion alongside a hidden one', t=>{
+  const {w,finish}=queueFixture(t);
+  w.document.body.insertAdjacentHTML('beforeend',
+    '<div hidden><div aria-modal="true"></div></div><div aria-modal="true"></div>');
+  assert.equal(finish(),undefined);
+});

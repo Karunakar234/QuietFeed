@@ -1,5 +1,9 @@
 # Project State
 
+## YouTube search and queue reliability (2026-12-30)
+
+YouTube Filter Results and queue completion now ignore closed sheets retained on the page. Visible dialogs still block both operations.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 YouTube fullscreen captions can move clear of the visible timeline and native action row. Rotation and subsequent seek ownership have simulated regression coverage.

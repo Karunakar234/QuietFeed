@@ -1,5 +1,9 @@
 # Next Task
 
+## YouTube search and queue reliability (2026-12-30)
+
+On iPhone, open and dismiss a YouTube sheet, then verify Filter Results and a two-video queue on the watch page. Reopen a sheet during the countdown and confirm the next video does not start. Next, add a cancellable fullscreen queue countdown with the same ownership checks. Keep the fullscreen device checks below outstanding until verified.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 On iPhone, check selectable captions with the controls open and closed. Rotate, zoom again and drag the seek bar. Verify header placement, caption clearance, and a stationary picture during scrubbing. Device checks remain open.

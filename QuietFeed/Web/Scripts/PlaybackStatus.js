@@ -167,7 +167,7 @@
       activeYoutubeKey && youtubeContentKey(location.href) === activeYoutubeKey &&
       !v.closest('.ad-showing,.ad-interrupting,.ytp-live') && !markedPreview(v) &&
       !document.pictureInPictureElement && !document.fullscreenElement &&
-      !document.querySelector('dialog[open],[aria-modal="true"]') &&
+      !shownModal() &&
       !Array.from(document.querySelectorAll('video,audio')).some(other =>
         other !== v && !other.paused && !other.ended && !other.error);
   }

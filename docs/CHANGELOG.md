@@ -1,5 +1,9 @@
 # Development Changelog
 
+## YouTube search and queue reliability (2026-12-30)
+
+Fixed empty filtered results and stalled queue completion caused by hidden YouTube sheets. Added regression tests for hidden, visible and reopened sheets.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 Lift overlapping YouTube caption windows while controls show and release them on fade, replacement or exit. Added regression coverage for seeking after rotation with the picture zoomed.

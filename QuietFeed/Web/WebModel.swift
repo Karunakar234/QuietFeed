@@ -2142,7 +2142,8 @@ final class WebModel: NSObject {
 
     func youtubeSearchResults(page: URL, includeShorts: Bool) async -> [YouTubeResult] {
         guard !Task.isCancelled, youtubeResultsPage == page, webView.url == page else { return [] }
-        let result = try? await webView.callAsyncJavaScript(BundledScript.source("YouTubeSearchResults"),
+        let result = try? await webView.callAsyncJavaScript(
+            Self.closedDialogSource + "\n" + BundledScript.source("YouTubeSearchResults"),
             arguments: ["includeShorts": includeShorts], in: nil, contentWorld: .defaultClient)
         guard !Task.isCancelled, youtubeResultsPage == page, webView.url == page,
               let rows = result as? [[String: Any]], rows.count <= 100 else { return [] }
@@ -2200,7 +2201,8 @@ final class WebModel: NSObject {
 
     /// Reports only coarse media state and playback time. It deliberately sends no URL, title,
     /// account, or media metadata to the native app.
-    private static let playbackStatusSource = BundledScript.source("PlaybackStatus")
+    // The document-start script runs in the page world. Keep shared helpers private.
+    private static let playbackStatusSource = "(() => {\n" + closedDialogSource + "\n" + BundledScript.source("PlaybackStatus") + "\n})();"
 
     /// Back in QuietFeed, the video returns from the floating window to the page and keeps playing.
     private func resetPictureInPicture() {

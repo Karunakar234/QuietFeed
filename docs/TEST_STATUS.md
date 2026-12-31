@@ -1,5 +1,9 @@
 # Test Status
 
+## YouTube search and queue reliability (2026-12-30)
+
+Two new regression cases failed before the fix. After the fix, 1,672 Node tests passed across YouTube, playback metadata and continuity, bundled scripts, fullscreen, search/media bridge and native ownership suites. Both modified scripts passed node --check. No Xcode or physical iPhone test was run.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 161 tests passed in the in-window-fullscreen and fullscreen-presentation Node suites. New jsdom tests use simulated caption geometry and pointer events. node --check and git diff --check passed. iOS visual and gesture verification pending.

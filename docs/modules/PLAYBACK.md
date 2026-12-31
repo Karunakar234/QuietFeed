@@ -1,5 +1,9 @@
 # Playback
 
+## YouTube search and queue reliability (2026-12-30)
+
+YouTube queue completion and the final readiness check both use shownModal. A closed sheet permits eligible completion. Opening a sheet during the countdown prevents advancement. The document-start wrapper scopes the shared helpers to the bridge.
+
 ## Fullscreen caption clearance (2026-12-30)
 
 InWindowFullscreen.js checks YouTube .caption-window rectangles on the existing controls timer. The script accounts for its prior offset, leaves provider translations untouched and releases its own offset when controls hide or fullscreen ends. Embedded text and system caption tracks are unchanged.
