@@ -297,6 +297,11 @@ private func parameter(_ name: String, _ url: URL) -> String? {
         let live = DailymotionVideo(id: "x2", title: "Now", duration: 0, isLive: true)
         #expect(DailymotionHomeScreen.detail(for: live) == "Live")
         #expect(DailymotionHomeScreen.detail(for: DailymotionVideo(id: "x3", title: "Bare")) == "")
+        // Films run past an hour; seen as "107:41" in the Simulator before this format.
+        #expect(DailymotionHomeScreen.formattedDuration(6461) == "1:47:41")
+        #expect(DailymotionHomeScreen.formattedDuration(3600) == "1:00:00")
+        #expect(DailymotionHomeScreen.formattedDuration(3599) == "59:59")
+        #expect(DailymotionHomeScreen.formattedDuration(40.9) == "0:40")
     }
 }
 

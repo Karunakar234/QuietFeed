@@ -1,5 +1,9 @@
 # Project State
 
+## Dailymotion Simulator pass (2026-12-31)
+
+Discover, its rows and paging, search (debounce, sort, paging), recent searches with removal, opening a result into the web session, and Page Actions → Discover all worked in the iOS Simulator, with no crash. Fixed: hour-long durations now read h:mm:ss, search thumbnails are a fixed 16:9, artwork takes no touches, and the shared thumbnail cache is larger so rows don't reload on return. Still open: rows fetch again when Discover is reopened (each presentation creates a new feed), the first Featured cards repeat the top News and Sports items, and the player question for the owner.
+
 ## Up Next and fullscreen scrubbing (2026-12-31)
 
 YouTube fullscreen timeline presses now cancel the matching Up Next countdown before YouTube commits the seek. Native queue completion is ignored during active scrubbing.

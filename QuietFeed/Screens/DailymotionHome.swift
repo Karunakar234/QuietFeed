@@ -511,8 +511,15 @@ struct DailymotionHomeScreen: View {
         var parts: [String] = []
         if let owner = video.ownerName, !owner.isEmpty { parts.append(owner) }
         if video.isLive { parts.append("Live") }
-        else if let duration = video.duration, duration > 0 { parts.append(NowPlayingFormat.time(duration)) }
+        else if let duration = video.duration, duration > 0 { parts.append(formattedDuration(duration)) }
         return parts.joined(separator: " · ")
+    }
+
+    /// m:ss under an hour, h:mm:ss from an hour (films in Movies run past 100 minutes).
+    static func formattedDuration(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds.rounded(.down)))
+        let hours = total / 3600, minutes = total % 3600 / 60, rest = total % 60
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
     }
 
     static func label(for video: DailymotionVideo) -> String {
@@ -605,17 +612,20 @@ private struct DailymotionArtwork: View {
     let maxPixelSize: Int
 
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [PlatformAccentProvider.color(for: "dailymotion").opacity(0.35), ObsidianGlass.highlight],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let url {
-                SearchThumbnail(url: url, platformID: "dailymotion", maxPixelSize: maxPixelSize)
-            } else {
-                PlatformBrandIcon(platformID: "dailymotion", size: 36).opacity(0.6)
+        // The image fills the box from an overlay, so a portrait thumbnail never widens the card's layout,
+        // and it takes no touches, so an overflowing image cannot capture a tap meant for a neighbour.
+        LinearGradient(colors: [PlatformAccentProvider.color(for: "dailymotion").opacity(0.35), ObsidianGlass.highlight],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay {
+                if let url {
+                    SearchThumbnail(url: url, platformID: "dailymotion", maxPixelSize: maxPixelSize)
+                } else {
+                    PlatformBrandIcon(platformID: "dailymotion", size: 36).opacity(0.6)
+                }
             }
-        }
-        .clipped()
-        .accessibilityHidden(true)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -642,10 +652,11 @@ private struct SearchResultRow: View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                                   : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         layout {
-            DailymotionArtwork(url: video?.thumbnailURL, maxPixelSize: 320)
+            Color.clear
+                .aspectRatio(16 / 9, contentMode: .fit)
                 .frame(width: typeSize.isAccessibilitySize ? nil : artWidth)
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil)
-                .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay { DailymotionArtwork(url: video?.thumbnailURL, maxPixelSize: 320) }
                 .overlay(alignment: .topLeading) { if video?.isLive == true { LiveBadge().padding(6) } }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 4) {

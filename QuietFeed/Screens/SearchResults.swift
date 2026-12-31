@@ -874,8 +874,10 @@ struct SearchThumbnail: View {
     }
     private static let cache: NSCache<NSURL, UIImage> = {
         let cache = NSCache<NSURL, UIImage>()
-        cache.countLimit = 80
-        cache.totalCostLimit = 8 * 1024 * 1024
+        // Sized for Dailymotion's rows of 480 px cards (about 0.5 MB each) as well as small search rows;
+        // NSCache still evicts under memory pressure.
+        cache.countLimit = 160
+        cache.totalCostLimit = 48 * 1024 * 1024
         return cache
     }()
 

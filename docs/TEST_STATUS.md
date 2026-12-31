@@ -1,5 +1,16 @@
 # Test Status
 
+## Dailymotion Simulator pass (2026-12-31)
+
+iOS Simulator, signed out, run by a device-interaction subagent. Steps 1–8 passed:
+- The sheet appeared automatically, and all rows loaded live content.
+- Movies paged on swipe. Search for "news" worked: Most viewed reloaded and results paged.
+- A recent search was added, then removed.
+- A result opened its watch page. Page Actions → Discover reopened the sheet.
+- Console: no QuietFeed errors.
+
+After the fixes, the rerun confirmed `1:47:41` durations, even 79 pt search rows and no thumbnail reload. Image frames still show the fill size in the hierarchy (they are clipped and do not take touches). DailymotionHomeTests, DailymotionSearchTests and DailymotionCatalogTests passed 23/23. Not checked: Continue Watching, `dai.ly` sharing, accessibility text sizes, PiP, minimized player.
+
 ## Up Next and fullscreen scrubbing (2026-12-31)
 
 656 Node tests passed across playback-metadata, in-window-fullscreen and fullscreen-presentation. Two new timeline press tests failed before the fix and passed after it. A third covers unrelated input. git diff --check passed. Native UI and isolated WebKit worlds remain unverified on iPhone.
